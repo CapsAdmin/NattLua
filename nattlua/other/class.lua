@@ -100,8 +100,8 @@ function class.CreateTemplate(type_name--[[#: ref string]])--[[#: ref Table]]
 	local unrolled_keys
 
 	function META.NewObject(init--[[#: ref AnyTable]], unroll_functions--[[#: boolean | nil]])
-		for _, func in ipairs(on_initialize) do
-			func(init)
+		for i = 1, #on_initialize do
+			on_initialize[i](init)
 		end
 
 		if unroll_functions then
@@ -116,8 +116,9 @@ function class.CreateTemplate(type_name--[[#: ref string]])--[[#: ref Table]]
 						end
 					end
 				else
-					for k, v in ipairs(unrolled_keys) do
-						init[v[1]] = v[2]
+					for i = 1, #unrolled_keys do
+						local entry = unrolled_keys[i]
+						init[entry[1]] = entry[2]
 					end
 				end
 			end

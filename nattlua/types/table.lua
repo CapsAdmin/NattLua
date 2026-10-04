@@ -372,6 +372,14 @@ local function read_cache(self--[[#: TTable]], key--[[#: TBaseType]])
 	return nil
 end
 
+local function is_literal_key(key)
+	return (key.Type == "string" or key.Type == "number") and key:IsLiteral()
+end
+
+local function is_other_literal_key(key, other)
+	return other.Type == key.Type and other:IsLiteral()
+end
+
 local function read_cache_no_error(self--[[#: TTable]], key--[[#: TBaseType]])
 	if key.Hash then return self.literal_data_cache[key.Hash] end
 
@@ -528,11 +536,15 @@ end
 function META:HasKey(key--[[#: TBaseType]])--[[#: boolean]]
 	if key.Type == "deferred" then key = key:Unwrap() end
 
-	if read_cache(self, key) then return true end
+	if read_cache_no_error(self, key) then return true end
+
+	local skip_literals = is_literal_key(key)
 
 	for i, keyval in ipairs(self.Data) do
-		if shared.Equal(key, keyval.key) or shared.IsSubsetOf(key, keyval.key) then
-			return true
+		if not (skip_literals and is_other_literal_key(key, keyval.key)) then
+			if shared.Equal(key, keyval.key) or shared.IsSubsetOf(key, keyval.key) then
+				return true
+			end
 		end
 	end
 
@@ -567,18 +579,28 @@ end
 function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]])--[[#: ({key = TBaseType, val = TBaseType} | false), (any | nil)]]
 	if key.Type == "deferred" then key = key:Unwrap() end
 
-	local keyval = read_cache(self--[[# as any]], key)
+	local keyval = read_cache_no_error(self--[[# as any]], key)
 
 	if keyval then return keyval--[[# as any]] end
 
 	local reasons--[[#: List<|any|>]] = {}
 	local data = self.Data--[[# as any]]
 	local len = #data
+	local skip_literals = is_literal_key(key)
 
 	for i = 1, len do
 		local keyval = data[i]
 
-		if keyval then
+		-- a literal key that missed the cache can't equal or be a subset of another literal key,
+		-- only the first 20 entries are needed for the error message
+		if
+			keyval and
+			not (
+				i > 20 and
+				skip_literals and
+				is_other_literal_key(key, keyval.key)
+			)
+		then
 			if shared.Equal(key, keyval.key) then return keyval--[[# as any]] end
 
 			local ok, reason

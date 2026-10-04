@@ -787,10 +787,37 @@ function META.ReadRemainingCommentEscape(self--[[#: Lexer]])--[[#: TokenReturnTy
 	return false
 end
 
+-- bytes where only a single reader can match, lets Read() skip the long chain of readers
+local fast_path = {}
+
+for i = 0, 126 do
+	if IsLetter(i) then
+		fast_path[i] = "letter"
+	elseif IsSpace(i) then
+		fast_path[i] = "space"
+	end
+end
+
+for c in ("(){},;=:+*%^<>~&|?!$`\\"):gmatch(".") do
+	fast_path[B(c)] = "symbol"
+end
+
 function META:Read()--[[#: (TokenType, boolean, string | nil) | (nil, nil)]]
 	if self:ReadShebang() then return "shebang", false end
 
 	if self:ReadRemainingCommentEscape() then return "comment_escape", true end
+
+	local kind = fast_path[self:PeekByte()]
+
+	if kind == "letter" then
+		return self:ReadLetter(), false
+	elseif kind == "space" then
+		return self:ReadSpace(), true
+	elseif kind == "symbol" then
+		local name, content = self:ReadSymbol()
+
+		if name then return name, false, content end
+	end
 
 	do
 		local name = self:ReadSpace() or

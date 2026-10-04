@@ -1,5 +1,15 @@
 local shared = {}
 local error_messages = require("nattlua.error_messages")
+local hashes_match = {
+	number = "number hashes match",
+	string = "string hashes match",
+	range = "range hashes match",
+}
+local hashes_differ = {
+	number = "number hashes differ",
+	string = "string hashes differ",
+	range = "range hashes differ",
+}
 
 function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: any]])--[[#: boolean, string | nil]]
 	if a == b then return true, "same object" end
@@ -31,9 +41,9 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 	if a.Type ~= b.Type then return false, "types differ" end
 
 	if a.Type == "number" or a.Type == "string" or a.Type == "range" then
-		if a.Hash == b.Hash then return true, a.Type .. " hashes match" end
+		if a.Hash == b.Hash then return true, hashes_match[a.Type] end
 
-		return false, a.Type .. " hashes differ"
+		return false, hashes_differ[a.Type]
 	elseif a.Type == "symbol" then
 		if a.Data == b.Data then return true, "symbol values match" end
 
