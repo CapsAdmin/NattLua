@@ -24,6 +24,7 @@ return {
 			args[1] and
 			args[1].Type == "any"
 		local uncertain_break = nil
+		local uncertain_end = false
 		self:ClearBreak()
 
 		for i = 1, 1000 do
@@ -70,6 +71,8 @@ return {
 
 				self:PushConditionalScope(statement, returned_key:IsTruthy(), returned_key:IsFalsy()):SetLoopScope(true)
 				self:PushUncertainLoop(false)
+				-- if the iterator may or may not end, we don't know how many times the body runs
+				uncertain_end = returned_key:IsTruthy() and returned_key:IsFalsy()
 			end
 
 			local brk = false
@@ -94,7 +97,19 @@ return {
 			local inner_scope = self:CreateAndPushScope()
 			inner_scope:SetLoopIteration(i)
 			inner_scope:SetLoopScope(true)
+
+			-- If we can't tell when the iterator ends, the number of iterations is unknown. The first
+			-- iteration is analyzed as is to get precise values, but what the following ones mutate
+			-- is widened like in a while loop with an uncertain condition. Otherwise a counter ends
+			-- up as 0 | 1 | 2 after the loop instead of any number.
+			local widen = uncertain_end and i >= 2
+
+			if widen then self:PushUncertainLoop(inner_scope) end
+
 			self:AnalyzeStatements(statement.statements)
+
+			if widen then self:PopUncertainLoop() end
+
 			self:PopScope()
 
 			if self._continue_ then self._continue_ = nil end

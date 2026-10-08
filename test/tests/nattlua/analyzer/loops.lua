@@ -181,3 +181,22 @@ until x > 3
 
 attest.equal(x, 4)
 ]]
+analyze[[
+    -- a counter in a loop where we don't know when the iterator ends can be any number
+    local n = 0
+
+    for _ in string.gmatch(_ as string, "%d+") do
+        n = n + 1
+    end
+
+    attest.equal(n ~= 4, _ as boolean)
+]]
+analyze[[
+    local n = 0
+
+    for i, v in ipairs(_ as {[number] = number}) do
+        n = n + 1
+    end
+
+    attest.equal(n ~= 4, _ as boolean)
+]]
