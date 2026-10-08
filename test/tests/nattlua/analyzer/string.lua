@@ -79,3 +79,12 @@ analyze[[
     attest.equal(a[1], _ as 0 .. 255)
     attest.equal(a[2000], _ as 0 .. 255)
 ]]
+
+analyze[[
+    -- string keys of the global environment are normal strings with string methods
+    for k in pairs(_G) do
+        local x = k:lower()
+    end
+    local k = next(package)
+    local y = k:upper()
+]]
