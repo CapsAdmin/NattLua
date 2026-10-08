@@ -4,6 +4,7 @@ local Nil = require("nattlua.types.symbol").Nil
 local Tuple = require("nattlua.types.tuple").Tuple
 local String = require("nattlua.types.string").String
 local Union = require("nattlua.types.union").Union
+local Any = require("nattlua.types.any").Any
 local error_messages = require("nattlua.error_messages")
 local ConstString = require("nattlua.types.string").ConstString
 
@@ -16,6 +17,10 @@ local function track_index(analyzer, tbl, key, val)
 end
 
 local function index_table(analyzer, self, key, raw)
+	-- With an unknown key the result can be a field, but also anything __index returns.
+	-- Collecting the fields alone would include things like the internals of cdata.
+	if not raw and key.Type == "any" and self:GetMetaTable() then return Any() end
+
 	if
 		not raw and
 		self:GetMetaTable() and

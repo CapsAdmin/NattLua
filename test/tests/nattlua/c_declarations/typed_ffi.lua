@@ -675,3 +675,10 @@ analyze[=[
 	attest.equal(c[i], _ as number)
 	local x = a[i] * 7
 ]=]
+analyze[=[
+	-- indexing cdata with a key we know nothing about
+	local a = ffi.new("uint32_t[10]")
+	local function f(index)
+		local x = a[index] * 7
+	end
+]=]
