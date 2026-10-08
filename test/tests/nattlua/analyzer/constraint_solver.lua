@@ -1856,3 +1856,24 @@ analyze([[
     -- After equality block, x widens back to number
     attest.equal(x, _ as number)
 ]])
+analyze([[
+    -- removing a range from a literal number domain should not crash
+    local function count(tbl)
+        local i = 0
+
+        for _ in pairs(tbl) do
+            i = i + 1
+        end
+
+        return i
+    end
+
+    local function random(tbl)
+        local key = math.random(1, count(tbl))
+        local i = 1
+
+        for _, v in pairs(tbl) do
+            if i == key then return v end
+        end
+    end
+]])

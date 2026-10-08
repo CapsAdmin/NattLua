@@ -2223,7 +2223,17 @@ function META:RemoveTypesFromDomain(domain, types_to_remove)
 		-- that overlaps with the original
 		for _, remove_type in ipairs(types_to_remove) do
 			if remove_type.Type == "range" then
-				local min, max = domain:GetMin(), domain:GetMax()
+				local min, max
+
+				if domain.Type == "range" then
+					min, max = domain:GetMin(), domain:GetMax()
+				elseif domain:IsLiteral() then
+					-- a single value has no complement we can represent as a range
+					return nil
+				else
+					min, max = -math_huge, math_huge
+				end
+
 				local r_min, r_max = remove_type:GetMin(), remove_type:GetMax()
 				-- Compute complement: parts of [min, max] not in [r_min, r_max]
 				local complement = Union()
