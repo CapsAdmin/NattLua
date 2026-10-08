@@ -71,3 +71,11 @@ x = x:gsub(" ", function(s)
 end)
 attest.equal(x, "hello_world")
 ]])
+
+analyze[[
+    -- more return values than a tuple can be built from one element at a time
+    local s = _ as string
+    local a = {s:byte(1, 2000)}
+    attest.equal(a[1], _ as 0 .. 255)
+    attest.equal(a[2000], _ as 0 .. 255)
+]]

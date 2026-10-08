@@ -14,6 +14,8 @@ local shared = require("nattlua.types.shared")
 local ipairs = _G.ipairs
 local type = _G.type
 local table_unpack = _G.unpack or _G.table.unpack
+-- Set refuses to build tuples with more elements than this one by one
+local MAX_SET_INDEX = 32
 local META = require("nattlua.types.base")()
 --[[#local type TBaseType = META.TBaseType]]
 META.Type = "tuple"
@@ -539,7 +541,7 @@ function META:Set(i--[[#: number]], val--[[#: any]])
 
 	self.Data[i] = val
 
-	if i > 32 then error("tuple too long", 2) end
+	if i > MAX_SET_INDEX then error("tuple too long", 2) end
 
 	return true
 end
@@ -550,6 +552,11 @@ end
 
 function META:HasInfiniteValues()
 	return self:GetElementCount() == math.huge
+end
+
+-- true if the tuple (infinite or a long repeat) cannot be copied one element at a time with Set
+function META:IsTooLongForSet()
+	return self:GetElementCount() > MAX_SET_INDEX
 end
 
 function META:HasOneValue()

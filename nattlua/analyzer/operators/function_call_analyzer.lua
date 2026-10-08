@@ -141,7 +141,7 @@ local function call_and_collect(analyzer, obj, arguments, ret)
 		analyzer:CallLuaTypeFunction(obj:GetAnalyzerFunction(), obj:GetScope() or analyzer:GetScope(), arguments),
 	}
 
-	if tuple:HasInfiniteValues() then return tuple end
+	if tuple:IsTooLongForSet() then return tuple end
 
 	for i = 1, tuple:GetElementCount() do
 		local v = assert(tuple:GetWithNumber(i))
