@@ -950,7 +950,7 @@ analyze(
     type tbl["@hello"] = true
     attest.equal(tbl, {["@hello"] = true})
 ]],
-	"hello is not a function"
+	"special field .*hello.* does not exist"
 )
 analyze[[
     local tbl = {3, 2, 1}
@@ -1161,3 +1161,36 @@ analyze(
 ]],
 	"cannot be called"
 )
+
+do -- unknown special fields (like the old @Self) should be reported, not crash the analyzer
+	analyze(
+		[[
+        local meta = {}
+        meta.__index = meta
+        type meta.@Self = {}
+    ]],
+		"special field .- does not exist"
+	)
+	analyze(
+		[[
+        local type T = {}
+        type T.@Foo = 1
+    ]],
+		"special field .- does not exist"
+	)
+	analyze(
+		[[
+        local type T = {}
+        local type x = T.@Foo
+    ]],
+		"special field .- does not exist"
+	)
+	analyze(
+		[[
+        local function f() end
+        local type x = typeof f
+        local type y = x.@Foo
+    ]],
+		"special field .- does not exist"
+	)
+end

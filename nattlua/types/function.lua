@@ -77,13 +77,13 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType | false), (any | nil)]
 		local a = context:GetCurrentAnalyzer()--[[# as any]]
 
 		if a and a:GetCurrentAnalyzerEnvironment() == "typesystem" then
-			return (
-					assert(
-						(self--[[# as any]])["Get" .. (key--[[# as any]]):GetData():sub(2)],
-						(key--[[# as any]]):GetData() .. " is not a function"
-					)
-				)(self) or
-				Nil()
+			local func = (self--[[# as any]])["Get" .. (key--[[# as any]]):GetData():sub(2)]
+
+			if not func then
+				return false, error_messages.unknown_special_field(key)
+			end
+
+			return func(self) or Nil()
 		end
 	end
 

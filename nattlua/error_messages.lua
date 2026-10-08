@@ -47,6 +47,10 @@ function error_messages.table_key(reason--[[#: Reason]])
 	return {"the key", reason}
 end
 
+function error_messages.unknown_special_field(key--[[#: any]])--[[#: Reason]]
+	return {"the special field", key, "does not exist"}
+end
+
 function error_messages.table_value(reason--[[#: Reason]])
 	return {"the value", reason}
 end

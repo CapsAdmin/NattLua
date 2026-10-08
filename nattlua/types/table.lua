@@ -641,10 +641,13 @@ function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType | nil]], no_delete-
 				context:GetCurrentAnalyzer()
 			--[[# as any]]):GetCurrentAnalyzerEnvironment() == "typesystem"
 		then
-			(assert(
-				(self--[[# as any]])["Set" .. (key--[[# as any]]):GetData():sub(2)],
-				(key--[[# as any]]):GetData() .. " is not a function"
-			))(self, val)
+			local func = (self--[[# as any]])["Set" .. (key--[[# as any]]):GetData():sub(2)]
+
+			if not func then
+				return false, error_messages.unknown_special_field(key)
+			end
+
+			func(self, val)
 			return true
 		end
 	end
@@ -684,8 +687,11 @@ end
 
 function META:SetExplicit(key--[[#: TBaseType]], val--[[#: TBaseType]])
 	if key.Type == "string" and key:IsLiteral() and key:GetData():sub(1, 1) == "@" then
-		local lua_key = "Set" .. key:GetData():sub(2)
-		assert(self[lua_key], lua_key .. " is not a function")(self, val)
+		local func = self["Set" .. key:GetData():sub(2)]
+
+		if not func then return false, error_messages.unknown_special_field(key) end
+
+		func(self, val)
 		return true
 	end
 
@@ -709,10 +715,12 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType | false), (any | nil)]
 		local a = context:GetCurrentAnalyzer()--[[# as any]]
 
 		if a and a:GetCurrentAnalyzerEnvironment() == "typesystem" then
-			local func = assert(
-				(self--[[# as any]])["Get" .. (key--[[# as any]]):GetData():sub(2)],
-				(key--[[# as any]]):GetData() .. " is not a function"
-			)
+			local func = (self--[[# as any]])["Get" .. (key--[[# as any]]):GetData():sub(2)]
+
+			if not func then
+				return false, error_messages.unknown_special_field(key)
+			end
+
 			return a:LuaTypesToTuple{func(self) or Nil()}:GetFirstValue()
 		end
 	end
