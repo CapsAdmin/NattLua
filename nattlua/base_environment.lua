@@ -2,6 +2,8 @@ local Table = require("nattlua.types.table").Table
 local Nil = require("nattlua.types.symbol").Nil
 local LStringNoMeta = require("nattlua.types.string").LStringNoMeta
 local Any = require("nattlua.types.any").Any
+local LuaTypeFunction = require("nattlua.types.function").LuaTypeFunction
+local VarArg = require("nattlua.types.tuple").VarArg
 local Analyzer = require("nattlua.analyzer.analyzer").New
 local assert = _G.assert
 local ipairs = _G.ipairs
@@ -88,6 +90,15 @@ local function seed_bundle_bootstrap_globals(env, keys)
 	package_value:Set(new_bootstrap_key(keys, "searchpath"), Any())
 	local import_value = Table()
 	import_value:Set(new_bootstrap_key(keys, "loaded"), Table())
+	-- if imports are not followed, import("path") is just a call that returns something unknown
+	local import_meta = Table()
+	import_meta:Set(
+		new_bootstrap_key(keys, "__call"),
+		LuaTypeFunction(function()
+			return Any()
+		end, {Any(), VarArg(Any())}, {Any()})
+	)
+	import_value:SetMetaTable(import_meta)
 	env:Set(new_bootstrap_key(keys, "package"), package_value)
 	env:Set(new_bootstrap_key(keys, "import"), import_value)
 	env:Set(new_bootstrap_key(keys, "require"), Any())

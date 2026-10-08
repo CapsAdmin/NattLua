@@ -1,0 +1,23 @@
+local nl = require("nattlua")
+local BuildBaseEnvironment = require("nattlua.base_environment").BuildBaseEnvironment
+
+-- when imports are not followed (the default for the cli), import("path") is still a call
+local runtime_env, typesystem_env = BuildBaseEnvironment()
+local compiler = nl.Compiler(
+	[[
+	local system = import("goluwa/system.lua")
+	local x = system.foo
+	local y = import("a", "b")
+]],
+	"import_skipped",
+	{parser = {skip_import = true}}
+)
+assert(compiler:Lex())
+assert(compiler:Parse())
+compiler:SetEnvironments(runtime_env, typesystem_env)
+local ok, err = compiler:Analyze()
+assert(ok, err)
+
+for _, diagnostic in ipairs(compiler.analyzer:GetDiagnostics()) do
+	assert(not diagnostic.msg:find("__call"), diagnostic.msg)
+end
