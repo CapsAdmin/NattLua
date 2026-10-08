@@ -368,7 +368,7 @@ analyzer function assert(...: ...any)
 	return ...
 end
 
-analyzer function error(msg: string, level: number | nil)
+analyzer function error(msg: any | nil, level: number | nil)
 	if not analyzer:IsDefinetlyReachable() then
 		analyzer:ThrowSilentError()
 
@@ -381,7 +381,7 @@ analyzer function error(msg: string, level: number | nil)
 		return
 	end
 
-	if msg:IsLiteral() then
+	if msg and msg.Type == "string" and msg:IsLiteral() then
 		analyzer:ThrowError(msg:GetData(), level and level:GetData() or nil)
 	else
 		analyzer:ThrowError("error thrown from expression " .. tostring(analyzer:GetCurrentExpression()))

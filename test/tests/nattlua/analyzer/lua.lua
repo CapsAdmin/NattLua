@@ -706,3 +706,11 @@ analyze[[
     attest.equal(b, _ as string)
     attest.equal(table.concat({"a", "b"}, ","), "a,b")
 ]]
+
+analyze[[
+    -- error accepts any value, and no value at all
+    local function a() if _ as boolean then error({code = 1}) end end
+    local function b() if _ as boolean then error() end end
+    local function c() if _ as boolean then error(nil) end end
+    local function d() if _ as boolean then error(setmetatable({}, {__tostring = function() return "x" end}), 0) end end
+]]
