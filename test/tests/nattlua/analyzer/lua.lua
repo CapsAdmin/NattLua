@@ -739,3 +739,10 @@ analyze[[
     jit.flush()
     jit.off(true)
 ]]
+
+analyze[[
+    -- io.write converts numbers to strings
+    io.write("a", 1, 2.5, "\n")
+    io.write(_ as number)
+    io.write(_ as string | number)
+]]

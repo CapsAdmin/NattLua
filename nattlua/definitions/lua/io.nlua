@@ -17,7 +17,7 @@ local function check_read_args<|...: ...pattern|>
 end
 
 type io = {
-	write = function=(...string)>(nil),
+	write = function=(...(string | number))>(nil),
 	flush = function=()>(boolean | nil, string | nil),
 	read = check_read_args,
 	lines = function=(filename: string | nil, ...(string | number))>(function=()>(string | nil)),
@@ -43,7 +43,7 @@ type io.stdout = File
 type io.stdin = File
 type io.stderr = File
 
-analyzer function io.write(...: ...string)
+analyzer function io.write(...: ...(string | number))
 	for i, v in ipairs({...}) do
 		if v:IsLiteral() then
 			io.write(tostring(v:GetData()))
