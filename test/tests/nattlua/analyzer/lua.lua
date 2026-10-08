@@ -697,3 +697,12 @@ analyze[[
         local x = line
     end
 ]]
+
+analyze[[
+    -- table.concat can join a part of the list
+    local a = table.concat({"a", "b", "c"}, ",", 2, 3)
+    attest.equal(a, _ as string)
+    local b = table.concat({"a", "b", "c"}, ",", 2)
+    attest.equal(b, _ as string)
+    attest.equal(table.concat({"a", "b"}, ","), "a,b")
+]]

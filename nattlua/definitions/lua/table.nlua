@@ -3,8 +3,11 @@ type Modules["table.new"] = function=(number, number)>({[number] = any})
 type Modules["table.clear"] = function=(Table)>()
 
 do -- Basic table manipulation functions
-	analyzer function table.concat(tbl: List<|string|>, separator: string | nil)
+	analyzer function table.concat(tbl: List<|string|>, separator: string | nil, from: number | nil, to: number | nil)
 		if tbl.Type == "any" then return types.String() end
+
+		-- only part of the list is joined
+		if (from and not from:IsNil()) or (to and not to:IsNil()) then return types.String() end
 
 		return tbl:Concat(separator)
 	end
