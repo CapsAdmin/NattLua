@@ -1213,3 +1213,12 @@ analyze[[
     attest.equal(cache[section], {})
     cache[section][key] = true
 ]]
+
+analyze[[
+    -- indexing a table that has a range as key with a number we know nothing about
+    local type T = {[0 .. 9] = number}
+    local type w = T[number]
+    attest.equal<|w, nil | number|>
+    local t = _ as {[1 .. inf] = string}
+    attest.equal(t[_ as number], _ as nil | string)
+]]

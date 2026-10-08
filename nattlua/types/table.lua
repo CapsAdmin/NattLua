@@ -767,8 +767,16 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType | false), (any | nil)]
 						union:AddType(val)
 					end
 				end
-			elseif keyval.key.Type == key.Type or keyval.key.Type == "any" then
-				if keyval.key:IsLiteral() then
+			elseif
+				keyval.key.Type == key.Type or
+				keyval.key.Type == "any" or
+				-- {[0 .. 9] = string}[number]
+				(
+					keyval.key.Type == "range" and
+					key.Type == "number"
+				)
+			then
+				if keyval.key:IsLiteral() or keyval.key.Type == "range" then
 					local val = keyval.val
 
 					if is_bounded and val.Type == "union" and val:IsNil() then
