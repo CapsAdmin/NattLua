@@ -122,7 +122,7 @@ return {
 						end
 					end
 				else
-					local obj = self:AnalyzeExpression(node.value_expression)
+					local obj = self:Assert(self:AnalyzeExpression(node.value_expression))
 
 					if
 						(

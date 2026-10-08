@@ -1137,3 +1137,18 @@ test("repro number is not a subset of nil", function()
 		end
 	]=])
 end)
+
+analyze(
+	[[
+    -- a failing call as the last positional value in a table constructor should report the error
+    local f = nil
+    local t = {f()}
+]],
+	"cannot be called"
+)
+analyze(
+	[[
+    local t = {(5)()}
+]],
+	"cannot be called"
+)
