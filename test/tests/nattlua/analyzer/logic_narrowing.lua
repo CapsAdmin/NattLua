@@ -48,3 +48,15 @@ pending[[
     if Any() then x = x - 1 end -- 0
     attest.equal(x, 0)
 ]]
+
+do -- the left/right sources of unions can be cyclic (x = x and a or b), tracking should not recurse forever
+	local Union = require("nattlua.types.union").Union
+	local Number = require("nattlua.types.number").Number
+	local Nil = require("nattlua.types.symbol").Nil
+	local analyzer = analyze[[local x = 1]]
+	local a = Union({Number(), Nil()})
+	local b = Union({Number(), Nil()})
+	a:SetLeftRightSource(b, Number(), "or")
+	b:SetLeftRightSource(a, Number(), "and")
+	analyzer.narrowing_store:TrackDependentUpvalues(a, true, analyzer)
+end

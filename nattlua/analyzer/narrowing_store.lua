@@ -202,7 +202,14 @@ do
 		end
 	end
 
-	function META:TrackDependentUpvalues(obj, follow_intermediate, analyzer)
+	function META:TrackDependentUpvalues(obj, follow_intermediate, analyzer, visited)
+		-- the left/right sources of a union can lead back to a union we already visited
+		-- (e.g. `x = x and a or b` when x is reassigned), so remember what we have seen
+		visited = visited or {}
+
+		if visited[obj] then return end
+
+		visited[obj] = true
 		local upvalue = obj:GetUpvalue()
 
 		if not upvalue then
@@ -216,8 +223,8 @@ do
 				local lr = obj:GetLeftRightSource()
 
 				if lr then
-					self:TrackDependentUpvalues(lr.left, true, analyzer)
-					self:TrackDependentUpvalues(lr.right, true, analyzer)
+					self:TrackDependentUpvalues(lr.left, true, analyzer, visited)
+					self:TrackDependentUpvalues(lr.right, true, analyzer, visited)
 				end
 			end
 
@@ -250,8 +257,8 @@ do
 			local lr = val:GetLeftRightSource()
 
 			if lr then
-				self:TrackDependentUpvalues(lr.left, true, analyzer)
-				self:TrackDependentUpvalues(lr.right, true, analyzer)
+				self:TrackDependentUpvalues(lr.left, true, analyzer, visited)
+				self:TrackDependentUpvalues(lr.right, true, analyzer, visited)
 			end
 		end
 	end
