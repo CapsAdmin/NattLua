@@ -194,3 +194,22 @@ local op = bit.bor(bit.lshift(b3, 24), bit.lshift(b2, 16), bit.lshift(b1, 8), b0
 local cond = bit.rshift(op, 28)
 attest.equal(cond <= 15, _ as boolean)
 ]]
+analyze[[
+    -- strings that look like numbers or symbols are different types from the number or symbol
+    local type A = 1 | "1"
+    local x: A = "1"
+    local y: A = 1
+    local type B = true | "true"
+    local z: B = "true"
+    local w: B = true
+    local type C = nil | "nil"
+    local v: C = "nil"
+    local u: C = nil
+]]
+analyze(
+	[[
+    local type A = 1 | "1"
+    local x: A = "2"
+]],
+	"is not a subset"
+)

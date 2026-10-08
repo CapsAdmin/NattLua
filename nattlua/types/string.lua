@@ -19,6 +19,17 @@ META:GetSet("PatternContract", false--[[# as false | string]])
 local STRING_ID = "string"
 local new
 
+-- The hash is used as a key together with the hashes of other types (in unions and tables),
+-- so it must not collide with the hash of a number, a symbol or a range.
+-- Without the prefix "1", "true" and "nil" would have the same hash as 1, true and nil.
+local function compute_hash(data--[[#: string | nil]], pattern--[[#: string | nil]])
+	if pattern then return "$" .. pattern end
+
+	if data then return "\"" .. data end
+
+	return STRING_ID
+end
+
 function META:GetHashForMutationTracking()
 	if self.Data then return self.Hash end
 
@@ -58,7 +69,7 @@ function new(data--[[#: string | nil]], pattern--[[#: string | nil]])
 		Upvalue = false,
 		Contract = false,
 		MetaTable = false,
-		Hash = pattern or data or STRING_ID,
+		Hash = compute_hash(data, pattern),
 		lua_compiler = false,
 	}
 end
@@ -117,7 +128,7 @@ function META:CopyLiteralness(obj--[[#: TBaseType]])
 
 		if not obj:IsLiteral() then
 			self.Data = false
-			self.Hash = self.PatternContract or STRING_ID
+			self.Hash = compute_hash(nil, self.PatternContract or nil)
 		end
 	end
 

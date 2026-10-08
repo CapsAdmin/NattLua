@@ -22,3 +22,17 @@ end)
 test("any should be contained within 'foo'", function()
 	assert(shared.IsSubsetOf(any, foo))
 end)
+
+test("a literal string should not be equal to the number, symbol or range it looks like", function()
+	local LNumber = require("nattlua.types.number").LNumber
+	local LNumberRange = require("nattlua.types.range").LNumberRange
+	local Union = require("nattlua.types.union").Union
+	local True = require("nattlua.types.symbol").True
+	local Nil = require("nattlua.types.symbol").Nil
+	assert(not shared.Equal(LString("1"), LNumber(1)))
+	assert(not shared.Equal(LString("1..2"), LNumberRange(1, 2)))
+	assert(Union({LNumber(1), LString("1")}):GetCardinality() == 2)
+	assert(Union({True(), LString("true")}):GetCardinality() == 2)
+	assert(Union({Nil(), LString("nil")}):GetCardinality() == 2)
+	assert(Union({String(), LString("string")}):GetCardinality() == 2)
+end)
