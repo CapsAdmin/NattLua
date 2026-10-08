@@ -1194,3 +1194,22 @@ do -- unknown special fields (like the old @Self) should be reported, not crash 
 		"special field .- does not exist"
 	)
 end
+
+analyze[[
+    -- lazily creating tables with keys we know nothing about
+    local cache = {}
+
+    local function add(section: any, key: any, subkey: any)
+        cache[section] = cache[section] or {}
+        cache[section][key] = cache[section][key] or {}
+        cache[section][key][subkey] = true
+    end
+]]
+analyze[[
+    local cache = {}
+    local section = _ as any
+    local key = _ as any
+    cache[section] = {}
+    attest.equal(cache[section], {})
+    cache[section][key] = true
+]]

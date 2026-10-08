@@ -20,7 +20,13 @@ function META:Copy()
 	return self
 end
 
-function META:GetHashForMutationTracking() end
+-- An unknown key can't be tracked by its value, but writes and reads through the same variable
+-- (t[k] = t[k] or {}; t[k][x] = 1) are still the same key.
+function META:GetHashForMutationTracking()
+	local upvalue = self:GetUpvalue()
+
+	if upvalue then return upvalue:GetHashForMutationTracking() end
+end
 
 function META:__tostring()
 	return "any"
