@@ -674,3 +674,26 @@ analyze[[
         local X = 10
     end
 ]]
+
+analyze[[
+    -- the iterator of io.lines and file:lines() ends with nil
+    local f = io.open("x", "rb")
+
+    if f then
+        for line in f:lines() do
+            local x = line:sub(1, 1)
+        end
+
+        for line in f:lines("*l") do
+            local x = line:sub(1, 1)
+        end
+    end
+
+    for line in io.lines("file.txt") do
+        local x = line:upper()
+    end
+
+    for line in io.lines("file.txt", "*l") do
+        local x = line
+    end
+]]

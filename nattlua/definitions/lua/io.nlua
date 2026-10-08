@@ -20,7 +20,7 @@ type io = {
 	write = function=(...string)>(nil),
 	flush = function=()>(boolean | nil, string | nil),
 	read = check_read_args,
-	lines = function=()>(function=()>(string)),
+	lines = function=(filename: string | nil, ...(string | number))>(function=()>(string | nil)),
 	setvbuf = function=(mode: "no" | "full" | "line", size: number | nil)>(boolean | nil, string | nil),
 	seek = function=(mode: "set" | "cur" | "end", offset: number | nil)>(number | nil, string | nil),
 }
@@ -31,7 +31,7 @@ type File = {
 	read = function <|self: File, ...: ...pattern|>
 		return check_read_args<|...|>
 	end,
-	lines = function=(self)>(function=()>(string)),
+	lines = function=(self, ...(string | number))>(function=()>(string | nil)),
 	setvbuf = function=(self, mode: "no" | "full" | "line", size: number | nil)>(boolean | nil, string | nil),
 	seek = function=(self, mode: "set" | "cur" | "end" | nil, offset: number | nil)>(number | nil, string | nil),
 }
