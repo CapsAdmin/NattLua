@@ -731,3 +731,11 @@ analyze[[
     if _ as boolean then os.exit(0) end
     if _ as boolean then os.exit(true, true) end
 ]]
+
+analyze[[
+    -- jit.on and jit.off without arguments change the global state
+    jit.on()
+    jit.off()
+    jit.flush()
+    jit.off(true)
+]]
