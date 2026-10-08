@@ -993,6 +993,10 @@ end
 -- Add a table field dependency: tbl[field] depends on source_upvalue
 -- When source_upvalue narrows, the table field should narrow too
 function META:AddTableFieldDependency(tbl, field, source_upvalue)
+	-- narrowing is applied by mutating the table, which only makes sense for actual tables
+	-- (the object may be any, nil, a union, etc. if it was not typed or the assignment was invalid)
+	if tbl.Type ~= "table" then return nil end
+
 	local id = self:next_id()
 	local constraint = {
 		id = id,

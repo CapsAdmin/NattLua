@@ -1877,3 +1877,29 @@ analyze([[
         end
     end
 ]])
+analyze([[
+    -- assigning a narrowable arithmetic result to a field of an untyped table should not crash
+    local A = 2147483648
+    local B = 64
+    local C = A / B
+    local t = _ as any
+    t.X = C
+
+    local function f(a)
+        if a > 0 then end
+    end
+]])
+analyze(
+	[[
+    local A = 2147483648
+    local B = 64
+    local C = A / B
+    local t = _ as {X = number} | nil
+    t.X = C
+
+    local function f(a)
+        if a > 0 then end
+    end
+]],
+	"undefined set"
+)
