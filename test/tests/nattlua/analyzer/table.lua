@@ -1152,3 +1152,12 @@ analyze(
 ]],
 	"cannot be called"
 )
+
+analyze(
+	[[
+    -- destructuring the result of a call that fails should report the error
+    local f = nil
+    local {a} = f()
+]],
+	"cannot be called"
+)
