@@ -1091,3 +1091,17 @@ analyze[[
     local s = _ as string
     local f = load(string.gmatch(s, ".*"))
 ]]
+
+analyze[[
+    -- passing a table to an unknown function makes every key match, so the methods end up calling
+    -- themselves through different copies of the same function, with two calls this was exponential
+    local unknown = _ as any
+    local PANEL = {}
+
+    function PANEL:Init()
+        self:A()
+        self:B()
+    end
+
+    unknown(PANEL)
+]]

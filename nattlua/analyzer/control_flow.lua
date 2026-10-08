@@ -406,8 +406,17 @@ return function(META--[[#: any]])
 		META.max_callstack = 100
 		META.max_recursion_unrolls = 25
 
+		-- copies of a function (like the ones made when a table is passed to an any call) are the same function
+		local function get_function_key(obj)
+			return obj.GetFunctionBodyNode and obj:GetFunctionBodyNode() or obj
+		end
+
 		function META:PushCallFrame(obj, call_node, not_recursive_call)
-			if self.recursively_called[obj] then return self.recursively_called[obj] end
+			local function_key = get_function_key(obj)
+
+			if self.recursively_called[function_key] then
+				return self.recursively_called[function_key]
+			end
 
 			local current_unrolls = 0
 			local same_func_count = 0
@@ -416,7 +425,9 @@ return function(META--[[#: any]])
 				for _, frame in ipairs(self:GetCallStack()) do
 					if frame.call_node == call_node then current_unrolls = current_unrolls + 1 end
 
-					if frame.obj == obj then same_func_count = same_func_count + 1 end
+					if get_function_key(frame.obj) == function_key then
+						same_func_count = same_func_count + 1
+					end
 				end
 			end
 
@@ -436,12 +447,12 @@ return function(META--[[#: any]])
 
 					if obj:IsExplicitOutputSignature() then
 						-- so if we have explicit return types, just return those
-						self.recursively_called[obj] = obj:GetOutputSignature():CopyForReturn()
-						return self.recursively_called[obj]
+						self.recursively_called[function_key] = obj:GetOutputSignature():CopyForReturn()
+						return self.recursively_called[function_key]
 					end
 
-					self.recursively_called[obj] = Tuple():AddRemainder(Tuple({Any()}):SetRepeat(math_huge))
-					return self.recursively_called[obj]
+					self.recursively_called[function_key] = Tuple():AddRemainder(Tuple({Any()}):SetRepeat(math_huge))
+					return self.recursively_called[function_key]
 				end
 			end
 
