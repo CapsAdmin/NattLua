@@ -1064,3 +1064,24 @@ do
 	local i = a:GetLocalOrGlobalValue(LString("i"))
 	equal(i:GetData(), 2)
 end
+
+do -- defining a method on a value that is not a table should not crash
+	analyze[[
+		local x = _ as any
+		function x:Foo() end
+	]]
+	analyze(
+		[[
+		local x = 5
+		function x:Foo() end
+	]],
+		"undefined set"
+	)
+	analyze(
+		[[
+		local x = _ as {} | number
+		function x:Foo() end
+	]],
+		"undefined set"
+	)
+end

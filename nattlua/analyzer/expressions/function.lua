@@ -43,7 +43,7 @@ local function analyze_arguments(self, node, func)
 		if val then
 			if val:GetContract() then
 				args[1] = val
-			elseif val:GetSelfArgument() then
+			elseif val.Type == "table" and val:GetSelfArgument() then
 				args[1] = val:GetSelfArgument()
 			else
 				args[1] = Union({Any(), val})
