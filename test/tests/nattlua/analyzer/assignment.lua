@@ -181,3 +181,13 @@ end
 
 test<|{Token<||>}|>
 ]]
+
+analyze(
+	[[
+    -- a failing call as the key of an index assignment should report the error
+    local t = {}
+    local f = nil
+    t[f()] = 1
+]],
+	"cannot be called"
+)

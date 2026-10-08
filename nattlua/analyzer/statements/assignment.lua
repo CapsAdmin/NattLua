@@ -52,10 +52,10 @@ return {
 				left[left_pos] = ConstString(exp_key.value:GetValueString())
 			elseif exp_key.Type == "expression_postfix_expression_index" then
 				-- foo[bar] = *
-				left[left_pos] = self:AnalyzeExpression(exp_key.expression)
+				left[left_pos] = self:Assert(self:AnalyzeExpression(exp_key.expression))
 			elseif exp_key.Type == "expression_binary_operator" then
 				-- foo.bar = *
-				left[left_pos] = self:AnalyzeExpression(exp_key.right)
+				left[left_pos] = self:Assert(self:AnalyzeExpression(exp_key.right))
 			else
 				self:FatalError("unhandled assignment expression " .. tostring(exp_key:Render()))
 			end
