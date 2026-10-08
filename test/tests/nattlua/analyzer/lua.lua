@@ -724,3 +724,10 @@ analyze[[
     attest.equal(select("#", 1, 2), 2)
     attest.equal(select(2, "a", "b", "c"), "b")
 ]]
+
+analyze[[
+    -- os.exit can be called without an exit code
+    if _ as boolean then os.exit() end
+    if _ as boolean then os.exit(0) end
+    if _ as boolean then os.exit(true, true) end
+]]
