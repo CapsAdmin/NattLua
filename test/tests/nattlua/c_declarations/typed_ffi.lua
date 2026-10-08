@@ -664,3 +664,14 @@ analyze[=[
 	attest.equal(a, _ as TCData<|{[number] = number}|>)
 	attest.equal(b, _ as TCData<|{[number] = number}|>)
 ]=]
+analyze[=[
+	-- reading an array or pointer with an unknown index gives the element type, not nil
+	local a = ffi.new("uint32_t[10]")
+	local b = ffi.new("uint32_t[?]", 10)
+	local c = ffi.new("uint32_t *")
+	local i = _ as number
+	attest.equal(a[i], _ as number)
+	attest.equal(b[i], _ as number)
+	attest.equal(c[i], _ as number)
+	local x = a[i] * 7
+]=]

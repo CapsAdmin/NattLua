@@ -88,6 +88,9 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 				obj = T[key]
 			end
 
+			-- reading an array or pointer with an unknown index is not an error and never gives nil
+			if is_array or is_pointer then obj = obj ~ nil end
+
 			if type(obj) == "table" and keysof<|obj|> == number then
 				return TCData<|obj|> | nil
 			end
