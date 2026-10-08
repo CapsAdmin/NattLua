@@ -197,7 +197,8 @@ do
 							local len = b:GetInputSignature():GetTupleLength()
 							local new = func:GetInputSignature():Copy(nil, true)
 
-							if not func:GetInputSignature():IsInfinite() then
+							-- a function that takes any number of arguments has no length to cut the signature to
+							if len ~= math.huge and not func:GetInputSignature():IsInfinite() then
 								local val, err = new:Slice(1, len)
 
 								if not val then

@@ -1085,3 +1085,9 @@ do -- defining a method on a value that is not a table should not crash
 		"undefined set"
 	)
 end
+
+analyze[[
+    -- passing a function that takes any number of arguments where a callback is expected
+    local s = _ as string
+    local f = load(string.gmatch(s, ".*"))
+]]
