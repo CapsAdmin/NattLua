@@ -656,3 +656,11 @@ if false then
 		attest.equal(tonumber(c), 0)
 	]=]
 end
+analyze[=[
+	-- the length of a variable length array is given when the array is created
+	local vla = ffi.typeof("int[?]")
+	local a = ffi.new(vla, 4)
+	local b = vla(4)
+	attest.equal(a, _ as TCData<|{[number] = number}|>)
+	attest.equal(b, _ as TCData<|{[number] = number}|>)
+]=]

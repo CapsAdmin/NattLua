@@ -58,7 +58,12 @@ local function gen(parser, ...)
 		local ct = select(i, ...)
 
 		if not ct then
-			error("expected ctype or value to fill $ or ? at argument #" .. i, 2)
+			if v.tokens["$"]:GetValueString() == "?" then
+				-- the length of a variable length array can be given later by ffi.new(ct, n) or ct(n)
+				ct = Number()
+			else
+				error("expected ctype or value to fill $ or ? at argument #" .. i, 2)
+			end
 		end
 
 		if ct.Type == "union" then
