@@ -45,7 +45,8 @@ return {
 
 				if max_length ~= math_huge then
 					for i = 1, max_length do
-						tup:Set(i, values:GetAtTupleIndex(i))
+						-- GetAtTupleIndex returns nothing if every possible tuple is nil at this index
+						tup:Set(i, values:GetAtTupleIndex(i) or Nil())
 					end
 
 					values = tup

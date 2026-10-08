@@ -123,3 +123,14 @@ for k, v in sorted_pairs(t) do
 	attest.equal(v, _ as {["functions"] = {}, ["members"] = {}})
 end
 ]]
+
+analyze[[
+    -- every return path of the iterator is nil at the second index
+    local function it()
+        if _ as boolean then return nil, nil end
+
+        return nil
+    end
+
+    for x, y in it do end
+]]
