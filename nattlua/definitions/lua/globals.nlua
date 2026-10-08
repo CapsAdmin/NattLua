@@ -477,8 +477,13 @@ type xpcall = ReturnIfNonLiteral<|
 	end
 |>
 type select = ReturnIfNonLiteral<|
-	analyzer function(index: 1 .. inf | "#", ...: ...any): ...any
+	analyzer function(index: -inf .. -1 | 1 .. inf | "#", ...: ...any): ...any
 		local x = ...
+
+		-- a negative index counts from the end
+		if index:GetData() ~= "#" and index:GetData() < 0 then
+			return types.Tuple():AddRemainder(types.Tuple({types.Any()}):SetRepeat(math.huge))
+		end
 
 		if x and x.Type == "tuple" then
 			if index:GetData() == "#" then return x:GetSafeLength() end

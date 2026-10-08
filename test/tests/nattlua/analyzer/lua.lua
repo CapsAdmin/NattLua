@@ -714,3 +714,13 @@ analyze[[
     local function c() if _ as boolean then error(nil) end end
     local function d() if _ as boolean then error(setmetatable({}, {__tostring = function() return "x" end}), 0) end end
 ]]
+
+analyze[[
+    -- select accepts negative indices
+    local a = select(-1, 1, 2)
+    local function f(...)
+        return select(-1, ...)
+    end
+    attest.equal(select("#", 1, 2), 2)
+    attest.equal(select(2, "a", "b", "c"), "b")
+]]
