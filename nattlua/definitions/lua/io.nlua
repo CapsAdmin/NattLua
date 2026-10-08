@@ -37,7 +37,10 @@ type File = {
 }
 type io.open = function=(string, string | nil)>(nil | File, nil | string)
 type io.popen = function=(string, string | nil)>(nil | File, nil | string)
-type io.output = function=()>(File)
+type io.output = function=(nil | string | File)>(File)
+type io.input = function=(nil | string | File)>(File)
+type io.close = function=(nil | File)>(boolean | nil, string, number | nil)
+type io.tmpfile = function=()>(File)
 type io.type = function=(File)>("file" | "closed file" | nil)
 type io.stdout = File
 type io.stdin = File

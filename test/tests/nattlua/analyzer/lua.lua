@@ -746,3 +746,14 @@ analyze[[
     io.write(_ as number)
     io.write(_ as string | number)
 ]]
+
+analyze[[
+    -- io functions that work on the default input and output files
+    local out = io.output()
+    io.output("file.txt")
+    local input = io.input()
+    io.input("file.txt")
+    local tmp = io.tmpfile()
+    io.close(tmp)
+    io.close()
+]]
