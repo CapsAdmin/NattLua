@@ -63,3 +63,29 @@ test(tostring(B) .. " should equal the union of " .. tostring(A) .. " and " .. t
 end)
 
 assert(tostring(Union()) == "|")
+
+test("adding numbers, strings and ranges to a union should not scan the union", function()
+	local LString = require("nattlua.types.string").LString
+	local LNumberRange = require("nattlua.types.range").LNumberRange
+	local equal = shared.Equal
+	local calls = 0
+	shared.Equal = function(...)
+		calls = calls + 1
+		return equal(...)
+	end
+	local ok, err = pcall(function()
+		local u = Union()
+
+		for i = 1, 200 do
+			u:AddType(LNumber(i))
+			u:AddType(LNumber(i))
+			u:AddType(LNumberRange(i, i + 1))
+			u:AddType(LString(tostring(i)))
+		end
+
+		assert(u:GetCardinality() == 600)
+	end)
+	shared.Equal = equal
+	assert(ok, err)
+	assert(calls == 0, "shared.Equal was called " .. calls .. " times")
+end)

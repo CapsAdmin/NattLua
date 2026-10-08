@@ -121,6 +121,22 @@ local function find_index(self--[[#: TUnion]], obj--[[#: any]])
 	return nil
 end
 
+-- shared.Equal only compares the hash of these types, so if the union has no entry
+-- for the hash it cannot contain an equal type, and there is no need to scan it
+local equal_by_hash = {number = true, string = true, range = true}
+
+local function contains_equal(self--[[#: TUnion]], obj--[[#: any]])
+	local s = hash(obj)
+
+	if s then
+		if self.literal_data_cache[s] then return true end
+
+		if equal_by_hash[obj.Type] then return false end
+	end
+
+	return find_index(self, obj) ~= nil
+end
+
 function META:AddType(e--[[#: TBaseType]])
 	if e.Type == "union" then
 		for i = 1, #e.Data do
@@ -130,13 +146,7 @@ function META:AddType(e--[[#: TBaseType]])
 		return self
 	end
 
-	do
-		local s = hash(e)
-
-		if s and self.literal_data_cache[s] then return self end
-	end
-
-	if find_index(self, e) then return self end
+	if contains_equal(self, e) then return self end
 
 	add(self, e)
 	return self
@@ -153,11 +163,8 @@ local function add_data(self, data--[[#: List<|TBaseType|>]])
 
 			for j = 1, ulen do
 				local w = v.Data[j]
-				local s = hash(w)
 
-				if s and self.literal_data_cache[s] then goto w_continue end
-
-				if find_index(self, w) then goto w_continue end
+				if contains_equal(self, w) then goto w_continue end
 
 				add(self, w)
 
@@ -167,11 +174,7 @@ local function add_data(self, data--[[#: List<|TBaseType|>]])
 			goto continue
 		end
 
-		local s = hash(v)
-
-		if s and self.literal_data_cache[s] then goto continue end
-
-		if find_index(self, v) then goto continue end
+		if contains_equal(self, v) then goto continue end
 
 		add(self, v)
 
