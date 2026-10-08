@@ -198,3 +198,37 @@ analyze[[
     attest.equal(b, 22)
     attest.equal(c, 33)
 ]]
+
+do -- indexing a call result that is a union of tuples (return paths with different lengths from an untyped function)
+	analyze[[
+        local function dec(str)
+            if not str then return {a = 1}, "empty string" end
+            return {a = 2}
+        end
+
+        local function read(path)
+            return dec(path)
+        end
+
+        local function get(path)
+            return read(path).a
+        end
+    ]]
+	analyze(
+		[[
+        local function dec(str)
+            if not str then return nil, "empty string" end
+            return {}
+        end
+
+        local function read(path)
+            return dec(path)
+        end
+
+        local function get(path, key, def)
+            return read(path)[key] or def
+        end
+    ]],
+		"undefined get"
+	)
+end

@@ -182,7 +182,7 @@ local function index_union(analyzer, obj, key)
 	local union = Union()
 
 	for _, obj in ipairs(obj:GetData()) do
-		if obj.Type == "tuple" then obj = analyzer:IndexOperator(obj, key) end
+		if obj.Type == "tuple" then obj = analyzer:GetFirstValue(obj) end
 
 		-- if we have a union with an empty table, don't do anything
 		-- ie {[number] = string} | {}
