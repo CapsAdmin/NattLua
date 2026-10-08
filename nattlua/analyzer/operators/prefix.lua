@@ -152,6 +152,9 @@ return {
 			return r
 		end
 
+		-- a call expression evaluates to a tuple, we want to look at its first value
+		if r.Type == "tuple" then r = r:GetWithNumber(1) or Nil() end
+
 		if r.Type == "union" then
 			local new_union = Union()
 			local truthy_union = Union():SetUpvalue(r:GetUpvalue())
