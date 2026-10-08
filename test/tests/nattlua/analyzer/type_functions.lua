@@ -831,3 +831,18 @@ end
 
 foo(_ as any)
 ]]
+
+analyze(
+	[[
+    -- calling an undefined generic in a type expression should report it
+    local x = 1 as UNDEFINED<||>
+]],
+	"has no key"
+)
+analyze(
+	[[
+    local function f() end
+    local x = f() as UNDEFINED<|1|>
+]],
+	"has no key"
+)

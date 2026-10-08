@@ -192,7 +192,7 @@ do
 
 	function META:AnalyzeTypeExpression(node, parent_obj)
 		self:PushAnalyzerEnvironment("typesystem")
-		local obj = self:AnalyzeExpression(node)
+		local obj = self:Assert(self:AnalyzeExpression(node))
 		self:PopAnalyzerEnvironment()
 
 		if obj.Type == "table" then
