@@ -6,6 +6,7 @@ local tostring = _G.tostring
 local tonumber = _G.tonumber
 local setmetatable = _G.setmetatable
 local type = _G.type
+local ipairs = _G.ipairs
 local shared = require("nattlua.types.shared")
 local error_messages = require("nattlua.error_messages")
 local bit = require("nattlua.other.bit")
@@ -111,7 +112,117 @@ function META:IsNan()
 	return self:GetMin() ~= self:GetMin() or self:GetMax() ~= self:GetMax()
 end
 
+local math_huge = math.huge
+
+-- the smallest and the largest value of l op r when l is somewhere in lmin..lmax and r in rmin..rmax
+local function interval_operator(
+	op--[[#: string]],
+	lmin--[[#: number]],
+	lmax--[[#: number]],
+	rmin--[[#: number]],
+	rmax--[[#: number]]
+)--[[#: number | nil, number | nil]]
+	if op == "+" then
+		return lmin + rmin, lmax + rmax
+	elseif op == "-" then
+		return lmin - rmax, lmax - rmin
+	elseif op == "*" then
+		local lo, hi = math_huge, -math_huge
+
+		for _, a in ipairs{lmin, lmax} do
+			for _, b in ipairs{rmin, rmax} do
+				local product = a * b
+
+				-- 0 * inf is nan, but a range that has 0 in it has 0
+				if product ~= product then product = 0 end
+
+				if product < lo then lo = product end
+
+				if product > hi then hi = product end
+			end
+		end
+
+		return lo, hi
+	elseif op == "/" then
+		-- dividing by something that has 0 in it can give anything
+		if rmin <= 0 and rmax >= 0 then return -math_huge, math_huge end
+
+		local lo, hi = math_huge, -math_huge
+
+		for _, a in ipairs{lmin, lmax} do
+			for _, b in ipairs{rmin, rmax} do
+				local quotient = a / b
+
+				if quotient ~= quotient then return -math_huge, math_huge end
+
+				if quotient < lo then lo = quotient end
+
+				if quotient > hi then hi = quotient end
+			end
+		end
+
+		return lo, hi
+	elseif op == "%" then
+		if rmin > 0 then
+			-- the result is 0 .. divisor - 1, but if the left side is a short range that doesn't
+			-- wrap around at the divisor it is only a part of that
+			if
+				rmin == rmax and
+				rmin ~= math_huge and
+				lmin ~= -math_huge and
+				lmax ~= math_huge and
+				lmax - lmin < rmin
+			then
+				local lo, hi = lmin % rmin, lmax % rmin
+
+				if lo <= hi then return lo, hi end
+			end
+
+			return 0, rmax == math_huge and math_huge or rmax - 1
+		elseif rmax < 0 then
+			return rmin == -math_huge and -math_huge or rmin + 1, 0
+		end
+
+		return -math_huge, math_huge
+	end
+end
+
+local function interval_result(lo--[[#: number | nil]], hi--[[#: number | nil]])
+	if lo == nil or hi == nil then return nil end
+
+	if lo ~= lo or hi ~= hi then return META.New(LNumber(-math_huge), LNumber(math_huge)) end
+
+	-- not -0
+	if lo == 0 then lo = 0 end
+
+	if hi == 0 then hi = 0 end
+
+	if lo == hi then return LNumber(lo) end
+
+	return META.New(LNumber(lo), LNumber(hi))
+end
+
 function META.BinaryOperator(l--[[#: TRange]], r--[[#: TRange | TNumber]], op--[[#: string]])
+	do
+		local lmin, lmax = l:GetMin(), l:GetMax()
+		local rmin, rmax
+
+		if r.Type == "range" then
+			rmin, rmax = (r--[[# as TRange]]):GetMin(), (r--[[# as TRange]]):GetMax()
+		elseif r.Type == "number" and (r--[[# as any]]):GetData() then
+			rmin = (r--[[# as any]]):GetData()
+			rmax = rmin
+		elseif r.Type == "number" then
+			rmin, rmax = -math_huge, math_huge
+		end
+
+		if type(lmin) == "number" and type(lmax) == "number" and type(rmin) == "number" then
+			local result = interval_result(interval_operator(op, lmin, lmax, rmin, rmax))
+
+			if result then return result end
+		end
+	end
+
 	if r.Type == "range" then
 		return META.New(
 			assert(l.MinNumber:BinaryOperator(r.MinNumber, op)),
@@ -174,7 +285,18 @@ function META:IsNumeric()
 	return type(self:GetMin()) == "number" and type(self:GetMax()) == "number"
 end
 
+-- what a number operator on a number and a range is
+local function number_range_operator(
+	op--[[#: string]],
+	l--[[#: number]],
+	rmin--[[#: number]],
+	rmax--[[#: number]]
+)
+	return interval_result(interval_operator(op, l, l, rmin, rmax))
+end
+
 return {
 	LNumberRange = LNumberRange,
 	TRange = TRange,
+	NumberRangeOperator = number_range_operator,
 }

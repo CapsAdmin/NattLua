@@ -2119,6 +2119,16 @@ function META:ApplyEarlyReturnNarrowing(scope, original_values)
 			goto continue
 		end
 
+		-- x == y being true only means x is y when y is one value, if it is 0 | 0..inf then x being
+		-- one of those is all that is known and nothing is left to exclude after the return
+		if literal.Type == "union" and literal:GetCardinality() == 1 then
+			literal = literal:GetData()[1]
+		end
+
+		if literal.Type == "union" or literal.Type == "range" or not literal:IsLiteral() then
+			goto continue
+		end
+
 		local current_domain = self:GetEffectiveDomain(upvalue)
 
 		if not current_domain then current_domain = original_values[upvalue] end

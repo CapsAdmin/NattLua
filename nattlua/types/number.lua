@@ -208,6 +208,10 @@ do
 			local l_max = l.Data
 			local r_min = r:GetMin()
 			local r_max = r:GetMax()
+			local result = require("nattlua.types" .. ".range").NumberRangeOperator(op, l_min, r_min, r_max)
+
+			if result then return result end
+
 			return LNumberRange(func(l_min, r_min), func(l_max, r_max))
 		end
 

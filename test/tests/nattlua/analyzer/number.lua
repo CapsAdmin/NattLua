@@ -101,3 +101,19 @@ analyze[[
     local x = _ as 0 .. inf
     attest.equal(-x, _ as -inf .. 0)
 ]]
+
+-- arithmetic on a range that is open ended
+analyze[[
+    local function f(decimal: number)
+        if decimal <= 0xFFFF then
+            local mod = decimal % 64
+            attest.equal(mod, _ as 0 .. 63)
+            local char = string.char(128 + mod)
+        end
+    end
+]]
+analyze[[
+    local x = _ as 1 .. 3
+    attest.equal(10 - x, _ as 7 .. 9)
+    attest.equal(x - 10, _ as -9 .. -7)
+]]
