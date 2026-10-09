@@ -381,7 +381,7 @@ function META:__tostring()
 	return ("analyzer[%p][%s]"):format(self, self.config.file_path or self.config.file_name)
 end
 
-function META.New(config)
+function META.New(config--[[#: {[string] = any} | nil]])
 	config = config or {}
 
 	if config.should_crawl_untyped_functions == nil then

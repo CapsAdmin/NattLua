@@ -242,7 +242,7 @@ function META:Parse()
 	return self
 end
 
-function META:SetEnvironments(runtime, typesystem)
+function META:SetEnvironments(runtime--[[#: any]], typesystem--[[#: any]])
 	self.default_environment = {}
 	self.default_environment.runtime = runtime
 	self.default_environment.typesystem = typesystem

@@ -564,7 +564,7 @@ do
 			local dumpstack = jprofile.dumpstack
 			local depth = self.depth
 
-			jprofile.start((self.profile_mode == "line" and "l" or "f") .. "i" .. self.sampling_rate, function(thread, sample_count, vmstate)
+			jprofile.start((self.profile_mode == "line" and "l" or "f") .. "i" .. self.sampling_rate, function(thread--[[#: any]], sample_count--[[#: number]], vmstate--[[#: string]])
 				self:EmitEvent{
 					type = "sample",
 					stack = dumpstack(thread, "pl\n", depth),

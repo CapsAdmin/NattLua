@@ -13,7 +13,8 @@ local type = _G.type
 local ipairs = _G.ipairs
 local math_huge = _G.math.huge
 
-local function cast_lua_type_to_type(v)
+-- what a lua function gave or took, which can be any lua value
+local function cast_lua_type_to_type(v--[[#: any]])
 	local t = type(v)
 
 	if t == "table" and v.Type ~= nil then
@@ -47,7 +48,7 @@ local function cast_lua_type_to_type(v)
 	error(debug.traceback("NYI " .. tostring(t)))
 end
 
-local function cast_lua_types_to_types(tps)
+local function cast_lua_types_to_types(tps--[[#: List<|any|>]])
 	local tbl = {}
 
 	for i, v in ipairs(tps) do

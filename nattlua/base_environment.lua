@@ -16,7 +16,7 @@ if not _G.IMPORTS then
 	_G.IMPORTS = setmetatable(
 		{},
 		{
-			__index = function(self, key)
+			__index = function(self--[[#: any]], key--[[#: string]])
 				return function()
 					return _G["req" .. "uire"](key)
 				end
@@ -79,7 +79,7 @@ local function new_bootstrap_key(keys, name--[[#: string]])
 	return key
 end
 
-local function seed_bundle_bootstrap_globals(env, keys)
+local function seed_bundle_bootstrap_globals(env--[[#: any]], keys--[[#: any]])
 	local package_value = Table()
 	package_value:Set(new_bootstrap_key(keys, "loaded"), Table())
 	package_value:Set(new_bootstrap_key(keys, "preload"), Table())

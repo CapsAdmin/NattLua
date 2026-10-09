@@ -3,7 +3,7 @@
 local error_messages = require("nattlua.error_messages")
 local ipairs = _G.ipairs
 
-local function clear_unreachable(statements)
+local function clear_unreachable(statements--[[#: List<|Node|>]])
 	for _, stmt in ipairs(statements) do
 		stmt.Unreachable = false
 

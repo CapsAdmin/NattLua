@@ -125,7 +125,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables)
 	return copy
 end
 
-function META:Set(key, val)
+function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType]])
 	local unwrapped = self:Unwrap()
 
 	if unwrapped == self then
@@ -161,7 +161,7 @@ function META:__index(key)
 	if unwrapped ~= self then return unwrapped[key] end
 end
 
-function META.New(name)
+function META.New(name--[[#: string]])
 	return META.NewObject{
 		Type = "deferred",
 		Reference = false,

@@ -11,7 +11,7 @@ local type = _G.type
 local pairs = _G.pairs
 local loadstring = _G.loadstring or _G.load
 
-local function parse_args(args, allowed_options)
+local function parse_args(args--[[#: List<|string|>]], allowed_options--[[#: AnyTable]])
 	local options = {}
 	local parsed_args = {}
 	local option_lookup = {}
@@ -56,7 +56,7 @@ local function parse_args(args, allowed_options)
 	return parsed_args, options
 end
 
-local function get_compiler_config(config)
+local function get_compiler_config(config--[[#: AnyTable]])
 	local compiler_config = {}
 
 	for k, v in pairs(config.lexer) do
@@ -102,7 +102,7 @@ config.commands["run"] = {
 	description = "Run a NattLua file",
 	usage = "nattlua run <file> [args...]",
 	options = {},
-	cb = function(args)
+	cb = function(args--[[#: List<|string|>]])
 		assert(Compiler.LoadFile(args[1]))(table.unpack(args, 2))
 	end,
 }
@@ -115,7 +115,7 @@ config.commands["check"] = {
 		{name = "error-only", description = "Only print errors, not warnings"},
 		{name = "show-severity", description = "Show severity level for warnings"},
 	},
-	cb = function(args, options, config, cli)
+	cb = function(args--[[#: List<|string|>]], options--[[#: AnyTable]], config--[[#: AnyTable]], cli--[[#: AnyTable]])
 		local prof
 
 		if options.profile then prof = require("test.helpers.jit_profiler").New() end
@@ -171,7 +171,7 @@ config.commands["build"] = {
 	options = {
 		{name = "error-only", description = "Only print errors, not warnings"},
 	},
-	cb = function(args, options, config, cli)
+	cb = function(args--[[#: List<|string|>]], options--[[#: AnyTable]], config--[[#: AnyTable]], cli--[[#: AnyTable]])
 		local input_path = args[1]
 		local output_path = args[2]
 
@@ -212,7 +212,7 @@ config.commands["fmt"] = {
 			arg = "path",
 		},
 	},
-	cb = function(args, options, config, cli)
+	cb = function(args--[[#: List<|string|>]], options--[[#: AnyTable]], config--[[#: AnyTable]], cli--[[#: AnyTable]])
 		args[1] = args[1] or "./*"
 
 		if #args == 1 and args[1] == "-" then
@@ -279,7 +279,7 @@ config.commands["init"] = {
 		usage = "nattlua init [directory]",
 		options = {},
 	},
-	cb = function(args, options, cli)
+	cb = function(args--[[#: List<|string|>]], options--[[#: AnyTable]], cli--[[#: AnyTable]])
 		local directory = args[1] or "."
 
 		if not fs.is_directory(directory) then
@@ -384,7 +384,7 @@ config.commands["lsp"] = {
 		{name = "stdio", description = "Use stdio for communication"},
 		{name = "port", description = "TCP port to listen on", arg = "number"},
 	},
-	cb = function(args, options, cli)
+	cb = function(args--[[#: List<|string|>]], options--[[#: AnyTable]], cli--[[#: AnyTable]])
 		local options = {
 			stdio = options.stdio,
 			port = tonumber(options.port) or 8080,
@@ -650,7 +650,7 @@ function cli.main(...--[[#: ...any]])
 	end
 end
 
-function cli.get_files(tbl)
+function cli.get_files(tbl--[[#: AnyTable]])
 	local out = {}
 
 	if type(tbl.path) == "table" then

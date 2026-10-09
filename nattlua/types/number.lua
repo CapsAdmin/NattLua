@@ -150,46 +150,46 @@ end
 do
 	local inf = math.huge
 	local operators--[[#: {[string] = function=(number, number)>(number)}]] = {
-		["+"] = function(l, r)
+		["+"] = function(l--[[#: number]], r--[[#: number]])
 			return l + r
 		end,
-		["-"] = function(l, r)
+		["-"] = function(l--[[#: number]], r--[[#: number]])
 			return l - r
 		end,
-		["*"] = function(l, r)
+		["*"] = function(l--[[#: number]], r--[[#: number]])
 			return l * r
 		end,
-		["/"] = function(l, r)
+		["/"] = function(l--[[#: number]], r--[[#: number]])
 			return l / r
 		end,
-		["/idiv/"] = function(l, r)
+		["/idiv/"] = function(l--[[#: number]], r--[[#: number]])
 			return (math.modf(l / r))
 		end,
-		["%"] = function(l, r)
+		["%"] = function(l--[[#: number]], r--[[#: number]])
 			return l % r
 		end,
-		["^"] = function(l, r)
+		["^"] = function(l--[[#: number]], r--[[#: number]])
 			return l ^ r
 		end,
-		["&"] = function(l, r)
+		["&"] = function(l--[[#: number]], r--[[#: number]])
 			return bit.band(l, r)
 		end,
-		["|"] = function(l, r)
+		["|"] = function(l--[[#: number]], r--[[#: number]])
 			return bit.bor(l, r)
 		end,
-		["~"] = function(l, r)
+		["~"] = function(l--[[#: number]], r--[[#: number]])
 			return bit.bxor(l, r)
 		end,
-		["<<"] = function(l, r)
+		["<<"] = function(l--[[#: number]], r--[[#: number]])
 			return bit.lshift(l, r)
 		end,
-		[">>"] = function(l, r)
+		[">>"] = function(l--[[#: number]], r--[[#: number]])
 			return bit.rshift(l, r)
 		end,
 	}
 
 	for k, v in pairs(operators) do
-		operators[k] = function(l, r)
+		operators[k] = function(l--[[#: number]], r--[[#: number]])
 			if l == inf or r == inf then return inf end
 
 			return v(l, r)
@@ -223,19 +223,19 @@ end
 
 do
 	local operators--[[#: {[string] = function=(number)>(number)}]] = {
-		["+"] = function(x)
+		["+"] = function(x--[[#: number]])
 			return x
 		end,
-		["-"] = function(x)
+		["-"] = function(x--[[#: number]])
 			return -x
 		end,
-		["~"] = function(x)
+		["~"] = function(x--[[#: number]])
 			return bit.bnot(x)
 		end,
 	}
 
 	if bit == _G.bit32 then
-		operators["~"] = function(x)
+		operators["~"] = function(x--[[#: number]])
 			local result = bit32.bnot(x)
 
 			if result > 0x7FFFFFFF then return result - 0x100000000 end

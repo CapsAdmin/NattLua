@@ -88,7 +88,7 @@ return function(META--[[#: ref any]])
 		end
 
 		-- Enhanced uncertainty management using context system
-		function META:PushBreakUncertainty(loop_scope, is_uncertain)
+		function META:PushBreakUncertainty(loop_scope--[[#: LexicalScope]], is_uncertain--[[#: boolean]])
 			local uncertainty_state = {
 				loop_scope = loop_scope,
 				is_uncertain = is_uncertain,
@@ -114,7 +114,7 @@ return function(META--[[#: ref any]])
 		end
 
 		-- Enhanced loop entry using existing patterns
-		function META:EnterLoop(statement, condition_obj)
+		function META:EnterLoop(statement--[[#: Node]], condition_obj--[[#: TypeObject | nil]])
 			local loop_scope = self:PushConditionalScope(
 				statement,
 				condition_obj and condition_obj:IsTruthy() or nil,
@@ -197,7 +197,7 @@ return function(META--[[#: ref any]])
 		end
 
 		-- Context-aware break state management for nested loops
-		function META:PushLoopContext(statement, condition_obj)
+		function META:PushLoopContext(statement--[[#: Node]], condition_obj--[[#: TypeObject | nil]])
 			-- Save the current break state before entering nested context
 			local current_break = get_break_state(self)
 
@@ -344,7 +344,7 @@ return function(META--[[#: ref any]])
 		self:PopCurrentExpression()
 	end
 
-	function META:Return(node, types)
+	function META:Return(node--[[#: Node]], types--[[#: TypeObject]])
 		local scope = self:GetScope()
 		local function_scope = scope:GetNearestFunctionScope()
 
@@ -578,7 +578,7 @@ return function(META--[[#: ref any]])
 		print(node.Code:BuildSourceCodePointMessage(table.concat(str, ", "), start, stop, 1))
 	end
 
-	function META:PushConditionalScope(statement, truthy, falsy)
+	function META:PushConditionalScope(statement--[[#: Node]], truthy--[[#: boolean | nil]], falsy--[[#: boolean | nil]])
 		local scope = self:CreateAndPushScope()
 		scope:SetConditionalScope(true)
 		scope:SetStatement(statement)

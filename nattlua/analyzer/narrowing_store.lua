@@ -1,3 +1,7 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TUnion } = import("~/nattlua/types/kinds.lua")]]
 local ipairs = _G.ipairs
 local Union = require("nattlua.types.union").Union
@@ -5,6 +9,20 @@ local Nil = require("nattlua.types.symbol").Nil
 local shallow_copy = require("nattlua.other.tablex").copy
 local META = {}
 META.__index = META
+--[[#type META.@Name = "NarrowingStore"]]
+-- what a condition says about the variables and fields in it, which the code it holds for uses
+--[[#type META.@SelfArgument = {
+	tracked_objects = any,
+	tracked_objects_done = any,
+	track_stash = any,
+	truthy_depth = number,
+	falsy_depth = number,
+	inherited_context = any,
+	inverted_depth = number,
+	not_negatable = boolean,
+	@MetaTable = META,
+}]]
+--[[#local type NarrowingStore = META.@SelfArgument]]
 
 function META.new()
 	return setmetatable(
@@ -74,12 +92,12 @@ function META:PopInvertedExpressionContext()
 	self.inverted_depth = self.inverted_depth - 1
 end
 
-local function swap_if_inverted(store, a, b)
+local function swap_if_inverted(store--[[#: NarrowingStore]], a--[[#: TypeObject]], b--[[#: TypeObject]])
 	return store.inverted_depth % 2 == 1 and b or a,
 	store.inverted_depth % 2 == 1 and a or b
 end
 
-function META:TrackUpvalueUnion(obj, truthy_union, falsy_union, inverted, analyzer, upvalue)
+function META:TrackUpvalueUnion(obj--[[#: TypeObject]], truthy_union--[[#: TypeObject]], falsy_union--[[#: TypeObject]], inverted--[[#: boolean | nil]], analyzer--[[#: Analyzer]], upvalue--[[#: TUpvalue]])
 	-- the value of an upvalue can be a copy that doesn't know which upvalue it is the value of
 	upvalue = upvalue or obj:GetUpvalue()
 
@@ -109,14 +127,14 @@ function META:TrackUpvalueUnion(obj, truthy_union, falsy_union, inverted, analyz
 	return true
 end
 
-function META:TrackTableIndex(tbl, key, val, analyzer)
+function META:TrackTableIndex(tbl--[[#: TypeObject]], key--[[#: TypeObject]], val--[[#: TypeObject]], analyzer--[[#: Analyzer]])
 	val:SetParentTable(tbl, key)
 	local truthy_union = (val--[[# as TUnion]]):GetTruthy()
 	local falsy_union = (val--[[# as TUnion]]):GetFalsy()
 	self:TrackTableIndexUnion(val, truthy_union, falsy_union, true, analyzer)
 end
 
-function META:TrackTableIndexUnion(obj, truthy_union, falsy_union, truthy_falsy, analyzer)
+function META:TrackTableIndexUnion(obj--[[#: TypeObject]], truthy_union--[[#: TypeObject]], falsy_union--[[#: TypeObject]], truthy_falsy--[[#: boolean | nil]], analyzer--[[#: Analyzer]])
 	local tbl_key = obj:GetParentTable()
 
 	if not tbl_key then return end
@@ -169,7 +187,7 @@ function META:TrackTableIndexUnion(obj, truthy_union, falsy_union, truthy_falsy,
 end
 
 do
-	local function collect(branch, idx)
+	local function collect(branch--[[#: List<|TypeObject|>]], idx--[[#: number]])
 		local vals = {}
 
 		for _, b in ipairs(branch) do
@@ -179,7 +197,7 @@ do
 		return #vals > 0 and Union(vals) or Union({Nil()})
 	end
 
-	local function track_tuple_sibling_narrowing(self, checked_upvalue, checked_val, analyzer)
+	local function track_tuple_sibling_narrowing(self--[[#: NarrowingStore]], checked_upvalue--[[#: TUpvalue]], checked_val--[[#: TypeObject]], analyzer--[[#: Analyzer]])
 		local source_info = checked_val:GetTupleSourceUnion()
 
 		if not source_info then return end
@@ -227,7 +245,7 @@ do
 		end
 	end
 
-	function META:TrackDependentUpvalues(obj, follow_intermediate, analyzer, visited)
+	function META:TrackDependentUpvalues(obj--[[#: TypeObject]], follow_intermediate--[[#: boolean | nil]], analyzer--[[#: Analyzer]], visited--[[#: any]])
 		-- the left/right sources of a union can lead back to a union we already visited
 		-- (e.g. `x = x and a or b` when x is reassigned), so remember what we have seen
 		visited = visited or {}
@@ -292,7 +310,7 @@ do
 end
 
 do
-	local function resolve_tracked_value(store, stack, set_upvalue_fn, upvalue)
+	local function resolve_tracked_value(store--[[#: NarrowingStore]], stack--[[#: any]], set_upvalue_fn--[[#: any]], upvalue--[[#: TUpvalue]])
 		local top = stack[#stack]
 
 		if store:IsTruthyExpressionContext() then
@@ -318,7 +336,7 @@ do
 		end
 	end
 
-	function META:GetTrackedUpvalue(obj)
+	function META:GetTrackedUpvalue(obj--[[#: TypeObject]])
 		local upvalue = obj:GetUpvalue()
 		local stack = self.tracked_objects_done[upvalue]
 
@@ -328,12 +346,12 @@ do
 
 		if not stack then return end
 
-		return resolve_tracked_value(self, stack, function(val, uv)
+		return resolve_tracked_value(self, stack, function(val--[[#: TypeObject]], uv--[[#: TUpvalue]])
 			val:SetUpvalue(uv)
 		end, upvalue)
 	end
 
-	function META:GetTrackedTableWithKey(tbl, key)
+	function META:GetTrackedTableWithKey(tbl--[[#: TypeObject]], key--[[#: TypeObject]])
 		local hash = key:GetHashForMutationTracking()
 
 		if not hash then return end
@@ -350,7 +368,7 @@ do
 	end
 end
 
-function META:GetTrackedObjects(old_upvalues, scope, analyzer)
+function META:GetTrackedObjects(old_upvalues--[[#: any]], scope--[[#: LexicalScope]], analyzer--[[#: Analyzer]])
 	scope = scope or analyzer:GetScope()
 	local objects, translate = {}, nil
 
@@ -421,7 +439,7 @@ function META:PopStashedTrackedChanges()
 	self.truthy_depth, self.falsy_depth, self.inherited_context, self.inverted_depth = t[3], t[4], t[5], t[6]
 end
 
-function META:ClearScopedTrackedObjects(scope)
+function META:ClearScopedTrackedObjects(scope--[[#: LexicalScope]])
 	if scope.TrackedObjects then
 		for _, obj in ipairs(scope.TrackedObjects) do
 			obj.mutator:ClearTracked()
@@ -430,7 +448,7 @@ function META:ClearScopedTrackedObjects(scope)
 end
 
 do
-	local function collect_values(stack, field, skip_applied)
+	local function collect_values(stack--[[#: any]], field--[[#: string]], skip_applied--[[#: boolean | nil]])
 		if not stack or #stack == 0 then return end
 
 		local values = {}
@@ -452,7 +470,7 @@ do
 		return Union(values)
 	end
 
-	function META:ApplyMutationsInIf(tracked_objects, analyzer)
+	function META:ApplyMutationsInIf(tracked_objects--[[#: any]], analyzer--[[#: Analyzer]])
 		if not tracked_objects then return end
 
 		for _, data in ipairs(tracked_objects) do
@@ -484,7 +502,7 @@ do
 		end
 	end
 
-	function META:ApplyMutationsInIfElse(blocks, analyzer)
+	function META:ApplyMutationsInIfElse(blocks--[[#: any]], analyzer--[[#: Analyzer]])
 		for _, block in ipairs(blocks) do
 			if not block.tracked_objects or block.negatable == false then
 				goto continue_block
@@ -551,7 +569,7 @@ do
 end
 
 do
-	local function solve(data, scope, negate)
+	local function solve(data--[[#: any]], scope--[[#: LexicalScope]], negate--[[#: boolean]])
 		local stack = data.stack
 
 		if not stack or #stack == 0 then return end
@@ -575,7 +593,7 @@ do
 		return val
 	end
 
-	function META:ApplyMutationsAfterStatement(scope, negate, tracked_objects, analyzer)
+	function META:ApplyMutationsAfterStatement(scope--[[#: LexicalScope]], negate--[[#: boolean]], tracked_objects--[[#: any]], analyzer--[[#: Analyzer]])
 		if not tracked_objects then return end
 
 		if negate and not scope:GetNarrowingsNegatable() then return end
@@ -601,7 +619,7 @@ do
 	end
 end
 
-function META:DumpUpvalueTracking(obj)
+function META:DumpUpvalueTracking(obj--[[#: TypeObject]])
 	local upvalue = obj:GetUpvalue()
 
 	if not upvalue then return "no upvalue" end

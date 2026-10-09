@@ -90,7 +90,7 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType | false), (any | nil)]
 	return false, error_messages.undefined_get(self, key, self.Type)
 end
 
-local function copy_val(val, map, copy_tables)
+local function copy_val(val--[[#: TBaseType | false]], map--[[#: Map<|any, any|>]], copy_tables--[[#: boolean | nil]])
 	if not val then return val end
 
 	-- if it's already copied

@@ -8,7 +8,11 @@ local runtime_syntax = require("nattlua.syntax.runtime")
 local typesystem_syntax = require("nattlua.syntax.typesystem")
 local path_util = require("nattlua.other.path")
 
-local function get_import_error_details(requested_path, resolved_path, err)
+local function get_import_error_details(
+	requested_path--[[#: string | nil]],
+	resolved_path--[[#: string | nil]],
+	err--[[#: string | nil]]
+)
 	local lines = {
 		"requested path: " .. tostring(requested_path or resolved_path or "unknown"),
 	}

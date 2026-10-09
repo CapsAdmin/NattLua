@@ -76,7 +76,7 @@ return function(META--[[#: ref any]])
 		return analyzed_return
 	end
 
-	function META:AnalyzeExpressions(expressions, out)
+	function META:AnalyzeExpressions(expressions--[[#: List<|Node|> | nil]], out--[[#: List<|TypeObject|> | nil]])
 		if not expressions then return end
 
 		out = out or {}
@@ -548,7 +548,7 @@ return function(META--[[#: ref any]])
 				META["PushCurrentType" .. type] = function(self, obj--[[#: TypeObject]])
 					push(self, obj)
 				end
-				META["PopCurrentType" .. type] = function(self)
+				META["PopCurrentType" .. type] = function(self--[[#: Analyzer]])
 					pop(self)
 				end
 				META["GetCurrentType" .. type] = function(self, offset--[[#: number]])

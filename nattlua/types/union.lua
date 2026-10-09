@@ -82,7 +82,7 @@ local ANY_TYPE = {}
 local STRING_TYPE = {}
 local NUMBER_TYPE = {}
 
-local function hash(obj)
+local function hash(obj--[[#: TBaseType]])
 	return obj.Hash
 end
 
@@ -554,7 +554,7 @@ function META:IsLiteral()
 	return true
 end
 
-function META:SetLeftRightSource(l, r, op)
+function META:SetLeftRightSource(l--[[#: TBaseType]], r--[[#: TBaseType]], op--[[#: string]])
 	self.left_right_source = {left = l, right = r, op = op}
 end
 
@@ -562,7 +562,7 @@ function META:GetLeftRightSource()
 	return self.left_right_source
 end
 
-function META:SetParentTable(tbl, key)
+function META:SetParentTable(tbl--[[#: TBaseType]], key--[[#: TBaseType]])
 	self.parent_table = {table = tbl, key = key}
 end
 
@@ -570,7 +570,7 @@ function META:GetParentTable()
 	return self.parent_table
 end
 
-function META:SetTupleSourceUnion(source_union, index)
+function META:SetTupleSourceUnion(source_union--[[#: TUnion]], index--[[#: number]])
 	self.tuple_source_union = {union = source_union, index = index}
 end
 
@@ -578,7 +578,7 @@ function META:GetTupleSourceUnion()
 	return self.tuple_source_union
 end
 
-function META:SetStoredTruthyFalsy(truthy, falsy)
+function META:SetStoredTruthyFalsy(truthy--[[#: TBaseType]], falsy--[[#: TBaseType]])
 	self.stored_truthy_falsy = {truthy = truthy, falsy = falsy}
 end
 

@@ -1359,7 +1359,7 @@ do
 		}
 	end
 
-	function META:GetMutatedFromScope(scope, done)
+	function META:GetMutatedFromScope(scope--[[#: any]], done--[[#: any]])
 		if not self.mutator:HasMutations() then return self end
 
 		done = done or {}

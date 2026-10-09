@@ -350,7 +350,7 @@ end
 -- A write in the same scope as the write before it makes that one dead, nothing can see it any more.
 -- Not in a loop though, there the writes of all the iterations are what the value after the loop can
 -- be, and not narrowing, which says what the value is and does not change it.
-local function replaces_previous(previous, entry)
+local function replaces_previous(previous--[[#: Mutation | nil]], entry--[[#: Mutation]])--[[#: boolean | nil]]
 	return previous and
 		previous.scope == entry.scope and
 		not previous.from_tracking and
@@ -387,7 +387,7 @@ do -- upvalues
 		return true
 	end
 
-	function LinearMutator:Resolve(scope, obj)
+	function LinearMutator:Resolve(scope--[[#: LexicalScope]], obj--[[#: TypeObject]])
 		return M.SolveMutations(self.mutations, scope, obj)
 	end
 
@@ -434,7 +434,7 @@ do -- table
 		self.mutations_list = self.mutations_list or {}
 	end
 
-	function HashedMutator:InitBucket(hash, scope, key)
+	function HashedMutator:InitBucket(hash--[[#: any]], scope--[[#: LexicalScope]], key--[[#: TypeObject]])
 		self:Init()
 
 		if not self.mutations[hash] then
@@ -477,7 +477,7 @@ do -- table
 		return true
 	end
 
-	function HashedMutator:Resolve(hash, scope, obj)
+	function HashedMutator:Resolve(hash--[[#: any]], scope--[[#: LexicalScope]], obj--[[#: TypeObject]])
 		return M.SolveMutations(self.mutations[hash], scope, obj)
 	end
 

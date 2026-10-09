@@ -138,7 +138,7 @@ end
 local cache--[[#: Map<|string, TBaseType|>]] = {}
 return {
 	TString = TString,
-	String = function(data)
+	String = function(data--[[#: string | nil]])
 		return META.New()
 	end,
 	LString = function(str--[[#: string]])

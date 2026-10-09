@@ -58,7 +58,7 @@ local function get_all_values(val--[[#: TypeObject]])
 	end
 end
 
-local function generate_combinations_iterative(argument_options)
+local function generate_combinations_iterative(argument_options--[[#: List<|List<|TypeObject|>|>]])
 	local result = {{}}
 
 	for arg_index = 1, #argument_options do
@@ -87,7 +87,7 @@ end
 
 local max_combinations = 2000
 
-local function is_above_limit(argument_options)
+local function is_above_limit(argument_options--[[#: List<|List<|TypeObject|>|>]])
 	local total = 1
 
 	for i = 1, #argument_options do
