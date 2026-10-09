@@ -326,6 +326,10 @@ function error_messages.useless_while_loop()--[[#: Reason]]
 	return {"while loop only executed once"}
 end
 
+function error_messages.useless_repeat_loop()--[[#: Reason]]
+	return {"repeat loop only executed once"}
+end
+
 function error_messages.too_many_arguments()--[[#: Reason]]
 	return {"too many arguments"}
 end

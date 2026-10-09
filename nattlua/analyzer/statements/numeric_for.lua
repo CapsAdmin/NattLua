@@ -43,10 +43,12 @@ return {
 		local step = statement.expressions[3] and
 			self:GetFirstValue(self:AnalyzeExpression(statement.expressions[3]))
 
-		if step then
+		if step and not (step:IsNumeric() or step.Type == "any") then
 			self:PushCurrentExpression(statement.expressions[3])
-			self:Assert(step:IsNumeric() or step.Type == "any", "step is not a number")
+			self:Error("step is not a number")
 			self:PopCurrentExpression()
+			-- the loop goes on as if it did not have the step, as a step that is not a number can't be used
+			step = nil
 		end
 
 		local literal_init = get_largest_number(init)

@@ -170,6 +170,11 @@ do
 		compiler:Analyze()
 		_G.TEST = false
 		assert(compiler.analyzer, "code did not parse")
+
+		-- a crash of the analyzer is not something that was reported, it is a string
+		if type(compiler.AnalyzedResult) == "string" then
+			error("the analysis crashed: " .. compiler.AnalyzedResult, 2)
+		end
 		local out = {}
 
 		for _, diagnostic in ipairs(compiler.analyzer:GetDiagnostics()) do

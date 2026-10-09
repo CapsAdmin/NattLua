@@ -44,8 +44,7 @@ local function cast_lua_type_to_type(v--[[#: any]])
 		return LNumber(v)
 	end
 
-	self:Print(tostring(v))
-	error(debug.traceback("NYI " .. tostring(t)))
+	error(debug.traceback("NYI " .. tostring(t) .. " " .. tostring(v)))
 end
 
 local function cast_lua_types_to_types(tps--[[#: List<|any|>]])

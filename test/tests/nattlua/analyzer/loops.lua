@@ -227,3 +227,19 @@ analyze[[
 
     §assert(not analyzer:IsInBreakUncertainty())
 ]]
+
+-- a repeat loop that is left the first time around is not an error
+analyze[[
+    repeat
+        break
+    until false
+]]
+analyze[[
+    local function f()
+        repeat
+            return 1
+        until false
+    end
+
+    local x = f()
+]]

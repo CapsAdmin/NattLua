@@ -846,3 +846,15 @@ analyze(
 ]],
 	"type \"UNDEFINED\" is not defined"
 )
+
+-- what an analyzer function gives that has no type is an error that says what it is
+analyze(
+	[[
+    analyzer function weird()
+        return io.stdout
+    end
+
+    local x = weird()
+]],
+	"NYI userdata"
+)

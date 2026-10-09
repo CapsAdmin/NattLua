@@ -139,7 +139,7 @@ local function get_trace_location(
 		pc_lines = List<|{func = AnyFunction, pc = number, depth = number, loc = string}|>,
 	}]]
 )--[[#: string | nil]]
-	if not trace then return nil end
+	if not (trace--[[# as any]]) then return nil end
 
 	local builtin_loc--[[#: string | nil]] = nil
 
@@ -147,7 +147,9 @@ local function get_trace_location(
 		local loc = trace.pc_lines[i].loc
 
 		if is_source_location(loc) then
-			if builtin_loc then return loc .. " (" .. builtin_loc .. ")" end
+			local builtin = builtin_loc--[[# as string | nil]]
+
+			if builtin then return loc .. " (" .. builtin .. ")" end
 
 			return loc
 		end
@@ -240,7 +242,9 @@ type Profiler.@SelfArgument = {
 	strings_flushed = number,
 	section_stack = List<|string|>,
 	section_path = string,
-	traces = List<|
+	-- the traces by id, the ones that are removed are nil
+	traces = Map<|
+		number,
 		{
 			id = number,
 			parent_id = number | nil,
@@ -248,7 +252,7 @@ type Profiler.@SelfArgument = {
 			depth = number,
 			record_count = number,
 			pc_lines = List<|{func = AnyFunction, pc = number, depth = number, loc = string}|>,
-		}
+		} | nil
 	|>,
 	trace_count = number,
 	trace_generation = number,
@@ -294,7 +298,7 @@ function Profiler:StopSection()
 	local name = self.section_stack[#self.section_stack]
 
 	if #self.section_stack > 0 then
-		self.section_stack[#self.section_stack] = nil
+		table_remove(self.section_stack)
 		self.section_path = table_concat(self.section_stack, " > ")
 	end
 
@@ -408,7 +412,7 @@ do
 		if not loc then loc = format_func_info(jutil.funcinfo(func, pc), func) end
 
 		self.aborted[id] = true
-		self.traces[id] = nil
+		;(self.traces--[[# as Map<|number, any|>]])[id] = nil
 		self.trace_count = self.trace_count - 1
 		self:EmitEvent{
 			type = "trace_abort",
@@ -472,8 +476,9 @@ do
 		} | nil]]
 	)
 		config = config or {}
-		config.maxmcode = _G.JIT_PARAMS and _G.JIT_PARAMS.maxmcode
-		config.sizemcode = _G.JIT_PARAMS and _G.JIT_PARAMS.sizemcode
+		local jit_params = _G.JIT_PARAMS--[[# as {maxmcode = number | nil, sizemcode = number | nil} | nil]]
+		config.maxmcode = jit_params and jit_params.maxmcode
+		config.sizemcode = jit_params and jit_params.sizemcode
 		local self = setmetatable({}, Profiler)--[[# as TProfile]]
 		-- Config
 		self.id = config.id or "jit_profiler"
@@ -616,7 +621,7 @@ do
 		if ev.type == "sample" then
 			local stack_str = ev.stack
 
-			if stack_str and type(stack_str) == "string" then
+			if stack_str and type(stack_str--[[# as any]]) == "string" then
 				stack_str = stack_str:gsub("%[builtin#(%d+)%]", builtin_replace)
 				stack_str = stack_str:gsub("@0x%x+\n?", "")
 				stack_str = stack_str:gsub("%(command line%)[^\n]*\n?", "")

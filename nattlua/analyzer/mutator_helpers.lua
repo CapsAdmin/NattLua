@@ -106,8 +106,6 @@ return function(META--[[#: ref any]])
 		if not from_tracking then upvalue:InvalidateKeyUsers(val, scope) end
 
 		-- Trigger arithmetic dependency recomputation
-		if self.constraint_store then
-			self.constraint_store:RecomputeArithmeticFor(upvalue)
-		end
+		self.constraint_store:RecomputeArithmeticFor(upvalue)
 	end
 end

@@ -24,7 +24,7 @@ return {
 			local return_count = #returns
 
 			-- Reset constraint store to prevent narrowing from compounding across iterations
-			if self.constraint_store then self.constraint_store:ResetForLoopIteration() end
+			self.constraint_store:ResetForLoopIteration()
 
 			-- Analyze the statements in the loop body
 			self:AnalyzeStatements(statement.statements)
