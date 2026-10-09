@@ -691,3 +691,13 @@ analyze[=[
 	local c = ffi.istype("int[10]", ffi.new("int[10]"))
 	attest.equal(a, _ as boolean)
 ]=]
+analyze[=[
+	-- alignof and offsetof take a ctype or a string, and offsetof a field name
+	ffi.cdef("struct offsetof_point { int x; int y; };")
+	local a = ffi.alignof("int")
+	local b = ffi.alignof(ffi.typeof("struct offsetof_point"))
+	local c = ffi.offsetof("struct offsetof_point", "y")
+	local d = ffi.offsetof(ffi.typeof("struct offsetof_point"), "y")
+	attest.equal(a, _ as number)
+	attest.equal(c, _ as number)
+]=]

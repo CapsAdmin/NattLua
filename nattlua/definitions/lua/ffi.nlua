@@ -164,11 +164,11 @@ type Modules["ffi"] = {
 	C = {},
 	abi = function=(string)>(boolean),
 	copy = function=(any, any, number | nil | TCData<|number|>)>(),
-	alignof = function=(ctype)>(number),
+	alignof = function=(ctype | string)>(number),
 	gc = function=(ctype, Function)>(cdata),
 	istype = function=(ctype | string, any)>(boolean),
 	fill = function=(cdata, number | TCData<|number|>, any)>(),
-	offsetof = function=(cdata, number | TCData<|number|>)>(number),
+	offsetof = function=(ctype | string, string)>(number, number | nil, number | nil),
 	typeinfo = function=(number | ctype)>({
 		info = number,
 		size = nil | number,
