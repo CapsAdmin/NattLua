@@ -47,8 +47,11 @@ analyzer function debug.setfenv(val: Function, table: Table)
 	end
 end
 
-analyzer function debug.getfenv(func: Function | nil)
-	if not func then return analyzer:GetDefaultEnvironment("typesystem") end
+-- func can also be a stack level, which can't be resolved to a function while analyzing
+analyzer function debug.getfenv(func: Function | number | nil)
+	if not func or func.Type == "number" then
+		return analyzer:GetDefaultEnvironment("typesystem")
+	end
 
 	return analyzer:GetGlobalEnvironmentOverride(func:GetFunctionBodyNode() or func, "runtime")
 end

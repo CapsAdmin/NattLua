@@ -86,6 +86,11 @@ end
 local function check_argument_against_contract(self, arg, contract, i)
 	local ok, reason
 
+	-- f(1, ...) passes whatever ... holds, the value of this parameter is the first of those
+	if arg and arg.Type == "tuple" and contract.Type ~= "tuple" then
+		arg = arg:GetWithNumber(1) or nil
+	end
+
 	if not arg and contract:CanBeNil() then
 		ok = true
 	elseif not arg then
@@ -146,7 +151,7 @@ return function(self, obj, input)
 				if errors then
 					for i, v in ipairs(errors) do
 						local reason, a, b, i = table.unpack(v)
-						self:Error(error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)))
+						self:Error(error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), self:GetArgumentNode(i))
 					end
 				end
 
@@ -339,7 +344,7 @@ return function(self, obj, input)
 
 			local ok, reason = check_argument_against_contract(self, arg, contract, i)
 
-			if not ok then self:Error(reason) end
+			if not ok then self:Error(reason, self:GetArgumentNode(i)) end
 
 			if self:IsTypesystem() then
 				if is_generic_function then

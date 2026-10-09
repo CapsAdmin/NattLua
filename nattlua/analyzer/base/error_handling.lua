@@ -190,6 +190,52 @@ return function(META--[[#: any]])
 		end
 	end
 
+	-- the expression that provided the i:th argument of the call being analyzed, so a mismatch
+	-- can point at it. It is the call itself if no single expression provided the argument
+	function META:GetArgumentNode(i, call_node)
+		call_node = call_node or self:GetCurrentExpression()
+
+		if
+			not call_node or
+			call_node.Type ~= "expression_postfix_call" or
+			not call_node.expressions or
+			not call_node.expressions[1]
+		then
+			return call_node
+		end
+
+		local expressions = call_node.expressions
+		local left = call_node.left
+
+		-- obj:method(a) passes obj as the first argument
+		if
+			left and
+			left.Type == "expression_binary_operator" and
+			left.value.sub_type == ":"
+		then
+			if i == 1 then return left.left end
+
+			i = i - 1
+		end
+
+		if expressions[i] then return expressions[i] end
+
+		-- the last expression provides all the remaining arguments if it can provide many
+		local last = expressions[#expressions]
+
+		if
+			last.Type == "expression_postfix_call" or
+			(
+				last.Type == "expression_value" and
+				last.value.sub_type == "..."
+			)
+		then
+			return last
+		end
+
+		return call_node
+	end
+
 	function META:Error(msg, level_or_node, node)
 		local level
 

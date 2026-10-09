@@ -148,3 +148,60 @@ test("a condition that was cast is not reported as constant", function()
 	local d = only[==[if true then local a = 1 end]==]
 	equal(d.msg, "if condition is always true")
 end)
+
+test("argument that does not fit is the one highlighted", function()
+	local d = only[[
+		local function f(a: number, b: string) end
+		f(1, 2)
+	]]
+	equal(d.msg, "argument # 2 : 2 is not a subset of string")
+	equal(d.text, "2")
+	equal(d.line, 2)
+	equal(d.column, 8)
+
+	-- the object of a method call is the first argument
+	local d = only[[
+		local t = {}
+		function t:m(x: number) end
+		t:m("a")
+	]]
+	equal(d.text, "\"a\"")
+
+	-- a function that is called through its type
+	local d = only[[
+		local x: function=(number)>(nil) = function(a: number) end
+		x("a")
+	]]
+	equal(d.text, "\"a\"")
+
+	-- the arguments of a function that is defined by the analyzer
+	local d = only[[local y = string.rep(1, 2)]]
+	equal(d.msg, "argument # 1 : 1 is not a subset of string")
+	equal(d.text, "1")
+
+	-- the values of the last expression are the remaining arguments
+	local d = only[[
+		local function f(...: ...number) end
+		f(1, 2, "3")
+	]]
+	equal(d.text, "\"3\"")
+end)
+
+test("a variadic argument fits a parameter that can be nil", function()
+	equal(#diagnose[[
+		local function f(a: number, b: number | nil) end
+		local function g(...: ...number)
+			f(1, ...)
+		end
+	]], 0)
+
+	local d = only[[
+		local function f(a: number, b: string) end
+		local function g(...: ...number)
+			f(1, ...)
+		end
+	]]
+	-- g is analyzed when nothing else called it, which is a deferred call
+	equal(d.msg:find("argument # 2 : number is not a subset of string", nil, true) ~= nil, true)
+	equal(d.text, "...")
+end)

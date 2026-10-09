@@ -175,7 +175,7 @@ return function(analyzer, obj, input)
 		if errors then
 			for _, error in ipairs(errors) do
 				local reason, a, b, i = table.unpack(error)
-				analyzer:Error(error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)))
+				analyzer:Error(error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), analyzer:GetArgumentNode(i))
 			end
 		end
 

@@ -53,6 +53,21 @@ function error_messages.ErrorMessageToString(tbl--[[#: any]])--[[#: string]]
 end
 
 function error_messages.because(msg--[[#: Reason]], reason--[[#: Reason]])--[[#: Reason]]
+	-- a reason that is the message again explains nothing
+	if type(reason) == "table" and #reason == #msg then
+		local same = true
+
+		for i = 1, #msg do
+			if msg[i] ~= reason[i] then
+				same = false
+
+				break
+			end
+		end
+
+		if same then return msg end
+	end
+
 	table_insert(msg, "because")
 	table_insert(msg, reason)
 	return msg
