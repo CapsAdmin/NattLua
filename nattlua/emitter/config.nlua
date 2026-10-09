@@ -5,7 +5,7 @@ local type EmitterConfig = {
 		[string] = {to = string} | string,
 	},
 	string_quote = string,
-	type_annotations = boolean,
+	type_annotations = boolean | "explicit",
 	no_semicolon = boolean,
 	comment_type_annotations = boolean,
 	max_argument_length = number,
@@ -23,5 +23,6 @@ local type EmitterConfig = {
 	strip_comments = boolean | {[number] = string},
 	comment_c_variables = boolean,
 	remove_unused = boolean,
+	skip_import = boolean,
 }
 return Partial<|EmitterConfig|>

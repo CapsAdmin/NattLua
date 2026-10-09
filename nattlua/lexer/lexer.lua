@@ -1,3 +1,5 @@
+--[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
+--[[#local type LexerConfig = import("~/nattlua/lexer/config.nlua")]]
 --[[#local type { TokenType } = import("./token.lua")]]
 
 --[[HOTRELWOAD
@@ -36,7 +38,7 @@ local META = class.CreateTemplate("lexer")
 	Position = number,
 	comment_escape = false | string,
 	OnError = function=(self: self, code: Code, msg: string, start: number | nil, stop: number | nil)>(),
-	Config = {} | nil,
+	Config = LexerConfig | nil,
 }]]
 --[[#local type Lexer = META.@SelfArgument]]
 
@@ -216,7 +218,7 @@ do
 	read_letter = string_reader(list, false)
 end
 
-function META:GetTokens()
+function META:GetTokens()--[[#: List<|Token|>]]
 	self:ResetState()
 	local tokens = {}
 	local tokens_i = 1
@@ -852,7 +854,7 @@ function META:Read()--[[#: (TokenType, boolean, string | nil) | (nil, nil)]]
 	return self:ReadUnknown()
 end
 
-function META.New(code--[[#: Code]], config--[[#: {} | nil]])
+function META.New(code--[[#: Code]], config--[[#: LexerConfig | nil]])
 	local self = META.NewObject(
 		{
 			Code = code,

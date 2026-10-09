@@ -307,8 +307,6 @@ local function get_highlight_spans(str--[[#: string]])
 	local Lexer_mod = require("nattlua.lexer.lexer")
 	local Code_mod = require("nattlua.code")
 
-	if not ok_lex or not ok_code then return {} end
-
 	local Lexer_new = Lexer_mod.New
 	local Code_new = Code_mod.New
 

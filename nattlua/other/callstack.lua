@@ -55,7 +55,7 @@ if ok--[[# as boolean]] then
 		return nil
 	end
 
-	function callstack.get_path_line(level--[[#: 1 .. inf]])
+	function callstack.get_path_line(level--[[#: number]])
 		local line = callstack.get_line(level + 1)
 
 		if not line then return nil end
@@ -96,7 +96,7 @@ else
 		return string.format("%s:%d", info.source, info.currentline)
 	end
 
-	function callstack.get_path_line(level--[[#: 1 .. inf]])
+	function callstack.get_path_line(level--[[#: number]])
 		local info = debug.getinfo(level + 1, "Sl")
 
 		if not info then return nil end

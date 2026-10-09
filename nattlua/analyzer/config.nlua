@@ -9,5 +9,10 @@ local type AnalyzerConfig = {
 	allow_global_lookup = boolean,
 	should_crawl_untyped_functions = boolean,
 	remove_unused = boolean,
+	file_name = string,
+	max_iterations = number,
+	max_time_seconds = number,
+	show_severity = boolean,
+	inline_require = boolean,
 }
 return Partial<|AnalyzerConfig|>

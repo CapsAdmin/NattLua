@@ -1,4 +1,7 @@
+--[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Code } = import("~/nattlua/code.lua")]]
 local io = _G.io
 local error = _G.error
 local xpcall = _G.xpcall
@@ -22,11 +25,13 @@ local loadstring = require("nattlua.other.loadstring")
 local stringx = require("nattlua.other.string")
 local callstack = require("nattlua.other.callstack")
 local META = class.CreateTemplate("compiler")
-local NATTLUA_MARKDOWN_OUTPUT = _G.NATTLUA_MARKDOWN_OUTPUT
+local NATTLUA_MARKDOWN_OUTPUT = _G.NATTLUA_MARKDOWN_OUTPUT--[[# as boolean | nil]]
 --[[#local type CompilerConfig = Partial<|
 	{
 		file_path = string | nil,
 		file_name = string | nil,
+		root_directory = string | nil,
+		error_only = boolean | nil,
 		lexer = Partial<|import("~/nattlua/lexer/config.nlua")|>,
 		parser = Partial<|import("~/nattlua/parser/config.nlua")|>,
 		analyzer = Partial<|import("~/nattlua/analyzer/config.nlua")|>,
@@ -35,13 +40,14 @@ local NATTLUA_MARKDOWN_OUTPUT = _G.NATTLUA_MARKDOWN_OUTPUT
 |>]]
 --[[#type META.@SelfArgument = {
 	Code = any,
-	ParentSourceLine = string,
-	ParentSourceName = string,
+	ParentSourceLine = string | nil,
+	ParentSourceName = string | nil,
+	is_base_environment = boolean,
 	Config = CompilerConfig | false,
 	Tokens = any,
 	SyntaxTree = any,
 	default_environment = any,
-	analyzer = any,
+	analyzer = false | Analyzer,
 	AnalyzedResult = any,
 	debug = any,
 	errors = List<|string|>,
@@ -54,7 +60,7 @@ end
 function META:__tostring()
 	local str = ""
 
-	if self.ParentSourceName then
+	if self.ParentSourceName and self.ParentSourceLine then
 		str = str .. "[" .. self.ParentSourceName .. ":" .. self.ParentSourceLine .. "] "
 	end
 
@@ -66,7 +72,16 @@ function META:__tostring()
 	return str
 end
 
-function META:OnDiagnostic(code, msg--[[#: string]], severity, start--[[#: number]], stop--[[#: number]], node--[[#: Node]], level--[[#: number]], ...--[[#: ...any]])
+function META:OnDiagnostic(
+	code--[[#: Code | nil]],
+	msg--[[#: string]],
+	severity--[[#: "warning" | "error" | "fatal"]],
+	start--[[#: number]],
+	stop--[[#: number]],
+	node--[[#: Node | nil]],
+	level--[[#: number | nil]],
+	...--[[#: ...any]]
+)
 	local t = #self.errors + 1
 	msg = stringx.replace(msg, " because ", "\nbecause ")
 	msg = formating.FormatMessage(msg, ...)
@@ -98,7 +113,7 @@ function META:OnDiagnostic(code, msg--[[#: string]], severity, start--[[#: numbe
 		end
 	end
 
-	local title = severity
+	local title = severity--[[# as string]]
 
 	if
 		level and
@@ -132,8 +147,8 @@ function META:OnDiagnostic(code, msg--[[#: string]], severity, start--[[#: numbe
 			}
 		) .. "\n"
 
-	if not _G.TEST then
-		if (self.Config and self.Config.error_only) or _G.NATTLUA_ERROR_ONLY then
+	if not (_G.TEST--[[# as boolean | nil]]) then
+		if (self.Config and self.Config.error_only) or (_G.NATTLUA_ERROR_ONLY--[[# as boolean | nil]]) then
 			if severity ~= "error" and severity ~= "fatal" then return end
 		end
 
@@ -153,7 +168,7 @@ function META:OnDiagnostic(code, msg--[[#: string]], severity, start--[[#: numbe
 	then
 		local level = 2
 
-		if _G.TEST then
+		if (_G.TEST--[[# as boolean | nil]]) then
 			for i = 1, math_huge do
 				local path = callstack.get_line(i)
 
@@ -167,14 +182,14 @@ function META:OnDiagnostic(code, msg--[[#: string]], severity, start--[[#: numbe
 			end
 		end
 
-		if not _G.TEST and not NATTLUA_MARKDOWN_OUTPUT then print(msg) end
+		if not (_G.TEST--[[# as boolean | nil]]) and not NATTLUA_MARKDOWN_OUTPUT then print(msg) end
 
 		table.insert(self.errors, msg)
 	end
 end
 
 local traceback = function(self, obj, msg--[[#: string]])
-	if self.debug or _G.TEST or NATTLUA_MARKDOWN_OUTPUT then
+	if self.debug or (_G.TEST--[[# as boolean | nil]]) or NATTLUA_MARKDOWN_OUTPUT then
 		local ret = {
 			xpcall(function()
 				msg = msg or "no error"
@@ -197,13 +212,13 @@ local traceback = function(self, obj, msg--[[#: string]])
 end
 
 function META:Lex()
-	local lexer = Lexer(self.Code, self.Config and self.Config.lexer)
+	local lexer = Lexer(self.Code, self.Config and self.Config.lexer or nil)
 	lexer.OnError = function(lexer, code, msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])
 		self:OnDiagnostic(code, msg, "fatal", start, stop, nil, nil, ...)
 	end
-	local ok, tokens = xpcall(function()
+	local ok, tokens = xpcall(function()--[[#: List<|Token|>]]
 		return lexer:GetTokens()
-	end, function(msg)
+	end, function(msg--[[#: any]])
 		return traceback(self, lexer, msg)
 	end)
 
@@ -220,7 +235,7 @@ function META:Parse()
 		if not ok then return ok, err end
 	end
 
-	local parser = Parser(self.Tokens, self.Code, self.Config and self.Config.parser)
+	local parser = Parser(self.Tokens, self.Code, self.Config and self.Config.parser or nil)
 	parser.OnError = function(parser, code, msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])
 		self:OnDiagnostic(code, msg, "fatal", start, stop, nil, nil, ...)
 	end
@@ -229,7 +244,7 @@ function META:Parse()
 	end
 	local ok, res = xpcall(function()
 		return parser:ParseRootNode()
-	end, function(msg)
+	end, function(msg--[[#: any]])
 		return traceback(self, parser, msg)
 	end)
 
@@ -303,7 +318,7 @@ function META:Emit(cfg)
 		if not ok then return ok, err end
 	end
 
-	local emitter = Emitter(cfg or self.Config and self.Config.emitter)
+	local emitter = Emitter(cfg or self.Config and self.Config.emitter or {})
 	return emitter:BuildCode(self.SyntaxTree)
 end
 
@@ -312,7 +327,7 @@ function META:OnPreCreateNode(node--[[#: Node]]) end
 function META.New(
 	lua_code--[[#: string]],
 	name--[[#: string]],
-	config--[[#: CompilerConfig]],
+	config--[[#: CompilerConfig | nil]],
 	level--[[#: number | nil]]
 )
 	local path, line, parent_name = callstack.get_path_line(level or 2)
@@ -321,11 +336,15 @@ function META.New(
 	name = name or path .. ":" .. line
 
 	if config then
+		-- the config of the parts of the compiler have the files of the compiler config
+		local sections = config--[[# as {[string] = {[string] = any}}]]
+
 		for _, v in ipairs{"lexer", "emitter", "parser", "analyzer"} do
-			config[v] = config[v] or {}
-			config[v].file_path = config[v].file_path or config.file_path
-			config[v].file_name = config[v].file_name or config.file_name
-			config[v].root_directory = config[v].root_directory or config.root_directory
+			local section = sections[v] or {}
+			sections[v] = section
+			section.file_path = section.file_path or config.file_path
+			section.file_name = section.file_name or config.file_name
+			section.root_directory = section.root_directory or config.root_directory
 		end
 	end
 
@@ -356,7 +375,7 @@ function META.FromFile(path--[[#: string]], config)
 
 	if not f then return nil, err end
 
-	local code = f:read("*a")
+	local code = (f--[[# as any]]):read("*a")
 	f:close()
 
 	if not code then return nil, path .. " empty file" end
@@ -375,7 +394,7 @@ function META.Load(code, name--[[#: string]], config)
 	return loadstring(code, config.file_name)
 end
 
-function META.LoadFile(path--[[#: string]], config)
+function META.LoadFile(path--[[#: string]], config--[[#: CompilerConfig | nil]])
 	local obj, err = META.FromFile(path, config)
 
 	if not obj then return nil, err end
@@ -384,7 +403,7 @@ function META.LoadFile(path--[[#: string]], config)
 
 	if not code then return nil, err end
 
-	return loadstring(code, obj.Config.file_name)
+	return loadstring(code--[[# as string]], obj.Config and obj.Config.file_name or nil)
 end
 
 return META

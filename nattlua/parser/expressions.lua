@@ -1300,7 +1300,7 @@ return function(META--[[#: ref any]])
 				node.data = imported[key].data
 			end
 
-			if _G.dont_hoist_import and _G.dont_hoist_import > 0 then return end
+			if (_G.dont_hoist_import--[[# as number | nil]]) and (_G.dont_hoist_import--[[# as number]]) > 0 then return end
 
 			local root = self.RootStatement--[[# as Node]]
 			root.imports = root.imports or {}

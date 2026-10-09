@@ -281,3 +281,23 @@ do
 	contains(out, "^^^^^")
 	contains(out, "long span test")
 end
+
+do -- the source in a diagnostic is highlighted when there are colors
+	formating.SetColor(true)
+	local code = "local x: number = 1"
+	local msg = formating.BuildSourceCodePointMessage2(
+		code,
+		1,
+		5,
+		{
+			path = "test",
+			messages = {"message"},
+			surrounding_line_count = 1,
+			title = "error",
+			severity = "error",
+		}
+	)
+	formating.SetColor(false)
+	-- the keyword is not next to the rest of the line without a color between
+	assert(msg:find("\27%[[0-9;]*mlocal\27%[0m"), "expected the keyword to have a color of its own")
+end

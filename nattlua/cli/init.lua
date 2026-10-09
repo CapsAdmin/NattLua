@@ -394,7 +394,7 @@ config.commands["lsp"] = {
 }
 
 function cli.print_error(msg--[[#: any]])
-	if _G.NATTLUA_MARKDOWN_OUTPUT then
+	if (_G.NATTLUA_MARKDOWN_OUTPUT--[[# as boolean | nil]]) then
 		io.stderr:write("### error: " .. tostring(msg) .. "\n")
 	else
 		io.stderr:write(ansi.wrap(ansi.red, "error") .. ": " .. tostring(msg) .. "\n")
@@ -402,7 +402,7 @@ function cli.print_error(msg--[[#: any]])
 end
 
 function cli.print_warning(msg--[[#: any]])
-	if _G.NATTLUA_MARKDOWN_OUTPUT then
+	if (_G.NATTLUA_MARKDOWN_OUTPUT--[[# as boolean | nil]]) then
 		io.stderr:write("### warning: " .. tostring(msg) .. "\n")
 	else
 		io.stderr:write(ansi.wrap(ansi.yellow, "warning") .. ": " .. tostring(msg) .. "\n")
@@ -410,7 +410,7 @@ function cli.print_warning(msg--[[#: any]])
 end
 
 function cli.print_success(msg--[[#: string]])
-	if _G.NATTLUA_MARKDOWN_OUTPUT then
+	if (_G.NATTLUA_MARKDOWN_OUTPUT--[[# as boolean | nil]]) then
 		io.write("### success: " .. msg .. "\n")
 	else
 		io.write(ansi.wrap(ansi.green, "success") .. ": " .. msg .. "\n")
@@ -638,7 +638,7 @@ function cli.main(...--[[#: ...any]])
 	local ok, err = pcall(config.commands[command].cb, args, options, config, cli)
 
 	if not ok then
-		if _G.NATTLUA_MARKDOWN_OUTPUT then
+		if (_G.NATTLUA_MARKDOWN_OUTPUT--[[# as boolean | nil]]) then
 			io.stderr:write(
 				"### error: Failed to execute command " .. tostring(command) .. "\n\n" .. tostring(err) .. "\n"
 			)

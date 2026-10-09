@@ -1,3 +1,4 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local Table = require("nattlua.types.table").Table
 local Nil = require("nattlua.types.symbol").Nil
@@ -10,9 +11,9 @@ local assert = _G.assert
 local ipairs = _G.ipairs
 local io_open = _G.io.open
 local math_huge = _G.math.huge
-local ROOT_PATH = _G.ROOT_PATH
+local ROOT_PATH = _G.ROOT_PATH--[[# as string | nil]]
 
-if not _G.IMPORTS then
+if not (_G.IMPORTS--[[# as any]]) then
 	_G.IMPORTS = setmetatable(
 		{},
 		{
@@ -40,9 +41,11 @@ local function import_data(path--[[#: string]])
 	return code
 end
 
-local function load_definitions(root_node--[[#: Node]], parent_config)
+local function load_definitions(root_node--[[#: Node | nil]], parent_config--[[#: {[string] = any} | nil]])
 	local path = "nattlua/definitions/index.nlua"
-	local config = {}
+	-- the config of the parent with the file of the definitions, which is a table of what each part
+	-- of the compiler wants
+	local config = {}--[[# as {[string] = any}]]
 
 	if parent_config then
 		for k, v in pairs(parent_config) do
@@ -65,8 +68,8 @@ local function load_definitions(root_node--[[#: Node]], parent_config)
 	return Compiler(code, config.file_name, config)
 end
 
-local DISABLE = _G.DISABLE_BASE_ENV
-local REUSE = _G.REUSE_BASE_ENV
+local DISABLE = _G.DISABLE_BASE_ENV--[[# as boolean | nil]]
+local REUSE = _G.REUSE_BASE_ENV--[[# as boolean | nil]]
 local cached_runtime
 local cached_typesystem
 local cached_node_map
@@ -110,7 +113,7 @@ local function seed_bundle_bootstrap_globals(env--[[#: any]], keys--[[#: any]])
 end
 
 return {
-	BuildBaseEnvironment = function(root_node--[[#: Node]], parent_analyzer)
+	BuildBaseEnvironment = function(root_node--[[#: Node | nil]], parent_analyzer--[[#: Analyzer | nil]])
 		if DISABLE then return Table(), Table(), {} end
 
 		if REUSE and cached_runtime and cached_typesystem then
@@ -141,6 +144,7 @@ return {
 		end
 
 		assert(compiler:Analyze(analyzer))
+		local base_analyzer = compiler.analyzer--[[# as Analyzer]]
 
 		do
 			local globals = {
@@ -160,11 +164,11 @@ return {
 		end
 
 		if parent_analyzer then
-			for path, _ in pairs(compiler.analyzer.parsed_paths) do
+			for path, _ in pairs(base_analyzer.parsed_paths) do
 				parent_analyzer.parsed_paths[path] = true
 			end
 
-			parent_analyzer.statement_count = (parent_analyzer.statement_count or 0) + (compiler.analyzer.statement_count or 0)
+			parent_analyzer.statement_count = (parent_analyzer.statement_count or 0) + (base_analyzer.statement_count or 0)
 		end
 
 		typesystem_env.string_metatable:Set(
@@ -179,9 +183,9 @@ return {
 		if REUSE then
 			cached_runtime = runtime_env
 			cached_typesystem = typesystem_env
-			cached_node_map = compiler.analyzer:GetTypeToNodeMap()
+			cached_node_map = base_analyzer:GetTypeToNodeMap()
 		end
 
-		return runtime_env, typesystem_env, compiler.analyzer:GetTypeToNodeMap()
+		return runtime_env, typesystem_env, base_analyzer:GetTypeToNodeMap()
 	end,
 }
