@@ -5,6 +5,9 @@ type @Name = "_G"
 type rawlen = function=(v: Table | string)>(number)
 type rawequal = function=(v1: any, v2: any)>(boolean)
 type collectgarbage = function=(opt: string, arg: number)>(...any) | function=(opt: string)>(...any) | function=()>(...any)
+-- deprecated but still present in LuaJIT
+type gcinfo = function=()>(number)
+type newproxy = function=(arg: boolean | userdata | nil)>(userdata)
 
 analyzer function print(...: ...any)
 	local str = {}

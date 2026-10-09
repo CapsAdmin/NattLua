@@ -772,3 +772,10 @@ analyze[[
     table.foreach({a = 1}, function(key, value) end)
     table.foreachi({1, 2}, function(index, value) end)
 ]]
+
+analyze[[
+    local kb = gcinfo()
+    local proxy = newproxy(true)
+    local other = newproxy(proxy)
+    local plain = newproxy()
+]]
