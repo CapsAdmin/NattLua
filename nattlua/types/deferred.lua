@@ -3,9 +3,15 @@ local getmetatable = _G.getmetatable
 local shared = require("nattlua.types.shared")
 local tostring = _G.tostring
 local META = require("nattlua.types.base")()
-META:GetSet("Reference", false)
+-- a type of any kind, which the code tells apart by its Type, so what is known of it is the little
+-- that they have in common
+--[[#local type TBaseType = any]]
+--[[#type META.@Name = "TDeferred"]]
+--[[#local type TDeferred = META.@SelfArgument]]
+--[[#type TDeferred.Type = "deferred"]]
+META:GetSet("Reference", false--[[# as any]])
 
-function META:Unwrap(visited--[[#: any]])
+function META:Unwrap(visited--[[#: any]])--[[#: any]]
 	local ref = self:GetReference()
 
 	if not (ref and ref ~= self) then
@@ -21,13 +27,13 @@ function META:Unwrap(visited--[[#: any]])
 	return self
 end
 
-function META:IsResolved()
+function META:IsResolved()--[[#: any]]
 	local ref = self:GetReference()
 	local upv = self:GetUpvalue()
 	return (ref and ref ~= self) or (upv and upv:GetValue() and upv:GetValue() ~= self)
 end
 
-function META:IsTruthy()
+function META:IsTruthy()--[[#: boolean]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped == self then return true end
@@ -35,15 +41,15 @@ function META:IsTruthy()
 	return unwrapped:IsTruthy()
 end
 
-function META:IsFalsy()
+function META:IsFalsy()--[[#: boolean]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped == self then return false end
 
-	return unwrapped:IsFalsy(visited)
+	return unwrapped:IsFalsy()
 end
 
-function META:IsCertainlyTrue()
+function META:IsCertainlyTrue()--[[#: boolean]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped == self then return true end
@@ -51,7 +57,7 @@ function META:IsCertainlyTrue()
 	return unwrapped:IsCertainlyTrue()
 end
 
-function META:IsCertainlyFalse()
+function META:IsCertainlyFalse()--[[#: boolean]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped == self then return false end
@@ -59,8 +65,8 @@ function META:IsCertainlyFalse()
 	return unwrapped:IsCertainlyFalse()
 end
 
-function META:__tostring(visited)
-	local unwrapped = self:Unwrap()
+function META:__tostring()--[[#: string]]
+	local unwrapped = META.Unwrap(self)
 
 	if unwrapped == self then
 		local upv = self:GetUpvalue()
@@ -73,7 +79,7 @@ function META:__tostring(visited)
 	return tostring(unwrapped)
 end
 
-function META:GetLuaType()
+function META:GetLuaType()--[[#: string]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped == self then return "deferred" end
@@ -81,7 +87,7 @@ function META:GetLuaType()
 	return unwrapped:GetLuaType()
 end
 
-function META:IsNil()
+function META:IsNil()--[[#: boolean]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped == self then return false end
@@ -89,14 +95,14 @@ function META:IsNil()
 	return unwrapped:IsNil()
 end
 
-function META:CanBeNil()
+function META:CanBeNil()--[[#: boolean]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped == self then return true end -- assume nil if not resolved?
 	return unwrapped:CanBeNil()
 end
 
-function META:IsCertainlyNil()
+function META:IsCertainlyNil()--[[#: boolean]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped == self then return false end
@@ -104,7 +110,7 @@ function META:IsCertainlyNil()
 	return unwrapped:IsCertainlyNil()
 end
 
-function META:IsCertainlyNotNil()
+function META:IsCertainlyNotNil()--[[#: boolean]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped == self then return false end
@@ -112,7 +118,7 @@ function META:IsCertainlyNotNil()
 	return unwrapped:IsCertainlyNotNil()
 end
 
-function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables)
+function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: any]]
 	map = map or {}
 
 	if map[self] then return map[self] end
@@ -125,7 +131,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables)
 	return copy
 end
 
-function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType]])
+function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType]])--[[#: any, string | nil]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped == self then
@@ -135,7 +141,7 @@ function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType]])
 	return unwrapped:Set(key, val)
 end
 
-function META:Get(key)
+function META:Get(key--[[#: TBaseType]])--[[#: any, string | nil]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped == self then
@@ -145,9 +151,9 @@ function META:Get(key)
 	return unwrapped:Get(key)
 end
 
-function META:__index(key)
+function META:__index(key--[[#: any]])--[[#: any]]
 	if key == "Type" then
-		local unwrapped = self:Unwrap()
+		local unwrapped = META.Unwrap(self)
 
 		if unwrapped ~= self then return unwrapped.Type end
 
@@ -156,18 +162,21 @@ function META:__index(key)
 
 	if META[key] then return META[key] end
 
-	local unwrapped = self:Unwrap()
+	local unwrapped = META.Unwrap(self)
 
 	if unwrapped ~= self then return unwrapped[key] end
 end
 
-function META.New(name--[[#: string]])
-	return META.NewObject{
-		Type = "deferred",
-		Reference = false,
-		Upvalue = false,
-		Contract = false,
-	}
+function META.New(name--[[#: string | nil]])--[[#: TDeferred]]
+	-- it has none of the fields that a type has, what it is to be is read from what it refers to
+	return META.NewObject(
+		{
+			Type = "deferred",
+			Reference = false,
+			Upvalue = false,
+			Contract = false,
+		}--[[# as any]]
+	)
 end
 
 return {
