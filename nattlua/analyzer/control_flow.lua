@@ -48,7 +48,7 @@ return function(META--[[#: ref any]])
 
 	do
 		local push_break_state, get_break_state, get_offset, pop_break_state = META:SetupContextValue("break_state")
-		local push_break_uncertainty, get_break_uncertainty, pop_break_uncertainty = META:SetupContextValue("break_uncertainty")
+		local push_break_uncertainty, get_break_uncertainty, get_break_uncertainty_offset, pop_break_uncertainty = META:SetupContextValue("break_uncertainty")
 
 		-- Enhanced Break function using context management
 		function META:Break()
@@ -237,7 +237,7 @@ return function(META--[[#: ref any]])
 
 		local out = {}
 
-		for i, ret in ipairs(scope:GetOutputSignature()) do
+		for i, ret in ipairs(scope:GetOutputSignature()--[[# as List<|any|>]]) do
 			out[i] = ret
 		end
 
@@ -406,8 +406,8 @@ return function(META--[[#: ref any]])
 			function_scope:UncertainReturn()
 			scope:UncertainReturn()
 		else
-			function_scope:CertainReturn(self)
-			scope:CertainReturn(self)
+			function_scope:CertainReturn()
+			scope:CertainReturn()
 		end
 
 		self:PushScope(function_scope)
@@ -434,15 +434,15 @@ return function(META--[[#: ref any]])
 			return (obj--[[# as TFunction]]).GetFunctionBodyNode and (obj--[[# as TFunction]]):GetFunctionBodyNode() or obj
 		end
 
-		function META:PushCallFrame(obj, call_node--[[#: Node]], not_recursive_call--[[#: boolean | nil]])
+		function META:PushCallFrame(obj, call_node--[[#: Node | nil]], not_recursive_call--[[#: boolean | nil]])
 			local function_key = get_function_key(obj)
 
-			if self.recursively_called[function_key] then
+			if (self.recursively_called--[[# as Map<|any, any|>]])[function_key] then
 				return self.recursively_called[function_key]
 			end
 
-			local current_unrolls = 0
-			local same_func_count = 0
+			local current_unrolls = 0--[[# as number]]
+			local same_func_count = 0--[[# as number]]
 
 			if call_node then
 				for _, frame in ipairs(self:GetCallStack()) do
@@ -482,7 +482,7 @@ return function(META--[[#: ref any]])
 			if #self:GetCallStack() > self.max_callstack then
 				local len = 501
 
-				while debug_getinfo(len, "") do
+				while debug_getinfo(len--[[# as 0 .. inf]], "l") do
 					len = len + 1
 				end
 
@@ -574,11 +574,11 @@ return function(META--[[#: ref any]])
 	end
 
 	function META:Print(...)
-		local node = self:GetCurrentExpression()
+		local node = self:GetCurrentExpression()--[[# as Node]]
 		local start, stop = node:GetStartStop()
 
 		do
-			local node = self:GetCurrentStatement()
+			local node = self:GetCurrentStatement()--[[# as Node]]
 			local start2, stop2 = node:GetStartStop()
 
 			if start2 > start then
@@ -600,8 +600,8 @@ return function(META--[[#: ref any]])
 		local scope = self:CreateAndPushScope()
 		scope:SetConditionalScope(true)
 		scope:SetStatement(statement)
-		scope:SetTruthy(truthy)
-		scope:SetFalsy(falsy)
+		scope:SetTruthy(truthy--[[# as boolean]])
+		scope:SetFalsy(falsy--[[# as boolean]])
 		return scope
 	end
 

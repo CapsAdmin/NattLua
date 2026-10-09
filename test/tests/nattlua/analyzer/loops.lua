@@ -218,3 +218,12 @@ analyze[[
         attest.equal(val, _ as any)
     end
 ]]
+
+-- what a loop is uncertain about is not so any more when the loop is over
+analyze[[
+    while _ as boolean do
+        if _ as boolean then break end
+    end
+
+    §assert(not analyzer:IsInBreakUncertainty())
+]]
