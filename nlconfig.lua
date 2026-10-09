@@ -11,6 +11,10 @@ config.ignorefiles = {
 	"examples/projects/love2d/love%-api/.*",
 	"test/tests/nattlua/analyzer/file_importing/deep_error/.*",
 }
+config.parser = {
+	-- the sources use import to get the types of other files
+	skip_import = false,
+}
 config.commands = {}
 
 do -- custom commands specific for nattlua
