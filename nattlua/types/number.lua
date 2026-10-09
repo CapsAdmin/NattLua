@@ -16,7 +16,9 @@ local shared = require("nattlua.types.shared")
 local META = require("nattlua.types.base")()
 --[[#local type TNumber = META.@SelfArgument]]
 --[[#type TNumber.Type = "number"]]
---[[#local type TBaseType = TNumber]]
+-- a type of any kind, which the code tells apart by its Type, so what is known of it is the little
+-- that they have in common
+--[[#local type TBaseType = any]]
 META.Type = "number"
 META:GetSet("Data", false--[[# as number | false]])
 META:GetSet("Hash", "")

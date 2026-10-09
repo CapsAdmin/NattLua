@@ -21,7 +21,9 @@ local math_abs = math.abs
 local math_huge = math.huge
 local META = require("nattlua.types.base")()
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
---[[#local type TBaseType = META.TBaseType]]
+-- a type of any kind, which the code tells apart by its Type, so what is known of it is the little
+-- that they have in common
+--[[#local type TBaseType = any]]
 --[[#local type TTable = META.@SelfArgument]]
 --[[#type TTable.Type = "table"]]
 --[[#type TTable.mutations = Map<|

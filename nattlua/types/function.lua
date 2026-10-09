@@ -16,7 +16,9 @@ local shared = require("nattlua.types.shared")
 --
 local error_messages = require("nattlua.error_messages")
 local META = require("nattlua.types.base")()
---[[#local type TBaseType = META.TBaseType]]
+-- a type of any kind, which the code tells apart by its Type, so what is known of it is the little
+-- that they have in common
+--[[#local type TBaseType = any]]
 --[[#type META.@Name = "TFunction"]]
 --[[#local type TFunction = META.@SelfArgument]]
 --[[#type TFunction.Type = "function"]]

@@ -20,7 +20,9 @@ local math_huge = _G.math.huge
 --[[#local type { TNumber } = require("nattlua.types.number")]]
 
 local META = require("nattlua.types.base")()
---[[#local type TBaseType = META.TBaseType]]
+-- a type of any kind, which the code tells apart by its Type, so what is known of it is the little
+-- that they have in common
+--[[#local type TBaseType = any]]
 --[[#type META.@Name = "TUnion"]]
 --[[#local type TUnion = META.@SelfArgument]]
 --[[#type TUnion.Type = "union"]]
