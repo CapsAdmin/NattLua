@@ -89,3 +89,15 @@ local data = _ as string
 local x = #data % 3 + 1
 attest.equal(x, _ as 1..3)
 ]]
+
+-- the prefix operators of a range
+analyze[[
+    local x = _ as 2 .. 5
+    attest.equal(-x, _ as -5 .. -2)
+    attest.equal(~x, _ as -6 .. -3)
+    attest.equal(+x, _ as 2 .. 5)
+]]
+analyze[[
+    local x = _ as 0 .. inf
+    attest.equal(-x, _ as -inf .. 0)
+]]

@@ -200,3 +200,21 @@ analyze[[
 
     attest.equal(n ~= 4, _ as boolean)
 ]]
+
+-- what is known about the other values of a call when one of them is checked, in every pass of a
+-- loop that can break
+analyze[[
+    for i = 1, 5 do
+        local key, val = debug.getlocal(1, 1)
+        if not key then break end
+        attest.equal(key, _ as string)
+        attest.equal(val, _ as any)
+    end
+]]
+analyze[[
+    for i = 1, math.huge do
+        local key, val = debug.getlocal(1, i)
+        if not key then break end
+        attest.equal(val, _ as any)
+    end
+]]

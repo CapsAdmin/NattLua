@@ -157,6 +157,16 @@ function META.PrefixOperator(x--[[#: TRange]], op--[[#: string]])
 
 	if max.Type ~= "number" then return False() end
 
+	-- the smallest value of -x is the negated largest value of x, same for ~x
+	if op == "-" or op == "~" then
+		-- not -0..-inf, 0 is not signed in a range
+		if min:GetData() == 0 then min = LNumber(0) end
+
+		if max:GetData() == 0 then max = LNumber(0) end
+
+		return META.New(max, min)
+	end
+
 	return META.New(min, max)
 end
 

@@ -64,8 +64,9 @@ local function swap_if_inverted(store, a, b)
 	store.inverted_depth % 2 == 1 and a or b
 end
 
-function META:TrackUpvalueUnion(obj, truthy_union, falsy_union, inverted, analyzer)
-	local upvalue = obj:GetUpvalue()
+function META:TrackUpvalueUnion(obj, truthy_union, falsy_union, inverted, analyzer, upvalue)
+	-- the value of an upvalue can be a copy that doesn't know which upvalue it is the value of
+	upvalue = upvalue or obj:GetUpvalue()
 
 	if not upvalue then return false, "no upvalue" end
 
@@ -202,7 +203,8 @@ do
 							collect(truthy_branches, sib_source.index),
 							collect(falsy_branches, sib_source.index),
 							nil,
-							analyzer
+							analyzer,
+							upv
 						)
 					end
 				end
