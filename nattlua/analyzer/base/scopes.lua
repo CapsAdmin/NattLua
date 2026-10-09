@@ -27,7 +27,7 @@ return function(META--[[#: ref any]])
 		self.environments_head = {runtime = {}, typesystem = {}}
 		self.scope_stack = {}
 		self.environment_nodes = {}
-		self.upvalue_position = 0
+		self.upvalue_position = 0--[[# as number]]
 	end)
 
 	function META:PushScope(scope--[[#: LexicalScope]])--[[#: LexicalScope]]
@@ -46,7 +46,7 @@ return function(META--[[#: ref any]])
 	end
 
 	function META:CreateAndPushFunctionScope(obj--[[#: TFunction]])--[[#: LexicalScope]]
-		local scope = LexicalScope(obj:GetScope() or self:GetScope(), obj)
+		local scope = LexicalScope(obj:GetScope() or self:GetScope(), nil, obj)
 		store_scope(self, scope)
 		self:PushScope(scope)
 		scope.upvalue_position = obj:GetUpvaluePosition() or self:IncrementUpvaluePosition() or 0
@@ -70,7 +70,7 @@ return function(META--[[#: ref any]])
 	end
 
 	function META:PopScope()--[[#: LexicalScope]]
-		local new = table_remove(self.scope_stack)
+		local new = table_remove(self.scope_stack)--[[# as LexicalScope | nil]]
 		local old = self.scope
 
 		if new then self.scope = new end
@@ -123,8 +123,6 @@ return function(META--[[#: ref any]])
 
 	function META:FindLocalUpvalue(key--[[#: TypeObject | string]], scope--[[#: LexicalScope | nil]])--[[#: TUpvalue | nil]]
 		scope = scope or self:GetScope()
-
-		if not scope then return end
 
 		return scope:FindUpvalue(key, self:GetCurrentAnalyzerEnvironment())
 	end
@@ -227,7 +225,7 @@ return function(META--[[#: ref any]])
 
 				if env == "runtime" then
 					push_runtime(self, obj)
-				elseif env == "typesystem" then
+				else
 					push_typesystem(self, obj)
 				end
 
@@ -237,7 +235,7 @@ return function(META--[[#: ref any]])
 			function META:PopGlobalEnvironment(env--[[#: "runtime" | "typesystem"]])--[[#: nil]]
 				if env == "runtime" then
 					pop_runtime(self)
-				elseif env == "typesystem" then
+				else
 					pop_typesystem(self)
 				end
 
@@ -249,7 +247,7 @@ return function(META--[[#: ref any]])
 
 				if env == "runtime" then
 					g = get_runtime(self)
-				elseif env == "typesystem" then
+				else
 					g = get_typesystem(self)
 				end
 

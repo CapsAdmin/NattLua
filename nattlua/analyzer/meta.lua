@@ -17,6 +17,7 @@ local META = class.CreateTemplate("analyzer")
 	max_iterations = any,
 	break_out_scope = any,
 	_continue_ = boolean | nil,
+	upvalue_position = number,
 	inverted_index_tracking = any,
 	deferred_calls = false | List<|any|>,
 	function_scope = any,

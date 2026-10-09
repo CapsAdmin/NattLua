@@ -543,6 +543,7 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		throws = false,
 		ElseConditionalScope = false,
 		ConditionalScope = false,
+		NarrowingsNegatable = true,
 		TrackedUpvalues = false,
 		TrackedTables = false,
 		Truthy = false,

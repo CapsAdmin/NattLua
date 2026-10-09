@@ -11,7 +11,7 @@ local type = _G.type
 local pairs = _G.pairs
 local loadstring = _G.loadstring or _G.load
 
-local function parse_args(args--[[#: List<|string|>]], allowed_options--[[#: AnyTable]])
+local function parse_args(args--[[#: List<|string|>]], allowed_options--[[#: List<|AnyTable|> | nil]])
 	local options = {}
 	local parsed_args = {}
 	local option_lookup = {}
@@ -120,7 +120,7 @@ config.commands["check"] = {
 
 		if options.profile then prof = require("test.helpers.jit_profiler").New() end
 
-		local cmp = {}
+		local cmp = {}--[[# as List<|any|>]]
 		local entry_point = nil
 
 		if options["show-severity"] then config.analyzer.show_severity = true end
@@ -162,7 +162,7 @@ config.commands["check"] = {
 			end
 		end
 
-		if options.profile then prof:Stop() end
+		if options.profile then (prof--[[# as any]]):Stop() end
 	end,
 }
 config.commands["build"] = {
@@ -389,7 +389,8 @@ config.commands["lsp"] = {
 			stdio = options.stdio,
 			port = tonumber(options.port) or 8080,
 		}
-		require("language_server.main")(options)
+		-- the server runs when it is required
+		;(require("language_server.main")--[[# as any]])(options)
 	end,
 }
 
@@ -517,7 +518,7 @@ function cli.get_config()
 	return copy_and_deep_merge(config, {})
 end
 
-function cli.load_config(config_path--[[#: string | nil]])
+function cli.load_config(config_path--[[#: string | nil]])--[[#: AnyTable]]
 	config_path = config_path or DEFAULT_CONFIG_NAME
 
 	if not fs.is_file(config_path) then
@@ -580,9 +581,12 @@ function cli.main(...--[[#: ...any]])
 		end
 
 		_G.io.write = function(...--[[#: ...any]])
-			if f then
-				f:write(...)
-				f:flush()
+			-- it can be closed
+			local file = f--[[# as any]]
+
+			if file then
+				file:write(...)
+				file:flush()
 			end
 		end
 		_G.io.stderr = f
@@ -600,7 +604,7 @@ function cli.main(...--[[#: ...any]])
 		end
 	end
 
-	if #args == 0 then
+	if ((#args)--[[# as number]]) == 0 then
 		cli.help(nil)
 		os.exit(0)
 	end
@@ -650,8 +654,8 @@ function cli.main(...--[[#: ...any]])
 	end
 end
 
-function cli.get_files(tbl--[[#: AnyTable]])
-	local out = {}
+function cli.get_files(tbl--[[#: AnyTable]])--[[#: List<|string|>]]
+	local out = {}--[[# as List<|string|>]]
 
 	if type(tbl.path) == "table" then
 		for _, path in ipairs(tbl.path) do
@@ -701,7 +705,9 @@ function cli.get_files(tbl--[[#: AnyTable]])
 			end
 		end
 	else
-		for _, path in ipairs(assert(fs.get_files(tbl.path))) do
+		local files = assert(fs.get_files(tbl.path))
+
+		for _, path in ipairs(files) do
 			path = tbl.path .. path
 
 			if is_ext_allowed(path) and is_path_allowed(path) then
