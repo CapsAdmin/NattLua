@@ -1817,3 +1817,14 @@ analyze[[
         return 2
     end
 ]]
+
+-- an or inside the right side of an and still sees what the left side narrowed
+analyze[[
+    local path = _ as string | nil
+
+    if path and (path:find("a") or path:find("b")) then
+        attest.equal(path, _ as string)
+    end
+
+    local found = path and (path:find("a") or path:find("b"))
+]]

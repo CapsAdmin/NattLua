@@ -375,7 +375,7 @@ function error_messages.plain_error(msg--[[#: any]])--[[#: Reason]]
 	return {msg}
 end
 
-function error_messages.analyzer_error(msg, trace)--[[#: Reason]]
+function error_messages.analyzer_error(msg--[[#: any]], trace--[[#: string | nil]])--[[#: Reason]]
 	return {msg, " at ", trace or callstack.traceback()}
 end
 
@@ -384,7 +384,7 @@ function error_messages.too_many_combinations(total--[[#: number]], max--[[#: nu
 end
 
 do
-	function error_messages.analyzer_callstack_too_deep(len1, len2)
+	function error_messages.analyzer_callstack_too_deep(len1--[[#: number]], len2--[[#: number]])
 		return {
 			"call stack is too deep. ",
 			len1,

@@ -16,7 +16,6 @@ return function(META--[[#: ref any]])
 		function META:PushContextValue(key--[[#: string]], value--[[#: any]])
 			if value == nil then value = NIL end
 
-			io.write(key, "\n")
 			self.context_values[key] = self.context_values[key] or {i = 0}
 			self.context_values[key].i = self.context_values[key].i + 1
 			self.context_values[key][self.context_values[key].i] = value
@@ -54,14 +53,14 @@ return function(META--[[#: ref any]])
 				self[key_i] = 0--[[# as META.@SelfArgument[key_i] ]]
 			end)
 
-			local function push(self, value)
+			local function push(self--[[#: ref any]], value--[[#: any]])
 				if false--[[# as true]] then return end
 
 				self[key_i] = self[key_i] + 1
 				self[key][self[key_i]] = value
 			end
 
-			local function get(self)
+			local function get(self--[[#: ref any]])
 				local val = self[key][self[key_i]]
 				return val
 			end
@@ -71,14 +70,14 @@ return function(META--[[#: ref any]])
 				return val
 			end
 
-			local function pop(self)
+			local function pop(self--[[#: ref any]])
 				if false--[[# as true]] then return end
 
 				self[key][self[key_i]] = nil
 				self[key_i] = self[key_i] - 1
 			end
 
-			local function get_stack(self)
+			local function get_stack(self--[[#: ref any]])
 				return self[key]
 			end
 
@@ -93,7 +92,7 @@ return function(META--[[#: ref any]])
 			self.context_values[key].i = self.context_values[key].i - 1
 		end
 
-		function META:GetContextStack(key)
+		function META:GetContextStack(key--[[#: string]])
 			return self.context_values[key]
 		end
 	end
@@ -119,15 +118,15 @@ return function(META--[[#: ref any]])
 				self[key] = 0--[[# as META.@SelfArgument[key] ]]
 			end)
 
-			local function push(self)
+			local function push(self--[[#: ref any]])
 				self[key] = self[key] + 1
 			end
 
-			local function get(self)
+			local function get(self--[[#: ref any]])
 				return self[key] > 0
 			end
 
-			local function pop(self)
+			local function pop(self--[[#: ref any]])
 				self[key] = self[key] - 1
 			end
 

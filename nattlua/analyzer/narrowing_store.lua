@@ -11,43 +11,44 @@ function META.new()
 			tracked_objects = {},
 			tracked_objects_done = {},
 			track_stash = {},
-			expression_contexts = {},
+			truthy_depth = 0,
+			falsy_depth = 0,
+			-- the context a function is called in, "truthy" or "falsy", for its body to fall back on
+			inherited_context = false,
 			inverted_depth = 0,
 		},
 		META
 	)
 end
 
--- the innermost context decides, the body of a function that is called from a truthy
--- context can still be in a falsy context, a or b(), of its own
 function META:PushTruthyExpressionContext()
-	local contexts = self.expression_contexts
-	contexts[#contexts + 1] = "truthy"
+	self.truthy_depth = self.truthy_depth + 1
 end
 
 function META:PopTruthyExpressionContext()
-	local contexts = self.expression_contexts
-	contexts[#contexts] = nil
+	self.truthy_depth = self.truthy_depth - 1
 end
 
+-- the context of the body of a function is its own, what it is called in is only used for
+-- upvalues it shares with the caller, as in x and check_x()
 function META:IsTruthyExpressionContext()
-	local contexts = self.expression_contexts
-	return contexts[#contexts] == "truthy"
+	if self.truthy_depth > 0 then return true end
+
+	return self.falsy_depth == 0 and self.inherited_context == "truthy"
 end
 
 function META:PushFalsyExpressionContext()
-	local contexts = self.expression_contexts
-	contexts[#contexts + 1] = "falsy"
+	self.falsy_depth = self.falsy_depth + 1
 end
 
 function META:PopFalsyExpressionContext()
-	local contexts = self.expression_contexts
-	contexts[#contexts] = nil
+	self.falsy_depth = self.falsy_depth - 1
 end
 
 function META:IsFalsyExpressionContext()
-	local contexts = self.expression_contexts
-	return contexts[#contexts] == "falsy"
+	if self.truthy_depth > 0 then return false end
+
+	return self.falsy_depth > 0 or self.inherited_context == "falsy"
 end
 
 function META:PushInvertedExpressionContext()
@@ -378,8 +379,20 @@ function META:StashTrackedChanges()
 	self.track_stash[#self.track_stash + 1] = {
 		self.tracked_objects,
 		self.tracked_objects_done,
+		self.truthy_depth,
+		self.falsy_depth,
+		self.inherited_context,
 		self.inverted_depth,
 	}
+
+	if self:IsTruthyExpressionContext() then
+		self.inherited_context = "truthy"
+	elseif self:IsFalsyExpressionContext() then
+		self.inherited_context = "falsy"
+	end
+
+	self.truthy_depth = 0
+	self.falsy_depth = 0
 	-- not f() inverts what f returns, not the conditions in the body of f
 	self.inverted_depth = 0
 end
@@ -388,7 +401,7 @@ function META:PopStashedTrackedChanges()
 	local t = self.track_stash[#self.track_stash]
 	self.track_stash[#self.track_stash] = nil
 	self.tracked_objects, self.tracked_objects_done = t[1], t[2]
-	self.inverted_depth = t[3]
+	self.truthy_depth, self.falsy_depth, self.inherited_context, self.inverted_depth = t[3], t[4], t[5], t[6]
 end
 
 function META:ClearScopedTrackedObjects(scope)

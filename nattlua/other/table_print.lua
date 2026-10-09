@@ -43,7 +43,7 @@ local function escape_string(str--[[#: string]], quote--[[#: string]])
 	return table.concat(new_str)
 end
 
-local tostring_object_
+local tostring_object_--[[#: function=(any, State)>(string)]]
 
 local function sort_keys(a, b)
 	local type_a, type_b = type(a.raw_key), type(b.raw_key)
@@ -82,7 +82,7 @@ local function tostring_table_sorted(tbl--[[#: Table]], state--[[#: State]])--[[
 		elseif type(k) == "number" then
 			key_str = "[" .. tostring(k) .. "]"
 		else
-			key_str = "[" .. ((tostring_object_--[[# as any]])(k, state)--[[# as string]]) .. "]"
+			key_str = "[" .. tostring_object_(k, state) .. "]"
 		end
 
 		local vobj = v
@@ -90,7 +90,7 @@ local function tostring_table_sorted(tbl--[[#: Table]], state--[[#: State]])--[[
 		if type(v) == "number" and v ~= v then
 			v = "nan"
 		else
-			v = ((tostring_object_--[[# as any]])(v, state)--[[# as string]])
+			v = tostring_object_(v, state)
 		end
 
 		if type(vobj) == "table" then state.done[vobj] = "*" .. key_str .. "*" end
@@ -111,7 +111,7 @@ function tostring_object_(obj--[[#: any]], state--[[#: State]])--[[#: string]]
 		if state.done[obj] then return state.done[obj]--[[# as string]] end
 
 		state.done[obj] = true
-		local meta = getmetatable(obj)
+		local meta = getmetatable(obj)--[[# as {[string] = any} | nil]]
 
 		if meta and meta.__tostring and not state.expand_metatables then
 			return (tostring--[[# as any]])(obj)
@@ -127,7 +127,7 @@ function tostring_object_(obj--[[#: any]], state--[[#: State]])--[[#: string]]
 		end
 
 		if state.expand_metatables and meta then
-			local meta_str = (tostring_object_--[[# as any]])(meta, state)--[[# as string]]
+			local meta_str = tostring_object_(meta, state)
 			table.insert(s, ("%s[METATABLE] = %s,\n"):format(("\t"):rep(state.depth), meta_str))
 		end
 
@@ -149,7 +149,7 @@ function tostring_object_(obj--[[#: any]], state--[[#: State]])--[[#: string]]
 	elseif T == "function" then
 		local pretty_source = "unknown"
 
-		if debug and debug.getinfo then
+		if (debug and debug.getinfo)--[[# as boolean]] then
 			local info = debug.getinfo(obj)
 
 			if info then
@@ -178,9 +178,9 @@ function tostring_object_(obj--[[#: any]], state--[[#: State]])--[[#: string]]
 			end
 		end
 
-		local params = {}
+		local params--[[#: List<|string|>]] = {}
 
-		if debug and debug.getlocal then
+		if (debug and debug.getlocal)--[[# as boolean]] then
 			for i = 1, math.huge do
 				local key = debug.getlocal(obj, i)
 
@@ -194,7 +194,7 @@ function tostring_object_(obj--[[#: any]], state--[[#: State]])--[[#: string]]
 
 		local has_varargs = false
 
-		if debug and debug.getinfo then
+		if (debug and debug.getinfo)--[[# as boolean]] then
 			local info = debug.getinfo(obj)
 
 			if info and info.isvararg then has_varargs = true end
@@ -216,7 +216,7 @@ function tostring_object_(obj--[[#: any]], state--[[#: State]])--[[#: string]]
 	elseif T == "thread" then
 		return string.format("thread: %p", obj)
 	elseif T == "userdata" then
-		local meta = getmetatable(obj)
+		local meta = getmetatable(obj)--[[# as {[string] = any} | nil]]
 
 		if meta and meta.__tostring then
 			return tostring(obj)

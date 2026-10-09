@@ -1,7 +1,11 @@
 local bit_bor = require("nattlua.other.bit").bor
 local has_ffi, ffi = pcall(require, "ffi")
 
-local function build_tree2(items, is_lexer, lowercase)
+local function build_tree2(
+	items--[[#: List<|string|>]],
+	is_lexer--[[#: boolean | nil]],
+	lowercase--[[#: boolean | nil]]
+)
 	if false--[[# as true]] then return _--[[# as any]] end
 
 	local longest = 0
