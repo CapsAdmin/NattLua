@@ -158,14 +158,14 @@ else
 		return pos + 1
 	end
 
-	if jit then
+	if jit--[[# as boolean]] then
 		-- this is faster in luajit than the else block
 		function META:IsStringSlice(start--[[#: number]], str--[[#: string]])
 			for i = 1, #str do
 				local a = self.Buffer:byte(start + i - 1)
 				local b = str:byte(i)
 
-				if a ~= b then return false end
+				if (a--[[# as number]]) ~= b then return false end
 			end
 
 			return true

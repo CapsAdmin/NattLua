@@ -118,7 +118,7 @@ function META:FindType()
 	local types = {}
 
 	for _, node in ipairs(found_parents) do
-		local found = false
+		local found = false--[[# as boolean]]
 
 		if node.GetAssociatedTypes then
 			for _, obj in ipairs(node:GetAssociatedTypes()) do
@@ -138,7 +138,7 @@ function META:FindType()
 			end
 		end
 
-		if found then break end
+		if (found--[[# as boolean]]) then break end
 	end
 
 	return types, found_parents, scope
@@ -197,7 +197,7 @@ end
 
 do
 	function META:GetMainType()--[[#: any]]
-		if self.FindType then
+		if (self.FindType--[[# as any]]) then
 			local types = self:FindType()
 			local obj = types[1]
 

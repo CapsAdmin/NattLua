@@ -59,7 +59,7 @@ local default_flags = {
 local last_options = {options = {}, flags = {}}
 
 function jit_options.Set(options--[[#: AnyTable | nil]], flags--[[#: AnyTable | nil]])
-	if not jit then return end
+	if not (jit--[[# as boolean | nil]]) then return end
 
 	options = options or {}
 	flags = flags or {}

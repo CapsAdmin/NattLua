@@ -70,9 +70,9 @@ end
 
 local DISABLE = _G.DISABLE_BASE_ENV--[[# as boolean | nil]]
 local REUSE = _G.REUSE_BASE_ENV--[[# as boolean | nil]]
-local cached_runtime
-local cached_typesystem
-local cached_node_map
+local cached_runtime = nil--[[# as any]]
+local cached_typesystem = nil--[[# as any]]
+local cached_node_map = nil--[[# as any]]
 
 -- The environments are seeded before the string metatable exists, so these keys are
 -- created without one. They are given the string metatable when the environment is complete.

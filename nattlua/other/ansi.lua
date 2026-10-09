@@ -36,7 +36,7 @@ ansi.bold_bright_cyan = ESC .. "1;96m"
 function ansi.severity_color(severity--[[#: nil | string]])--[[#: string]]
 	if severity == "warning" then
 		return ansi.bold_yellow
-	elseif severity == "hint" then
+	elseif (severity--[[# as string | nil]]) == "hint" then
 		return ansi.bold_cyan
 	else
 		-- "error" or nil/unknown → red

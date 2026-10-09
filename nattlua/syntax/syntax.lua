@@ -234,32 +234,26 @@ function META:GetBinaryOperatorInfo(token--[[#: Token]])--[[#: BinaryOperatorInf
 	return self.BinaryOperatorInfo[token.sub_type]
 end
 
+-- the tokens that can be operators are not numbers and strings, and it is told which by sub_type
+local function has_sub_type(token--[[#: Token]])--[[#: boolean]]
+	local token_type = token.type--[[# as string]]
+	return token_type ~= "number" and token_type ~= "string" and (token.sub_type--[[# as string | nil]]) ~= nil
+end
+
 function META:IsPrefixOperator(token--[[#: Token]])--[[#: boolean]]
-	if token.type == "number" then return false end
-
-	if token.type == "string" then return false end
-
-	if not token.sub_type then return false end
+	if not has_sub_type(token) then return false end
 
 	return self.PrefixOperators[token.sub_type] or false
 end
 
 function META:IsPostfixOperator(token--[[#: Token]])--[[#: boolean]]
-	if token.type == "number" then return false end
-
-	if token.type == "string" then return false end
-
-	if not token.sub_type then return false end
+	if not has_sub_type(token) then return false end
 
 	return self.PostfixOperators[token.sub_type] or false
 end
 
 function META:IsPrimaryBinaryOperator(token--[[#: Token]])--[[#: boolean]]
-	if token.type == "number" then return false end
-
-	if token.type == "string" then return false end
-
-	if not token.sub_type then return false end
+	if not has_sub_type(token) then return false end
 
 	return self.PrimaryBinaryOperators[token.sub_type] or false
 end

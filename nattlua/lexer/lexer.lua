@@ -809,7 +809,7 @@ function META:Read()--[[#: (TokenType, boolean, string | nil) | (nil, nil)]]
 
 	if self:ReadRemainingCommentEscape() then return "comment_escape", true end
 
-	local kind = fast_path[self:PeekByte()]
+	local kind = fast_path[self:PeekByte()]--[[# as any]]
 
 	if kind == "letter" then
 		return self:ReadLetter(), false
