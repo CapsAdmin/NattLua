@@ -310,10 +310,15 @@ local function any_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], inpu
 	-- check arguments that can be mutated
 	for _, arg in ipairs(input:GetData()) do
 		if arg.Type == "table" and arg:GetAnalyzerEnvironment() == "runtime" then
-			if arg:GetContract() then
+			local contract = arg:GetContract()
+
+			if contract then
 				-- error if we call any with tables that have contracts
-				-- since anything might happen to them in an any call
-				analyzer:Warning(error_messages.argument_contract_mutation(arg, arg:GetContract()))
+				-- since anything might happen to them in an any call, unless the contract is any,
+				-- as nothing can happen to that
+				if contract.Type ~= "any" then
+					analyzer:Warning(error_messages.argument_contract_mutation(arg, contract))
+				end
 			else
 				-- if we pass a table without a contract to an any call, we add any to its key values
 				for _, keyval in ipairs(arg:GetData()) do

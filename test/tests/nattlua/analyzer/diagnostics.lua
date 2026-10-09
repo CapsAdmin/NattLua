@@ -326,3 +326,27 @@ test("a condition is only constant if it is for everything the code is analyzed 
 
 	equal(#constant, 0)
 end)
+
+test("a table with a contract of any is not reported as mutated by a call that is any", function()
+	-- the contract is any so there is nothing that a call can do to the table that breaks it
+	local diagnostics = diagnose[[
+		local function f(g: any)
+			local l: any = {x = 1}
+			g(l)
+		end
+	]]
+	equal(#diagnostics, 0)
+end)
+
+test("a table with a contract that is not any is reported as mutated by a call that is any", function()
+	local d = only[[
+		local function f(g: any)
+			local l: {x = number} = {x = 1}
+			g(l)
+		end
+
+		f(_ as any)
+	]]
+	equal(d.msg, "cannot mutate argument { [\"x\"] = number } with contract { [\"x\"] = number }")
+	equal(d.text, "g(l)")
+end)
