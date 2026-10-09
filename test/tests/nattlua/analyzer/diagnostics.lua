@@ -205,3 +205,21 @@ test("a variadic argument fits a parameter that can be nil", function()
 	equal(d.msg:find("argument # 2 : number is not a subset of string", nil, true) ~= nil, true)
 	equal(d.text, "...")
 end)
+
+test("the warning for a function that was called many times says which function", function()
+	local diagnostics = diagnose[[
+		local function f(x) return x end
+		for i = 1, 100 do f(i) end
+	]]
+	local found
+
+	for _, d in ipairs(diagnostics) do
+		if d.msg:find("analyzed 50 times", nil, true) then found = d end
+	end
+
+	assert(found, "no warning")
+	equal(found.severity, "warning")
+	equal(found.text, "f(i)")
+	-- where the function is, which is the code of the test here
+	equal(found.msg:find("function at .-:%d+ analyzed 50 times") ~= nil, true)
+end)

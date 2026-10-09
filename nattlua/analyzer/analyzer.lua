@@ -63,6 +63,8 @@ local META = class.CreateTemplate("analyzer")
 	constant_expression_warnings_ordered = any,
 	OnDiagnostic = any,
 }]]
+-- the files that analyze one kind of statement or expression take the analyzer as any, they are
+-- required by this file so referring to its type from them would be a cycle
 require("nattlua.other.context_mixin")(META)
 require("nattlua.analyzer.base.base_analyzer")(META)
 require("nattlua.analyzer.control_flow")(META)

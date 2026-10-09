@@ -263,9 +263,7 @@ do
 			)
 		then
 			if analyzer.config.should_crawl_untyped_functions and self:GetCallCount() == 50 then
-				analyzer:Warning(
-					error_messages.plain_error("deferred call: function analyzed 50 times, further calls will use cached result")
-				)
+				analyzer:Warning(error_messages.function_call_limit(self:GetFunctionBodyNode()))
 			end
 
 			if self.scope and self.scope.throws then

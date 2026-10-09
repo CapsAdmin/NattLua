@@ -355,6 +355,24 @@ function error_messages.analyzer_timeout(count--[[#: number]], node--[[#: any]])
 	return {node, " was crawled ", count, " times"}
 end
 
+-- function_node is where the function that was called so often is, calls of functions without types
+-- are analyzed each time so after this many they use the result of the previous ones
+function error_messages.function_call_limit(function_node--[[#: any]])--[[#: Reason]]
+	local reason = {"function"}
+
+	if function_node and function_node.Code then
+		local start, stop = function_node:GetStartStop()
+		local info = function_node.Code:SubPosToLineChar(start, stop)
+		table_insert(reason, "at " .. function_node.Code:GetName() .. ":" .. info.line_start)
+	end
+
+	table_insert(
+		reason,
+		"analyzed 50 times, further calls will use cached result. A function without types for its arguments is analyzed on every call"
+	)
+	return reason
+end
+
 function error_messages.const_assignment(key--[[#: any]])--[[#: Reason]]
 	return {"cannot assign to const variable", key}
 end

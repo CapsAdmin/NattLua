@@ -1,3 +1,6 @@
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
+
 local runtime_syntax = require("nattlua.syntax.runtime")
 local ConstString = require("nattlua.types.string").ConstString
 local LNumber = require("nattlua.types.number").LNumber
@@ -16,7 +19,7 @@ local math_abs = math.abs
 local math_huge = math.huge
 local error_messages = require("nattlua.error_messages")
 
-local function lookup_value(self, tk)
+local function lookup_value(self--[[#: any]], tk--[[#: Token]])
 	local key = ConstString(tk:GetValueString())
 	local upvalue = self:FindLocalUpvalue(key)
 
@@ -69,7 +72,7 @@ local function lookup_value(self, tk)
 	return obj
 end
 
-local function is_primitive(tk)
+local function is_primitive(tk--[[#: Token]])
 	return tk.sub_type == (
 			"string"
 		)
@@ -97,7 +100,7 @@ end
 
 return {
 	LookupValue = lookup_value,
-	AnalyzeAtomicValue = function(self, node)
+	AnalyzeAtomicValue = function(self--[[#: any]], node--[[#: Node]])
 		local tk = node.value
 
 		if tk.sub_type == "nil" then
