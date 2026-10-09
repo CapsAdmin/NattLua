@@ -2889,3 +2889,24 @@ analyze[[
     local name = _ as string
     attest.equal(obj[name], _ as 1 | nil)
 ]]
+
+-- the methods of a class can be called on self before they are defined and when nothing called the method
+analyze[[
+    local META = {}
+    META.__index = META
+    type META.@SelfArgument = {value = number}
+
+    function META:A()
+        return self:B() + 1
+    end
+
+    function META:B()
+        return self.value
+    end
+
+    function META:C()
+        local value = self:B()
+        attest.equal(value, _ as number)
+        return self:A()
+    end
+]]

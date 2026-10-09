@@ -38,6 +38,19 @@ META:GetSet("ReferenceId", nil--[[# as string | false]])
 META:GetSet("Contracts", nil--[[# as List<|TTable|>]])
 META:GetSet("CreationScope", nil--[[# as any]])
 META:GetSet("SelfArgument", nil--[[# as any]])
+
+-- self in the methods of a class is its @SelfArgument, which has the fields of the class. The methods
+-- are on the class itself, so it is also the metatable of self.
+function META:SetSelfArgument(self_argument--[[#: any]])
+	self.SelfArgument = self_argument
+
+	-- (it can have another class as its metatable if it was made from that class's self argument)
+	if self_argument and self_argument ~= self and self_argument.Type == "table" then
+		self_argument:SetMetaTable(self)
+	end
+
+	return self
+end
 META:GetSet("AnalyzerEnvironment", false--[[# as false | "runtime" | "typesystem"]])
 META:GetSet("MutationLimit", 100)
 META:GetSet("NullPointer", nil--[[# as nil | boolean]])
