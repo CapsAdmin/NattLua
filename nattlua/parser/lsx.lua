@@ -1,6 +1,6 @@
 local table_insert = _G.table.insert
-return function(META--[[#: any]])
-	function META:ParseLSXExpression()
+return function(META--[[#: ref any]])
+	function META:ParseLSXExpression()--[[#: Node | nil]]
 		if not (self:IsToken("<") and not self:IsTokenOffset("local", -1)) then
 			return
 		end

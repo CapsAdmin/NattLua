@@ -7,9 +7,9 @@ local math_huge = _G.math.huge
 local ipairs = _G.ipairs
 local assert = _G.assert
 local tostring = _G.tostring
-return function(META--[[#: any]])
+return function(META--[[#: ref any]])
 	do -- destructure statement
-		function META:IsDestructureStatement(offset--[[#: number]])
+		function META:IsDestructureStatement(offset--[[#: number]])--[[#: boolean]]
 			offset = offset or 0
 			return (
 					self:IsTokenOffset("{", offset + 0) and
@@ -22,7 +22,7 @@ return function(META--[[#: any]])
 				)
 		end
 
-		function META:IsLocalDestructureAssignmentStatement()
+		function META:IsLocalDestructureAssignmentStatement()--[[#: boolean]]
 			if self:IsToken("local") then
 				if self:IsTokenOffset("type", 1) then
 					return self:IsDestructureStatement(2)
@@ -32,7 +32,7 @@ return function(META--[[#: any]])
 			end
 		end
 
-		function META:ParseDestructureAssignmentStatement()
+		function META:ParseDestructureAssignmentStatement()--[[#: Node | nil]]
 			if not self:IsDestructureStatement() then return false end
 
 			local node = self:StartNode("statement_destructure_assignment")
@@ -54,7 +54,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseLocalDestructureAssignmentStatement()
+		function META:ParseLocalDestructureAssignmentStatement()--[[#: Node | nil]]
 			if not self:IsLocalDestructureAssignmentStatement() then return false end
 
 			local node = self:StartNode("statement_local_destructure_assignment")
@@ -84,7 +84,7 @@ return function(META--[[#: any]])
 	end
 
 	do
-		function META:ParseFunctionNameIndex()
+		function META:ParseFunctionNameIndex()--[[#: Node]]
 			if not runtime_syntax:IsValue(self:GetToken()) then return false end
 
 			local node = self:ParseValueExpressionToken()
@@ -108,7 +108,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseFunctionStatement()
+		function META:ParseFunctionStatement()--[[#: Node | nil]]
 			if not self:IsToken("function") then return false end
 
 			local node = self:StartNode("statement_function")
@@ -130,7 +130,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseAnalyzerFunctionStatement()
+		function META:ParseAnalyzerFunctionStatement()--[[#: Node | nil]]
 			if
 				not (
 					self:IsToken("analyzer") and
@@ -170,7 +170,7 @@ return function(META--[[#: any]])
 		end
 	end
 
-	function META:ParseLocalFunctionStatement()
+	function META:ParseLocalFunctionStatement()--[[#: Node | nil]]
 		if
 			not (
 				(
@@ -198,7 +198,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseLocalAnalyzerFunctionStatement()
+	function META:ParseLocalAnalyzerFunctionStatement()--[[#: Node | nil]]
 		if
 			not (
 				self:IsToken("local") and
@@ -219,7 +219,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseLocalTypeFunctionStatement()
+	function META:ParseLocalTypeFunctionStatement()--[[#: Node | nil]]
 		if
 			not (
 				self:IsToken("local") and
@@ -242,7 +242,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseBreakStatement()
+	function META:ParseBreakStatement()--[[#: Node | nil]]
 		if not self:IsToken("break") then return false end
 
 		local node = self:StartNode("statement_break")
@@ -251,7 +251,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseDoStatement()
+	function META:ParseDoStatement()--[[#: Node | nil]]
 		if not self:IsToken("do") then return false end
 
 		local node = self:StartNode("statement_do")
@@ -262,7 +262,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseGenericForStatement()
+	function META:ParseGenericForStatement()--[[#: Node | nil]]
 		if not self:IsToken("for") then return false end
 
 		local node = self:StartNode("statement_generic_for")
@@ -277,7 +277,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseGotoLabelStatement()
+	function META:ParseGotoLabelStatement()--[[#: Node | nil]]
 		if not self:IsToken("::") then return false end
 
 		local node = self:StartNode("statement_goto_label")
@@ -288,7 +288,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseGotoStatement()
+	function META:ParseGotoStatement()--[[#: Node | nil]]
 		if not self:IsToken("goto") or not self:IsTokenTypeOffset("letter", 1) then
 			return false
 		end
@@ -318,7 +318,7 @@ return function(META--[[#: any]])
 				)
 		end
 
-		function META:ParseIfStatement()
+		function META:ParseIfStatement()--[[#: Node | nil]]
 			if not self:IsToken("if") then return false end
 
 			local node = self:StartNode("statement_if")
@@ -361,7 +361,7 @@ return function(META--[[#: any]])
 		end
 	end
 
-	function META:ParseLocalAssignmentStatement()
+	function META:ParseLocalAssignmentStatement()--[[#: Node | nil]]
 		if not (self:IsToken("local") or self:IsToken("const")) then return false end
 
 		local node = self:StartNode("statement_local_assignment")
@@ -397,7 +397,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseNumericForStatement()
+	function META:ParseNumericForStatement()--[[#: Node | nil]]
 		if not (self:IsToken("for") and self:IsTokenOffset("=", 2)) then
 			return false
 		end
@@ -419,7 +419,7 @@ return function(META--[[#: any]])
 			return token.sub_type == "until"
 		end
 
-		function META:ParseRepeatStatement()
+		function META:ParseRepeatStatement()--[[#: Node | nil]]
 			if not self:IsToken("repeat") then return false end
 
 			local node = self:StartNode("statement_repeat")
@@ -432,7 +432,7 @@ return function(META--[[#: any]])
 		end
 	end
 
-	function META:ParseSemicolonStatement()
+	function META:ParseSemicolonStatement()--[[#: Node | nil]]
 		if not self:IsToken(";") then return false end
 
 		local node = self:StartNode("statement_semicolon")
@@ -441,7 +441,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseReturnStatement()
+	function META:ParseReturnStatement()--[[#: Node | nil]]
 		if not self:IsToken("return") then return false end
 
 		local node = self:StartNode("statement_return")
@@ -451,7 +451,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseWhileStatement()
+	function META:ParseWhileStatement()--[[#: Node | nil]]
 		if not self:IsToken("while") then return false end
 
 		local node = self:StartNode("statement_while")
@@ -464,7 +464,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseContinueStatement()
+	function META:ParseContinueStatement()--[[#: Node | nil]]
 		if not self:IsToken("continue") then return false end
 
 		local node = self:StartNode("statement_continue")
@@ -589,7 +589,7 @@ return function(META--[[#: any]])
 		end
 	end
 
-	function META:ParseDebugCodeStatement()
+	function META:ParseDebugCodeStatement()--[[#: Node | nil]]
 		if self:IsTokenType("analyzer_debug_code") then
 			local node = self:StartNode("statement_analyzer_debug_code")
 			node.lua_code = self:ParseValueExpressionType("analyzer_debug_code")
@@ -609,7 +609,7 @@ return function(META--[[#: any]])
 		end
 	end
 
-	function META:ParseLocalTypeAssignmentStatement()
+	function META:ParseLocalTypeAssignmentStatement()--[[#: Node | nil]]
 		if
 			not (
 				self:IsToken("local") and
@@ -637,7 +637,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseTypeAssignmentStatement()
+	function META:ParseTypeAssignmentStatement()--[[#: Node | nil]]
 		if
 			not (
 				self:IsToken("type") and
@@ -666,7 +666,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseCallOrAssignmentStatement()
+	function META:ParseCallOrAssignmentStatement()--[[#: Node | nil]]
 		local start = self:GetToken()
 		self:SuppressOnNode()
 		local left = self:ParseMultipleValues(self.ExpectRuntimeExpression, 0)

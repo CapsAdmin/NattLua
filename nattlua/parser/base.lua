@@ -91,15 +91,15 @@ return function()
 	do
 		local push, get, get_offset, pop = META:SetupContextValue("parser_environment")
 
-		function META:PushParserEnvironment(env--[[#: "typesystem" | "runtime"]])
+		function META:PushParserEnvironment(env--[[#: "typesystem" | "runtime"]])--[[#: nil]]
 			push(self, env)
 		end
 
-		function META:GetCurrentParserEnvironment()
+		function META:GetCurrentParserEnvironment()--[[#: "runtime" | "typesystem"]]
 			return get(self) or "runtime"
 		end
 
-		function META:PopParserEnvironment()
+		function META:PopParserEnvironment()--[[#: nil]]
 			pop(self)
 		end
 	end
@@ -107,7 +107,7 @@ return function()
 	do
 		local push, get, get_offset, pop = META:SetupContextValue("parent_node")
 
-		function META:PushParentNode(node--[[#: any]])
+		function META:PushParentNode(node--[[#: any]])--[[#: nil]]
 			push(self, node)
 		end
 
@@ -115,11 +115,11 @@ return function()
 			return get(self) or false--[[# as Node | false]]
 		end
 
-		function META:GetParentNodeOffset(level--[[#: number]])
+		function META:GetParentNodeOffset(level--[[#: number]])--[[#: Node | false]]
 			return get_offset(self, level) or false--[[# as Node | false]]
 		end
 
-		function META:PopParentNode()
+		function META:PopParentNode()--[[#: nil]]
 			pop(self)
 		end
 	end
@@ -234,20 +234,20 @@ return function()
 			self:NewToken("end_of_file", "see previous parser error")
 	end
 
-	function META:GetTokenOffset(offset--[[#: number]])
+	function META:GetTokenOffset(offset--[[#: number]])--[[#: Token | nil]]
 		return self.tokens[self.TokenPosition + offset] or
 			self:NewToken("end_of_file", "see previous parser error")
 	end
 
-	function META:GetPosition()
+	function META:GetPosition()--[[#: number]]
 		return self.TokenPosition
 	end
 
-	function META:SetPosition(pos--[[#: number]])
+	function META:SetPosition(pos--[[#: number]])--[[#: nil]]
 		self.TokenPosition = pos
 	end
 
-	function META:GetLength()
+	function META:GetLength()--[[#: number]]
 		return #self.tokens
 	end
 
@@ -255,7 +255,7 @@ return function()
 		local checkpoint_iterations = 2048
 		local checkpoint_seconds = 0.01
 
-		function META:CheckTimeout()
+		function META:CheckTimeout()--[[#: nil]]
 			local callback = self.config and self.config.check_timeout
 
 			if not callback then return end
@@ -288,18 +288,18 @@ return function()
 		end
 	end
 
-	function META:Advance(offset--[[#: number]])
+	function META:Advance(offset--[[#: number]])--[[#: nil]]
 		self.TokenPosition = self.TokenPosition + offset
 		self:CheckTimeout()
 	end
 
-	function META:ConsumeToken()
+	function META:ConsumeToken()--[[#: nil]]
 		local tk = self:GetToken()
 		self:Advance(1)
 		return tk
 	end
 
-	function META:IsToken(str--[[#: string]])
+	function META:IsToken(str--[[#: string]])--[[#: boolean]]
 		if self.tokens[self.TokenPosition] then
 			return self.tokens[self.TokenPosition].sub_type == str
 		end
@@ -307,7 +307,7 @@ return function()
 		return false
 	end
 
-	function META:IsTokenOffset(str--[[#: string]], offset--[[#: number]])
+	function META:IsTokenOffset(str--[[#: string]], offset--[[#: number]])--[[#: boolean]]
 		if false--[[# as true]] then return false--[[# as boolean]] end
 
 		if self.tokens[self.TokenPosition + offset] then
@@ -317,7 +317,7 @@ return function()
 		return false
 	end
 
-	function META:IsTokenValue(str--[[#: string]])
+	function META:IsTokenValue(str--[[#: string]])--[[#: boolean]]
 		if self.tokens[self.TokenPosition] then
 			return self.tokens[self.TokenPosition]:ValueEquals(str)
 		end
@@ -325,7 +325,7 @@ return function()
 		return false
 	end
 
-	function META:IsTokenType(token_type--[[#: TokenType]])
+	function META:IsTokenType(token_type--[[#: TokenType]])--[[#: boolean]]
 		if not self.tokens[self.TokenPosition] then
 			return token_type == "end_of_file"
 		end
@@ -333,7 +333,7 @@ return function()
 		return self.tokens[self.TokenPosition].type == token_type
 	end
 
-	function META:IsTokenValueOffset(str--[[#: string]], offset--[[#: number]])
+	function META:IsTokenValueOffset(str--[[#: string]], offset--[[#: number]])--[[#: boolean]]
 		if false--[[# as true]] then return false--[[# as boolean]] end
 
 		if self.tokens[self.TokenPosition + offset] then
@@ -343,7 +343,7 @@ return function()
 		return false
 	end
 
-	function META:IsTokenTypeOffset(token_type--[[#: TokenType]], offset--[[#: number]])
+	function META:IsTokenTypeOffset(token_type--[[#: TokenType]], offset--[[#: number]])--[[#: boolean]]
 		if false--[[# as true]] then return false--[[# as boolean]] end
 
 		if not self.tokens[self.TokenPosition + offset] then
@@ -353,20 +353,20 @@ return function()
 		return self.tokens[self.TokenPosition + offset].type == token_type
 	end
 
-	function META:ParseToken()
+	function META:ParseToken()--[[#: Token | nil]]
 		local tk = self:GetToken()
 		self:Advance(1)
 		tk.parent = self:GetParentNode()
 		return tk
 	end
 
-	function META:RemoveToken(i--[[#: number]])
+	function META:RemoveToken(i--[[#: number]])--[[#: nil]]
 		local t = self.tokens[i]
 		table.remove(self.tokens, i)
 		return t
 	end
 
-	function META:AddTokens(tokens--[[#: {[1 .. inf] = Token}]])
+	function META:AddTokens(tokens--[[#: {[1 .. inf] = Token}]])--[[#: nil]]
 		local eof = table.remove(self.tokens)--[[# as Token]]
 
 		for i, token in ipairs(tokens) do
@@ -562,14 +562,14 @@ return function()
 		return out
 	end
 
-	function META:ErrorExpression()
+	function META:ErrorExpression()--[[#: Node]]
 		local node = self:StartNode("expression_error")--[[# as any]]
 		node = self:EndNode(node)
 		self:Advance(1)
 		return node
 	end
 
-	function META:ErrorStatement()
+	function META:ErrorStatement()--[[#: Node]]
 		local node = self:StartNode("statement_error")--[[# as any]]
 		node = self:EndNode(node)
 		self:Advance(1)

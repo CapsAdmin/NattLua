@@ -7,8 +7,8 @@ local typesystem_syntax = require("nattlua.syntax.typesystem")
 local math_huge = math.huge
 local table_insert = table.insert
 local tostring = tostring
-return function(META--[[#: any]])
-	function META:ParseTealFunctionArgument(expect_type--[[#: nil | boolean]])
+return function(META--[[#: ref any]])
+	function META:ParseTealFunctionArgument(expect_type--[[#: nil | boolean]])--[[#: Node | nil]]
 		if
 			expect_type or
 			(
@@ -37,7 +37,7 @@ return function(META--[[#: any]])
 		return self:ParseTealExpression(0)
 	end
 
-	function META:ParseTealFunctionSignature()
+	function META:ParseTealFunctionSignature()--[[#: Node | nil]]
 		if not self:IsToken("function") then return nil end
 
 		local node = self:StartNode("expression_function_signature")
@@ -69,7 +69,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseTealKeywordValueExpression()
+	function META:ParseTealKeywordValueExpression()--[[#: Node | nil]]
 		local token = self:GetToken()
 
 		if not token then return end
@@ -82,7 +82,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseTealVarargExpression()
+	function META:ParseTealVarargExpression()--[[#: Node | nil]]
 		if not self:IsTokenOffset("...", 1) then return end
 
 		local node = self:StartNode("expression_vararg")
@@ -92,7 +92,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseTealTable()
+	function META:ParseTealTable()--[[#: Node | nil]]
 		if not self:IsToken("{") then return nil end
 
 		local node = self:StartNode("expression_type_table")
@@ -173,7 +173,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseTealTuple()
+	function META:ParseTealTuple()--[[#: Node | nil]]
 		if not self:IsToken("(") then return nil end
 
 		local node = self:StartNode("expression_tuple")
@@ -184,7 +184,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseTealCallSubExpression()
+	function META:ParseTealCallSubExpression()--[[#: Node | nil]]
 		if not self:IsToken("<") then return end
 
 		local node = self:StartNode("expression_postfix_call")
@@ -196,7 +196,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseTealSubExpression(node--[[#: Node]])
+	function META:ParseTealSubExpression(node--[[#: Node]])--[[#: Node | nil]]
 		for _ = self:GetPosition(), self:GetLength() do
 			local left_node = node
 			local found = self:ParseIndexSubExpression() or
@@ -219,7 +219,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseTealExpression(priority--[[#: number]])
+	function META:ParseTealExpression(priority--[[#: number]])--[[#: Node | nil]]
 		self:PushParserEnvironment("typesystem")
 		local node = self:ParseTealFunctionSignature() or
 			self:ParseTealVarargExpression() or
@@ -264,7 +264,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseTealAssignment()
+	function META:ParseTealAssignment()--[[#: Node | nil]]
 		if not self:IsToken("type") or not self:IsTokenTypeOffset("letter", 1) then
 			return nil
 		end
@@ -278,7 +278,7 @@ return function(META--[[#: any]])
 		return kv
 	end
 
-	function META:ParseTealRecordKeyVal()
+	function META:ParseTealRecordKeyVal()--[[#: Node | nil]]
 		if not self:IsTokenType("letter") or not self:IsTokenOffset(":", 1) then
 			return nil
 		end
@@ -291,7 +291,7 @@ return function(META--[[#: any]])
 		return kv
 	end
 
-	function META:ParseTealRecordArray()
+	function META:ParseTealRecordArray()--[[#: Node | nil]]
 		if not self:IsToken("{") then return nil end
 
 		local kv = self:StartNode("statement_assignment")
@@ -304,7 +304,7 @@ return function(META--[[#: any]])
 		return kv
 	end
 
-	function META:ParseTealRecordMetamethod()
+	function META:ParseTealRecordMetamethod()--[[#: Node | nil]]
 		if
 			not self:IsTokenValue("metamethod") or
 			not self:IsTokenTypeOffset("letter", 1)
@@ -392,7 +392,7 @@ return function(META--[[#: any]])
 		return {assignment, block}
 	end
 
-	function META:ParseTealRecord()
+	function META:ParseTealRecord()--[[#: Node | nil]]
 		if not self:IsTokenValue("record") or not self:IsTokenTypeOffset("letter", 1) then
 			return nil
 		end
@@ -405,7 +405,7 @@ return function(META--[[#: any]])
 		return ParseRecordBody(self, assignment)
 	end
 
-	function META:ParseLocalTealRecord()
+	function META:ParseLocalTealRecord()--[[#: Node | nil]]
 		if
 			not self:IsToken("local") or
 			not self:IsTokenValueOffset("record", 1)
@@ -449,7 +449,7 @@ return function(META--[[#: any]])
 			self:ExpectToken("end")
 		end
 
-		function META:ParseTealEnumStatement()
+		function META:ParseTealEnumStatement()--[[#: Node | nil]]
 			if not self:IsTokenValue("enum") or not self:IsTokenTypeOffset("letter", 1) then
 				return nil
 			end
@@ -462,7 +462,7 @@ return function(META--[[#: any]])
 			return assignment
 		end
 
-		function META:ParseLocalTealEnumStatement()
+		function META:ParseLocalTealEnumStatement()--[[#: Node | nil]]
 			if
 				not self:IsToken("local") or
 				not self:IsTokenValueOffset("enum", 1)

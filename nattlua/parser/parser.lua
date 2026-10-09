@@ -27,7 +27,7 @@ require("nattlua.parser.statements")(META)
 require("nattlua.parser.teal")(META)
 require("nattlua.parser.lsx")(META)
 
-function META:ParseModifiers()
+function META:ParseModifiers()--[[#: List<|Token|>]]
 	local modifiers
 
 	while
@@ -72,7 +72,7 @@ function META:ParseModifiers()
 	return modifiers
 end
 
-function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifiers--[[#: nil | boolean]])
+function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifiers--[[#: nil | boolean]])--[[#: Node | nil]]
 	local modifiers = expect_modifiers ~= false and self:ParseModifiers()
 
 	if not self:IsTokenType("letter") and not self:IsToken("...") then return end
@@ -119,7 +119,7 @@ function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifier
 	return node
 end
 
-function META:ParseValueExpressionToken(expect_value--[[#: nil | string]])
+function META:ParseValueExpressionToken(expect_value--[[#: nil | string]])--[[#: Node | nil]]
 	local node = self:StartNode("expression_value")
 	node.value = expect_value and self:ExpectToken(expect_value) or self:ParseToken()
 	node = self:EndNode(node)
@@ -130,18 +130,18 @@ local function is_end(tk--[[#: Token]])
 	return tk.sub_type == "end"
 end
 
-function META:ParseStatementsUntilEnd(out--[[#: List<|any|>]])
+function META:ParseStatementsUntilEnd(out--[[#: List<|any|>]])--[[#: List<|Node|>]]
 	return self:ParseStatementsUntilCondition(is_end, out)
 end
 
-function META:ParseValueExpressionType(expect_value--[[#: TokenType]])
+function META:ParseValueExpressionType(expect_value--[[#: TokenType]])--[[#: Node | nil]]
 	local node = self:StartNode("expression_value")
 	node.value = self:ExpectTokenType(expect_value)
 	node = self:EndNode(node)
 	return node
 end
 
-function META:ParseReturnTypeWithPotentialModifier()
+function META:ParseReturnTypeWithPotentialModifier()--[[#: Node | nil]]
 	local modifiers = self:ParseModifiers()
 	local node = self:ExpectTypeExpression(0)
 	node.modifiers = modifiers
@@ -233,7 +233,7 @@ function META:ParseTypeFunctionBody(
 	return node
 end
 
-function META:ParseTypeFunctionArgument(expect_type--[[#: nil | boolean]])
+function META:ParseTypeFunctionArgument(expect_type--[[#: nil | boolean]])--[[#: Node | nil]]
 	if self:IsToken(")") then return end
 
 	if self:IsToken("...") then return end
@@ -400,7 +400,7 @@ end
 
 local imported_index = nil
 
-function META:ParseRootNode()
+function META:ParseRootNode()--[[#: Node]]
 	local node = self:StartNode("statement_root")
 	self.RootStatement = self.config and self.config.root_statement_override or node
 	local shebang
@@ -446,7 +446,7 @@ function META:ParseRootNode()
 	return node
 end
 
-function META:ParseStatement()
+function META:ParseStatement()--[[#: Node | nil]]
 	if self:IsTokenType("end_of_file") then return end
 
 	local node = self:ParseDebugCodeStatement() or

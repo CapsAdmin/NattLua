@@ -48,15 +48,15 @@ end
 
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 
-return function(META--[[#: any]])
-	function META:ParseValueExpressionToken(expect_value--[[#: nil | string]])
+return function(META--[[#: ref any]])
+	function META:ParseValueExpressionToken(expect_value--[[#: nil | string]])--[[#: Node | nil]]
 		local node = self:StartNode("expression_value")
 		node.value = expect_value and self:ExpectTokenValue(expect_value) or self:ParseToken()
 		node = self:EndNode(node)
 		return node
 	end
 
-	function META:ParseAnalyzerFunctionExpression()
+	function META:ParseAnalyzerFunctionExpression()--[[#: Node | nil]]
 		if not (self:IsToken("analyzer") and self:IsTokenOffset("function", 1)) then
 			return
 		end
@@ -69,7 +69,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseFunctionExpression()
+	function META:ParseFunctionExpression()--[[#: Node | nil]]
 		if not self:IsToken("function") then return end
 
 		local node = self:StartNode("expression_function")
@@ -79,7 +79,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:ParseShortFunctionExpression()
+	function META:ParseShortFunctionExpression()--[[#: Node | nil]]
 		-- || -> expr (no params)
 		if self:IsToken("||") and self:IsTokenOffset("->", 1) then
 			local node = self:StartNode("expression_short_function")
@@ -188,7 +188,7 @@ return function(META--[[#: any]])
 		return nil
 	end
 
-	function META:ParseIndexSubExpression(left_node--[[#: Node]])
+	function META:ParseIndexSubExpression(left_node--[[#: Node]])--[[#: Node | nil]]
 		if not (self:IsToken(".") and self:IsTokenTypeOffset("letter", 1)) then
 			return
 		end
@@ -201,7 +201,7 @@ return function(META--[[#: any]])
 		return node
 	end
 
-	function META:IsCallExpression(offset--[[#: number]])
+	function META:IsCallExpression(offset--[[#: number]])--[[#: boolean]]
 		local tk = self:GetTokenOffset(offset)
 		return (
 				tk.sub_type == "(" or
@@ -216,7 +216,7 @@ return function(META--[[#: any]])
 			)
 	end
 
-	function META:ParseSelfCallSubExpression(left_node--[[#: Node]])
+	function META:ParseSelfCallSubExpression(left_node--[[#: Node]])--[[#: Node | nil]]
 		if
 			not (
 				self:IsToken(":") and
@@ -236,7 +236,7 @@ return function(META--[[#: any]])
 	end
 
 	do -- typesystem
-		function META:ParseParenthesisOrTupleTypeExpression()
+		function META:ParseParenthesisOrTupleTypeExpression()--[[#: Node | nil]]
 			if not self:IsToken("(") then return end
 
 			local pleft = self:ExpectToken("(")
@@ -267,7 +267,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParsePrefixOperatorTypeExpression()
+		function META:ParsePrefixOperatorTypeExpression()--[[#: Node | nil]]
 			if not typesystem_syntax:IsPrefixOperator(self:GetToken()) then return end
 
 			local node = self:StartNode("expression_prefix_operator")
@@ -286,7 +286,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseValueTypeExpression()
+		function META:ParseValueTypeExpression()--[[#: Node | nil]]
 			if not self:IsToken("...") then return end
 
 			local node = self:StartNode("expression_vararg")
@@ -300,7 +300,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseTypeSignatureFunctionArgument(expect_type)
+		function META:ParseTypeSignatureFunctionArgument(expect_type)--[[#: Node | nil]]
 			if self:IsToken(")") then return end
 
 			if
@@ -329,7 +329,7 @@ return function(META--[[#: any]])
 			return exp
 		end
 
-		function META:ParseFunctionSignatureExpression()
+		function META:ParseFunctionSignatureExpression()--[[#: Node | nil]]
 			if not (self:IsToken("function") and self:IsTokenOffset("=", 1)) then
 				return
 			end
@@ -348,7 +348,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseTypeFunctionExpression()
+		function META:ParseTypeFunctionExpression()--[[#: Node | nil]]
 			if not (self:IsToken("function") and self:IsTokenOffset("<|", 1)) then
 				return
 			end
@@ -360,7 +360,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseKeywordValueTypeExpression()
+		function META:ParseKeywordValueTypeExpression()--[[#: Node | nil]]
 			if not typesystem_syntax:IsValue(self:GetToken()) then return end
 
 			local node = self:StartNode("expression_value")
@@ -370,7 +370,7 @@ return function(META--[[#: any]])
 		end
 
 		do
-			function META:read_type_table_entry(i--[[#: number]])
+			function META:read_type_table_entry(i--[[#: number]])--[[#: Node | nil]]
 				if self:IsToken("[") then
 					local node = self:StartNode("sub_statement_table_expression_value")
 					node.tokens["["] = self:ExpectToken("[")
@@ -403,7 +403,7 @@ return function(META--[[#: any]])
 				return node
 			end
 
-			function META:ParseTableTypeExpression()
+			function META:ParseTableTypeExpression()--[[#: Node | nil]]
 				if not self:IsToken("{") then return end
 
 				local tree = self:StartNode("expression_type_table")
@@ -450,7 +450,7 @@ return function(META--[[#: any]])
 			end
 		end
 
-		function META:ParseStringTypeExpression()
+		function META:ParseStringTypeExpression()--[[#: Node | nil]]
 			if not self:IsToken("$") or not self:IsTokenTypeOffset("string", 1) then
 				return
 			end
@@ -461,7 +461,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseEmptyUnionTypeExpression()
+		function META:ParseEmptyUnionTypeExpression()--[[#: Node | nil]]
 			if not self:IsToken("|") then return end
 
 			local node = self:StartNode("expression_empty_union")
@@ -470,14 +470,14 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseAsSubExpression(node--[[#: Node]])
+		function META:ParseAsSubExpression(node--[[#: Node]])--[[#: Node | nil]]
 			if not self:IsToken("as") then return end
 
 			node.tokens["as"] = self:ExpectToken("as")
 			node.type_expression = self:ParseTypeExpression(0)
 		end
 
-		function META:ParsePostfixTypeOperatorSubExpression(left_node--[[#: Node]])
+		function META:ParsePostfixTypeOperatorSubExpression(left_node--[[#: Node]])--[[#: Node | nil]]
 			if not typesystem_syntax:IsPostfixOperator(self:GetToken()) then return end
 
 			local node = self:StartNode("expression_postfix_operator", left_node)
@@ -487,7 +487,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseTypeCallSubExpression(left_node--[[#: Node]], primary_node--[[#: Node]])
+		function META:ParseTypeCallSubExpression(left_node--[[#: Node]], primary_node--[[#: Node]])--[[#: Node | nil]]
 			if not self:IsCallExpression(0) then return end
 
 			local node = self:StartNode("expression_postfix_call", left_node)
@@ -526,7 +526,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParsePostfixTypeIndexExpressionSubExpression(left_node--[[#: Node]])
+		function META:ParsePostfixTypeIndexExpressionSubExpression(left_node--[[#: Node]])--[[#: Node | nil]]
 			if not self:IsToken("[") then return end
 
 			local node = self:StartNode("expression_postfix_expression_index", left_node)
@@ -538,7 +538,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseTypeSubExpression(node--[[#: Node]])
+		function META:ParseTypeSubExpression(node--[[#: Node]])--[[#: Node | nil]]
 			for _ = self:GetPosition(), self:GetLength() do
 				local left_node = node
 				local found = self:ParseIndexSubExpression(left_node) or
@@ -563,7 +563,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseTypeExpression(priority--[[#: number]])
+		function META:ParseTypeExpression(priority--[[#: number]])--[[#: Node | nil]]
 			if self.TealCompat then return self:ParseTealExpression(priority) end
 
 			self:PushParserEnvironment("typesystem")
@@ -636,7 +636,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:IsTypeExpression()
+		function META:IsTypeExpression()--[[#: boolean]]
 			local token = self:GetToken()
 
 			if token.type == "string" or token.type == "number" then return true end
@@ -667,7 +667,7 @@ return function(META--[[#: any]])
 			)
 		end
 
-		function META:ExpectTypeExpression(priority--[[#: number]])
+		function META:ExpectTypeExpression(priority--[[#: number]])--[[#: Node]]
 			local token = self:GetToken()
 
 			if not typesystem_syntax:IsTypesystemExpression(token) then
@@ -690,7 +690,7 @@ return function(META--[[#: any]])
 		local ParseTableExpression
 
 		do
-			function META:read_table_spread()
+			function META:read_table_spread()--[[#: Node | nil]]
 				if
 					not (
 						self:IsToken("...") and
@@ -713,7 +713,7 @@ return function(META--[[#: any]])
 				return node
 			end
 
-			function META:read_table_entry(i--[[#: number]])
+			function META:read_table_entry(i--[[#: number]])--[[#: Node | nil]]
 				if self:IsToken("[") then
 					local node = self:StartNode("sub_statement_table_expression_value")
 					node.tokens["["] = self:ExpectToken("[")
@@ -791,7 +791,7 @@ return function(META--[[#: any]])
 				return node
 			end
 
-			function META:ParseTableExpression()
+			function META:ParseTableExpression()--[[#: Node | nil]]
 				if not self:IsToken("{") then return end
 
 				local tree = self:StartNode("expression_table")
@@ -846,7 +846,7 @@ return function(META--[[#: any]])
 			end
 		end
 
-		function META:ParsePostfixOperatorSubExpression(left_node--[[#: Node]])
+		function META:ParsePostfixOperatorSubExpression(left_node--[[#: Node]])--[[#: Node | nil]]
 			if not runtime_syntax:IsPostfixOperator(self:GetToken()) then return end
 
 			local node = self:StartNode("expression_postfix_operator", left_node)
@@ -856,7 +856,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParsePostfixCalls(node--[[#: Node]], primary_node)
+		function META:ParsePostfixCalls(node--[[#: Node]], primary_node)--[[#: Node]]
 			local start = self:GetToken()
 
 			if self:IsToken("{") then
@@ -925,7 +925,7 @@ return function(META--[[#: any]])
 			end
 		end
 
-		function META:ParseCallSubExpression(left_node--[[#: Node]], primary_node--[[#: Node]])
+		function META:ParseCallSubExpression(left_node--[[#: Node]], primary_node--[[#: Node]])--[[#: Node | nil]]
 			if not self:IsCallExpression(0) then return end
 
 			if primary_node and primary_node.Type == "expression_function" then
@@ -940,7 +940,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParsePostfixIndexExpressionSubExpression(left_node--[[#: Node]])
+		function META:ParsePostfixIndexExpressionSubExpression(left_node--[[#: Node]])--[[#: Node | nil]]
 			if not self:IsToken("[") then return end
 
 			local node = self:StartNode("expression_postfix_expression_index", left_node)
@@ -952,7 +952,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseSafeNavigationIndexSubExpression(left_node--[[#: Node]])
+		function META:ParseSafeNavigationIndexSubExpression(left_node--[[#: Node]])--[[#: Node | nil]]
 			-- a?.field
 			if not (self:IsToken("?.") and self:IsTokenTypeOffset("letter", 1)) then
 				return
@@ -967,7 +967,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseSafeNavigationPostfixIndexSubExpression(left_node--[[#: Node]])
+		function META:ParseSafeNavigationPostfixIndexSubExpression(left_node--[[#: Node]])--[[#: Node | nil]]
 			-- a?.[key]
 			if not (self:IsToken("?.") and self:IsTokenOffset("[", 1)) then return end
 
@@ -982,7 +982,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseSafeNavigationCallSubExpression(left_node--[[#: Node]], primary_node--[[#: Node]])
+		function META:ParseSafeNavigationCallSubExpression(left_node--[[#: Node]], primary_node--[[#: Node]])--[[#: Node | nil]]
 			if not (self:IsToken("?.") and self:IsCallExpression(1)) then return end
 
 			if primary_node and primary_node.Type == "expression_function" then
@@ -998,7 +998,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseSafeNavigationSelfCallSubExpression(left_node--[[#: Node]])
+		function META:ParseSafeNavigationSelfCallSubExpression(left_node--[[#: Node]])--[[#: Node | nil]]
 			-- obj?.:method(...)
 			if
 				not (
@@ -1021,7 +1021,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseSubExpression(node--[[#: Node]])
+		function META:ParseSubExpression(node--[[#: Node]])--[[#: Node | nil]]
 			for _ = self:GetPosition(), self:GetLength() do
 				local left_node = node
 
@@ -1067,7 +1067,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParsePrefixOperatorExpression()
+		function META:ParsePrefixOperatorExpression()--[[#: Node | nil]]
 			if not runtime_syntax:IsPrefixOperator(self:GetToken()) then return end
 
 			local node = self:StartNode("expression_prefix_operator")
@@ -1078,7 +1078,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseParenthesisExpression()
+		function META:ParseParenthesisExpression()--[[#: Node | nil]]
 			if not self:IsToken("(") then return end
 
 			local pleft = self:ExpectToken("(")
@@ -1090,7 +1090,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseValueExpression()
+		function META:ParseValueExpression()--[[#: Node | nil]]
 			if not runtime_syntax:IsValue(self:GetToken()) then return end
 
 			return self:ParseValueExpressionToken()
@@ -1319,7 +1319,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseTernaryExpression(condition--[[#: Node]])
+		function META:ParseTernaryExpression(condition--[[#: Node]])--[[#: Node | nil]]
 			local node = self:StartNode("expression_ternary")
 			node.condition = condition
 			node.tokens["?"] = self:ExpectToken("?")
@@ -1351,7 +1351,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParseRuntimeExpression(priority--[[#: number]])
+		function META:ParseRuntimeExpression(priority--[[#: number]])--[[#: Node | nil]]
 			if self:GetCurrentParserEnvironment() == "typesystem" then
 				return self:ParseTypeExpression(priority)
 			end
@@ -1425,7 +1425,7 @@ return function(META--[[#: any]])
 			return node or false
 		end
 
-		function META:ExpectRuntimeExpression(priority--[[#: number]])
+		function META:ExpectRuntimeExpression(priority--[[#: number]])--[[#: Node]]
 			local token = self:GetToken()
 			local exp = self:ParseRuntimeExpression(priority)
 
