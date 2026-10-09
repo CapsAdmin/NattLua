@@ -1794,3 +1794,26 @@ end
 		end
 	end
 end
+
+-- the condition a function is called in does not change how the body of that function narrows
+analyze[[
+    local function walk(callback: nil | function=(string)>(boolean | nil))
+        if not callback or callback("x") ~= false then end
+        return 1
+    end
+
+    local function get()
+        if walk(nil) then return nil end
+    end
+]]
+analyze[[
+    local function check(value: nil | string)
+        if value and #value > 0 then return true end
+        return false
+    end
+
+    local function get()
+        if not check(nil) then return 1 end
+        return 2
+    end
+]]

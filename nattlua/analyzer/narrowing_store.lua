@@ -11,36 +11,43 @@ function META.new()
 			tracked_objects = {},
 			tracked_objects_done = {},
 			track_stash = {},
-			truthy_depth = 0,
-			falsy_depth = 0,
+			expression_contexts = {},
 			inverted_depth = 0,
 		},
 		META
 	)
 end
 
+-- the innermost context decides, the body of a function that is called from a truthy
+-- context can still be in a falsy context, a or b(), of its own
 function META:PushTruthyExpressionContext()
-	self.truthy_depth = self.truthy_depth + 1
+	local contexts = self.expression_contexts
+	contexts[#contexts + 1] = "truthy"
 end
 
 function META:PopTruthyExpressionContext()
-	self.truthy_depth = self.truthy_depth - 1
+	local contexts = self.expression_contexts
+	contexts[#contexts] = nil
 end
 
 function META:IsTruthyExpressionContext()
-	return self.truthy_depth > 0
+	local contexts = self.expression_contexts
+	return contexts[#contexts] == "truthy"
 end
 
 function META:PushFalsyExpressionContext()
-	self.falsy_depth = self.falsy_depth + 1
+	local contexts = self.expression_contexts
+	contexts[#contexts + 1] = "falsy"
 end
 
 function META:PopFalsyExpressionContext()
-	self.falsy_depth = self.falsy_depth - 1
+	local contexts = self.expression_contexts
+	contexts[#contexts] = nil
 end
 
 function META:IsFalsyExpressionContext()
-	return self.falsy_depth > 0
+	local contexts = self.expression_contexts
+	return contexts[#contexts] == "falsy"
 end
 
 function META:PushInvertedExpressionContext()
@@ -366,13 +373,20 @@ function META:ClearTracked()
 end
 
 function META:StashTrackedChanges()
-	self.track_stash[#self.track_stash + 1] = {self.tracked_objects, self.tracked_objects_done}
+	self.track_stash[#self.track_stash + 1] = {
+		self.tracked_objects,
+		self.tracked_objects_done,
+		self.inverted_depth,
+	}
+	-- not f() inverts what f returns, not the conditions in the body of f
+	self.inverted_depth = 0
 end
 
 function META:PopStashedTrackedChanges()
 	local t = self.track_stash[#self.track_stash]
 	self.track_stash[#self.track_stash] = nil
 	self.tracked_objects, self.tracked_objects_done = t[1], t[2]
+	self.inverted_depth = t[3]
 end
 
 function META:ClearScopedTrackedObjects(scope)
