@@ -1,3 +1,4 @@
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --ANALYZE
 local assert = _G.assert
 local tostring = _G.tostring
@@ -14,16 +15,19 @@ return function()
 	--[[#local type TBaseType = META.@SelfArgument]]
 	--[[#type META.TBaseType = TBaseType]]
 	--[[#type META.Type = string]]
+	-- only the kinds that are compared by what they are have a hash
+	--[[#type TBaseType.Hash = string | nil]]
+	--[[#type TBaseType.suppress_depth = number | nil]]
 
-	function META:IsNil()
+	function META:IsNil()--[[#: boolean]]
 		return false
 	end
 
-	function META:CanBeNil()
+	function META:CanBeNil()--[[#: boolean]]
 		return false
 	end
 
-	function META:GetLuaType()
+	function META:GetLuaType()--[[#: string]]
 		return self.Type
 	end
 
@@ -32,41 +36,41 @@ return function()
 	do
 		META:GetSet("TruthyFalsy", false--[[# as "truthy" | "falsy" | "unknown"]])
 
-		function META:IsTruthy()
+		function META:IsTruthy()--[[#: boolean]]
 			return self.TruthyFalsy == "truthy" or self.TruthyFalsy == "unknown"
 		end
 
-		function META:IsFalsy()
+		function META:IsFalsy()--[[#: boolean]]
 			return self.TruthyFalsy == "falsy" or self.TruthyFalsy == "unknown"
 		end
 
-		function META:IsUncertain()
+		function META:IsUncertain()--[[#: boolean]]
 			return self:IsTruthy() and self:IsFalsy()
 		end
 
-		function META:IsCertainlyFalse()
+		function META:IsCertainlyFalse()--[[#: boolean]]
 			return self:IsFalsy() and not self:IsTruthy()
 		end
 
-		function META:IsCertainlyTrue()
+		function META:IsCertainlyTrue()--[[#: boolean]]
 			return self:IsTruthy() and not self:IsFalsy()
 		end
 
-		function META:IsCertainlyNil()
+		function META:IsCertainlyNil()--[[#: boolean]]
 			return false
 		end
 
-		function META:IsCertainlyNotNil()
+		function META:IsCertainlyNotNil()--[[#: boolean]]
 			return not self:CanBeNil()
 		end
 	end
 
 	do
-		function META:Copy()
+		function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: TBaseType]]
 			return self
 		end
 
-		function META:CopyForReturn()
+		function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TBaseType]]
 			return self
 		end
 
@@ -79,30 +83,30 @@ return function()
 		META:GetSet("Upvalue", false--[[# as false | any]])
 	end
 
-	function META:GetHashForMutationTracking()
+	function META:GetHashForMutationTracking()--[[#: any]]
 		return nil
 	end
 
 	do
-		function META:IsLiteral()
+		function META:IsLiteral()--[[#: boolean]]
 			return false
 		end
 
-		function META:Widen()
+		function META:Widen()--[[#: TBaseType]]
 			return self
 		end
 
-		function META:CopyLiteralness()
+		function META:CopyLiteralness(obj--[[#: TBaseType | nil]], map--[[#: Map<|any, any|> | nil]])--[[#: TBaseType]]
 			return self
 		end
 	end
 
 	do -- operators
-		function META:Set(key--[[#: TBaseType | nil]], val--[[#: TBaseType | nil]])
+		function META:Set(key--[[#: TBaseType | nil]], val--[[#: TBaseType | nil]])--[[#: false, Reason]]
 			return false, error_messages.undefined_set(self, key, val, self.Type)
 		end
 
-		function META:Get(key--[[#: boolean]])
+		function META:Get(key--[[#: TBaseType]])--[[#: false, Reason]]
 			return false, error_messages.undefined_get(self, key, self.Type)
 		end
 	end
@@ -111,12 +115,12 @@ return function()
 		META:GetSet("Contract", false--[[# as TBaseType | false]])
 	end
 
-	function META:GetFirstValue()
+	function META:GetFirstValue()--[[#: TBaseType]]
 		-- for tuples, this would return the first value in the tuple
 		return self
 	end
 
-	function META:IsNumeric()
+	function META:IsNumeric()--[[#: boolean]]
 		return false
 	end
 

@@ -20,6 +20,7 @@ local shared = require("nattlua.types.shared")
 local math_abs = math.abs
 local math_huge = math.huge
 local META = require("nattlua.types.base")()
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --[[#local type TBaseType = META.TBaseType]]
 --[[#local type TTable = META.@SelfArgument]]
 --[[#type TTable.Type = "table"]]
@@ -31,11 +32,13 @@ local META = require("nattlua.types.base")()
 --[[#type TTable.potential_self = TBaseType | false]]
 --[[#type TTable.size = number | false]]
 --[[#type TTable.disabled_unique_id = number | false]]
+-- the mutations of the fields, see mutator.lua
+--[[#type TTable.mutator = any]]
 --[[#type META.@Name = "TTable"]]
 META.Type = "table"
 META:GetSet("Data", nil--[[# as List<|{key = TBaseType, val = TBaseType}|>]])
 META:GetSet("ReferenceId", nil--[[# as string | false]])
-META:GetSet("Contracts", nil--[[# as List<|TTable|>]])
+META:GetSet("Contracts", nil--[[# as List<|TBaseType|>]])
 META:GetSet("CreationScope", nil--[[# as any]])
 META:GetSet("SelfArgument", nil--[[# as any]])
 
@@ -56,7 +59,7 @@ META:GetSet("MutationLimit", 100)
 META:GetSet("NullPointer", nil--[[# as nil | boolean]])
 META:GetSet("ParentTable", false--[[# as false | {table = TBaseType, key = TBaseType}]])
 
-function META:SetParentTable(tbl, key)
+function META:SetParentTable(tbl--[[#: TBaseType]], key--[[#: TBaseType]])
 	self.ParentTable = {table = tbl, key = key}
 end
 
@@ -248,7 +251,7 @@ function META:GetArrayLength()--[[#: TBaseType]]
 	return LNumber(len)
 end
 
-function META:FollowsContract(contract--[[#: TTable]])--[[#: boolean, string | nil]]
+function META:FollowsContract(contract--[[#: TTable]])--[[#: boolean, Reason | string | nil]]
 	if self:IsSuppressed() then return true end
 
 	if self:GetContract() == contract then return true end
@@ -262,8 +265,10 @@ function META:FollowsContract(contract--[[#: TTable]])--[[#: boolean, string | n
 			if not keyval.val:IsNil() then
 				local res, err = self:FindKeyValExact(required_key)
 
-				if not res and self:GetMetaTable() and self:GetMetaTable().Type == "table" then
-					res, err = (self:GetMetaTable()--[[# as TTable]]):FindKeyValExact(required_key)
+				local metatable = self:GetMetaTable()
+
+				if not res and metatable and metatable.Type == "table" then
+					res, err = (metatable--[[# as TTable]]):FindKeyValExact(required_key)
 				end
 
 				if not res then return res, err end
@@ -400,13 +405,13 @@ end
 -- repeats that they differ, so a reason is only kept when the table has a wider key to explain.
 local MAX_REASONS = 3
 
-local function is_informative_reason(key, table_key, reasons)
+local function is_informative_reason(key--[[#: TBaseType]], table_key--[[#: TBaseType]], reasons--[[#: List<|Reason|>]])
 	if #reasons >= MAX_REASONS then return false end
 
 	return not (key:IsLiteral() and table_key:IsLiteral())
 end
 
-local function table_index_error(self, key, reasons, is_empty)
+local function table_index_error(self--[[#: TTable]], key--[[#: TBaseType]], reasons--[[#: List<|Reason|>]], is_empty--[[#: boolean]])
 	local err = error_messages.table_index(self, key)
 
 	if is_empty then return error_messages.because(err, {"the table is empty"}) end
@@ -416,11 +421,11 @@ local function table_index_error(self, key, reasons, is_empty)
 	return err
 end
 
-local function is_literal_key(key)
+local function is_literal_key(key--[[#: TBaseType]])
 	return (key.Type == "string" or key.Type == "number") and key:IsLiteral()
 end
 
-local function is_other_literal_key(key, other)
+local function is_other_literal_key(key--[[#: TBaseType]], other--[[#: TBaseType]])
 	return other.Type == key.Type and other:IsLiteral()
 end
 
@@ -925,7 +930,7 @@ function META:IsNumericallyIndexed()
 	return true
 end
 
-function META:CopyLiteralness(from, map)--[[#: TTable]]
+function META:CopyLiteralness(from--[[#: TTable]], map--[[#: Map<|any, any|> | nil]])--[[#: TTable]]
 	if from.Type ~= self.Type then return self end
 
 	if shared.Equal(self, from) then return self end
@@ -984,7 +989,7 @@ function META:CoerceUntypedFunctions(from--[[#: TTable]])
 	end
 end
 
-local function copy_val(val, map, copy_tables)
+local function copy_val(val--[[#: TBaseType | false]], map--[[#: Map<|any, any|>]], copy_tables--[[#: boolean | nil]])
 	if not val then return val end
 
 	if map[val] then
@@ -996,7 +1001,7 @@ local function copy_val(val, map, copy_tables)
 	return map[val]
 end
 
-local function copy_val_for_return(val, map)
+local function copy_val_for_return(val--[[#: TBaseType | false]], map--[[#: Map<|any, any|>]])
 	if not val then return val end
 
 	local val_type = val.Type
@@ -1260,7 +1265,7 @@ function META.Union(a--[[#: TTable]], b--[[#: TTable]])
 end
 
 do
-	local function initialize_table_mutation_bucket(self, scope, key, hash)
+	local function initialize_table_mutation_bucket(self--[[#: TTable]], scope--[[#: any]], key--[[#: TBaseType]], hash--[[#: any]])
 		local bucket = self.mutator:InitBucket(hash, scope, key)
 
 		-- keyed by a variable, see Upvalue:RegisterKeyUser
@@ -1296,7 +1301,7 @@ do
 		end
 	end
 
-	function META:GetMutatedValue(key, scope)
+	function META:GetMutatedValue(key--[[#: TBaseType]], scope--[[#: any]])
 		local hash = key:GetHashForMutationTracking()
 
 		if hash == nil then
@@ -1311,7 +1316,7 @@ do
 		return self.mutator:Resolve(hash, scope, self)
 	end
 
-	function META:Mutate(key, val, scope, from_tracking)
+	function META:Mutate(key--[[#: TBaseType]], val--[[#: TBaseType]], scope--[[#: any]], from_tracking--[[#: boolean | nil]])
 		local hash = key:GetHashForMutationTracking()
 
 		if hash == nil then return true end
@@ -1333,7 +1338,7 @@ do
 
 	-- the variable that was the key of hash was assigned a new value, so we no longer know
 	-- what t[key] is. Go back to what the table says for the new key, in the scope of the assignment.
-	function META:InvalidateKey(hash, new_key, scope)
+	function META:InvalidateKey(hash--[[#: any]], new_key--[[#: TBaseType]], scope--[[#: any]])
 		local buckets = self.mutator:Get()
 		local bucket = buckets and buckets[hash]
 
