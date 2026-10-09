@@ -324,7 +324,7 @@ return function(META--[[#: ref any]])
 
 	local function ParseRecordBody(
 		self--[[#: META.@SelfArgument]],
-		assignment--[[#: statement.assignment | statement.local_assignment]]
+		assignment--[[#: Node]]
 	)
 		local func
 
@@ -427,7 +427,7 @@ return function(META--[[#: ref any]])
 	do
 		local function ParseBody(
 			self--[[#: META.@SelfArgument]],
-			assignment--[[#: statement.assignment | statement.local_assignment]]
+			assignment--[[#: Node]]
 		)
 			assignment.tokens["type"] = self:ExpectValueTranslate("enum", "type")
 			assignment.left = {self:ParseValueExpressionToken()}

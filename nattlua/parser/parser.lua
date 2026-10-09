@@ -27,8 +27,9 @@ require("nattlua.parser.statements")(META)
 require("nattlua.parser.teal")(META)
 require("nattlua.parser.lsx")(META)
 
-function META:ParseModifiers()--[[#: List<|Token|>]]
-	local modifiers
+-- the modifiers are in order and also by their name
+function META:ParseModifiers()--[[#: {[number | string] = any} | nil]]
+	local modifiers--[[#: {[number | string] = any} | nil]]
 
 	while
 		self:IsToken("<") and
@@ -130,7 +131,7 @@ local function is_end(tk--[[#: Token]])
 	return tk.sub_type == "end"
 end
 
-function META:ParseStatementsUntilEnd(out--[[#: List<|any|>]])--[[#: List<|Node|>]]
+function META:ParseStatementsUntilEnd(out--[[#: List<|Node|> | nil]])--[[#: List<|Node|>]]
 	return self:ParseStatementsUntilCondition(is_end, out)
 end
 
@@ -149,7 +150,7 @@ function META:ParseReturnTypeWithPotentialModifier()--[[#: Node | nil]]
 end
 
 function META:ParseFunctionBody(
-	node--[[#: expression.analyzer_function | expression["function"] | statement["local_function"] | statement["function"] ]]
+	node--[[#: Node]]
 )
 	if self.TealCompat then
 		if self:IsToken("<") then
@@ -176,7 +177,7 @@ function META:ParseFunctionBody(
 end
 
 function META:ParseTypeFunctionBody(
-	node--[[#: statement["type_function"] | expression["type_function"] | statement["type_function"] ]]
+	node--[[#: Node]]
 )
 	if self:IsToken("!") then
 		node.tokens["!"] = self:ExpectToken("!")
@@ -184,7 +185,7 @@ function META:ParseTypeFunctionBody(
 		node.identifiers = self:ParseMultipleValues(self.ParseIdentifier, true)
 
 		if self:IsToken("...") then
-			table_insert(node.identifiers, self:ParseValueExpressionToken("..."))
+			table_insert(node.identifiers, self:ParseValueExpressionToken("...")--[[# as Node]])
 		end
 
 		node.tokens["arguments)"] = self:ExpectToken(")")
@@ -193,7 +194,7 @@ function META:ParseTypeFunctionBody(
 		node.identifiers = self:ParseMultipleValues(self.ParseIdentifier, true, true)
 
 		if self:IsToken("...") then
-			table_insert(node.identifiers, self:ParseValueExpressionToken("..."))
+			table_insert(node.identifiers, self:ParseValueExpressionToken("...")--[[# as Node]])
 		end
 
 		node.tokens["arguments)"] = self:ExpectToken("|>", node.tokens["arguments("])
@@ -251,7 +252,7 @@ function META:ParseTypeFunctionArgument(expect_type--[[#: nil | boolean]])--[[#:
 end
 
 function META:ParseAnalyzerFunctionBody(
-	node--[[#: statement["analyzer_function"] | expression["analyzer_function"] | statement["local_analyzer_function"] ]],
+	node--[[#: Node]],
 	type_args--[[#: boolean]]
 )
 	self:PushParserEnvironment("runtime")
@@ -337,7 +338,7 @@ function META:ParseString(str--[[#: string]], config--[[#: nil | any]])
 	if not ok then return nil, node end
 
 	if self.config.on_parsed_file then
-		self.config.on_parsed_file(config.file_path, {
+		self.config.on_parsed_file(config and config.file_path or nil, {
 			Tokens = tokens,
 			Code = code,
 			SyntaxTree = node,

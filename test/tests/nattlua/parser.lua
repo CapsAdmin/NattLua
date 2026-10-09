@@ -591,3 +591,25 @@ test("the range of an index expression includes the indexed value", function()
 	equal(range_of_value("local x = foo?.bar"), "foo?.bar")
 	equal(range_of_value("local x = foo?.[1]"), "foo?.[1]")
 end)
+
+test("the file that was parsed can be told about when what is parsed is not a file", function()
+	local parsed = {}
+	local compiler = assert(
+		nl.Compiler(
+			"local x = 1",
+			"test",
+			{
+				parser = {
+					emit_environment = true,
+					skip_import = false,
+					on_parsed_file = function(path, result)
+						table.insert(parsed, result)
+					end,
+				},
+			}
+		)
+	)
+	assert(compiler:Lex())
+	assert(compiler:Parse())
+	assert(#parsed > 0)
+end)
