@@ -1112,6 +1112,10 @@ return function(META--[[#: any]])
 			local str = tk_path:GetStringValue()
 			local path
 
+			-- the libraries of luajit are not part of the code that is analyzed, what they provide is
+			-- in the definitions of the analyzer
+			if tkname.sub_type == "require" and str:sub(1, 4) == "jit." then return end
+
 			if tkname.sub_type == "require" then path = path_util.ResolveRequire(str) end
 
 			path = path_util.Resolve(

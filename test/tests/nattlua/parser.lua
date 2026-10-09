@@ -108,6 +108,33 @@ local b = require("alias.two")]],
 	assert(ok, err)
 end)
 
+test("the libraries of luajit are not followed", function()
+	local old_resolve_require = path_util.ResolveRequire
+	path_util.ResolveRequire = function(str)
+		if str == "jit.vmdef" or str == "other.module" then
+			return "test/tests/nattlua/analyzer/file_importing/require_cache/alias_shared.lua"
+		end
+
+		return old_resolve_require(str)
+	end
+	local ok, err = pcall(function()
+		local compiler = assert(
+			nl.Compiler(
+				[[local a = require("jit.vmdef")
+local b = require("other.module")]],
+				nil,
+				{parser = {emit_environment = false}}
+			)
+		)
+		assert(compiler:Lex())
+		local syntax_tree = assert(compiler:Parse()).SyntaxTree
+		equal(#syntax_tree.imports, 1)
+		equal(syntax_tree.imports[1].key, "other.module")
+	end)
+	path_util.ResolveRequire = old_resolve_require
+	assert(ok, err)
+end)
+
 test("import cache key can use import string", function()
 	local old_resolve = path_util.Resolve
 	path_util.Resolve = function(path, root_directory, working_directory, file_path)
