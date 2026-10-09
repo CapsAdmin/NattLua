@@ -18,6 +18,24 @@ local math_huge = math.huge
 ]]
 local META = {}
 META.__index = META
+
+-- the constraints that depend on a variable are told by their id
+local function add_dependent(dependents--[[#: Map<|any, List<|number|>|>]], key--[[#: any]], id--[[#: number]])
+	local list = dependents[key]
+
+	if not list then
+		list = {}
+		dependents[key] = list
+	end
+
+	table.insert(list, id)
+end
+
+-- the first one that is found for the variable
+local function add_first_dependent(dependents--[[#: Map<|any, List<|number|>|>]], key--[[#: any]], id--[[#: number]])
+	if not dependents[key] then dependents[key] = {id} end
+end
+
 --[[#type META.@Name = "ConstraintStore"]]
 -- what is known about the variables in the code that is analyzed. A constraint is a table with the
 -- fields that its type (equality, relational, arithmetic...) has, so there is nothing else to say
@@ -1577,7 +1595,8 @@ function META:PushScope()
 end
 
 function META:PopScope()
-	local snapshot = table.remove(self.scope_stack)--[[# as any]]
+	-- what is in the stack is what PushScope put there
+	local snapshot = table.remove(self.scope_stack--[[# as List<|any|>]])
 
 	if not snapshot then return end
 
@@ -1673,46 +1692,34 @@ end
 -- Clear equality constraints (keep inequalities and arithmetic deps)
 function META:ClearEqualityConstraints()
 	local new_constraints = {}
-	local new_dependents = {}
+	local new_dependents = {}--[[# as Map<|any, List<|number|>|>]]
 
 	for id, c in pairs(self.constraints) do
 		if c.type == "inequality" or c.type == "arithmetic" or c.type == "table_field" then
 			new_constraints[id] = c
 
 			if c.a then
-				if not new_dependents[c.a] then new_dependents[c.a] = {} end
-
-				table.insert(new_dependents[c.a], id)
+				add_dependent(new_dependents, c.a, id)
 			end
 
 			if c.b then
-				if not new_dependents[c.b] then new_dependents[c.b] = {} end
-
-				table.insert(new_dependents[c.b], id)
+				add_dependent(new_dependents, c.b, id)
 			end
 
 			if c.left then
-				if not new_dependents[c.left] then new_dependents[c.left] = {} end
-
-				table.insert(new_dependents[c.left], id)
+				add_dependent(new_dependents, c.left, id)
 			end
 
 			if c.right then
-				if not new_dependents[c.right] then new_dependents[c.right] = {} end
-
-				table.insert(new_dependents[c.right], id)
+				add_dependent(new_dependents, c.right, id)
 			end
 
 			if c.source then
-				if not new_dependents[c.source] then new_dependents[c.source] = {} end
-
-				table.insert(new_dependents[c.source], id)
+				add_dependent(new_dependents, c.source, id)
 			end
 
 			if c.result then
-				if not new_dependents[c.result] then new_dependents[c.result] = {} end
-
-				table.insert(new_dependents[c.result], id)
+				add_dependent(new_dependents, c.result, id)
 			end
 		end
 	end
@@ -2335,7 +2342,7 @@ function META:ResetForLoopIteration()
 	self.table_field_domains = {}
 	-- Keep only arithmetic and table_field constraints
 	local new_constraints = {}
-	local new_dependents = {}
+	local new_dependents = {}--[[# as Map<|any, List<|number|>|>]]
 
 	for id, c in pairs(self.constraints) do
 		if c.type == "arithmetic" or c.type == "table_field" then
@@ -2343,38 +2350,23 @@ function META:ResetForLoopIteration()
 
 			-- Rebuild dependents for kept constraints
 			if c.left and c.left.Type == "upvalue" then
-				if not new_dependents[c.left] then
-					new_dependents[c.left] = {}
-					table.insert(new_dependents[c.left], id)
-				end
+				add_first_dependent(new_dependents, c.left, id)
 			end
 
 			if c.right and c.right.Type == "upvalue" then
-				if not new_dependents[c.right] then
-					new_dependents[c.right] = {}
-					table.insert(new_dependents[c.right], id)
-				end
+				add_first_dependent(new_dependents, c.right, id)
 			end
 
 			if c.result and c.result.Type == "upvalue" then
-				if not new_dependents[c.result] then
-					new_dependents[c.result] = {}
-					table.insert(new_dependents[c.result], id)
-				end
+				add_first_dependent(new_dependents, c.result, id)
 			end
 
 			if c.source and c.source.Type == "upvalue" then
-				if not new_dependents[c.source] then
-					new_dependents[c.source] = {}
-					table.insert(new_dependents[c.source], id)
-				end
+				add_first_dependent(new_dependents, c.source, id)
 			end
 
 			if c.table and c.table.Type == "upvalue" then
-				if not new_dependents[c.table] then
-					new_dependents[c.table] = {}
-					table.insert(new_dependents[c.table], id)
-				end
+				add_first_dependent(new_dependents, c.table, id)
 			end
 		end
 	end
