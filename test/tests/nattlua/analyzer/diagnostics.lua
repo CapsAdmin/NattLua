@@ -350,3 +350,34 @@ test("a table with a contract that is not any is reported as mutated by a call t
 	equal(d.msg, "cannot mutate argument { [\"x\"] = number } with contract { [\"x\"] = number }")
 	equal(d.text, "g(l)")
 end)
+
+test("a loop that is always true and can only end by a return that is not certain is not reported", function()
+	local diagnostics = diagnose[[
+		local function f(x: boolean, y: string)
+			local s = y
+
+			while true do
+				s = s .. "a"
+
+				if x then return s end
+			end
+		end
+
+		local a = f(true, "")
+	]]
+	equal(#diagnostics, 0)
+	local diagnostics = diagnose[[
+		local function f(x: boolean, y: string)
+			local s = y
+
+			repeat
+				s = s .. "a"
+
+				if x then return s end
+			until false
+		end
+
+		local a = f(true, "")
+	]]
+	equal(#diagnostics, 0)
+end)

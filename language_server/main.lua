@@ -172,7 +172,8 @@ local function step_job()
 	if coroutine.status(active_job.co) == "dead" then finish_job(response) end
 end
 
-while true do
+-- the server runs until the process is stopped, analyzing it going around forever would never end
+while true--[[# as boolean]] do
 	local ok, err = pcall(function()
 		if active_job then
 			local body = read_message(0)

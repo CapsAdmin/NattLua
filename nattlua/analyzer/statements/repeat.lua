@@ -15,9 +15,13 @@ return {
 		self.narrowing_store:ClearTracked()
 		self.narrowing_store:ApplyMutationsInIf(tracked_objects, self)
 
+		local returns = loop_scope:GetNearestFunctionScope().returns
+		local ended_by_return = false
+
 		-- Execute the repeat loop
 		for i = 1, max_iterations do
 			count = count + 1
+			local return_count = #returns
 
 			-- Reset constraint store to prevent narrowing from compounding across iterations
 			if self.constraint_store then self.constraint_store:ResetForLoopIteration() end
@@ -74,6 +78,14 @@ return {
 
 			-- If condition is certainly false, continue the loop
 			if new_condition:IsCertainlyFalse() then
+				-- the loop can only end by a return that is not certain, going around again would just
+				-- do that again
+				if #returns > return_count then
+					ended_by_return = true
+
+					break
+				end
+
 				-- Check for infinite loop
 				if i == max_iterations and self:IsRuntime() then
 					self:Error(error_messages.too_many_iterations())
@@ -94,7 +106,7 @@ return {
 		self:PopCurrentExpression()
 
 		-- Handle runtime warnings for condition analysis
-		if self:IsRuntime() then
+		if self:IsRuntime() and not ended_by_return then
 			if final_condition:IsCertainlyFalse() then
 				self:PushCurrentExpression(statement.expression)
 				self:ConstantIfExpressionWarning(error_messages.loop_always_false())

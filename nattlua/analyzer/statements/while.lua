@@ -40,9 +40,11 @@ return {
 		local max_iterations = self.max_loop_iterations or 32
 		local count = 0
 		local loop_scope = self:PushLoopContext(statement, obj)
+		local returns = loop_scope:GetNearestFunctionScope().returns
 
 		for i = 1, max_iterations do
 			count = count + 1
+			local return_count = #returns
 
 			-- Reset constraint store to prevent narrowing from compounding across iterations
 			if self.constraint_store then self.constraint_store:ResetForLoopIteration() end
@@ -97,6 +99,10 @@ return {
 			end
 
 			if obj:IsUncertain() or obj:IsFalsy() then break end
+
+			-- the loop can only end by a return that is not certain, going around again would just
+			-- do that again, as it does for a break that is not certain
+			if #returns > return_count then break end
 
 			if i == max_iterations and self:IsRuntime() then
 				self:Warning(error_messages.too_many_iterations())
