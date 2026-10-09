@@ -12,9 +12,10 @@ local ipairs = _G.ipairs
 local stringx = require("nattlua.other.string")
 local ansi = require("nattlua.other.ansi")
 local formating = {}
-local is_plain = false
-local is_markdown = false
-local is_color = ansi.is_supported()
+-- set by the functions below, the code that uses them can run between the calls
+local is_plain = false--[[# as boolean]]
+local is_markdown = false--[[# as boolean]]
+local is_color = ansi.is_supported()--[[# as boolean]]
 
 function formating.SetPlain(b--[[#: boolean]])
 	is_plain = b
@@ -85,13 +86,13 @@ end
 function formating.LineCharToSubPos(code--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: number]]
 	line = math.max(line, 1)
 	character = math.max(character, 1)
-	local line_pos = 1
+	local line_pos = 1--[[# as number]]
 
 	for i = 1, #code do
 		local c = code:sub(i, i)
 
 		if line_pos == line then
-			local char_pos = 1
+			local char_pos = 1--[[# as number]]
 
 			for i = i, i + character - 1 do
 				local c = code:sub(i, i)
@@ -310,13 +311,11 @@ local function get_highlight_spans(str--[[#: string]])
 	local Lexer_new = Lexer_mod.New
 	local Code_new = Code_mod.New
 
-	if not Lexer_new or not Code_new then return {} end
-
 	local ok_tok, tokens = pcall(function()
 		return Lexer_new(Code_new(str, "@highlight")):GetTokens()
 	end)
 
-	if not ok_tok then return {} end
+	if not (ok_tok--[[# as boolean]]) then return {} end
 
 	local spans = {}
 
@@ -354,7 +353,7 @@ local function build_colored_lines(str--[[#: string]], spans--[[#: any]])
 	-- Build a flat event list sorted by byte position:
 	--   {pos=n, color=string}  → open color at byte n
 	--   {pos=n, color=false}   → reset (close) at byte n
-	local events = {}
+	local events = {}--[[# as List<|{pos = number, color = string | false}|>]]
 
 	for _, span in ipairs(spans) do
 		events[#events + 1] = {pos = span.start, color = span.color}
@@ -372,8 +371,8 @@ local function build_colored_lines(str--[[#: string]], spans--[[#: any]])
 	local ei = 1 -- event index
 	for i = 1, #str do
 		-- Fire events at this byte position (multiple spans can start/end here)
-		while ei <= #events and events[ei].pos == i do
-			local ev = events[ei]
+		while ei <= #events and (events[ei]--[[# as {pos = number, color = string | false}]]).pos == i do
+			local ev = events[ei]--[[# as {pos = number, color = string | false}]]
 
 			if ev.color then
 				cur_color = ev.color
@@ -591,17 +590,17 @@ function formating.BuildSourceCodePointMessage2(
 
 	local d = calculate_text_positions(code, start, stop, config.surrounding_line_count)
 	local number_length = #tostring(d.line_offset + #d.lines)
-	local annotated = {}
+	local annotated = {}--[[# as List<|string|>]]
 	-- Metadata for color post-processing (unused when is_color is false)
 	-- source_line_map[annotated_idx] = {line_idx, gutter_len}
 	-- caret_line_set[annotated_idx]  = true
-	local source_line_map = {}
+	local source_line_map = {}--[[# as {[number] = any}]]
 	local caret_line_set = {}
 	local box_bottom_idx = nil
-	local right_border_set = {} -- ai → true when line needs a right │ border
+	local right_border_set = {}--[[# as {[number] = true}]] -- ai → true when line needs a right │ border
 	local inner_sep_set = {} -- ai → true for inner horizontal separator lines
-	local footer_main_set = {} -- ai → true for the main error message line
-	local footer_trace_set = {} -- ai → true for traceback / path lines
+	local footer_main_set = {}--[[# as {[number] = true}]] -- ai → true for the main error message line
+	local footer_trace_set = {}--[[# as {[number] = true}]] -- ai → true for traceback / path lines
 	local full_visual_width = 0 -- gutter_len + inner_width; set during box building
 	-- this will be replaced later
 	if config.show_box then table.insert(annotated, "") end
@@ -685,7 +684,7 @@ function formating.BuildSourceCodePointMessage2(
 
 		if config.messages then
 			for _, msg in ipairs(config.messages) do
-				local transformed = try_to_markdown_link(msg)
+				local transformed = try_to_markdown_link(msg--[[# as string]])
 
 				if transformed ~= msg then
 					-- if the location is exactly the same as main_link, don't repeat it
@@ -716,7 +715,7 @@ function formating.BuildSourceCodePointMessage2(
 
 	-- Collect footer items.
 	-- config.path → trace entry; messages: last → main error, rest → trace.
-	local footer_items = {}
+	local footer_items = {}--[[# as List<|{text = string, kind = string}|>]]
 
 	if config.path then
 		local path = config.path
@@ -774,7 +773,7 @@ function formating.BuildSourceCodePointMessage2(
 
 		-- Inner separator: "=" markers replaced by "─" in post-processing
 		local sep = (" "):rep(gutter_len) .. ("="):rep(inner_width + 2)
-		local has_main, has_trace = false, false
+		local has_main, has_trace = false--[[# as boolean]], false--[[# as boolean]]
 
 		for _, item in ipairs(footer_items) do
 			if item.kind == "main" then has_main = true else has_trace = true end
@@ -867,7 +866,7 @@ function formating.BuildSourceCodePointMessage2(
 				end
 			elseif inner_sep_set[ai] then
 				-- Inner separator: "===..." → "───..." in border color
-				local prefix = entry:match("^( *)")
+				local prefix = entry:match("^( *)")--[[# as string]]
 				local n = #entry - #prefix
 				annotated[ai] = border_color .. prefix .. ("─"):rep(n) .. ansi.reset
 			elseif footer_main_set[ai] then
@@ -908,7 +907,7 @@ function formating.BuildSourceCodePointMessage2(
 				annotated[ai] = table.concat(rendered, "\n")
 			elseif config.show_box and ai == 1 then
 				-- Box top: "____..." → ╭ severity_label ────╮
-				local prefix = entry:match("^( *)")
+				local prefix = entry:match("^( *)")--[[# as string]]
 				local rest = entry:sub(#prefix + 1)
 				local n = #rest
 
@@ -937,7 +936,7 @@ function formating.BuildSourceCodePointMessage2(
 				end
 			elseif box_bottom_idx and ai == box_bottom_idx then
 				-- Box bottom: "---..." → ╰────╯
-				local prefix = entry:match("^( *)")
+				local prefix = entry:match("^( *)")--[[# as string]]
 				local n = #entry - #prefix
 
 				if n >= 2 then
