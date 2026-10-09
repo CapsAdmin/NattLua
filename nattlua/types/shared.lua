@@ -1,17 +1,24 @@
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
+
+-- every kind of type is compared here and the kinds import this file, so they can't be imported
+-- back. What is checked of them is their tag (.Type), after which the kind is what the code uses
+--[[#local type TBaseType = any]]
+--[[#local type TTable = any]]
+--[[#local type TTuple = any]]
 local shared = {}
 local error_messages = require("nattlua.error_messages")
 local hashes_match = {
 	number = "number hashes match",
 	string = "string hashes match",
 	range = "range hashes match",
-}
+}--[[# as {[string] = string}]]
 local hashes_differ = {
 	number = "number hashes differ",
 	string = "string hashes differ",
 	range = "range hashes differ",
-}
+}--[[# as {[string] = string}]]
 
-function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: any]])--[[#: boolean, string | nil]]
+function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: any]])--[[#: boolean, string]]
 	if a == b then return true, "same object" end
 
 	if a.Type == "deferred" then
@@ -41,9 +48,9 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 	if a.Type ~= b.Type then return false, "types differ" end
 
 	if a.Type == "number" or a.Type == "string" or a.Type == "range" then
-		if a.Hash == b.Hash then return true, hashes_match[a.Type] end
+		if a.Hash == b.Hash then return true, (hashes_match[a.Type]--[[# as string]]) end
 
-		return false, hashes_differ[a.Type]
+		return false, (hashes_differ[a.Type]--[[# as string]])
 	elseif a.Type == "symbol" then
 		if a.Data == b.Data then return true, "symbol values match" end
 
@@ -95,7 +102,7 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 
 		if #adata ~= #bdata then return false, "table size mismatch" end
 
-		local matched = {}
+		local matched = {}--[[# as {[number] = boolean | nil}]]
 
 		for i = 1, #adata do
 			local akv = adata[i]
@@ -191,7 +198,7 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 	return false, "nyi"
 end
 
-local function is_non_nullable(t)
+local function is_non_nullable(t--[[#: TBaseType]])--[[#: boolean]]
 	if t.Type == "table" or t.Type == "union" then
 		return t:GetNullPointer() == false
 	end
@@ -204,7 +211,7 @@ function shared.IsSubsetOf(
 	b--[[#: TBaseType]],
 	visited--[[#: any]],
 	max_length--[[#: nil | number]]
-)--[[#: boolean, string | nil]]
+)--[[#: boolean, Reason | string | nil]]
 	if a == b then return true end
 
 	if b.Type == "deferred" then b = b:Unwrap() end

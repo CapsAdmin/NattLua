@@ -8,6 +8,7 @@ local tostring = _G.tostring
 local callstack = require("nattlua.other.callstack")
 local error_messages = {}
 --[[#local type Reason = {[number] = any | string}]]
+--[[#type error_messages.Reason = Reason]]
 
 -- a type can be an arbitrarily large structure, and a message that fills the screen with it
 -- hides the part that explains what is wrong
