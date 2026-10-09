@@ -74,6 +74,7 @@ do
 	-- reuse an existing environment to speed up tests
 	profiler:StartSection("base environment")
 	local _, typesystem_env = BuildBaseEnvironment()
+	_G.TEST_TYPESYSTEM_ENV = typesystem_env
 	profiler:StopSection()
 
 	function _G.analyze(code, expect_error, expect_warning)
@@ -154,6 +155,38 @@ do
 		end
 
 		return compiler.analyzer, compiler.SyntaxTree, compiler.AnalyzedResult
+	end
+end
+
+do
+	-- analyzes the code and returns what was reported. text is the highlighted source code and
+	-- line/column is where it starts, so tests can check that the right token is pointed at
+	function _G.diagnose(code)
+		_G.TEST = true
+		local compiler = nl.Compiler(code, nil, nil, 3)
+		compiler:Lex()
+		compiler:Parse()
+		compiler:SetEnvironments(Table({}), _G.TEST_TYPESYSTEM_ENV)
+		compiler:Analyze()
+		_G.TEST = false
+		assert(compiler.analyzer, "code did not parse")
+		local out = {}
+
+		for _, diagnostic in ipairs(compiler.analyzer:GetDiagnostics()) do
+			local pos = compiler.Code:SubPosToLineChar(diagnostic.start, diagnostic.stop)
+			table.insert(
+				out,
+				{
+					severity = diagnostic.severity,
+					msg = diagnostic.msg,
+					text = code:sub(diagnostic.start, diagnostic.stop),
+					line = pos.line_start,
+					column = pos.character_start,
+				}
+			)
+		end
+
+		return out
 	end
 end
 
