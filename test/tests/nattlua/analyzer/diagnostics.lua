@@ -547,3 +547,43 @@ test("the number of an argument and of a return is written next to the # and the
 	]]
 	equal(d.msg, "return #1: \"x\" is not a subset of number")
 end)
+
+test("a returned value that does not fit is the one highlighted", function()
+	local d = only[[local function f(): number return "x" end]]
+	equal(d.msg, "return #1: \"x\" is not a subset of number")
+	equal(d.text, "\"x\"")
+
+	local d = only[[local function f(): number, string return 1, 2 end]]
+	equal(d.msg, "return #2: 2 is not a subset of string")
+	equal(d.text, "2")
+
+	local d = only[[
+		local function g() return 1, 2 end
+		local function f(): number, string return g() end
+	]]
+	equal(d.text, "g()")
+end)
+
+test("a function that does not return what it should highlights what it should return", function()
+	local d = only[[local function f(): number end]]
+	equal(d.msg, "return #1: nil is not a subset of number")
+	equal(d.text, "number")
+
+	local d = only[[local function f(): number return end]]
+	equal(d.text, "return")
+end)
+
+test("looping over something that cannot be called is reported once at what is looped over", function()
+	local d = only[[for k, v in 1 do end]]
+	equal(d.msg, "1 cannot be called")
+	equal(d.text, "1")
+end)
+
+test("the body of a loop over something that cannot be called is still analyzed", function()
+	local diagnostics = diagnose[[
+		for k, v in 1 do
+			local x: number = "a"
+		end
+	]]
+	equal(#diagnostics, 2)
+end)

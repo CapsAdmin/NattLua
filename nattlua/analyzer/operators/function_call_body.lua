@@ -718,7 +718,11 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 						for i, v in ipairs(err) do
 							local reason, a, b, i = v[1], v[2], v[3], v[4]
 							self:PushCurrentStatement(function_node)
-							self:PushCurrentExpression(function_node.return_types and function_node.return_types[i])
+							-- the value that does not fit is the one to point at, and the last one if the values come from a call,
+							-- a function that ends without returning has nothing to point at but what it should return
+							local returned = function_node.expressions
+							local at = returned and (returned[i] or returned[#returned])
+							self:PushCurrentExpression(at or function_node.return_types and function_node.return_types[i])
 							self:Error(error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
 							self:PopCurrentExpression()
 							self:PopCurrentStatement()

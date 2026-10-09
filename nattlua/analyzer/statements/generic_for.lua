@@ -6,6 +6,7 @@ local ipairs = ipairs
 local Tuple = require("nattlua.types.tuple").Tuple
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
+local Any = require("nattlua.types.any").Any
 local error_messages = require("nattlua.error_messages")
 local math_huge = math.huge
 return {
@@ -32,7 +33,17 @@ return {
 		self:ClearBreak()
 
 		for i = 1, 1000 do
-			local values = self:Assert(self:Call(callable_iterator, Tuple(args), statement.expressions[1]))
+			local values = self:AssertWithNode(
+				statement.expressions[1],
+				self:Call(callable_iterator, Tuple(args), statement.expressions[1])
+			)
+
+			-- a call that was reported gives any and not a tuple
+			if values.Type == "any" then
+				-- what the variables are is not known, so the body is analyzed as it is with anything for them
+				values = Tuple():AddRemainder(Tuple({Any()}):SetRepeat(math_huge))--[[# as TypeObject]]
+				one_loop = true
+			end
 
 			if values.Type == "tuple" and values:HasOneValue() then
 				values = values:GetWithNumber(1)
