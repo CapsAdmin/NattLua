@@ -1674,8 +1674,16 @@ return function()
 		end
 	end
 
+	-- a statement that starts with a parenthesis is a part of the statement before it without the
+	-- semicolon between them
+	local function is_followed_by_parenthesis(node--[[#: Node]])--[[#: boolean]]
+		local code = node.Code:GetString()
+		local position = code:find("%S", node.code_stop + 1)
+		return position ~= nil and code:sub(position, position) == "("
+	end
+
 	function META:EmitSemicolonStatement(node--[[#: Node]])
-		if self.config.no_semicolon then
+		if self.config.no_semicolon and not is_followed_by_parenthesis(node) then
 			self:EmitToken(node.tokens[";"], "")
 		else
 			self:EmitToken(node.tokens[";"])
