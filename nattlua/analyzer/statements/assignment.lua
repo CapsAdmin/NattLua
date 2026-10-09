@@ -1,3 +1,6 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local ipairs = ipairs
 local tostring = tostring
 local table = _G.table
@@ -11,7 +14,7 @@ local Binary = binary_ops.Binary
 local BinaryWithUnion = binary_ops.BinaryCustom
 local error_messages = require("nattlua.error_messages")
 
-local function check_type_against_contract(val, contract)
+local function check_type_against_contract(val--[[#: TypeObject]], contract--[[#: TypeObject]])
 	-- if the contract is unique / nominal, ie
 	-- local a: Person = {name = "harald"}
 	-- Person is not a subset of {name = "harald"} because
@@ -45,7 +48,7 @@ local function check_type_against_contract(val, contract)
 end
 
 return {
-	AnalyzeAssignment = function(self, statement)
+	AnalyzeAssignment = function(self--[[#: Analyzer]], statement--[[#: Node]])
 		local left = {}
 		local right = {}
 

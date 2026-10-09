@@ -1,3 +1,5 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local table = _G.table
 local ipairs = ipairs
 local Tuple = require("nattlua.types.tuple").Tuple
@@ -6,7 +8,7 @@ local Nil = require("nattlua.types.symbol").Nil
 local error_messages = require("nattlua.error_messages")
 local math_huge = math.huge
 return {
-	AnalyzeGenericFor = function(self, statement)
+	AnalyzeGenericFor = function(self--[[#: Analyzer]], statement--[[#: Node]])
 		local args = self:AnalyzeExpressions(statement.expressions)
 		local callable_iterator = table.remove(args, 1)
 

@@ -1,3 +1,6 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TTuple } = import("~/nattlua/types/object.lua")]]
 local ipairs = ipairs
 local table = _G.table
 local error_messages = require("nattlua.error_messages")
@@ -10,7 +13,7 @@ local Any = require("nattlua.types.any").Any
 local Function = require("nattlua.types.function").Function
 local shared = require("nattlua.types.shared")
 
-local function push_contract(self, i, arg, contract, arguments)
+local function push_contract(self--[[#: Analyzer]], i--[[#: number]], arg--[[#: TypeObject]], contract--[[#: TypeObject]], arguments--[[#: TTuple]])
 	local env = self:GetScope():GetNearestFunctionScope()
 	arg:PushContract(contract)
 	arg.mutator:Clear()
@@ -18,7 +21,7 @@ local function push_contract(self, i, arg, contract, arguments)
 	arguments:Set(i, arg)
 end
 
-local function pop_contracts(self)
+local function pop_contracts(self--[[#: Analyzer]])
 	local env = self:GetScope():GetNearestFunctionScope()
 
 	if not env.contract_stack[1] then return end
@@ -31,7 +34,7 @@ local function pop_contracts(self)
 	tablex.clear(env.contract_stack)
 end
 
-local function can_wrap_table_argument(contract)
+local function can_wrap_table_argument(contract--[[#: TypeObject]])
 	if contract.Type == "table" then return true end
 
 	if contract.Type ~= "union" then return false end
@@ -45,7 +48,7 @@ local function can_wrap_table_argument(contract)
 	return true
 end
 
-local function get_argument_value(arg, contract)
+local function get_argument_value(arg--[[#: TypeObject]], contract--[[#: TypeObject]])
 	if
 		arg and
 		arg.Type == "table" and
@@ -69,7 +72,7 @@ local function get_argument_value(arg, contract)
 	return val
 end
 
-local function shrink_union_to_function_signature(obj)
+local function shrink_union_to_function_signature(obj--[[#: TypeObject]])
 	local arg = Tuple()
 	local ret = Tuple()
 
@@ -83,7 +86,7 @@ local function shrink_union_to_function_signature(obj)
 	return Function(arg, ret)
 end
 
-local function check_argument_against_contract(self, arg, contract, i)
+local function check_argument_against_contract(self--[[#: Analyzer]], arg--[[#: TypeObject]], contract--[[#: TypeObject]], i--[[#: number]])
 	local ok, reason
 
 	-- f(1, ...) passes whatever ... holds, the value of this parameter is the first of those
@@ -108,7 +111,7 @@ local function check_argument_against_contract(self, arg, contract, i)
 	return true
 end
 
-return function(self, obj, input)
+return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])
 	local function_node = obj:GetFunctionBodyNode()
 	local is_generic_function = function_node.identifiers_typesystem
 	local is_type_function = function_node.Type == "statement_local_type_function" or

@@ -1,3 +1,7 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TTuple } = import("~/nattlua/types/object.lua")]]
 local Tuple = require("nattlua.types.tuple").Tuple
 local ConstString = require("nattlua.types.string").ConstString
 local Union = require("nattlua.types.union").Union
@@ -8,7 +12,7 @@ local ipairs = _G.ipairs
 local table_insert = _G.table.insert
 local math_huge = _G.math.huge
 
-local function needs_input_copy(obj)
+local function needs_input_copy(obj--[[#: TypeObject]])
 	if obj.Type == "any" then return true end
 
 	if obj.Type == "function" then return obj:GetFunctionBodyNode() ~= nil end
@@ -29,7 +33,7 @@ local function needs_input_copy(obj)
 	return false
 end
 
-local function union_call(self, analyzer, input, call_node)
+local function union_call(self--[[#: Analyzer]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])
 	if false--[[# as true]] then return end
 
 	if self:IsEmpty() then
@@ -130,11 +134,11 @@ local function union_call(self, analyzer, input, call_node)
 	return Tuple({new--[[# as any]]})
 end
 
-local function tuple_call(self, analyzer, input, call_node)
+local function tuple_call(self--[[#: Analyzer]], analyzer, input--[[#: TTuple]], call_node--[[#: Node]])
 	return analyzer:Call((analyzer:GetFirstValue(self)--[[# as any]]), input, call_node, true)
 end
 
-local function table_call(self, analyzer, input, call_node)
+local function table_call(self--[[#: Analyzer]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])
 	if not self:GetMetaTable() then
 		return false,
 		error_messages.because(error_messages.table_index(self, "__call"), {"it has no metatable"})
@@ -163,7 +167,7 @@ do
 	local call_body = require("nattlua.analyzer.operators.function_call_body")
 	local call_function_signature = require("nattlua.analyzer.operators.function_call_function_signature")
 
-	local function call_function_internal(self, obj, input)
+	local function call_function_internal(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])
 		-- mark the object as called so the unreachable code step won't call it
 		obj:SetCalled(true)
 		obj:SetCallCount(obj:GetCallCount() + 1)
@@ -224,7 +228,7 @@ do
 		return call_function_signature(self, obj, input)
 	end
 
-	function function_call(self, analyzer, input, call_node, not_recursive_call)
+	function function_call(self--[[#: Analyzer]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]], not_recursive_call--[[#: boolean | nil]])
 		if
 			analyzer:IsRuntime() and
 			self:IsCalled() and
@@ -296,11 +300,11 @@ do
 	end
 end
 
-local function base_call(self, analyzer, input, call_node)
+local function base_call(self--[[#: Analyzer]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])
 	return false, error_messages.invalid_type_call(self.Type, self)
 end
 
-local function any_call(self, analyzer, input, call_node)
+local function any_call(self--[[#: Analyzer]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])
 	-- it's ok to call any types, it will just return any
 	-- check arguments that can be mutated
 	for _, arg in ipairs(input:GetData()) do
@@ -322,7 +326,7 @@ local function any_call(self, analyzer, input, call_node)
 	return Tuple():AddRemainder(Tuple({Any()}):SetRepeat(math_huge))
 end
 
-local function call(self, obj, input, call_node, not_recursive_call)
+local function call(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]], call_node--[[#: Node]], not_recursive_call--[[#: boolean | nil]])
 	if obj.Type == "any" then
 		return any_call(obj, self, input, call_node)
 	elseif obj.Type == "function" then
@@ -340,7 +344,7 @@ end
 
 return {
 	Call = function(META--[[#: ref any]])
-		function META:Call(obj, input, call_node, not_recursive_call)
+		function META:Call(obj, input--[[#: TTuple]], call_node--[[#: Node]], not_recursive_call--[[#: boolean | nil]])
 			self:PushCurrentExpression(call_node)
 			local ret, err = call(self, obj, input, call_node, not_recursive_call)
 			self:PopCurrentExpression()

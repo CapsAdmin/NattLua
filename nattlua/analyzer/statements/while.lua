@@ -1,3 +1,5 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local error_messages = require("nattlua.error_messages")
 local ipairs = _G.ipairs
 
@@ -18,7 +20,7 @@ local function clear_unreachable(statements)
 end
 
 return {
-	AnalyzeWhile = function(self, statement)
+	AnalyzeWhile = function(self--[[#: Analyzer]], statement--[[#: Node]])
 		local obj = self:AnalyzeConditionalExpression(statement.expression)
 
 		if obj:IsCertainlyFalse() then

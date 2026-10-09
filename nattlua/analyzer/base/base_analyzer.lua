@@ -1,3 +1,7 @@
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local tonumber = tonumber
 local ipairs = ipairs
 local os = os
@@ -30,7 +34,7 @@ return function(META--[[#: ref any]])
 	require("nattlua.analyzer.base.scopes")(META)
 	require("nattlua.analyzer.base.error_handling")(META)
 
-	function META:AnalyzeRootStatement(statement, a, b, c, d, e, f)
+	function META:AnalyzeRootStatement(statement, a--[[#: TypeObject]], b--[[#: TypeObject]], c, d, e, f)
 		--if not a and self.analyzed_root_statements[statement] then
 		--return self.analyzed_root_statements[statement]:Copy({}, true)
 		--end
@@ -177,7 +181,7 @@ return function(META--[[#: ref any]])
 		end
 	end
 
-	local function read_file(self, path)
+	local function read_file(self, path--[[#: string]])
 		path = path_util.Resolve(
 			path,
 			self.config.root_directory,
@@ -236,7 +240,7 @@ return function(META--[[#: ref any]])
 		local current_func
 		local analyzer_context = require("nattlua.analyzer.context")
 
-		local function on_error(msg)
+		local function on_error(msg--[[#: Reason | string]])
 			local path, line = callstack.get_path_line(3)
 
 			if path == "./nattlua/analyzer/base/base_analyzer.lua" and current_func then
@@ -279,7 +283,7 @@ return function(META--[[#: ref any]])
 
 		local traceback = nil
 
-		local function on_error_safe(msg)
+		local function on_error_safe(msg--[[#: Reason | string]])
 			local ok, ret = pcall(on_error, msg)
 
 			if not ok then
@@ -294,7 +298,7 @@ return function(META--[[#: ref any]])
 			return ret
 		end
 
-		function META:ProtectedCall(func, ...)
+		function META:ProtectedCall(func, ...--[[#: ...any]])
 			local old_scope = self.scope
 			local old_scope_stack_len = #self.scope_stack
 			local ok, a, b, c, d, e, f, g = xpcall(func, on_error_safe, ...)
@@ -310,7 +314,7 @@ return function(META--[[#: ref any]])
 			return ok, a, b, c, d, e, f, g
 		end
 
-		function META:CallLuaTypeFunction(func, scope, args)
+		function META:CallLuaTypeFunction(func, scope--[[#: LexicalScope]], args)
 			self.function_scope = scope
 			current_func = func
 			local ok, a, b, c, d, e, f, g = self:ProtectedCall(func, table.unpack(args))
@@ -344,7 +348,7 @@ return function(META--[[#: ref any]])
 				return val
 			end
 
-			function scope_meta:__newindex(key, val)
+			function scope_meta:__newindex(key, val--[[#: TypeObject]])
 				self.analyzer:PushAnalyzerEnvironment(self.env)
 				self.analyzer:SetLocalOrGlobalValue(LString(key), val, self.scope)
 				self.analyzer:PopAnalyzerEnvironment()
@@ -366,7 +370,7 @@ return function(META--[[#: ref any]])
 				return scope.scope_helper
 			end
 
-			function META:CallTypesystemUpvalue(name, a, b, c, d, e, f)
+			function META:CallTypesystemUpvalue(name, a--[[#: TypeObject]], b--[[#: TypeObject]], c, d, e, f)
 				-- TODO
 				-- this is very internal-ish code
 				-- not sure what a nice interface for this really should be yet
@@ -430,7 +434,7 @@ return function(META--[[#: ref any]])
 			return out
 		end
 
-		local function attempt_render(node)
+		local function attempt_render(node--[[#: Node]])
 			local s = ""
 			local ok, err = xpcall(function()
 				s = s .. node:Render()
@@ -541,13 +545,13 @@ return function(META--[[#: ref any]])
 		do
 			for _, type in ipairs{"Function", "Table", "Tuple", "Union"} do
 				local push, get, get_offset, pop = META:SetupContextValue("current_type_" .. type)
-				META["PushCurrentType" .. type] = function(self, obj)
+				META["PushCurrentType" .. type] = function(self, obj--[[#: TypeObject]])
 					push(self, obj)
 				end
 				META["PopCurrentType" .. type] = function(self)
 					pop(self)
 				end
-				META["GetCurrentType" .. type] = function(self, offset)
+				META["GetCurrentType" .. type] = function(self, offset--[[#: number]])
 					return get_offset(self, offset or 1)
 				end
 				META["GetCurrentType_" .. type:lower()] = META["GetCurrentType" .. type]

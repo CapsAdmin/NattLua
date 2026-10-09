@@ -1,3 +1,4 @@
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local ipairs = _G.ipairs
 local LNumber = require("nattlua.types.number").LNumber
 local ConstraintStore = require("nattlua.analyzer.constraint_store")
@@ -59,11 +60,11 @@ return function(META--[[#: ref any]])
 		return LNumber(final_len)
 	end
 
-	function META:GetMutatedTableValue(tbl, key)
+	function META:GetMutatedTableValue(tbl, key--[[#: TypeObject]])
 		return tbl:GetMutatedValue(key, self:GetScope())
 	end
 
-	function META:MutateTable(tbl, key, val, from_tracking)
+	function META:MutateTable(tbl, key--[[#: TypeObject]], val--[[#: TypeObject]], from_tracking--[[#: boolean | nil]])
 		local scope = self:GetScope()
 
 		if self:IsInUncertainLoop(scope) and tbl:GetCreationScope() then
@@ -87,7 +88,7 @@ return function(META--[[#: ref any]])
 		return upvalue:GetMutatedValue(self:GetScope())
 	end
 
-	function META:MutateUpvalue(upvalue, val, from_tracking)
+	function META:MutateUpvalue(upvalue, val--[[#: TypeObject]], from_tracking--[[#: boolean | nil]])
 		local scope = self:GetScope()
 
 		if self:IsInUncertainLoop(scope) and upvalue:GetScope() then

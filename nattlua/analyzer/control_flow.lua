@@ -1,3 +1,7 @@
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = ipairs
 local table_remove = _G.table.remove
 local table_insert = _G.table.insert
@@ -145,7 +149,7 @@ return function(META--[[#: ref any]])
 		end
 
 		-- Enhanced widening that works with context system
-		function META:WidenForUncertainty(obj, loop_scope)
+		function META:WidenForUncertainty(obj, loop_scope--[[#: LexicalScope]])
 			if
 				self:IsInBreakUncertainty(loop_scope) or
 				self:IsInUncertainLoop(loop_scope) or
@@ -296,7 +300,7 @@ return function(META--[[#: ref any]])
 		end
 	end
 
-	function META:AssertError(obj, msg, level, no_report)
+	function META:AssertError(obj, msg--[[#: Reason | string]], level--[[#: number]], no_report--[[#: boolean | nil]])
 		-- track "if x then" which has no binary or prefix operators
 		if obj.Type == "union" then
 			self.narrowing_store:TrackUpvalueUnion(obj, obj:GetTruthy(), obj:GetFalsy(), nil, self)
@@ -332,7 +336,7 @@ return function(META--[[#: ref any]])
 		end
 	end
 
-	function META:ThrowError(msg, level)
+	function META:ThrowError(msg, level--[[#: number]])
 		self.lua_error_thrown = msg
 		self:PushCurrentExpression((self:GetCallFrame(level) or self:GetCallFrame(1)).call_node)
 		self:Error(error_messages.plain_error(msg))
@@ -407,11 +411,11 @@ return function(META--[[#: ref any]])
 		META.max_recursion_unrolls = 25
 
 		-- copies of a function (like the ones made when a table is passed to an any call) are the same function
-		local function get_function_key(obj)
+		local function get_function_key(obj--[[#: TypeObject]])
 			return obj.GetFunctionBodyNode and obj:GetFunctionBodyNode() or obj
 		end
 
-		function META:PushCallFrame(obj, call_node, not_recursive_call)
+		function META:PushCallFrame(obj, call_node--[[#: Node]], not_recursive_call--[[#: boolean | nil]])
 			local function_key = get_function_key(obj)
 
 			if self.recursively_called[function_key] then

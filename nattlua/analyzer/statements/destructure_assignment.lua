@@ -1,10 +1,12 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local tostring = tostring
 local ipairs = ipairs
 local ConstString = require("nattlua.types.string").ConstString
 local Nil = require("nattlua.types.symbol").Nil
 local error_messages = require("nattlua.error_messages")
 return {
-	AnalyzeDestructureAssignment = function(self, statement)
+	AnalyzeDestructureAssignment = function(self--[[#: Analyzer]], statement--[[#: Node]])
 		local obj = self:Assert(self:AnalyzeExpression(statement.right))
 
 		if obj.Type == "union" then obj = obj:GetData()[1] end

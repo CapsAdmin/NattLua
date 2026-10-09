@@ -365,7 +365,7 @@ do
 	end
 end
 
-function META:MapTypeToNode(typ, node)
+function META:MapTypeToNode(typ, node--[[#: Node]])
 	if not typ or not node then return end
 
 	self.type_to_node[typ] = node

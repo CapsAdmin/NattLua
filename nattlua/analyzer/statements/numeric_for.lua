@@ -1,3 +1,6 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local ipairs = ipairs
 local math = math
 local assert = assert
@@ -9,7 +12,7 @@ local Union = require("nattlua.types.union").Union
 local BinaryCustom = require("nattlua.analyzer.operators.binary").BinaryCustom
 local LNumberRange = require("nattlua.types.range").LNumberRange
 
-local function get_largest_number(obj)
+local function get_largest_number(obj--[[#: TypeObject]])
 	if not obj:IsLiteral() then return end
 
 	if obj.Type == "union" then
@@ -34,7 +37,7 @@ local function get_largest_number(obj)
 end
 
 return {
-	AnalyzeNumericFor = function(self, statement)
+	AnalyzeNumericFor = function(self--[[#: Analyzer]], statement--[[#: Node]])
 		local init = self:GetFirstValue(self:AnalyzeExpression(statement.expressions[1]))
 		local max = self:GetFirstValue(self:AnalyzeExpression(statement.expressions[2]))
 		local step = statement.expressions[3] and

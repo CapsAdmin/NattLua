@@ -1,3 +1,6 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TTuple } = import("~/nattlua/types/object.lua")]]
 local ipairs = _G.ipairs
 local math = _G.math
 local ipairs = _G.ipairs
@@ -18,7 +21,7 @@ local LNumberRange = require("nattlua.types.range").LNumberRange
 local Symbol = require("nattlua.types.symbol").Symbol
 local error_messages = require("nattlua.error_messages")
 
-local function should_expand(arg, contract)
+local function should_expand(arg--[[#: TypeObject]], contract--[[#: TypeObject]])
 	-- ranges are expanded into their min/max values
 	if arg.Type == "range" then return true end
 
@@ -31,7 +34,7 @@ local function should_expand(arg, contract)
 	return false
 end
 
-local function get_all_values(val)
+local function get_all_values(val--[[#: TypeObject]])
 	if val.Type == "range" then
 		-- extract min and max as separate values like a union, not as a range
 		-- TODO: also include Number, because we have no idea what's between the range
@@ -95,7 +98,7 @@ local function is_above_limit(argument_options)
 	return total, false
 end
 
-local function unpack_union_tuples(obj, input)
+local function unpack_union_tuples(obj--[[#: TypeObject]], input--[[#: TTuple]])
 	local input_signature = obj:GetInputSignature()
 	local len = input_signature:GetSafeLength(input)
 	local packed_args = input:ToTable(len)
@@ -136,7 +139,7 @@ local function unpack_union_tuples(obj, input)
 	return generate_combinations_iterative(argument_options)
 end
 
-local function call_and_collect(analyzer, obj, arguments, ret)
+local function call_and_collect(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], arguments--[[#: TTuple]], ret--[[#: TTuple]])
 	local tuple = analyzer:LuaTypesToTuple{
 		analyzer:CallLuaTypeFunction(obj:GetAnalyzerFunction(), obj:GetScope() or analyzer:GetScope(), arguments),
 	}
@@ -159,7 +162,7 @@ local function call_and_collect(analyzer, obj, arguments, ret)
 	end
 end
 
-return function(analyzer, obj, input)
+return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])
 	local input_signature = obj:GetInputSignature()
 	local output_signature = obj:GetOutputSignature()
 

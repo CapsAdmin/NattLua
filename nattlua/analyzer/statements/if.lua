@@ -1,9 +1,11 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = _G.ipairs
 local Union = require("nattlua.types.union").Union
 local error_messages = require("nattlua.error_messages")
 local table_insert = _G.table.insert
 return {
-	AnalyzeIf = function(self, statement)
+	AnalyzeIf = function(self--[[#: Analyzer]], statement--[[#: Node]])
 		local prev_obj
 		local blocks = {}
 		local og_statement = statement

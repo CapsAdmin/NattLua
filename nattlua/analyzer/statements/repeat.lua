@@ -1,7 +1,9 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 -- Enhanced repeat loop implementation using context management
 local error_messages = require("nattlua.error_messages")
 return {
-	AnalyzeRepeat = function(self, statement)
+	AnalyzeRepeat = function(self--[[#: Analyzer]], statement--[[#: Node]])
 		-- Analyze the until condition first to understand what we're dealing with
 		local condition_obj = self:AnalyzeConditionalExpression(statement.expression)
 		-- Enter loop context using enhanced context management

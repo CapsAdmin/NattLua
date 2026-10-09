@@ -1,3 +1,5 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local ipairs = ipairs
 local tostring = tostring
 local LString = require("nattlua.types.string").LString
@@ -9,7 +11,7 @@ local error_messages = require("nattlua.error_messages")
 local shared = require("nattlua.types.shared")
 return {
 	NewIndex = function(META--[[#: ref any]])
-		local function newindex_union(analyzer, obj, key, val)
+		local function newindex_union(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], val--[[#: TypeObject]])
 			for _, v in ipairs(obj:GetData()) do
 				analyzer:NewIndexOperator(v, key, val)
 			end
@@ -17,7 +19,7 @@ return {
 			return true
 		end
 
-		local function newindex_tuple(analyzer, obj, key, val)
+		local function newindex_tuple(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], val--[[#: TypeObject]])
 			if analyzer:IsRuntime() then
 				-- get().x = 1 sets x on the first value that is returned, not on the tuple
 				analyzer:NewIndexOperator(analyzer:GetFirstValue(obj), key, val)
@@ -27,7 +29,7 @@ return {
 			return obj:Set(key, val)
 		end
 
-		local function newindex_table(analyzer, obj, key, val, raw, allow_nil_set)
+		local function newindex_table(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], val--[[#: TypeObject]], raw--[[#: boolean | nil]], allow_nil_set--[[#: boolean | nil]])
 			if not raw and obj:GetMetaTable() then
 				local func = obj:GetMetaTable():Get(ConstString("__newindex"))
 
@@ -129,7 +131,7 @@ return {
 			return true
 		end
 
-		function META:NewIndexOperator(obj, key, val, raw, allow_nil_set)
+		function META:NewIndexOperator(obj, key--[[#: TypeObject]], val--[[#: TypeObject]], raw--[[#: boolean | nil]], allow_nil_set--[[#: boolean | nil]])
 			if obj.Type == "any" then return true end
 
 			local ok, err
