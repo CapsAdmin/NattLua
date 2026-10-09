@@ -249,6 +249,10 @@ return function(META--[[#: any]])
 	function META:ConstantIfExpressionWarning(msg, extra_key)
 		local node = self:GetCurrentExpression() or self:GetCurrentStatement()
 		assert(node)
+
+		-- a condition that was cast, if x as true then, is constant because it was said to be
+		if node.type_expression then return end
+
 		local key = extra_key or node
 
 		if self.constant_expression_warnings[key] then

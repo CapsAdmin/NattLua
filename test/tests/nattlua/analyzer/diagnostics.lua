@@ -136,3 +136,15 @@ test("a large type in a message is cut off", function()
 	equal(d.msg:find(" ... is not a subset of number", nil, true) ~= nil, true)
 	equal(#d.msg < 400, true)
 end)
+
+test("a condition that was cast is not reported as constant", function()
+	-- if false--[[# as true]] then is how typed code makes the analyzer see a branch
+	equal(#diagnose[==[if true--[[# as false]] then local a = 1 end]==], 0)
+	equal(#diagnose[==[if false as true then local a = 1 else local b = 1 end]==], 0)
+	equal(#diagnose[==[local x = _ as boolean
+	if x as true then local a = 1 end]==], 0)
+	equal(#diagnose[==[while true as false do end]==], 0)
+	-- but a condition that is constant on its own still is
+	local d = only[==[if true then local a = 1 end]==]
+	equal(d.msg, "if condition is always true")
+end)
