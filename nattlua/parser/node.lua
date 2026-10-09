@@ -79,7 +79,7 @@ local META = class.CreateTemplate("node")
 	cache_imports_like_require = any,
 	imports = any,
 	-- set by the parser when the node needs it
-	standalone_letter = boolean | nil,
+	standalone_letter = self | boolean | nil,
 	force_upvalue = boolean | nil,
 	parser_call = boolean | nil,
 	is_array = boolean | nil,

@@ -27,6 +27,11 @@ return function()
 		TokenPosition = number,
 		suppress_on_parsed_node = false | {parent = Node | false, node_stack = List<|Node|>},
 		RootStatement = false | Node,
+		-- for the timeout check
+		check_count = number,
+		start_time = false | number,
+		last_checkpoint_count = number,
+		last_checkpoint_time = false | number,
 		TealCompat = any,
 		dont_hoist_next_import = any,
 		imported = any,
@@ -58,7 +63,7 @@ return function()
 		code--[[#: Code]],
 		config--[[#: nil | false | {
 			root = nil | Node,
-			on_parsed_node = nil | function=(Parser, Node)>(Node),
+			on_parsed_node = nil | function=(Parser, Node)>(Node | nil),
 			path = nil | string,
 		}]]
 	)
@@ -124,6 +129,8 @@ return function()
 		end
 	end
 
+	-- the node that is made is given the fields of what it is, which would be the same as changing the
+	-- type of every node as they all are the same table to the analyzer
 	function META:StartNode(node_type--[[#: ref NodeKind]], start_node--[[#: nil | Node]])--[[#: ref any]]
 		local code_start = start_node and start_node.code_start or assert(self:GetToken()).start
 		local node = NewNode(
@@ -140,15 +147,7 @@ return function()
 	end
 
 	function META:EndNode(node--[[#: Node]])
-		local prev = self:GetTokenOffset(-1)
-
-		if prev then
-			node.code_stop = prev.stop
-		else
-			local cur = self:GetToken()
-
-			if cur then node.code_stop = cur.stop end
-		end
+		node.code_stop = self:GetTokenOffset(-1).stop
 
 		self:PopParentNode()
 		self:OnParsedNode(node)
@@ -206,13 +205,9 @@ return function()
 		local start = 0
 		local stop = 0
 
-		if start_token then
-			start = start_token.start
-		elseif tk then
-			start = tk.start
-		end
+		if start_token then start = start_token.start else start = tk.start end
 
-		if stop_token then stop = stop_token.stop elseif tk then stop = tk.stop end
+		if stop_token then stop = stop_token.stop else stop = tk.stop end
 
 		for i = 1, select("#", ...) do
 			if select(i, ...) == "see previous parser error" then return end
@@ -267,13 +262,10 @@ return function()
 				self.last_checkpoint_time = now
 			end
 
-			self.check_count = (self.check_count or 0) + 1
+			self.check_count = self.check_count + 1
 
 			if
-				self.check_count - (
-					self.last_checkpoint_count or
-					0
-				) < checkpoint_iterations and
+				self.check_count - self.last_checkpoint_count < checkpoint_iterations and
 				now - (
 					self.last_checkpoint_time or
 					now
@@ -284,7 +276,7 @@ return function()
 
 			self.last_checkpoint_count = self.check_count
 			self.last_checkpoint_time = now
-			callback(self, self.check_count, now - self.start_time)
+			callback(self, self.check_count, now - (self.start_time or now))
 		end
 	end
 
@@ -293,7 +285,7 @@ return function()
 		self:CheckTimeout()
 	end
 
-	function META:ConsumeToken()--[[#: nil]]
+	function META:ConsumeToken()--[[#: Token]]
 		local tk = self:GetToken()
 		self:Advance(1)
 		return tk
@@ -308,11 +300,9 @@ return function()
 	end
 
 	function META:IsTokenOffset(str--[[#: string]], offset--[[#: number]])--[[#: boolean]]
-		if false--[[# as true]] then return false--[[# as boolean]] end
+		local token = self.tokens[self.TokenPosition + offset]
 
-		if self.tokens[self.TokenPosition + offset] then
-			return self.tokens[self.TokenPosition + offset].sub_type == str
-		end
+		if token then return token.sub_type == str end
 
 		return false
 	end
@@ -334,23 +324,19 @@ return function()
 	end
 
 	function META:IsTokenValueOffset(str--[[#: string]], offset--[[#: number]])--[[#: boolean]]
-		if false--[[# as true]] then return false--[[# as boolean]] end
+		local token = self.tokens[self.TokenPosition + offset]
 
-		if self.tokens[self.TokenPosition + offset] then
-			return self.tokens[self.TokenPosition + offset]:ValueEquals(str)
-		end
+		if token then return token:ValueEquals(str) end
 
 		return false
 	end
 
 	function META:IsTokenTypeOffset(token_type--[[#: TokenType]], offset--[[#: number]])--[[#: boolean]]
-		if false--[[# as true]] then return false--[[# as boolean]] end
+		local token = self.tokens[self.TokenPosition + offset]
 
-		if not self.tokens[self.TokenPosition + offset] then
-			return token_type == "end_of_file"
-		end
+		if not token then return token_type == "end_of_file" end
 
-		return self.tokens[self.TokenPosition + offset].type == token_type
+		return token.type == token_type
 	end
 
 	function META:ParseToken()--[[#: Token]]
@@ -389,29 +375,17 @@ return function()
 			local tk = self:GetToken()
 			local node = self:GetParentNode()
 			local kind = node and node.Type or "unknown"
+			local val
 
-			if not tk then
-				self:Error(
-					"expected $1 $2: reached end of code while parsing $3",
-					start,
-					stop,
-					what,
-					str,
-					kind
-				)
-			else
-				local val
-
-				if what == "value" then
-					val = tk:GetValueString()
-				elseif what == "type" then
-					val = tk.type
-				elseif what == "sub_type" then
-					val = tk.sub_type or "UNKNOWN SUBTYPE"
-				end
-
-				self:Error("expected $1 $2: got $3 while parsing $4", start, stop, what, str, val, kind)
+			if what == "value" then
+				val = tk:GetValueString()
+			elseif what == "type" then
+				val = tk.type
+			elseif what == "sub_type" then
+				val = tk.sub_type or "UNKNOWN SUBTYPE"
 			end
+
+			self:Error("expected $1 $2: got $3 while parsing $4", start, stop, what, str, val, kind)
 		end
 
 		function META:ExpectTokenValue(str--[[#: string]], error_start--[[#: Token | nil]], error_stop--[[#: Token | nil]])--[[#: Token]]
