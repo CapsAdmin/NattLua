@@ -1222,3 +1222,64 @@ analyze[[
     local t = _ as {[1 .. inf] = string}
     attest.equal(t[_ as number], _ as nil | string)
 ]]
+
+analyze[[
+    -- t[k] is only known as long as k is the same variable with the same value
+    local cache = {}
+    local k = _ as any
+    cache[k] = {}
+    attest.equal(cache[k], {})
+    k = _ as any
+    attest.equal(cache[k], _ as nil | {})
+]]
+analyze[[
+    local cache = {}
+    local k = _ as any
+    cache[k] = {}
+
+    if _ as boolean then
+        k = _ as any
+    end
+
+    attest.equal(cache[k], _ as nil | {})
+]]
+analyze[[
+    local cache = {}
+    local k = _ as any
+    cache[k] = {}
+
+    local function change()
+        k = _ as any
+    end
+
+    change()
+    attest.equal(cache[k], _ as nil | {})
+]]
+analyze[[
+    -- narrowing the variable does not make it another key
+    local cache = {}
+    local k = _ as any
+    cache[k] = {}
+
+    if k then
+        attest.equal(cache[k], {})
+    end
+
+    local s = _ as string | nil
+    if s then
+        cache[s] = 1
+        if s ~= "a" then
+            attest.equal(cache[s], 1)
+        end
+    end
+]]
+analyze[[
+    -- writing and reassigning the key many times does not run into the mutation limit
+    local cache = {}
+    local k = _ as any
+
+    for i = 1, 60 do
+        k = _ as any
+        cache[k] = i
+    end
+]]

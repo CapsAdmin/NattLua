@@ -1225,6 +1225,11 @@ do
 	local function initialize_table_mutation_bucket(self, scope, key, hash)
 		local bucket = self.mutator:InitBucket(hash, scope, key)
 
+		-- keyed by a variable, see Upvalue:RegisterKeyUser
+		if type(hash) == "table" and hash.Type == "upvalue" then
+			hash:RegisterKeyUser(self, key)
+		end
+
 		if bucket[1] == nil then
 			if self.Type == "table" then
 				-- initialize the table mutations with an existing value or nil
@@ -1275,6 +1280,29 @@ do
 		if from_tracking then scope:AddTrackedObject(self) end
 
 		return ok, err
+	end
+
+	-- the variable that was the key of hash was assigned a new value, so we no longer know
+	-- what t[key] is. Go back to what the table says for the new key, in the scope of the assignment.
+	function META:InvalidateKey(hash, new_key, scope)
+		local buckets = self.mutator:Get()
+		local bucket = buckets and buckets[hash]
+
+		if not bucket then return end
+
+		-- nothing was written since the last time, don't pile up entries in loops
+		local last = bucket[#bucket]
+
+		if last and last.invalidation and last.scope == scope then return end
+
+		self.mutator:Track{
+			hash = hash,
+			scope = scope,
+			value = (self:GetContract() or self):Get(new_key) or Nil(),
+			key = new_key,
+			limit = self:GetMutationLimit(),
+			invalidation = true,
+		}
 	end
 
 	function META:GetMutatedFromScope(scope, done)

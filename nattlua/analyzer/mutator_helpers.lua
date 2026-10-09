@@ -100,6 +100,9 @@ return function(META--[[#: any]])
 
 		self:AssertWarning(upvalue:Mutate(val, scope, from_tracking))
 
+		-- narrowing refines the value of the variable, only a real assignment makes it another key
+		if not from_tracking then upvalue:InvalidateKeyUsers(val, scope) end
+
 		-- Trigger arithmetic dependency recomputation
 		if self.constraint_store then
 			self.constraint_store:RecomputeArithmeticFor(upvalue)

@@ -390,8 +390,15 @@ do -- table
 		local hash = entry.hash
 		self:InitBucket(hash, entry.scope, entry.key)
 		local bucket = self.mutations[hash]
+		local invalidations = bucket.invalidations or 0
 
-		if #bucket > entry.limit then
+		if entry.invalidation then
+			-- these only say that the earlier writes no longer apply, they are not counted as writes
+			-- (but there is a limit, or a long function could pile them up)
+			if invalidations >= entry.limit then return true end
+
+			bucket.invalidations = invalidations + 1
+		elseif #bucket - invalidations > entry.limit then
 			return false, error_messages.too_many_mutations()
 		end
 
@@ -402,6 +409,7 @@ do -- table
 				value = entry.value,
 				from_tracking = entry.from_tracking,
 				key = entry.key,
+				invalidation = entry.invalidation,
 			}
 		)
 		return true

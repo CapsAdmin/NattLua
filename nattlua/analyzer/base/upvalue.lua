@@ -62,6 +62,22 @@ function META:GetValue()
 end
 
 do
+	-- Tables remember what they know about t[k] per key, and for a wide key (any, string, number)
+	-- that is the variable k. Assigning to k makes it another key, so the tables that know something
+	-- about t[k] have to be told that it no longer holds.
+	function META:RegisterKeyUser(tbl, key)
+		self.key_users = self.key_users or setmetatable({}, {__mode = "k"})
+		self.key_users[tbl] = key
+	end
+
+	function META:InvalidateKeyUsers(new_key, scope)
+		if not self.key_users then return end
+
+		for tbl in pairs(self.key_users) do
+			tbl:InvalidateKey(self, new_key, scope)
+		end
+	end
+
 	function META:GetMutatedValue(scope)
 		self.mutator:Init()
 		self.UseCount = self.UseCount + 1
@@ -96,6 +112,7 @@ function META.New(obj)
 		RuntimeUseCount = 0,
 		TypesystemUseCount = 0,
 		statement = false,
+		key_users = false,
 	}
 	id = id + 1
 	self:SetValue(obj)
