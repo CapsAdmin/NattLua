@@ -1322,7 +1322,7 @@ return function(META--[[#: ref any]])
 			return node
 		end
 
-		function META:ParseTernaryExpression(condition--[[#: Node]])--[[#: Node | nil]]
+		function META:ParseTernaryExpression(condition--[[#: Node]])--[[#: Node]]
 			local node = self:StartNode("expression_ternary")
 			node.condition = condition
 			node.tokens["?"] = self:ExpectToken("?")

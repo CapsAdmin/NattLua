@@ -14,5 +14,8 @@ local type AnalyzerConfig = {
 	max_time_seconds = number,
 	show_severity = boolean,
 	inline_require = boolean,
+	-- the code that is analyzed can print the types of what it calls print with, which is not wanted when
+	-- the code is a program that prints a lot as part of what it does
+	disable_print = boolean,
 }
 return Partial<|AnalyzerConfig|>

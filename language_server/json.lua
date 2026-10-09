@@ -165,7 +165,7 @@ function encode_map.table(t--[[#: any]])
 	local first_val = next(t)
 
 	if first_val == nil then
-		if getmetatable(t) == objectMt then return "{}" else return "[]" end
+		if (getmetatable(t)--[[# as any]]) == objectMt then return "{}" else return "[]" end
 	end
 
 	if statusVisited[t] then error("circular reference") end

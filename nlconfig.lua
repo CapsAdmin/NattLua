@@ -19,6 +19,8 @@ config.analyzer = {
 	-- checking all of the project is a lot more work than what the defaults are for
 	max_iterations = 5000000,
 	max_time_seconds = 300,
+	-- the project prints a lot as a program, which is not what checking it is for
+	disable_print = true,
 }
 config.commands = {}
 

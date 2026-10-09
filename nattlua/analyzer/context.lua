@@ -17,4 +17,13 @@ function META:PopCurrentAnalyzer()
 	pop(self)
 end
 
-return META.NewObject({context_values = {}, context_ref = {}}, true)
+-- the values of the analyzer are made when it is made, they are here for what it is
+return META.NewObject(
+	{
+		context_values = {},
+		context_ref = {},
+		context_value_analyzer = {}--[[# as List<|any|>]],
+		context_value_analyzer_i = 0--[[# as number]],
+	},
+	true
+)

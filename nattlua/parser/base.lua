@@ -87,6 +87,13 @@ return function()
 				dollar_signs = false,
 				value = false,
 				FFI_DECLARATION_PARSER = false,
+				-- the values of the contexts are made when it is made, they are here for what it is
+				context_values = {},
+				context_ref = {},
+				context_value_parser_environment = {}--[[# as List<|any|>]],
+				context_value_parser_environment_i = 0--[[# as number]],
+				context_value_parent_node = {}--[[# as List<|any|>]],
+				context_value_parent_node_i = 0--[[# as number]],
 				OnPreCreateNode = META.OnPreCreateNode,
 				OnError = META.OnError,
 			},

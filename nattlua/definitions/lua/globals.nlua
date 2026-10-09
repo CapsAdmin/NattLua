@@ -10,6 +10,8 @@ type gcinfo = function=()>(number)
 type newproxy = function=(arg: boolean | userdata | nil)>(userdata)
 
 analyzer function print(...: ...any)
+	if analyzer.config.disable_print then return end
+
 	local str = {}
 
 	for i = 1, select("#", ...) do
@@ -482,8 +484,14 @@ type xpcall = ReturnIfNonLiteral<|
 	end
 |>
 type select = ReturnIfNonLiteral<|
-	analyzer function(index: -inf .. -1 | 1 .. inf | "#", ...: ...any): ...any
+	analyzer function(index: number | "#", ...: ...any): ...any
 		local x = ...
+
+		-- there is no index zero, what is not known is not zero as far as is known
+		if index:GetData() == 0 then
+			analyzer:Error("bad argument #1 to 'select' (index out of range)")
+			return types.Any()
+		end
 
 		-- a negative index counts from the end
 		if index:GetData() ~= "#" and index:GetData() < 0 then

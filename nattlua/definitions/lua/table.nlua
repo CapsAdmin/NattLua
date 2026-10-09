@@ -25,7 +25,8 @@ do -- Basic table manipulation functions
 
 		local contract = tbl:GetContract()
 
-		if contract then
+		-- the contract can be something else than a table, like a table or nil
+		if contract and contract.Type == "table" then
 			local values = contract:GetValueUnion()
 			values:RemoveType(types.Nil())
 			analyzer:ErrorIfFalse(shared.IsSubsetOf(val, values))

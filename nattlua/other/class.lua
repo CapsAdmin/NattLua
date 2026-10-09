@@ -23,7 +23,8 @@ function class.CreateTemplate(type_name--[[#: ref string]])--[[#: ref Table]]
 		META[name] = default--[[# as NonLiteral<|default|>]]
 		--[[#type META.@SelfArgument[name] = NonLiteral<|default|>]]
 		META["Set" .. name] = function(self--[[#: META.@SelfArgument]], val--[[#: NonLiteral<|default|>]])
-			self[name] = val
+			-- the name is what the setter is made for
+			(self--[[# as any]])[name] = val
 			return self
 		end
 		META["Is" .. name] = function(self--[[#: META.@SelfArgument]])--[[#: NonLiteral<|default|>]]
@@ -96,7 +97,7 @@ function class.CreateTemplate(type_name--[[#: ref string]])--[[#: ref Table]]
 		end
 	end
 
-	local on_initialize = {}
+	local on_initialize = {}--[[# as List<|function=(AnyTable)>(nil)|>]]
 	local unrolled_keys
 
 	function META.NewObject(init--[[#: ref AnyTable]], unroll_functions--[[#: boolean | nil]])

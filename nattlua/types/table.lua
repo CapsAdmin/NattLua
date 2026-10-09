@@ -1447,11 +1447,11 @@ do
 	function META.IsSameUniqueType(a--[[#: TTable]], b--[[#: TTable]])
 		if (b.Type--[[# as string]]) ~= "table" then return false end
 
-		if a.UniqueID and not b.UniqueID then
+		if (a.UniqueID--[[# as number | false]]) and not b.UniqueID then
 			return false, error_messages.unique_type_type_mismatch(a, b)
 		end
 
-		if a.UniqueID ~= b.UniqueID then
+		if (a.UniqueID--[[# as number | false]]) ~= b.UniqueID then
 			return false, error_messages.unique_type_mismatch(a, b)
 		end
 

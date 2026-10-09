@@ -423,3 +423,26 @@ test("the step of a loop that is not a number is reported at the step", function
 	equal(d.msg, "step is not a number")
 	equal(d.text, "\"a\"")
 end)
+
+test("inserting in a list that is declared to be a list or nil is not an error of the analyzer", function()
+	local diagnostics = diagnose[[
+		local t: List<|number|> | nil = {}
+		table.insert(t, 1)
+	]]
+	equal(#diagnostics, 0)
+end)
+
+test("select with an index that is not known is not an error", function()
+	local diagnostics = diagnose[[
+		local function f(n: number, ...: ...any)
+			return select(n, ...)
+		end
+	]]
+	equal(#diagnostics, 0)
+end)
+
+test("select with the index zero", function()
+	local d = only[[local x = select(0, 1, 2)]]
+	equal(d.msg, "bad argument #1 to 'select' (index out of range)")
+	equal(d.text, "select(0, 1, 2)")
+end)

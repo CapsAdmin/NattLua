@@ -3,7 +3,7 @@ local type Encoder = {[number] = number}]]
 local base64 = {}
 local extract = _G.bit32 and _G.bit32.extract -- Lua 5.2/Lua 5.3 in compatibility mode
 if not (extract--[[# as any]]) then
-	if _G.bit then -- LuaJIT
+	if (_G.bit--[[# as any]]) then -- LuaJIT
 		local shl, shr, band = _G.bit.lshift, _G.bit.rshift, _G.bit.band
 		extract = function(v, from, width)
 			return band(shr(v, from), shl(1, width) - 1)
@@ -24,7 +24,7 @@ if not (extract--[[# as any]]) then
 			return w
 		end
 	else -- Lua 5.3+
-		extract = load[[return function( v, from, width )
+		extract = (load--[[# as function=(string)>(function=(...any)>(...any))]])[[return function( v, from, width )
 			return ( v >> from ) & ((1 << width) - 1)
 		end]]()
 	end

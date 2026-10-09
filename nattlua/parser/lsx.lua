@@ -1,3 +1,4 @@
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local table_insert = _G.table.insert
 return function(META--[[#: ref any]])
 	function META:ParseLSXExpression()--[[#: Node | nil]]
@@ -76,7 +77,9 @@ return function(META--[[#: ref any]])
 
 			for _ = self:GetPosition(), self:GetLength() do
 				if self:IsToken("<") and self:IsTokenTypeOffset("letter", 1) then
-					table_insert(node.children, self:ParseLSXExpression())
+					local child = self:ParseLSXExpression()
+
+					if child then table_insert(node.children, child) end
 				else
 					break
 				end
