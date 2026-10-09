@@ -1,4 +1,4 @@
---[[#local type { TFunction } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { TFunction, TUnion, TTable } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
@@ -13,7 +13,7 @@ local ipairs = _G.ipairs
 local table_insert = _G.table.insert
 local math_huge = _G.math.huge
 
-local function needs_input_copy(obj--[[#: TypeObject]])
+local function needs_input_copy(obj--[[#: TypeObject]])--[[#: boolean]]
 	if obj.Type == "any" then return true end
 
 	if obj.Type == "function" then return obj:GetFunctionBodyNode() ~= nil end
@@ -34,7 +34,7 @@ local function needs_input_copy(obj--[[#: TypeObject]])
 	return false
 end
 
-local function union_call(self--[[#: Analyzer]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])
+local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])
 	if false--[[# as true]] then return end
 
 	if self:IsEmpty() then
@@ -135,17 +135,17 @@ local function union_call(self--[[#: Analyzer]], analyzer--[[#: Analyzer]], inpu
 	return Tuple({new--[[# as any]]})
 end
 
-local function tuple_call(self--[[#: Analyzer]], analyzer, input--[[#: TTuple]], call_node--[[#: Node]])
+local function tuple_call(self--[[#: TTuple]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])
 	return analyzer:Call((analyzer:GetFirstValue(self)--[[# as any]]), input, call_node, true)
 end
 
-local function table_call(self--[[#: Analyzer]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])
+local function table_call(self--[[#: TTable]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])
 	if not self:GetMetaTable() then
 		return false,
 		error_messages.because(error_messages.table_index(self, "__call"), {"it has no metatable"})
 	end
 
-	local __call, reason = self:GetMetaTable():Get(ConstString("__call"))
+	local __call, reason = (self:GetMetaTable()--[[# as TTable]]):Get(ConstString("__call"))
 
 	if __call then
 		local new_input = {self}
@@ -176,7 +176,7 @@ do
 		-- infer any uncalled functions in the arguments to get their return type
 		for i, b in ipairs(input:GetData()) do
 			if b.Type == "function" and not b:IsCalled() and not b:IsExplicitOutputSignature() then
-				local a = (obj--[[# as TFunction]]):GetInputSignature():GetWithNumber(i)
+				local a = ((obj--[[# as TFunction]]):GetInputSignature()--[[# as TTuple]]):GetWithNumber(i)
 
 				if
 					a and
@@ -229,14 +229,14 @@ do
 		return call_function_signature(self, obj, input)
 	end
 
-	function function_call(self--[[#: Analyzer]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]], not_recursive_call--[[#: boolean | nil]])
+	function function_call(self--[[#: TFunction]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]], not_recursive_call--[[#: boolean | nil]])
 		if
 			analyzer:IsRuntime() and
 			self:IsCalled() and
 			not self:HasReferenceTypes()
 			and
 			self:GetFunctionBodyNode() and
-			self:GetFunctionBodyNode().environment == "runtime" and
+			(self:GetFunctionBodyNode()--[[# as Node]]).environment == "runtime" and
 			not self:GetAnalyzerFunction()
 			and
 			self:IsExplicitInputSignature()
@@ -245,7 +245,7 @@ do
 				analyzer:GetScope():CertainReturn()
 			end
 
-			return self:GetOutputSignature():CopyForReturn()
+			return (self:GetOutputSignature()--[[# as TTuple]]):CopyForReturn()
 		end
 
 		if
@@ -254,7 +254,7 @@ do
 			not self:HasReferenceTypes()
 			and
 			self:GetFunctionBodyNode() and
-			self:GetFunctionBodyNode().environment == "runtime" and
+			(self:GetFunctionBodyNode()--[[# as Node]]).environment == "runtime" and
 			not self:GetAnalyzerFunction()
 			and
 			(
@@ -275,7 +275,7 @@ do
 				analyzer:GetScope():CertainReturn()
 			end
 
-			return self:GetOutputSignature():CopyForReturn()
+			return (self:GetOutputSignature()--[[# as TTuple]]):CopyForReturn()
 		end
 
 		local recursively_called = analyzer:PushCallFrame(self, call_node, not_recursive_call)
@@ -301,11 +301,11 @@ do
 	end
 end
 
-local function base_call(self--[[#: Analyzer]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])
+local function base_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])
 	return false, error_messages.invalid_type_call(self.Type, self)
 end
 
-local function any_call(self--[[#: Analyzer]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])
+local function any_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])
 	-- it's ok to call any types, it will just return any
 	-- check arguments that can be mutated
 	for _, arg in ipairs(input:GetData()) do

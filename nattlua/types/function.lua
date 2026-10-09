@@ -22,6 +22,7 @@ local META = require("nattlua.types.base")()
 --[[#type META.@Name = "TFunction"]]
 --[[#local type TFunction = META.@SelfArgument]]
 --[[#type TFunction.Type = "function"]]
+--[[#type TFunction.scope = any]]
 --[[#type TFunction.InputModifiers = Map<|number, Map<|string, any|>|> | false]]
 --[[#type TFunction.OutputModifiers = Map<|number, Map<|string, any|>|> | false]]
 META.Type = "function"
