@@ -3,6 +3,7 @@
 local runtime_syntax = require("nattlua.syntax.runtime")
 local typesystem_syntax = require("nattlua.syntax.typesystem")
 local loadstring = require("nattlua.other.loadstring")
+local formating = require("nattlua.other.formating")
 local math_huge = _G.math.huge
 local ipairs = _G.ipairs
 local assert = _G.assert
@@ -342,7 +343,7 @@ return function(META--[[#: ref any]])
 					token = self:GetToken()
 					self:Advance(1)
 				else
-					self:Error("expected elseif, else or end got $2", nil, nil, self:GetToken().type)
+					self:ErrorExpected(formating.QuoteTokens({"elseif", "else", "end"}))
 				end
 
 				if not token then return false end -- TODO: what happens here? :End is never called
@@ -743,12 +744,13 @@ return function(META--[[#: ref any]])
 			return node
 		end
 
-		self:Error(
-			"expected assignment or call expression got $1",
-			start,
-			self:GetToken(),
-			self:GetToken().type
-		)
+		-- what was found is after the expression, so the expression is what the message starts from
+		local last = self.tokens[self.TokenPosition - 1] or start
+		local text = self.Code:GetString():sub(start.start, last.stop):gsub("%s+", " ")
+
+		if #text > 30 then text = text:sub(1, 30) .. "..." end
+
+		self:ErrorExpected("an assignment or a call after " .. formating.QuoteToken(text), start, self:GetToken())
 
 		if left and left[1] and left[1].Type ~= "expression_postfix_call" then
 			local node = self:StartNode("statement_call_expression", left[1])

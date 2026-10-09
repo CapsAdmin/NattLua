@@ -202,3 +202,51 @@ test(
 	setup,
 	teardown
 )
+
+-- runs the check in a process of its own, as what is wanted is what the person who runs it sees
+local function run_check(code)
+	local file = TEST_DIR .. "/check_me.nlua"
+	fs.write(file, code)
+	-- the exit code is printed last, as the shell is what knows it
+	local interpreter = arg and arg[-1] or "luajit"
+	local handle = io.popen(interpreter .. " nattlua.lua check " .. file .. " 2>&1; echo \"exit:$?\"")
+	local output = handle:read("*all")
+	handle:close()
+	fs.remove_file(file)
+	output = output:gsub("\27%[[0-9;]*m", "")
+	return output, tonumber(output:match("exit:(%d+)%s*$"))
+end
+
+local function count(str, pattern)
+	return select(2, str:gsub(pattern, ""))
+end
+
+test(
+	"check reports a syntax error once and fails",
+	function()
+		local output, code = run_check("local function f(a)\n\tif a then\n\t\treturn 1\n\nprint(f(1))\n")
+		assert(code == 1, "expected the check to fail, got exit code " .. tostring(code))
+		assert(count(output, "fatal") == 1, "expected one syntax error, got:\n" .. output)
+		assert(
+			count(output, "expected ❲elseif❳, ❲else❳ or ❲end❳ but got the end of the file") == 1,
+			"expected the message once, got:\n" .. output
+		)
+		assert(not output:find("Failed to execute command", nil, true), output)
+	end,
+	setup,
+	teardown
+)
+
+test(
+	"check fails when it finds an error and succeeds when it does not",
+	function()
+		local output, code = run_check("local x: number = \"a\"\n")
+		assert(code == 1, "expected the check to fail, got exit code " .. tostring(code))
+		assert(count(output, "string is not a subset of number") == 1, output)
+		local output, code = run_check("local x: number = 1\n")
+		assert(code == 0, "expected the check to succeed, got:\n" .. output)
+		assert(output == "exit:0\n", "expected nothing to be printed, got:\n" .. output)
+	end,
+	setup,
+	teardown
+)

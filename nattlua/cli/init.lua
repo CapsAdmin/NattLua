@@ -145,6 +145,8 @@ config.commands["check"] = {
 			end
 		end
 
+		local had_errors = false
+
 		for _, cmp in ipairs(cmp) do
 			if options["error-only"] then
 				local original_OnDiagnostic = cmp.OnDiagnostic
@@ -155,14 +157,34 @@ config.commands["check"] = {
 				end
 			end
 
+			local ok, err
+
 			if options["parse-only"] then
-				assert(cmp:Parse())
+				ok, err = cmp:Parse()
 			else
-				assert(cmp:Analyze())
+				ok, err = cmp:Analyze()
+			end
+
+			if not ok then
+				-- what is wrong with the code is printed as it is found, only what else went wrong is printed here
+				if err == table.concat(cmp.errors, "\n") then os.exit(1) end
+
+				error(err, 0)
+			end
+
+			local analyzer = cmp.analyzer
+
+			if analyzer then
+				for _, diagnostic in ipairs(analyzer:GetDiagnostics()) do
+					if diagnostic.severity == "error" and not diagnostic.protected_call then had_errors = true end
+				end
 			end
 		end
 
 		if options.profile then (prof--[[# as any]]):Stop() end
+
+		-- the errors are printed as they are found, a check that found any does not succeed
+		if had_errors then os.exit(1) end
 	end,
 }
 config.commands["build"] = {

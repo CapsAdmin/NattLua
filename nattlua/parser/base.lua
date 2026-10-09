@@ -16,6 +16,7 @@ local math_min = math.min
 local select = _G.select
 local os_clock = os.clock
 local class = require("nattlua.other.class")
+local formating = require("nattlua.other.formating")
 local VirtualToken = require("nattlua.lexer.token").NewVirtualToken
 return function()
 	local META = class.CreateTemplate("parser")
@@ -224,6 +225,13 @@ return function()
 		self:OnError(self.Code, msg, start, stop, ...)
 	end
 
+	-- says what the parser got where it expected something else, the end of the file is not something to quote
+	function META:ErrorExpected(expected--[[#: string]], start_token--[[#: Token | nil]], stop_token--[[#: Token | nil]])
+		local tk = self:GetToken()
+		local found = tk.type == "end_of_file" and "the end of the file" or formating.QuoteToken(tk:GetValueString())
+		self:Error("expected " .. expected .. " but got " .. found, start_token, stop_token)
+	end
+
 	function META:OnError(
 		code--[[#: Code]],
 		message--[[#: string]],
@@ -373,6 +381,14 @@ return function()
 	end
 
 	do
+		local token_type_names = {
+			letter = "a name",
+			number = "a number",
+			string = "a string",
+			symbol = "a symbol",
+			end_of_file = "the end of the file",
+		}
+
 		local function error_expect(
 			self--[[#: META.@SelfArgument]],
 			str--[[#: string]],
@@ -380,20 +396,12 @@ return function()
 			start--[[#: Token | nil]],
 			stop--[[#: Token | nil]]
 		)
-			local tk = self:GetToken()
-			local node = self:GetParentNode()
-			local kind = node and node.Type or "unknown"
-			local val
+			-- a token type is not something to quote, it is what kind of thing it is that is expected
+			local expected = token_type_names[str]
 
-			if what == "value" then
-				val = tk:GetValueString()
-			elseif what == "type" then
-				val = tk.type
-			elseif what == "sub_type" then
-				val = tk.sub_type or "UNKNOWN SUBTYPE"
-			end
+			if what ~= "type" or not expected then expected = formating.QuoteToken(str) end
 
-			self:Error("expected $1 $2: got $3 while parsing $4", start, stop, what, str, val, kind)
+			self:ErrorExpected(expected, start, stop)
 		end
 
 		function META:ExpectTokenValue(str--[[#: string]], error_start--[[#: Token | nil]], error_stop--[[#: Token | nil]])--[[#: Token]]

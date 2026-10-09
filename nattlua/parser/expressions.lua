@@ -12,6 +12,7 @@ local package = _G.package
 local runtime_syntax = require("nattlua.syntax.runtime")
 local typesystem_syntax = require("nattlua.syntax.typesystem")
 local path_util = require("nattlua.other.path")
+local formating = require("nattlua.other.formating")
 
 local function get_import_error_details(
 	requested_path--[[#: string | nil]],
@@ -141,7 +142,7 @@ return function(META--[[#: ref any]])
 
 			while true do
 				if not self:IsTokenType("letter") then
-					self:Error("expected parameter name, got $1", self:GetToken())
+					self:ErrorExpected("a parameter name")
 					return self:ErrorExpression()
 				end
 
@@ -439,13 +440,7 @@ return function(META--[[#: ref any]])
 						and
 						not self:IsToken("}")
 					then
-						self:Error(
-							"expected $1 got $2",
-							nil,
-							nil,
-							{",", ";", "}"},
-							self:GetToken():GetValueString()
-						)
+						self:ErrorExpected(formating.QuoteTokens({",", ";", "}"}))
 						tree.tokens["separators"][i] = self:NewToken(",")
 					else
 						if not self:IsToken("}") then
@@ -674,14 +669,14 @@ return function(META--[[#: ref any]])
 			local token = self:GetToken()
 
 			if not typesystem_syntax:IsTypesystemExpression(token) then
-				self:Error("expected beginning of expression, got $1", nil, nil, token.type)
+				self:ErrorExpected("a type")
 				return self:ErrorExpression()
 			end
 
 			local exp = self:ParseTypeExpression(priority)
 
 			if not exp then
-				self:Error("failed to parse type expression, got $1", nil, nil, token.type)
+				self:ErrorExpected("a type")
 				return self:ErrorExpression()
 			end
 
@@ -826,13 +821,7 @@ return function(META--[[#: ref any]])
 						and
 						not self:IsToken("}")
 					then
-						self:Error(
-							"expected $1 got $2",
-							nil,
-							nil,
-							{",", ";", "}"},
-							self:GetToken():GetValueString()
-						)
+						self:ErrorExpected(formating.QuoteTokens({",", ";", "}"}))
 						tree.tokens["separators"][i] = self:NewToken(",")
 					else
 						if not self:IsToken("}") then
@@ -1333,7 +1322,7 @@ return function(META--[[#: ref any]])
 
 			-- The : is required for ternary operator
 			if not self:IsToken(":") then
-				self:Error("expected : in ternary expression", nil, nil, self:GetToken().type)
+				self:ErrorExpected(formating.QuoteToken(":") .. " in the ternary expression")
 				return self:ErrorExpression()
 			end
 
@@ -1412,7 +1401,7 @@ return function(META--[[#: ref any]])
 			local exp = self:ParseRuntimeExpression(priority)
 
 			if not exp then
-				self:Error("expected beginning of expression, got $1", nil, nil, token.type)
+				self:ErrorExpected("an expression")
 				return self:ErrorExpression()
 			end
 

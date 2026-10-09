@@ -9,7 +9,6 @@ local tostring = _G.tostring
 local ipairs = _G.ipairs
 local table = _G.table
 local assert = _G.assert
-local math_huge = _G.math.huge
 local formating = require("nattlua.other.formating")
 local stack_trace = require("nattlua.other.stack_trace")
 local debug = _G.debug
@@ -51,6 +50,8 @@ local NATTLUA_MARKDOWN_OUTPUT = _G.NATTLUA_MARKDOWN_OUTPUT--[[# as boolean | nil
 	AnalyzedResult = any,
 	debug = any,
 	errors = List<|string|>,
+	-- what follows the first syntax error is mostly caused by it
+	reported_syntax_error = boolean,
 }]]
 
 function META:GetCode()
@@ -166,24 +167,6 @@ function META:OnDiagnostic(
 		or
 		self.debug
 	then
-		local level = 2
-
-		if (_G.TEST--[[# as boolean | nil]]) then
-			for i = 1, math_huge do
-				local path = callstack.get_line(i)
-
-				if not path then break end
-
-				if path:find("test/tests", nil, true) then
-					level = i
-
-					break
-				end
-			end
-		end
-
-		if not (_G.TEST--[[# as boolean | nil]]) and not NATTLUA_MARKDOWN_OUTPUT then print(msg) end
-
 		table.insert(self.errors, msg)
 	end
 end
@@ -211,11 +194,19 @@ local traceback = function(self, obj, msg--[[#: string]])
 	return msg
 end
 
+-- the syntax errors after the first are mostly caused by it, so only the first is reported
+function META:OnSyntaxError(code--[[#: Code]], msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])
+	if self.reported_syntax_error then return end
+
+	self.reported_syntax_error = true
+	self:OnDiagnostic(code, msg, "fatal", start, stop, nil, nil, ...)
+end
+
 function META:Lex()
 	local config = self.Config
 	local lexer = Lexer(self.Code, config and config.lexer or nil)
 	lexer.OnError = function(lexer, code, msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])
-		self:OnDiagnostic(code, msg, "fatal", start, stop, nil, nil, ...)
+		self:OnSyntaxError(code, msg, start, stop, ...)
 	end
 	local ok, tokens = xpcall(function()--[[#: List<|Token|>]]
 		return lexer:GetTokens()
@@ -239,7 +230,7 @@ function META:Parse()
 	local config = self.Config
 	local parser = Parser(self.Tokens, self.Code, config and config.parser or nil)
 	parser.OnError = function(parser, code, msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])
-		self:OnDiagnostic(code, msg, "fatal", start, stop, nil, nil, ...)
+		self:OnSyntaxError(code, msg, start, stop, ...)
 	end
 	parser.OnPreCreateNode = function(_, node--[[#: Node]])
 		self:OnPreCreateNode(node)
@@ -364,6 +355,7 @@ function META.New(
 			debug = false,
 			is_base_environment = false,
 			errors = {},
+			reported_syntax_error = false--[[# as boolean]],
 		},
 		true
 	)
