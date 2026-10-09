@@ -26,24 +26,25 @@ return function()
 	local META = class.CreateTemplate("emitter")
 	--[[#type META.@Name = "Emitter"]]
 	--[[#type META.@SelfArgument = {}]]
-	--[[#type META.@SelfArgument.toggled_indents = Map<|string, true | nil|>]]
-	--[[#type META.@SelfArgument.last_indent_index = nil | number]]
+	--[[#type META.@SelfArgument.toggled_indents = false | Map<|string, true|>]]
+	--[[#type META.@SelfArgument.last_indent_index = false | number]]
 	--[[#type META.@SelfArgument.level = number]]
 	--[[#type META.@SelfArgument.out = List<|string|>]]
 	--[[#type META.@SelfArgument.i = number]]
 	--[[#type META.@SelfArgument.config = EmitterConfig]]
 	--[[#type META.@SelfArgument.last_non_space_index = false | number]]
-	--[[#type META.@SelfArgument.last_newline_index = nil | number]]
-	--[[#type META.@SelfArgument.force_newlines = nil | List<|boolean|>]]
+	--[[#type META.@SelfArgument.last_newline_index = false | number]]
+	--[[#type META.@SelfArgument.force_newlines = false | List<|boolean|>]]
 	--[[#type META.@SelfArgument.during_comment_type = false | number]]
 	--[[#type META.@SelfArgument.is_call_expression = boolean]]
 	--[[#type META.@SelfArgument.inside_call_expression = boolean]]
 	--[[#type META.@SelfArgument.OnEmitStatement = false | Function]]
 	--[[#type META.@SelfArgument.loop_nodes = false | List<|Node|>]]
-	--[[#type META.@SelfArgument.tracking_indents = nil | Map<|string, List<|{info = any, level = number}|>|>]]
-	--[[#type META.@SelfArgument.done = nil | Map<|string, true|>]]
+	--[[#type META.@SelfArgument.tracking_indents = false | Map<|string, List<|{info = any, level = number}|>|>]]
+	--[[#type META.@SelfArgument.done = false | Map<|string, true|>]]
 	--[[#type META.@SelfArgument.FFI_DECLARATION_EMITTER = false | any]]
 	--[[#type META.@SelfArgument.pre_toggle_level = nil | number]]
+	--[[#type META.@SelfArgument.emitting_function_signature = boolean | nil]]
 
 	do -- internal
 		function META:IsNodeUnused(node--[[#: Node]])
@@ -160,7 +161,7 @@ return function()
 			return false
 		end
 
-		function META:Whitespace(str--[[#: string]], force--[[#: boolean]])
+		function META:Whitespace(str--[[#: string]], force--[[#: boolean | nil]])
 			if self.config.pretty_print == nil and not force then return end
 
 			if str == "\t" then
@@ -182,8 +183,6 @@ return function()
 
 		function META:Emit(str--[[#: string]])
 			if str == "" then return end
-
-			if str == nil then error("nil") end
 
 			self.out[self.i] = str
 			self.i = self.i + 1
@@ -245,6 +244,13 @@ return function()
 			return false
 		end
 
+		function META:RemoveIndentFromLastIndentLine()--[[#: nil]]
+			local index = self.last_indent_index
+			local line = index and self.out[index]
+
+			if index and line then self.out[index] = line:sub(2) end
+		end
+
 		function META:EmitToken(token--[[#: Token]], translate--[[#: any]])
 			if
 				self.config.extra_indent and
@@ -255,16 +261,18 @@ return function()
 
 				if type(self.config.extra_indent[token:GetValueString()]) == "table" then
 					self:Indent()
-					local info = self.config.extra_indent[token:GetValueString()]
+					local info = self.config.extra_indent[token:GetValueString()]--[[# as {to = string | Map<|string, any|>}]]
 
 					if type(info.to) == "table" then
 						for to in pairs(info.to) do
-							self.tracking_indents[to] = self.tracking_indents[to] or {}
-							table.insert(self.tracking_indents[to], {info = info, level = self.level})
+							local indents = self.tracking_indents[to] or {}
+							self.tracking_indents[to] = indents
+							table.insert(indents, {info = info, level = self.level})
 						end
 					else
-						self.tracking_indents[info.to] = self.tracking_indents[info.to] or {}
-						table.insert(self.tracking_indents[info.to], {info = info, level = self.level})
+						local indents = self.tracking_indents[info.to] or {}
+						self.tracking_indents[info.to] = indents
+						table.insert(indents, {info = info, level = self.level})
 					end
 				elseif self.tracking_indents[token:GetValueString()] then
 					for _, info in ipairs(assert(self.tracking_indents[token:GetValueString()])) do
@@ -276,17 +284,12 @@ return function()
 								if info == val.info then self.tracking_indents[key] = nil end
 							end
 
-							if self.out[self.last_indent_index] then
-								self.out[self.last_indent_index] = self.out[self.last_indent_index]:sub(2)
-							end
+							self:RemoveIndentFromLastIndentLine()
 
 							if self.toggled_indents then
 								self:Outdent()
 								self.toggled_indents = {}
-
-								if self.out[self.last_indent_index] then
-									self.out[self.last_indent_index] = self.out[self.last_indent_index]:sub(2)
-								end
+								self:RemoveIndentFromLastIndentLine()
 							end
 
 							break
@@ -302,9 +305,7 @@ return function()
 						self.pre_toggle_level = self.level
 						self:Indent()
 					elseif self.toggled_indents[token:GetValueString()] then
-						if self.out[self.last_indent_index] then
-							self.out[self.last_indent_index] = self.out[self.last_indent_index]:sub(2)
-						end
+						self:RemoveIndentFromLastIndentLine()
 					end
 				end
 			end
@@ -327,7 +328,7 @@ return function()
 										local found_newline = false
 
 										for i = start, 1, -1 do
-											if whitespace[i]:GetValueString():find("\n") then
+											if (whitespace[i]--[[# as Token]]):GetValueString():find("\n") then
 												found_newline = true
 
 												break
@@ -408,7 +409,7 @@ return function()
 			end
 
 			function META:PopLoop()
-				local node = table.remove(self.loop_nodes)
+				local node = table.remove(assert(self.loop_nodes))--[[# as Node]]
 
 				if node.on_pop then node:on_pop() end
 			end
@@ -429,8 +430,7 @@ return function()
 			end
 
 			function META:PopForcedLineBreaking()
-				assert(self.force_newlines)
-				table.remove(self.force_newlines)
+				table.remove(assert(self.force_newlines))
 			end
 
 			function META:IsLineBreaking()
@@ -488,7 +488,7 @@ return function()
 			end
 		end
 
-		function META:EmitLineBreakableList(tbl, func)
+		function META:EmitLineBreakableList(tbl--[[#: List<|Node|>]], func--[[#: Function]])
 			local newline = self:ShouldBreakExpressionList(tbl)
 			self:PushForcedLineBreaking(newline)
 
@@ -1921,7 +1921,7 @@ return function()
 		return node.type_expression or node:GetLastAssociatedType() or node.return_types
 	end
 
-	function META:EmitFunctionReturnAnnotationExpression(node--[[#: Node]], analyzer_function)
+	function META:EmitFunctionReturnAnnotationExpression(node--[[#: Node]], analyzer_function--[[#: Node | nil]])
 		if node.tokens["return:"] then
 			self:EmitToken(node.tokens["return:"])
 		else
@@ -1957,7 +1957,7 @@ return function()
 		end
 	end
 
-	function META:EmitFunctionReturnAnnotation(node--[[#: Node]], analyzer_function--[[#: Node]])
+	function META:EmitFunctionReturnAnnotation(node--[[#: Node]], analyzer_function--[[#: Node | nil]])
 		if not self.config.type_annotations then return end
 
 		if self:HasTypeNotation(node) and node.tokens["return:"] then
@@ -2203,12 +2203,6 @@ return function()
 					self:EmitToken(node)
 				end
 			end
-
-			if node.tokens[")"] and newlines then
-				self:Outdent()
-				self:Whitespace("\n")
-				self:Whitespace("\t")
-			end
 		end
 
 		function META:StartEmittingInvalidLuaCode()
@@ -2234,7 +2228,7 @@ return function()
 				local needs_escape = false
 
 				for i = emitted, #self.out do
-					local str = self.out[i]
+					local str = self.out[i]--[[# as string]]
 
 					if str:find("]]", nil, true) then
 						self.out[emitted] = "--[=[#"
@@ -2252,16 +2246,18 @@ return function()
 			end
 
 			if self.config.comment_type_annotations then
-				self.during_comment_type = self.during_comment_type - 1
+				self.during_comment_type = (self.during_comment_type or 0) - 1
 			end
 		end
 
-		function META:EmitInvalidLuaCode(func--[[#: ref keysof<|META|>]], ...--[[#: ref ...any]])
+		function META:EmitInvalidLuaCode(func--[[#: string]], ...--[[#: ref ...any]])
 			if self.config.omit_invalid_code then return true end
 
 			local i = self.i
 			local emitted = self:StartEmittingInvalidLuaCode()
-			self[func](self, ...)
+			-- the method that emits the code is chosen by its name
+			local method = (self--[[# as any]])[func]
+			method(self, ...)
 			self:StopEmittingInvalidLuaCode(emitted)
 
 			if self.config.blank_invalid_code then
