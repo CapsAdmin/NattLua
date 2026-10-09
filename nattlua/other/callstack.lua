@@ -37,7 +37,7 @@ if ok--[[# as boolean]] then
 		return out
 	end
 
-	function callstack.get_line(level--[[#: 1 .. inf]])
+	function callstack.get_line(level--[[#: number]])
 		level = level + 2
 		local str = prof.dumpstack("pl\n", level)--[[# as string]]
 		local pos = 1
@@ -55,7 +55,7 @@ if ok--[[# as boolean]] then
 		return nil
 	end
 
-	function callstack.get_path_line(level--[[#: number]])
+	function callstack.get_path_line(level--[[#: number]])--[[#: string | nil, string | nil, string | nil]]
 		local line = callstack.get_line(level + 1)
 
 		if not line then return nil end
@@ -88,16 +88,16 @@ else
 		return out
 	end
 
-	function callstack.get_line(level--[[#: 1 .. inf]])
-		local info = debug.getinfo(level + 1, "Sl")
+	function callstack.get_line(level--[[#: number]])
+		local info = debug.getinfo((level + 1)--[[# as 0 .. inf]], "Sl")
 
 		if not info then return nil end
 
 		return string.format("%s:%d", info.source, info.currentline)
 	end
 
-	function callstack.get_path_line(level--[[#: number]])
-		local info = debug.getinfo(level + 1, "Sl")
+	function callstack.get_path_line(level--[[#: number]])--[[#: string | nil, string | nil, string | nil]]
+		local info = debug.getinfo((level + 1)--[[# as 0 .. inf]], "Sl")
 
 		if not info then return nil end
 
@@ -110,12 +110,12 @@ end
 local ok, util = pcall(require, "jit.util")
 
 if ok--[[# as boolean]] then
-	function callstack.get_func_path_line(func--[[#: AnyFunction]])
+	function callstack.get_func_path_line(func--[[#: AnyFunction]])--[[#: string | nil, number | nil]]
 		local info = util.funcinfo(func)
 		return info.source, info.linedefined
 	end
 else
-	function callstack.get_func_path_line(func--[[#: AnyFunction]])
+	function callstack.get_func_path_line(func--[[#: AnyFunction]])--[[#: string | nil, number | nil]]
 		local info = debug.getinfo(func, "Sl")
 
 		if not info then return end

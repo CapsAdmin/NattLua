@@ -2,6 +2,7 @@
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 local tonumber = tonumber
 local ipairs = ipairs
 local os = os
@@ -237,14 +238,23 @@ return function(META--[[#: ref any]])
 	end
 
 	do
-		local current_func
+		local current_func = nil--[[# as Function | nil]]
 		local analyzer_context = require("nattlua.analyzer.context")
 
-		local function on_error(msg--[[#: Reason | string]])
+		local function on_error(error_value--[[#: Reason | string]])
+			-- anything can be thrown
+			local msg = type(error_value) == "string" and
+				error_value or
+				error_messages.ErrorMessageToString(error_value)
 			local path, line = callstack.get_path_line(3)
 
-			if path == "./nattlua/analyzer/base/base_analyzer.lua" and current_func then
-				path, line = callstack.get_func_path_line(current_func)
+			if
+				path == "./nattlua/analyzer/base/base_analyzer.lua" and
+				(
+					current_func--[[# as Function | nil]]
+				)
+			then
+				path, line = callstack.get_func_path_line(current_func--[[# as Function]])
 
 				-- the name of the function might be path:line
 				if path then
@@ -254,26 +264,27 @@ return function(META--[[#: ref any]])
 				end
 			end
 
-			if path then
+			local line_number = line and tonumber(line)
+
+			if path and line_number then
 				if path:sub(1, 1) == "@" then path = path:sub(2) end
 
 				local f, err = io.open(path, "r")
+				local code = f and f:read("*all")
 
-				if f then
-					local code = f:read("*all")
-					f:close()
-					local start = formating.LineCharToSubPos(code, line, 0)
+				if f then f:close() end
+
+				if code then
+					local start = formating.LineCharToSubPos(code, line_number, 0)
 					local stop = start + #(code:sub(start):match("(.-)\n") or "") - 1
 
 					if msg:sub(1, #path) == path then
 						msg = msg:sub(#path)
 						msg = msg:match("^:%d+:%d+:%s*(.+)") or msg:match("^:%d+%s*(.+)") or msg
 					elseif msg:sub(1, #"[string \"") == "[string \"" then
-						msg = msg:match("^%b[].-: (.+)")
+						msg = msg:match("^%b[].-: (.+)") or msg
 					end
 
-					local analyzer = analyzer_context:GetCurrentAnalyzer()
-					local node = analyzer:GetCurrentExpression() or analyzer:GetCurrentStatement()
 					return formating.BuildSourceCodePointMessage(code, path, msg, start, stop)
 				end
 			end
@@ -306,7 +317,7 @@ return function(META--[[#: ref any]])
 			if not ok then
 				self.scope = old_scope
 
-				while #self.scope_stack > old_scope_stack_len do
+				while #self.scope_stack > (old_scope_stack_len--[[# as number]]) do
 					table.remove(self.scope_stack)
 				end
 			end
@@ -341,14 +352,14 @@ return function(META--[[#: ref any]])
 		do
 			local scope_meta = {}
 
-			function scope_meta:__index(key)
+			function scope_meta.__index(self--[[#: any]], key--[[#: string]])
 				self.analyzer:PushAnalyzerEnvironment(self.env)
 				local val = self.analyzer:GetLocalOrGlobalValue(LString(key), self.scope)
 				self.analyzer:PopAnalyzerEnvironment()
 				return val
 			end
 
-			function scope_meta:__newindex(key, val--[[#: TypeObject]])
+			function scope_meta.__newindex(self--[[#: any]], key--[[#: string]], val--[[#: TypeObject]])
 				self.analyzer:PushAnalyzerEnvironment(self.env)
 				self.analyzer:SetLocalOrGlobalValue(LString(key), val, self.scope)
 				self.analyzer:PopAnalyzerEnvironment()

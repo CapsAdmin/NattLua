@@ -955,7 +955,7 @@ function formating.BuildSourceCodePointMessage(
 	msg--[[#: string]],
 	start--[[#: number]],
 	stop--[[#: number]],
-	line_context--[[#: number]]
+	line_context--[[#: number | nil]]
 )
 	line_context = line_context or 4
 	return formating.BuildSourceCodePointMessage2(
