@@ -467,6 +467,17 @@ function META:PopStashedTrackedChanges()
 	self.truthy_depth, self.falsy_depth, self.inherited_context, self.inverted_depth = t[3], t[4], t[5], t[6]
 end
 
+-- what was narrowed by ApplyMutationsInIfElse for a scope that is over is not needed any more
+function META:RemoveNarrowingOfScope(blocks--[[#: any]], scope--[[#: LexicalScope]])
+	for _, block in ipairs(blocks) do
+		for _, data in ipairs(block.tracked_objects or {}) do
+			local obj = data.kind == "upvalue" and data.upvalue or data.obj
+
+			obj.mutator:RemoveScope(scope)
+		end
+	end
+end
+
 function META:ClearScopedTrackedObjects(scope--[[#: LexicalScope]])
 	if scope.TrackedObjects then
 		for _, obj in ipairs(scope.TrackedObjects) do

@@ -14,9 +14,22 @@ return {
 			if statement.expressions[i] then
 				local exp = statement.expressions[i]
 				self:PushCurrentExpression(exp)
+				-- the condition of an elseif is only looked at when the conditions before it were not true
+				local else_scope
+
+				if blocks[1] then
+					else_scope = self:PushConditionalScope(statement, true, true)
+					self.narrowing_store:ApplyMutationsInIfElse(blocks, self)
+				end
+
 				self.narrowing_store:TakeNotNegatable()
 				local obj = self:AnalyzeConditionalExpression(exp)
 				local negatable = not self.narrowing_store:TakeNotNegatable()
+
+				if else_scope then
+					self:PopConditionalScope()
+					self.narrowing_store:RemoveNarrowingOfScope(blocks, else_scope)
+				end
 
 				if obj:IsTruthy() then
 					table_insert(

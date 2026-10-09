@@ -425,6 +425,17 @@ do -- upvalues
 		return self.mutations ~= false
 	end
 
+	-- what was only so for a scope is not so any more when it is over
+	function LinearMutator:RemoveScope(scope--[[#: LexicalScope]])
+		local mutations = self.mutations
+
+		if not mutations then return end
+
+		for i = #mutations, 1, -1 do
+			if mutations[i].scope == scope then table_remove(mutations, i) end
+		end
+	end
+
 	function LinearMutator:ClearTracked()
 		local mutations = self.mutations or self:Get()
 
@@ -518,6 +529,16 @@ do -- table
 
 	function HashedMutator:HasMutations()
 		return self.mutations ~= false
+	end
+
+	function HashedMutator:RemoveScope(scope--[[#: LexicalScope]])
+		if not self:HasMutations() then return end
+
+		for _, bucket in ipairs(self.mutations_list) do
+			for i = #bucket, 1, -1 do
+				if bucket[i].scope == scope then table_remove(bucket, i) end
+			end
+		end
 	end
 
 	function HashedMutator:ClearTracked()

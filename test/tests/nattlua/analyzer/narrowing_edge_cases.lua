@@ -552,3 +552,27 @@ analyze[[
         attest.equal(a, _ as string)
     end
 ]]
+
+-- the condition of an elseif is only looked at when the ones before it were not true
+analyze[[
+    local function a(arg: {x = string} | nil)
+        if not arg then
+            return 2
+        elseif arg.x == "table" then
+            return 3
+        end
+    end
+]]
+analyze[[
+    local function a(arg: {x = string} | nil, c: boolean)
+        if not arg and c then
+            return 1
+        elseif not arg then
+            return 2
+        elseif arg.x == "table" then
+            return 3
+        elseif arg.x == "function" then
+            return 4
+        end
+    end
+]]
