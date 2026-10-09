@@ -406,48 +406,114 @@ test("parser errors", function()
 	end
 
 	check{
-		{"local a = ", "expected beginning of expression, got.-end_of_file"},
-		{"local a = 1, ", "expected beginning of expression, got.-end_of_file"},
-		{"a,b", "expected assignment or call expression"},
-		{"local foo[123] = true", ".- expected assignment or call expression"},
+		{"local a = ", "expected an expression but got the end of the file"},
+		{"local a = 1, ", "expected an expression but got the end of the file"},
+		{"a,b", "expected an assignment or a call after"},
+		{"local foo[123] = true", "expected an expression but got.-%["},
 		{
 			"/clcret retprio inq tv5 howaw tv4aw exoaw",
-			"expected assignment or call expression",
+			"expected an expression but got.-/",
 		},
-		{"foo( “Hello World” )", "expected.-%).-got.-World”"},
+		{"foo( “Hello World” )", "expected.-%).-but got.-World”"},
 		{
 			"foo = {bar = until}, faz = true}",
-			"expected beginning of expression, got.-until",
+			"expected an expression but got.-until",
 		},
-		{"foo = {1, 2 3}", "expected.-,.-;.-}.-got.-3"},
+		{"foo = {1, 2 3}", "expected.-,.-;.-}.-but got.-3"},
 		{"if foo = 5 then end", "expected.-then"},
-		{"if foo == 5 end", "expected.-then.-got.-end"},
+		{"if foo == 5 end", "expected.-then.-but got.-end"},
 		{"if 0xWRONG then end", "malformed hex number, got W"},
-		{"if true then", "expected.-elseif.-got.-end_of_file"},
+		{"if true then", "expected.-elseif.-else.-end.-but got the end of the file"},
 		{"a = [[wa", "expected multiline string.-%]%].-reached end of code"},
 		{"a = [=[wa", "expected multiline string.-%]=%].-reached end of code"},
 		{"a = [=wa", "expected multiline string.-%[=%[.-got.-%[=w"},
 		{"a = [=[wa]=", "expected multiline string.-%]=%].-reached end of code"},
 		{"0xBEEFp+L", "malformed pow expected number, got L"},
-		{"foo(())", "expected beginning of expression, got.+%)"},
-		{"analyzer function ) end", "expected.-%(.-got.-%)"},
-		{"a = {", "expected beginning of expression.-end_of_file"},
+		{"foo(())", "expected an expression but got.+%)"},
+		{"analyzer function ) end", "expected.-%(.-but got.-%)"},
+		{"a = {", "expected an expression but got the end of the file"},
 		{"a = 0b1LOL01", "malformed binary number, got L"},
 		{"a = 'aaaa", "expected single quote.-reached end of file"},
 		{"a = 'aaaa \ndawd=1", "expected single quote"},
-		{"foo = !", "expected beginning of expression.-end_of_file"},
-		{"foo = then", "expected beginning of expression.-got.-letter"},
+		{"foo = !", "expected an expression but got the end of the file"},
+		{"foo = then", "expected an expression but got.-then"},
 		{"--[[aaaa", "expected multiline comment.-reached end of code"},
 		{"--[[aaaa\na=1", "expected multiline comment.-reached end of code"},
-		{"::1::", "expected.-letter.-got.-number"},
-		{"::", "expected.-letter.-got.-end_of_file"},
-		{"!!!!!!!!!!!", "expected.-got.-end_of_file"},
-		{"do do end", "expected.-end.-got.-"},
-		{"local a = 1 === 1", "expected beginning of expression, got.+symbol"},
-		{"\n\n\nif $test then end", "expected.-then.-got.-$"},
-		{"local x = <Text>foo</Text>", "expected.-string.-got.-letter.-$"},
-		{"local x = <Text>1</Text>", "expected.-string.-got.-number.-$"},
+		{"::1::", "expected a name but got.-1"},
+		{"::", "expected a name but got the end of the file"},
+		{"!!!!!!!!!!!", "expected.-but got the end of the file"},
+		{"do do end", "expected.-end.-but got the end of the file"},
+		{"local a = 1 === 1", "expected an expression but got.-=="},
+		{"\n\n\nif $test then end", "expected an expression but got.-%$"},
+		{"local x = <Text>foo</Text>", "expected a string but got.-foo"},
+		{"local x = <Text>1</Text>", "expected a string but got.-1"},
 	}
+end)
+
+test("a syntax error says what was expected and what was found, and is reported once", function()
+	local formating = require("nattlua.other.formating")
+
+	local function syntax_errors(code)
+		local compiler = nl.Compiler(code, "test", nil, 3)
+		local found = {}
+		compiler.OnDiagnostic = function(self, _, msg, severity, start, stop, node, level, ...)
+			local pos = self.Code:SubPosToLineChar(start, stop)
+			table.insert(
+				found,
+				{
+					msg = formating.FormatMessage(msg, ...),
+					text = code:sub(start, stop),
+					line = pos.line_start,
+					column = pos.character_start,
+				}
+			)
+		end
+		_G.TEST = true
+		compiler:Parse()
+		_G.TEST = false
+		return found
+	end
+
+	local function only(code)
+		local found = syntax_errors(code)
+		equal(#found, 1, 2)
+		return found[1]
+	end
+
+	local q = formating.QuoteToken
+	-- the end of the file is not a token that can be quoted
+	local d = only("local x = ")
+	equal(d.msg, "expected an expression but got the end of the file")
+
+	local d = only("x = = 1")
+	equal(d.msg, "expected an expression but got " .. q("="))
+	equal(d.text, "=")
+	equal(d.column, 5)
+
+	local d = only("if true then")
+	equal(d.msg, "expected " .. formating.QuoteTokens({"elseif", "else", "end"}) .. " but got the end of the file")
+
+	local d = only("local function f(a b) end")
+	equal(d.msg, "expected " .. q(")") .. " but got " .. q("b"))
+	equal(d.text, "(a b")
+
+	local d = only("local function() end")
+	equal(d.msg, "expected a name but got " .. q("("))
+	equal(d.text, "(")
+
+	local d = only("local t = {1, 2 3}")
+	equal(d.msg, "expected " .. formating.QuoteTokens({",", ";", "}"}) .. " but got " .. q("3"))
+	equal(d.text, "3")
+
+	-- what is found is after the expression, so the message says which expression
+	local d = only("x.1 = 2")
+	equal(d.msg, "expected an assignment or a call after " .. q("x") .. " but got " .. q(".1"))
+
+	-- a syntax error that causes more of them is reported once, the first
+	local found = syntax_errors("local t = {a = }\nlocal x = (1\nfoo(")
+	equal(#found, 1)
+	equal(found[1].msg, "expected an expression but got " .. q("}"))
+	equal(found[1].line, 1)
 end)
 
 parse[[

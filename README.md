@@ -435,7 +435,7 @@ local func = build_summary_function({
     4 | end
     5 | return sum
     ----------------------------------------------------------------------------------------------------
-    -> | myfunc:3:14 : expected assignment or call expression got ❲symbol❳ (❲!❳)
+    -> | myfunc:3:14 : expected an expression but got ❲!❳
 ```
 
 This works because there is no uncertainty about the code generated passed to the load function. If we wrote `body = "sum = sum + 1" as string`, it would widen the body value in the table so, which in turn would cause table.concat return `string` and not the actual results of the concatenation.
