@@ -757,3 +757,12 @@ analyze[[
     io.close(tmp)
     io.close()
 ]]
+
+analyze[[
+    -- package.loadlib loads a function from a C library
+    local func, err, where = package.loadlib("lib.so", "luaopen_lib")
+
+    if func then func() end
+
+    package.loadlib("lib.so", "*")
+]]
