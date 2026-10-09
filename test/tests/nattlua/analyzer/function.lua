@@ -1075,14 +1075,14 @@ do -- defining a method on a value that is not a table should not crash
 		local x = 5
 		function x:Foo() end
 	]],
-		"undefined set"
+		"cannot index 5 with \"Foo\""
 	)
 	analyze(
 		[[
 		local x = _ as {} | number
 		function x:Foo() end
 	]],
-		"undefined set"
+		"cannot index number with \"Foo\""
 	)
 end
 

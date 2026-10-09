@@ -37,7 +37,7 @@ do -- cannot not be called
 end
 
 do -- cannot be indexed
-	analyze([[local a = 1; a = a.lol]], "undefined get:")
+	analyze([[local a = 1; a = a.lol]], "cannot index 1 with \"lol\"")
 end
 
 do -- cannot be added to another type

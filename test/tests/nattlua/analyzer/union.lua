@@ -111,18 +111,18 @@ analyze(
     local shapes = _ as {[number] = 1} | {[number] = 2} | {[number] = 3}| false
     local x = shapes[0]
 ]],
-	"false.-0.-on type symbol"
+	"cannot index false with 0"
 )
 analyze([[
     local a: nil | {}
     a.foo = true
-]], "undefined set.- = true")
+]], "cannot index nil with \"foo\"")
 analyze(
 	[[
     local b: nil | {foo = true}
     local c = b.foo
 ]],
-	"undefined get: nil.-foo"
+	"cannot index nil with \"foo\""
 )
 analyze([[
     local analyzer function test(a: any, b: any)
