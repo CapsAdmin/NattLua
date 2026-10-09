@@ -28,6 +28,7 @@ return function()
 		suppress_on_parsed_node = false | {parent = Node | false, node_stack = List<|Node|>},
 		RootStatement = false | Node,
 		-- for the timeout check
+		in_ternary_middle = boolean | nil,
 		check_count = number,
 		start_time = false | number,
 		last_checkpoint_count = number,

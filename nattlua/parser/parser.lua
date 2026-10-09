@@ -43,7 +43,7 @@ function META:ParseModifiers()--[[#: {[number | string] = any} | nil]]
 		if not modifiers then modifiers = {} end
 
 		modifiers[tk.value] = tk_left
-		table.insert(modifiers, {tk_left, tk, tk_right})
+		modifiers[#modifiers + 1] = {tk_left, tk, tk_right}
 	end
 
 	while self:IsTokenType("letter") do
@@ -63,7 +63,7 @@ function META:ParseModifiers()--[[#: {[number | string] = any} | nil]]
 			if not modifiers then modifiers = {} end
 
 			modifiers[tk.sub_type] = tk
-			table.insert(modifiers, tk)
+			modifiers[#modifiers + 1] = tk
 			self:Advance(1)
 		else
 			break
@@ -120,7 +120,7 @@ function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifier
 	return node
 end
 
-function META:ParseValueExpressionToken(expect_value--[[#: nil | string]])--[[#: Node | nil]]
+function META:ParseValueExpressionToken(expect_value--[[#: nil | string]])--[[#: Node]]
 	local node = self:StartNode("expression_value")
 	node.value = expect_value and self:ExpectToken(expect_value) or self:ParseToken()
 	node = self:EndNode(node)
@@ -135,7 +135,7 @@ function META:ParseStatementsUntilEnd(out--[[#: List<|Node|> | nil]])--[[#: List
 	return self:ParseStatementsUntilCondition(is_end, out)
 end
 
-function META:ParseValueExpressionType(expect_value--[[#: TokenType]])--[[#: Node | nil]]
+function META:ParseValueExpressionType(expect_value--[[#: TokenType]])--[[#: Node]]
 	local node = self:StartNode("expression_value")
 	node.value = self:ExpectTokenType(expect_value)
 	node = self:EndNode(node)

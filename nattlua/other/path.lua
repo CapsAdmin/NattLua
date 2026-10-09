@@ -83,7 +83,7 @@ function path.Resolve(
 	root_directory--[[#: string | nil]],
 	working_directory--[[#: string | nil]],
 	file_path--[[#: string | nil]]
-)
+)--[[#: string]]
 	root_directory = root_directory or ""
 	working_directory = working_directory or ""
 
