@@ -14,7 +14,7 @@ elseif select(1, ...) == "test" then
 	_G.STARTUP_PROFILE = true
 end
 
-if jit and not _G.BUNDLE then
+if jit and not (_G.BUNDLE--[[# as boolean | nil]]) then
 	if not package.searchpath("nattlua.cli.init", package.path) then
 		local current_path
 		local ffi = require("ffi")
@@ -43,7 +43,7 @@ require("nattlua.other.lua_compat")
 local m = require("nattlua.init")
 package.loaded.nattlua = m
 
-if _G.gmod then
+if (_G.gmod--[[# as boolean | nil]]) then
 	local pairs = pairs
 	local getfenv = getfenv
 	module("nattlua")
