@@ -16,7 +16,7 @@ return function()
 	--[[#type META.TBaseType = TBaseType]]
 	--[[#type META.Type = string]]
 	-- only the kinds that are compared by what they are have a hash
-	--[[#type TBaseType.Hash = string | nil]]
+	--[[#type TBaseType.Hash = string | false | nil]]
 	--[[#type TBaseType.suppress_depth = number | nil]]
 
 	function META:IsNil()--[[#: boolean]]

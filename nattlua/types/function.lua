@@ -12,6 +12,7 @@ local table = _G.table
 local Tuple = require("nattlua.types.tuple").Tuple
 local VarArg = require("nattlua.types.tuple").VarArg
 local Any = require("nattlua.types.any").Any
+local Nil = require("nattlua.types.symbol").Nil
 local shared = require("nattlua.types.shared")
 --
 local error_messages = require("nattlua.error_messages")
@@ -22,7 +23,8 @@ local META = require("nattlua.types.base")()
 --[[#type META.@Name = "TFunction"]]
 --[[#local type TFunction = META.@SelfArgument]]
 --[[#type TFunction.Type = "function"]]
---[[#type TFunction.scope = any]]
+-- set when the body of the function is analyzed
+--[[#type TFunction.scope = any | nil]]
 --[[#type TFunction.InputModifiers = Map<|number, Map<|string, any|>|> | false]]
 --[[#type TFunction.OutputModifiers = Map<|number, Map<|string, any|>|> | false]]
 META.Type = "function"
@@ -286,15 +288,16 @@ function META:HasReferenceTypes()
 end
 
 function META:SetInputModifier(index--[[#: number]], modifiers--[[#: Map<|string, any|>]])
-	if not self.InputModifiers then self.InputModifiers = {} end
-
-	if self.InputModifiers then self.InputModifiers[index] = modifiers end
+	local map = self.InputModifiers or {}--[[# as Map<|number, Map<|string, any|>|>]]
+	-- assigning this to the function would change what every function is to the analyzer
+	;(self--[[# as any]]).InputModifiers = map
+	map[index] = modifiers
 end
 
 function META:SetOutputModifier(index--[[#: number]], modifiers--[[#: Map<|string, any|>]])
-	if not self.OutputModifiers then self.OutputModifiers = {} end
-
-	if self.OutputModifiers then self.OutputModifiers[index] = modifiers end
+	local map = self.OutputModifiers or {}--[[# as Map<|number, Map<|string, any|>|>]]
+	;(self--[[# as any]]).OutputModifiers = map
+	map[index] = modifiers
 end
 
 function META:IsInputModifier(index--[[#: number]], modifier--[[#: string]])

@@ -2,6 +2,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = ipairs
 local table = _G.table
 local error_messages = require("nattlua.error_messages")
@@ -149,7 +150,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 				-- local TB = 2
 				-- (a: TA, b: TB)
 				-- this makes the input signature become (a: 1, b: 2) when TA and TB evaluated later on
-				local call_expression = self:GetCallStack()[1].call_node
+				local call_expression = (self:GetCallStack()[1]--[[# as any]]).call_node
 
 				for i, identifier in ipairs(function_node.identifiers_typesystem) do
 					local generic_type = call_expression.expressions_typesystem and
@@ -162,11 +163,9 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 				-- without generics we just check the input against the input signature
 				local new_tup, errors = input:SubsetWithoutExpansionOrFallbackWithTuple(input_signature_of(obj))
 
-				if errors then
-					for i, v in ipairs(errors) do
-						local reason, a, b, i = table.unpack(v)
-						self:Error(error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), self:GetArgumentNode(i))
-					end
+				for i, v in ipairs(errors) do
+					local reason, a, b, i = table.unpack(v)
+					self:Error(error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), self:GetArgumentNode(i))
 				end
 
 				input = new_tup
@@ -395,8 +394,11 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 					input:Set(i, get_argument_value(arg, contract))
 				end
 			else
-				if arg.Type == "any" and arg.Type ~= contract.Type then
-					input:Set(i, get_argument_value(arg, contract))
+				-- the missing arguments were added
+				local argument = arg--[[# as TypeObject]]
+
+				if argument.Type == "any" and argument.Type ~= contract.Type then
+					input:Set(i, get_argument_value(argument, contract))
 				end
 			end
 		end
@@ -457,7 +459,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 			-- local function foo<|TA, TB|>(a: TA, b: TB) end
 			-- foo<|A, B|>(...)
 			-- create upvalues like TA = A, TB = B so that we can use them in the function arguments and body
-			local call_expression = self:GetCallStack()[1].call_node
+			local call_expression = (self:GetCallStack()[1]--[[# as any]]).call_node
 
 			for i, identifier in ipairs(function_node.identifiers_typesystem) do
 				local generic_expression = call_expression.expressions_typesystem and
@@ -541,13 +543,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 			end
 		end
 
-		local tup, err = input:Slice(1, input_signature_of(obj):GetSafeLength(input))
-
-		if not tup then
-			self:Error(err)
-		else
-			input_signature_of(obj):Merge(tup)
-		end
+		input_signature_of(obj):Merge(input:Slice(1, input_signature_of(obj):GetSafeLength(input)))
 	end
 
 	do -- this is for the emitter
@@ -562,10 +558,10 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 		function_node:AssociateType(obj)
 	end
 
-	local output
+	local output--[[#: TTuple]]
 
 	do
-		local union = {}
+		local union = {}--[[# as List<|TypeObject|>]]
 
 		for i, ret in ipairs(returns) do
 			if #ret.types == 1 then
@@ -577,32 +573,43 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 			end
 		end
 
-		if #union == 1 then
-			if union[1].Type == "tuple" then
-				output = union[1]
-			elseif union[1].Type == "union" then
-				output = union[1]
-				output = (output--[[# as TUnion]]):Simplify()
+		-- the output is a tuple whatever the returns are
+		local first = union[1]--[[# as TypeObject]]
 
-				if output.Type ~= "tuple" then output = Tuple({output}) end
+		if #union == 1 then
+			if first.Type == "tuple" then
+				output = first--[[# as TTuple]]
+			elseif first.Type == "union" then
+				local simplified = (first--[[# as TUnion]]):Simplify()
+
+				if simplified.Type == "tuple" then
+					output = simplified--[[# as TTuple]]
+				else
+					output = Tuple({simplified})
+				end
 			else
-				output = Tuple({union[1]})
+				output = Tuple({first})
 			end
 		else
-			output = Union(union):Simplify()
+			local simplified = Union(union):Simplify()
 
-			if output.Type ~= "tuple" then output = Tuple({output}) end
+			if simplified.Type == "tuple" then
+				output = simplified--[[# as TTuple]]
+			else
+				output = Tuple({simplified})
+			end
 		end
 	end
 
 	if not (obj--[[# as TFunction]]):IsExplicitOutputSignature() then
 		-- if there is no return type 
 		if function_node.environment == "runtime" then
-			local copy
+			local copy = nil--[[# as TTuple | nil]]
 
 			for i, v in ipairs(output:GetData()) do
 				if v.Type == "table" and not v:GetContract() then
-					copy = copy or output:Copy()
+					local output_copy = copy or output:Copy()
+					copy = output_copy
 					local tbl = Table()
 
 					for _, kv in ipairs(v:GetData()) do
@@ -611,7 +618,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 
 					-- objects returned by a constructor must keep their methods
 					tbl:SetMetaTable(v:GetMetaTable())
-					copy:Set(i, tbl)
+					output_copy:Set(i, tbl)
 				end
 			end
 
@@ -625,15 +632,13 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 
 	-- check against the function's return type
 	for _, ret in ipairs(returns) do
-		local output = nil
-
-		if #ret.types == 0 then
-			output = Tuple({Nil()})
-		else
-			output = Tuple(ret.types)
-		end
-
-		local output_signature = output_signature
+		-- what is returned and what it is checked against are tuples, or unions of them, which is told by their Type
+		local output = (
+				#ret.types == 0 and
+				Tuple({Nil()}) or
+				Tuple(ret.types)
+			)--[[# as any]]
+		local output_signature = output_signature--[[# as any]]
 		local function_node = ret.node
 
 		if self:IsTypesystem() then
@@ -685,7 +690,8 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 						break
 					else
 						check = true
-						table.insert(errors, reason)
+
+						if reason then table.insert(errors, reason) end
 					end
 				end
 

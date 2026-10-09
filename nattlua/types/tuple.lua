@@ -194,7 +194,7 @@ function META:CopyForReturn(map--[[#: Map<|any, TTuple|> | nil]])--[[#: TTuple]]
 	return copy
 end
 
-function META.IsSubsetOfTupleWithoutExpansion(a--[[#: TTuple]], b--[[#: TBaseType]])--[[#: boolean, Reason | string | nil]]
+function META.IsSubsetOfTupleWithoutExpansion(a--[[#: TTuple]], b--[[#: TBaseType]])--[[#: boolean, Reason | string | nil, TBaseType | nil, TBaseType | string | nil, number | nil]]
 	for i, a_val in ipairs(a:GetData()) do
 		local b_val, err = b:GetWithoutExpansion(i)
 
@@ -208,7 +208,7 @@ function META.IsSubsetOfTupleWithoutExpansion(a--[[#: TTuple]], b--[[#: TBaseTyp
 	return true
 end
 
-function META.IsSubsetOfTupleAtIndexWithoutExpansion(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#: number]])--[[#: boolean, Reason | string | nil]]
+function META.IsSubsetOfTupleAtIndexWithoutExpansion(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#: number]])--[[#: boolean, Reason | string | nil, TBaseType | nil, TBaseType | string | nil, number | nil]]
 	local a_val, a_err = a:GetWithNumber(i)
 
 	if not a_val then
@@ -236,7 +236,7 @@ function META.IsSubsetOfTupleAtIndexWithoutExpansion(a--[[#: TTuple]], b--[[#: T
 	return true
 end
 
-function META.IsSubsetOfTupleAtIndex(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#: number]])--[[#: boolean, Reason | string | nil]]
+function META.IsSubsetOfTupleAtIndex(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#: number]])--[[#: boolean, Reason | string | nil, TBaseType | nil, TBaseType | string | nil, number | nil]]
 	local a_val, a_err = a:GetWithNumber(i)
 	local b_val, b_err = b:GetWithNumber(i)
 
@@ -278,7 +278,7 @@ function META.IsSubsetOfTupleAtIndex(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#:
 	return true
 end
 
-function META.IsSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: boolean, Reason | string | nil]]
+function META.IsSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: boolean, Reason | string | nil, TBaseType | nil, TBaseType | string | nil, number | nil]]
 	if shared.Equal(a, b) then return true end
 
 	for i = 1, math.max(a:GetMinimumLength2(), b:GetMinimumLength2()) do
@@ -290,10 +290,10 @@ function META.IsSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: boolean,
 	return true
 end
 
-function META.SubsetOrFallbackWithTuple(a--[[#: TTuple]], b--[[#: TTuple]])
-	if shared.Equal(a, b) then return a end
+function META.SubsetOrFallbackWithTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: TTuple, List<|{[number] = any}|>]]
+	if shared.Equal(a, b) then return a, {} end
 
-	local errors = {}
+	local errors = {}--[[# as List<|{[number] = any}|>]]
 
 	for i = 1, math.max(a:GetMinimumLength2(), b:GetMinimumLength2()) do
 		local ok, reason, a_val, b_val, offset = a.IsSubsetOfTupleAtIndex(a, b, i)
@@ -309,10 +309,10 @@ function META.SubsetOrFallbackWithTuple(a--[[#: TTuple]], b--[[#: TTuple]])
 	return a, errors
 end
 
-function META.IsNotSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: boolean, Reason | string | nil]]
+function META.IsNotSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: List<|{[number] = any}|> | nil]]
 	if shared.Equal(a, b) then return nil end
 
-	local errors = {}
+	local errors = {}--[[# as List<|{[number] = any}|>]]
 
 	for i = 1, math.max(a:GetMinimumLength2(), b:GetMinimumLength2()) do
 		local ok, reason, a_val, b_val, offset = a.IsSubsetOfTupleAtIndex(a, b, i)
@@ -323,10 +323,10 @@ function META.IsNotSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: boole
 	return errors[1] and errors or nil
 end
 
-function META.SubsetWithoutExpansionOrFallbackWithTuple(a--[[#: TTuple]], b--[[#: TTuple]])
-	if shared.Equal(a, b) then return a end
+function META.SubsetWithoutExpansionOrFallbackWithTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: TTuple, List<|{[number] = any}|>]]
+	if shared.Equal(a, b) then return a, {} end
 
-	local errors = {}
+	local errors = {}--[[# as List<|{[number] = any}|>]]
 
 	for i = 1, math.max(a:GetMinimumLength2(), b:GetMinimumLength2()) do
 		local ok, reason, a_val, b_val, offset = a.IsSubsetOfTupleAtIndexWithoutExpansion(a, b, i)
@@ -414,7 +414,7 @@ function META:HasVariadicElement()--[[#: boolean]]
 	return false
 end
 
-function META:GetAtTupleIndex(i--[[#: number]])--[[#: TBaseType | nil]]
+function META:GetAtTupleIndex(i--[[#: number]])--[[#: TBaseType | nil, boolean | nil]]
 	if i > self:GetTupleLength() then return nil end
 
 	local obj = self:GetWithNumber(i)--[[# as any]]
@@ -432,7 +432,7 @@ function META:GetAtTupleIndex(i--[[#: number]])--[[#: TBaseType | nil]]
 	return obj
 end
 
-function META:GetWithNumber(i--[[#: number]])--[[#: TBaseType | nil]]
+function META:GetWithNumber(i--[[#: number]])--[[#: TBaseType | false | nil, Reason | nil]]
 	local val = self.Data[i]
 
 	if not val and self.Repeat and i <= (#self.Data * self.Repeat) then
@@ -520,7 +520,7 @@ function META:IsLiteral()
 	return true
 end
 
-function META:GetWithoutExpansion(i--[[#: number]])--[[#: TBaseType | nil]]
+function META:GetWithoutExpansion(i--[[#: number]])--[[#: TBaseType | false | nil, Reason | nil]]
 	local val = self.Data[i]
 
 	if not val then if self.Remainder then return self.Remainder end end
@@ -532,19 +532,24 @@ end
 
 -- TODO, this should really be SetWithNumber, and Set should take a number object
 function META:Set(i--[[#: number | TBaseType]], val--[[#: any]])--[[#: boolean, string | nil]]
-	if type(i) == "table" then
-		if i.Type ~= "number" then return false, "expected number" end
+	local index = i--[[# as number]]
 
-		i = i:GetData()
+	-- the index can be the number type
+	if type(i--[[# as any]]) == "table" then
+		local number_type = i--[[# as any]]
+
+		if number_type.Type ~= "number" then return false, "expected number" end
+
+		index = number_type:GetData()
 	end
 
 	if val.Type == "tuple" and val:HasOneValue() then
 		val = val:GetWithNumber(1)
 	end
 
-	self.Data[i] = val
+	self.Data[index] = val
 
-	if i > MAX_SET_INDEX then error("tuple too long", 2) end
+	if index > MAX_SET_INDEX then error("tuple too long", 2) end
 
 	return true
 end
@@ -628,7 +633,7 @@ function META:GetSafeLength(arguments--[[#: TTuple | nil]])--[[#: number]]
 		local arg_len = arguments:GetElementCount()
 
 		if len == math.huge or arg_len == math.huge then
-			if arg_len == math.huge then
+			if (arg_len--[[# as number]]) == math.huge then
 				return math.max(
 					len ~= math.huge and len or self:GetMinimumLength(),
 					arguments:GetMinimumLength()
@@ -707,7 +712,7 @@ function META:Slice(start--[[#: number | nil]], stop--[[#: number | nil]])--[[#:
 	return copy
 end
 
-function META:GetFirstValue()
+function META:GetFirstValue()--[[#: TBaseType | false | nil, Reason | nil]]
 	if self.Remainder then return self.Remainder:GetFirstValue() end
 
 	local first, err = self:GetWithNumber(1)
