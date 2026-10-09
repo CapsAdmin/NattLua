@@ -90,7 +90,7 @@ return function(META--[[#: ref any]])
 			if self:IsToken("do") then
 				node.body_type = "block"
 				node.tokens["do"] = self:ExpectToken("do")
-				node.statements = self:ParseBlock()
+				node.statements = self:ParseStatementsUntilEnd()
 				node.tokens["end"] = self:ExpectToken("end")
 			else
 				node.body_type = "expression"
@@ -150,7 +150,7 @@ return function(META--[[#: ref any]])
 			if self:IsToken("do") then
 				node.body_type = "block"
 				node.tokens["do"] = self:ExpectToken("do")
-				node.statements = self:ParseBlock()
+				node.statements = self:ParseStatementsUntilEnd()
 				node.tokens["end"] = self:ExpectToken("end")
 			else
 				node.body_type = "expression"
@@ -174,7 +174,7 @@ return function(META--[[#: ref any]])
 			if self:IsToken("do") then
 				node.body_type = "block"
 				node.tokens["do"] = self:ExpectToken("do")
-				node.statements = self:ParseBlock()
+				node.statements = self:ParseStatementsUntilEnd()
 				node.tokens["end"] = self:ExpectToken("end")
 			else
 				node.body_type = "expression"

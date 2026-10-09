@@ -613,3 +613,22 @@ test("the file that was parsed can be told about when what is parsed is not a fi
 	assert(compiler:Parse())
 	assert(#parsed > 0)
 end)
+
+test("a short function can have a block as its body", function()
+	local function parse_statements(code)
+		local compiler = assert(nl.Compiler(code, "test", {parser = {emit_environment = false}}))
+		assert(compiler:Lex())
+		return assert(compiler:Parse()).SyntaxTree
+	end
+
+	local root = parse_statements("local f = || -> do\n\treturn 1\nend")
+	local short = root.statements[1].right[1]
+	equal(short.Type, "expression_short_function")
+	equal(short.body_type, "block")
+	equal(#short.statements, 1)
+	equal(short.statements[1].Type, "statement_return")
+	local with_parameters = parse_statements("local g = |a| -> do\n\treturn a\nend")
+	local short = with_parameters.statements[1].right[1]
+	equal(short.body_type, "block")
+	equal(#short.statements, 1)
+end)

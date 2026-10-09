@@ -234,7 +234,7 @@ return function()
 			self:NewToken("end_of_file", "see previous parser error")
 	end
 
-	function META:GetTokenOffset(offset--[[#: number]])--[[#: Token | nil]]
+	function META:GetTokenOffset(offset--[[#: number]])--[[#: Token]]
 		return self.tokens[self.TokenPosition + offset] or
 			self:NewToken("end_of_file", "see previous parser error")
 	end
@@ -353,7 +353,7 @@ return function()
 		return self.tokens[self.TokenPosition + offset].type == token_type
 	end
 
-	function META:ParseToken()--[[#: Token | nil]]
+	function META:ParseToken()--[[#: Token]]
 		local tk = self:GetToken()
 		self:Advance(1)
 		tk.parent = self:GetParentNode()

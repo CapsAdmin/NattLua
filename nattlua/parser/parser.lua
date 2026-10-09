@@ -253,7 +253,7 @@ end
 
 function META:ParseAnalyzerFunctionBody(
 	node--[[#: Node]],
-	type_args--[[#: boolean]]
+	type_args--[[#: boolean | nil]]
 )
 	self:PushParserEnvironment("runtime")
 	node.tokens["arguments("] = self:ExpectToken("(")
