@@ -19,7 +19,9 @@ return {
 
 		local function newindex_tuple(analyzer, obj, key, val)
 			if analyzer:IsRuntime() then
+				-- get().x = 1 sets x on the first value that is returned, not on the tuple
 				analyzer:NewIndexOperator(analyzer:GetFirstValue(obj), key, val)
+				return true
 			end
 
 			return obj:Set(key, val)

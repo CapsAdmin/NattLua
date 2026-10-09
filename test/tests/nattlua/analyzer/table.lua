@@ -1300,3 +1300,32 @@ analyze[[
     local found = map[c]
     attest.equal(found, _ as nil | string)
 ]]
+
+-- assigning to a field of what a call returns
+analyze[[
+    local function get(): {x = number}
+        return {x = 1}
+    end
+
+    get().x = 2
+]]
+analyze[[
+    local function get(): any
+        return 1
+    end
+
+    get().x = true
+]]
+analyze[[
+    local t = {get = function() return {} as {x = number} end}
+
+    t.get().x = 1
+]]
+analyze(
+	[[
+    local t = {get = function() return {} as {x = number} end}
+
+    t.get().x = "a"
+]],
+	"\"a\" is not a subset of number"
+)
