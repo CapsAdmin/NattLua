@@ -182,11 +182,13 @@ return function(META--[[#: ref any]])
 		end
 
 		if self.OnDiagnostic and not self:IsTypeProtectedCall() then
-			self:OnDiagnostic(code, msg_str, severity, start, stop, node, level)
+			-- what is set to it by the compiler
+			local on_diagnostic = self.OnDiagnostic--[[# as function=(any, Code | nil, string, string, number, number, Node | nil, number | nil)>(nil)]]
+			on_diagnostic(self, code, msg_str, severity, start, stop, node, level)
 		end
 
 		table_insert(
-			self.diagnostics,
+			self.diagnostics--[[# as List<|any|>]],
 			{
 				node = node,
 				code = code,
@@ -279,7 +281,7 @@ return function(META--[[#: ref any]])
 		node = node or self:GetCurrentExpression() or self:GetCurrentStatement()
 		local start, stop = 0, 0
 
-		if node then start, stop = node:GetStartStop() end
+		if node then start, stop = (node--[[# as Node]]):GetStartStop() end
 
 		self:ReportDiagnostic(msg, "error", level, node, node and node.Code, start, stop)
 	end
@@ -300,7 +302,7 @@ return function(META--[[#: ref any]])
 		node = node or self:GetCurrentExpression() or self:GetCurrentStatement()
 		local start, stop = 0, 0
 
-		if node then start, stop = node:GetStartStop() end
+		if node then start, stop = (node--[[# as Node]]):GetStartStop() end
 
 		self:ReportDiagnostic(msg, "warning", level, node, node and node.Code, start, stop)
 	end
@@ -321,7 +323,7 @@ return function(META--[[#: ref any]])
 		local node = node or self:GetCurrentExpression() or self:GetCurrentStatement()
 		local start, stop = 0, 0
 
-		if node then start, stop = node:GetStartStop() end
+		if node then start, stop = (node--[[# as Node]]):GetStartStop() end
 
 		self:ReportDiagnostic(msg, "fatal", level, node, node and node.Code, start, stop)
 		error(msg, 2)
@@ -340,22 +342,26 @@ return function(META--[[#: ref any]])
 
 		local key = extra_key or node
 
-		if self.constant_expression_warnings[key] then
-			self.constant_expression_warnings[key] = false
+		local warnings = self.constant_expression_warnings--[[# as Map<|any, any|>]]
+		local ordered = self.constant_expression_warnings_ordered--[[# as List<|any|>]]
 
-			for i = #self.constant_expression_warnings_ordered, 1, -1 do
-				if self.constant_expression_warnings_ordered[i].key == key then
-					table.remove(self.constant_expression_warnings_ordered, i)
+		if warnings[key] then
+			warnings[key] = false
+
+			for i = #ordered, 1, -1 do
+				if ordered[i].key == key then
+					table.remove(ordered, i)
 
 					break
 				end
 			end
 		end
 
-		if self.constant_expression_warnings[key] == false then return end
+		if warnings[key] == false then return end
 
-		self.constant_expression_warnings[key] = {msg = msg, node = node, key = key}
-		table.insert(self.constant_expression_warnings_ordered, self.constant_expression_warnings[key])
+		local warning = {msg = msg, node = node, key = key}
+		warnings[key] = warning
+		table.insert(ordered, warning)
 	end
 
 	function META:ReportConstantIfExpressions()--[[#: nil]]
@@ -370,16 +376,14 @@ return function(META--[[#: ref any]])
 		local scope = custom_scope or self:GetScope()
 		local unused = scope:FindUnusedUpvalues()
 
-		if unused then
-			for _, upvalue in ipairs(unused) do
-				local name = upvalue:GetKey()
+		for _, upvalue in ipairs(unused) do
+			local name = upvalue:GetKey()
 
-				if name ~= "_" then
-					local identifier = upvalue:GetIdentifier()
+			if name ~= "_" then
+				local identifier = upvalue:GetIdentifier()
 
-					if identifier and type(identifier) == "table" and identifier.GetStartStop then
-						self:Warning(name .. " is never used", identifier)
-					end
+				if identifier and type(identifier) == "table" and identifier.GetStartStop then
+					self:Warning(name .. " is never used", identifier)
 				end
 			end
 		end

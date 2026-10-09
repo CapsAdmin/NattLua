@@ -100,7 +100,7 @@ local function is_above_limit(argument_options--[[#: List<|List<|TypeObject|>|>]
 end
 
 local function unpack_union_tuples(obj--[[#: TypeObject]], input--[[#: TTuple]])
-	local input_signature = (obj--[[# as TFunction]]):GetInputSignature()
+	local input_signature = (obj--[[# as TFunction]]):GetInputSignature()--[[# as TTuple]]
 	local len = input_signature:GetSafeLength(input)
 	local packed_args = input:ToTable(len)
 
@@ -140,7 +140,7 @@ local function unpack_union_tuples(obj--[[#: TypeObject]], input--[[#: TTuple]])
 	return generate_combinations_iterative(argument_options)
 end
 
-local function call_and_collect(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], arguments--[[#: TTuple]], ret--[[#: TTuple]])
+local function call_and_collect(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], arguments--[[#: List<|TypeObject|>]], ret--[[#: TTuple]])--[[#: TTuple | nil]]
 	local tuple = analyzer:LuaTypesToTuple{
 		analyzer:CallLuaTypeFunction((obj--[[# as TFunction]]):GetAnalyzerFunction(), (obj--[[# as TFunction]]):GetScope() or analyzer:GetScope(), arguments),
 	}
@@ -164,8 +164,8 @@ local function call_and_collect(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]
 end
 
 return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])
-	local input_signature = (obj--[[# as TFunction]]):GetInputSignature()
-	local output_signature = (obj--[[# as TFunction]]):GetOutputSignature()
+	local input_signature = (obj--[[# as TFunction]]):GetInputSignature()--[[# as TTuple]]
+	local output_signature = (obj--[[# as TFunction]]):GetOutputSignature()--[[# as TTuple]]
 
 	do
 		local new_tup, errors
@@ -176,11 +176,9 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 			new_tup, errors = input:SubsetWithoutExpansionOrFallbackWithTuple(input_signature)
 		end
 
-		if errors then
-			for _, error in ipairs(errors) do
-				local reason, a, b, i = table.unpack(error)
-				analyzer:Error(error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), analyzer:GetArgumentNode(i))
-			end
+		for _, error in ipairs(errors) do
+			local reason, a, b, i = table.unpack(error)
+			analyzer:Error(error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), analyzer:GetArgumentNode(i))
 		end
 
 		input = new_tup
@@ -230,11 +228,9 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 	if not output_signature:IsEmpty() then
 		local new_tup, err = ret:SubsetOrFallbackWithTuple(output_signature)
 
-		if err then
-			for i, v in ipairs(err) do
-				local reason, a, b, i = table.unpack(v)
-				analyzer:Error(error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
-			end
+		for i, v in ipairs(err) do
+			local reason, a, b, i = table.unpack(v)
+			analyzer:Error(error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
 		end
 
 		ret = new_tup
