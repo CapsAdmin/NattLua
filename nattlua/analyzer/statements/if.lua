@@ -12,7 +12,9 @@ return {
 			if statement.expressions[i] then
 				local exp = statement.expressions[i]
 				self:PushCurrentExpression(exp)
+				self.narrowing_store:TakeNotNegatable()
 				local obj = self:AnalyzeConditionalExpression(exp)
+				local negatable = not self.narrowing_store:TakeNotNegatable()
 
 				if obj:IsTruthy() then
 					table_insert(
@@ -21,6 +23,7 @@ return {
 							statements = statements,
 							tracked_objects = self.narrowing_store:GetTrackedObjects(nil, nil, self),
 							obj = obj,
+							negatable = negatable,
 						}
 					)
 					self.narrowing_store:ClearTracked()
@@ -31,6 +34,7 @@ return {
 							statements = statements,
 							tracked_objects = self.narrowing_store:GetTrackedObjects(nil, nil, self),
 							obj = obj,
+							negatable = negatable,
 						}
 					)
 				end
@@ -114,6 +118,7 @@ return {
 							statements = statements,
 							tracked_objects = blocks[#blocks] and blocks[#blocks].tracked_objects,
 							obj = prev_obj,
+							negatable = blocks[#blocks] and blocks[#blocks].negatable,
 							is_else = true,
 						}
 					)
@@ -146,6 +151,8 @@ return {
 		for i, block in ipairs(blocks) do
 			block.scope = self:GetScope()
 			local scope = self:PushConditionalScope(statement, block.obj:IsTruthy(), block.obj:IsFalsy())
+
+			if block.negatable == false then scope:SetNarrowingsNegatable(false) end
 
 			-- Snapshot constraint store for this branch (isolation)
 			if self.constraint_store then

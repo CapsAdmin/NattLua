@@ -854,6 +854,9 @@ return {
 				r = self:Assert(self:AnalyzeExpression(node.right))
 				self.narrowing_store:PopTruthyExpressionContext()
 
+				-- if the right side can be false, so can the and with the left side true
+				if r:IsFalsy() then self.narrowing_store:MarkNotNegatable() end
+
 				if r.Type == "union" then
 					self.narrowing_store:TrackUpvalueUnion(r, r:GetTruthy(), r:GetFalsy(), nil, self)
 				end

@@ -432,3 +432,34 @@ analyze[[
         return 3
     end
 ]]
+
+-- when a condition with an and is false only one of its parts has to be, so after an early return
+-- on it nothing is known of the parts
+analyze[[
+    local function f(ok: boolean, y: boolean)
+        if not ok and y then return 1 end
+
+        attest.equal(ok, _ as boolean)
+
+        if not ok then return 2 end
+
+        attest.equal(ok, true)
+        return 3
+    end
+]]
+analyze[[
+    local function f(ok: boolean, a: {IsCalled = function=(self)>(boolean)})
+        if not ok and not a:IsCalled() then return 1 end
+
+        attest.equal(ok, _ as boolean)
+    end
+]]
+analyze[[
+    local function f(ok: boolean, y: boolean)
+        if not ok and y then
+            return 1
+        else
+            attest.equal(ok, _ as boolean)
+        end
+    end
+]]

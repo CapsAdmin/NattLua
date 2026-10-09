@@ -16,6 +16,7 @@ function META.new()
 			-- the context a function is called in, "truthy" or "falsy", for its body to fall back on
 			inherited_context = false,
 			inverted_depth = 0,
+			not_negatable = false,
 		},
 		META
 	)
@@ -49,6 +50,19 @@ function META:IsFalsyExpressionContext()
 	if self.truthy_depth > 0 then return false end
 
 	return self.falsy_depth > 0 or self.inherited_context == "falsy"
+end
+
+-- what is known when a condition with an and is true can't be turned around to what is known when it
+-- is false if the right side of the and can be false, as only one of the sides has to be false.
+-- The and reports it here and the statement of the condition asks for it after analyzing it
+function META:MarkNotNegatable()
+	self.not_negatable = true
+end
+
+function META:TakeNotNegatable()
+	local not_negatable = self.not_negatable
+	self.not_negatable = false
+	return not_negatable
 end
 
 function META:PushInvertedExpressionContext()
@@ -471,7 +485,9 @@ do
 
 	function META:ApplyMutationsInIfElse(blocks, analyzer)
 		for _, block in ipairs(blocks) do
-			if not block.tracked_objects then goto continue_block end
+			if not block.tracked_objects or block.negatable == false then
+				goto continue_block
+			end
 
 			for _, data in ipairs(block.tracked_objects) do
 				if not data.stack then goto continue end
@@ -560,6 +576,8 @@ do
 
 	function META:ApplyMutationsAfterStatement(scope, negate, tracked_objects, analyzer)
 		if not tracked_objects then return end
+
+		if negate and not scope:GetNarrowingsNegatable() then return end
 
 		for _, data in ipairs(tracked_objects) do
 			local val = solve(data, scope, negate)
