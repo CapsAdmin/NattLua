@@ -335,6 +335,17 @@ function META.IsSubsetOf(a--[[#: TTable]], b--[[#: TBaseType]])--[[#: boolean, a
 	return shared.IsSubsetOf(a, b)
 end
 
+-- a table assigned to a contract can't have keys the contract doesn't allow
+function META:ContainsOnlyKeysIn(contract--[[#: TTable]])
+	for _, keyval in ipairs(self.Data) do
+		if not contract:FindKeyValWide(keyval.key) then
+			return false, error_messages.key_not_in_contract(keyval.key, contract)
+		end
+	end
+
+	return true
+end
+
 function META:ContainsAllKeysIn(contract--[[#: TTable]])
 	for _, keyval in ipairs(contract:GetData()) do
 		if keyval.key:IsLiteral() then
@@ -370,6 +381,26 @@ local function read_cache(self--[[#: TTable]], key--[[#: TBaseType]])
 	end
 
 	return nil
+end
+
+-- why a key was not found. Comparing a literal key against every literal key of the table only
+-- repeats that they differ, so a reason is only kept when the table has a wider key to explain.
+local MAX_REASONS = 3
+
+local function is_informative_reason(key, table_key, reasons)
+	if #reasons >= MAX_REASONS then return false end
+
+	return not (key:IsLiteral() and table_key:IsLiteral())
+end
+
+local function table_index_error(self, key, reasons, is_empty)
+	local err = error_messages.table_index(self, key)
+
+	if is_empty then return error_messages.because(err, {"the table is empty"}) end
+
+	if reasons[1] then return error_messages.because(err, reasons) end
+
+	return err
 end
 
 local function is_literal_key(key)
@@ -566,14 +597,13 @@ function META:FindKeyValExact(key--[[#: TBaseType]])--[[#: ({key = TBaseType, va
 
 			if ok then return keyval--[[# as any]] end
 
-			if i <= 20 then reasons[i] = reason end
+			if is_informative_reason(key, (keyval--[[# as any]]).key, reasons) then
+				table.insert(reasons, reason)
+			end
 		end
 	end
 
-	if not reasons[1] then reasons[1] = error_messages.table_index(self, key) end
-
-	return false,
-	error_messages.because(error_messages.table_index(self, key), reasons)
+	return false, table_index_error(self, key, reasons)
 end
 
 function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]])--[[#: ({key = TBaseType, val = TBaseType} | false), (any | nil)]]
@@ -613,18 +643,13 @@ function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]
 
 			if ok then return keyval--[[# as any]] end
 
-			if i <= 20 then reasons[i] = reason end
+			if i <= 20 and is_informative_reason(key, keyval.key, reasons) then
+				table.insert(reasons, reason)
+			end
 		end
 	end
 
-	if #reasons > 20 then reasons = {error_messages.table_index(self, key)} end
-
-	if not reasons[1] then
-		reasons[1] = error_messages.because(error_messages.table_index(self, key), {"table is empty"})
-	end
-
-	return false,
-	error_messages.because(error_messages.table_index(self, key), reasons)
+	return false, table_index_error(self, key, reasons, len == 0)
 end
 
 function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType | nil]], no_delete--[[#: boolean | nil]])--[[#: boolean, (any | nil)]]
@@ -930,13 +955,13 @@ function META:CopyLiteralness2(from)
 	return self
 end
 
+-- keys that are not in the contract are left alone, not following the contract is reported when
+-- the table is checked against it
 function META:CoerceUntypedFunctions(from--[[#: TTable]])
 	for _, kv in ipairs(self.Data) do
-		local kv_from, reason = from:FindKeyValWide(kv.key)
+		local kv_from = from:FindKeyValWide(kv.key)
 
-		if not kv_from then return nil, reason end
-
-		if kv.val.Type == "function" and kv_from.val.Type == "function" then
+		if kv_from and kv.val.Type == "function" and kv_from.val.Type == "function" then
 			kv.val:SetInputSignature(kv_from.val:GetInputSignature())
 			kv.val:SetOutputSignature(kv_from.val:GetOutputSignature())
 			kv.val:SetExplicitOutputSignature(true)
@@ -944,8 +969,6 @@ function META:CoerceUntypedFunctions(from--[[#: TTable]])
 			kv.val:SetCalled(false)
 		end
 	end
-
-	return true
 end
 
 local function copy_val(val, map, copy_tables)

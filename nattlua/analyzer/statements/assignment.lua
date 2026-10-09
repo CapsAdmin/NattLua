@@ -34,7 +34,11 @@ local function check_type_against_contract(val, contract)
 	-- is technically a subset of 
 	-- {foo = true, bar = "harald", baz = "jane"}
 	if contract.Type == "table" and val.Type == "table" then
-		return val:ContainsAllKeysIn(contract)
+		local ok, reason = val:ContainsAllKeysIn(contract)
+
+		if not ok then return ok, reason end
+
+		return val:ContainsOnlyKeysIn(contract)
 	end
 
 	return true
@@ -188,7 +192,7 @@ return {
 
 					if val.Type == "table" and contract.Type == "table" then
 						-- coerce any untyped functions based on contract
-						self:ErrorIfFalse(val:CoerceUntypedFunctions(contract))
+						val:CoerceUntypedFunctions(contract)
 					end
 
 					if val.Type == "function" and contract.Type == "function" then
@@ -199,7 +203,8 @@ return {
 						end
 					end
 
-					self:PushCurrentExpression(exp_key)
+					-- point at the value that doesn't fit, or at the declaration when it isn't one to one
+					self:PushCurrentExpression(statement.right[left_pos] or exp_key)
 					self:ErrorIfFalse(check_type_against_contract(val, contract))
 					self:PopCurrentExpression()
 				else

@@ -106,12 +106,16 @@ return function(META--[[#: any]])
 			severity == "error" and
 			(
 				msg_str:find("does not exist", nil, true) or
-				msg_str:find("has no key", nil, true)
+				msg_str:find("has no key", nil, true) or
+				msg_str:find("is not defined", nil, true)
 			)
 		then
 			severity = "warning"
 			level = 1
 		end
+
+		-- the same problem found again while running a deferred call is not a new diagnostic
+		local unique_msg_str = msg_str
 
 		if self.processing_deferred_calls then
 			msg_str = "DEFERRED CALL: " .. msg_str
@@ -133,7 +137,7 @@ return function(META--[[#: any]])
 		end
 
 		do
-			local key = msg_str .. "-" .. (
+			local key = unique_msg_str .. "-" .. (
 					severity or
 					"error"
 				) .. "-" .. (

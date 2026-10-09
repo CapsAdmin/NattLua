@@ -17,7 +17,6 @@ local math_huge = math.huge
 local error_messages = require("nattlua.error_messages")
 
 local function lookup_value(self, tk)
-	local errors = {}
 	local key = ConstString(tk:GetValueString())
 	local upvalue = self:FindLocalUpvalue(key)
 
@@ -28,7 +27,6 @@ local function lookup_value(self, tk)
 	if self:IsTypesystem() then
 		-- we fallback to runtime if we can't find the value in the typesystem
 		if not obj then
-			table.insert(errors, err)
 			self:PushAnalyzerEnvironment("runtime")
 			obj, err = self:GetLocalOrGlobalValue(key)
 			self:PopAnalyzerEnvironment("runtime")
@@ -38,9 +36,9 @@ local function lookup_value(self, tk)
 		end
 
 		if not obj then
-			table.insert(errors, err)
-			self:Error(errors)
-			return Nil()
+			self:Error(error_messages.undefined_identifier(tk:GetValueString(), true))
+			-- any instead of nil so the missing type doesn't also cause a mismatch where it is used
+			return Any()
 		end
 	else
 		if not obj or (obj.Type == "symbol" and obj:IsNil()) then
@@ -52,10 +50,12 @@ local function lookup_value(self, tk)
 		end
 
 		if not obj then
+			local msg = error_messages.undefined_identifier(tk:GetValueString(), false)
+
 			if self.config.allow_global_lookup == true then
-				self:Warning(err)
+				self:Warning(msg)
 			else
-				self:Error(err)
+				self:Error(msg)
 			end
 
 			obj = Any()

@@ -9,6 +9,29 @@ local callstack = require("nattlua.other.callstack")
 local error_messages = {}
 --[[#local type Reason = {[number] = any | string}]]
 
+-- a type can be an arbitrarily large structure, and a message that fills the screen with it
+-- hides the part that explains what is wrong
+local MAX_TYPE_LENGTH = 300
+
+local function type_to_string(obj--[[#: any]])--[[#: string]]
+	local str = tostring(obj)
+
+	if #str <= MAX_TYPE_LENGTH then return str end
+
+	local cut = MAX_TYPE_LENGTH
+
+	-- don't cut in the middle of a multibyte character
+	while cut > 1 do
+		local byte = str:byte(cut + 1)
+
+		if not byte or byte < 0x80 or byte >= 0xC0 then break end
+
+		cut = cut - 1
+	end
+
+	return str:sub(1, cut) .. " ..."
+end
+
 function error_messages.ErrorMessageToString(tbl--[[#: any]])--[[#: string]]
 	if type(tbl) == "string" then return tbl end
 
@@ -17,7 +40,7 @@ function error_messages.ErrorMessageToString(tbl--[[#: any]])--[[#: string]]
 	for i, v in ipairs(tbl) do
 		if type(v) == "table" then
 			if v.Type then
-				table_insert(out, tostring(v))
+				table_insert(out, type_to_string(v))
 			else
 				table_insert(out, error_messages.ErrorMessageToString(v))
 			end
@@ -135,6 +158,16 @@ do -- index errors
 
 	function error_messages.table_index(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
 		return {a, "has no key", b}
+	end
+
+	function error_messages.undefined_identifier(name--[[#: string]], is_type--[[#: boolean]])--[[#: Reason]]
+		if is_type then return {"type", "\"" .. name .. "\"", "is not defined"} end
+
+		return {"global", "\"" .. name .. "\"", "is not defined"}
+	end
+
+	function error_messages.key_not_in_contract(key--[[#: any]], contract--[[#: any]])--[[#: Reason]]
+		return {"the key", key, "is not allowed by", contract}
 	end
 
 	function error_messages.key_missing_contract(key--[[#: any]], contract--[[#: any]])--[[#: Reason]]

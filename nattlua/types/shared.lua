@@ -369,6 +369,13 @@ function shared.IsSubsetOf(
 			if a:IsEmpty() then
 				if (b--[[# as TTable]]):CanBeEmpty() then return true, "can be empty" end
 
+				for _, bkeyval in ipairs((b--[[# as TTable]]):GetData()) do
+					if not bkeyval.val:CanBeNil() then
+						local _, reason = a:FindKeyValWide(bkeyval.key, true)
+						return false, error_messages.because(error_messages.subset(a, b), reason)
+					end
+				end
+
 				return false, error_messages.subset(a, b)
 			end
 
@@ -379,7 +386,9 @@ function shared.IsSubsetOf(
 				local akeyval, reason = a:FindKeyValWide(bkeyval.key, true)
 
 				if not bkeyval.val:CanBeNil() then
-					if not akeyval then return (akeyval--[[# as any]]), reason end
+					if not akeyval then
+						return false, error_messages.because(error_messages.subset(a, b), reason)
+					end
 
 					a:PushSuppress()
 					local ok, err = shared.IsSubsetOf((akeyval--[[# as any]]).val, bkeyval.val)
@@ -398,6 +407,13 @@ function shared.IsSubsetOf(
 			end
 
 			if (b--[[# as TTable]]):IsNumericallyIndexed() and not a:IsNumericallyIndexed() then
+				for _, akeyval in ipairs(a:GetData()) do
+					if not akeyval.key:IsNumeric() then
+						return false,
+						error_messages.because(error_messages.subset(a, b), error_messages.key_not_in_contract(akeyval.key, b))
+					end
+				end
+
 				return false, error_messages.subset(a, b)
 			end
 

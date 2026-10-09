@@ -1,0 +1,138 @@
+-- what is reported, and which source code is highlighted by it, should be easy to understand
+local function only(code)
+	local diagnostics = diagnose(code)
+	equal(#diagnostics, 1, 2)
+	return diagnostics[1]
+end
+
+test("undefined global", function()
+	local d = only[[local y = UNKNOWN_GLOBAL]]
+	equal(d.msg, "global \"UNKNOWN_GLOBAL\" is not defined")
+	equal(d.text, "UNKNOWN_GLOBAL")
+	equal(d.line, 1)
+	equal(d.column, 11)
+end)
+
+test("undefined type in a function argument is reported once", function()
+	-- the function body is analyzed again later, which should not report it a second time
+	local d = only[[local function f(a: TNope) end]]
+	equal(d.msg, "type \"TNope\" is not defined")
+	equal(d.text, "TNope")
+	equal(d.column, 21)
+end)
+
+test("undefined type does not cause more errors where it is used", function()
+	local d = only[[local a: UNKNOWN = true]]
+	equal(d.msg, "type \"UNKNOWN\" is not defined")
+	equal(d.text, "UNKNOWN")
+end)
+
+test("undefined type function", function()
+	local d = only[[local x = 1 as UNDEFINED<|1|>]]
+	equal(d.msg, "type \"UNDEFINED\" is not defined")
+	equal(d.text, "UNDEFINED")
+end)
+
+test("missing key does not list every key that was tried", function()
+	local d = only[[
+		local tbl: {foo = true} = {foo = true}
+		local a = tbl.bar
+	]]
+	equal(d.msg, "{ [\"foo\"] = true } has no key \"bar\"")
+	equal(d.text, "tbl.bar")
+	equal(d.line, 2)
+
+	-- the more keys the table has the less a list of them is worth
+	local d = only[[
+		local tbl: {a = 1, b = 2, c = 3, d = 4, e = 5, f = 6} = {a = 1, b = 2, c = 3, d = 4, e = 5, f = 6}
+		local x = tbl.missing
+	]]
+	equal(d.msg:find("because", nil, true), nil)
+	equal(d.text, "tbl.missing")
+end)
+
+test("missing key in an empty table", function()
+	local d = only[[
+		local t = {}
+		local x: {} = t
+		x.foo = 1
+	]]
+	equal(d.msg, "{ } has no key \"foo\" because the table is empty")
+	equal(d.text, "x.foo")
+end)
+
+test("key that does not fit the key type of a table", function()
+	local d = only[[
+		local tbl: {[number] = string | nil} = {}
+		tbl.foo = "bar"
+	]]
+	equal(d.msg:find("\"foo\" is not a subset of number", nil, true) ~= nil, true)
+end)
+
+test("table that is assigned a key the contract does not allow", function()
+	local d = only[[
+		local type Foo = {a = number}
+		local x: Foo = {a = 1, c = 2}
+	]]
+	equal(d.msg, "the key \"c\" is not allowed by { [\"a\"] = number }")
+	equal(d.text, "{a = 1, c = 2}")
+	equal(d.line, 2)
+
+	local d = only[[local a: {[1 .. inf] = any} = {[-1234] = 1}]]
+	equal(d.msg, "the key -1234 is not allowed by { [1..inf] = any }")
+	equal(d.text, "{[-1234] = 1}")
+end)
+
+test("table that is assigned to a list type", function()
+	local d = only[[local a: {[number] = any} = {foo = 1}]]
+	equal(
+		d.msg,
+		"{ [\"foo\"] = 1 } is not a subset of { [number] = any } because the key \"foo\" is not allowed by { [number] = any }"
+	)
+	equal(d.text, "{foo = 1}")
+end)
+
+test("table that is missing a key of the contract", function()
+	local d = only[[
+		local type Foo = {a = number, b = number}
+		local x: Foo = {a = 1}
+	]]
+	equal(d.text, "{a = 1}")
+	equal(d.msg:find("is not a subset of", nil, true) ~= nil, true)
+	equal(d.msg:find("because { [\"a\"] = number } has no key \"b\"", nil, true) ~= nil, true)
+end)
+
+test("empty table that is missing a key of the contract says why", function()
+	local d = only[[
+		local type Foo = {a = number | nil, b = number}
+		local x: Foo = {}
+	]]
+	equal(d.text, "{}")
+	equal(d.msg:find("because { } has no key \"b\"", nil, true) ~= nil, true)
+end)
+
+test("value that does not fit its declared type is the one highlighted", function()
+	local d = only[[local y: number = "a"]]
+	equal(d.msg, "string is not a subset of number")
+	equal(d.text, "\"a\"")
+	equal(d.column, 19)
+
+	-- when the values are not one to one it falls back to the declaration
+	local d = only[[
+		local function f() return 1, 2 end
+		local a, b: string = f()
+	]]
+	equal(d.text, "b: string")
+end)
+
+test("a large type in a message is cut off", function()
+	local keys = {}
+
+	for i = 1, 200 do
+		table.insert(keys, "key" .. i .. " = " .. i)
+	end
+
+	local d = only("local x: number = {" .. table.concat(keys, ", ") .. "}")
+	equal(d.msg:find(" ... is not a subset of number", nil, true) ~= nil, true)
+	equal(#d.msg < 400, true)
+end)
