@@ -15,7 +15,7 @@ local shared = require("nattlua.types.shared")
 
 local function push_contract(self--[[#: Analyzer]], i--[[#: number]], arg--[[#: TypeObject]], contract--[[#: TypeObject]], arguments--[[#: TTuple]])
 	local env = self:GetScope():GetNearestFunctionScope()
-	arg:PushContract(contract)
+	;(arg--[[# as TTable]]):PushContract(contract)
 	arg.mutator:Clear()
 	table.insert(env.contract_stack, arg)
 	arguments:Set(i, arg)
@@ -55,15 +55,15 @@ local function get_argument_value(arg--[[#: TypeObject]], contract--[[#: TypeObj
 		can_wrap_table_argument(contract) and
 		not arg:GetMetaTable()
 		and
-		not arg:GetTypeOverride()
+		not (arg--[[# as TTable]]):GetTypeOverride()
 		and
-		not arg:GetName()
+		not (arg--[[# as TTable]]):GetName()
 		and
-		not arg:IsUnique()
+		not (arg--[[# as TTable]]):IsUnique()
 	then
 		local tbl = Table()
 		tbl:SetContract(contract)
-		tbl:SetAnalyzerEnvironment(arg:GetAnalyzerEnvironment())
+		tbl:SetAnalyzerEnvironment((arg--[[# as TTable]]):GetAnalyzerEnvironment())
 		return tbl
 	end
 
@@ -91,7 +91,7 @@ local function check_argument_against_contract(self--[[#: Analyzer]], arg--[[#: 
 
 	-- f(1, ...) passes whatever ... holds, the value of this parameter is the first of those
 	if arg and arg.Type == "tuple" and contract.Type ~= "tuple" then
-		arg = arg:GetWithNumber(1) or nil
+		arg = (arg--[[# as TTuple]]):GetWithNumber(1) or nil
 	end
 
 	if not arg and contract:CanBeNil() then
@@ -99,9 +99,9 @@ local function check_argument_against_contract(self--[[#: Analyzer]], arg--[[#: 
 	elseif not arg then
 		ok, reason = false, error_messages.subset("*missing argument #" .. i .. "* ", contract)
 	elseif arg.Type == "table" and contract.Type == "table" then
-		ok, reason = arg:FollowsContract(contract)
+		ok, reason = (arg--[[# as TTable]]):FollowsContract(contract)
 	elseif arg.Type == "function" and contract.Type == "function" then
-		ok, reason = arg:IsCallbackSubsetOf(contract)
+		ok, reason = (arg--[[# as TFunction]]):IsCallbackSubsetOf(contract)
 	else
 		ok, reason = shared.IsSubsetOf(arg, contract)
 	end
@@ -112,18 +112,18 @@ local function check_argument_against_contract(self--[[#: Analyzer]], arg--[[#: 
 end
 
 return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])
-	local function_node = obj:GetFunctionBodyNode()
+	local function_node = (obj--[[# as TFunction]]):GetFunctionBodyNode()
 	local is_generic_function = function_node.identifiers_typesystem
 	local is_type_function = function_node.Type == "statement_local_type_function" or
 		function_node.Type == "statement_type_function" or
 		function_node.Type == "expression_type_function"
 	-- analyze the input signature to resolve generics and other types
-	local input_signature = obj:GetInputSignature()
+	local input_signature = (obj--[[# as TFunction]]):GetInputSignature()
 	local input_signature_length = input_signature:GetSafeLength(input)
 	local signature_override = {}
 
 	-- before we call the function we have to compute the new input signature
-	if obj:IsExplicitInputSignature() then
+	if (obj--[[# as TFunction]]):IsExplicitInputSignature() then
 		self:CreateAndPushFunctionScope(obj)
 		self:PushAnalyzerEnvironment("typesystem")
 
@@ -149,7 +149,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 				end
 			else
 				-- without generics we just check the input against the input signature
-				local new_tup, errors = input:SubsetWithoutExpansionOrFallbackWithTuple(obj:GetInputSignature())
+				local new_tup, errors = input:SubsetWithoutExpansionOrFallbackWithTuple((obj--[[# as TFunction]]):GetInputSignature())
 
 				if errors then
 					for i, v in ipairs(errors) do
@@ -198,11 +198,11 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 					input:Set(i, arg)
 				elseif
 					contract and
-					obj:IsInputModifier(identifier_index, "ref") and
+					(obj--[[# as TFunction]]):IsInputModifier(identifier_index, "ref") and
 					(
 						contract.Type ~= "function" or
 						arg.Type ~= "function" or
-						arg:IsArgumentsInferred()
+						(arg--[[# as TFunction]]):IsArgumentsInferred()
 					)
 				then
 					-- this is for ref arguments or untyped functions
@@ -210,7 +210,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 
 					if arg.Type == "any" and arg.Type ~= contract.Type then arg = contract end
 
-					obj:SetInputModifier(identifier_index, {ref = true})
+					;(obj--[[# as TFunction]]):SetInputModifier(identifier_index, {ref = true})
 					local ok, err = check_argument_against_contract(self, arg, contract, i)
 
 					if not ok then self:Error(error_messages.argument(i, err)) end
@@ -242,20 +242,20 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 					if
 						signature_override[i] and
 						signature_override[i].Type == "union" and
-						not obj:IsInputModifier(identifier_index, "ref")
+						not (obj--[[# as TFunction]]):IsInputModifier(identifier_index, "ref")
 					then
 						local merged = shrink_union_to_function_signature(signature_override[i])
 
 						if merged then
-							func:SetInputSignature(merged:GetInputSignature())
-							func:SetOutputSignature(merged:GetOutputSignature())
-							func:SetExplicitInputSignature(true)
-							func:SetExplicitOutputSignature(true)
-							func:SetCalled(false)
+							(func--[[# as TFunction]]):SetInputSignature(merged:GetInputSignature())
+							;(func--[[# as TFunction]]):SetOutputSignature(merged:GetOutputSignature())
+							;(func--[[# as TFunction]]):SetExplicitInputSignature(true)
+							;(func--[[# as TFunction]]):SetExplicitOutputSignature(true)
+							;(func--[[# as TFunction]]):SetCalled(false)
 						end
 					else
-						if not func:IsExplicitInputSignature() then
-							local contract = signature_override[i] or obj:GetInputSignature():GetWithNumber(i)
+						if not (func--[[# as TFunction]]):IsExplicitInputSignature() then
+							local contract = signature_override[i] or (obj--[[# as TFunction]]):GetInputSignature():GetWithNumber(i)
 
 							if contract then
 								if contract.Type == "union" then
@@ -267,7 +267,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 
 									func:SetInputSignature(tup)
 								elseif contract.Type == "function" then
-									local len = func:GetInputSignature():GetTupleLength()
+									local len = (func--[[# as TFunction]]):GetInputSignature():GetTupleLength()
 									local new = contract:GetInputSignature():Copy(nil, true)
 									local err
 
@@ -278,17 +278,17 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 									if not new then
 										self:Error(err)
 									else
-										func:SetInputSignature(new) -- force copy tables so we don't mutate the contract
+										(func--[[# as TFunction]]):SetInputSignature(new) -- force copy tables so we don't mutate the contract
 									end
 								end
 
-								func:SetInputArgumentsInferred(true)
-								func:SetCalled(false)
+								;(func--[[# as TFunction]]):SetInputArgumentsInferred(true)
+								;(func--[[# as TFunction]]):SetCalled(false)
 							end
 						end
 
-						if not func:IsExplicitOutputSignature() then
-							local contract = signature_override[i] or obj:GetOutputSignature():GetWithNumber(i)
+						if not (func--[[# as TFunction]]):IsExplicitOutputSignature() then
+							local contract = signature_override[i] or (obj--[[# as TFunction]]):GetOutputSignature():GetWithNumber(i)
 
 							if contract then
 								if contract.Type == "union" then
@@ -300,12 +300,12 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 
 									func:SetOutputSignature(tup)
 								elseif contract.Type == "function" then
-									func:SetOutputSignature(contract:GetOutputSignature())
-									func.OutputModifiers = contract.OutputModifiers
+									(func--[[# as TFunction]]):SetOutputSignature(contract:GetOutputSignature())
+									;(func--[[# as TFunction]]).OutputModifiers = contract.OutputModifiers
 								end
 
-								func:SetExplicitOutputSignature(true)
-								func:SetCalled(false)
+								;(func--[[# as TFunction]]):SetExplicitOutputSignature(true)
+								;(func--[[# as TFunction]]):SetCalled(false)
 							end
 						end
 					end
@@ -366,10 +366,10 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 				arg.Type == "table" and
 				contract.Type == "table" and
 				arg:GetUpvalue() and
-				not obj:IsInputModifier(identifier_index, "ref")
+				not (obj--[[# as TFunction]]):IsInputModifier(identifier_index, "ref")
 			then
 				push_contract(self, i, arg, contract, input)
-			elseif not obj:IsInputModifier(identifier_index, "ref") then
+			elseif not (obj--[[# as TFunction]]):IsInputModifier(identifier_index, "ref") then
 				local doit = true
 
 				if contract.Type == "union" then
@@ -509,9 +509,9 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 	-- if the function is untyped we warn about untyped arguments
 	-- and we also merge merge the input into the function's input signature
 	-- this way we get a more accurate picture of what the function does
-	if not obj:IsExplicitInputSignature() then
-		if not obj:IsArgumentsInferred() and function_node.identifiers then
-			for i in ipairs(obj:GetInputSignature():GetData()) do
+	if not (obj--[[# as TFunction]]):IsExplicitInputSignature() then
+		if not (obj--[[# as TFunction]]):IsArgumentsInferred() and function_node.identifiers then
+			for i in ipairs((obj--[[# as TFunction]]):GetInputSignature():GetData()) do
 				if function_node.self_call then
 					-- we don't count the actual self argument
 					local node = function_node.identifiers[i + 1]
@@ -523,26 +523,26 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 					function_node.identifiers[i] and
 					not function_node.identifiers[i].type_expression
 				then
-					if not obj:IsInputArgumentsInferred() then
+					if not (obj--[[# as TFunction]]):IsInputArgumentsInferred() then
 						self:Warning(error_messages.untyped_argument(), 2, function_node.identifiers[i])
 					end
 				end
 			end
 		end
 
-		local tup, err = input:Slice(1, obj:GetInputSignature():GetSafeLength(input))
+		local tup, err = input:Slice(1, (obj--[[# as TFunction]]):GetInputSignature():GetSafeLength(input))
 
 		if not tup then
 			self:Error(err)
 		else
-			obj:GetInputSignature():Merge(tup)
+			(obj--[[# as TFunction]]):GetInputSignature():Merge(tup)
 		end
 	end
 
 	do -- this is for the emitter
 		if function_node.identifiers then
 			for i, node in ipairs(function_node.identifiers) do
-				local obj = obj:GetInputSignature():GetWithNumber(i)
+				local obj = (obj--[[# as TFunction]]):GetInputSignature():GetWithNumber(i)
 
 				if obj then node:AssociateType(obj) end
 			end
@@ -571,7 +571,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 				output = union[1]
 			elseif union[1].Type == "union" then
 				output = union[1]
-				output = output:Simplify()
+				output = (output--[[# as TUnion]]):Simplify()
 
 				if output.Type ~= "tuple" then output = Tuple({output}) end
 			else
@@ -584,7 +584,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 		end
 	end
 
-	if not obj:IsExplicitOutputSignature() then
+	if not (obj--[[# as TFunction]]):IsExplicitOutputSignature() then
 		-- if there is no return type 
 		if function_node.environment == "runtime" then
 			local copy
@@ -604,13 +604,13 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 				end
 			end
 
-			obj:GetOutputSignature():Merge(copy or output)
+			;(obj--[[# as TFunction]]):GetOutputSignature():Merge(copy or output)
 		end
 
 		return output
 	end
 
-	output_signature = output_signature or obj:GetOutputSignature()
+	output_signature = output_signature or (obj--[[# as TFunction]]):GetOutputSignature()
 
 	-- check against the function's return type
 	for _, ret in ipairs(returns) do
@@ -665,7 +665,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 				local check = false
 
 				for _, contract in ipairs(output_signature:GetData()) do
-					local ok, reason = output:IsSubsetOfTuple(contract)
+					local ok, reason = (output--[[# as TTuple]]):IsSubsetOfTuple(contract)
 
 					if ok then
 						-- something is ok then just break out of this work item and continue
@@ -695,7 +695,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 				end
 
 				if check then
-					local err = output:IsNotSubsetOfTuple(output_signature)
+					local err = (output--[[# as TTuple]]):IsNotSubsetOfTuple(output_signature)
 
 					if err then
 						for i, v in ipairs(err) do
@@ -719,8 +719,8 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 	-- if a return type is marked with ref, it will pass the ref value back to the caller
 	-- a bit like generics
 	for i, v in ipairs(output_signature:GetData()) do
-		if obj:IsOutputModifier(i, "ref") then
-			contract:Set(i, output:GetWithNumber(i))
+		if (obj--[[# as TFunction]]):IsOutputModifier(i, "ref") then
+			contract:Set(i, (output--[[# as TTuple]]):GetWithNumber(i))
 		end
 	end
 

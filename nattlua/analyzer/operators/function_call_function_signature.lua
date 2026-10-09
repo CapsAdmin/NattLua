@@ -6,7 +6,7 @@ local error_messages = require("nattlua.error_messages")
 local table_unpack = _G.table.unpack or _G.unpack
 return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])
 	do
-		local new_tup, errors = input:SubsetOrFallbackWithTuple(obj:GetInputSignature())
+		local new_tup, errors = input:SubsetOrFallbackWithTuple((obj--[[# as TFunction]]):GetInputSignature())
 
 		if errors then
 			for _, error in ipairs(errors) do
@@ -26,6 +26,6 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 		end
 	end
 
-	local ret = obj:GetOutputSignature():CopyForReturn()
+	local ret = (obj--[[# as TFunction]]):GetOutputSignature():CopyForReturn()
 	return ret
 end

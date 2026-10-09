@@ -38,7 +38,7 @@ local function get_all_values(val--[[#: TypeObject]])
 	if val.Type == "range" then
 		-- extract min and max as separate values like a union, not as a range
 		-- TODO: also include Number, because we have no idea what's between the range
-		return {val:GetMinNumber(), val:GetMaxNumber(), Number()}
+		return {(val--[[# as TRange]]):GetMinNumber(), (val--[[# as TRange]]):GetMaxNumber(), Number()}
 	else
 		local out = {}
 
@@ -99,7 +99,7 @@ local function is_above_limit(argument_options)
 end
 
 local function unpack_union_tuples(obj--[[#: TypeObject]], input--[[#: TTuple]])
-	local input_signature = obj:GetInputSignature()
+	local input_signature = (obj--[[# as TFunction]]):GetInputSignature()
 	local len = input_signature:GetSafeLength(input)
 	local packed_args = input:ToTable(len)
 
@@ -111,7 +111,7 @@ local function unpack_union_tuples(obj--[[#: TypeObject]], input--[[#: TTuple]])
 		end
 	end
 
-	if obj:GetPreventInputArgumentExpansion() then return {packed_args} end
+	if (obj--[[# as TFunction]]):GetPreventInputArgumentExpansion() then return {packed_args} end
 
 	-- Build a list of all possible values for each argument
 	local argument_options = {}
@@ -141,7 +141,7 @@ end
 
 local function call_and_collect(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], arguments--[[#: TTuple]], ret--[[#: TTuple]])
 	local tuple = analyzer:LuaTypesToTuple{
-		analyzer:CallLuaTypeFunction(obj:GetAnalyzerFunction(), obj:GetScope() or analyzer:GetScope(), arguments),
+		analyzer:CallLuaTypeFunction((obj--[[# as TFunction]]):GetAnalyzerFunction(), (obj--[[# as TFunction]]):GetScope() or analyzer:GetScope(), arguments),
 	}
 
 	if tuple:IsTooLongForSet() then return tuple end
@@ -163,8 +163,8 @@ local function call_and_collect(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]
 end
 
 return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])
-	local input_signature = obj:GetInputSignature()
-	local output_signature = obj:GetOutputSignature()
+	local input_signature = (obj--[[# as TFunction]]):GetInputSignature()
+	local output_signature = (obj--[[# as TFunction]]):GetOutputSignature()
 
 	do
 		local new_tup, errors
@@ -185,7 +185,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 		input = new_tup
 	end
 
-	if obj:IsLiteralFunction() then
+	if (obj--[[# as TFunction]]):IsLiteralFunction() then
 		for _, v in ipairs(input:GetData()) do
 			if v.Type ~= "function" and not v:IsLiteral() then
 				return output_signature:CopyForReturn()
@@ -196,8 +196,8 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 	if analyzer:IsTypesystem() then
 		return analyzer:LuaTypesToTuple{
 			analyzer:CallLuaTypeFunction(
-				obj:GetAnalyzerFunction(),
-				obj:GetScope() or analyzer:GetScope(),
+				(obj--[[# as TFunction]]):GetAnalyzerFunction(),
+				(obj--[[# as TFunction]]):GetScope() or analyzer:GetScope(),
 				input:ToTableWithoutExpansion()
 			),
 		}

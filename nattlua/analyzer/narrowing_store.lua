@@ -110,8 +110,8 @@ end
 
 function META:TrackTableIndex(tbl, key, val, analyzer)
 	val:SetParentTable(tbl, key)
-	local truthy_union = val:GetTruthy()
-	local falsy_union = val:GetFalsy()
+	local truthy_union = (val--[[# as TUnion]]):GetTruthy()
+	local falsy_union = (val--[[# as TUnion]]):GetFalsy()
 	self:TrackTableIndexUnion(val, truthy_union, falsy_union, true, analyzer)
 end
 

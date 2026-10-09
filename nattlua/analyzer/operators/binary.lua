@@ -139,7 +139,7 @@ local REL_CMP = {
 }
 
 local function get_range_bounds(t--[[#: TypeObject]])--[[#: number | false, number | false]]
-	if t.Type == "range" then return t:GetMin(), t:GetMax() end
+	if t.Type == "range" then return (t--[[# as TRange]]):GetMin(), (t--[[# as TRange]]):GetMax() end
 
 	return t:GetData(), t:GetData()
 end
@@ -166,7 +166,7 @@ local function build_number_type(min--[[#: number | nil]], max--[[#: number | ni
 end
 
 local function extract_bounds(t--[[#: TypeObject]])--[[#: number, number]]
-	local min = t.Type == "range" and t:GetMin() or t.Data or -math_huge
+	local min = t.Type == "range" and (t--[[# as TRange]]):GetMin() or t.Data or -math_huge
 	local max = t.Type == "range" and t:GetMax() or t.Data or not t.Data and math_huge or min
 	return min, max
 end

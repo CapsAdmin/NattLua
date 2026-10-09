@@ -71,7 +71,7 @@ return function(META--[[#: ref any]])
 			if
 				(
 					val.Type == "number" and
-					val:IsDontWiden()
+					(val--[[# as TNumber]]):IsDontWiden()
 				) or
 				scope:Contains(tbl:GetCreationScope())
 			then
@@ -92,7 +92,7 @@ return function(META--[[#: ref any]])
 		local scope = self:GetScope()
 
 		if self:IsInUncertainLoop(scope) and upvalue:GetScope() then
-			if (val.Type == "number" and val:IsDontWiden()) or scope:Contains(upvalue:GetScope()) then
+			if (val.Type == "number" and (val--[[# as TNumber]]):IsDontWiden()) or scope:Contains(upvalue:GetScope()) then
 				val = val:Copy()
 			else
 				val = val:Widen()

@@ -1,3 +1,8 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local Union = require("nattlua.types.union").Union
 local shared = require("nattlua.types.shared")
 local LNumberRange = require("nattlua.types.range").LNumberRange
@@ -12,6 +17,26 @@ local math_huge = math.huge
 ]]
 local META = {}
 META.__index = META
+--[[#type META.@Name = "ConstraintStore"]]
+-- what is known about the variables in the code that is analyzed. A constraint is a table with the
+-- fields that its type (equality, relational, arithmetic...) has, so there is nothing else to say
+-- about all of them. The operands are variables, or types for the constants they are compared with
+--[[#local type Constraint = any]]
+-- the tables are filled and read by the id of a constraint or the variable they are about, and what is
+-- read is what was put there for it
+--[[#type META.@SelfArgument = {
+	domains = any,
+	table_field_domains = any,
+	constraints = any,
+	dependents = any,
+	scope_stack = any,
+	constraint_id = number,
+	equivalence = any,
+	equiv_groups = any,
+	source_values = any,
+	next_equiv_id = number,
+	@MetaTable = META,
+}]]
 
 function META.new()
 	local store = {
@@ -30,16 +55,16 @@ function META.new()
 end
 
 -- Register a domain for an upvalue
-function META:RegisterDomain(upvalue, domain)
+function META:RegisterDomain(upvalue--[[#: TUpvalue]], domain--[[#: TypeObject]])
 	self.domains[upvalue] = assert(domain)
 end
 
-function META:RemoveDomain(upvalue)
+function META:RemoveDomain(upvalue--[[#: TUpvalue]])
 	self.domains[upvalue] = nil
 end
 
 -- Get current domain for an upvalue
-function META:GetDomain(upvalue)
+function META:GetDomain(upvalue--[[#: TUpvalue]])
 	return self.domains[upvalue]
 end
 
@@ -47,7 +72,7 @@ end
 -- Called when entering a truthy branch after equality comparisons
 -- scope: optional, current lexical scope for mutation tracking.
 --        When nil, only computes internal domain intersections (no upvalue mutation).
-function META:ApplyEqualityNarrowing(scope)
+function META:ApplyEqualityNarrowing(scope--[[#: LexicalScope]])
 	local narrowed = {}
 	-- For each equivalence class with > 1 member, narrow all to intersection
 	local processed = {}
@@ -181,7 +206,7 @@ end
 -- Apply pending relational narrowing for all relational constraints
 -- Called when entering a truthy branch after relational comparisons
 -- scope: current lexical scope for mutation tracking
-function META:ApplyRelationalNarrowing(scope)
+function META:ApplyRelationalNarrowing(scope--[[#: LexicalScope]])
 	local narrowed = {}
 
 	-- For each relational constraint, narrow both domains
@@ -199,7 +224,7 @@ function META:ApplyRelationalNarrowing(scope)
 		-- If one side is a literal, narrow the other side directly
 		if a_is_upvalue and not b_is_upvalue and domain_a then
 			-- Narrow domain_a based on literal c.b
-			local new_a, empty_a = META:NarrowDomainByLiteral(domain_a, c.b, c.op)
+			local new_a, empty_a = self:NarrowDomainByLiteral(domain_a, c.b, c.op)
 
 			if new_a then
 				self:RegisterDomain(c.a, new_a)
@@ -217,8 +242,8 @@ function META:ApplyRelationalNarrowing(scope)
 
 		if b_is_upvalue and not a_is_upvalue and domain_b then
 			-- Narrow domain_b based on literal c.a (invert operator)
-			local inv_op = META:InvertRelationalOp(c.op)
-			local new_b, empty_b = META:NarrowDomainByLiteral(domain_b, c.a, inv_op)
+			local inv_op = self:InvertRelationalOp(c.op)
+			local new_b, empty_b = self:NarrowDomainByLiteral(domain_b, c.a, inv_op)
 
 			if new_b then
 				self:RegisterDomain(c.b, new_b)
@@ -264,7 +289,7 @@ end
 -- Apply relational narrowing for the else/falsy branch
 -- Negates the relational constraints to compute the complement domain
 -- scope: current lexical scope for mutation tracking
-function META:ApplyRelationalNarrowingElse(scope)
+function META:ApplyRelationalNarrowingElse(scope--[[#: LexicalScope]])
 	local narrowed = {}
 	-- Collect all relational constraints per upvalue
 	local upvalue_constraints = {}
@@ -278,11 +303,11 @@ function META:ApplyRelationalNarrowingElse(scope)
 		if a_is_upvalue and not b_is_upvalue then
 			if not upvalue_constraints[c.a] then upvalue_constraints[c.a] = {} end
 
-			table.insert(upvalue_constraints[c.a], {op = META:NegateRelationalOp(c.op), literal = c.b})
+			table.insert(upvalue_constraints[c.a], {op = self:NegateRelationalOp(c.op), literal = c.b})
 		elseif b_is_upvalue and not a_is_upvalue then
 			if not upvalue_constraints[c.b] then upvalue_constraints[c.b] = {} end
 
-			table.insert(upvalue_constraints[c.b], {op = META:NegateRelationalOp(c.op), literal = c.a})
+			table.insert(upvalue_constraints[c.b], {op = self:NegateRelationalOp(c.op), literal = c.a})
 		end
 
 		::continue::
@@ -298,7 +323,7 @@ function META:ApplyRelationalNarrowingElse(scope)
 		local narrowed_domain = current_domain
 
 		for _, conc in ipairs(constraints) do
-			local new_domain, empty = META:NarrowDomainByLiteral(narrowed_domain, conc.literal, conc.op)
+			local new_domain, empty = self:NarrowDomainByLiteral(narrowed_domain, conc.literal, conc.op)
 
 			if empty then
 				-- Domain became empty: negated constraints are contradictory.
@@ -332,7 +357,7 @@ function META:ApplyRelationalNarrowingElse(scope)
 				local b_is_uv = c.b and c.b == upvalue
 
 				if a_is_uv then
-					local nd, em = META:NarrowDomainByLiteral(truthy_domain, c.b, c.op)
+					local nd, em = self:NarrowDomainByLiteral(truthy_domain, c.b, c.op)
 
 					if em then
 						truthy_domain = nil
@@ -342,8 +367,8 @@ function META:ApplyRelationalNarrowingElse(scope)
 
 					if nd then truthy_domain = nd end
 				elseif b_is_uv then
-					local inv_op = META:InvertRelationalOp(c.op)
-					local nd, em = META:NarrowDomainByLiteral(truthy_domain, c.a, inv_op)
+					local inv_op = self:InvertRelationalOp(c.op)
+					local nd, em = self:NarrowDomainByLiteral(truthy_domain, c.a, inv_op)
 
 					if em then
 						truthy_domain = nil
@@ -402,7 +427,7 @@ end
 
 -- Add an equality constraint between two upvalues
 -- op: optional operator string ("==" or "~=", "!=") to track original comparison
-function META:AddEquality(a, b, op)
+function META:AddEquality(a--[[#: TypeObject]], b--[[#: TypeObject]], op--[[#: string]])
 	local id = self:next_id()
 	local constraint = {
 		id = id,
@@ -430,7 +455,7 @@ function META:AddEquality(a, b, op)
 end
 
 -- Union two equivalence classes
-function META:union_equivalence(a, b)
+function META:union_equivalence(a--[[#: TypeObject]], b--[[#: TypeObject]])
 	local class_a = self:equiv_class(a)
 	local class_b = self:equiv_class(b)
 
@@ -444,7 +469,7 @@ function META:union_equivalence(a, b)
 end
 
 -- Get equivalence class for an upvalue
-function META:equiv_class(upvalue)
+function META:equiv_class(upvalue--[[#: TUpvalue]])
 	if not self.equivalence[upvalue] then
 		self.equivalence[upvalue] = {[upvalue] = true}
 	end
@@ -453,38 +478,38 @@ function META:equiv_class(upvalue)
 end
 
 -- Tag a Union with an equivalence group id
-function META:TagEquivalence(union, upvalue)
+function META:TagEquivalence(union--[[#: TypeObject]], upvalue--[[#: TUpvalue]])
 	local group_id = self:GetEquivalenceGroupId(upvalue)
 
 	if group_id then self.equiv_groups[union] = group_id end
 end
 
 -- Get equivalence group id for an upvalue
-function META:GetEquivalenceGroupId(upvalue)
+function META:GetEquivalenceGroupId(upvalue--[[#: TUpvalue]])
 	local class = self:equiv_class(upvalue)
 	-- Use the class table itself as the id
 	return class
 end
 
 -- Get equivalence group id from a tagged Union
-function META:GetEquivalenceGroupIdFromUnion(union)
+function META:GetEquivalenceGroupIdFromUnion(union--[[#: TypeObject]])
 	return self.equiv_groups[union]
 end
 
 -- Tag a result union with source value mapping
 -- result_union: the Union containing computed results
 -- source_map: {result_value = original_value, ...}
-function META:TagSourceValues(result_union, source_map)
+function META:TagSourceValues(result_union--[[#: TypeObject]], source_map--[[#: Map<|TypeObject, TypeObject|>]])
 	self.source_values[result_union] = source_map
 end
 
 -- Get source value mapping for a union
-function META:GetSourceValues(union)
+function META:GetSourceValues(union--[[#: TypeObject]])
 	return self.source_values[union]
 end
 
 -- Get the original value that produced a specific result value
-function META:GetOriginalValue(union, result_value)
+function META:GetOriginalValue(union--[[#: TypeObject]], result_value--[[#: TypeObject]])
 	local source_map = self.source_values[union]
 
 	if not source_map then return nil end
@@ -503,7 +528,7 @@ function META:GetOriginalValue(union, result_value)
 end
 
 -- Add an inequality constraint between two upvalues
-function META:AddInequality(a, b)
+function META:AddInequality(a--[[#: TypeObject]], b--[[#: TypeObject]])
 	local id = self:next_id()
 	local constraint = {
 		id = id,
@@ -519,7 +544,7 @@ end
 
 -- Add a relational constraint between two upvalues
 -- op: "<", ">", "<=", ">="
-function META:AddRelational(a, b, op)
+function META:AddRelational(a--[[#: TypeObject]], b--[[#: TypeObject]], op--[[#: string]])
 	local id = self:next_id()
 	local constraint = {
 		id = id,
@@ -550,7 +575,7 @@ end
 -- Handles: union-vs-union, range-vs-range, union-vs-range, range-vs-union, number-vs-anything
 -- Note: "number" type is treated like an infinite range (-inf..inf)
 -- Note: LNumber literals (Type=="number" but IsLiteral) are NOT treated as ranges
-function META:NarrowByRelational(domain_a, domain_b, op)
+function META:NarrowByRelational(domain_a--[[#: TypeObject]], domain_b--[[#: TypeObject]], op--[[#: string]])
 	if not domain_a or not domain_b then return nil, nil end
 
 	-- Treat "number" type like range (infinite bounds), but not LNumber literals
@@ -562,15 +587,15 @@ function META:NarrowByRelational(domain_a, domain_b, op)
 	local b_is_range = domain_b:IsNumeric() and not b_is_literal and not b_is_union
 
 	if a_is_range and b_is_range then
-		return META:NarrowRangeByRelational(domain_a, domain_b, op)
+		return self:NarrowRangeByRelational(domain_a, domain_b, op)
 	elseif a_is_union and b_is_union then
-		return META:NarrowUnionByRelational(domain_a, domain_b, op)
+		return self:NarrowUnionByRelational(domain_a, domain_b, op)
 	elseif a_is_union and b_is_range then
-		return META:NarrowUnionRangeByRelational(domain_a, domain_b, op)
+		return self:NarrowUnionRangeByRelational(domain_a, domain_b, op)
 	elseif a_is_range and b_is_union then
 		-- Swap and invert operator for range-vs-union
-		local inv_op = META:InvertRelationalOp(op)
-		local new_b, new_a = META:NarrowUnionRangeByRelational(domain_b, domain_a, inv_op)
+		local inv_op = self:InvertRelationalOp(op)
+		local new_b, new_a = self:NarrowUnionRangeByRelational(domain_b, domain_a, inv_op)
 		return new_a, new_b
 	end
 
@@ -578,7 +603,7 @@ function META:NarrowByRelational(domain_a, domain_b, op)
 end
 
 -- Invert a relational operator (swap sides)
-function META:InvertRelationalOp(op)
+function META:InvertRelationalOp(op--[[#: string]])
 	if op == "<" then
 		return ">"
 	elseif op == ">" then
@@ -594,7 +619,7 @@ end
 
 -- Negate a relational operator (for else-branch narrowing)
 -- not (a > b) => a <= b, not (a < b) => a >= b, etc.
-function META:NegateRelationalOp(op)
+function META:NegateRelationalOp(op--[[#: string]])
 	if op == "<" then
 		return ">="
 	elseif op == ">" then
@@ -611,7 +636,7 @@ end
 -- Extract numeric value from a type (LNumber or Union wrapping a single literal)
 -- Ranges return nil as they can't represent a single number.
 -- Callers always pass NattLua type objects, never raw Lua numbers.
-local function extract_numeric(val)
+local function extract_numeric(val--[[#: TypeObject]])
 	if not val then return nil end
 
 	if val.Type == "number" and val.GetData then
@@ -639,7 +664,7 @@ local function extract_numeric(val)
 end
 
 -- Check if a < b relation holds
-local function rel_holds(a_val, b_val, op)
+local function rel_holds(a_val--[[#: TypeObject]], b_val--[[#: TypeObject]], op--[[#: string]])
 	if op == "<" then
 		return a_val < b_val
 	elseif op == ">" then
@@ -655,7 +680,7 @@ end
 
 -- Narrow a domain (union or range) against a literal numeric value
 -- Returns narrowed domain or nil if no change
-function META:NarrowDomainByLiteral(domain, literal_val, op)
+function META:NarrowDomainByLiteral(domain--[[#: TypeObject]], literal_val--[[#: TypeObject]], op--[[#: string]])
 	local lit_num = extract_numeric(literal_val)
 
 	if not lit_num then return nil end
@@ -671,7 +696,7 @@ function META:NarrowDomainByLiteral(domain, literal_val, op)
 			if not elem_num then
 				-- elem is a range, generic number, or other non-literal
 				-- try to narrow it recursively
-				local narrowed, empty = META:NarrowDomainByLiteral(elem, literal_val, op)
+				local narrowed, empty = self:NarrowDomainByLiteral(elem, literal_val, op)
 
 				if empty then
 					-- Empty result, drop the element
@@ -694,7 +719,7 @@ function META:NarrowDomainByLiteral(domain, literal_val, op)
 
 		if changed or new_union:GetCardinality() < (#data) then return new_union end
 	elseif domain.Type == "range" then
-		local min, max = domain:GetMin(), domain:GetMax()
+		local min, max = (domain--[[# as TRange]]):GetMin(), (domain--[[# as TRange]]):GetMax()
 		local new_min, new_max = min, max
 
 		if op == "<" then
@@ -744,7 +769,7 @@ end
 
 -- Narrow two ranges based on a relational constraint
 -- Also handles "number" type (treated as -inf..inf)
-function META:NarrowRangeByRelational(range_a, range_b, op)
+function META:NarrowRangeByRelational(range_a--[[#: TypeObject]], range_b--[[#: TypeObject]], op--[[#: string]])
 	-- Handle "number" type as infinite range
 	local a_min, a_max
 
@@ -809,14 +834,14 @@ function META:NarrowRangeByRelational(range_a, range_b, op)
 end
 
 -- Helper to extract numeric value from a type element
-local function get_num(val)
+local function get_num(val--[[#: TypeObject]])
 	if val.Type == "number" and val:IsLiteral() then return val:GetData() end
 
 	return nil
 end
 
 -- Narrow two unions based on a relational constraint (extracted from original NarrowByRelational)
-function META:NarrowUnionByRelational(domain_a, domain_b, op)
+function META:NarrowUnionByRelational(domain_a--[[#: TypeObject]], domain_b--[[#: TypeObject]], op--[[#: string]])
 	local a_data = domain_a:GetData()
 	local b_data = domain_b:GetData()
 	-- Filter domain_a: keep only values where a op b holds for at least one b
@@ -882,7 +907,7 @@ function META:NarrowUnionByRelational(domain_a, domain_b, op)
 end
 
 -- Narrow union_a vs range_b based on relational constraint
-function META:NarrowUnionRangeByRelational(union_a, range_b, op)
+function META:NarrowUnionRangeByRelational(union_a--[[#: TypeObject]], range_b--[[#: TypeObject]], op--[[#: string]])
 	local a_data = union_a:GetData()
 	local b_min, b_max
 
@@ -956,7 +981,7 @@ end
 
 -- Add an arithmetic dependency: result = left op right
 -- left and right are upvalues, result is an upvalue
-function META:AddArithmetic(result, op, left, right)
+function META:AddArithmetic(result--[[#: TUpvalue]], op--[[#: string]], left--[[#: TypeObject]], right--[[#: TypeObject]])
 	local id = self:next_id()
 	local constraint = {
 		id = id,
@@ -992,7 +1017,7 @@ end
 
 -- Add a table field dependency: tbl[field] depends on source_upvalue
 -- When source_upvalue narrows, the table field should narrow too
-function META:AddTableFieldDependency(tbl, field, source_upvalue)
+function META:AddTableFieldDependency(tbl--[[#: TypeObject]], field--[[#: TypeObject]], source_upvalue--[[#: TUpvalue]])
 	-- narrowing is applied by mutating the table, which only makes sense for actual tables
 	-- (the object may be any, nil, a union, etc. if it was not typed or the assignment was invalid)
 	if tbl.Type ~= "table" then return nil end
@@ -1011,7 +1036,7 @@ function META:AddTableFieldDependency(tbl, field, source_upvalue)
 end
 
 -- Get all table field constraints for a source upvalue
-function META:GetTableFieldDependencies(source)
+function META:GetTableFieldDependencies(source--[[#: string]])
 	local deps = {}
 	local t = self:get_dependents(source)
 
@@ -1030,7 +1055,7 @@ end
 
 -- Propagate narrowing to table fields when a source upvalue narrows
 -- Called during RecomputeArithmeticFor / Narrow propagation
-function META:PropagateTableFieldNarrowing(source_upvalue)
+function META:PropagateTableFieldNarrowing(source_upvalue--[[#: TUpvalue]])
 	local new_domain = self:GetDomain(source_upvalue)
 
 	if not new_domain then return end
@@ -1052,7 +1077,7 @@ end
 -- Apply table field narrowing to actual table objects
 -- Called after arithmetic dependencies are recomputed in if-block handler
 -- analyzer: required, used for MutateTable
-function META:ApplyTableFieldNarrowing(analyzer)
+function META:ApplyTableFieldNarrowing(analyzer--[[#: Analyzer]])
 	for _, entry in ipairs(self.table_field_domains) do
 		entry.domain:SetUpvalue(nil)
 		analyzer:MutateTable(entry.table, entry.field, entry.domain, true)
@@ -1060,7 +1085,7 @@ function META:ApplyTableFieldNarrowing(analyzer)
 end
 
 -- Get all arithmetic constraints for a result upvalue
-function META:GetArithmeticConstraints(result)
+function META:GetArithmeticConstraints(result--[[#: TUpvalue]])
 	local constraints = {}
 	local t = self:get_dependents(result)
 
@@ -1078,13 +1103,13 @@ function META:GetArithmeticConstraints(result)
 end
 
 -- Check if an upvalue has arithmetic dependencies
-function META:HasArithmeticDependencies(upvalue)
+function META:HasArithmeticDependencies(upvalue--[[#: TUpvalue]])
 	return #self:GetArithmeticConstraints(upvalue) > 0
 end
 
 -- Narrow an upvalue's domain and propagate to dependents (single step)
 -- Returns true if the domain actually changed
-function META:Narrow(upvalue, new_domain, visited)
+function META:Narrow(upvalue--[[#: TUpvalue]], new_domain--[[#: TypeObject]], visited--[[#: Map<|TUpvalue, true|> | nil]])
 	visited = visited or {}
 
 	if visited[upvalue] then return false end
@@ -1179,7 +1204,7 @@ end
 
 -- Propagate all domains until fixed point
 -- scope: current lexical scope for mutation tracking
-function META:PropagateUntilFixedPoint(scope)
+function META:PropagateUntilFixedPoint(scope--[[#: LexicalScope]])
 	local max_iterations = 50
 
 	for _ = 1, max_iterations do
@@ -1292,7 +1317,7 @@ function META:PropagateUntilFixedPoint(scope)
 end
 
 -- Check if two upvalues are equality-correlated
-function META:AreEqualityCorrelated(a, b)
+function META:AreEqualityCorrelated(a--[[#: TypeObject]], b--[[#: TypeObject]])
 	if not a or not b then return false end
 
 	local class_a = self:equiv_class(a)
@@ -1301,7 +1326,7 @@ function META:AreEqualityCorrelated(a, b)
 end
 
 -- Check if two upvalues have an inequality constraint between them
-function META:AreInequalityCorrelated(a, b)
+function META:AreInequalityCorrelated(a--[[#: TypeObject]], b--[[#: TypeObject]])
 	if not a or not b then return false end
 
 	local deps_a = self:get_dependents(a)
@@ -1325,7 +1350,7 @@ end
 
 -- Compute the result of an arithmetic constraint
 -- Handles equality correlation: if left==right, only compute matching pairs
-function META:ComputeArithmetic(constraint)
+function META:ComputeArithmetic(constraint--[[#: Constraint]])
 	-- Use GetEffectiveDomain to fall back to upvalue's own value when domain is nil/empty
 	local left_domain = constraint.left and self:GetEffectiveDomain(constraint.left)
 	-- For right operand: use domain if it's an upvalue, otherwise use the literal value directly
@@ -1455,7 +1480,7 @@ end
 
 -- Recompute an arithmetic constraint if operands are available
 -- Returns the new result domain or nil if not available
-function META:RecomputeArithmetic(constraint, visited)
+function META:RecomputeArithmetic(constraint--[[#: Constraint]], visited--[[#: Map<|Constraint, true|> | nil]])
 	local left_domain = self:GetDomain(constraint.left)
 	local right_domain = constraint.right and self:GetDomain(constraint.right)
 
@@ -1481,7 +1506,7 @@ function META:GetDirtyArithmeticConstraints()
 end
 
 -- Clear dirty flag for a constraint
-function META:ClearDirty(cid)
+function META:ClearDirty(cid--[[#: number]])
 	local c = self.constraints[cid]
 
 	if c then c.dirty = false end
@@ -1489,7 +1514,7 @@ end
 
 -- Query relationship between two upvalues
 -- Returns: true (equal), false (inequal), or nil (unknown)
-function META:QueryRelationship(a, b)
+function META:QueryRelationship(a--[[#: TypeObject]], b--[[#: TypeObject]])
 	local deps_a = self:get_dependents(a)
 
 	if not deps_a then return nil end
@@ -1607,7 +1632,7 @@ function META:Fork()
 end
 
 -- Merge: union domains from two stores (for disjunction branches)
-function META:Merge(other)
+function META:Merge(other--[[#: META.@SelfArgument]])
 	local Union = require("nattlua.types.union").Union
 
 	for upvalue, domain in pairs(other.domains) do
@@ -1697,7 +1722,7 @@ function META:ClearEqualityConstraints()
 end
 
 -- Get effective domain for an upvalue (narrowed if available, otherwise from upvalue)
-function META:GetEffectiveDomain(upvalue)
+function META:GetEffectiveDomain(upvalue--[[#: TUpvalue]])
 	if self:GetDomain(upvalue) then return self:GetDomain(upvalue) end
 
 	return upvalue.Type == "upvalue" and upvalue:GetValue()
@@ -1705,7 +1730,7 @@ end
 
 -- Recompute all arithmetic dependencies (uses ComputeArithmetic which handles correlation)
 -- scope: current lexical scope for mutation tracking
-function META:RecomputeAllArithmetic(scope)
+function META:RecomputeAllArithmetic(scope--[[#: LexicalScope]])
 	for _, c in pairs(self.constraints) do
 		if c.type ~= "arithmetic" then goto continue end
 
@@ -1738,12 +1763,12 @@ function META:next_id()
 	return self.constraint_id
 end
 
-function META:add_dependent(upvalue, cid)
+function META:add_dependent(upvalue--[[#: TUpvalue]], cid--[[#: number]])
 	self.dependents[upvalue] = self.dependents[upvalue] or {}
 	table.insert(self.dependents[upvalue], cid)
 end
 
-function META:get_dependents(upvalue)
+function META:get_dependents(upvalue--[[#: TUpvalue]])
 	return self.dependents[upvalue]
 end
 
@@ -1753,7 +1778,7 @@ do
 	do
 		local LString = require("nattlua.types.string").LString
 
-		function META:TrackTableFieldDependency(analyzer, node, tbl, key)
+		function META:TrackTableFieldDependency(analyzer--[[#: Analyzer]], node--[[#: Node]], tbl--[[#: TypeObject]], key--[[#: TypeObject]])
 			local rhs = node.value_expression
 
 			if rhs.Type == "expression_value" and rhs.value then
@@ -1781,7 +1806,7 @@ do
 	-- ----------------------------------------------------------------
 	local AnalyzeAtomicValue = require("nattlua.analyzer.expressions.atomic_value").AnalyzeAtomicValue
 
-	function META:QueryCorrelatedComputation(op, l, r)
+	function META:QueryCorrelatedComputation(op--[[#: string]], l--[[#: TypeObject]], r--[[#: TypeObject]])
 		local l_upvalue = l:GetUpvalue()
 		local r_upvalue = r:GetUpvalue()
 		local has_l_upvalue = l_upvalue ~= nil and l_upvalue ~= false
@@ -1872,7 +1897,7 @@ do
 	-- new_union   : the computed result
 	-- tag_info    : the table returned by QueryCorrelatedComputation
 	-- source_map  : { [result_type] = source_type, ... } built by caller
-	function META:TagCorrelatedResult(new_union, tag_info, source_map)
+	function META:TagCorrelatedResult(new_union--[[#: TypeObject]], tag_info--[[#: {pairs = List<|{TypeObject, TypeObject}|>, track_sources = boolean | nil, [string] = any}]], source_map--[[#: Map<|TypeObject, TypeObject|>]])
 		if tag_info.tag_key then
 			self:TagEquivalence(new_union, tag_info.tag_key)
 
@@ -1888,7 +1913,7 @@ do
 	-- original_r: right operand node
 	-- l: left atomic value (for literal tracking)
 	-- r: right atomic value (for literal tracking)
-	function META:TrackEqualityCorrelation(op, l, r)
+	function META:TrackEqualityCorrelation(op--[[#: string]], l--[[#: TypeObject]], r--[[#: TypeObject]])
 		if op ~= "==" and op ~= "~=" and op ~= "!=" then return end
 
 		local l_upvalue, r_upvalue = l:GetUpvalue(), r:GetUpvalue()
@@ -1919,14 +1944,14 @@ do
 	-- r_upvalue: right operand upvalue (or nil if literal)
 	-- l: left atomic value (for literal tracking)
 	-- r: right atomic value (for literal tracking)
-	function META:TrackRelationalCorrelation(op, l, r)
+	function META:TrackRelationalCorrelation(op--[[#: string]], l--[[#: TypeObject]], r--[[#: TypeObject]])
 		if op ~= "<" and op ~= ">" and op ~= "<=" and op ~= ">=" then return end
 
 		local l_upvalue, r_upvalue = l:GetUpvalue(), r:GetUpvalue()
 
 		-- Track relational constraint between upvalues
 		-- Skip if either side's current value is a single literal number (can't be narrowed)
-		local function is_single_literal(domain)
+		local function is_single_literal(domain--[[#: TypeObject]])
 			return domain and domain.Type == "number" and domain.IsLiteral and domain:IsLiteral()
 		end
 
@@ -1973,7 +1998,7 @@ do
 		local LString = require("nattlua.types.string").LString
 
 		-- Extract upvalues from an expression
-		local function ExtractExpressionUpvalues(analyzer, expr)
+		local function ExtractExpressionUpvalues(analyzer--[[#: Analyzer]], expr--[[#: Node]])
 			if not expr then return {} end
 
 			local upvalues = {}
@@ -2011,7 +2036,7 @@ do
 		-- Track arithmetic dependencies from a binary expression (left op right -> result_upvalue)
 		-- analyzer: the analyzer context with ExtractExpressionUpvalues method
 		-- statement: the local assignment statement (contains .right)
-		function META:TrackArithmeticDependencies(analyzer, result_upvalue, exp_val)
+		function META:TrackArithmeticDependencies(analyzer--[[#: Analyzer]], result_upvalue--[[#: TUpvalue]], exp_val--[[#: TypeObject]])
 			if not result_upvalue then return end
 
 			local op = exp_val.value.sub_type or exp_val.value:GetValueString()
@@ -2055,7 +2080,7 @@ do
 
 	-- Recompute arithmetic dependencies for an upvalue when it narrows
 	-- Uses the constraint store's effective domain (includes narrowed values)
-	function META:RecomputeArithmeticFor(upvalue)
+	function META:RecomputeArithmeticFor(upvalue--[[#: TUpvalue]])
 		-- Check arithmetic constraints where this upvalue is an operand
 		local deps = self:get_dependents(upvalue)
 
@@ -2096,7 +2121,7 @@ end
 --
 -- scope: current lexical scope for mutation tracking
 -- original_values: table mapping upvalue -> original domain (saved before if)
-function META:ApplyEarlyReturnNarrowing(scope, original_values)
+function META:ApplyEarlyReturnNarrowing(scope--[[#: LexicalScope]], original_values--[[#: Map<|TUpvalue, TypeObject|>]])
 	if not original_values then return end
 
 	-- Collect equality constraints with literals (only "==", not "~=")
@@ -2159,8 +2184,8 @@ function META:ApplyEarlyReturnNarrowing(scope, original_values)
 			if not current_domain then goto continue end
 
 			-- Negate the operator: truthy was x >= 5, complement is x < 5
-			local neg_op = META:NegateRelationalOp(c.op)
-			local narrowed, empty = META:NarrowDomainByLiteral(current_domain, c.b, neg_op)
+			local neg_op = self:NegateRelationalOp(c.op)
+			local narrowed, empty = self:NarrowDomainByLiteral(current_domain, c.b, neg_op)
 
 			if empty then
 				-- Complement is empty (unreachable code)
@@ -2176,9 +2201,9 @@ function META:ApplyEarlyReturnNarrowing(scope, original_values)
 			if not current_domain then goto continue end
 
 			-- Invert then negate: for "x >= 5" where x is on right side
-			local inv_op = META:InvertRelationalOp(c.op)
-			local neg_op = META:NegateRelationalOp(inv_op)
-			local narrowed, empty = META:NarrowDomainByLiteral(current_domain, c.a, neg_op)
+			local inv_op = self:InvertRelationalOp(c.op)
+			local neg_op = self:NegateRelationalOp(inv_op)
+			local narrowed, empty = self:NarrowDomainByLiteral(current_domain, c.a, neg_op)
 
 			if empty then
 				narrowed_upvalues[c.b] = nil
@@ -2205,7 +2230,7 @@ end
 
 -- Remove specific types from a domain (union or range)
 -- Returns a new domain with the specified types removed, or nil if no change
-function META:RemoveTypesFromDomain(domain, types_to_remove)
+function META:RemoveTypesFromDomain(domain--[[#: TypeObject]], types_to_remove--[[#: List<|TypeObject|>]])
 	if not domain then return nil end
 
 	if domain.Type == "union" then
@@ -2240,7 +2265,7 @@ function META:RemoveTypesFromDomain(domain, types_to_remove)
 				local min, max
 
 				if domain.Type == "range" then
-					min, max = domain:GetMin(), domain:GetMax()
+					min, max = (domain--[[# as TRange]]):GetMin(), (domain--[[# as TRange]]):GetMax()
 				elseif domain:IsLiteral() then
 					-- a single value has no complement we can represent as a range
 					return nil
@@ -2288,14 +2313,14 @@ function META:GetAllTrackedUpvalues()
 end
 
 -- Clear domains for a set of upvalues
-function META:ClearDomainsFor(upvalues)
+function META:ClearDomainsFor(upvalues--[[#: List<|TUpvalue|>]])
 	for upvalue in pairs(upvalues) do
 		self:RemoveDomain(upvalue)
 	end
 end
 
 -- Mark all arithmetic constraints as dirty
-function META:MarkConstraintsDirty(what)
+function META:MarkConstraintsDirty(what--[[#: string]])
 	for _, c in pairs(self.constraints) do
 		if c.type == what then c.dirty = true end
 	end
@@ -2376,7 +2401,7 @@ end
 -- Check if a condition expression has "or" as its top-level operator.
 -- Used to skip equality narrowing for or-conditions, since the constraint
 -- store handles fork/merge semantics separately.
-function META:IsOrCondition(expr)
+function META:IsOrCondition(expr--[[#: Node]])
 	if not expr then return false end
 
 	local n = expr
@@ -2420,7 +2445,7 @@ end
 -- Check if a condition expression has an "and" in it. What is known when such a condition is false
 -- is that one of its parts is false, not that all of them are, so the complement can't be narrowed
 -- from the constraints of its parts. x > 0 and y > 0 being false does not mean y <= 0.
-function META:ContainsAndCondition(expr)
+function META:ContainsAndCondition(expr--[[#: Node]])
 	if not expr then return false end
 
 	if expr.Type == "expression_binary_operator" and expr.value then
@@ -2459,7 +2484,7 @@ function META:SnapshotOriginalValues()
 end
 
 -- Restore upvalue values to a previous snapshot.
-function META:RestoreOriginalValues(original_values)
+function META:RestoreOriginalValues(original_values--[[#: Map<|TUpvalue, TypeObject|>]])
 	for upvalue, orig_value in pairs(original_values) do
 		upvalue:SetValue(orig_value)
 	end
@@ -2471,7 +2496,7 @@ end
 -- so mutations take effect before arithmetic recomputation.
 -- Apply initial narrowing for a truthy branch (equality + relational + propagation).
 -- scope: current lexical scope for mutation tracking
-function META:ApplyBranchNarrowing(scope)
+function META:ApplyBranchNarrowing(scope--[[#: LexicalScope]])
 	-- Equality narrowing without scope: only computes internal domain intersections.
 	-- Actual upvalue mutation is done by the narrowing_store.
 	self:ApplyEqualityNarrowing()
@@ -2483,7 +2508,7 @@ end
 -- Recompute arithmetic and table field narrowing after mutations are applied.
 -- scope: current lexical scope for mutation tracking
 -- analyzer: required, used for MutateTable
-function META:RecomputeAfterMutations(scope, analyzer)
+function META:RecomputeAfterMutations(scope--[[#: LexicalScope]], analyzer--[[#: Analyzer]])
 	self:RecomputeAllArithmetic(scope)
 	self:ApplyTableFieldNarrowing(analyzer)
 end
@@ -2491,7 +2516,7 @@ end
 -- Apply initial narrowing for an else (falsy) branch.
 -- scope: current lexical scope for mutation tracking
 -- original_values: snapshot from SnapshotOriginalValues (taken before any branch).
-function META:ApplyElseBranchNarrowing(scope, original_values, has_and_condition)
+function META:ApplyElseBranchNarrowing(scope--[[#: LexicalScope]], original_values--[[#: Map<|TUpvalue, TypeObject|>]], has_and_condition--[[#: boolean | nil]])
 	self:RestoreOriginalValues(original_values)
 	self:ClearDomainsFor(original_values)
 
@@ -2504,7 +2529,7 @@ end
 -- scope: current lexical scope for mutation tracking
 -- analyzer: required, used for MutateTable
 -- original_values: snapshot from SnapshotOriginalValues (taken before any branch).
-function META:ApplyPostIfNarrowing(scope, analyzer, original_values, has_and_condition)
+function META:ApplyPostIfNarrowing(scope--[[#: LexicalScope]], analyzer--[[#: Analyzer]], original_values--[[#: Map<|TUpvalue, TypeObject|>]], has_and_condition--[[#: boolean | nil]])
 	if not (scope:DidCertainReturn() or scope:DidUncertainReturn()) then return end
 
 	if not has_and_condition then

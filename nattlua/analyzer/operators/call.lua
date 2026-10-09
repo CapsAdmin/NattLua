@@ -169,13 +169,13 @@ do
 
 	local function call_function_internal(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])
 		-- mark the object as called so the unreachable code step won't call it
-		obj:SetCalled(true)
-		obj:SetCallCount(obj:GetCallCount() + 1)
+		;(obj--[[# as TFunction]]):SetCalled(true)
+		;(obj--[[# as TFunction]]):SetCallCount((obj--[[# as TFunction]]):GetCallCount() + 1)
 
 		-- infer any uncalled functions in the arguments to get their return type
 		for i, b in ipairs(input:GetData()) do
 			if b.Type == "function" and not b:IsCalled() and not b:IsExplicitOutputSignature() then
-				local a = obj:GetInputSignature():GetWithNumber(i)
+				local a = (obj--[[# as TFunction]]):GetInputSignature():GetWithNumber(i)
 
 				if
 					a and
@@ -219,9 +219,9 @@ do
 			end
 		end
 
-		if obj:GetAnalyzerFunction() then
+		if (obj--[[# as TFunction]]):GetAnalyzerFunction() then
 			return call_analyzer(self, obj, input)
-		elseif obj:GetFunctionBodyNode() then
+		elseif (obj--[[# as TFunction]]):GetFunctionBodyNode() then
 			return call_body(self, obj, input)
 		end
 

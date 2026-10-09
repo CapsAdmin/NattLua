@@ -52,9 +52,9 @@ return {
 					if obj == contract then
 						if obj:GetMetaTable() then
 							analyzer:MutateTable(obj, key, val)
-							return obj:SetExplicit(key, val)
+							return (obj--[[# as TTable]]):SetExplicit(key, val)
 						else
-							existing = obj:GetMutatedValue(key, analyzer:GetScope())
+							existing = (obj--[[# as TTable]]):GetMutatedValue(key, analyzer:GetScope())
 						end
 					else
 						existing, err = contract:Get(key)
@@ -62,8 +62,8 @@ return {
 
 					if existing then
 						if val.Type == "function" and existing.Type == "function" then
-							if val:GetInputIdentifiers() then
-								for i, v in ipairs(val:GetInputIdentifiers()) do
+							if (val--[[# as TFunction]]):GetInputIdentifiers() then
+								for i, v in ipairs((val--[[# as TFunction]]):GetInputIdentifiers()) do
 									if not existing:GetInputIdentifiers()[i] then
 										analyzer:Error(error_messages.too_many_arguments())
 
@@ -74,11 +74,11 @@ return {
 								analyzer:Error(error_messages.too_few_arguments())
 							end
 
-							val:SetInputSignature(existing:GetInputSignature())
-							val:SetOutputSignature(existing:GetOutputSignature())
-							val:SetExplicitOutputSignature(true)
-							val:SetExplicitInputSignature(true)
-							val:SetCalled(false)
+							;(val--[[# as TFunction]]):SetInputSignature(existing:GetInputSignature())
+							;(val--[[# as TFunction]]):SetOutputSignature(existing:GetOutputSignature())
+							;(val--[[# as TFunction]]):SetExplicitOutputSignature(true)
+							;(val--[[# as TFunction]]):SetExplicitInputSignature(true)
+							;(val--[[# as TFunction]]):SetCalled(false)
 						end
 
 						local ok, err = shared.IsSubsetOf(val, existing)
@@ -108,7 +108,7 @@ return {
 
 						if obj == contract then
 							analyzer:MutateTable(obj, key, val)
-							obj:SetExplicit(key, val)
+							;(obj--[[# as TTable]]):SetExplicit(key, val)
 						end
 					end
 				elseif analyzer:IsTypesystem() then
@@ -118,7 +118,7 @@ return {
 
 			if analyzer:IsTypesystem() then
 				if val.Type ~= "symbol" or not val:IsNil() then
-					return obj:SetExplicit(key, val)
+					return (obj--[[# as TTable]]):SetExplicit(key, val)
 				else
 					return obj:Set(key, val)
 				end

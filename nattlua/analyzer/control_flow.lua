@@ -412,7 +412,7 @@ return function(META--[[#: ref any]])
 
 		-- copies of a function (like the ones made when a table is passed to an any call) are the same function
 		local function get_function_key(obj--[[#: TypeObject]])
-			return obj.GetFunctionBodyNode and obj:GetFunctionBodyNode() or obj
+			return (obj--[[# as TFunction]]).GetFunctionBodyNode and (obj--[[# as TFunction]]):GetFunctionBodyNode() or obj
 		end
 
 		function META:PushCallFrame(obj, call_node--[[#: Node]], not_recursive_call--[[#: boolean | nil]])

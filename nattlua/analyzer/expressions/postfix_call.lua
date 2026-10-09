@@ -165,7 +165,7 @@ return {
 				returned_tuple.Type == "tuple" and
 				returned_tuple:HasOneValue()
 			then
-				returned_tuple = returned_tuple:GetWithNumber(1)
+				returned_tuple = (returned_tuple--[[# as TTuple]]):GetWithNumber(1)
 			end
 		end
 
