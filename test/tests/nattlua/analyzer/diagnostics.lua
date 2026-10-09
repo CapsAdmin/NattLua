@@ -395,3 +395,14 @@ test("checking a field a lot of times in a function does not run out of mutation
 	local diagnostics = diagnose(table.concat(code, "\n"))
 	equal(#diagnostics, 0)
 end)
+
+test("a loop over something that is not known goes from where it starts", function()
+	local diagnostics = diagnose[[
+		local function f(x: any)
+			for i = 1, #x do
+				if i > 1 then print(i) end
+			end
+		end
+	]]
+	equal(#diagnostics, 0)
+end)

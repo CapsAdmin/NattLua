@@ -109,8 +109,9 @@ return {
 		else
 			-- Non-literal case with enhanced uncertainty
 			if literal_init then
-				if max:IsNumeric() then
-					if not max:IsLiteral() then
+				-- when the end is not known the variable is anything from where it starts
+				if max:IsNumeric() or max.Type == "any" then
+					if max.Type == "any" or not max:IsLiteral() then
 						init = LNumberRange(literal_init, math.huge)
 					elseif literal_max then
 						init = LNumberRange(literal_init, literal_max)
