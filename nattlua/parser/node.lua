@@ -1017,7 +1017,7 @@ end
 
 META:IsSet("Unreachable", nil--[[# as boolean | nil]])
 
-function META:Render(config)
+function META:Render(config--[[#: Partial<|import("~/nattlua/emitter/config.nlua")|> | nil]])--[[#: string]]
 	config = config or
 		{
 			pretty_print = true,
@@ -1050,7 +1050,7 @@ function META:Render(config)
 		end
 	end
 
-	local em = emitter.New(config)--[[# as NodeEmitter]]
+	local em = (emitter.New--[[# as function=(any)>(NodeEmitter)]])(config)
 
 	if self.is_expression then
 		em:EmitExpression(self)

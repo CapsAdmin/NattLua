@@ -22,6 +22,11 @@ local B = string.byte
 
 --[[#local type ParserConfig = import("~/nattlua/parser/config.nlua")]]
 --[[#local type EmitterConfig = import("~/nattlua/emitter/config.nlua")]]
+-- the config the emitter has is the one it was given with what it needs to have filled in
+--[[#local type EmitterSettings = EmitterConfig & {
+	max_argument_length = number,
+	max_line_length = number,
+}]]
 return function()
 	local META = class.CreateTemplate("emitter")
 	--[[#type META.@Name = "Emitter"]]
@@ -31,7 +36,7 @@ return function()
 	--[[#type META.@SelfArgument.level = number]]
 	--[[#type META.@SelfArgument.out = List<|string|>]]
 	--[[#type META.@SelfArgument.i = number]]
-	--[[#type META.@SelfArgument.config = EmitterConfig]]
+	--[[#type META.@SelfArgument.config = EmitterSettings]]
 	--[[#type META.@SelfArgument.last_non_space_index = false | number]]
 	--[[#type META.@SelfArgument.last_newline_index = false | number]]
 	--[[#type META.@SelfArgument.force_newlines = false | List<|boolean|>]]
@@ -50,30 +55,24 @@ return function()
 		function META:IsNodeUnused(node--[[#: Node]])
 			if not self.config.remove_unused then return false end
 
-			local types = node:GetAssociatedTypes()
+			local has_upvalue = false
 
-			if types then
-				local has_upvalue = false
+			for _, typ in ipairs(node:GetAssociatedTypes()) do
+				if type(typ) == "table" and typ.Type == "upvalue" then
+					has_upvalue = true
 
-				for _, typ in ipairs(types) do
-					if type(typ) == "table" and typ.Type == "upvalue" then
-						has_upvalue = true
-
-						if
-							typ.RuntimeUseCount > 0 or
-							typ:GetUseCount() > 0 or
-							typ:GetKey() == "_" or
-							typ:GetKey() == "..."
-						then
-							return false
-						end
+					if
+						typ.RuntimeUseCount > 0 or
+						typ:GetUseCount() > 0 or
+						typ:GetKey() == "_" or
+						typ:GetKey() == "..."
+					then
+						return false
 					end
 				end
-
-				if has_upvalue then return true end
 			end
 
-			return false
+			return has_upvalue
 		end
 
 		function META:IsUnused(node--[[#: Node]])
@@ -257,7 +256,8 @@ return function()
 				self.config.pretty_print == true and
 				self.inside_call_expression
 			then
-				self.tracking_indents = self.tracking_indents or {}
+				local tracking = self.tracking_indents or {}
+				self.tracking_indents = tracking
 
 				if type(self.config.extra_indent[token:GetValueString()]) == "table" then
 					self:Indent()
@@ -265,25 +265,19 @@ return function()
 
 					if type(info.to) == "table" then
 						for to in pairs(info.to) do
-							local indents = self.tracking_indents[to] or {}
-							self.tracking_indents[to] = indents
+							local indents = tracking[to] or {}
+							tracking[to] = indents
 							table.insert(indents, {info = info, level = self.level})
 						end
 					else
-						local indents = self.tracking_indents[info.to] or {}
-						self.tracking_indents[info.to] = indents
+						local indents = tracking[info.to] or {}
+						tracking[info.to] = indents
 						table.insert(indents, {info = info, level = self.level})
 					end
-				elseif self.tracking_indents[token:GetValueString()] then
-					for _, info in ipairs(assert(self.tracking_indents[token:GetValueString()])) do
+				elseif tracking[token:GetValueString()] then
+					for _, info in ipairs(assert(tracking[token:GetValueString()])) do
 						if info.level == self.level or info.level == self.pre_toggle_level then
 							self:Outdent()
-							local info = self.tracking_indents[token:GetValueString()]
-
-							for key, val in pairs(self.tracking_indents) do
-								if info == val.info then self.tracking_indents[key] = nil end
-							end
-
 							self:RemoveIndentFromLastIndentLine()
 
 							if self.toggled_indents then
@@ -298,13 +292,14 @@ return function()
 				end
 
 				if self.config.extra_indent[token:GetValueString()] == "toggle" then
-					self.toggled_indents = self.toggled_indents or {}
+					local toggled = self.toggled_indents or {}--[[# as Map<|string, true|>]]
+					self.toggled_indents = toggled
 
-					if not self.toggled_indents[token:GetValueString()] then
-						self.toggled_indents[token:GetValueString()] = true
+					if not toggled[token:GetValueString()] then
+						toggled[token:GetValueString()] = true
 						self.pre_toggle_level = self.level
 						self:Indent()
-					elseif self.toggled_indents[token:GetValueString()] then
+					else
 						self:RemoveIndentFromLastIndentLine()
 					end
 				end
@@ -438,7 +433,7 @@ return function()
 			end
 		end
 
-		function META:ShouldLineBreakNode(node--[[#: Node]])
+		function META:ShouldLineBreakNode(node--[[#: Node]])--[[#: boolean]]
 			if self.config.pretty_print ~= true then return false end
 
 			if node.Type == "expression_table" or node.Type == "expression_type_table" then
@@ -584,7 +579,7 @@ return function()
 						if root and root.Type ~= "statement_root" then root = root.RootStatement end
 
 						if root then
-							local content = root:Render(self.config or {})
+							local content = (root--[[# as Node]]):Render(self.config)
 
 							if content:sub(1, 1) == "#" then content = "--" .. content end
 
@@ -933,11 +928,11 @@ return function()
 				return Lexer(Code(str, "@emitter_call")):GetTokens()
 			end)
 
-			if not ok or not tokens then return 0 end
+			if not (ok--[[# as boolean]]) or not tokens then return 0 end
 
 			local count = 0
 
-			for _, token in ipairs(tokens) do
+			for _, token in ipairs(tokens--[[# as List<|Token|>]]) do
 				if
 					token.type ~= "space" and
 					token.type ~= "line_comment" and
@@ -973,8 +968,6 @@ return function()
 			end
 
 			if self:ShouldLineBreakNode(expression) then return true end
-
-			if not node.Code then return false end
 
 			local start
 			local stop
@@ -1536,7 +1529,7 @@ return function()
 	end
 
 	function META:EmitIfStatement(node--[[#: Node]])
-		local short = not self:ShouldLineBreakNode(node)
+		local short = not (self:ShouldLineBreakNode(node)--[[# as boolean]])
 
 		for i = 1, #node.statements do
 			if node.expressions[i] then
@@ -1860,17 +1853,19 @@ return function()
 			self:Whitespace("\t")
 			self:EmitStatement(node)
 
+			local next_node = tbl[i + 1]
+
 			if
 				node.Type ~= "statement_semicolon" and
 				node.Type ~= "statement_end_of_file" and
-				tbl[i + 1] and
-				tbl[i + 1].Type ~= "statement_end_of_file"
+				next_node and
+				next_node.Type ~= "statement_end_of_file"
 			then
 				self:Whitespace("\n")
 			end
 
 			if general_kind(self, node) == "other" then
-				if tbl[i + 1] and general_kind(self, tbl[i + 1]) == "expression_statement" then
+				if next_node and general_kind(self, next_node) == "expression_statement" then
 					self:Whitespace("\n")
 				end
 			end
@@ -1882,8 +1877,8 @@ return function()
 
 		if #tbl == 0 then return false end
 
-		local first_node = tbl[1]
-		local last_node = tbl[#tbl]
+		local first_node = tbl[1]--[[# as Node]]
+		local last_node = tbl[#tbl]--[[# as Node]]
 		--first_node = first_node:GetStatement()
 		--last_node = last_node:GetStatement()
 		local start = first_node.code_start
@@ -1905,7 +1900,7 @@ return function()
 			self:PopForcedLineBreaking()
 
 			if i ~= #tbl then
-				self:EmitToken(tbl[i].tokens[","])
+				self:EmitToken((tbl[i]--[[# as Node]]).tokens[","])
 
 				if self:IsLineBreaking() then
 					self:Whitespace("\n")
@@ -1941,7 +1936,7 @@ return function()
 				end
 			end
 		elseif node:GetLastAssociatedType() and self.config.type_annotations ~= "explicit" then
-			local str = {}
+			local str = {}--[[# as List<|string|>]]
 			-- this iterates the first return tuple
 			local obj = node:GetLastAssociatedType():GetContract() or node:GetLastAssociatedType()
 
@@ -2019,7 +2014,8 @@ return function()
 	end
 
 	function META:EmitIdentifier(node--[[#: Node]])
-		if node.identifier then
+		-- which nodes have an identifier is told by the nodes
+		if (node.identifier--[[# as any]]) then
 			self:EmitToken(node.identifier)
 
 			if not self.config.omit_invalid_code then
@@ -2256,7 +2252,7 @@ return function()
 			local i = self.i
 			local emitted = self:StartEmittingInvalidLuaCode()
 			-- the method that emits the code is chosen by its name
-			local method = (self--[[# as any]])[func]
+			local method = (self--[[# as any]])[func]--[[# as function=(...any)>(...any)]]
 			method(self, ...)
 			self:StopEmittingInvalidLuaCode(emitted)
 
@@ -2542,11 +2538,14 @@ return function()
 		end
 	end
 
+	-- the emitter of c declarations has this, the emitter of code does not emit them
+	function META:EmitCDeclaration(node--[[#: Node]])--[[#: nil]] end
+
 	function META:TranslateToken(token--[[#: Token]])
 		return nil
 	end
 
-	function META.New(config--[[#: EmitterConfig]])
+	function META.New(config--[[#: EmitterConfig | nil]])
 		config = config or {}
 		config.max_argument_length = config.max_argument_length or 5
 		config.max_line_length = config.max_line_length or 80
@@ -2555,12 +2554,14 @@ return function()
 			config.comment_type_annotations = true
 		end
 
+		local settings = config--[[# as EmitterSettings]]
+
 		local self = META.NewObject(
 			{
 				level = 0,
 				out = {},
 				i = 1,
-				config = config,
+				config = settings,
 				last_non_space_index = false,
 				force_newlines = false,
 				during_comment_type = false,
