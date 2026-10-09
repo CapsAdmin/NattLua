@@ -154,7 +154,7 @@ test("argument that does not fit is the one highlighted", function()
 		local function f(a: number, b: string) end
 		f(1, 2)
 	]]
-	equal(d.msg, "argument # 2 : 2 is not a subset of string")
+	equal(d.msg, "argument #2: 2 is not a subset of string")
 	equal(d.text, "2")
 	equal(d.line, 2)
 	equal(d.column, 8)
@@ -176,7 +176,7 @@ test("argument that does not fit is the one highlighted", function()
 
 	-- the arguments of a function that is defined by the analyzer
 	local d = only[[local y = string.rep(1, 2)]]
-	equal(d.msg, "argument # 1 : 1 is not a subset of string")
+	equal(d.msg, "argument #1: 1 is not a subset of string")
 	equal(d.text, "1")
 
 	-- the values of the last expression are the remaining arguments
@@ -202,7 +202,7 @@ test("a variadic argument fits a parameter that can be nil", function()
 		end
 	]]
 	-- g is analyzed when nothing else called it, which is a deferred call
-	equal(d.msg:find("argument # 2 : number is not a subset of string", nil, true) ~= nil, true)
+	equal(d.msg:find("argument #2: number is not a subset of string", nil, true) ~= nil, true)
 	equal(d.text, "...")
 end)
 
@@ -491,4 +491,59 @@ test("select with the index zero", function()
 	local d = only[[local x = select(0, 1, 2)]]
 	equal(d.msg, "bad argument #1 to 'select' (index out of range)")
 	equal(d.text, "select(0, 1, 2)")
+end)
+
+test("indexing a nil says what is indexed and with what", function()
+	local d = only[[
+		local a = nil
+		local b = a.x
+	]]
+	equal(d.msg, "cannot index nil with \"x\"")
+	equal(d.text, "a.x")
+end)
+
+test("assigning to a field of a nil says what is indexed and with what", function()
+	local d = only[[
+		local a = {}
+		a.b.c = 1
+	]]
+	equal(d.msg, "cannot index nil with \"c\"")
+	equal(d.text, "a.b.c")
+end)
+
+test("calling something that is not a function says what it is", function()
+	local d = only[[
+		local f = 1
+		f()
+	]]
+	equal(d.msg, "1 cannot be called")
+	equal(d.text, "f()")
+
+	local d = only[[
+		local f = nil
+		f()
+	]]
+	equal(d.msg, "nil cannot be called")
+end)
+
+test("a method that a string does not have is a key that is missing", function()
+	local d = only[[
+		local s = "x"
+		s:nope()
+	]]
+	equal(d.msg, "\"x\" has no key \"nope\"")
+	equal(d.text, "s:nope")
+end)
+
+test("the number of an argument and of a return is written next to the # and the reason follows", function()
+	local d = only[[
+		local function f(a: number, b: string) return a end
+		f(1, 2)
+	]]
+	equal(d.msg, "argument #2: 2 is not a subset of string")
+
+	local d = only[[
+		local function f(): number return "x" end
+	]]
+	equal(d.msg, "return #1: \"x\" is not a subset of number")
 end)

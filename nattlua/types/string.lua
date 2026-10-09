@@ -58,8 +58,8 @@ function META:__tostring()
 	return "string"
 end
 
-function META:Get()
-	return false, error_messages.index_string_attempt()
+function META:Get(key--[[#: any]])
+	return false, error_messages.index_string_attempt(self, key)
 end
 
 function new(data--[[#: string | nil]], pattern--[[#: string | nil]])

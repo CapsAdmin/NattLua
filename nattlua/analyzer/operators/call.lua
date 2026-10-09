@@ -303,7 +303,7 @@ do
 end
 
 local function base_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])--[[#: TTuple | false, Reason | nil]]
-	return false, error_messages.invalid_type_call(self.Type, self)
+	return false, error_messages.invalid_type_call(self)
 end
 
 local function any_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])--[[#: TTuple | false, Reason | nil]]

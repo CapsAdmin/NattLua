@@ -75,11 +75,11 @@ function error_messages.because(msg--[[#: Reason]], reason--[[#: Reason]])--[[#:
 end
 
 function error_messages.argument(i--[[#: number]], reason--[[#: Reason]])
-	return {"argument #", i, ":", reason}
+	return {"argument #" .. i .. ":", reason}
 end
 
 function error_messages.return_(i--[[#: number]], reason--[[#: Reason]])
-	return {"return #", i, ":", reason}
+	return {"return #" .. i .. ":", reason}
 end
 
 function error_messages.table_key(reason--[[#: Reason]])
@@ -148,28 +148,14 @@ do -- modifier errors
 end
 
 do -- index errors
-	function error_messages.undefined_set(self--[[#: any]], key--[[#: any]], val--[[#: any]], type_name--[[#: string]])--[[#: Reason]]
-		return {
-			"undefined set:",
-			self,
-			"[",
-			key,
-			"] =",
-			val,
-			"on type",
-			type_name,
-		}
+	-- what is indexed is a nil, a boolean or a number, which has no keys at all, and that is the same for
+	-- reading and for assigning
+	function error_messages.undefined_set(self--[[#: any]], key--[[#: any]])--[[#: Reason]]
+		return {"cannot index", self, "with", key}
 	end
 
-	function error_messages.undefined_get(self--[[#: any]], key--[[#: any]], type_name--[[#: string]])--[[#: Reason]]
-		return {
-			"undefined get:",
-			self,
-			"[",
-			key,
-			"] on type",
-			type_name,
-		}
+	function error_messages.undefined_get(self--[[#: any]], key--[[#: any]])--[[#: Reason]]
+		return {"cannot index", self, "with", key}
 	end
 
 	function error_messages.table_index(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
@@ -198,8 +184,8 @@ do -- index errors
 		return {"index", i, "does not exist"}
 	end
 
-	function error_messages.index_string_attempt()--[[#: Reason]]
-		return {"attempt to index a string value"}
+	function error_messages.index_string_attempt(self--[[#: any]], key--[[#: any]])--[[#: Reason]]
+		return {self, "has no key", key}
 	end
 end
 
@@ -228,14 +214,8 @@ do -- subset errors
 end
 
 do -- operator errors
-	function error_messages.invalid_type_call(type_name--[[#: string]], obj--[[#: any]])--[[#: Reason]]
-		return {
-			"type",
-			type_name,
-			":",
-			obj,
-			"cannot be called",
-		}
+	function error_messages.invalid_type_call(obj--[[#: any]])--[[#: Reason]]
+		return {obj, "cannot be called"}
 	end
 
 	function error_messages.operation(op--[[#: any]], obj--[[#: any]], subject--[[#: string]])--[[#: Reason]]
@@ -344,8 +324,7 @@ end
 
 function error_messages.argument_mutation(i--[[#: number]], arg--[[#: any]])--[[#: Reason]]
 	return {
-		"argument #",
-		i,
+		"argument #" .. i,
 		arg,
 		"can be mutated by external call",
 	}

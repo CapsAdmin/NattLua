@@ -103,11 +103,11 @@ return function()
 
 	do -- operators
 		function META:Set(key--[[#: TBaseType | nil]], val--[[#: TBaseType | nil]])--[[#: false, Reason]]
-			return false, error_messages.undefined_set(self, key, val, self.Type)
+			return false, error_messages.undefined_set(self, key)
 		end
 
 		function META:Get(key--[[#: TBaseType]])--[[#: false, Reason]]
-			return false, error_messages.undefined_get(self, key, self.Type)
+			return false, error_messages.undefined_get(self, key)
 		end
 	end
 
