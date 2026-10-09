@@ -245,6 +245,20 @@ return function(META--[[#: ref any]])
 		return out
 	end
 
+	-- What an assertion says is true for the rest of the scope it is in, the code after it only runs when
+	-- it did not fail. However uncertain it is that the scope is run at all, like when it is called from a
+	-- condition. It is not when the assertion is only run if the left side of an or is not true.
+	function META:NarrowByAssertion()
+		if self.LEFT_SIDE_OR and self.LEFT_SIDE_OR:IsUncertain() then return end
+
+		self.narrowing_store:ApplyMutationsAfterStatement(
+			self:GetScope(),
+			false,
+			self.narrowing_store:GetTrackedObjects(nil, nil, self),
+			self
+		)
+	end
+
 	function META:ThrowSilentError(assert_expression)
 		if assert_expression and assert_expression:IsCertainlyTrue() then return end
 
