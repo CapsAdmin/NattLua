@@ -1,13 +1,24 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
+-- what is known of a branch of an if, the conditions are analyzed before any of the branches
+--[[#local type Block = {
+	statements = any,
+	tracked_objects = any,
+	obj = TypeObject,
+	negatable = boolean,
+	is_else = boolean | nil,
+	scope = LexicalScope | nil,
+}]]
 local ipairs = _G.ipairs
 local Union = require("nattlua.types.union").Union
 local error_messages = require("nattlua.error_messages")
 local table_insert = _G.table.insert
 return {
 	AnalyzeIf = function(self--[[#: Analyzer]], statement--[[#: Node]])
-		local prev_obj
-		local blocks = {}
+		local prev_obj = nil--[[# as TypeObject | nil]]
+		local blocks = {}--[[# as List<|Block|>]]
 		local og_statement = statement
 
 		for i, statements in ipairs(statement.statements) do
@@ -122,6 +133,9 @@ return {
 			else
 				self:PushCurrentExpression(statement.expressions[i - 1])
 
+				-- an else comes after a condition
+				local prev_obj = prev_obj--[[# as TypeObject]]
+
 				if self:IsRuntime() then
 					if prev_obj:IsUncertain() then
 						self:ConstantIfExpressionWarning(nil, og_statement.tokens["if/else/elseif"][i])
@@ -153,19 +167,15 @@ return {
 		-- when a condition with "and" is false it is only known that one of its parts is
 		local has_and_condition = false
 
-		if self.constraint_store then
-			for _, exp in ipairs(statement.expressions) do
-				if self.constraint_store:ContainsAndCondition(exp) then
-					has_and_condition = true
+		for _, exp in ipairs(statement.expressions) do
+			if self.constraint_store:ContainsAndCondition(exp) then
+				has_and_condition = true
 
-					break
-				end
+				break
 			end
 		end
 
-		if self.constraint_store then
-			original_upvalue_values = self.constraint_store:SnapshotOriginalValues()
-		end
+		original_upvalue_values = self.constraint_store:SnapshotOriginalValues()
 
 		for i, block in ipairs(blocks) do
 			block.scope = self:GetScope()
@@ -174,20 +184,18 @@ return {
 			if block.negatable == false then scope:SetNarrowingsNegatable(false) end
 
 			-- Snapshot constraint store for this branch (isolation)
-			if self.constraint_store then
-				self.constraint_store:PushScope()
-				-- Apply narrowing for this branch
-				-- Skip for or-conditions: the or handler manages fork/merge semantics
-				-- via the constraint store, and applying narrowing here would
-				-- incorrectly treat constraints from both branches as simultaneously true
-				local cond = statement.expressions[i]
-				local branchScope = self:GetScope()
+			self.constraint_store:PushScope()
+			-- Apply narrowing for this branch
+			-- Skip for or-conditions: the or handler manages fork/merge semantics
+			-- via the constraint store, and applying narrowing here would
+			-- incorrectly treat constraints from both branches as simultaneously true
+			local cond = statement.expressions[i]
+			local branchScope = self:GetScope()
 
-				if block.is_else and not self.constraint_store:IsOrCondition(cond) then
-					self.constraint_store:ApplyElseBranchNarrowing(branchScope, original_upvalue_values, has_and_condition)
-				elseif block.obj:IsTruthy() and not self.constraint_store:IsOrCondition(cond) then
-					self.constraint_store:ApplyBranchNarrowing(branchScope)
-				end
+			if block.is_else and not self.constraint_store:IsOrCondition(cond) then
+				self.constraint_store:ApplyElseBranchNarrowing(branchScope, original_upvalue_values, has_and_condition)
+			elseif block.obj:IsTruthy() and not self.constraint_store:IsOrCondition(cond) then
+				self.constraint_store:ApplyBranchNarrowing(branchScope)
 			end
 
 			if last_scope then
@@ -216,7 +224,7 @@ return {
 			end
 
 			-- Recompute arithmetic and table field narrowing after mutations are applied
-			if self.constraint_store and block.obj:IsTruthy() then
+			if block.obj:IsTruthy() then
 				self.constraint_store:RecomputeAfterMutations(self:GetScope(), self)
 			end
 
@@ -231,13 +239,9 @@ return {
 		self.narrowing_store:ClearTracked()
 
 		-- Apply post-if narrowing (early return narrowing for code after the if)
-		if self.constraint_store and original_upvalue_values then
-			self.constraint_store:ApplyPostIfNarrowing(self:GetScope(), self, original_upvalue_values, has_and_condition)
-		end
+		self.constraint_store:ApplyPostIfNarrowing(self:GetScope(), self, original_upvalue_values, has_and_condition)
 
 		-- Clear equality constraints to prevent leaking across ifs
-		if self.constraint_store then
-			self.constraint_store:ClearEqualityConstraints()
-		end
+		self.constraint_store:ClearEqualityConstraints()
 	end,
 }

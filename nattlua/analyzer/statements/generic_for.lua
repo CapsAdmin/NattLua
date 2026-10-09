@@ -1,5 +1,6 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local table = _G.table
 local ipairs = ipairs
 local Tuple = require("nattlua.types.tuple").Tuple
@@ -9,8 +10,8 @@ local error_messages = require("nattlua.error_messages")
 local math_huge = math.huge
 return {
 	AnalyzeGenericFor = function(self--[[#: Analyzer]], statement--[[#: Node]])
-		local args = self:AnalyzeExpressions(statement.expressions)
-		local callable_iterator = table.remove(args, 1)
+		local args = self:AnalyzeExpressions(statement.expressions)--[[# as List<|TypeObject|>]]
+		local callable_iterator = table.remove(args, 1)--[[# as TypeObject | nil]]
 
 		if not callable_iterator then return end
 
@@ -20,11 +21,12 @@ return {
 			if not callable_iterator then return end
 		end
 
-		local returned_key = nil
+		local returned_key = nil--[[# as TypeObject | nil]]
+		local first_arg = args[1]--[[# as TypeObject | nil]]
 		local one_loop = callable_iterator and
 			callable_iterator.Type == "any" or
-			args[1] and
-			args[1].Type == "any"
+			first_arg and
+			first_arg.Type == "any"
 		local uncertain_break = nil
 		local uncertain_end = false
 		self:ClearBreak()
@@ -60,21 +62,20 @@ return {
 
 			local first_val = values:GetWithNumber(1)
 
-			if not first_val or first_val.Type == "symbol" and first_val:IsNil() then
-				break
-			end
+			if not first_val then break end
+
+			if first_val.Type == "symbol" and first_val:IsNil() then break end
 
 			if i == 1 then
-				returned_key = first_val
+				local key = first_val
 
-				if not returned_key:IsLiteral() then
-					returned_key = Union({Nil(), returned_key})
-				end
+				if not key:IsLiteral() then key = Union({Nil(), key}) end
 
-				self:PushConditionalScope(statement, returned_key:IsTruthy(), returned_key:IsFalsy()):SetLoopScope(true)
+				returned_key = key
+				self:PushConditionalScope(statement, key:IsTruthy(), key:IsFalsy()):SetLoopScope(true)
 				self:PushUncertainLoop(false)
 				-- if the iterator may or may not end, we don't know how many times the body runs
-				uncertain_end = returned_key:IsTruthy() and returned_key:IsFalsy()
+				uncertain_end = key:IsTruthy() and key:IsFalsy()
 			end
 
 			local brk = false

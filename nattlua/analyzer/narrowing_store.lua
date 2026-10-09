@@ -389,7 +389,7 @@ do
 	end
 end
 
-function META:GetTrackedObjects(old_upvalues--[[#: any]], scope--[[#: LexicalScope]], analyzer--[[#: Analyzer]])
+function META:GetTrackedObjects(old_upvalues--[[#: any]], scope--[[#: LexicalScope | nil]], analyzer--[[#: Analyzer]])
 	scope = scope or analyzer:GetScope()
 	local objects, translate = {}, nil
 
