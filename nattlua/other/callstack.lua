@@ -2,7 +2,7 @@
 local callstack = {}
 local debug = _G.debug
 local ok, prof = pcall(require, "jit.profile")
-local NATTLUA_MARKDOWN_OUTPUT = _G.NATTLUA_MARKDOWN_OUTPUT
+local NATTLUA_MARKDOWN_OUTPUT = _G.NATTLUA_MARKDOWN_OUTPUT--[[# as boolean | nil]]
 
 if ok--[[# as boolean]] then
 	function callstack.traceback(msg--[[#: string | nil]], level--[[#: 1 .. inf | nil]])

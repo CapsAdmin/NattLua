@@ -16,7 +16,7 @@ function system.is_tty()
 	local handle = io.popen("test -t 1 && echo yes || echo no", "r")
 
 	if handle then
-		local result = handle:read("*a"):match("^%s*(.-)%s*$")
+		local result = (handle:read("*a")--[[# as string]]):match("^%s*(.-)%s*$")
 		return result == "yes"
 	end
 

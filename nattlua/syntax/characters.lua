@@ -70,7 +70,7 @@ function characters.IsHex(c--[[#: number]])--[[#: boolean]]
 		)
 end
 
-if jit then
+if jit--[[# as boolean]] then
 	local ffi = require("ffi")
 
 	for key, val in pairs(characters) do

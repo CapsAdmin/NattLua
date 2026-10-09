@@ -54,7 +54,7 @@ function colors.Disable()
 	use_colors = false
 end
 
-function colors.set_enabled(b)
+function colors.set_enabled(b--[[#: boolean]])
 	use_colors = b
 end
 

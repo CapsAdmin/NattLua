@@ -1,4 +1,4 @@
-if _G.load then return _G.load end
+if _G.load--[[# as true]] then return _G.load end
 
 if _G.loadstring then return _G.loadstring end
 

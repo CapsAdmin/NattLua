@@ -4,20 +4,25 @@ local math_floor = _G.math.floor
 -- Copyright (C) 2017 - DarkRoku12
 -- Optimized version.
 -- Stack slot #1 = t.
-local function set2(t, i, j, ival, jval)
+local function set2(t--[[#: any]], i--[[#: number]], j--[[#: number]], ival--[[#: any]], jval--[[#: any]])
 	t[i] = ival
 	-- lua_rawseti(L, 1, i);
 	t[j] = jval
 -- lua_rawseti(L, 1, j);
 end
 
-local function default_comp(a, b)
+local function default_comp(a--[[#: any]], b--[[#: any]])
 	return a < b
 end
 
 local auxsort
 
-function auxsort(t--[[#: any]], l, u, sort_comp)
+function auxsort(
+	t--[[#: any]],
+	l--[[#: number]],
+	u--[[#: number]],
+	sort_comp--[[#: function=(a: any, b: any)>(boolean)]]
+)
 	while l < u do
 		-- sort elements a[l], a[(l+u)/2] and a[u]
 		do
