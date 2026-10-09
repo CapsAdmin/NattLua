@@ -1,9 +1,9 @@
 local bit_band = bit.band
 local fs = {}
 
-if not jit then
+if (not jit)--[[# as boolean]] then
 
-elseif jit.arch ~= "Windows" then
+elseif jit.os ~= "Windows" then
 	local ffi = require("ffi")
 
 	do
@@ -11,7 +11,8 @@ elseif jit.arch ~= "Windows" then
 
 		function fs.last_error()
 			local num = ffi.errno()
-			local err = ffi.string(ffi.C.strerror(num))
+			-- strerror does not return NULL
+			local err = ffi.string(ffi.C.strerror(num)--[[# as any]])
 			return err == "" and tostring(num) or err
 		end
 	end
@@ -118,7 +119,7 @@ elseif jit.arch ~= "Windows" then
 			end
 		end
 
-		function fs.get_attributes(path, link)
+		function fs.get_attributes(path--[[#: string]], link--[[#: boolean | nil]])
 			local buff = statbox()
 			local ret = link and stat_func_link(path, buff) or stat_func(path, buff)
 
@@ -140,7 +141,7 @@ elseif jit.arch ~= "Windows" then
 		do
 			local buff = statbox()
 
-			function fs.get_size(path, link)
+			function fs.get_size(path--[[#: string]], link--[[#: boolean | nil]])
 				local ret = link and stat_func_link(path, buff) or stat_func(path, buff)
 
 				if ret ~= 0 then return nil, fs.last_error() end
@@ -165,7 +166,7 @@ elseif jit.arch ~= "Windows" then
 	do -- find files
 		local dot = string.byte(".")
 
-		local function is_dots(ptr)
+		local function is_dots(ptr--[[#: any]])
 			if ptr[0] == dot then
 				if ptr[1] == dot and ptr[2] == 0 then return true end
 
@@ -220,7 +221,7 @@ elseif jit.arch ~= "Windows" then
 		ffi.cdef[[void *opendir(const char *name);]]
 		ffi.cdef[[int closedir(void *dirp);]]
 
-		function fs.get_files(path)
+		function fs.get_files(path--[[#: string | nil]])
 			local out = {}
 			local ptr = ffi.C.opendir(path or "")
 
@@ -243,7 +244,13 @@ elseif jit.arch ~= "Windows" then
 			return out
 		end
 
-		function fs.walk(path, tbl, errors, can_traverse, files_only)
+		function fs.walk(
+			path--[[#: string]],
+			tbl--[[#: any]],
+			errors--[[#: List<|any|>]],
+			can_traverse--[[#: nil | function=(string)>(boolean | nil)]],
+			files_only--[[#: boolean | nil]]
+		)
 			local ptr = ffi.C.opendir(path or "")
 
 			if ptr == nil then
@@ -283,7 +290,7 @@ elseif jit.arch ~= "Windows" then
 	do
 		ffi.cdef("int mkdir(const char *filename, uint32_t mode);")
 
-		function fs.create_directory(path)
+		function fs.create_directory(path--[[#: string]])
 			if ffi.C.mkdir(path, 448) ~= 0 then return nil, fs.last_error() end
 
 			return true
@@ -293,7 +300,7 @@ elseif jit.arch ~= "Windows" then
 	do
 		ffi.cdef("int remove(const char *pathname);")
 
-		function fs.remove_file(path)
+		function fs.remove_file(path--[[#: string]])
 			if ffi.C.remove(path) ~= 0 then return nil, fs.last_error() end
 
 			return true
@@ -303,7 +310,7 @@ elseif jit.arch ~= "Windows" then
 	do
 		ffi.cdef("int rmdir(const char *filename);")
 
-		function fs.remove_directory(path)
+		function fs.remove_directory(path--[[#: string]])
 			if ffi.C.rmdir(path) ~= 0 then return nil, fs.last_error() end
 
 			return true
@@ -313,7 +320,7 @@ elseif jit.arch ~= "Windows" then
 	do
 		ffi.cdef("int chdir(const char *filename);")
 
-		function fs.set_current_directory(path)
+		function fs.set_current_directory(path--[[#: string]])
 			if ffi.C.chdir(path) ~= 0 then return nil, fs.last_error() end
 
 			return true
@@ -325,7 +332,8 @@ elseif jit.arch ~= "Windows" then
 
 		function fs.get_current_directory()
 			local temp = ffi.new("char[1024]")
-			return ffi.string(ffi.C.getcwd(temp, ffi.sizeof(temp)))
+			-- getcwd returns NULL if it fails, which ffi.string raises an error for
+			return ffi.string(ffi.C.getcwd(temp, ffi.sizeof(temp))--[[# as any]])
 		end
 	end
 else
@@ -372,7 +380,7 @@ else
 	do
 		local time_type = ffi.typeof("uint64_t *")
 		local tonumber = tonumber
-		local POSIX_TIME = function(ptr)
+		local POSIX_TIME = function(ptr--[[#: any]])
 			return tonumber(ffi.cast(time_type, ptr)[0] / 10000000 - 11644473600)
 		end
 		local file_attributes = ffi.typeof(
@@ -393,7 +401,7 @@ else
 		ffi.cdef([[int GetFileAttributesExA(const char *, int, $ *);]], file_attributes)
 		local info_box = ffi.typeof("$[1]", file_attributes)
 
-		function fs.get_attributes(path)
+		function fs.get_attributes(path--[[#: string]])
 			local info = info_box()
 
 			if ffi.C.GetFileAttributesExA(path, 0, info) == 0 then
@@ -416,7 +424,7 @@ else
 		do
 			local info = info_box()
 
-			function fs.get_type(path)
+			function fs.get_type(path--[[#: string]])
 				if ffi.C.GetFileAttributesExA(path, 0, info) == 0 then return nil end
 
 				return bit.band(info[0].dwFileAttributes, DIRECTORY) == DIRECTORY and
@@ -455,7 +463,7 @@ else
 		ffi.cdef[[int FindClose(void *);]]
 		local dot = string.byte(".")
 
-		local function is_dots(ptr)
+		local function is_dots(ptr--[[#: any]])
 			if ptr[0] == dot then
 				if ptr[1] == dot and ptr[2] == 0 then return true end
 
@@ -471,8 +479,8 @@ else
 		local data_box = ffi.typeof("$[1]", find_data_struct)
 		local data = data_box()
 
-		function fs.get_files(dir)
-			if path == "" then path = "." end
+		function fs.get_files(dir--[[#: string]])
+			if dir == "" then dir = "." end
 
 			if dir:sub(-1) ~= "/" then dir = dir .. "/" end
 
@@ -498,11 +506,17 @@ else
 			return out
 		end
 
-		function fs.walk(path, tbl, errors, can_traverse, files_only)
+		function fs.walk(
+			path--[[#: string]],
+			tbl--[[#: any]],
+			errors--[[#: List<|any|>]],
+			can_traverse--[[#: nil | function=(string)>(boolean | nil)]],
+			files_only--[[#: boolean | nil]]
+		)
 			local handle = ffi.C.FindFirstFileA(path .. "*", data)
 
 			if handle == nil then
-				list.insert(errors, {path = path, error = fs.last_error()})
+				table.insert(errors, {path = path, error = fs.last_error()})
 				return
 			end
 
@@ -520,7 +534,7 @@ else
 
 						if bit.band(data[0].dwFileAttributes, DIRECTORY) == DIRECTORY then
 							if not can_traverse or can_traverse(name) ~= false then
-								fs.walk(name .. "/", tbl, errors)
+								fs.walk(name .. "/", tbl, errors, can_traverse, files_only)
 							end
 						else
 							tbl[tbl[0]] = name
@@ -549,7 +563,7 @@ else
 	do
 		ffi.cdef[[int SetCurrentDirectoryA(const char *);]]
 
-		function fs.set_current_directory(path)
+		function fs.set_current_directory(path--[[#: string]])
 			if ffi.C.SetCurrentDirectoryA(path) == 0 then return nil, fs.last_error() end
 
 			return true
@@ -559,7 +573,7 @@ else
 	do
 		ffi.cdef[[int CreateDirectoryA(const char *, void *);]]
 
-		function fs.create_directory(path)
+		function fs.create_directory(path--[[#: string]])
 			if ffi.C.CreateDirectoryA(path, nil) == 0 then return nil, fs.last_error() end
 
 			return true
@@ -569,7 +583,7 @@ else
 	do
 		ffi.cdef[[int DeleteFileA(const char *);]]
 
-		function fs.remove_file(path)
+		function fs.remove_file(path--[[#: string]])
 			if ffi.C.DeleteFileA(path) == 0 then return nil, fs.last_error() end
 
 			return true
@@ -579,7 +593,7 @@ else
 	do
 		ffi.cdef[[int RemoveDirectoryA(const char *);]]
 
-		function fs.remove_directory(path)
+		function fs.remove_directory(path--[[#: string]])
 			if ffi.C.RemoveDirectoryA(path) == 0 then return nil, fs.last_error() end
 
 			return true
@@ -605,7 +619,7 @@ end
 do
 	local old = fs.remove_directory
 
-	function fs.remove_directory(path, recursive)
+	function fs.remove_directory(path--[[#: string]], recursive--[[#: boolean | nil]])
 		if not recursive then return old(path) end
 
 		-- For recursive removal, get all files/dirs and remove them
@@ -628,7 +642,7 @@ do
 	end
 end
 
-function fs.read(path)
+function fs.read(path--[[#: string]])
 	local f, err = io.open(path, "rb")
 
 	if not f then return nil, err end
@@ -641,7 +655,7 @@ function fs.read(path)
 	return content
 end
 
-function fs.write(path, content)
+function fs.write(path--[[#: string]], content--[[#: string]])
 	local f = io.open(path, "wb")
 
 	if not f then return nil, "Failed to open file for writing" end
@@ -651,7 +665,7 @@ function fs.write(path, content)
 	return true
 end
 
-function fs.iterate(dir, pattern)
+function fs.iterate(dir--[[#: string]], pattern--[[#: string | nil]])
 	local files = fs.get_files and fs.get_files(dir) or {}
 	local i = 0
 	local n = #files
@@ -668,7 +682,7 @@ function fs.iterate(dir, pattern)
 	end
 end
 
-function fs.get_parent_directory(path)
+function fs.get_parent_directory(path--[[#: string]])
 	-- Normalize path separators to forward slash
 	path = path:gsub("\\", "/")
 
@@ -691,7 +705,7 @@ function fs.get_parent_directory(path)
 	return parent
 end
 
-function fs.create_directory_recursive(path)
+function fs.create_directory_recursive(path--[[#: string]])
 	-- Handle empty or root path
 	if path == "" or path == "/" then return true end
 
@@ -726,7 +740,7 @@ function fs.create_directory_recursive(path)
 	return fs.create_directory(path)
 end
 
-function fs.get_files_recursive(path)
+function fs.get_files_recursive(path--[[#: string]])
 	if path == "" then path = "." end
 
 	if path:sub(-1) ~= "/" then path = path .. "/" end
@@ -736,7 +750,8 @@ function fs.get_files_recursive(path)
 	out[0] = 1
 
 	if not fs.walk(path, out, errors, nil, true) then
-		return nil, errors[1].error
+		-- walk only fails after adding to errors
+		return nil, (errors[1]--[[# as {error = any}]]).error
 	end
 
 	out[0] = nil
