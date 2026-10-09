@@ -189,7 +189,7 @@ return function(META--[[#: any]])
 			return
 		end
 
-		local node = self:StartNode("expression_binary_operator")
+		local node = self:StartNode("expression_binary_operator", left_node)
 		node.value = self:ParseToken()
 		node.right = self:ParseValueExpressionType("letter")
 		node.left = left_node
@@ -476,7 +476,7 @@ return function(META--[[#: any]])
 		function META:ParsePostfixTypeOperatorSubExpression(left_node--[[#: Node]])
 			if not typesystem_syntax:IsPostfixOperator(self:GetToken()) then return end
 
-			local node = self:StartNode("expression_postfix_operator")
+			local node = self:StartNode("expression_postfix_operator", left_node)
 			node.value = self:ParseToken()
 			node.left = left_node
 			node = self:EndNode(node)
@@ -486,7 +486,7 @@ return function(META--[[#: any]])
 		function META:ParseTypeCallSubExpression(left_node--[[#: Node]], primary_node--[[#: Node]])
 			if not self:IsCallExpression(0) then return end
 
-			local node = self:StartNode("expression_postfix_call")
+			local node = self:StartNode("expression_postfix_call", left_node)
 			local start = self:GetToken()
 
 			if self:IsToken("{") then
@@ -525,7 +525,7 @@ return function(META--[[#: any]])
 		function META:ParsePostfixTypeIndexExpressionSubExpression(left_node--[[#: Node]])
 			if not self:IsToken("[") then return end
 
-			local node = self:StartNode("expression_postfix_expression_index")
+			local node = self:StartNode("expression_postfix_expression_index", left_node)
 			node.tokens["["] = self:ExpectToken("[")
 			node.expression = self:ExpectTypeExpression(0)
 			node.tokens["]"] = self:ExpectToken("]")
@@ -845,7 +845,7 @@ return function(META--[[#: any]])
 		function META:ParsePostfixOperatorSubExpression(left_node--[[#: Node]])
 			if not runtime_syntax:IsPostfixOperator(self:GetToken()) then return end
 
-			local node = self:StartNode("expression_postfix_operator")
+			local node = self:StartNode("expression_postfix_operator", left_node)
 			node.value = self:ParseToken()
 			node.left = left_node
 			node = self:EndNode(node)
@@ -939,7 +939,7 @@ return function(META--[[#: any]])
 		function META:ParsePostfixIndexExpressionSubExpression(left_node--[[#: Node]])
 			if not self:IsToken("[") then return end
 
-			local node = self:StartNode("expression_postfix_expression_index")
+			local node = self:StartNode("expression_postfix_expression_index", left_node)
 			node.tokens["["] = self:ExpectToken("[")
 			node.expression = self:ExpectRuntimeExpression()
 			node.tokens["]"] = self:ExpectToken("]")
@@ -954,7 +954,7 @@ return function(META--[[#: any]])
 				return
 			end
 
-			local node = self:StartNode("expression_binary_operator")
+			local node = self:StartNode("expression_binary_operator", left_node)
 			node.value = self:ParseToken()
 			node.right = self:ParseValueExpressionType("letter")
 			node.left = left_node
@@ -967,7 +967,7 @@ return function(META--[[#: any]])
 			-- a?.[key]
 			if not (self:IsToken("?.") and self:IsTokenOffset("[", 1)) then return end
 
-			local node = self:StartNode("expression_postfix_expression_index")
+			local node = self:StartNode("expression_postfix_expression_index", left_node)
 			node.value = self:ParseToken() -- consume ?. (will be used as safe navigation marker)
 			node.tokens["["] = self:ExpectToken("[")
 			node.expression = self:ExpectRuntimeExpression()

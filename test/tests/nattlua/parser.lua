@@ -547,3 +547,20 @@ local x = <View style={styles.container}>
 </View>
 ]=]
 p:Emit()
+
+test("the range of an index expression includes the indexed value", function()
+	local function range_of_value(code)
+		local root = parse(code).SyntaxTree
+		local value = root.statements[1].right[1]
+		local start, stop = value:GetStartStop()
+		return code:sub(start, stop)
+	end
+
+	equal(range_of_value("local x = foo.bar"), "foo.bar")
+	equal(range_of_value("local x = foo.bar.faz"), "foo.bar.faz")
+	equal(range_of_value("local x = foo:bar()"), "foo:bar()")
+	equal(range_of_value("local x = foo[1]"), "foo[1]")
+	equal(range_of_value("local x = foo.bar(1)"), "foo.bar(1)")
+	equal(range_of_value("local x = foo?.bar"), "foo?.bar")
+	equal(range_of_value("local x = foo?.[1]"), "foo?.[1]")
+end)
