@@ -309,9 +309,13 @@ return function(META--[[#: ref any]])
 				return
 			end
 
-			self:PushScope(function_scope)
-			self.narrowing_store:ApplyMutationsAfterStatement(frame.scope, true, frame.scope:GetTrackedNarrowings(), self)
-			self:PopScope()
+			-- the code after the call in that scope is only reached if the condition of it is not true, when the
+			-- error is certain. If the error might not be thrown it tells nothing of the condition
+			if self:GetScope():IsCertainFromScope(frame.scope) then
+				self:PushScope(function_scope)
+				self.narrowing_store:ApplyMutationsAfterStatement(frame.scope, true, frame.scope:GetTrackedNarrowings(), self)
+				self:PopScope()
+			end
 		end
 	end
 

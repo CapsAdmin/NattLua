@@ -525,3 +525,30 @@ analyze[[
         local x: number = m
     end
 ]]
+
+-- a function that might throw an error does not say anything about the condition it was called under,
+-- the code after it is reached when it did not throw
+analyze[[
+    local function check(x: boolean)
+        if x then error("boom") end
+    end
+
+    local function f(a: string | nil)
+        if a then
+            check(_ as boolean)
+            attest.equal(a, _ as string)
+        end
+    end
+]]
+-- one that does throw does say it, the code after it is not reached
+analyze[[
+    local function fail()
+        error("boom")
+    end
+
+    local function f(a: string | nil)
+        if not a then fail() end
+
+        attest.equal(a, _ as string)
+    end
+]]
