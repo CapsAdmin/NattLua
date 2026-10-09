@@ -1258,6 +1258,17 @@ do
 				-- initialize the table mutations with an existing value or nil
 				local val = (self:GetContract() or self):Get(key) or Nil()
 
+				-- a table that has no contract has the entry of a wide key, [string] = 1, if it
+				-- was set for some key, a variable that is a string might not be that key
+				if
+					not self:GetContract() and
+					self:GetAnalyzerEnvironment() == "runtime" and
+					not key:IsLiteral() and
+					not val:CanBeNil()
+				then
+					val = Union({val, Nil()})
+				end
+
 				if
 					self:GetCreationScope() and
 					not scope:IsCertainFromScope(self:GetCreationScope())

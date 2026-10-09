@@ -25,7 +25,7 @@ local mt_tbl = {
 }
 local mt_C = {
 	__index = function(t--[[#: Matrix]], k--[[#: number]])
-		local tbl = {}
+		local tbl = {}--[[# as Row]]
 		setmetatable(tbl, mt_tbl)
 		t[k] = tbl
 		return tbl
@@ -36,7 +36,7 @@ local function quick_LCS(t1--[[#: List<|string|>]], t2--[[#: List<|string|>]])
 	local m = #t1
 	local n = #t2
 	-- Build matrix on demand
-	local C = {}
+	local C = {}--[[# as Matrix]]
 	setmetatable(C, mt_C)
 	local max = math.max
 
@@ -48,7 +48,7 @@ local function quick_LCS(t1--[[#: List<|string|>]], t2--[[#: List<|string|>]])
 			if t1[i - 1] == t2[j - 1] then
 				ci1[j + 1] = ci[j] + 1
 			else
-				ci1[j + 1] = max(ci1[j], ci[j + 1])
+				ci1[j + 1] = max(ci1[j]--[[# as number]], ci[j + 1]--[[# as number]])
 			end
 		end
 	end
@@ -111,10 +111,10 @@ local function get_diff(
 		local Ci1j = C[i - 1][j]
 
 		if j >= 1 and (i == 0 or Cij1 >= Ci1j) then
-			table.insert(rev_diff, {new_j, "in"})
+			table.insert(rev_diff, {new_j--[[# as string]], "in"})
 			return get_diff(rev_diff, C, old, new, i, j - 1)
 		elseif i >= 1 and (j == 0 or Cij1 < Ci1j) then
-			table.insert(rev_diff, {old_i, "out"})
+			table.insert(rev_diff, {old_i--[[# as string]], "out"})
 			return get_diff(rev_diff, C, old, new, i - 1, j)
 		end
 	end

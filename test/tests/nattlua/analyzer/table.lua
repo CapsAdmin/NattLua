@@ -1283,3 +1283,20 @@ analyze[[
         cache[k] = i
     end
 ]]
+
+-- reading with a string that is not the key that was written might not find anything
+analyze[[
+    local k = _ as string
+    local k2 = _ as string
+    local m = {a = "x"}
+    m[k] = "y"
+    attest.equal(m[k], "y")
+    attest.equal(m[k2], _ as "y" | nil)
+]]
+analyze[[
+    local quote = _ as string
+    local map = {["\n"] = "\\n", [quote] = "\\" .. quote}
+    local c = _ as string
+    local found = map[c]
+    attest.equal(found, _ as nil | string)
+]]
