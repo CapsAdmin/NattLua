@@ -39,6 +39,8 @@ local META = class.CreateTemplate("node")
 	is_left_assignment = boolean,
 	is_expression = boolean,
 	is_statement = boolean,
+	-- every kind of node has fields of its own, left, right, expressions...
+	[string] = any,
 }]]
 --[[#local type Node = META.@SelfArgument]]
 local all_nodes = {
