@@ -55,7 +55,6 @@ local META = class.CreateTemplate("node")
 	children = any,
 	RootStatement = any,
 	parameters = any,
-	modifiers = any,
 	data = any,
 	path = any,
 	import_expression = any,
@@ -79,9 +78,23 @@ local META = class.CreateTemplate("node")
 	compiled_function = any,
 	cache_imports_like_require = any,
 	imports = any,
-	[string] = any,
+	-- set by the parser when the node needs it
+	standalone_letter = boolean | nil,
+	force_upvalue = boolean | nil,
+	parser_call = boolean | nil,
+	is_array = boolean | nil,
+	is_dictionary = boolean | nil,
+	modifiers = any,
+	environments_override = any,
 }]]
+--[[#type META.@MetaTable = META]]
 --[[#local type Node = META.@SelfArgument]]
+-- the emitter can't be imported as a type, as it is made of nodes
+--[[#local type NodeEmitter = {
+	EmitExpression = function=(any, Node)>(nil),
+	EmitStatement = function=(any, Node)>(nil),
+	Concat = function=(any)>(string),
+}]]
 local all_nodes = {
 	["sub_statement_table_expression_value"] = function()
 		return {
@@ -977,7 +990,7 @@ function META:__tostring()
 			str = str .. " @ " .. name .. ":" .. data.line_start
 		end
 	elseif self.is_expression then
-		if self.Type == "expression_postfix_call" and self.Code then
+		if self.Type == "expression_postfix_call" then
 			local name = self.Code:GetName()
 
 			if name and self.lua_code and (name:sub(-4) == ".lua" or name:sub(-5) == ".nlua") then
@@ -1037,7 +1050,7 @@ function META:Render(config)
 		end
 	end
 
-	local em = emitter.New(config)
+	local em = emitter.New(config)--[[# as NodeEmitter]]
 
 	if self.is_expression then
 		em:EmitExpression(self)
@@ -1048,47 +1061,50 @@ function META:Render(config)
 	return em:Concat()
 end
 
-function META:GetSourcePath()
-	if self.Code then
-		local path = self.Code:GetName()
+function META:GetSourcePath()--[[#: string]]
+	local path = self.Code:GetName()
 
-		if path:sub(1, 1) == "@" then path = path:sub(2) end
+	if path:sub(1, 1) == "@" then path = path:sub(2) end
 
-		return path
-	end
+	return path
 end
 
-function META:GetStartStop()
+function META:GetStartStop()--[[#: number, number]]
 	return self.code_start, self.code_stop
 end
 
-function META:GetStatement()
+function META:GetStatement()--[[#: Node]]
 	if self.is_statement then return self end
 
-	if self.parent then return (self.parent--[[# as any]]):GetStatement() end
+	local parent = self.parent--[[# as false | Node]]
+
+	if parent then return parent:GetStatement() end
 
 	return self
 end
 
-function META:GetRoot()
-	if self.parent then return (self.parent--[[# as any]]):GetRoot() end
+function META:GetRoot()--[[#: Node]]
+	local parent = self.parent--[[# as false | Node]]
+
+	if parent then return parent:GetRoot() end
 
 	return self
 end
 
-function META:GetRootExpression()
-	if self.parent and self.parent.is_expression then
-		return (self.parent--[[# as any]]):GetRootExpression()
-	end
+function META:GetRootExpression()--[[#: Node]]
+	local parent = self.parent--[[# as false | Node]]
+
+	if parent and parent.is_expression then return parent:GetRootExpression() end
 
 	return self
 end
 
-function META:GetLength()
+function META:GetLength()--[[#: number]]
 	local start, stop = self:GetStartStop()
+	local first_node = self.first_node--[[# as false | Node]]
 
-	if self.first_node then
-		local start2, stop2 = self.first_node:GetStartStop()
+	if first_node then
+		local start2, stop2 = first_node:GetStartStop()
 
 		if start2 < start then start = start2 end
 
@@ -1160,14 +1176,20 @@ function META:AssociateType(obj)
 	types[#types + 1] = obj
 end
 
-function META:GetAssociatedTypes()
-	self.inferred_types = self.inferred_types or {}
-	return self.inferred_types
+function META:GetAssociatedTypes()--[[#: List<|any|>]]
+	local types = self.inferred_types
+
+	if not types then
+		types = {}
+		self.inferred_types = types
+	end
+
+	return types
 end
 
-function META:GetLastAssociatedType()
-	self.inferred_types = self.inferred_types or {}
-	return self.inferred_types[#self.inferred_types]
+function META:GetLastAssociatedType()--[[#: any]]
+	local types = self:GetAssociatedTypes()
+	return types[#types]
 end
 
 local function find_by_type(
