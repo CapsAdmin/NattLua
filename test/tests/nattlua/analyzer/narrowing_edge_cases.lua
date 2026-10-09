@@ -489,3 +489,39 @@ analyze[[
         return ok
     end
 ]]
+
+-- what the condition of an if says about a variable is only so where the if is reached, so it is not
+-- when the if is in a block that might not be run
+analyze(
+	[[
+    local m: number | nil
+
+    if _ as boolean then
+        if not m then m = 1 end
+    end
+
+    local x: number = m
+]],
+	"nil is not a subset of number"
+)
+analyze(
+	[[
+    local t: {x = number | nil} = {x = nil}
+
+    if _ as boolean then
+        if not t.x then t.x = 1 end
+    end
+
+    local x: number = t.x
+]],
+	"nil is not a subset of number"
+)
+analyze[[
+    local m: number | nil
+
+    if _ as boolean then
+        if not m then m = 1 end
+
+        local x: number = m
+    end
+]]

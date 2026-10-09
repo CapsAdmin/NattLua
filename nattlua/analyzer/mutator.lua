@@ -244,9 +244,18 @@ do
 		return stack_entry.truthy
 	end
 
+	-- What the condition of an if says about the value is only where the if is reached, which is not all
+	-- of the places it is read from when the if is in a scope that is not certain from where it is read
+	local function if_is_certain_from(mut--[[#: Mutation]], scope--[[#: LexicalScope]])--[[#: boolean]]
+		local parent = mut.scope:GetParent()
+		return not parent or parent:IsCertainFromScope(scope)
+	end
+
 	-- Apply narrowing for upvalue in if-statement scope
-	local function narrow_upvalue(union--[[#: TUnion]], mut--[[#: Mutation]], obj--[[#: TypeObject]])--[[#: nil]]
+	local function narrow_upvalue(union--[[#: TUnion]], mut--[[#: Mutation]], obj--[[#: TypeObject]], scope--[[#: LexicalScope]])--[[#: nil]]
 		if mut.scope:GetStatementType() ~= "statement_if" then return end
+
+		if not if_is_certain_from(mut, scope) then return end
 
 		local data = mut.scope:FindTrackedUpvalue(obj)
 
@@ -260,10 +269,12 @@ do
 	end
 
 	-- Apply narrowing for table in if-statement scope
-	local function narrow_table(union--[[#: TUnion]], mut--[[#: Mutation]], obj--[[#: TypeObject]])--[[#: boolean]]
+	local function narrow_table(union--[[#: TUnion]], mut--[[#: Mutation]], obj--[[#: TypeObject]], scope--[[#: LexicalScope]])--[[#: boolean]]
 		if mut.scope:GetStatementType() ~= "statement_if" or not mut.key then
 			return false
 		end
+
+		if not if_is_certain_from(mut, scope) then return false end
 
 		local data = mut.scope:FindTrackedTable(obj, mut.key)
 
@@ -321,9 +332,9 @@ do
 
 			if i > 1 then
 				if obj.Type == "upvalue" then
-					narrow_upvalue(union, mut, obj)
+					narrow_upvalue(union, mut, obj, scope)
 				elseif obj.Type == "table" then
-					local narrowed = narrow_table(union, mut, obj)
+					local narrowed = narrow_table(union, mut, obj, scope)
 
 					if
 						not narrowed and
