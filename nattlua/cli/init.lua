@@ -1,3 +1,4 @@
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local Compiler = require("nattlua.compiler")
 local fs = require("nattlua.other.fs")
 local path = require("nattlua.other.path")
@@ -147,7 +148,7 @@ config.commands["check"] = {
 		for _, cmp in ipairs(cmp) do
 			if options["error-only"] then
 				local original_OnDiagnostic = cmp.OnDiagnostic
-				cmp.OnDiagnostic = function(self, code, msg, severity, start, stop, node, level)
+				cmp.OnDiagnostic = function(self, code, msg--[[#: string]], severity, start--[[#: number]], stop--[[#: number]], node--[[#: Node]], level--[[#: number]])
 					if severity == "error" or severity == "fatal" then
 						return original_OnDiagnostic(self, code, msg, severity, start, stop, node, level)
 					end
@@ -408,7 +409,7 @@ function cli.print_warning(msg--[[#: any]])
 	end
 end
 
-function cli.print_success(msg)
+function cli.print_success(msg--[[#: string]])
 	if _G.NATTLUA_MARKDOWN_OUTPUT then
 		io.write("### success: " .. msg .. "\n")
 	else
@@ -550,7 +551,7 @@ function cli.load_config(config_path--[[#: string | nil]])
 	return config
 end
 
-function cli.main(...)
+function cli.main(...--[[#: ...any]])
 	local args = {...}
 	local markdown_output_path = nil
 
@@ -578,7 +579,7 @@ function cli.main(...)
 			os.exit(1)
 		end
 
-		_G.io.write = function(...)
+		_G.io.write = function(...--[[#: ...any]])
 			if f then
 				f:write(...)
 				f:flush()
@@ -586,7 +587,7 @@ function cli.main(...)
 		end
 		_G.io.stderr = f
 		_G.io.stdout = f
-		_G.print = function(...)
+		_G.print = function(...--[[#: ...any]])
 			local n = select("#", ...)
 
 			for i = 1, n do
@@ -673,7 +674,7 @@ function cli.get_files(tbl)
 		return out
 	end
 
-	local function is_path_allowed(path)
+	local function is_path_allowed(path--[[#: string]])
 		if not tbl.ignorefiles then return true end
 
 		for _, pattern in ipairs(tbl.ignorefiles) do
@@ -683,7 +684,7 @@ function cli.get_files(tbl)
 		return true
 	end
 
-	local function is_ext_allowed(path)
+	local function is_ext_allowed(path--[[#: string]])
 		if not tbl.ext then return true end
 
 		for i, ext in ipairs(tbl.ext) do

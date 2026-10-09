@@ -1,5 +1,6 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
---[[#local type { TypeObject, TTable, TUnion, TString, TTuple } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TTable, TUnion, TString, TTuple } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = _G.ipairs
 local LString = require("nattlua.types.string").LString

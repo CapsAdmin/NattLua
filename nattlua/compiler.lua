@@ -1,3 +1,4 @@
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local io = _G.io
 local error = _G.error
 local xpcall = _G.xpcall
@@ -65,7 +66,7 @@ function META:__tostring()
 	return str
 end
 
-function META:OnDiagnostic(code, msg, severity, start, stop, node, level, ...)
+function META:OnDiagnostic(code, msg--[[#: string]], severity, start--[[#: number]], stop--[[#: number]], node--[[#: Node]], level--[[#: number]], ...--[[#: ...any]])
 	local t = #self.errors + 1
 	msg = stringx.replace(msg, " because ", "\nbecause ")
 	msg = formating.FormatMessage(msg, ...)
@@ -172,7 +173,7 @@ function META:OnDiagnostic(code, msg, severity, start, stop, node, level, ...)
 	end
 end
 
-local traceback = function(self, obj, msg)
+local traceback = function(self, obj, msg--[[#: string]])
 	if self.debug or _G.TEST or NATTLUA_MARKDOWN_OUTPUT then
 		local ret = {
 			xpcall(function()
@@ -197,7 +198,7 @@ end
 
 function META:Lex()
 	local lexer = Lexer(self.Code, self.Config and self.Config.lexer)
-	lexer.OnError = function(lexer, code, msg, start, stop, ...)
+	lexer.OnError = function(lexer, code, msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])
 		self:OnDiagnostic(code, msg, "fatal", start, stop, nil, nil, ...)
 	end
 	local ok, tokens = xpcall(function()
@@ -220,10 +221,10 @@ function META:Parse()
 	end
 
 	local parser = Parser(self.Tokens, self.Code, self.Config and self.Config.parser)
-	parser.OnError = function(parser, code, msg, start, stop, ...)
+	parser.OnError = function(parser, code, msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])
 		self:OnDiagnostic(code, msg, "fatal", start, stop, nil, nil, ...)
 	end
-	parser.OnPreCreateNode = function(_, node)
+	parser.OnPreCreateNode = function(_, node--[[#: Node]])
 		self:OnPreCreateNode(node)
 	end
 	local ok, res = xpcall(function()
@@ -247,7 +248,7 @@ function META:SetEnvironments(runtime, typesystem)
 	self.default_environment.typesystem = typesystem
 end
 
-function META:Analyze(analyzer, ...)
+function META:Analyze(analyzer, ...--[[#: ...any]])
 	if not self.SyntaxTree then
 		local ok, err = self:Parse()
 
@@ -260,7 +261,7 @@ function META:Analyze(analyzer, ...)
 	analyzer = analyzer or Analyzer(self.Config and self.Config.analyzer)
 	analyzer.compiler = self
 	self.analyzer = analyzer
-	analyzer.OnDiagnostic = function(analyzer, code, msg, severity, start, stop, node, level)
+	analyzer.OnDiagnostic = function(analyzer, code, msg--[[#: string]], severity, start--[[#: number]], stop--[[#: number]], node--[[#: Node]], level--[[#: number]])
 		self:OnDiagnostic(code, msg, severity, start, stop, node, level)
 	end
 
@@ -306,7 +307,7 @@ function META:Emit(cfg)
 	return emitter:BuildCode(self.SyntaxTree)
 end
 
-function META:OnPreCreateNode(node) end
+function META:OnPreCreateNode(node--[[#: Node]]) end
 
 function META.New(
 	lua_code--[[#: string]],
@@ -347,7 +348,7 @@ function META.New(
 	)
 end
 
-function META.FromFile(path, config)
+function META.FromFile(path--[[#: string]], config)
 	config = config or {}
 	config.file_path = config.file_path or path
 	config.file_name = config.file_name or "@" .. path
@@ -363,7 +364,7 @@ function META.FromFile(path, config)
 	return META.New(code, config.file_name, config)
 end
 
-function META.Load(code, name, config)
+function META.Load(code, name--[[#: string]], config)
 	config = config or {}
 	config.file_name = config.file_name or name
 	local obj = META.New(code, config.file_name, config)
@@ -374,7 +375,7 @@ function META.Load(code, name, config)
 	return loadstring(code, config.file_name)
 end
 
-function META.LoadFile(path, config)
+function META.LoadFile(path--[[#: string]], config)
 	local obj, err = META.FromFile(path, config)
 
 	if not obj then return nil, err end

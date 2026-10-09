@@ -1,6 +1,6 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
---[[#local type { TTuple } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
 local ipairs = ipairs
 local error_messages = require("nattlua.error_messages")
 local table_unpack = _G.table.unpack or _G.unpack

@@ -21,7 +21,7 @@ local function get_import_error_details(requested_path, resolved_path, err)
 	return table.concat(lines, "\n")
 end
 
-local function validate_import_path(self, requested_path, resolved_path, start)
+local function validate_import_path(self, requested_path, resolved_path, start--[[#: number]])
 	if
 		self.config.pre_read_file and
 		self.config.pre_read_file(self, resolved_path) ~= nil
@@ -852,7 +852,7 @@ return function(META--[[#: any]])
 			return node
 		end
 
-		function META:ParsePostfixCalls(node, primary_node)
+		function META:ParsePostfixCalls(node--[[#: Node]], primary_node)
 			local start = self:GetToken()
 
 			if self:IsToken("{") then

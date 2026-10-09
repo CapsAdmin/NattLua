@@ -2,7 +2,8 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
---[[#local type { TypeObject, TFunction, TTable } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TFunction, TTable } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local type = type
 local ipairs = ipairs

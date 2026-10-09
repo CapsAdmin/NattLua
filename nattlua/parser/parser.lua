@@ -126,7 +126,7 @@ function META:ParseValueExpressionToken(expect_value--[[#: nil | string]])
 	return node
 end
 
-local function is_end(tk)
+local function is_end(tk--[[#: Token]])
 	return tk.sub_type == "end"
 end
 
@@ -350,7 +350,7 @@ function META:ParseString(str--[[#: string]], config--[[#: nil | any]])
 	return node
 end
 
-local function read_file(self, path)
+local function read_file(self, path--[[#: string]])
 	path = path_util.Resolve(
 		path,
 		self.config.root_directory,
@@ -378,7 +378,7 @@ local function read_file(self, path)
 	return code
 end
 
-local function format_parse_file_error(path, err)
+local function format_parse_file_error(path--[[#: string]], err)
 	err = err == nil and "parser returned no error details" or tostring(err)
 	return err .. " path: " .. tostring(path)
 end

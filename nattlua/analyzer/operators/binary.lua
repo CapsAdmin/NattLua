@@ -1,6 +1,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
---[[#local type { TypeObject, TNumber, TRange, TString } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TNumber, TRange, TString } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local tostring = tostring
 local ipairs = ipairs

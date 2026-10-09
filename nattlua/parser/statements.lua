@@ -1,3 +1,5 @@
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 local runtime_syntax = require("nattlua.syntax.runtime")
 local typesystem_syntax = require("nattlua.syntax.typesystem")
 local loadstring = require("nattlua.other.loadstring")
@@ -299,7 +301,7 @@ return function(META--[[#: any]])
 	end
 
 	do
-		local function condition(token)
+		local function condition(token--[[#: Token]])
 			return token.type == "letter" and
 				(
 					token.sub_type == (
@@ -413,7 +415,7 @@ return function(META--[[#: any]])
 	end
 
 	do
-		local function condition(token)
+		local function condition(token--[[#: Token]])
 			return token.sub_type == "until"
 		end
 
@@ -552,7 +554,7 @@ return function(META--[[#: any]])
 			error("invalid function")
 		end
 
-		function META:CompileLuaAnalyzerDebugCode(code, node, start_token, stop_token)
+		function META:CompileLuaAnalyzerDebugCode(code, node--[[#: Node]], start_token, stop_token)
 			local start, stop = code:find("__REPLACE_ME__", nil, true)
 
 			if start and stop then

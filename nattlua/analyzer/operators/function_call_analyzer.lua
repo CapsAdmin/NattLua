@@ -1,6 +1,6 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
---[[#local type { TTuple } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
 local ipairs = _G.ipairs
 local math = _G.math
 local ipairs = _G.ipairs

@@ -360,7 +360,7 @@ return function()
 		return tk
 	end
 
-	function META:RemoveToken(i)
+	function META:RemoveToken(i--[[#: number]])
 		local t = self.tokens[i]
 		table.remove(self.tokens, i)
 		return t

@@ -1,6 +1,7 @@
 type table = {}
 type Modules["table.new"] = function=(number, number)>({[number] = any})
 type Modules["table.clear"] = function=(Table)>()
+type Modules["table.copy"] = function=(Table)>(Table)
 
 do -- Basic table manipulation functions
 	analyzer function table.concat(tbl: List<|string|>, separator: string | nil, from: number | nil, to: number | nil)

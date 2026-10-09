@@ -28,7 +28,7 @@ function formating.SetColor(b--[[#: boolean]])
 	is_color = b
 end
 
-local function try_to_markdown_link(msg)
+local function try_to_markdown_link(msg--[[#: string]])
 	if msg:sub(1, 1) == "[" then return msg end
 
 	local path, line = msg:match("^([^:]+):(%d+)")

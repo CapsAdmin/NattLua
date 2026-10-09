@@ -24,6 +24,8 @@ local B = string.byte
 --[[#local type EmitterConfig = import("~/nattlua/emitter/config.nlua")]]
 return function()
 	local META = class.CreateTemplate("emitter")
+	--[[#type META.@Name = "Emitter"]]
+	--[[#type META.@SelfArgument = {}]]
 	--[[#type META.@SelfArgument.toggled_indents = Map<|string, true | nil|>]]
 	--[[#type META.@SelfArgument.last_indent_index = nil | number]]
 	--[[#type META.@SelfArgument.level = number]]
@@ -44,7 +46,7 @@ return function()
 	--[[#type META.@SelfArgument.pre_toggle_level = nil | number]]
 
 	do -- internal
-		function META:IsNodeUnused(node)
+		function META:IsNodeUnused(node--[[#: Node]])
 			if not self.config.remove_unused then return false end
 
 			local types = node:GetAssociatedTypes()
@@ -73,7 +75,7 @@ return function()
 			return false
 		end
 
-		function META:IsUnused(node)
+		function META:IsUnused(node--[[#: Node]])
 			if not self.config.remove_unused then return false end
 
 			if node.Type == "statement_expression" then
@@ -178,7 +180,7 @@ return function()
 			end
 		end
 
-		function META:Emit(str)
+		function META:Emit(str--[[#: string]])
 			if str == "" then return end
 
 			if str == nil then error("nil") end
@@ -516,7 +518,7 @@ return function()
 		end
 	end
 
-	local function encapsulate_module(content, name, method)
+	local function encapsulate_module(content--[[#: string]], name--[[#: string]], method)
 		if method == "loadstring" then
 			local len = 6
 
@@ -560,20 +562,20 @@ return function()
 				"local function __NATTLUA_GET_IMPORT_CACHE() return import and import.loaded end\n"
 			)
 			self:EmitNonSpace(
-				"local function __NATTLUA_CALL_IMPORT_FALLBACK(key--[[#: any]], ...) if __NATTLUA_IMPORT ~= nil then if __NATTLUA_TYPE(__NATTLUA_IMPORT) == 'table' then local mt = __NATTLUA_GETMETATABLE(__NATTLUA_IMPORT) if mt and mt.__call then return mt.__call(__NATTLUA_IMPORT, key, ...) end else return __NATTLUA_IMPORT(key, ...) end end return __NATTLUA_REQUIRE(key) end\n"
+				"local function __NATTLUA_CALL_IMPORT_FALLBACK(key--[[#: any]], ...--[[#: ...any]]) if __NATTLUA_IMPORT ~= nil then if __NATTLUA_TYPE(__NATTLUA_IMPORT) == 'table' then local mt = __NATTLUA_GETMETATABLE(__NATTLUA_IMPORT) if mt and mt.__call then return mt.__call(__NATTLUA_IMPORT, key, ...) end else return __NATTLUA_IMPORT(key, ...) end end return __NATTLUA_REQUIRE(key) end\n"
 			)
 			self:EmitNonSpace(
-				"if __NATTLUA_TYPE(__NATTLUA_IMPORT) ~= 'table' or not __NATTLUA_RAWGET(__NATTLUA_IMPORT, '__nattlua_bundle_bridge') then local __NATTLUA_IMPORT_PROXY = {loaded = __NATTLUA_TYPE(__NATTLUA_IMPORT) == 'table' and (__NATTLUA_IMPORT.loaded or {}) or {}, __nattlua_bundle_bridge = true} if __NATTLUA_TYPE(__NATTLUA_IMPORT) == 'table' and __NATTLUA_IMPORT.loaded == nil then __NATTLUA_IMPORT.loaded = __NATTLUA_IMPORT_PROXY.loaded end import = __NATTLUA_SETMETATABLE(__NATTLUA_IMPORT_PROXY, {__index = __NATTLUA_TYPE(__NATTLUA_IMPORT) == 'table' and __NATTLUA_IMPORT or nil, __newindex = __NATTLUA_TYPE(__NATTLUA_IMPORT) == 'table' and __NATTLUA_IMPORT or nil, __call = function(_, key--[[#: any]], ...) local loader = __NATTLUA_RAWGET(IMPORTS, key) if loader ~= nil then return loader(key, ...) end return __NATTLUA_CALL_IMPORT_FALLBACK(key, ...) end}) end\n"
+				"if __NATTLUA_TYPE(__NATTLUA_IMPORT) ~= 'table' or not __NATTLUA_RAWGET(__NATTLUA_IMPORT, '__nattlua_bundle_bridge') then local __NATTLUA_IMPORT_PROXY = {loaded = __NATTLUA_TYPE(__NATTLUA_IMPORT) == 'table' and (__NATTLUA_IMPORT.loaded or {}) or {}, __nattlua_bundle_bridge = true} if __NATTLUA_TYPE(__NATTLUA_IMPORT) == 'table' and __NATTLUA_IMPORT.loaded == nil then __NATTLUA_IMPORT.loaded = __NATTLUA_IMPORT_PROXY.loaded end import = __NATTLUA_SETMETATABLE(__NATTLUA_IMPORT_PROXY, {__index = __NATTLUA_TYPE(__NATTLUA_IMPORT) == 'table' and __NATTLUA_IMPORT or nil, __newindex = __NATTLUA_TYPE(__NATTLUA_IMPORT) == 'table' and __NATTLUA_IMPORT or nil, __call = function(_, key--[[#: any]], ...--[[#: ...any]]) local loader = __NATTLUA_RAWGET(IMPORTS, key) if loader ~= nil then return loader(key, ...) end return __NATTLUA_CALL_IMPORT_FALLBACK(key, ...) end}) end\n"
 			)
 			self:EmitNonSpace(
-				"if not __NATTLUA_GETMETATABLE(IMPORTS) then __NATTLUA_SETMETATABLE(IMPORTS, {__index = function(_, key--[[#: any]]) return function(...) return __NATTLUA_REQUIRE(key) end end}) end\n"
+				"if not __NATTLUA_GETMETATABLE(IMPORTS) then __NATTLUA_SETMETATABLE(IMPORTS, {__index = function(_, key--[[#: any]]) return function(...--[[#: ...any]]) return __NATTLUA_REQUIRE(key) end end}) end\n"
 			)
 
 			for i, node in ipairs(block.imports) do
 				if not self.done[node.key] then
 					if node.data then
 						self:Emit(
-							"IMPORTS['" .. node.key .. "'] = function(...) return [===" .. "===[ " .. node.data .. " ]===" .. "===] end\n"
+							"IMPORTS['" .. node.key .. "'] = function(...--[[#: ...any]]) return [===" .. "===[ " .. node.data .. " ]===" .. "===] end\n"
 						)
 					else
 						-- ugly way of dealing with recursive import
@@ -589,7 +591,7 @@ return function()
 							if node.left.value.value == "loadfile" then
 								self:Emit(
 									"IMPORTS['" .. node.key .. "'] = " .. encapsulate_module(
-											"function(...) " .. content .. " end",
+											"function(...--[[#: ...any]]) " .. content .. " end",
 											"@" .. node.path,
 											self.config.module_encapsulation_method
 										) .. "\n"
@@ -602,18 +604,18 @@ return function()
 								end
 
 								self:Emit(
-									"do local __HAS_RUN = false IMPORTS[\"" .. node.key .. "\"] = function(...) local __M = package.loaded[\"" .. node.key .. "\"]; if __HAS_RUN and __M ~= nil then return __M end __HAS_RUN = true __M = (" .. encapsulate_module(
-											"function(...) " .. content .. " end",
+									"do local __HAS_RUN = false IMPORTS[\"" .. node.key .. "\"] = function(...--[[#: ...any]]) local __M = package.loaded[\"" .. node.key .. "\"]; if __HAS_RUN and __M ~= nil then return __M end __HAS_RUN = true __M = (" .. encapsulate_module(
+											"function(...--[[#: ...any]]) " .. content .. " end",
 											"@" .. node.path,
 											self.config.module_encapsulation_method
 										) .. ")(...); if __M ~= nil then package.loaded[\"" .. node.key .. "\"] = __M elseif package.loaded[\"" .. node.key .. "\"] == nil then package.loaded[\"" .. node.key .. "\"] = true end return package.loaded[\"" .. node.key .. "\"] end" .. preload .. " end\n"
 								)
 							elseif self.config.inside_data_import then
-								self:Emit("IMPORTS['" .. node.key .. "'] = function(...) " .. content .. " end\n")
+								self:Emit("IMPORTS['" .. node.key .. "'] = function(...--[[#: ...any]]) " .. content .. " end\n")
 							elseif node.cache_imports_like_require then
 								self:Emit(
-									"do local __HAS_RUN = false local __M IMPORTS['" .. node.key .. "'] = function(...) local __CACHE = __NATTLUA_GET_IMPORT_CACHE() if __CACHE and __CACHE['" .. node.key .. "'] ~= nil then __M = __CACHE['" .. node.key .. "'] __HAS_RUN = true return __M end if __HAS_RUN then return __M end __HAS_RUN = true __M = (" .. encapsulate_module(
-											"function(...) " .. content .. " end",
+									"do local __HAS_RUN = false local __M IMPORTS['" .. node.key .. "'] = function(...--[[#: ...any]]) local __CACHE = __NATTLUA_GET_IMPORT_CACHE() if __CACHE and __CACHE['" .. node.key .. "'] ~= nil then __M = __CACHE['" .. node.key .. "'] __HAS_RUN = true return __M end if __HAS_RUN then return __M end __HAS_RUN = true __M = (" .. encapsulate_module(
+											"function(...--[[#: ...any]]) " .. content .. " end",
 											"@" .. node.path,
 											self.config.module_encapsulation_method
 										) .. ")(... ) __CACHE = __NATTLUA_GET_IMPORT_CACHE() if __CACHE and __CACHE['" .. node.key .. "'] ~= nil then __M = __CACHE['" .. node.key .. "'] elseif __CACHE and __M ~= nil then __CACHE['" .. node.key .. "'] = __M end return __M end end\n"
@@ -621,7 +623,7 @@ return function()
 							else
 								self:Emit(
 									"IMPORTS['" .. node.key .. "'] = " .. encapsulate_module(
-											"function(...) " .. content .. " end",
+											"function(...--[[#: ...any]]) " .. content .. " end",
 											"@" .. node.path,
 											self.config.module_encapsulation_method
 										) .. "\n"
@@ -926,7 +928,7 @@ return function()
 	do
 		local OMIT_PAREN_TABLE_CALL_TOKEN_LIMIT = 10
 
-		local function count_significant_tokens(str)
+		local function count_significant_tokens(str--[[#: string]])
 			local ok, tokens = pcall(function()
 				return Lexer(Code(str, "@emitter_call")):GetTokens()
 			end)
@@ -1919,7 +1921,7 @@ return function()
 		return node.type_expression or node:GetLastAssociatedType() or node.return_types
 	end
 
-	function META:EmitFunctionReturnAnnotationExpression(node, analyzer_function)
+	function META:EmitFunctionReturnAnnotationExpression(node--[[#: Node]], analyzer_function)
 		if node.tokens["return:"] then
 			self:EmitToken(node.tokens["return:"])
 		else
@@ -2382,7 +2384,7 @@ return function()
 	end
 
 	do
-		function META:EmitLSXExpression(node)
+		function META:EmitLSXExpression(node--[[#: Node]])
 			self:EmitToken(node.tokens["<"])
 			self:EmitExpression(node.tag)
 			local len = 0
@@ -2472,7 +2474,7 @@ return function()
 			end
 		end
 
-		function META:EmitTranspiledLSXExpression(node)
+		function META:EmitTranspiledLSXExpression(node--[[#: Node]])
 			self:EmitToken(node.tokens["<"], "LSX(")
 			self:EmitExpression(node.tag)
 			self:Emit(",")
@@ -2544,7 +2546,7 @@ return function()
 		end
 	end
 
-	function META:TranslateToken(token)
+	function META:TranslateToken(token--[[#: Token]])
 		return nil
 	end
 

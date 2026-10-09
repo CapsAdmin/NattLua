@@ -1,3 +1,4 @@
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local Table = require("nattlua.types.table").Table
 local Nil = require("nattlua.types.symbol").Nil
 local LStringNoMeta = require("nattlua.types.string").LStringNoMeta
@@ -24,7 +25,7 @@ if not _G.IMPORTS then
 	)
 end
 
-local function import_data(path)
+local function import_data(path--[[#: string]])
 	if ROOT_PATH then path = ROOT_PATH .. path end
 
 	local f, err = io_open(path, "rb")
@@ -39,7 +40,7 @@ local function import_data(path)
 	return code
 end
 
-local function load_definitions(root_node, parent_config)
+local function load_definitions(root_node--[[#: Node]], parent_config)
 	local path = "nattlua/definitions/index.nlua"
 	local config = {}
 
@@ -72,7 +73,7 @@ local cached_node_map
 
 -- The environments are seeded before the string metatable exists, so these keys are
 -- created without one. They are given the string metatable when the environment is complete.
-local function new_bootstrap_key(keys, name)
+local function new_bootstrap_key(keys, name--[[#: string]])
 	local key = LStringNoMeta(name)
 	keys[#keys + 1] = key
 	return key
@@ -109,7 +110,7 @@ local function seed_bundle_bootstrap_globals(env, keys)
 end
 
 return {
-	BuildBaseEnvironment = function(root_node, parent_analyzer)
+	BuildBaseEnvironment = function(root_node--[[#: Node]], parent_analyzer)
 		if DISABLE then return Table(), Table(), {} end
 
 		if REUSE and cached_runtime and cached_typesystem then

@@ -16,7 +16,6 @@ local META = class.CreateTemplate("node")
 	@Name = "Node",
 	Type = string,
 	Code = Code,
-	tokens = Map<|string, false | Token | List<|Token|>|>,
 	inferred_types = false | List<|any|>,
 	inferred_types_done = false | Map<|any, any|>,
 	environment = "typesystem" | "runtime",
@@ -24,22 +23,23 @@ local META = class.CreateTemplate("node")
 	code_start = number,
 	code_stop = number,
 	first_node = false | self,
-	statements = false | List<|any|>,
-	value = false | Token,
 	lua_code = any,
 	--
 	scope = any,
 	scopes = any,
 	type_expression = any,
 	identifier = any,
-	first_node = any,
 	environments = any,
 	identifiers_typesystem = any,
 	is_identifier = boolean,
 	is_left_assignment = boolean,
 	is_expression = boolean,
 	is_statement = boolean,
-	-- every kind of node has fields of its own, left, right, expressions...
+	-- which of these a node has is told by its Type, the tokens and children are whatever the kind
+	-- of node has, a function has statements and a value does not
+	tokens = Map<|string, any|>,
+	statements = any,
+	value = any,
 	[string] = any,
 }]]
 --[[#local type Node = META.@SelfArgument]]
