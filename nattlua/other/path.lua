@@ -10,7 +10,7 @@ function path.RemoveProtocol(str--[[#: string]])
 	return (string_gsub(str, "^.+://", ""))
 end
 
-function path.UrlSchemeToPath(url, wdir)
+function path.UrlSchemeToPath(url--[[#: string]], wdir--[[#: string]])
 	url = path.RemoveProtocol(url)
 
 	if url:sub(1, 1) ~= "/" then
@@ -31,7 +31,7 @@ function path.UrlSchemeToPath(url, wdir)
 	return url
 end
 
-function path.PathToUrlScheme(path)
+function path.PathToUrlScheme(path--[[#: string]])
 	if path:sub(1, 1) == "@" then path = path:sub(2) end
 
 	if path:sub(1, 7) ~= "file://" then path = "file://" .. path end
@@ -64,13 +64,13 @@ function path.Normalize(str--[[#: string]])
 	return str
 end
 
-function path.Exists(path)
+function path.Exists(path--[[#: string]])
 	return fs.get_type(path) == "file"
 end
 
 local exists = path.Exists
 
-local function directory_from_path(path)
+local function directory_from_path(path--[[#: string]])
 	for i = #path, 1, -1 do
 		if path:sub(i, i) == "/" then return path:sub(1, i) end
 	end
@@ -78,7 +78,12 @@ local function directory_from_path(path)
 	return nil
 end
 
-function path.Resolve(path, root_directory, working_directory, file_path)
+function path.Resolve(
+	path--[[#: string]],
+	root_directory--[[#: string | nil]],
+	working_directory--[[#: string | nil]],
+	file_path--[[#: string | nil]]
+)
 	root_directory = root_directory or ""
 	working_directory = working_directory or ""
 
@@ -117,10 +122,8 @@ function path.Resolve(path, root_directory, working_directory, file_path)
 			if exists(working_directory .. path) then
 				return working_directory .. path
 			else
-				if working_directory then
-					if exists(root_directory .. working_directory .. path) then
-						return root_directory .. working_directory .. path
-					end
+				if exists(root_directory .. working_directory .. path) then
+					return root_directory .. working_directory .. path
 				end
 
 				return root_directory .. path
@@ -131,7 +134,7 @@ function path.Resolve(path, root_directory, working_directory, file_path)
 	return path
 end
 
-function path.ResolveRequire(str)
+function path.ResolveRequire(str--[[#: string]])
 	local paths = package.path .. ";"
 	paths = paths .. "./?/init.lua;"
 	local require_path = stringx.replace(str, ".", "/")
@@ -145,7 +148,7 @@ function path.ResolveRequire(str)
 	return nil
 end
 
-function path.Join(...)
+function path.Join(...--[[#: ...string]])
 	local segments = {...}
 	local result = ""
 
@@ -160,13 +163,13 @@ function path.Join(...)
 	return path.Normalize(result)
 end
 
-function path.GetDirectory(path)
+function path.GetDirectory(path--[[#: string]])
 	local last_slash = path:find("/[^/]*$")
 
 	if last_slash then return path:sub(1, last_slash - 1) else return "" end
 end
 
-function path.GetFileName(path, no_extension)
+function path.GetFileName(path--[[#: string]], no_extension--[[#: boolean | nil]])
 	local last_slash = path:find("/[^/]*$")
 
 	if last_slash then path = path:sub(last_slash + 1) else path = path end

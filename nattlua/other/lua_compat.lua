@@ -1,8 +1,8 @@
 local callstack = require("nattlua.other.callstack")
 
-if not _G.jit and _G._VERSION == "Lua 5.1" then
+if (not _G.jit and _G._VERSION == "Lua 5.1")--[[# as boolean]] then
 	local old = xpcall
-	xpcall = function(f, errcb, ...)
+	_G.xpcall = function(f--[[#: any]], errcb--[[#: any]], ...)
 		local args = {...}
 		return old(function()
 			return f(unpack(args))
@@ -10,14 +10,20 @@ if not _G.jit and _G._VERSION == "Lua 5.1" then
 	end
 end
 
-if not table.unpack and _G.unpack then table.unpack = _G.unpack end
+if (not table.unpack and _G.unpack)--[[# as boolean]] then
+	table.unpack = _G.unpack
+end
 
 -- gmod
-if not io or not io.write then
-	io = io or {}
+if (not io or not io.write)--[[# as boolean]] then
+	_G.io = _G.io or {}
 
-	if _G.gmod then
-		io.write = function(...)
+	if _G.gmod--[[# as boolean]] then
+		-- only exist in garry's mod
+		local MsgC = _G.MsgC--[[# as any]]
+		local Color = _G.Color--[[# as any]]
+
+		io.write = function(...--[[#: ...any]])
 			for i = 1, select("#", ...) do
 				MsgC(Color(255, 255, 255), select(i, ...))
 			end
@@ -31,7 +37,7 @@ _G.bit = _G.bit or require("nattlua.other.bit")
 
 do -- these are just helpers for print debugging
 	table.print = require("nattlua.other.table_print").print
-	debug.trace = function(max_level)
+	debug.trace = function(max_level--[[#: 1 .. inf | nil]])
 		io.write("callstack:\n", callstack.traceback(nil, max_level), "\n")
 	end
 
@@ -76,7 +82,7 @@ do -- these are just helpers for print debugging
 
 	do
 		local old = print
-		local done = {}
+		local done--[[#: {[string] = true | nil}]] = {}
 		_G.print_once = function(...--[[#: ...any]])
 			local tbl = {}
 

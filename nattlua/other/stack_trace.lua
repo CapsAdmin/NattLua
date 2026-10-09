@@ -51,21 +51,19 @@ local function func_line_from_info(
 	fallback_info--[[#: string | nil]],
 	nocomment--[[#: boolean | nil]]
 )
-	if info.source then
-		local line = line_from_info(info, line_override or info.linedefined)
+	local line = line_from_info(info, line_override or info.linedefined)
 
-		if line and line:find("%b()") then
-			line = line:gsub("^%s*", ""):reverse():gsub("^%s*", ""):reverse() -- trim
-			return line .. (
-					nocomment and
-					"" or
-					" -- inlined function " .. (
-						info.name or
-						fallback_info or
-						"__UNKNOWN__"
-					)
+	if line and line:find("%b()") then
+		line = line:gsub("^%s*", ""):reverse():gsub("^%s*", ""):reverse() -- trim
+		return line .. (
+				nocomment and
+				"" or
+				" -- inlined function " .. (
+					info.name or
+					fallback_info or
+					"__UNKNOWN__"
 				)
-		end
+			)
 	end
 
 	if info.source == "=[C]" then
@@ -80,7 +78,7 @@ local function func_line_from_info(
 		table.insert(arg_line, "...")
 	else
 		for i = 1, info.nparams do
-			local key, val = debug.getlocal(info.func, i)
+			local key, val = debug.getlocal(info.func--[[# as AnyFunction]], i)
 
 			if not key then break end
 
@@ -98,7 +96,7 @@ local function func_line_from_info(
 end
 
 return function(
-	offset--[[#: number]],
+	offset--[[#: 0 .. inf | nil]],
 	check_level--[[#: nil | function=(DebugGetInfo, number)>(nil | boolean)]]
 )--[[#: string]]
 	offset = offset or 0
@@ -113,8 +111,8 @@ return function(
 	end
 
 	local extra_indent = 3
-	local for_loop
-	local for_gen
+	local for_loop--[[#: string | nil]]
+	local for_gen--[[#: string | nil]]
 
 	for level = max_level, min_level, -1 do
 		local info = debug.getinfo(level)
@@ -159,9 +157,9 @@ return function(
 			elseif key == "(for index)" then
 				for_loop = ""
 			elseif key == "(for limit)" then
-				for_loop = for_loop .. val .. ", "
+				for_loop = (for_loop--[[# as string]]) .. val .. ", "
 			elseif key == "(for step)" then
-				for_loop = for_loop .. val .. " do"
+				for_loop = (for_loop--[[# as string]]) .. val .. " do"
 			elseif key ~= "(*temporary)" then
 				if for_loop then
 					str = str .. t .. "for " .. key .. " = " .. val .. ", " .. for_loop .. "\n"
