@@ -30,6 +30,37 @@ local function handle_struct(state, node)
 				field.tokens["potential_identifier"]:GetValueString() or
 				nil
 			table.insert(struct.fields, t.of)
+
+			-- `int a, b;` and `char *p, *q;`: the other declarators have the type of the first one
+			if field.multi_values then
+				local base = t.of
+
+				while base.of do
+					base = base.of
+				end
+
+				for _, other in ipairs(field.multi_values) do
+					local _, o = walk_cdecl(state, other)
+					-- a declarator like `*q` or `d[2]` has no type of its own, a plain `b` only a name
+					local new_base = {type = "type", modifiers = base.modifiers}
+					local parent, leaf = nil, o.of
+
+					while leaf.of do
+						parent, leaf = leaf, leaf.of
+					end
+
+					if leaf.type == "type" then
+						if parent then parent.of = new_base else o.of = new_base end
+					else
+						leaf.of = new_base
+					end
+
+					o.of.identifier = other.tokens["potential_identifier"] and
+						other.tokens["potential_identifier"]:GetValueString() or
+						nil
+					table.insert(struct.fields, o.of)
+				end
+			end
 		end
 	end
 

@@ -701,3 +701,21 @@ analyze[=[
 	attest.equal(a, _ as number)
 	attest.equal(c, _ as number)
 ]=]
+analyze[=[
+	-- several declarators in one struct field declaration share the type
+	ffi.cdef[[
+		typedef struct { double x, y; } multi_vec2;
+		struct multi_fields { int a, b, c; char *p, *q; double d[2], e, f[3]; };
+	]]
+	local v = ffi.new("multi_vec2", 1, 2)
+	local m = ffi.new("struct multi_fields")
+	attest.equal(v.x, 1)
+	attest.equal(v.y, 2)
+	attest.equal(m.a, _ as number)
+	attest.equal(m.b, _ as number)
+	attest.equal(m.c, _ as number)
+	attest.equal(m.e, _ as number)
+	attest.equal(m.d[1], _ as number)
+	attest.equal(m.f[2], _ as number)
+	attest.equal(m.q, m.p)
+]=]
