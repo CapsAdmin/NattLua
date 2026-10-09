@@ -177,7 +177,8 @@ test("Subtracting two number ranges", function()
 	local range1 = LNumberRange(10, 20)
 	local range2 = LNumberRange(1, 5)
 	local result = range1:BinaryOperator(range2, "-")
-	assert(rangesEqual(result, LNumberRange(9, 15)))
+	-- the smallest is the smallest minus the largest, the largest the largest minus the smallest
+	assert(rangesEqual(result, LNumberRange(5, 19)))
 end)
 
 test("Subtracting a literal number from a number range", function()
@@ -199,7 +200,7 @@ test("Multiplying a positive and a negative number range", function()
 	local range1 = LNumberRange(2, 4)
 	local range2 = LNumberRange(-3, -1)
 	local result = range1:BinaryOperator(range2, "*")
-	assert(rangesEqual(result, LNumberRange(-6, -4)))
+	assert(rangesEqual(result, LNumberRange(-12, -2)))
 end)
 
 -- Division tests
@@ -207,7 +208,7 @@ test("Dividing two positive number ranges", function()
 	local range1 = LNumberRange(10, 20)
 	local range2 = LNumberRange(2, 4)
 	local result = range1:BinaryOperator(range2, "/")
-	assert(rangesEqual(result, LNumber(5)))
+	assert(rangesEqual(result, LNumberRange(2.5, 10)))
 end)
 
 -- Edge case tests
@@ -230,4 +231,35 @@ test("Arithmetic with infinite ranges", function()
 	local negativeInf = LNumberRange(-math.huge, 0)
 	local result = positiveInf:BinaryOperator(negativeInf, "+")
 	assert(rangesEqual(result, LNumberRange(-math.huge, math.huge)))
+end)
+
+-- the smallest and the largest value of an operation on ranges
+test("Subtracting a range from a number", function()
+	local result = LNumber(10):BinaryOperator(LNumberRange(1, 3), "-")
+	assert(rangesEqual(result, LNumberRange(7, 9)))
+end)
+
+test("Multiplying a range with a negative number", function()
+	local result = LNumberRange(1, 3):BinaryOperator(LNumber(-2), "*")
+	assert(rangesEqual(result, LNumberRange(-6, -2)))
+end)
+
+test("Dividing by a range that has zero in it can be anything", function()
+	local result = LNumberRange(1, 3):BinaryOperator(LNumberRange(-1, 1), "/")
+	assert(rangesEqual(result, LNumberRange(-math.huge, math.huge)))
+end)
+
+test("Modulo of a range is never nan", function()
+	local result = LNumberRange(-math.huge, 65535):BinaryOperator(LNumber(64), "%")
+	assert(rangesEqual(result, LNumberRange(0, 63)))
+	result = LNumberRange(0, math.huge):BinaryOperator(LNumber(64), "%")
+	assert(rangesEqual(result, LNumberRange(0, 63)))
+end)
+
+test("Modulo of a short range that does not wrap around", function()
+	local result = LNumberRange(65, 70):BinaryOperator(LNumber(64), "%")
+	assert(rangesEqual(result, LNumberRange(1, 6)))
+	-- 63, 64 and 65 are 63, 0 and 1
+	result = LNumberRange(63, 65):BinaryOperator(LNumber(64), "%")
+	assert(rangesEqual(result, LNumberRange(0, 63)))
 end)
