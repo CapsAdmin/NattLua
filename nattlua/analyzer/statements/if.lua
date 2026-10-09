@@ -51,6 +51,10 @@ return {
 							end
 						end
 					elseif obj:IsUncertain() then
+						-- it is only constant if it is for everything it is analyzed with, like a function that
+						-- is called with a value for one call and with any number for another
+						self:ConstantIfExpressionWarning()
+
 						for _, statement in ipairs(statements) do
 							if statement.Unreachable == nil then
 								statement:SetUnreachable(false)

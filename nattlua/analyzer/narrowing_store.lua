@@ -1,3 +1,4 @@
+--[[#local type { TUnion } = import("~/nattlua/types/kinds.lua")]]
 local ipairs = _G.ipairs
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil

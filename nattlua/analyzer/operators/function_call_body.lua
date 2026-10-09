@@ -1,3 +1,4 @@
+--[[#local type { TTable, TUnion, TFunction } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
@@ -265,7 +266,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 										tup:Merge(func:GetInputSignature())
 									end
 
-									func:SetInputSignature(tup)
+									;(func--[[# as TFunction]]):SetInputSignature(tup)
 								elseif contract.Type == "function" then
 									local len = (func--[[# as TFunction]]):GetInputSignature():GetTupleLength()
 									local new = contract:GetInputSignature():Copy(nil, true)
@@ -298,7 +299,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 										tup:Merge(func:GetOutputSignature())
 									end
 
-									func:SetOutputSignature(tup)
+									;(func--[[# as TFunction]]):SetOutputSignature(tup)
 								elseif contract.Type == "function" then
 									(func--[[# as TFunction]]):SetOutputSignature(contract:GetOutputSignature())
 									;(func--[[# as TFunction]]).OutputModifiers = contract.OutputModifiers

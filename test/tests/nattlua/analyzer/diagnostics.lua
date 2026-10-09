@@ -306,3 +306,23 @@ test("a function that takes nothing and has a return type is not analyzed for ev
 	equal(call_limit_warnings(": number"), 0)
 	assert(call_limit_warnings("") > 0)
 end)
+
+test("a condition is only constant if it is for everything the code is analyzed with", function()
+	local diagnostics = diagnose[[
+		local function check(x)
+			if x == 1 then return "one" end
+
+			return "other"
+		end
+
+		check(2)
+		check(_ as number)
+	]]
+	local constant = {}
+
+	for _, d in ipairs(diagnostics) do
+		if d.msg:find("if condition is always", nil, true) then table.insert(constant, d.msg) end
+	end
+
+	equal(#constant, 0)
+end)

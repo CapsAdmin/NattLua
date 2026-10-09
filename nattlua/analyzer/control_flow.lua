@@ -1,3 +1,4 @@
+--[[#local type { TFunction } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]

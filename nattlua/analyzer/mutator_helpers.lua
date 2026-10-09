@@ -1,3 +1,4 @@
+--[[#local type { TNumber } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local ipairs = _G.ipairs
 local LNumber = require("nattlua.types.number").LNumber

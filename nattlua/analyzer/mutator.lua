@@ -215,7 +215,7 @@ do
 		if has_generic_number_and_range(data) then
 			for i = #data, 1, -1 do
 				if data[i].Type == "number" and not data[i]:IsLiteral() then
-					(union--[[# as TUnion]]):RemoveType(data[i])
+					((union--[[# as TUnion]])--[[# as TUnion]]):RemoveType(data[i])
 				end
 			end
 		end
@@ -232,7 +232,7 @@ do
 
 		if has_generic_number_and_range(data) then
 			for i = #data, 1, -1 do
-				if data[i].Type == "range" then (union--[[# as TUnion]]):RemoveType(data[i]) end
+				if data[i].Type == "range" then ((union--[[# as TUnion]])--[[# as TUnion]]):RemoveType(data[i]) end
 			end
 		end
 	end
