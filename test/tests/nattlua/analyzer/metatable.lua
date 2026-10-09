@@ -2840,3 +2840,52 @@ analyze[[
     attest.equal(b:Lex(), 1)
     attest.equal(c:Lex(), 1)
 ]]
+
+analyze[[
+    -- a string can name a method that __index provides, so we can't tell what obj[name] is
+    local Class = {}
+    Class.__index = Class
+
+    function Class:hello()
+        return "hi"
+    end
+
+    local obj = setmetatable({name = "x"}, Class)
+
+    local function call(name: string)
+        return obj[name](obj)
+    end
+
+    local name = _ as string
+    attest.equal(obj[name], _ as any)
+    local key = _ as any
+    attest.equal(obj[key], _ as any)
+]]
+analyze[[
+    -- a number can't, the elements of the object keep their type
+    local List = {}
+    List.__index = List
+
+    function List:size()
+        return 0
+    end
+
+    local l = setmetatable({"a", "b"}, List)
+    local i = _ as number
+    attest.equal(l[i], _ as "a" | "b" | nil)
+]]
+analyze[[
+    -- if the table has a contract that decides
+    local Class = {}
+    Class.__index = Class
+    local obj: {[string] = number} = {a = 1}
+    setmetatable(obj, Class)
+    local name = _ as string
+    attest.equal(obj[name], _ as number)
+]]
+analyze[[
+    -- without __index there is nowhere else to look
+    local obj = setmetatable({a = 1}, {__add = function(a, b) return a end})
+    local name = _ as string
+    attest.equal(obj[name], _ as 1 | nil)
+]]

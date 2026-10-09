@@ -19,7 +19,25 @@ end
 local function index_table(analyzer, self, key, raw)
 	-- With an unknown key the result can be a field, but also anything __index returns.
 	-- Collecting the fields alone would include things like the internals of cdata.
-	if not raw and key.Type == "any" and self:GetMetaTable() then return Any() end
+	if
+		not raw and
+		not self:GetContract()
+		and
+		(
+			key.Type == "any" or
+			(
+				key.Type == "string" and
+				not key:IsLiteral()
+			)
+		)
+	then
+		local meta = self:GetMetaTable()
+		local index = meta and meta.Type == "table" and meta:Get(ConstString("__index"))
+
+		-- a string can name a method that __index provides. If __index is a function it is
+		-- called with the key below, but for any it can't tell us what the key is either
+		if index and (key.Type == "any" or index.Type == "table") then return Any() end
+	end
 
 	if
 		not raw and
