@@ -1,13 +1,15 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ConstString = require("nattlua.types.string").ConstString
 local Nil = require("nattlua.types.symbol").Nil
 local True = require("nattlua.types.symbol").True
 local Table = require("nattlua.types.table").Table
 
-local function is_nil(obj)
+local function is_nil(obj--[[#: any]])
 	return obj and obj.Type == "symbol" and obj:IsNil()
 end
 
-local function get_package_loaded(self)
+local function get_package_loaded(self--[[#: Analyzer]])
 	local package_value = self:GetLocalOrGlobalValue(ConstString("package"))
 
 	if not package_value then return end
@@ -28,7 +30,7 @@ local function get_package_loaded(self)
 end
 
 return {
-	AnalyzeRequire = function(self, node, cache)
+	AnalyzeRequire = function(self--[[#: Analyzer]], node--[[#: Node]], cache--[[#: any]])
 		local root = node.RootStatement
 
 		if root and root.Type ~= "statement_root" then root = root.RootStatement end
@@ -55,10 +57,21 @@ return {
 
 		if self.loading_modules[cache] then return self.loading_modules[cache] end
 
-		self.loading_modules[cache] = Nil()
-		local result = self:GetFirstValue(self:AnalyzeRootStatement(root))
+		-- a file that is imported is the same module as when it is required, but two names for a file
+		-- are two modules like in lua, so what is required is not looked up by the path here
+		local path_key = node.path and node.path:gsub("^%./", "")
+		local result = path_key and self.loaded_modules[path_key]
 
-		if is_nil(result) then result = True() end
+		if not result then
+			self.loading_modules[cache] = Nil()
+			result = self:GetFirstValue(self:AnalyzeRootStatement(root))
+
+			if is_nil(result) then result = True() end
+		end
+
+		if path_key then
+			self.required_by_path[path_key] = self.required_by_path[path_key] or result
+		end
 
 		if package_loaded then
 			self:NewIndexOperator(package_loaded, cache_key, result, true)
