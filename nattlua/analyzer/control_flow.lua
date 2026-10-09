@@ -163,7 +163,7 @@ return function(META--[[#: ref any]])
 		end
 
 		-- Enhanced break checking that respects loop boundaries
-		function META:DidBreakForLoop(loop_scope)
+		function META:DidBreakForLoop(loop_scope--[[#: LexicalScope]])--[[#: boolean, boolean]]
 			local break_state = get_break_state(self)
 
 			if not break_state then return false, false end

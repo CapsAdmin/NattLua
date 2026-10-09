@@ -24,7 +24,7 @@ local META = require("nattlua.types.base")()
 META.Type = "number"
 META:GetSet("Data", false--[[# as number | false]])
 META:GetSet("Hash", "")
-META:IsSet("DontWiden", false)
+META:IsSet("DontWiden", false--[[# as boolean]])
 local LNumberRange = require("nattlua.types" .. ".range"--[[# as any]]).LNumberRange--[[# as function=(number, number)>(TBaseType)]]
 
 function META:SetData()

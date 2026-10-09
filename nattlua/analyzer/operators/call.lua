@@ -119,13 +119,15 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 		if not val then
 			analyzer:Error(err)
 		else
+			local result = val--[[# as TypeObject | false | nil]]
+
 			if val.Type == "tuple" and val:HasOneValue() then
-				val, err = val:GetFirstValue()
+				result, err = (val--[[# as TTuple]]):GetFirstValue()
 			elseif val.Type == "union" and val:GetMinimumLength() == 1 then
-				val, err = val:GetAtTupleIndex(1)
+				result, err = (val--[[# as TUnion]]):GetAtTupleIndex(1)
 			end
 
-			if val then new:AddType(val) else analyzer:Error(err) end
+			if result then new:AddType(result) else analyzer:Error(err) end
 		end
 
 		if obj.Type == "function" then analyzer:PopCallFrame() end

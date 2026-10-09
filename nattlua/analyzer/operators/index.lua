@@ -2,6 +2,7 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTable, TUnion, TString, TTuple } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = _G.ipairs
 local LString = require("nattlua.types.string").LString
 local Nil = require("nattlua.types.symbol").Nil
@@ -65,7 +66,7 @@ local function index_table(
 		and
 		not self:HasKey(key)
 	then
-		local index = self:GetMetaTable():Get(ConstString("__index"))
+		local index = (self:GetMetaTable()--[[# as TTable]]):Get(ConstString("__index"))
 
 		if index then
 			if index == self then return self:Get(key) end
@@ -94,7 +95,7 @@ local function index_table(
 				end
 
 				analyzer:PushCurrentTypeTable(nil)
-				local obj, err = analyzer:Call(index, Tuple({self, key}), analyzer:GetCurrentStatement())
+				local obj, err = analyzer:Call(index, Tuple({self, key}), analyzer:GetCurrentStatement()--[[# as Node]])
 				analyzer:PopCurrentTypeTable()
 
 				if not obj then return obj, err end
@@ -236,7 +237,7 @@ local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[
 end
 
 local function index_string(analyzer--[[#: Analyzer]], obj--[[#: TString]], key--[[#: TypeObject]])--[[#: TypeObject | false | nil, Reason | nil]]
-	local index = obj:GetMetaTable():Get(ConstString("__index"))
+	local index = (obj:GetMetaTable()--[[# as TTable]]):Get(ConstString("__index"))--[[# as TTable]]
 
 	if index:HasKey(key) then return analyzer:IndexOperator(index, key) end
 

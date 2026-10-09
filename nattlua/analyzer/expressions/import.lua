@@ -3,7 +3,7 @@
 local LString = require("nattlua.types.string").LString
 local Nil = require("nattlua.types.symbol").Nil
 
-local function analyze_import_value(self--[[#: Analyzer]], node--[[#: Node]], root--[[#: Node]])
+local function analyze_import_value(self--[[#: Analyzer]], node--[[#: Node]], root--[[#: Node | nil]])
 	if root then
 		return self:AnalyzeRootStatement(root)
 	elseif node.data then
@@ -37,8 +37,8 @@ return {
 
 			self.loaded_modules[cache] = Nil()
 			local result = analyze_import_value(self, node, root)
-			self.loaded_modules[cache] = result
-			return self.loaded_modules[cache]
+			;(self.loaded_modules--[[# as Map<|string, any|>]])[cache] = result
+			return result
 		else
 			return analyze_import_value(self, node, root)
 		end

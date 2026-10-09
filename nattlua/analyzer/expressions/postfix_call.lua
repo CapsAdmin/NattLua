@@ -1,6 +1,7 @@
 --[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local table = _G.table
 local math_huge = _G.math.huge
 local ipairs = _G.ipairs
@@ -26,7 +27,7 @@ local function normalize_tuples(self--[[#: Analyzer]], callable--[[#: any]], typ
 
 	if is_typesystem then return Tuple(types) end
 
-	local temp = {}
+	local temp = {}--[[# as List<|TypeObject|>]]
 	local temp_i = 1
 
 	for i, v in ipairs(types) do
@@ -48,7 +49,7 @@ local function normalize_tuples(self--[[#: Analyzer]], callable--[[#: any]], typ
 		end
 	end
 
-	if #temp == 1 and temp[1].Type ~= "tuple" and temp[1].Type ~= "union" then
+	if ((#temp)--[[# as number]]) == 1 and (temp[1]--[[# as TypeObject]]).Type ~= "tuple" and temp[1].Type ~= "union" then
 		return Tuple({temp[1]})
 	end
 
@@ -127,7 +128,7 @@ return {
 			if self:IsRuntime() then self_arg = self:GetFirstValue(self_arg) end
 		end
 
-		local returned_tuple
+		local returned_tuple = nil--[[# as any]]
 
 		if self_arg and self_arg.Type == "union" then
 			for _, self_arg in ipairs(self_arg:GetData()) do
@@ -157,7 +158,7 @@ return {
 
 		-- TUPLE UNPACK MESS
 		if node.tokens["("] and node.tokens[")"] and returned_tuple.Type == "tuple" then
-			returned_tuple = returned_tuple:GetWithNumber(1)
+			returned_tuple = (returned_tuple--[[# as TTuple]]):GetWithNumber(1)
 		end
 
 		if self:IsTypesystem() then

@@ -139,7 +139,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: Node]], func-
 				if node.Type == "expression_function_signature" then
 					local obj = self:AnalyzeExpression(key)
 
-					if i == 1 and obj.Type == "tuple" and #node.identifiers == 1 then
+					if i == 1 and obj and obj.Type == "tuple" and #node.identifiers == 1 then
 						-- if we pass in a tuple we override the argument type
 						-- function(mytuple): string
 						return obj, typed_self
@@ -153,7 +153,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: Node]], func-
 			else
 				local obj = self:AnalyzeExpression(key)
 
-				if i == 1 and obj.Type == "tuple" and #node.identifiers == 1 then
+				if i == 1 and obj and obj.Type == "tuple" and #node.identifiers == 1 then
 					-- if we pass in a tuple we override the argument type
 					-- function(mytuple): string
 					return obj, typed_self
@@ -187,7 +187,7 @@ local function analyze_return_types(self--[[#: Analyzer]], node--[[#: Node]], fu
 				func:SetOutputModifier(i, collect_modifiers(type_exp.modifiers))
 			end
 
-			if i == 1 and obj.Type == "tuple" and #node.identifiers == 1 and not obj.Repeat then
+			if i == 1 and obj and obj.Type == "tuple" and #node.identifiers == 1 and not obj.Repeat then
 				-- if we pass in a tuple, we want to override the return type
 				-- function(): mytuple
 				return obj

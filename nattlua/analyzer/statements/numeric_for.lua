@@ -1,6 +1,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TNumber } = import("~/nattlua/types/kinds.lua")]]
 local ipairs = ipairs
 local math = math
 local assert = assert
@@ -68,7 +69,7 @@ return {
 		loop_scope:SetLoopScope(true)
 
 		if literal_init and literal_max and literal_step and literal_max < 1000 then
-			for i = literal_init, literal_max, literal_step do
+			for i = literal_init, literal_max, literal_step--[[# as number]] do
 				local brk = false
 				-- Use context-based uncertainty checking
 				local is_uncertain = self:IsInBreakUncertainty(loop_scope) or
@@ -133,11 +134,11 @@ return {
 					init.LengthSourceTable = max.LengthSourceTable
 				end
 
-				if init.Type == "number" then init:SetDontWiden(true) end
+				if init.Type == "number" then (init--[[# as TNumber]]):SetDontWiden(true) end
 			else
 				if init:IsNumeric() and max:IsNumeric() then
 					if init:IsLiteral() and max:IsLiteral() then
-						init = LNumberRange(init:GetData(), max:GetData())
+						init = LNumberRange((init--[[# as TNumber]]):GetData(), (max--[[# as TNumber]]):GetData())
 					end
 				end
 

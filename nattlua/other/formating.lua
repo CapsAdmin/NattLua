@@ -205,7 +205,7 @@ do
 
 			if type(arg) == "table" then
 				arg = formating.QuoteTokens(arg)
-			elseif type(arg) == "string" then
+			elseif type(arg--[[# as any]]) == "string" then
 				if not arg:find("\n", nil, true) then
 					arg = formating.QuoteToken(tostring(arg))
 				else
@@ -575,7 +575,7 @@ function formating.BuildSourceCodePointMessage2(
 		severity = nil | string, -- "error" | "warning" | "hint"
 		level = nil | number, -- diagnostic level, shown in box header
 	}]]
-)
+)--[[#: string]]
 	config = config or {}
 	config.surrounding_line_count = config.surrounding_line_count or 3
 
@@ -794,7 +794,7 @@ function formating.BuildSourceCodePointMessage2(
 		end
 
 		-- Trace/path items → after second separator
-		if has_trace then
+		if (has_trace--[[# as boolean]]) then
 			table.insert(annotated, sep)
 			inner_sep_set[#annotated] = true
 

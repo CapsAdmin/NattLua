@@ -9,11 +9,9 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 	do
 		local new_tup, errors = input:SubsetOrFallbackWithTuple((obj--[[# as TFunction]]):GetInputSignature())
 
-		if errors then
-			for _, error in ipairs(errors) do
-				local reason, a, b, i = error[1], error[2], error[3], error[4]
-				analyzer:Error(error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), analyzer:GetArgumentNode(i))
-			end
+		for _, error in ipairs(errors) do
+			local reason, a, b, i = error[1], error[2], error[3], error[4]
+			analyzer:Error(error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), analyzer:GetArgumentNode(i))
 		end
 
 		input = new_tup
@@ -27,6 +25,6 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 		end
 	end
 
-	local ret = (obj--[[# as TFunction]]):GetOutputSignature():CopyForReturn()
+	local ret = ((obj--[[# as TFunction]]):GetOutputSignature()--[[# as TTuple]]):CopyForReturn()
 	return ret
 end

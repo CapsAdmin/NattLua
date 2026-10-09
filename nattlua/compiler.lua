@@ -212,7 +212,8 @@ local traceback = function(self, obj, msg--[[#: string]])
 end
 
 function META:Lex()
-	local lexer = Lexer(self.Code, self.Config and self.Config.lexer or nil)
+	local config = self.Config
+	local lexer = Lexer(self.Code, config and config.lexer or nil)
 	lexer.OnError = function(lexer, code, msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])
 		self:OnDiagnostic(code, msg, "fatal", start, stop, nil, nil, ...)
 	end
@@ -235,7 +236,8 @@ function META:Parse()
 		if not ok then return ok, err end
 	end
 
-	local parser = Parser(self.Tokens, self.Code, self.Config and self.Config.parser or nil)
+	local config = self.Config
+	local parser = Parser(self.Tokens, self.Code, config and config.parser or nil)
 	parser.OnError = function(parser, code, msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])
 		self:OnDiagnostic(code, msg, "fatal", start, stop, nil, nil, ...)
 	end
