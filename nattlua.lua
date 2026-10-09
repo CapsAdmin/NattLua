@@ -46,7 +46,8 @@ package.loaded.nattlua = m
 if (_G.gmod--[[# as boolean | nil]]) then
 	local pairs = pairs
 	local getfenv = getfenv
-	module("nattlua")
+	-- module is a function of lua 5.1 and the analyzer doesn't know it
+	;(_G.module--[[# as function=(string)>(nil)]])("nattlua")
 	local _G = getfenv(1)
 
 	for k, v in pairs(m) do
