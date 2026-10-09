@@ -243,7 +243,7 @@ return function(META--[[#: ref any]])
 			local node = self:ParseTypeExpression(0)
 
 			if not node or self:IsToken(",") then
-				local first_expression = node
+				local first_expression = node--[[# as Node]]
 				local node = self:StartNode("expression_tuple", first_expression)
 
 				if self:IsToken(",") then
@@ -370,7 +370,7 @@ return function(META--[[#: ref any]])
 		end
 
 		do
-			function META:read_type_table_entry(i--[[#: number]])--[[#: Node | nil]]
+			function META:read_type_table_entry(i--[[#: number]])--[[#: Node]]
 				if self:IsToken("[") then
 					local node = self:StartNode("sub_statement_table_expression_value")
 					node.tokens["["] = self:ExpectToken("[")
@@ -448,17 +448,6 @@ return function(META--[[#: ref any]])
 				tree = self:EndNode(tree)
 				return tree
 			end
-		end
-
-		function META:ParseStringTypeExpression()--[[#: Node | nil]]
-			if not self:IsToken("$") or not self:IsTokenTypeOffset("string", 1) then
-				return
-			end
-
-			local node = self:StartNode("expression_type_string")
-			node.tokens["$"] = self:ParseToken("$")
-			node.value = self:ExpectTokenType("string")
-			return node
 		end
 
 		function META:ParseEmptyUnionTypeExpression()--[[#: Node | nil]]
@@ -591,8 +580,7 @@ return function(META--[[#: ref any]])
 				self:ParseFunctionExpression() or -- shared
 				self:ParseValueTypeExpression() or
 				self:ParseKeywordValueTypeExpression() or
-				self:ParseTableTypeExpression() or
-				self:ParseStringTypeExpression()
+				self:ParseTableTypeExpression()
 			local first = node
 
 			if node then
@@ -713,7 +701,7 @@ return function(META--[[#: ref any]])
 				return node
 			end
 
-			function META:read_table_entry(i--[[#: number]])--[[#: Node | nil]]
+			function META:read_table_entry(i--[[#: number]])--[[#: Node]]
 				if self:IsToken("[") then
 					local node = self:StartNode("sub_statement_table_expression_value")
 					node.tokens["["] = self:ExpectToken("[")
@@ -1100,7 +1088,7 @@ return function(META--[[#: ref any]])
 			node--[[#: Node]],
 			tkname--[[#: Token]],
 			tk_path--[[#: Token]],
-			start--[[#: number]]
+			start--[[#: Token]]
 		)
 			assert(tk_path.type == "string", "expected string token for import path")
 
@@ -1140,9 +1128,11 @@ return function(META--[[#: ref any]])
 			node.import_expression = not node.require_expression
 			node.cache_imports_like_require = node.import_expression and self.config.cache_imports_like_require or false
 			node.path = path
-			local root_node = self.config.root_statement_override_data or
-				self.config.root_statement_override or
-				self.RootStatement
+			local root_node = (
+					self.config.root_statement_override_data or
+					self.config.root_statement_override or
+					self.RootStatement
+				)--[[# as Node]]
 			root_node.imported = root_node.imported or {}
 			local imported = root_node.imported
 			node.key = tkname.sub_type == "require" and
@@ -1210,11 +1200,12 @@ return function(META--[[#: ref any]])
 				return
 			end
 
-			self.RootStatement.imports = self.RootStatement.imports or {}
-			table_insert(self.RootStatement.imports, node)
+			local root = self.RootStatement--[[# as Node]]
+			root.imports = root.imports or {}
+			table_insert(root.imports, node)
 		end
 
-		function META:HandleImportDataExpression(node--[[#: Node]], tk_path--[[#: string]], start--[[#: number]])
+		function META:HandleImportDataExpression(node--[[#: Node]], tk_path--[[#: Token]], start--[[#: Token]])
 			assert(tk_path.type == "string", "expected string token for import path")
 
 			if self.config.skip_import and not self.config.import_validation_only then
@@ -1233,10 +1224,7 @@ return function(META--[[#: ref any]])
 			self.imported = self.imported or {}
 			local key = "DATA_" .. node.path
 			node.key = key
-			local root_node = self.config.root_statement_override_data or
-				self.config.root_statement_override or
-				self.RootStatement
-			local root_node = self.config.root_statement_override or self.RootStatement
+			local root_node = (self.config.root_statement_override or self.RootStatement)--[[# as Node]]
 			root_node.imported = root_node.imported or {}
 			local imported = root_node.imported
 			root_node.data_import = true
@@ -1314,8 +1302,9 @@ return function(META--[[#: ref any]])
 
 			if _G.dont_hoist_import and _G.dont_hoist_import > 0 then return end
 
-			self.RootStatement.imports = self.RootStatement.imports or {}
-			table_insert(self.RootStatement.imports, node)
+			local root = self.RootStatement--[[# as Node]]
+			root.imports = root.imports or {}
+			table_insert(root.imports, node)
 			return node
 		end
 

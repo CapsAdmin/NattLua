@@ -74,6 +74,8 @@ local META = class.CreateTemplate("node")
 	is_compound_assignment = any,
 	expressions_typesystem = any,
 	on_pop = nil | function=(self)>(nil),
+	imported = any,
+	data_import = any,
 	compiled_function = any,
 	cache_imports_like_require = any,
 	imports = any,

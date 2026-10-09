@@ -84,6 +84,34 @@ function META:TakeNotNegatable()
 	return not_negatable
 end
 
+-- The right side of an and or an or is analyzed knowing what the left side says, whatever the
+-- expression is part of. In not (a and b) the b is still analyzed knowing a is true, only what is
+-- known of the whole is turned around. Returns what to give to RestoreInversion
+function META:ResetInversion()
+	local depth = self.inverted_depth
+	self.inverted_depth = 0
+	return depth, #self.tracked_objects, self.tracked_objects
+end
+
+-- what the and or or said about the variables in it is not what is known when it is turned around
+-- by a not, so it says nothing of them
+function META:RestoreInversion(depth, count, list)
+	self.inverted_depth = depth
+
+	if depth % 2 == 1 and self.tracked_objects == list then
+		for i = #list, count + 1, -1 do
+			local data = list[i]
+			list[i] = nil
+
+			if data.kind == "upvalue" then
+				self.tracked_objects_done[data.upvalue] = nil
+			elseif data.kind == "table" then
+				self.tracked_objects_done[data.tbl] = nil
+			end
+		end
+	end
+end
+
 function META:PushInvertedExpressionContext()
 	self.inverted_depth = self.inverted_depth + 1
 end

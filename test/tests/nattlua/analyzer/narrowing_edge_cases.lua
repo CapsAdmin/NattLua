@@ -463,3 +463,29 @@ analyze[[
         end
     end
 ]]
+
+-- the right side of an and is analyzed knowing the left side is true, also when the and is negated
+analyze[[
+    local function f(info: {a = number} | nil, p: number)
+        if not (info and info.a > p) then return 1 end
+
+        return 2
+    end
+
+    local function g(info: {a = number} | nil, p: number)
+        local ok = not (info and info.a > p)
+        return ok
+    end
+
+    local function h(info: {a = number} | nil, p: number)
+        for _ = 1, 10 do
+            if not (info and info.a > p) then break end
+        end
+    end
+]]
+analyze[[
+    local function f(a: string | nil, b: string | nil)
+        local ok = not (a == nil or #a > 5)
+        return ok
+    end
+]]

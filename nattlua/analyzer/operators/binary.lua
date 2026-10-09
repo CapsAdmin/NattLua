@@ -820,232 +820,245 @@ local function is_condition_expression(node--[[#: Node]])--[[#: boolean]]
 	return false
 end
 
+local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeObject | false | nil, Reason | nil]]
+	local op = node.value:GetValueString()
+	local l = nil--[[# as TypeObject | nil]]
+	local r = nil--[[# as TypeObject | nil]]
+
+	if op == "|" and self:IsTypesystem() then
+		local cur_union = Union()
+		self:PushCurrentTypeUnion(cur_union)
+		local l = self:Assert(self:AnalyzeExpression(node.left))
+		local r = self:Assert(self:AnalyzeExpression(node.right))
+		self:PopCurrentTypeUnion()
+		cur_union:AddType(l)
+		cur_union:AddType(r)
+		return cur_union
+	end
+
+	if op == "and" then
+		l = self:Assert(self:AnalyzeExpression(node.left))
+
+		if l.Type == "union" then
+			self.narrowing_store:TrackUpvalueUnion(l, l:GetTruthy(), l:GetFalsy(), nil, self)
+		end
+
+		-- attest.equal(nil and 1, nil)
+		if l:IsCertainlyFalse() then
+			r = Nil()
+		else
+			-- right hand side of and is the "true" part
+			-- create a conditional scope so narrowing is visible inside function calls
+			-- but only when not already inside a conditional statement (if/while/repeat handle their own scopes)
+			local tracked, scope
+
+			if not is_condition_expression(node) then
+				tracked = self.narrowing_store:GetTrackedObjects(nil, nil, self)
+				scope = self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
+				scope:SetTrackedNarrowings(tracked)
+				self.narrowing_store:ApplyMutationsInIf(tracked, self)
+			end
+
+			-- Fork constraint store for disjunction handling
+			-- Left branch (falsy): left was false, result is false
+			-- Right branch (truthy): left was true, right side evaluates here
+			-- Skip fork when left side is pure boolean (no mixed upvalue types to preserve)
+			local forked_store
+			local skip_fork = (l.Type == "union") and (l.GetData ~= nil) and (#l:GetData() <= 2)
+
+			-- narrowing the right side sees must not outlive the and-expression, in a condition
+			-- there is no scope for it yet and it would narrow what comes after the if
+			local relational_scope
+
+			if self.constraint_store then
+				if not skip_fork then forked_store = self.constraint_store:Fork() end
+
+				if not scope then
+					relational_scope = self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
+				end
+
+				-- Apply relational narrowing so the right side sees narrowed values
+				self.constraint_store:ApplyRelationalNarrowing(self:GetScope())
+			end
+
+			self.narrowing_store:PushTruthyExpressionContext()
+			r = self:Assert(self:AnalyzeExpression(node.right))
+			self.narrowing_store:PopTruthyExpressionContext()
+
+			-- if the right side can be false, so can the and with the left side true
+			if r:IsFalsy() then self.narrowing_store:MarkNotNegatable() end
+
+			if r.Type == "union" then
+				self.narrowing_store:TrackUpvalueUnion(r, r:GetTruthy(), r:GetFalsy(), nil, self)
+			end
+
+			-- Merge: union domains from both branches of the and-expression
+			if forked_store and self.constraint_store then
+				self.constraint_store:Merge(forked_store)
+				-- Re-apply relational narrowing after merge (merge may have widened domains)
+				self.constraint_store:ApplyRelationalNarrowing(self:GetScope())
+			end
+
+			if relational_scope then self:PopConditionalScope() end
+
+			if scope then
+				self.narrowing_store:ClearScopedTrackedObjects(scope)
+				self:PopConditionalScope()
+			end
+		end
+	elseif op == "??" then
+		l = self:Assert(self:AnalyzeExpression(node.left)):GetFirstValue()
+
+		if l.Type == "union" then
+			self.narrowing_store:TrackUpvalueUnion(l, l:GetTruthy(), l:GetFalsy(), nil, self)
+		end
+
+		if l:IsCertainlyNil() then
+			r = self:Assert(self:AnalyzeExpression(node.right)):GetFirstValue()
+			return r
+		elseif l:IsCertainlyNotNil() then
+			return l
+		else
+			local tracked, scope
+
+			if not is_condition_expression(node) then
+				tracked = self.narrowing_store:GetTrackedObjects(nil, nil, self)
+				scope = self:PushConditionalScope(node, l:CanBeNil(), not l:CanBeNil())
+				scope:SetTrackedNarrowings(tracked)
+				self.narrowing_store:ApplyMutationsInIf(tracked, self)
+			end
+
+			self.narrowing_store:PushTruthyExpressionContext()
+			r = self:Assert(self:AnalyzeExpression(node.right)):GetFirstValue()
+			self.narrowing_store:PopTruthyExpressionContext()
+
+			if scope then
+				self.narrowing_store:ClearScopedTrackedObjects(scope)
+				self:PopConditionalScope()
+			end
+
+			if r.Type == "union" then
+				self.narrowing_store:TrackUpvalueUnion(r, r:GetTruthy(), r:GetFalsy(), nil, self)
+			end
+
+			return Union({l, r}):Simplify()
+		end
+	elseif op == "or" then
+		self.narrowing_store:PushFalsyExpressionContext()
+		l = self:Assert(self:AnalyzeExpression(node.left))
+		self.narrowing_store:PopFalsyExpressionContext()
+
+		if l.Type == "union" then
+			self.narrowing_store:TrackUpvalueUnion(l, l:GetTruthy(), l:GetFalsy(), nil, self)
+		end
+
+		if l:IsCertainlyFalse() then
+			self.narrowing_store:PushFalsyExpressionContext()
+			r = self:Assert(self:AnalyzeExpression(node.right))
+			self.narrowing_store:PopFalsyExpressionContext()
+		elseif l:IsCertainlyTrue() then
+			r = Nil()
+		else
+			-- right hand side of or is the "false" part
+			-- create a conditional scope so narrowing is visible inside function calls
+			-- but only when not already inside a conditional statement (if/while/repeat handle their own scopes)
+			local tracked, scope
+
+			if not is_condition_expression(node) then
+				tracked = self.narrowing_store:GetTrackedObjects(nil, nil, self)
+				scope = self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
+				scope:SetTrackedNarrowings(tracked)
+				scope:SetElseConditionalScope(true)
+			-- NOTE: We intentionally skip ApplyMutationsInIfElse here.
+			-- The constraint store handles narrowing via fork/merge semantics
+			-- for or-conditions. Applying mutations here would narrow upvalues
+			-- before the fork, corrupting the disjunction handling.
+			end
+
+			-- Fork constraint store for disjunction handling
+			-- The forked store represents the right branch (left side was falsy)
+			-- The main store represents the left branch (left side was truthy)
+			local forked_store
+
+			if self.constraint_store then
+				forked_store = self.constraint_store:Fork()
+				-- Clear equality constraints from the forked store.
+				-- Equality constraints from the left side (e.g., x == 1) should
+				-- only apply in the left branch. The right branch may have its own
+				-- equality constraints (e.g., y == 2) that get added during analysis.
+				forked_store:ClearEqualityConstraints()
+				-- Apply equality narrowing on the forked store so the right branch
+				-- sees correct narrowings from its own constraints (added during right-side eval)
+				forked_store:ApplyEqualityNarrowing(self)
+
+				-- Mark arithmetic constraints dirty and propagate on forked store
+				for _, c in pairs(forked_store.constraints) do
+					if c.type == "arithmetic" then c.dirty = true end
+				end
+
+				forked_store:PropagateUntilFixedPoint(self:GetScope())
+			end
+
+			self.LEFT_SIDE_OR = l
+			self.narrowing_store:PushFalsyExpressionContext()
+			r = self:Assert(self:AnalyzeExpression(node.right))
+			self.narrowing_store:PopFalsyExpressionContext()
+			self.LEFT_SIDE_OR = false
+
+			if r.Type == "union" then
+				self.narrowing_store:TrackUpvalueUnion(r, r:GetTruthy(), r:GetFalsy(), nil, self)
+			end
+
+			-- Merge: union domains from both branches of the or-expression
+			-- Main store has left-branch state; forked store has right-branch state
+			if forked_store and self.constraint_store then
+				self.constraint_store:Merge(forked_store)
+			end
+
+			if scope then
+				self.narrowing_store:ClearScopedTrackedObjects(scope)
+				self:PopConditionalScope()
+			end
+		end
+	else
+		l = self:Assert(self:AnalyzeExpression(node.left))
+		r = self:Assert(self:AnalyzeExpression(node.right))
+
+		-- TODO: more elegant way of dealing with self?
+		if op == ":" then
+			self.self_arg_stack = self.self_arg_stack or {}
+			table.insert(self.self_arg_stack, l)
+		end
+	end
+
+	if self:IsRuntime() then
+		if l.Type == "tuple" then l = self:GetFirstValue(l) or Nil() end
+
+		if r.Type == "tuple" then r = self:GetFirstValue(r) or Nil() end
+	end
+
+	local ok, err = BinaryWithUnion(self, node, l, r, op)
+
+	if not ok and not err then
+		print("Binary operator failed without error message", node, op, l, r)
+	end
+
+	return ok, err
+end
+
 return {
 	BinaryCustom = BinaryWithUnion,
 	BinaryInner = Binary,
 	Binary = function(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeObject | false | nil, Reason | nil]]
 		local op = node.value:GetValueString()
-		local l = nil--[[# as TypeObject | nil]]
-		local r = nil--[[# as TypeObject | nil]]
 
-		if op == "|" and self:IsTypesystem() then
-			local cur_union = Union()
-			self:PushCurrentTypeUnion(cur_union)
-			local l = self:Assert(self:AnalyzeExpression(node.left))
-			local r = self:Assert(self:AnalyzeExpression(node.right))
-			self:PopCurrentTypeUnion()
-			cur_union:AddType(l)
-			cur_union:AddType(r)
-			return cur_union
+		if op == "and" or op == "or" then
+			local depth, count, list = self.narrowing_store:ResetInversion()
+			local ok, err = binary_node(self, node)
+			self.narrowing_store:RestoreInversion(depth, count, list)
+			return ok, err
 		end
 
-		if op == "and" then
-			l = self:Assert(self:AnalyzeExpression(node.left))
-
-			if l.Type == "union" then
-				self.narrowing_store:TrackUpvalueUnion(l, l:GetTruthy(), l:GetFalsy(), nil, self)
-			end
-
-			-- attest.equal(nil and 1, nil)
-			if l:IsCertainlyFalse() then
-				r = Nil()
-			else
-				-- right hand side of and is the "true" part
-				-- create a conditional scope so narrowing is visible inside function calls
-				-- but only when not already inside a conditional statement (if/while/repeat handle their own scopes)
-				local tracked, scope
-
-				if not is_condition_expression(node) then
-					tracked = self.narrowing_store:GetTrackedObjects(nil, nil, self)
-					scope = self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
-					scope:SetTrackedNarrowings(tracked)
-					self.narrowing_store:ApplyMutationsInIf(tracked, self)
-				end
-
-				-- Fork constraint store for disjunction handling
-				-- Left branch (falsy): left was false, result is false
-				-- Right branch (truthy): left was true, right side evaluates here
-				-- Skip fork when left side is pure boolean (no mixed upvalue types to preserve)
-				local forked_store
-				local skip_fork = (l.Type == "union") and (l.GetData ~= nil) and (#l:GetData() <= 2)
-
-				-- narrowing the right side sees must not outlive the and-expression, in a condition
-				-- there is no scope for it yet and it would narrow what comes after the if
-				local relational_scope
-
-				if self.constraint_store then
-					if not skip_fork then forked_store = self.constraint_store:Fork() end
-
-					if not scope then
-						relational_scope = self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
-					end
-
-					-- Apply relational narrowing so the right side sees narrowed values
-					self.constraint_store:ApplyRelationalNarrowing(self:GetScope())
-				end
-
-				self.narrowing_store:PushTruthyExpressionContext()
-				r = self:Assert(self:AnalyzeExpression(node.right))
-				self.narrowing_store:PopTruthyExpressionContext()
-
-				-- if the right side can be false, so can the and with the left side true
-				if r:IsFalsy() then self.narrowing_store:MarkNotNegatable() end
-
-				if r.Type == "union" then
-					self.narrowing_store:TrackUpvalueUnion(r, r:GetTruthy(), r:GetFalsy(), nil, self)
-				end
-
-				-- Merge: union domains from both branches of the and-expression
-				if forked_store and self.constraint_store then
-					self.constraint_store:Merge(forked_store)
-					-- Re-apply relational narrowing after merge (merge may have widened domains)
-					self.constraint_store:ApplyRelationalNarrowing(self:GetScope())
-				end
-
-				if relational_scope then self:PopConditionalScope() end
-
-				if scope then
-					self.narrowing_store:ClearScopedTrackedObjects(scope)
-					self:PopConditionalScope()
-				end
-			end
-		elseif op == "??" then
-			l = self:Assert(self:AnalyzeExpression(node.left)):GetFirstValue()
-
-			if l.Type == "union" then
-				self.narrowing_store:TrackUpvalueUnion(l, l:GetTruthy(), l:GetFalsy(), nil, self)
-			end
-
-			if l:IsCertainlyNil() then
-				r = self:Assert(self:AnalyzeExpression(node.right)):GetFirstValue()
-				return r
-			elseif l:IsCertainlyNotNil() then
-				return l
-			else
-				local tracked, scope
-
-				if not is_condition_expression(node) then
-					tracked = self.narrowing_store:GetTrackedObjects(nil, nil, self)
-					scope = self:PushConditionalScope(node, l:CanBeNil(), not l:CanBeNil())
-					scope:SetTrackedNarrowings(tracked)
-					self.narrowing_store:ApplyMutationsInIf(tracked, self)
-				end
-
-				self.narrowing_store:PushTruthyExpressionContext()
-				r = self:Assert(self:AnalyzeExpression(node.right)):GetFirstValue()
-				self.narrowing_store:PopTruthyExpressionContext()
-
-				if scope then
-					self.narrowing_store:ClearScopedTrackedObjects(scope)
-					self:PopConditionalScope()
-				end
-
-				if r.Type == "union" then
-					self.narrowing_store:TrackUpvalueUnion(r, r:GetTruthy(), r:GetFalsy(), nil, self)
-				end
-
-				return Union({l, r}):Simplify()
-			end
-		elseif op == "or" then
-			self.narrowing_store:PushFalsyExpressionContext()
-			l = self:Assert(self:AnalyzeExpression(node.left))
-			self.narrowing_store:PopFalsyExpressionContext()
-
-			if l.Type == "union" then
-				self.narrowing_store:TrackUpvalueUnion(l, l:GetTruthy(), l:GetFalsy(), nil, self)
-			end
-
-			if l:IsCertainlyFalse() then
-				self.narrowing_store:PushFalsyExpressionContext()
-				r = self:Assert(self:AnalyzeExpression(node.right))
-				self.narrowing_store:PopFalsyExpressionContext()
-			elseif l:IsCertainlyTrue() then
-				r = Nil()
-			else
-				-- right hand side of or is the "false" part
-				-- create a conditional scope so narrowing is visible inside function calls
-				-- but only when not already inside a conditional statement (if/while/repeat handle their own scopes)
-				local tracked, scope
-
-				if not is_condition_expression(node) then
-					tracked = self.narrowing_store:GetTrackedObjects(nil, nil, self)
-					scope = self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
-					scope:SetTrackedNarrowings(tracked)
-					scope:SetElseConditionalScope(true)
-				-- NOTE: We intentionally skip ApplyMutationsInIfElse here.
-				-- The constraint store handles narrowing via fork/merge semantics
-				-- for or-conditions. Applying mutations here would narrow upvalues
-				-- before the fork, corrupting the disjunction handling.
-				end
-
-				-- Fork constraint store for disjunction handling
-				-- The forked store represents the right branch (left side was falsy)
-				-- The main store represents the left branch (left side was truthy)
-				local forked_store
-
-				if self.constraint_store then
-					forked_store = self.constraint_store:Fork()
-					-- Clear equality constraints from the forked store.
-					-- Equality constraints from the left side (e.g., x == 1) should
-					-- only apply in the left branch. The right branch may have its own
-					-- equality constraints (e.g., y == 2) that get added during analysis.
-					forked_store:ClearEqualityConstraints()
-					-- Apply equality narrowing on the forked store so the right branch
-					-- sees correct narrowings from its own constraints (added during right-side eval)
-					forked_store:ApplyEqualityNarrowing(self)
-
-					-- Mark arithmetic constraints dirty and propagate on forked store
-					for _, c in pairs(forked_store.constraints) do
-						if c.type == "arithmetic" then c.dirty = true end
-					end
-
-					forked_store:PropagateUntilFixedPoint(self:GetScope())
-				end
-
-				self.LEFT_SIDE_OR = l
-				self.narrowing_store:PushFalsyExpressionContext()
-				r = self:Assert(self:AnalyzeExpression(node.right))
-				self.narrowing_store:PopFalsyExpressionContext()
-				self.LEFT_SIDE_OR = false
-
-				if r.Type == "union" then
-					self.narrowing_store:TrackUpvalueUnion(r, r:GetTruthy(), r:GetFalsy(), nil, self)
-				end
-
-				-- Merge: union domains from both branches of the or-expression
-				-- Main store has left-branch state; forked store has right-branch state
-				if forked_store and self.constraint_store then
-					self.constraint_store:Merge(forked_store)
-				end
-
-				if scope then
-					self.narrowing_store:ClearScopedTrackedObjects(scope)
-					self:PopConditionalScope()
-				end
-			end
-		else
-			l = self:Assert(self:AnalyzeExpression(node.left))
-			r = self:Assert(self:AnalyzeExpression(node.right))
-
-			-- TODO: more elegant way of dealing with self?
-			if op == ":" then
-				self.self_arg_stack = self.self_arg_stack or {}
-				table.insert(self.self_arg_stack, l)
-			end
-		end
-
-		if self:IsRuntime() then
-			if l.Type == "tuple" then l = self:GetFirstValue(l) or Nil() end
-
-			if r.Type == "tuple" then r = self:GetFirstValue(r) or Nil() end
-		end
-
-		local ok, err = BinaryWithUnion(self, node, l, r, op)
-
-		if not ok and not err then
-			print("Binary operator failed without error message", node, op, l, r)
-		end
-
-		return ok, err
+		return binary_node(self, node)
 	end,
 }
