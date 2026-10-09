@@ -166,7 +166,7 @@ type Modules["ffi"] = {
 	copy = function=(any, any, number | nil | TCData<|number|>)>(),
 	alignof = function=(ctype)>(number),
 	gc = function=(ctype, Function)>(cdata),
-	istype = function=(ctype, any)>(boolean),
+	istype = function=(ctype | string, any)>(boolean),
 	fill = function=(cdata, number | TCData<|number|>, any)>(),
 	offsetof = function=(cdata, number | TCData<|number|>)>(number),
 	typeinfo = function=(number | ctype)>({

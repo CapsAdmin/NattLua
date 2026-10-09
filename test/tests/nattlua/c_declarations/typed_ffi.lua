@@ -682,3 +682,12 @@ analyze[=[
 		local x = a[index] * 7
 	end
 ]=]
+analyze[=[
+	-- ffi.istype takes a ctype or a string describing one
+	ffi.cdef("struct istype_point { int x; int y; };")
+	local p = ffi.new("struct istype_point")
+	local a = ffi.istype("struct istype_point", p)
+	local b = ffi.istype(ffi.typeof("struct istype_point"), p)
+	local c = ffi.istype("int[10]", ffi.new("int[10]"))
+	attest.equal(a, _ as boolean)
+]=]
