@@ -26,10 +26,6 @@ local META = require("nattlua.types.base")()
 --[[#local type TBaseType = any]]
 --[[#local type TTable = META.@SelfArgument]]
 --[[#type TTable.Type = "table"]]
---[[#type TTable.mutations = Map<|
-		TBaseType,
-		List<|{scope = TBaseType, value = TBaseType, contract = TBaseType, key = TBaseType}|>
-	|> | false]]
 --[[#type TTable.literal_data_cache = Map<|TBaseType, {key = TBaseType, val = TBaseType} | nil|>]]
 --[[#type TTable.potential_self = TBaseType | false]]
 --[[#type TTable.size = number | false]]
@@ -133,9 +129,11 @@ function META:__tostring()--[[#: string]]
 			local analyzer = context:GetCurrentAnalyzer()
 
 			if analyzer then
+				-- the analyzer is not a type this file knows
+				local call = (analyzer--[[# as any]]).Call--[[# as function=(any, any, any)>(any, any)]]
 				local str = (
 					analyzer
-				--[[# as any]]):GetFirstValue((analyzer--[[# as any]]):Call(func, Tuple({self})))
+				--[[# as any]]):GetFirstValue(call(analyzer, func, Tuple({self})))
 
 				if str and str.Type == "string" and str:IsLiteral() then
 					self:PopSuppress()
@@ -234,7 +232,7 @@ function META:GetArrayLength()--[[#: TBaseType]]
 	for i = 1, data_len do
 		local kv = data[i]
 
-		if kv.key:IsNumeric() then
+		if (kv.key--[[# as any]]):IsNumeric() then
 			if kv.key:IsLiteral() then
 				-- TODO: not very accurate
 				if kv.key.Type == "range" then return kv.key:Copy() end
@@ -527,7 +525,7 @@ do
 		return table.concat(out, separator and (separator--[[# as any]]):GetData() or nil)
 	end
 
-	function META:Remove(index--[[#: TBaseType]])--[[#: TBaseType | false]]
+	function META:Remove(index--[[#: TBaseType]])--[[#: TBaseType | false, Reason | nil]]
 		local index_num = (index--[[# as any]]):GetData()
 		local removed_val--[[#: TBaseType | nil]] = nil
 		local found_index--[[#: number | nil]] = nil
@@ -617,7 +615,7 @@ function META:FindKeyValExact(key--[[#: TBaseType]])--[[#: ({key = TBaseType, va
 
 			if ok then return keyval--[[# as any]] end
 
-			if is_informative_reason(key, (keyval--[[# as any]]).key, reasons) then
+			if reason and is_informative_reason(key, (keyval--[[# as any]]).key, reasons) then
 				table.insert(reasons, reason)
 			end
 		end
@@ -686,7 +684,8 @@ function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType | nil]], no_delete-
 				context:GetCurrentAnalyzer()
 			--[[# as any]]):GetCurrentAnalyzerEnvironment() == "typesystem"
 		then
-			local func = (self--[[# as any]])["Set" .. (key--[[# as any]]):GetData():sub(2)]
+			-- the setter that is told by the name
+			local func = (self--[[# as any]])["Set" .. (key--[[# as any]]):GetData():sub(2)]--[[# as function=(any, any)>(any) | nil]]
 
 			if not func then
 				return false, error_messages.unknown_special_field(key)
@@ -732,7 +731,8 @@ end
 
 function META:SetExplicit(key--[[#: TBaseType]], val--[[#: TBaseType]])
 	if key.Type == "string" and key:IsLiteral() and key:GetData():sub(1, 1) == "@" then
-		local func = self["Set" .. key:GetData():sub(2)]
+		-- the setter that is told by the name
+		local func = (self--[[# as any]])["Set" .. key:GetData():sub(2)]--[[# as function=(any, any)>(any) | nil]]
 
 		if not func then return false, error_messages.unknown_special_field(key) end
 
@@ -760,7 +760,8 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType | false), (any | nil)]
 		local a = context:GetCurrentAnalyzer()--[[# as any]]
 
 		if a and a:GetCurrentAnalyzerEnvironment() == "typesystem" then
-			local func = (self--[[# as any]])["Get" .. (key--[[# as any]]):GetData():sub(2)]
+			-- the getter that is told by the name
+			local func = (self--[[# as any]])["Get" .. (key--[[# as any]]):GetData():sub(2)]--[[# as function=(any)>(any) | nil]]
 
 			if not func then
 				return false, error_messages.unknown_special_field(key)
@@ -783,7 +784,7 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType | false), (any | nil)]
 
 			if obj then
 				union:AddType(obj)
-			else
+			elseif reason then
 				table.insert(errors, reason)
 			end
 		end
@@ -847,7 +848,7 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType | false), (any | nil)]
 			end
 		end
 
-		if not found_non_literal then return union end
+		if not (found_non_literal--[[# as boolean]]) then return union end
 	end
 
 	if key.Type == "range" then
@@ -886,7 +887,7 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType | false), (any | nil)]
 
 			if is_bounded and res and res.Type == "union" then
 				res = res:Copy()
-				res:RemoveOneType(Nil())
+				;(res--[[# as any]]):RemoveOneType(Nil())
 			elseif is_bounded and res and res.Type == "symbol" and res:GetData() == nil then
 				res = nil
 			end
@@ -933,13 +934,15 @@ function META:IsNumericallyIndexed()
 end
 
 function META:CopyLiteralness(from--[[#: TTable]], map--[[#: Map<|any, any|> | nil]])--[[#: TTable]]
-	if from.Type ~= self.Type then return self end
+	if (from.Type--[[# as string]]) ~= self.Type then return self end
 
 	if shared.Equal(self, from) then return self end
 
 	map = map or {}
 
-	if map[from] then return map[from] end
+	local done = map[from]--[[# as TTable | nil]]
+
+	if done then return done end
 
 	local copy = self:Copy()
 	map[from] = copy
@@ -1276,9 +1279,9 @@ do
 		end
 
 		if bucket[1] == nil then
-			if self.Type == "table" then
+			if (self.Type--[[# as string]]) == "table" then
 				-- initialize the table mutations with an existing value or nil
-				local val = (self:GetContract() or self):Get(key) or Nil()
+				local val = ((self:GetContract() or self):Get(key) or Nil())--[[# as any]]
 
 				-- a table that has no contract has the entry of a wide key, [string] = 1, if it
 				-- was set for some key, a variable that is a string might not be that key
@@ -1442,7 +1445,7 @@ do
 	end
 
 	function META.IsSameUniqueType(a--[[#: TTable]], b--[[#: TTable]])
-		if b.Type ~= "table" then return false end
+		if (b.Type--[[# as string]]) ~= "table" then return false end
 
 		if a.UniqueID and not b.UniqueID then
 			return false, error_messages.unique_type_type_mismatch(a, b)
@@ -1482,6 +1485,7 @@ function META.New()--[[#: TTable]]
 		Type = "table",
 		TruthyFalsy = "truthy",
 		Data = {},
+		ParentTable = false,
 		CreationScope = false,
 		AnalyzerEnvironment = false,
 		Upvalue = false,

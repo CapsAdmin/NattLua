@@ -101,7 +101,7 @@ local function check_argument_against_contract(self--[[#: Analyzer]], arg--[[#: 
 	elseif not arg then
 		ok, reason = false, error_messages.subset("*missing argument #" .. i .. "* ", contract)
 	elseif arg.Type == "table" and contract.Type == "table" then
-		ok, reason = (arg--[[# as TTable]]):FollowsContract(contract)
+		ok, reason = (arg--[[# as TTable]]):FollowsContract(contract--[[# as TTable]])
 	elseif arg.Type == "function" and contract.Type == "function" then
 		ok, reason = (arg--[[# as TFunction]]):IsCallbackSubsetOf(contract)
 	else
@@ -343,10 +343,10 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 
 			if self:IsTypesystem() then
 				arg = input:GetWithoutExpansion(i)
-				contract = signature_override[i] or input_signature:GetWithoutExpansion(i)--[[# as TypeObject]]
+				contract = (signature_override[i] or input_signature:GetWithoutExpansion(i))--[[# as TypeObject]]
 			else
 				arg = input:GetWithNumber(i)
-				contract = signature_override[i] or input_signature:GetWithNumber(i)--[[# as TypeObject]]
+				contract = (signature_override[i] or input_signature:GetWithNumber(i))--[[# as TypeObject]]
 			end
 
 			if contract.Type == "union" then
