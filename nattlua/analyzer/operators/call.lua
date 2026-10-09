@@ -133,11 +133,11 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 		if obj.Type == "function" then analyzer:PopCallFrame() end
 	end
 
-	return Tuple({new--[[# as any]]})
+	return Tuple({new})
 end
 
 local function tuple_call(self--[[#: TTuple]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])--[[#: TTuple | false, Reason | nil]]
-	return analyzer:Call((analyzer:GetFirstValue(self)--[[# as any]]), input, call_node, true)
+	return analyzer:Call((analyzer:GetFirstValue(self)), input, call_node, true)
 end
 
 local function table_call(self--[[#: TTable]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])--[[#: TTuple | false, Reason | nil]]

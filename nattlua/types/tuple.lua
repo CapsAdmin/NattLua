@@ -34,7 +34,7 @@ META.Repeat = false
 function META:__tostring()
 	if self:IsSuppressed() then return "current_tuple" end
 
-	self:PushSuppress()--[[# as any]]
+	self:PushSuppress()
 	local strings--[[#: List<|string|>]] = {}
 	local data = self.Data
 	local len = #data
@@ -417,7 +417,7 @@ end
 function META:GetAtTupleIndex(i--[[#: number]])--[[#: TBaseType | nil, boolean | nil]]
 	if i > self:GetTupleLength() then return nil end
 
-	local obj = self:GetWithNumber(i)--[[# as any]]
+	local obj = self:GetWithNumber(i)
 
 	if obj then
 		if obj.Type == "union" then

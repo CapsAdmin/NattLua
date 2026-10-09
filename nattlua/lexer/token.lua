@@ -36,7 +36,7 @@ local assert = _G.assert
 --[[#type META.Token = META.@SelfArgument]]
 
 function META:GetRoot()
-	if self.parent then return (self.parent--[[# as any]]):GetRoot() end
+	if self.parent then return self.parent:GetRoot() end
 
 	return self
 end
@@ -184,7 +184,7 @@ function META:GetStringValue()
 end
 
 function META:IsUnreachable()--[[#: boolean]]
-	local parent = self.parent--[[# as any]]
+	local parent = self.parent
 
 	while parent do
 		if parent.IsUnreachable and parent:IsUnreachable() then return true end

@@ -261,10 +261,10 @@ function META:GetAtTupleIndexUnion(i--[[#: number]])
 
 	for _, obj in ipairs(self.Data) do
 		if obj.Type == "tuple" then
-			local found, err = (obj--[[# as any]]):GetWithNumber(i)
+			local found, err = obj:GetWithNumber(i)
 
 			if found then
-				if (obj--[[# as any]]):GetElementCount() == math_huge then is_inf = true end
+				if obj:GetElementCount() == math_huge then is_inf = true end
 
 				if found.Type == "union" then
 					found, err = found:GetAtTupleIndexUnion(1)
@@ -453,7 +453,7 @@ local function copy_val(
 	if val.Type == "table" and not copy_tables then
 		return val
 	else
-		map[val] = (val--[[# as any]]):Copy(map, copy_tables)
+		map[val] = val:Copy(map, copy_tables)
 	end
 
 	return map[val]

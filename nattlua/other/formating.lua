@@ -912,8 +912,8 @@ function formating.BuildSourceCodePointMessage2(
 				local n = #rest
 
 				if n >= 2 then
-					local sev = config.severity--[[# as any]]
-					local lv = config.level--[[# as any]]
+					local sev = config.severity
+					local lv = config.level
 					local label = ""
 
 					if sev and sev ~= "" then

@@ -1117,7 +1117,7 @@ function META:GetLength()--[[#: number]]
 end
 
 function META:GetNodes()--[[#: List<|any|>]]
-	local statements = self.statements--[[# as any]]
+	local statements = self.statements
 
 	if self.Type == "statement_if" then
 		local flat--[[#: List<|any|>]] = {}

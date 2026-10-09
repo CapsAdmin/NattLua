@@ -467,7 +467,7 @@ end
 function META:RemoveNarrowingOfScope(blocks--[[#: any]], scope--[[#: LexicalScope]])
 	for _, block in ipairs(blocks) do
 		for _, data in ipairs(block.tracked_objects or {}) do
-			local obj = (data.kind == "upvalue" and data.upvalue or data.obj)--[[# as any]]
+			local obj = (data.kind == "upvalue" and data.upvalue or data.obj)
 
 			;(obj.mutator.RemoveScope--[[# as function=(any, any)>(nil)]])(obj.mutator, scope)
 		end

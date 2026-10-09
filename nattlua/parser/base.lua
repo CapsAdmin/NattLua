@@ -167,7 +167,7 @@ return function()
 				self.suppress_on_parsed_node and
 				self.suppress_on_parsed_node.parent == self:GetParentNode()
 			then
-				table.insert((self.suppress_on_parsed_node--[[# as any]]).node_stack, node)
+				table.insert(self.suppress_on_parsed_node.node_stack, node)
 			else
 				local new_node = self.config.on_parsed_node(self, node)
 
@@ -500,7 +500,7 @@ return function()
 
 			if not self:IsToken(",") then break end
 
-			(node.tokens--[[# as any]])[","] = self:ExpectTokenValue(",")
+			node.tokens[","] = self:ExpectTokenValue(",")
 		end
 
 		return out
@@ -524,7 +524,7 @@ return function()
 
 			if not self:IsToken(",") then break end
 
-			(node.tokens--[[# as any]])[","] = self:ExpectTokenValue(",")
+			node.tokens[","] = self:ExpectTokenValue(",")
 		end
 
 		return out
@@ -546,21 +546,21 @@ return function()
 
 			if not self:IsToken(",") then break end
 
-			(node.tokens--[[# as any]])[","] = self:ExpectTokenValue(",")
+			node.tokens[","] = self:ExpectTokenValue(",")
 		end
 
 		return out
 	end
 
 	function META:ErrorExpression()--[[#: Node]]
-		local node = self:StartNode("expression_error")--[[# as any]]
+		local node = self:StartNode("expression_error")
 		node = self:EndNode(node)
 		self:Advance(1)
 		return node
 	end
 
 	function META:ErrorStatement()--[[#: Node]]
-		local node = self:StartNode("statement_error")--[[# as any]]
+		local node = self:StartNode("statement_error")
 		node = self:EndNode(node)
 		self:Advance(1)
 		return node

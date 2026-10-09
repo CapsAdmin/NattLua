@@ -114,7 +114,7 @@ function tostring_object_(obj--[[#: any]], state--[[#: State]])--[[#: string]]
 		local meta = getmetatable(obj)--[[# as {[string] = any} | nil]]
 
 		if meta and meta.__tostring and not state.expand_metatables then
-			return (tostring--[[# as any]])(obj)
+			return tostring(obj)
 		end
 
 		if state.depth >= state.max_depth then return "{...}" end

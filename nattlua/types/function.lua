@@ -77,12 +77,12 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType | false), (any | nil)]
 		key:IsLiteral() and
 		(
 			key
-		--[[# as any]]):GetData():sub(1, 1) == "@"
+		):GetData():sub(1, 1) == "@"
 	then
-		local a = context:GetCurrentAnalyzer()--[[# as any]]
+		local a = context:GetCurrentAnalyzer()
 
 		if a and a:GetCurrentAnalyzerEnvironment() == "typesystem" then
-			local func = (self--[[# as any]])["Get" .. (key--[[# as any]]):GetData():sub(2)]
+			local func = self["Get" .. key:GetData():sub(2)]
 
 			if not func then
 				return false, error_messages.unknown_special_field(key)
@@ -296,7 +296,7 @@ end
 
 function META:SetOutputModifier(index--[[#: number]], modifiers--[[#: Map<|string, any|>]])
 	local map = self.OutputModifiers or {}--[[# as Map<|number, Map<|string, any|>|>]]
-	;(self--[[# as any]]).OutputModifiers = map
+	;self.OutputModifiers = map
 	map[index] = modifiers
 end
 
@@ -348,8 +348,8 @@ return {
 	Function = META.New,
 	AnyFunction = function()
 		return META.New(
-			Tuple{VarArg(Any()--[[# as any]])}--[[# as TTuple]],
-			Tuple{VarArg(Any()--[[# as any]])}--[[# as TTuple]]
+			Tuple{VarArg(Any())}--[[# as TTuple]],
+			Tuple{VarArg(Any())}--[[# as TTuple]]
 		)
 	end,
 	LuaTypeFunction = function(

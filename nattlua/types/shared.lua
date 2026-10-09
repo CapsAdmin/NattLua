@@ -398,13 +398,13 @@ function shared.IsSubsetOf(
 					end
 
 					a:PushSuppress()
-					local ok, err = shared.IsSubsetOf((akeyval--[[# as any]]).val, bkeyval.val)
+					local ok, err = shared.IsSubsetOf(akeyval.val, bkeyval.val)
 					a:PopSuppress()
 
 					if not ok then
 						return false,
 						error_messages.because(
-							error_messages.table_subset(bkeyval.key, (akeyval--[[# as any]]).key, bkeyval.val, (akeyval--[[# as any]]).val),
+							error_messages.table_subset(bkeyval.key, akeyval.key, bkeyval.val, akeyval.val),
 							err
 						)
 					end
@@ -426,7 +426,7 @@ function shared.IsSubsetOf(
 
 			return true, "all is equal"
 		elseif b.Type == "union" then
-			for _, obj in ipairs((b--[[# as any]]).Data) do
+			for _, obj in ipairs(b.Data) do
 				local ok, err = a:IsSubsetOf(obj)
 
 				if ok then return true, "a is subset of one in the union" end

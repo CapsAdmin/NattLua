@@ -48,7 +48,7 @@ function class.CreateTemplate(type_name--[[#: ref string]])--[[#: ref Table]]
 		end
 
 		local function get_constructor()
-			local info = debug.getinfo(META.New--[[# as any]])
+			local info = debug.getinfoMETA.New
 
 			if not info then return "**unknown line**" end
 
@@ -92,7 +92,7 @@ function class.CreateTemplate(type_name--[[#: ref string]])--[[#: ref Table]]
 					end
 				end
 
-				rawset(self--[[# as any]], key, val)
+				rawset(self, key, val)
 			end
 		end
 	end

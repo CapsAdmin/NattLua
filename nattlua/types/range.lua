@@ -211,8 +211,8 @@ function META.BinaryOperator(l--[[#: TRange]], r--[[#: TRange | TNumber]], op--[
 
 		if r.Type == "range" then
 			rmin, rmax = (r--[[# as TRange]]):GetMin(), (r--[[# as TRange]]):GetMax()
-		elseif r.Type == "number" and (r--[[# as any]]):GetData() then
-			rmin = (r--[[# as any]]):GetData()
+		elseif r.Type == "number" and r:GetData() then
+			rmin = r:GetData()
 			rmax = rmin
 		else
 			rmin, rmax = -math_huge, math_huge

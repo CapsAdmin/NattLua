@@ -325,7 +325,7 @@ return function(META--[[#: ref any]])
 
 	-- the code that is parsed to make nodes is written here, so it parses
 	local function parse_constant(self--[[#: ref any]], code--[[#: string]])--[[#: any]]
-		return (self:ParseString(code)--[[# as any]])
+		return (self:ParseString(code))
 	end
 
 	-- a record is a node, or a list of nodes if it has no type arguments
@@ -391,8 +391,8 @@ return function(META--[[#: ref any]])
 
 		if func then
 			table_insert(func.statements--[[# as any]], assignment)
-			table_insert(func.statements--[[# as any]], block)
-			table_insert(func.statements--[[# as any]], parse_constant(self, "return " .. name).statements[1])
+			table_insert(func.statements, block)
+			table_insert(func.statements, parse_constant(self, "return " .. name).statements[1])
 			func.tokens["end"] = self:NewToken("letter", "end")
 			func = self:EndNode(func)
 			return func

@@ -127,7 +127,7 @@ return function()
 	-- the count is only on the objects that are suppressed, assigning it here as the kind it is would
 	-- add it to what that kind is for everything that uses it
 	function META:PushSuppress()--[[#: nil]]
-		local this = self--[[# as any]]
+		local this = self
 		this.suppress_depth = (this.suppress_depth or 0) + 1
 	end
 

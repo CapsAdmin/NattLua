@@ -544,15 +544,15 @@ return function()
 		if block.imports and not self.config.skip_import then
 			self.done = {}
 			self:EmitNonSpace("_G.IMPORTS = _G.IMPORTS or {}\n")
-			self:EmitNonSpace("local package = package--[[# as any]] or {}\n")
+			self:EmitNonSpace("local package = package or {}\n")
 			self:EmitNonSpace("package.preload = package.preload or {}\n")
 			self:EmitNonSpace("package.loaded = package.loaded or {}\n")
-			self:EmitNonSpace("local __NATTLUA_GETMETATABLE = getmetatable--[[# as any]]\n")
-			self:EmitNonSpace("local __NATTLUA_SETMETATABLE = setmetatable--[[# as any]]\n")
-			self:EmitNonSpace("local __NATTLUA_RAWGET = rawget--[[# as any]]\n")
-			self:EmitNonSpace("local __NATTLUA_REQUIRE = require--[[# as any]]\n")
-			self:EmitNonSpace("local __NATTLUA_TYPE = type--[[# as any]]\n")
-			self:EmitNonSpace("local __NATTLUA_IMPORT = import--[[# as any]]\n")
+			self:EmitNonSpace("local __NATTLUA_GETMETATABLE = getmetatable\n")
+			self:EmitNonSpace("local __NATTLUA_SETMETATABLE = setmetatable\n")
+			self:EmitNonSpace("local __NATTLUA_RAWGET = rawget\n")
+			self:EmitNonSpace("local __NATTLUA_REQUIRE = require\n")
+			self:EmitNonSpace("local __NATTLUA_TYPE = type\n")
+			self:EmitNonSpace("local __NATTLUA_IMPORT = import\n")
 			self:EmitNonSpace(
 				"local function __NATTLUA_GET_IMPORT_CACHE() return import and import.loaded end\n"
 			)
@@ -2023,7 +2023,7 @@ return function()
 
 	function META:EmitIdentifier(node--[[#: Node]])
 		-- which nodes have an identifier is told by the nodes
-		if (node.identifier--[[# as any]]) then
+		if node.identifier then
 			self:EmitToken(node.identifier)
 
 			if not self.config.omit_invalid_code then
@@ -2260,7 +2260,7 @@ return function()
 			local i = self.i
 			local emitted = self:StartEmittingInvalidLuaCode()
 			-- the method that emits the code is chosen by its name
-			local method = (self--[[# as any]])[func]--[[# as function=(...any)>(...any)]]
+			local method = self[func]--[[# as function=(...any)>(...any)]]
 			method(self, ...)
 			self:StopEmittingInvalidLuaCode(emitted)
 

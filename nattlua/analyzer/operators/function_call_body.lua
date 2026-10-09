@@ -637,7 +637,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 				#ret.types == 0 and
 				Tuple({Nil()}) or
 				Tuple(ret.types)
-			)--[[# as any]]
+			)
 		local output_signature = output_signature--[[# as any]]
 		local function_node = ret.node
 

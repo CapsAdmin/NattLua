@@ -25,7 +25,7 @@ return function(META--[[#: ref any]])
 			return len_type
 		end
 
-		len = (len_type--[[# as any]]):GetData()
+		len = len_type:GetData()
 		-- grow
 		local cur = len + 1
 		local max_grow = 100

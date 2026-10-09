@@ -61,7 +61,7 @@ return function(META--[[#: ref any]])
 			end
 
 			local function get(self--[[#: ref any]])
-				local val = (self[key]--[[# as any]])[self[key_i]]
+				local val = self[key][self[key_i]]
 				return val
 			end
 

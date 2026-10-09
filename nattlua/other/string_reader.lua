@@ -6,7 +6,7 @@ local function build_tree2(
 	is_lexer--[[#: boolean | nil]],
 	lowercase--[[#: boolean | nil]]
 )
-	if false--[[# as true]] then return _--[[# as any]] end
+	if false--[[# as true]] then return _ end
 
 	local longest = 0
 	local max_nodes = 1 -- root
