@@ -590,6 +590,8 @@ return function(self, obj, input)
 						tbl:Set(kv.key, self:GetMutatedTableValue(v, kv.key))
 					end
 
+					-- objects returned by a constructor must keep their methods
+					tbl:SetMetaTable(v:GetMetaTable())
 					copy:Set(i, tbl)
 				end
 			end

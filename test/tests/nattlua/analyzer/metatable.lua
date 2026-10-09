@@ -2819,3 +2819,24 @@ pending[==[
 
 
 ]==]
+
+analyze[[
+    -- every object made by a constructor has the metatable, not just the first one
+    local META = {}
+    META.__index = META
+
+    function META:Lex()
+        return 1
+    end
+
+    local function New(code: string)
+        return setmetatable({Code = code}, META)
+    end
+
+    local a = New("x")
+    local b = New("y")
+    local c = New("z")
+    attest.equal(a:Lex(), 1)
+    attest.equal(b:Lex(), 1)
+    attest.equal(c:Lex(), 1)
+]]
