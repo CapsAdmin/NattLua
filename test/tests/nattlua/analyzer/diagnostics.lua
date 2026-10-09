@@ -420,8 +420,54 @@ test("the step of a loop that is not a number is reported at the step", function
 	local d = only[[
 		for i = 1, 10, "a" do end
 	]]
-	equal(d.msg, "step is not a number")
+	equal(d.msg, "'for' step must be a number, got \"a\"")
 	equal(d.text, "\"a\"")
+end)
+
+test("the limit of a loop that is not a number is reported at the limit", function()
+	local d = only[[
+		for i = 1, "x" do end
+	]]
+	equal(d.msg, "'for' limit must be a number, got \"x\"")
+	equal(d.text, "\"x\"")
+end)
+
+test("the start of a loop that is not a number is reported at the start", function()
+	local d = only[[
+		for i = "x", 10 do end
+	]]
+	equal(d.msg, "'for' initial value must be a number, got \"x\"")
+	equal(d.text, "\"x\"")
+end)
+
+test("a loop with a limit that is not a number still has a variable that is a number", function()
+	local d = only[[
+		for i = 1, "x" do
+			local n: number = i
+		end
+	]]
+	equal(d.msg, "'for' limit must be a number, got \"x\"")
+end)
+
+test("the limit of a loop that can be nil is reported", function()
+	local d = only[[
+		local function f(n: number | nil)
+			for i = 1, n do end
+		end
+	]]
+	equal(d.msg, "'for' limit must be a number, got nil | number")
+	equal(d.text, "n")
+end)
+
+test("the limit of a loop that is more than one number is not reported", function()
+	local diagnostics = diagnose[[
+		local function f(a: number)
+			local max = 0
+			if a > 1 then max = a end
+			for i = 1, max do end
+		end
+	]]
+	equal(#diagnostics, 0)
 end)
 
 test("inserting in a list that is declared to be a list or nil is not an error of the analyzer", function()

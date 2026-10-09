@@ -13,6 +13,30 @@ local Union = require("nattlua.types.union").Union
 local BinaryCustom = require("nattlua.analyzer.operators.binary").BinaryCustom
 local LNumberRange = require("nattlua.types.range").LNumberRange
 
+-- what a for loop can count with, anything else is reported and not counted with
+local function is_number(obj--[[#: TypeObject]])--[[#: boolean]]
+	if obj.Type == "union" then
+		-- every one of the values has to be one, a number or nil is not something to count with
+		for _, v in ipairs(obj:GetData()) do
+			if not is_number(v) then return false end
+		end
+
+		return true
+	end
+
+	return obj:IsNumeric() or obj.Type == "any"
+end
+
+local function analyze_number(self--[[#: Analyzer]], expression--[[#: Node]], what--[[#: string]])--[[#: TypeObject | nil]]
+	local obj = self:GetFirstValue(self:AnalyzeExpression(expression))
+
+	if is_number(obj) then return obj end
+
+	self:PushCurrentExpression(expression)
+	self:Error("'for' " .. what .. " must be a number, got " .. tostring(obj))
+	self:PopCurrentExpression()
+end
+
 local function get_largest_number(obj--[[#: TypeObject]])
 	if not obj:IsLiteral() then return end
 
@@ -34,23 +58,22 @@ local function get_largest_number(obj--[[#: TypeObject]])
 		return obj:GetMax()
 	end
 
+	-- a string or a symbol has data too, but it is not something to count to
+	if not obj:IsNumeric() then return end
+
 	return obj:GetData()
 end
 
 return {
 	AnalyzeNumericFor = function(self--[[#: Analyzer]], statement--[[#: Node]])
-		local init = self:GetFirstValue(self:AnalyzeExpression(statement.expressions[1]))
-		local max = self:GetFirstValue(self:AnalyzeExpression(statement.expressions[2]))
+		-- a loop that has a value that is not a number goes on as if the value was a number that is not known,
+		-- or as if there was no step, as that can't be counted with
+		-- the casts are there as the union of what is given and the number is not treated as the types of the
+		-- analyzer by the calls on it further down
+		local init = (analyze_number(self, statement.expressions[1], "initial value") or Number())--[[# as TypeObject]]
+		local max = (analyze_number(self, statement.expressions[2], "limit") or Number())--[[# as TypeObject]]
 		local step = statement.expressions[3] and
-			self:GetFirstValue(self:AnalyzeExpression(statement.expressions[3]))
-
-		if step and not (step:IsNumeric() or step.Type == "any") then
-			self:PushCurrentExpression(statement.expressions[3])
-			self:Error("step is not a number")
-			self:PopCurrentExpression()
-			-- the loop goes on as if it did not have the step, as a step that is not a number can't be used
-			step = nil
-		end
+			analyze_number(self, statement.expressions[3], "step")
 
 		local literal_init = get_largest_number(init)
 		local literal_max = get_largest_number(max)
