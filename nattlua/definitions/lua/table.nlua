@@ -168,6 +168,11 @@ do -- Array manipulation functions
 	type unpack = table.unpack
 end
 
+do -- LuaJIT keeps these deprecated Lua 5.0 functions
+	type table.foreach = function=(tbl: Table, callback: function=(key: any, value: any)>(any))>(any)
+	type table.foreachi = function=(tbl: Table, callback: function=(index: number, value: any)>(any))>(any)
+end
+
 do -- Size functions
 	analyzer function table.getn(tbl: List<|any|>)
 		return analyzer:GetArrayLengthFromTable(tbl)

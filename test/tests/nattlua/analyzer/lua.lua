@@ -766,3 +766,9 @@ analyze[[
 
     package.loadlib("lib.so", "*")
 ]]
+
+analyze[[
+    -- deprecated but still present in LuaJIT
+    table.foreach({a = 1}, function(key, value) end)
+    table.foreachi({1, 2}, function(index, value) end)
+]]
