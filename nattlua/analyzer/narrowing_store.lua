@@ -241,7 +241,9 @@ do
 		local val = upvalue:GetValue()
 		local tf = upvalue:GetTruthyFalsyUnion()
 
-		if tf then
+		-- what an earlier comparison of this upvalue gave only applies when this was reached from
+		-- a value derived from it (local ok = x == y). if x then, after if x == y then, is just x
+		if tf and follow_intermediate then
 			self:TrackUpvalueUnion(val, tf.truthy, tf.falsy, nil, analyzer)
 		end
 

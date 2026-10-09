@@ -383,3 +383,23 @@ analyze[[
     -- so result is: (a is nil) or (b when a is 1)
     attest.equal(result, _ as 2 | nil | true)
 ]]
+
+-- narrowing by truthiness in a branch where the variable was compared with another variable
+analyze[[
+    local function f(x: string | nil, y: string | nil)
+        if x == y then
+            if x then attest.equal(x, _ as string) end
+            if y then attest.equal(y, _ as string) end
+        end
+    end
+]]
+analyze[[
+    local function f(a: {[number] = string}, b: {[number] = string}, i: number, j: number)
+        local x = a[i]
+        local y = b[j]
+
+        if x == y then
+            if x then local s: string = x end
+        end
+    end
+]]
