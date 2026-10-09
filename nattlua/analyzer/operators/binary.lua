@@ -835,8 +835,16 @@ return {
 				local forked_store
 				local skip_fork = (l.Type == "union") and (l.GetData ~= nil) and (#l:GetData() <= 2)
 
+				-- narrowing the right side sees must not outlive the and-expression, in a condition
+				-- there is no scope for it yet and it would narrow what comes after the if
+				local relational_scope
+
 				if self.constraint_store then
 					if not skip_fork then forked_store = self.constraint_store:Fork() end
+
+					if not scope then
+						relational_scope = self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
+					end
 
 					-- Apply relational narrowing so the right side sees narrowed values
 					self.constraint_store:ApplyRelationalNarrowing(self:GetScope())
@@ -856,6 +864,8 @@ return {
 					-- Re-apply relational narrowing after merge (merge may have widened domains)
 					self.constraint_store:ApplyRelationalNarrowing(self:GetScope())
 				end
+
+				if relational_scope then self:PopConditionalScope() end
 
 				if scope then
 					self.narrowing_store:ClearScopedTrackedObjects(scope)

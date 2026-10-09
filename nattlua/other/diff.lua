@@ -5,7 +5,7 @@ local ipairs = _G.ipairs
 local assert = _G.assert
 local MOD = {}
 
-local function tokenize(text)
+local function tokenize(text--[[#: string]])
 	local chars = {}
 
 	for i = 1, #text do
@@ -15,14 +15,16 @@ local function tokenize(text)
 	return chars
 end
 
+--[[#local type Row = {[number] = number}]]
+--[[#local type Matrix = {[number] = Row}]]
 local mt_tbl = {
-	__index = function(t, k)
+	__index = function(t--[[#: Row]], k--[[#: number]])
 		t[k] = 0
 		return 0
 	end,
 }
 local mt_C = {
-	__index = function(t, k)
+	__index = function(t--[[#: Matrix]], k--[[#: number]])
 		local tbl = {}
 		setmetatable(tbl, mt_tbl)
 		t[k] = tbl
@@ -30,7 +32,7 @@ local mt_C = {
 	end,
 }
 
-local function quick_LCS(t1, t2)
+local function quick_LCS(t1--[[#: List<|string|>]], t2--[[#: List<|string|>]])
 	local m = #t1
 	local n = #t2
 	-- Build matrix on demand
@@ -59,7 +61,7 @@ local reset = "\027[0m"
 local green = "\027[32m" -- for additions
 local red = "\027[31m" -- for deletions
 local dim = "\027[2m" -- for whitespace visualization
-local function make_whitespace_visible(str)
+local function make_whitespace_visible(str--[[#: string]])
 	str = str:gsub(" ", dim .. "⣿" .. reset) -- middle dot for spaces
 	str = str:gsub("\t", dim .. "\\t\t" .. reset) -- arrow for tabs
 	str = str:gsub("\n", dim .. "\\n\n" .. reset) -- pilcrow for newlines
@@ -67,7 +69,7 @@ local function make_whitespace_visible(str)
 	return str
 end
 
-local function format_as_ascii(tokens)
+local function format_as_ascii(tokens--[[#: List<|{[1] = string, [2] = string}|>]])
 	local diff_buffer = ""
 
 	-- Function to make whitespace visible
@@ -89,7 +91,14 @@ local function format_as_ascii(tokens)
 end
 
 -- this will scan the LCS matrix backwards and build the diff output recursively.
-local function get_diff(rev_diff, C, old, new, i, j)
+local function get_diff(
+	rev_diff--[[#: List<|{[1] = string, [2] = string}|>]],
+	C--[[#: Matrix]],
+	old--[[#: List<|string|>]],
+	new--[[#: List<|string|>]],
+	i--[[#: number]],
+	j--[[#: number]]
+)
 	local old_i = old[i]
 	local new_j = new[j]
 
@@ -111,7 +120,7 @@ local function get_diff(rev_diff, C, old, new, i, j)
 	end
 end
 
-local function diff_tokens(old, new)
+local function diff_tokens(old--[[#: List<|string|>]], new--[[#: List<|string|>]])
 	-- First, compare the beginnings and ends of strings to remove the common
 	-- prefix and suffix.  Chances are, there is only a small number of tokens
 	-- in the middle that differ, in which case  we can save ourselves a lot
@@ -151,7 +160,7 @@ local function diff_tokens(old, new)
 	return diff
 end
 
-function MOD.diff(old, new)
+function MOD.diff(old--[[#: string]], new--[[#: string]])
 	local d = diff_tokens(tokenize(old), tokenize(new))
 	return format_as_ascii(d)
 end

@@ -126,6 +126,18 @@ return {
 		local last_scope
 		-- Save original upvalue values before any branch narrowing (for else complement & early return)
 		local original_upvalue_values
+		-- when a condition with "and" is false it is only known that one of its parts is
+		local has_and_condition = false
+
+		if self.constraint_store then
+			for _, exp in ipairs(statement.expressions) do
+				if self.constraint_store:ContainsAndCondition(exp) then
+					has_and_condition = true
+
+					break
+				end
+			end
+		end
 
 		if self.constraint_store then
 			original_upvalue_values = self.constraint_store:SnapshotOriginalValues()
@@ -146,7 +158,7 @@ return {
 				local branchScope = self:GetScope()
 
 				if block.is_else and not self.constraint_store:IsOrCondition(cond) then
-					self.constraint_store:ApplyElseBranchNarrowing(branchScope, original_upvalue_values)
+					self.constraint_store:ApplyElseBranchNarrowing(branchScope, original_upvalue_values, has_and_condition)
 				elseif block.obj:IsTruthy() and not self.constraint_store:IsOrCondition(cond) then
 					self.constraint_store:ApplyBranchNarrowing(branchScope)
 				end
@@ -194,7 +206,7 @@ return {
 
 		-- Apply post-if narrowing (early return narrowing for code after the if)
 		if self.constraint_store and original_upvalue_values then
-			self.constraint_store:ApplyPostIfNarrowing(self:GetScope(), self, original_upvalue_values)
+			self.constraint_store:ApplyPostIfNarrowing(self:GetScope(), self, original_upvalue_values, has_and_condition)
 		end
 
 		-- Clear equality constraints to prevent leaking across ifs

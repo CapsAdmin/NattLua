@@ -2388,6 +2388,54 @@ function META:IsOrCondition(expr)
 	return false
 end
 
+-- The number of different upvalues the relational and equality constraints are about.
+function META:CountConstrainedUpvalues()
+	local seen = {}
+	local count = 0
+
+	for _, c in pairs(self.constraints) do
+		if c.type == "relational" or c.type == "equality" then
+			for _, side in ipairs({c.a, c.b}) do
+				if side and side.Type == "upvalue" and not seen[side] then
+					seen[side] = true
+					count = count + 1
+				end
+			end
+		end
+	end
+
+	return count
+end
+
+-- Check if a condition expression has an "and" in it. What is known when such a condition is false
+-- is that one of its parts is false, not that all of them are, so the complement can't be narrowed
+-- from the constraints of its parts. x > 0 and y > 0 being false does not mean y <= 0.
+function META:ContainsAndCondition(expr)
+	if not expr then return false end
+
+	if expr.Type == "expression_binary_operator" and expr.value then
+		local op = expr.value:GetValueString()
+
+		if op == "and" then return true end
+
+		if op == "or" then
+			return self:ContainsAndCondition(expr.left) or self:ContainsAndCondition(expr.right)
+		end
+
+		return false
+	end
+
+	if expr.Type == "expression_prefix_operator" then
+		return self:ContainsAndCondition(expr.right)
+	end
+
+	if expr.Type == "expression_parenthesis" then
+		return self:ContainsAndCondition(expr.expression)
+	end
+
+	return false
+end
+
 -- Snapshot original upvalue values (used for else-branch complement & early return).
 -- Returns a table mapping upvalue -> original domain.
 function META:SnapshotOriginalValues()
@@ -2433,9 +2481,12 @@ end
 -- Apply initial narrowing for an else (falsy) branch.
 -- scope: current lexical scope for mutation tracking
 -- original_values: snapshot from SnapshotOriginalValues (taken before any branch).
-function META:ApplyElseBranchNarrowing(scope, original_values)
+function META:ApplyElseBranchNarrowing(scope, original_values, has_and_condition)
 	self:RestoreOriginalValues(original_values)
 	self:ClearDomainsFor(original_values)
+
+	if has_and_condition and self:CountConstrainedUpvalues() > 1 then return end
+
 	self:ApplyRelationalNarrowingElse(scope)
 end
 
@@ -2443,10 +2494,16 @@ end
 -- scope: current lexical scope for mutation tracking
 -- analyzer: required, used for MutateTable
 -- original_values: snapshot from SnapshotOriginalValues (taken before any branch).
-function META:ApplyPostIfNarrowing(scope, analyzer, original_values)
+function META:ApplyPostIfNarrowing(scope, analyzer, original_values, has_and_condition)
 	if not (scope:DidCertainReturn() or scope:DidUncertainReturn()) then return end
 
-	self:ApplyEarlyReturnNarrowing(scope, original_values)
+	if not has_and_condition then
+		self:ApplyEarlyReturnNarrowing(scope, original_values)
+	elseif self:CountConstrainedUpvalues() <= 1 then
+		-- x > 1 and x < 15 returning means x <= 1 or x >= 15, which is what the else branch of it is
+		self:ApplyElseBranchNarrowing(scope, original_values, true)
+	end
+
 	self:MarkConstraintsDirty("arithmetic")
 	self:PropagateUntilFixedPoint(scope)
 	self:RecomputeAllArithmetic(scope)

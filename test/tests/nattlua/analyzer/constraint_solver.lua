@@ -1903,3 +1903,56 @@ analyze(
 ]],
 	"undefined set"
 )
+
+-- when a condition with and is false only one of its parts is known to be false
+analyze[[
+    local function g(i: number, j: number)
+        if i > 0 and j > 0 then
+            return 1
+        else
+            attest.equal(i, _ as number)
+            attest.equal(j, _ as number)
+        end
+    end
+]]
+analyze[[
+    local function g(i: number, j: number)
+        if i > 0 and j > 0 then return 1 end
+
+        attest.equal(i, _ as number)
+        attest.equal(j, _ as number)
+    end
+]]
+analyze[[
+    local function g(i: number, j: number)
+        if i > 0 and j > 0 then return 1 end
+
+        -- j can still be positive when i is not
+        if j >= 1 then return 2 end
+    end
+]]
+analyze[[
+    local function f(n: number)
+        if n > 1 and n < 15 then return end
+
+        attest.equal(n, _ as -inf..1 | 15..inf)
+    end
+]]
+analyze[[
+    local function f(n: number)
+        if n > 1 and n < 15 then return 1 end
+
+        if n > 100 then return end
+
+        attest.equal(n, _ as -inf..1 | 15..100)
+    end
+]]
+-- what the right side of an and sees in the condition of an if is not true after the if
+analyze[[
+    local function g(i: number, j: number)
+        if i > 0 and j > 0 then local a = 1 end
+
+        attest.equal(i, _ as number)
+        attest.equal(j, _ as number)
+    end
+]]
