@@ -1,7 +1,8 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
---[[#local type { TNumber, TRange, TString } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { TNumber, TRange, TString, TUnion } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local tostring = tostring
 local ipairs = ipairs
@@ -57,14 +58,14 @@ local function metatable_function(
 	local l_metatable = (l.Type == "table" or l.Type == "string") and l:GetMetaTable()
 
 	if r_metatable or l_metatable then
-		meta_method = ConstString(meta_method)
+		local key = ConstString(meta_method)
 		local func = (
 				l_metatable and
-				l_metatable:Get(meta_method)
+				l_metatable:Get(key)
 			) or
 			(
 				r_metatable and
-				r_metatable:Get(meta_method)
+				r_metatable:Get(key)
 			)
 
 		if not func then return end
@@ -207,9 +208,7 @@ end
 
 local function number_comparison(self--[[#: Analyzer]], l--[[#: TypeObject]], r--[[#: TypeObject]], op--[[#: string]])--[[#: TypeObject, Reason | nil]]
 	if REL_CMP[op] then
-		if self.constraint_store then
-			self.constraint_store:TrackRelationalCorrelation(op, l, r)
-		end
+		self.constraint_store:TrackRelationalCorrelation(op, l, r)
 
 		-- Literal constant folding
 		local l_val = l:IsLiteral() and l:GetData()
@@ -223,7 +222,7 @@ local function number_comparison(self--[[#: Analyzer]], l--[[#: TypeObject]], r-
 		local l_min, l_max = get_range_bounds(l)
 		local r_min, r_max = get_range_bounds(r)
 
-		if l_min and r_min then
+		if l_min and l_max and r_min and r_max then
 			local rel = REL_CMP[op]
 
 			if rel.always_true(l_min, l_max, r_min, r_max) then return True() end
@@ -235,9 +234,7 @@ local function number_comparison(self--[[#: Analyzer]], l--[[#: TypeObject]], r-
 	end
 
 	-- Equality operators: == and ~=
-	if self.constraint_store then
-		self.constraint_store:TrackEqualityCorrelation(op, l, r)
-	end
+	self.constraint_store:TrackEqualityCorrelation(op, l, r)
 
 	local nl, nr, nl2, nr2 = intersect_comparison(l, r, op)
 
@@ -274,8 +271,9 @@ local function coerce_number(l--[[#: TypeObject]], r--[[#: TypeObject]])--[[#: T
 
 			if num then l = LNumber(num) end
 		elseif l.Type == "string" and r.Type == "string" then
-			local lnum = tonumber(l:GetData())
-			local rnum = tonumber(r:GetData())
+			-- both are literal so there is a string
+			local lnum = tonumber((l--[[# as TString]]):GetData()--[[# as string]])
+			local rnum = tonumber((r--[[# as TString]]):GetData()--[[# as string]])
 
 			if lnum and rnum then
 				l = LNumber(lnum)
@@ -603,7 +601,7 @@ local function BinaryWithUnion(
 	end
 
 	if l.Type == "union" or r.Type == "union" then
-		local upvalue = l:GetUpvalue()
+		local upvalue = l:GetUpvalue()--[[# as TUpvalue | false]]
 		local original_l = l
 		local original_r = r
 
@@ -628,7 +626,9 @@ local function BinaryWithUnion(
 
 			-- Store truthy/falsy on the left value for table field narrowing
 			-- through stored checks (e.g., local check = t.x ~= nil; if check then)
-			if l:GetParentTable() then l:SetStoredTruthyFalsy(truthy_union, falsy_union) end
+			if l:GetParentTable() then
+				;(l--[[# as TUnion]]):SetStoredTruthyFalsy(truthy_union, falsy_union)
+			end
 
 			-- special case for type(x) ==/~=
 			if self.type_checked and (op == "==" or op == "!=" or op == "~=") then
@@ -716,7 +716,7 @@ local function BinaryWithUnion(
 						if val then
 							local l = val
 							local r = expected
-							local res = BinaryWithUnion(self, node, l, r, op)
+							local res = self:Assert(BinaryWithUnion(self, node, l, r, op))
 
 							if res:IsTruthy() then truthy_union_lr:AddType(v) end
 
@@ -768,14 +768,17 @@ local function BinaryWithUnion(
 
 				self.narrowing_store:TrackTableIndexUnion(l, truthy_union, falsy_union, nil, self)
 
+				local parent = node.parent
+
 				if
-					node.parent.Type ~= "expression_binary_operator" or
+					not parent or
+					parent.Type ~= "expression_binary_operator" or
 					(
-						node.parent.value.sub_type ~= (
+						parent.value.sub_type ~= (
 							"=="
 						)
 						and
-						node.parent.value.sub_type ~= (
+						parent.value.sub_type ~= (
 							"~="
 						)
 					)
@@ -870,16 +873,14 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeO
 			-- there is no scope for it yet and it would narrow what comes after the if
 			local relational_scope
 
-			if self.constraint_store then
-				if not skip_fork then forked_store = self.constraint_store:Fork() end
+			if not skip_fork then forked_store = self.constraint_store:Fork() end
 
-				if not scope then
-					relational_scope = self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
-				end
-
-				-- Apply relational narrowing so the right side sees narrowed values
-				self.constraint_store:ApplyRelationalNarrowing(self:GetScope())
+			if not scope then
+				relational_scope = self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
 			end
+
+			-- Apply relational narrowing so the right side sees narrowed values
+			self.constraint_store:ApplyRelationalNarrowing(self:GetScope())
 
 			self.narrowing_store:PushTruthyExpressionContext()
 			r = self:Assert(self:AnalyzeExpression(node.right))
@@ -893,7 +894,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeO
 			end
 
 			-- Merge: union domains from both branches of the and-expression
-			if forked_store and self.constraint_store then
+			if forked_store then
 				self.constraint_store:Merge(forked_store)
 				-- Re-apply relational narrowing after merge (merge may have widened domains)
 				self.constraint_store:ApplyRelationalNarrowing(self:GetScope())
@@ -978,26 +979,22 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeO
 			-- Fork constraint store for disjunction handling
 			-- The forked store represents the right branch (left side was falsy)
 			-- The main store represents the left branch (left side was truthy)
-			local forked_store
+			local forked_store = self.constraint_store:Fork()
+			-- Clear equality constraints from the forked store.
+			-- Equality constraints from the left side (e.g., x == 1) should
+			-- only apply in the left branch. The right branch may have its own
+			-- equality constraints (e.g., y == 2) that get added during analysis.
+			forked_store:ClearEqualityConstraints()
+			-- Apply equality narrowing on the forked store so the right branch
+			-- sees correct narrowings from its own constraints (added during right-side eval)
+			forked_store:ApplyEqualityNarrowing(self)
 
-			if self.constraint_store then
-				forked_store = self.constraint_store:Fork()
-				-- Clear equality constraints from the forked store.
-				-- Equality constraints from the left side (e.g., x == 1) should
-				-- only apply in the left branch. The right branch may have its own
-				-- equality constraints (e.g., y == 2) that get added during analysis.
-				forked_store:ClearEqualityConstraints()
-				-- Apply equality narrowing on the forked store so the right branch
-				-- sees correct narrowings from its own constraints (added during right-side eval)
-				forked_store:ApplyEqualityNarrowing(self)
-
-				-- Mark arithmetic constraints dirty and propagate on forked store
-				for _, c in pairs(forked_store.constraints) do
-					if c.type == "arithmetic" then c.dirty = true end
-				end
-
-				forked_store:PropagateUntilFixedPoint(self:GetScope())
+			-- Mark arithmetic constraints dirty and propagate on forked store
+			for _, c in pairs(forked_store.constraints) do
+				if c.type == "arithmetic" then c.dirty = true end
 			end
+
+			forked_store:PropagateUntilFixedPoint(self:GetScope())
 
 			self.LEFT_SIDE_OR = l
 			self.narrowing_store:PushFalsyExpressionContext()
@@ -1011,9 +1008,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeO
 
 			-- Merge: union domains from both branches of the or-expression
 			-- Main store has left-branch state; forked store has right-branch state
-			if forked_store and self.constraint_store then
-				self.constraint_store:Merge(forked_store)
-			end
+			self.constraint_store:Merge(forked_store)
 
 			if scope then
 				self.narrowing_store:ClearScopedTrackedObjects(scope)

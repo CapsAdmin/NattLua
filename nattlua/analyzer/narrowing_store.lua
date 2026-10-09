@@ -125,7 +125,7 @@ local function swap_if_inverted(store--[[#: NarrowingStore]], a--[[#: TypeObject
 	store.inverted_depth % 2 == 1 and a or b
 end
 
-function META:TrackUpvalueUnion(obj--[[#: TypeObject]], truthy_union--[[#: TypeObject]], falsy_union--[[#: TypeObject]], inverted--[[#: boolean | nil]], analyzer--[[#: Analyzer]], upvalue--[[#: TUpvalue]])
+function META:TrackUpvalueUnion(obj--[[#: TypeObject]], truthy_union--[[#: TypeObject]], falsy_union--[[#: TypeObject]], inverted--[[#: boolean | nil]], analyzer--[[#: Analyzer]], upvalue--[[#: TUpvalue | nil]])
 	-- the value of an upvalue can be a copy that doesn't know which upvalue it is the value of
 	upvalue = upvalue or obj:GetUpvalue()
 
