@@ -22,7 +22,7 @@ local function check_type_against_contract(val--[[#: TypeObject]], contract--[[#
 	-- Person is only equal to Person
 	-- so we need to disable this check during assignment
 	if contract.Type == "table" and val.Type == "table" then
-		if (contract--[[# as TTable]]):IsUnique() and not (val--[[# as TTable]]):IsUnique() then
+		if ((contract--[[# as TTable]]):IsUnique()--[[# as boolean]]) and not (val--[[# as TTable]]):IsUnique() then
 			(contract--[[# as TTable]]):DisableUniqueness()
 			contract:EnableUniqueness()
 			val:SetUniqueID(contract:GetUniqueID())

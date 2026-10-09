@@ -106,11 +106,11 @@ local function cancellation_response(id)
 	}
 end
 
-local pending = {}
-local active_job = nil
+local pending = {}--[[# as List<|any|>]]
+local active_job = nil--[[# as any]]
 
 local function enqueue_message(body)
-	local rpc = decode_message(body)
+	local rpc = decode_message(body)--[[# as any]]
 
 	if type(rpc) == "table" and rpc.method == "$/cancelRequest" and rpc.id == nil then
 		lsp.CancelRequest(rpc.params and rpc.params.id)
@@ -197,5 +197,5 @@ while true--[[# as boolean]] do
 		end
 	end)
 
-	if not ok then print(err) end
+	if not (ok--[[# as boolean]]) then print(err) end
 end

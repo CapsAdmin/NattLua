@@ -87,7 +87,7 @@ local function logical_cmp_cast(val--[[#: boolean | nil]], err--[[#: string | ni
 		return Boolean()
 	elseif val == true then
 		return True()
-	elseif val == false then
+	else
 		return False()
 	end
 end

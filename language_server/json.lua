@@ -68,7 +68,7 @@ function json.isObject(t)
 	return next(t) ~= nil or getmetatable(t) == objectMt
 end
 
-if debug and debug.upvalueid then
+if debug and (debug.upvalueid--[[# as any]]) then
 	-- Generate a lightuserdata
 	json.null = debug.upvalueid(json.createEmptyObject, 1)
 else
@@ -139,7 +139,7 @@ local function convertreal(v--[[#: number]])
 	return string_format("%.17g", v)
 end
 
-if string_match(tostring(1 / 2), "%p") == "," then
+if (string_match(tostring(1 / 2), "%p")--[[# as string | nil]]) == "," then
 	local _convertreal = convertreal
 
 	function convertreal(v)

@@ -170,7 +170,7 @@ function rpc_util.ReceiveJSON(data--[[#: string]], methods--[[#: {[string] = Fun
 	return handle_rpc(rpc--[[# as Table]], data:sub(1, 1) == "[", methods, ...)
 end
 
-function rpc_util.ReceiveHTTP(state--[[#: {buffer = string}]], data--[[#: string]])
+function rpc_util.ReceiveHTTP(state--[[#: {buffer = string}]], data--[[#: string | nil]])
 	state.buffer = state.buffer or ""
 
 	if data then state.buffer = state.buffer .. data end

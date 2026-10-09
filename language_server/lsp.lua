@@ -749,7 +749,7 @@ do
 	end
 end
 
-if false then
+if false--[[# as boolean]] then
 	-- Also implement the resolve method if you want to defer loading the details
 	lsp.methods["codeLens/resolve"] = function(params)
 		-- This can be used to lazily load more detailed information when the user

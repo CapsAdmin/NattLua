@@ -2,7 +2,7 @@
 local type Encoder = {[number] = number}]]
 local base64 = {}
 local extract = _G.bit32 and _G.bit32.extract -- Lua 5.2/Lua 5.3 in compatibility mode
-if not extract then
+if not (extract--[[# as any]]) then
 	if _G.bit then -- LuaJIT
 		local shl, shr, band = _G.bit.lshift, _G.bit.rshift, _G.bit.band
 		extract = function(v, from, width)

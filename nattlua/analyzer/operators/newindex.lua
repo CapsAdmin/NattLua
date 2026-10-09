@@ -63,8 +63,10 @@ return {
 
 					if existing then
 						if val.Type == "function" and existing.Type == "function" then
-							if (val--[[# as TFunction]]):GetInputIdentifiers() then
-								for i, v in ipairs((val--[[# as TFunction]]):GetInputIdentifiers()) do
+							local identifiers = (val--[[# as TFunction]]):GetInputIdentifiers()
+
+							if identifiers then
+								for i, v in ipairs(identifiers) do
 									if not existing:GetInputIdentifiers()[i] then
 										analyzer:Error(error_messages.too_many_arguments())
 

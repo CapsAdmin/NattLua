@@ -1,5 +1,4 @@
 local class = require("nattlua.other.class")
-local mutator = require("nattlua.analyzer.mutator")
 local error_messages = require("nattlua.error_messages")
 local tostring = _G.tostring
 local assert = _G.assert
@@ -117,7 +116,7 @@ function META.New(obj--[[#: any]])
 		Shadow = false,
 		Position = false,
 		Scope = false,
-		mutator = mutator.Linear(),
+		mutator = require("nattlua.analyzer.mutator").Linear(),
 		UseCount = 0,
 		RuntimeUseCount = 0,
 		TypesystemUseCount = 0,

@@ -28,6 +28,8 @@ local runtime_env, typesystem_env, base_node_to_type = BuildBaseEnvironment()
 local path_util = require("nattlua.other.path")
 local Token = require("nattlua.lexer.token")
 local META = class.CreateTemplate("editor_helper")
+-- the fields of the editor helper are not told, only that it has them
+--[[#type META.@SelfArgument = {[string] = any}]]
 META:GetSet("WorkingDirectory", "./")
 local format_emitter_defaults = {
 	pretty_print = true,
@@ -52,7 +54,7 @@ end
 
 META:GetSet("ConfigFunction", function()
 	return
-end)
+end--[[# as function=(any)>(any)]])
 
 function META:GetProjectConfig(what, path)
 	local get_config = self.ConfigFunction

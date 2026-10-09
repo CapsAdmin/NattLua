@@ -562,7 +562,7 @@ return function(META--[[#: ref any]])
 				META["PopCurrentType" .. type] = function(self--[[#: Analyzer]])
 					pop(self)
 				end
-				META["GetCurrentType" .. type] = function(self, offset--[[#: number]])
+				META["GetCurrentType" .. type] = function(self, offset--[[#: number | nil]])
 					return get_offset(self, offset or 1)
 				end
 				META["GetCurrentType_" .. type:lower()] = META["GetCurrentType" .. type]

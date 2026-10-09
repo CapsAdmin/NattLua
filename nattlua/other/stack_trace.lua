@@ -164,7 +164,7 @@ return function(
 				if for_loop then
 					str = str .. t .. "for " .. key .. " = " .. val .. ", " .. for_loop .. "\n"
 					extra_indent = extra_indent + 1
-					t = (" "):rep(-level + max_level + extra_indent)
+					t = (" "):rep((-level + max_level + extra_indent)--[[# as number]])
 					for_loop = nil
 				else
 					if for_gen then
