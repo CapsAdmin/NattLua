@@ -7,19 +7,28 @@ local table_insert = _G.table.insert
 local table_remove = _G.table.remove
 local setmetatable = _G.setmetatable
 local META = class.CreateTemplate("upvalue")
-META:GetSet("Value")
-META:GetSet("Key")
-META:IsSet("Immutable")
-META:GetSet("Position")
-META:GetSet("Shadow")
-META:GetSet("Scope")
+--[[#type META.@Name = "TUpvalue"]]
+--[[#type META.@SelfArgument = {
+	Type = "upvalue",
+	truthy_falsy_union = {truthy = any, falsy = any} | false,
+	mutator = any,
+	statement = any,
+	key_users = any,
+}]]
+--[[#local type TUpvalue = META.@SelfArgument]]
+META:GetSet("Value", false--[[# as any]])
+META:GetSet("Key", false--[[# as any]])
+META:IsSet("Immutable", false--[[# as boolean]])
+META:GetSet("Position", false--[[# as any]])
+META:GetSet("Shadow", false--[[# as any]])
+META:GetSet("Scope", false--[[# as any]])
 META:GetSet("UseCount", 0)
 META:GetSet("RuntimeUseCount", 0)
 META:GetSet("TypesystemUseCount", 0)
-META:GetSet("Identifier")
-META:IsSet("FromForLoop")
+META:GetSet("Identifier", false--[[# as any]])
+META:IsSet("FromForLoop", false--[[# as boolean]])
 
-function META:SetTruthyFalsyUnion(t, f)
+function META:SetTruthyFalsyUnion(t--[[#: any]], f--[[#: any]])
 	self.truthy_falsy_union = {truthy = t, falsy = f}
 end
 
@@ -41,7 +50,7 @@ end
 
 local context = require("nattlua.analyzer.context")
 
-local function increment_use_count(self)
+local function increment_use_count(self--[[#: TUpvalue]])
 	self.UseCount = self.UseCount + 1
 	local analyzer = context:GetCurrentAnalyzer()
 
@@ -65,12 +74,12 @@ do
 	-- Tables remember what they know about t[k] per key, and for a wide key (any, string, number)
 	-- that is the variable k. Assigning to k makes it another key, so the tables that know something
 	-- about t[k] have to be told that it no longer holds.
-	function META:RegisterKeyUser(tbl, key)
+	function META:RegisterKeyUser(tbl--[[#: any]], key--[[#: any]])
 		self.key_users = self.key_users or setmetatable({}, {__mode = "k"})
 		self.key_users[tbl] = key
 	end
 
-	function META:InvalidateKeyUsers(new_key, scope)
+	function META:InvalidateKeyUsers(new_key--[[#: any]], scope--[[#: any]])
 		if not self.key_users then return end
 
 		for tbl in pairs(self.key_users) do
@@ -84,7 +93,7 @@ do
 		return self.mutator:Resolve(scope, self)
 	end
 
-	function META:Mutate(val, scope, from_tracking)
+	function META:Mutate(val--[[#: any]], scope--[[#: any]], from_tracking--[[#: boolean | nil]])
 		val:SetUpvalue(self)
 		local ok, err = self.mutator:Track{scope = scope, value = val, from_tracking = from_tracking}
 
@@ -96,7 +105,7 @@ end
 
 local id = 0
 
-function META.New(obj)
+function META.New(obj--[[#: any]])
 	local self = META.NewObject{
 		Type = "upvalue",
 		truthy_falsy_union = false,

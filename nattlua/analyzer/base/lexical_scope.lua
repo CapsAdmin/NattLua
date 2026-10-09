@@ -11,6 +11,38 @@ local class = require("nattlua.other.class")
 local Upvalue = require("nattlua.analyzer.base.upvalue").New
 local shared = require("nattlua.types.shared")
 local META = class.CreateTemplate("lexical_scope")
+-- scopes refer to each other, which a type declared here can't, so those are any
+--[[#type META.@Name = "LexicalScope"]]
+--[[#type META.@SelfArgument = {
+	obj = any,
+	CachedLoopScope = any,
+	CachedFunctionScope = any,
+	CachedConditionalScope = any,
+	upvalue_position = number,
+	uncertain_function_return = boolean,
+	TrackedObjects = List<|any|>,
+	loop_iteration = any,
+	returns = false | List<|{node = any, types = any}|>,
+	statement = any,
+	node = any,
+	scope_helper = any,
+	missing_return = boolean,
+	missing_types = boolean,
+	lua_silent_error = boolean,
+	certain_return = boolean,
+	contract_stack = List<|any|>,
+	ParentList = List<|any|>,
+	ParentMap = Map<|any, any|>,
+	Root = any,
+	dependencies = Map<|any, any|>,
+	throws = boolean,
+	TrackedUpvalues = any,
+	TrackedTables = any,
+	upvalues = {
+		runtime = {list = List<|any|>, map = Map<|any, any|>},
+		typesystem = {list = List<|any|>, map = Map<|any, any|>},
+	},
+}]]
 
 do
 	function META:IsUncertain()
@@ -34,10 +66,10 @@ do
 end
 
 META:IsSet("ConditionalScope", false--[[# as boolean]])
-META:GetSet("Parent", nil--[[# as boolean]])
-META:GetSet("Children", nil--[[# as boolean]])
+META:GetSet("Parent", false--[[# as any]])
+META:GetSet("Children", {}--[[# as List<|any|>]])
 
-function META:SetParent(parent)
+function META:SetParent(parent--[[#: any]])
 	self.Parent = parent
 
 	if parent then table_insert(parent:GetChildren(), self) end
@@ -63,16 +95,16 @@ function META:BuildParentCache()
 	self.Root = parent.Root
 end
 
-function META:AddTrackedObject(val)
+function META:AddTrackedObject(val--[[#: any]])
 	local scope = self:GetNearestFunctionScope()
 	table.insert(scope.TrackedObjects, val)
 end
 
-function META:AddDependency(val)
+function META:AddDependency(val--[[#: any]])
 	self.dependencies[val] = val
 end
 
-function META:Contains(scope)
+function META:Contains(scope--[[#: any]])
 	return scope.ParentMap[self] ~= nil
 end
 
@@ -83,16 +115,14 @@ end
 function META:GetDependencies()
 	local out = {}
 
-	if self.dependencies then
-		for val in pairs(self.dependencies) do
-			table.insert(out, val)
-		end
+	for val in pairs(self.dependencies) do
+		table.insert(out, val)
 	end
 
 	return out
 end
 
-function META:FindUpvalue(key, env)
+function META:FindUpvalue(key--[[#: any]], env--[[#: "runtime" | "typesystem"]])
 	if type(key) == "table" and key.Type == "string" and key:IsLiteral() then
 		key = key:GetData()
 	end
@@ -101,7 +131,8 @@ function META:FindUpvalue(key, env)
 		local upvalue = scope.upvalues[env].map[key]
 
 		if upvalue then
-			local upvalue_position = self.ParentList[i - 1] and self.ParentList[i - 1].upvalue_position
+			local previous = self.ParentList[i - 1]
+			local upvalue_position = previous and previous.upvalue_position
 
 			if upvalue_position then
 				if upvalue:GetPosition() >= upvalue_position then
@@ -124,7 +155,7 @@ end
 
 local pos = 0
 
-function META:CreateUpvalue(key, obj, env)
+function META:CreateUpvalue(key--[[#: any]], obj--[[#: any]], env--[[#: "runtime" | "typesystem"]])
 	local shadow
 
 	if env == "runtime" and key ~= "..." then
@@ -161,16 +192,12 @@ end
 function META:Copy()
 	local copy = self.New()
 
-	if self.upvalues.typesystem then
-		for _, upvalue in ipairs(self.upvalues.typesystem.list) do
-			copy:CreateUpvalue(upvalue:GetKey(), upvalue:GetValue(), "typesystem")
-		end
+	for _, upvalue in ipairs(self.upvalues.typesystem.list) do
+		copy:CreateUpvalue(upvalue:GetKey(), upvalue:GetValue(), "typesystem")
 	end
 
-	if self.upvalues.runtime then
-		for _, upvalue in ipairs(self.upvalues.runtime.list) do
-			copy:CreateUpvalue(upvalue:GetKey(), upvalue:GetValue(), "runtime")
-		end
+	for _, upvalue in ipairs(self.upvalues.runtime.list) do
+		copy:CreateUpvalue(upvalue:GetKey(), upvalue:GetValue(), "runtime")
 	end
 
 	copy.returns = self.returns
@@ -178,9 +205,9 @@ function META:Copy()
 	return copy
 end
 
-META:GetSet("TrackedNarrowings", false)
+META:GetSet("TrackedNarrowings", false--[[# as any]])
 
-function META:FindTrackedUpvalue(upvalue)
+function META:FindTrackedUpvalue(upvalue--[[#: any]])
 	local objects = self:GetTrackedNarrowings()
 
 	if not objects then return false end
@@ -190,7 +217,7 @@ function META:FindTrackedUpvalue(upvalue)
 	end
 end
 
-function META:FindTrackedTable(tbl, key)
+function META:FindTrackedTable(tbl--[[#: any]], key--[[#: any]])
 	local objects = self:GetTrackedNarrowings()
 
 	if not objects then return false end
@@ -211,7 +238,7 @@ function META:FindTrackedTable(tbl, key)
 	end
 end
 
-function META:TracksSameAs(scope, obj)
+function META:TracksSameAs(scope--[[#: any]], obj--[[#: any]])
 	local objects_a = self:GetTrackedNarrowings()
 	local objects_b = scope:GetTrackedNarrowings()
 
@@ -239,16 +266,16 @@ function META:TracksSameAs(scope, obj)
 	return false
 end
 
-META:GetSet("PreviousConditionalSibling")
-META:GetSet("NextConditionalSibling")
-META:IsSet("ElseConditionalScope")
-META:IsSet("LoopScope")
+META:GetSet("PreviousConditionalSibling", false--[[# as any]])
+META:GetSet("NextConditionalSibling", false--[[# as any]])
+META:IsSet("ElseConditionalScope", false--[[# as boolean]])
+META:IsSet("LoopScope", false--[[# as boolean]])
 
-function META:SetStatement(statement)
+function META:SetStatement(statement--[[#: any]])
 	self.statement = statement
 end
 
-function META:SetLoopIteration(i)
+function META:SetLoopIteration(i--[[#: number | nil]])
 	self.loop_iteration = i or false
 end
 
@@ -260,7 +287,7 @@ function META:GetStatementType()
 	return self.statement and self.statement.Type
 end
 
-function META.BelongsToIfStatement(a, b)
+function META.BelongsToIfStatement(a--[[#: any]], b--[[#: any]])
 	if not a.statement or not b.statement then return false end
 
 	local yes = a:GetStatementType() == "statement_if" and
@@ -276,7 +303,7 @@ function META.BelongsToIfStatement(a, b)
 	return yes
 end
 
-function META:FindFirstConditionalScope()
+function META:FindFirstConditionalScope()--[[#: any]]
 	if self.CachedConditionalScope then return self.CachedConditionalScope end
 
 	for _, scope in ipairs(self.ParentList) do
@@ -288,7 +315,7 @@ function META:FindFirstConditionalScope()
 end
 
 do
-	function META:MakeFunctionScope(node)
+	function META:MakeFunctionScope(node--[[#: any]])
 		self.returns = {}
 		self.node = node
 	end
@@ -297,7 +324,7 @@ do
 		return self.returns ~= nil
 	end
 
-	function META:CollectOutputSignatures(node, types)
+	function META:CollectOutputSignatures(node--[[#: any]], types--[[#: any]])
 		table.insert(self:GetNearestFunctionScope().returns, {node = node, types = types})
 	end
 
@@ -325,7 +352,7 @@ do
 		return self:GetNearestFunctionScope().uncertain_function_return == true
 	end
 
-	function META:GetNearestFunctionScope()
+	function META:GetNearestFunctionScope()--[[#: any]]
 		if self.CachedFunctionScope then return self.CachedFunctionScope end
 
 		for _, scope in ipairs(self.ParentList) do
@@ -339,7 +366,7 @@ do
 		return self
 	end
 
-	function META:GetNearestLoopScope()
+	function META:GetNearestLoopScope()--[[#: any]]
 		if self.CachedLoopScope then return self.CachedLoopScope end
 
 		for _, scope in ipairs(self.ParentList) do
@@ -361,11 +388,11 @@ do
 		self.returns = {}
 	end
 
-	function META:IsCertainFromScope(from)
+	function META:IsCertainFromScope(from--[[#: any]])
 		return not self:IsUncertainFromScope(from)
 	end
 
-	function META:IsUncertainFromScope(from)
+	function META:IsUncertainFromScope(from--[[#: any]])
 		if from == self then return false end
 
 		if self:BelongsToIfStatement(from) then return true end
@@ -440,7 +467,7 @@ function META:DumpScope()
 	return table.concat(s, "\n")
 end
 
-function META:FindUnusedUpvalues(unused)
+function META:FindUnusedUpvalues(unused--[[#: List<|any|> | nil]])
 	unused = unused or {}
 
 	for _, upvalue in ipairs(self.upvalues.runtime.list) do
@@ -466,7 +493,7 @@ function META:FindUnusedUpvalues(unused)
 end
 
 function META:GetAllVisibleUpvalues()
-	local upvalues = {}
+	local upvalues--[[#: Map<|any, any|>]] = {}
 
 	for _, scope in ipairs(self.ParentList) do
 		for _, upvalue in ipairs(scope.upvalues.runtime.list) do
@@ -485,11 +512,12 @@ function META:GetAllVisibleUpvalues()
 	return upvalues
 end
 
-function META.New(parent, upvalue_position, obj)
+function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj--[[#: any]])
 	local scope = META.NewObject{
 		obj = obj,
 		CachedLoopScope = false,
 		CachedFunctionScope = false,
+		CachedConditionalScope = false,
 		Children = {},
 		upvalue_position = upvalue_position or pos,
 		uncertain_function_return = false,
