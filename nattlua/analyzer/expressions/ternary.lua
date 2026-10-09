@@ -1,8 +1,10 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
 local Any = require("nattlua.types.any").Any
 
-local function AnalyzeTernary(self, node)
+local function AnalyzeTernary(self--[[#: Analyzer]], node--[[#: Node]])
 	-- Analyze condition
 	local condition = self:Assert(self:AnalyzeExpression(node.condition))
 

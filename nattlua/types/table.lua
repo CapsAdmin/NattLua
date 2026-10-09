@@ -1056,7 +1056,8 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables)
 	end
 
 	copy:CopyInternalsFrom(self)
-	copy.MetaTable = self.MetaTable
+	-- the metatable is also copied if it is part of what is copied, as it is for a class and the self type of it
+	copy.MetaTable = self.MetaTable and map[self.MetaTable] or self.MetaTable
 	copy.Contract = self.Contract
 	copy.AnalyzerEnvironment = self.AnalyzerEnvironment
 	copy.mutator:Set(self.mutator:CopyRaw())
@@ -1125,7 +1126,8 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])
 	end
 
 	copy:CopyInternalsFrom(self)
-	copy.MetaTable = self.MetaTable
+	-- the metatable is also copied if it is part of what is copied, as it is for a class and the self type of it
+	copy.MetaTable = self.MetaTable and map[self.MetaTable] or self.MetaTable
 	copy.Contract = self.Contract
 	copy.AnalyzerEnvironment = self.AnalyzerEnvironment
 	copy.mutator:Set(self.mutator:CopyRaw())

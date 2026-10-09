@@ -1,10 +1,12 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local Any = require("nattlua.types.any").Any
 local Table = require("nattlua.types.table").Table
 local Tuple = require("nattlua.types.tuple").Tuple
 local LString = require("nattlua.types.string").LString
 local ConstString = require("nattlua.types.string").ConstString
 return {
-	AnalyzeLSX = function(self, node)
+	AnalyzeLSX = function(self--[[#: Analyzer]], node--[[#: Node]])
 		self:PushAnalyzerEnvironment("runtime")
 		local func = self:AnalyzeExpression(node.tag)
 

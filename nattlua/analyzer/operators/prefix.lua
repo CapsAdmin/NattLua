@@ -1,3 +1,4 @@
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = ipairs
 local error = error
 local tostring = tostring
@@ -17,7 +18,7 @@ local LNumber = require("nattlua.types.number").LNumber
 local Number = require("nattlua.types.number").Number
 local LNumberRange = require("nattlua.types.range").LNumberRange
 
-local function metatable_function(analyzer, meta_method, obj, node)
+local function metatable_function(analyzer--[[#: any]], meta_method--[[#: any]], obj--[[#: any]], node--[[#: Node]])
 	if obj:GetMetaTable() then
 		local func = obj:GetMetaTable():Get(ConstString(meta_method))
 
@@ -27,7 +28,7 @@ local function metatable_function(analyzer, meta_method, obj, node)
 	end
 end
 
-local function Prefix(analyzer, node, r)
+local function Prefix(analyzer--[[#: any]], node--[[#: Node]], r--[[#: any]])
 	local op = node.value:GetValueString()
 
 	if r.Type == "tuple" then r = r:GetWithNumber(1) or Nil() end
@@ -120,7 +121,7 @@ local function Prefix(analyzer, node, r)
 end
 
 return {
-	Prefix = function(analyzer, node)
+	Prefix = function(analyzer--[[#: any]], node--[[#: Node]])
 		if analyzer:IsTypesystem() then
 			if node.value.sub_type == "typeof" then
 				analyzer:PushAnalyzerEnvironment("runtime")

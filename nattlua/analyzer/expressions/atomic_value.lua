@@ -1,3 +1,4 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 
@@ -19,7 +20,7 @@ local math_abs = math.abs
 local math_huge = math.huge
 local error_messages = require("nattlua.error_messages")
 
-local function lookup_value(self--[[#: any]], tk--[[#: Token]])
+local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 	local key = ConstString(tk:GetValueString())
 	local upvalue = self:FindLocalUpvalue(key)
 
@@ -100,7 +101,7 @@ end
 
 return {
 	LookupValue = lookup_value,
-	AnalyzeAtomicValue = function(self--[[#: any]], node--[[#: Node]])
+	AnalyzeAtomicValue = function(self--[[#: Analyzer]], node--[[#: Node]])
 		local tk = node.value
 
 		if tk.sub_type == "nil" then

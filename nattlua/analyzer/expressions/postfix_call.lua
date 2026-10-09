@@ -1,3 +1,5 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local table = _G.table
 local math_huge = _G.math.huge
 local ipairs = _G.ipairs
@@ -7,7 +9,7 @@ local Nil = require("nattlua.types.symbol").Nil
 local AnalyzeImport = require("nattlua.analyzer.expressions.import").AnalyzeImport
 local AnalyzeRequire = require("nattlua.analyzer.expressions.require").AnalyzeRequire
 
-local function normalize_tuples(self, callable, types)
+local function normalize_tuples(self--[[#: Analyzer]], callable--[[#: any]], types--[[#: any]])
 	local is_typesystem = self:IsTypesystem()
 
 	if
@@ -70,7 +72,7 @@ local function normalize_tuples(self, callable, types)
 	return Tuple(temp)
 end
 
-local function postfix_call(self, self_arg, node, callable)
+local function postfix_call(self--[[#: Analyzer]], self_arg--[[#: any]], node--[[#: Node]], callable--[[#: any]])
 	local types = {self_arg}
 	self:AnalyzeExpressions(node.expressions, types)
 	local arguments = normalize_tuples(self, callable, types)
@@ -90,7 +92,7 @@ local function postfix_call(self, self_arg, node, callable)
 end
 
 return {
-	AnalyzePostfixCall = function(self, node)
+	AnalyzePostfixCall = function(self--[[#: Analyzer]], node--[[#: Node]])
 		if node.require_expression then
 			return AnalyzeRequire(self, node, node.key)
 		end

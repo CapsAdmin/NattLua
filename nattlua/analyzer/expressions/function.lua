@@ -1,3 +1,5 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local tostring = tostring
 local Union = require("nattlua.types.union").Union
 local Table = require("nattlua.types.table").Table
@@ -10,7 +12,7 @@ local ipairs = _G.ipairs
 local Emitter = require("nattlua.emitter.emitter").New
 local assert = _G.assert
 
-local function collect_modifiers(modifiers)
+local function collect_modifiers(modifiers--[[#: any]])
 	local out = {}
 
 	for _, mod in ipairs(modifiers) do
@@ -20,7 +22,7 @@ local function collect_modifiers(modifiers)
 	return out
 end
 
-local function analyze_arguments(self, node, func)
+local function analyze_arguments(self--[[#: Analyzer]], node--[[#: Node]], func--[[#: any]])
 	local args = {}
 
 	if
@@ -166,7 +168,7 @@ local function analyze_arguments(self, node, func)
 	return Tuple(args)
 end
 
-local function analyze_return_types(self, node, func)
+local function analyze_return_types(self--[[#: Analyzer]], node--[[#: Node]], func--[[#: any]])
 	local ret = {}
 
 	if node.return_types then
@@ -194,7 +196,7 @@ local function analyze_return_types(self, node, func)
 	return Tuple(ret)
 end
 
-local function has_explicit_arguments(node)
+local function has_explicit_arguments(node--[[#: Node]])
 	if
 		node.Type == "expression_analyzer_function" or
 		node.Type == "statement_analyzer_function" or
@@ -222,14 +224,14 @@ local function has_explicit_arguments(node)
 	return false
 end
 
-local function has_explicit_return_type(node)
+local function has_explicit_return_type(node--[[#: Node]])
 	if node.return_types then return true end
 
 	return false
 end
 
 return {
-	AnalyzeFunction = function(self, node)
+	AnalyzeFunction = function(self--[[#: Analyzer]], node--[[#: Node]])
 		local obj = Function()
 		obj:SetUpvaluePosition(self:IncrementUpvaluePosition())
 		obj:SetScope(self:GetScope())

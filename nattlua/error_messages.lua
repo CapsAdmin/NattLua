@@ -342,12 +342,12 @@ function error_messages.argument_mutation(i--[[#: number]], arg--[[#: any]])--[[
 	}
 end
 
-function error_messages.argument_contract_mutation(obj--[[#: any]], obj--[[#: any]])--[[#: Reason]]
+function error_messages.argument_contract_mutation(obj--[[#: any]], contract--[[#: any]])--[[#: Reason]]
 	return {
-		"cannot mutate argument ",
+		"cannot mutate argument",
 		obj,
-		" with contract ",
-		obj,
+		"with contract",
+		contract,
 	}
 end
 

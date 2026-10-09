@@ -1,3 +1,4 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 local tostring = tostring
 local ipairs = ipairs
 local LNumber = require("nattlua.types.number").LNumber
@@ -9,7 +10,7 @@ local Nil = require("nattlua.types.symbol").Nil
 local table = _G.table
 local shared = require("nattlua.types.shared")
 
-local function check_type_against_contract(val, contract)
+local function check_type_against_contract(val--[[#: any]], contract--[[#: any]])
 	-- if the contract is unique / nominal, ie
 	-- local a: Person = {name = "harald"}
 	-- Person is not a subset of {name = "harald"} because
@@ -39,7 +40,7 @@ local function check_type_against_contract(val, contract)
 end
 
 return {
-	AnalyzeTable = function(self, tree)
+	AnalyzeTable = function(self--[[#: Analyzer]], tree--[[#: any]])
 		local tbl = Table()
 
 		if self:IsRuntime() then tbl:SetReferenceId(tostring(tbl:GetData())) end

@@ -8,7 +8,7 @@ local ConstString = require("nattlua.types.string").ConstString
 local error_messages = require("nattlua.error_messages")
 local shared = require("nattlua.types.shared")
 return {
-	NewIndex = function(META--[[#: any]])
+	NewIndex = function(META--[[#: ref any]])
 		local function newindex_union(analyzer, obj, key, val)
 			for _, v in ipairs(obj:GetData()) do
 				analyzer:NewIndexOperator(v, key, val)

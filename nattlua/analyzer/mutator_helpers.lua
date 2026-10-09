@@ -2,7 +2,7 @@ local ipairs = _G.ipairs
 local LNumber = require("nattlua.types.number").LNumber
 local ConstraintStore = require("nattlua.analyzer.constraint_store")
 local NarrowingStore = require("nattlua.analyzer.narrowing_store")
-return function(META--[[#: any]])
+return function(META--[[#: ref any]])
 	META:AddInitializer(function(self)
 		self.constraint_store = ConstraintStore.new()
 		self.narrowing_store = NarrowingStore.new()

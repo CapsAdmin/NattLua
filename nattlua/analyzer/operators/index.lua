@@ -238,7 +238,7 @@ local function index_tuple(analyzer, obj, key)
 end
 
 return {
-	Index = function(META--[[#: any]])
+	Index = function(META--[[#: ref any]])
 		function META:IndexOperator(obj, key, raw)
 			self:CheckTimeout()
 
