@@ -347,6 +347,19 @@ do
 	end
 end
 
+-- Narrowing says what a value is inside the scope it was made in, a read from anywhere else does not
+-- see it. When the scopes it was made in are left it is dead, and a function that checks a lot of
+-- fields would otherwise reach the limit of mutations by what was only true for a block that is over.
+local function remove_dead_narrowing(list--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]])
+	for i = #list, 1, -1 do
+		local mut = list[i]--[[# as Mutation]]
+
+		if mut.from_tracking and not mut.scope:Contains(scope) then
+			table_remove(list, i)
+		end
+	end
+end
+
 -- A write in the same scope as the write before it makes that one dead, nothing can see it any more.
 -- Not in a loop though, there the writes of all the iterations are what the value after the loop can
 -- be, and not narrowing, which says what the value is and does not change it.
@@ -380,6 +393,8 @@ do -- upvalues
 		if replaces_previous(self.mutations[#self.mutations], entry) then
 			table_remove(self.mutations)
 		end
+
+		if self.mutations[100] then remove_dead_narrowing(self.mutations, entry.scope) end
 
 		if self.mutations[100] then return false, error_messages.too_many_mutations() end
 
@@ -461,7 +476,11 @@ do -- table
 
 			bucket.invalidations = invalidations + 1
 		elseif #bucket - invalidations > entry.limit then
-			return false, error_messages.too_many_mutations()
+			remove_dead_narrowing(bucket, entry.scope)
+
+			if #bucket - invalidations > entry.limit then
+				return false, error_messages.too_many_mutations()
+			end
 		end
 
 		table_insert(

@@ -381,3 +381,17 @@ test("a loop that is always true and can only end by a return that is not certai
 	]]
 	equal(#diagnostics, 0)
 end)
+
+test("checking a field a lot of times in a function does not run out of mutations", function()
+	-- what a check says is only true inside of the block of it
+	local code = {"local function f(t: {kind = \"a\" | \"b\"})"}
+
+	for i = 1, 150 do
+		table.insert(code, "if t.kind == \"a\" then local x = t.kind end")
+	end
+
+	table.insert(code, "end")
+	table.insert(code, "f({kind = \"a\"})")
+	local diagnostics = diagnose(table.concat(code, "\n"))
+	equal(#diagnostics, 0)
+end)
