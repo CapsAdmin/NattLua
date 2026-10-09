@@ -690,7 +690,7 @@ local function BinaryWithUnion(self, node, l, r, op)
 						end
 					end
 
-					self.narrowing_store:TrackUpvalueUnion(union, truthy_union_lr, falsy_union_lr, op == "==", self)
+					self.narrowing_store:TrackUpvalueUnion(union, truthy_union_lr, falsy_union_lr, nil, self)
 					return new_union
 				end
 

@@ -403,3 +403,32 @@ analyze[[
         end
     end
 ]]
+
+-- a union of tables is narrowed by the field that tells them apart, also for what is after an
+-- early return
+analyze[[
+    local type A = {Type = "a", x = number}
+    local type B = {Type = "b", y = string}
+
+    local function equal(o: A | B)
+        if o.Type == "a" then return 1 end
+
+        attest.equal(o.Type, "b")
+        attest.equal(o, B)
+    end
+
+    local function not_equal(o: A | B)
+        if o.Type ~= "a" then return 1 end
+
+        attest.equal(o.Type, "a")
+        attest.equal(o, A)
+    end
+
+    local function chain(o: A | B)
+        if o.Type == "a" then return o.x end
+
+        if o.Type == "b" then return o.y end
+
+        return 3
+    end
+]]
