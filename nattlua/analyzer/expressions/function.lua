@@ -24,6 +24,8 @@ end
 
 local function analyze_arguments(self--[[#: Analyzer]], node--[[#: Node]], func--[[#: any]])
 	local args = {}
+	-- the self of a method of a class or of something with a contract is typed by that
+	local typed_self = false
 
 	if
 		(
@@ -45,8 +47,10 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: Node]], func-
 		if val then
 			if val:GetContract() then
 				args[1] = val
+				typed_self = true
 			elseif val.Type == "table" and val:GetSelfArgument() then
 				args[1] = val:GetSelfArgument()
+				typed_self = true
 			else
 				args[1] = Union({Any(), val})
 			end
@@ -138,7 +142,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: Node]], func-
 					if i == 1 and obj.Type == "tuple" and #node.identifiers == 1 then
 						-- if we pass in a tuple we override the argument type
 						-- function(mytuple): string
-						return obj
+						return obj, typed_self
 					else
 						-- in case the tuple is empty
 						args[i] = obj or Any() -- TODO?
@@ -152,7 +156,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: Node]], func-
 				if i == 1 and obj.Type == "tuple" and #node.identifiers == 1 then
 					-- if we pass in a tuple we override the argument type
 					-- function(mytuple): string
-					return obj
+					return obj, typed_self
 				else
 					local val = self:Assert(obj)
 
@@ -165,7 +169,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: Node]], func-
 		self:FatalError("unhandled statement " .. tostring(node))
 	end
 
-	return Tuple(args)
+	return Tuple(args), typed_self
 end
 
 local function analyze_return_types(self--[[#: Analyzer]], node--[[#: Node]], func--[[#: any]])
@@ -239,7 +243,8 @@ return {
 		self:PushCurrentTypeFunction(obj)
 		self:CreateAndPushFunctionScope(obj)
 		self:PushAnalyzerEnvironment("typesystem")
-		obj:SetInputSignature(analyze_arguments(self, node, obj))
+		local input_signature, typed_self = analyze_arguments(self, node, obj)
+		obj:SetInputSignature(input_signature)
 		obj:SetOutputSignature(analyze_return_types(self, node, obj))
 		self:PopAnalyzerEnvironment()
 		self:PopScope()
@@ -257,7 +262,17 @@ return {
 			obj:SetFunctionBodyNode(node)
 		end
 
-		obj:SetExplicitInputSignature(has_explicit_arguments(node))
+		-- a method that takes nothing but its self has all that it takes typed if self is. Without a type
+		-- for what it returns it is analyzed with every object it is called on, as what it returns can
+		-- be more precise for them
+		obj:SetExplicitInputSignature(
+			has_explicit_arguments(node) or
+			(
+				typed_self and
+				#node.identifiers == 0 and
+				has_explicit_return_type(node)
+			)
+		)
 		obj:SetExplicitOutputSignature(has_explicit_return_type(node))
 
 		if self:IsRuntime() then self:AddToUnreachableCodeAnalysis(obj) end

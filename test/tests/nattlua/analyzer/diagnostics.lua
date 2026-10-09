@@ -257,3 +257,31 @@ test("what is assigned in a loop is not dropped for the assignment after it", fu
 	]]
 	equal(#diagnostics, 0)
 end)
+
+test("a method with a typed self and a return type is not analyzed for every call", function()
+	local function call_limit_warnings(method)
+		local lines = {
+			"local META = {}",
+			"META.__index = META",
+			"type META.@SelfArgument = {v = number, @MetaTable = META}",
+			"function META:Get()" .. method.signature .. " return self.v end",
+			"local obj = setmetatable({v = 1}, META)",
+		}
+
+		for i = 1, 60 do
+			table.insert(lines, "obj:Get()")
+		end
+
+		local count = 0
+
+		for _, d in ipairs(diagnose(table.concat(lines, "\n"))) do
+			if d.msg:find("analyzed 50 times", nil, true) then count = count + 1 end
+		end
+
+		return count
+	end
+
+	equal(call_limit_warnings({signature = ": number"}), 0)
+	-- without it the result can be more precise for the object it is called on, so it is
+	assert(call_limit_warnings({signature = ""}) > 0)
+end)
