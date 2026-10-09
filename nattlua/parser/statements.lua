@@ -89,7 +89,7 @@ return function(META--[[#: ref any]])
 		function META:ParseFunctionNameIndex()--[[#: Node | false]]
 			if not runtime_syntax:IsValue(self:GetToken()) then return false end
 
-			local node = self:ParseValueExpressionToken()
+			local node--[[#: any]] = self:ParseValueExpressionToken()
 			local first = node
 			first.standalone_letter = node
 
@@ -154,16 +154,19 @@ return function(META--[[#: ref any]])
 
 			node.expression = self:ParseFunctionNameIndex()
 
-			do -- hacky
-				if node.expression.Type == "expression_binary_operator" and node.expression.left then
-					node.expression.left.standalone_letter = node
-					node.expression.left.force_upvalue = force_upvalue
-				else
-					node.expression.standalone_letter = node
-					node.expression.force_upvalue = force_upvalue
-				end
+			-- without a name the body says what is expected
+			if node.expression then
+				do -- hacky
+					if node.expression.Type == "expression_binary_operator" and node.expression.left then
+						node.expression.left.standalone_letter = node
+						node.expression.left.force_upvalue = force_upvalue
+					else
+						node.expression.standalone_letter = node
+						node.expression.force_upvalue = force_upvalue
+					end
 
-				if node.expression.value.sub_type == ":" then node.self_call = true end
+					if node.expression.value.sub_type == ":" then node.self_call = true end
+				end
 			end
 
 			self:ParseAnalyzerFunctionBody(node, true)
@@ -328,7 +331,7 @@ return function(META--[[#: ref any]])
 			node.statements = {}
 			node.tokens["if/else/elseif"] = {}
 			node.tokens["then"] = {}
-			local i = 1
+			local i = 1--[[# as number]]
 
 			for _ = self:GetPosition(), self:GetLength() do
 				local token
@@ -552,8 +555,9 @@ return function(META--[[#: ref any]])
 		}
 		runtime_injection = table.concat(runtime_injection, ";") .. ";"
 
+		-- the code of a debug statement that did not compile is replaced by this, which throws when it is called
 		local function invalid_function()
-			error("invalid function")
+			(error--[[# as any]])("invalid function")
 		end
 
 		function META:CompileLuaAnalyzerDebugCode(code, node--[[#: Node]], start_token, stop_token)
@@ -569,12 +573,8 @@ return function(META--[[#: ref any]])
 
 			code = locals .. code
 			-- append newlines so that potential runtime line errors are correct
-			local line
-
-			if node.Code:GetString() then
-				line = node.Code:SubPosToLineChar(node.code_start, node.code_stop).line_start
-				code = ("\n"):rep(line - 1) .. code
-			end
+			local line = node.Code:SubPosToLineChar(node.code_start, node.code_stop).line_start
+			code = ("\n"):rep(line - 1) .. code
 
 			local name = node.Code:GetName()
 
@@ -609,6 +609,8 @@ return function(META--[[#: ref any]])
 			node = self:EndNode(node)
 			return node
 		end
+
+		return false
 	end
 
 	function META:ParseLocalTypeAssignmentStatement()--[[#: Node | false]]
@@ -619,7 +621,7 @@ return function(META--[[#: ref any]])
 				runtime_syntax:GetTokenType(self:GetTokenOffset(2)) == "letter"
 			)
 		then
-			return
+			return false
 		end
 
 		local node = self:StartNode("statement_local_assignment")
@@ -649,7 +651,7 @@ return function(META--[[#: ref any]])
 				)
 			)
 		then
-			return
+			return false
 		end
 
 		local node = self:StartNode("statement_assignment")

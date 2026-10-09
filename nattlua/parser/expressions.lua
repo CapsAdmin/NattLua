@@ -25,7 +25,7 @@ local function get_import_error_details(
 	return table.concat(lines, "\n")
 end
 
-local function validate_import_path(self, requested_path, resolved_path, start--[[#: number]])
+local function validate_import_path(self--[[#: any]], requested_path--[[#: string]], resolved_path--[[#: string]], start--[[#: Token]])
 	if
 		self.config.pre_read_file and
 		self.config.pre_read_file(self, resolved_path) ~= nil
@@ -49,7 +49,7 @@ end
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 
 return function(META--[[#: ref any]])
-	function META:ParseValueExpressionToken(expect_value--[[#: nil | string]])--[[#: Node | nil]]
+	function META:ParseValueExpressionToken(expect_value--[[#: nil | string]])--[[#: Node]]
 		local node = self:StartNode("expression_value")
 		node.value = expect_value and self:ExpectTokenValue(expect_value) or self:ParseToken()
 		node = self:EndNode(node)
@@ -552,7 +552,7 @@ return function(META--[[#: ref any]])
 			return node
 		end
 
-		function META:ParseTypeExpression(priority--[[#: number]])--[[#: Node | nil]]
+		function META:ParseTypeExpression(priority--[[#: number | nil]])--[[#: Node | nil]]
 			if self.TealCompat then return self:ParseTealExpression(priority) end
 
 			self:PushParserEnvironment("typesystem")
@@ -583,8 +583,8 @@ return function(META--[[#: ref any]])
 				self:ParseTableTypeExpression()
 			local first = node
 
-			if node then
-				node = self:ParseTypeSubExpression(node)
+			if first then
+				node = self:ParseTypeSubExpression(first)
 
 				if
 					first.Type == "expression_value" and
@@ -619,7 +619,7 @@ return function(META--[[#: ref any]])
 
 			self:PopParserEnvironment()
 
-			if node then node.first_node = first end
+			if node and first then node.first_node = first end
 
 			return node
 		end
@@ -655,7 +655,7 @@ return function(META--[[#: ref any]])
 			)
 		end
 
-		function META:ExpectTypeExpression(priority--[[#: number]])--[[#: Node]]
+		function META:ExpectTypeExpression(priority--[[#: number | nil]])--[[#: Node]]
 			local token = self:GetToken()
 
 			if not typesystem_syntax:IsTypesystemExpression(token) then
@@ -844,7 +844,7 @@ return function(META--[[#: ref any]])
 			return node
 		end
 
-		function META:ParsePostfixCalls(node--[[#: Node]], primary_node)--[[#: Node]]
+		function META:ParsePostfixCalls(node--[[#: ref any]], primary_node--[[#: Node]])--[[#: nil]]
 			local start = self:GetToken()
 
 			if self:IsToken("{") then
@@ -883,7 +883,7 @@ return function(META--[[#: ref any]])
 					primary_node.Type == "expression_value" and
 					primary_node.value.sub_type == "sizeof"
 				then
-					node.expressions = self:ParseMultipleValues(self.ParseCDeclaration, 0)
+					node.expressions = self:ParseMultipleValues((self--[[# as any]]).ParseCDeclaration, 0)
 				else
 					node.expressions = self:ParseMultipleValues(self.ParseRuntimeExpression, 0)
 				end
@@ -1121,8 +1121,6 @@ return function(META--[[#: ref any]])
 				if not path_util.Exists(path) then return end
 			end
 
-			if not path then return end
-
 			local dont_hoist_import = _G.dont_hoist_import and _G.dont_hoist_import > 0
 			node.require_expression = tkname.sub_type == "require"
 			node.import_expression = not node.require_expression
@@ -1240,7 +1238,7 @@ return function(META--[[#: ref any]])
 			elseif imported[key] == nil then
 				imported[key] = node
 
-				if node.path:sub(-4) == "lua" or node.path:sub(-5) ~= "nlua" then
+				if node.path:sub(-3) == "lua" then
 					local root, err = self:ParseFile(
 						node.path,
 						{
@@ -1264,17 +1262,18 @@ return function(META--[[#: ref any]])
 							start,
 							get_import_error_details(path, node.path, err)
 						)
-						data = self:ErrorExpression()
+						-- there is no data, what is wrong is said by the error
+						data = ""
+					else
+						imported[key] = root
+						data = root:Render{
+							pretty_print = true,
+							comment_type_annotations = false,
+							type_annotations = true,
+							inside_data_import = true,
+							no_newlines = false,
+						}
 					end
-
-					imported[key] = root
-					data = root:Render{
-						pretty_print = true,
-						comment_type_annotations = false,
-						type_annotations = true,
-						inside_data_import = true,
-						no_newlines = false,
-					}
 				else
 					local f
 					f, err = io_open(node.path, "rb")
@@ -1292,7 +1291,7 @@ return function(META--[[#: ref any]])
 						start,
 						get_import_error_details(path, node.path, err or "failed to read import data")
 					)
-					data = self:ErrorExpression()
+					data = ""
 				end
 
 				node.data = data
@@ -1317,11 +1316,6 @@ return function(META--[[#: ref any]])
 			node.then_expr = self:ExpectRuntimeExpression(0)
 			self.in_ternary_middle = nil
 
-			if not node.then_expr then
-				self:Error("expected expression after ?", nil, nil, self:GetToken().type)
-				return self:ErrorExpression()
-			end
-
 			-- The : is required for ternary operator
 			if not self:IsToken(":") then
 				self:Error("expected : in ternary expression", nil, nil, self:GetToken().type)
@@ -1331,16 +1325,11 @@ return function(META--[[#: ref any]])
 			node.tokens[":"] = self:ExpectToken(":")
 			node.else_expr = self:ExpectRuntimeExpression(0)
 
-			if not node.else_expr then
-				self:Error("expected expression after :", nil, nil, self:GetToken().type)
-				return self:ErrorExpression()
-			end
-
 			node = self:EndNode(node)
 			return node
 		end
 
-		function META:ParseRuntimeExpression(priority--[[#: number]])--[[#: Node | nil]]
+		function META:ParseRuntimeExpression(priority--[[#: number | nil]])--[[#: Node | false]]
 			if self:GetCurrentParserEnvironment() == "typesystem" then
 				return self:ParseTypeExpression(priority)
 			end
@@ -1354,10 +1343,10 @@ return function(META--[[#: ref any]])
 				self:ParseValueExpression() or
 				self:ParseTableExpression() or
 				self:ParseLSXExpression()
-			local first = node or false
+			local first = node
 
-			if node then
-				node = self:ParseSubExpression(node)
+			if first then
+				node = self:ParseSubExpression(first)
 
 				if
 					first.Type == "expression_value" and
@@ -1387,34 +1376,21 @@ return function(META--[[#: ref any]])
 
 				if not node then break end
 
-				local left_node = node or false
+				local left_node = node
 				node = self:StartNode("expression_binary_operator", left_node)
 				node.value = self:ParseToken()
 				node.left = left_node
-
-				if node.left then node.left.parent = node end
-
+				left_node.parent = node
 				node.right = self:ExpectRuntimeExpression(info.right_priority)
 				node = self:EndNode(node)
-
-				if not node.right then
-					local token = self:GetToken()
-					self:Error(
-						"expected right side to be an expression, got $1",
-						nil,
-						nil,
-						token.type
-					)
-					return self:ErrorExpression()
-				end
 			end
 
-			if node then node.first_node = first end
+			if node and first then node.first_node = first end
 
 			return node or false
 		end
 
-		function META:ExpectRuntimeExpression(priority--[[#: number]])--[[#: Node]]
+		function META:ExpectRuntimeExpression(priority--[[#: number | nil]])--[[#: Node]]
 			local token = self:GetToken()
 			local exp = self:ParseRuntimeExpression(priority)
 
