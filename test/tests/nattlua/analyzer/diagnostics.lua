@@ -406,3 +406,20 @@ test("a loop over something that is not known goes from where it starts", functi
 	]]
 	equal(#diagnostics, 0)
 end)
+
+test("the step of a loop that is not known is not reported", function()
+	local diagnostics = diagnose[[
+		local function f(step: any)
+			for i = 1, 10, step do end
+		end
+	]]
+	equal(#diagnostics, 0)
+end)
+
+test("the step of a loop that is not a number is reported at the step", function()
+	local d = only[[
+		for i = 1, 10, "a" do end
+	]]
+	equal(d.msg, "step is not a number")
+	equal(d.text, "\"a\"")
+end)

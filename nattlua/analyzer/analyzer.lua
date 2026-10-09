@@ -193,7 +193,7 @@ do
 		self:FatalError("unhandled expression " .. node.Type)
 	end
 
-	function META:AnalyzeTypeExpression(node--[[#: Node]], parent_obj--[[#: TypeObject]])--[[#: TypeObject | nil, Reason | nil]]
+	function META:AnalyzeTypeExpression(node--[[#: Node]], parent_obj--[[#: TypeObject]])--[[#: TypeObject]]
 		self:PushAnalyzerEnvironment("typesystem")
 		local obj = self:Assert(self:AnalyzeExpression(node))
 		self:PopAnalyzerEnvironment()
@@ -229,16 +229,14 @@ do
 
 		if obj and node.type_expression then
 			self:PushCurrentExpression(node.type_expression)
-			local old = obj
-			obj, err = self:AnalyzeTypeExpression(node.type_expression, obj)
+			local old = obj--[[# as TypeObject]]
+			obj = self:AnalyzeTypeExpression(node.type_expression, obj)
 
 			if old.Type == "function" and obj.Type == "function" then
 				old:SetInputSignature(obj:GetInputSignature():Copy())
 				old:SetOutputSignature(obj:GetOutputSignature():Copy())
 				old:SetArgumentsInferred(true)
 			end
-
-			if not obj then self:Error(err) end
 
 			self:PopCurrentExpression()
 		end
@@ -313,7 +311,7 @@ do
 		self.check_count = (self.check_count or 0) + 1
 		local count = self.check_count
 		local elapsed = start_prof - self.start_time
-		local callback = self.config and self.config.check_timeout
+		local callback = (self.config and self.config.check_timeout)--[[# as function=(any, number, number)>(nil) | nil]]
 
 		if
 			callback and

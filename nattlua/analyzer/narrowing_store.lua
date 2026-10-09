@@ -30,12 +30,12 @@ function META.new()
 			tracked_objects = {},
 			tracked_objects_done = {},
 			track_stash = {},
-			truthy_depth = 0,
-			falsy_depth = 0,
+			truthy_depth = 0--[[# as number]],
+			falsy_depth = 0--[[# as number]],
 			-- the context a function is called in, "truthy" or "falsy", for its body to fall back on
 			inherited_context = false,
-			inverted_depth = 0,
-			not_negatable = false,
+			inverted_depth = 0--[[# as number]],
+			not_negatable = false--[[# as boolean]],
 		},
 		META
 	)
@@ -75,12 +75,12 @@ end
 -- is false if the right side of the and can be false, as only one of the sides has to be false.
 -- The and reports it here and the statement of the condition asks for it after analyzing it
 function META:MarkNotNegatable()
-	self.not_negatable = true
+	self.not_negatable = true--[[# as boolean]]
 end
 
 function META:TakeNotNegatable()
 	local not_negatable = self.not_negatable
-	self.not_negatable = false
+	self.not_negatable = false--[[# as boolean]]
 	return not_negatable
 end
 
@@ -89,7 +89,7 @@ end
 -- known of the whole is turned around. Returns what to give to RestoreInversion
 function META:ResetInversion()
 	local depth = self.inverted_depth
-	self.inverted_depth = 0
+	self.inverted_depth = 0--[[# as number]]
 	return depth, #self.tracked_objects, self.tracked_objects
 end
 
@@ -448,10 +448,10 @@ function META:StashTrackedChanges()
 		self.inherited_context = "falsy"
 	end
 
-	self.truthy_depth = 0
-	self.falsy_depth = 0
+	self.truthy_depth = 0--[[# as number]]
+	self.falsy_depth = 0--[[# as number]]
 	-- not f() inverts what f returns, not the conditions in the body of f
-	self.inverted_depth = 0
+	self.inverted_depth = 0--[[# as number]]
 end
 
 function META:PopStashedTrackedChanges()

@@ -1,4 +1,8 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = ipairs
 local error = error
 local tostring = tostring
@@ -18,17 +22,17 @@ local LNumber = require("nattlua.types.number").LNumber
 local Number = require("nattlua.types.number").Number
 local LNumberRange = require("nattlua.types.range").LNumberRange
 
-local function metatable_function(analyzer--[[#: any]], meta_method--[[#: any]], obj--[[#: any]], node--[[#: Node]])
+local function metatable_function(analyzer--[[#: Analyzer]], meta_method--[[#: string]], obj--[[#: TypeObject]], node--[[#: Node]])--[[#: TypeObject | nil]]
 	if obj:GetMetaTable() then
 		local func = obj:GetMetaTable():Get(ConstString(meta_method))
 
 		if func then
-			return analyzer:Assert(analyzer:Call(func, Tuple({obj}), node):GetWithNumber(1))
+			return analyzer:Assert(((analyzer:Call(func, Tuple({obj}), node))--[[# as TTuple]]):GetWithNumber(1))
 		end
 	end
 end
 
-local function Prefix(analyzer--[[#: any]], node--[[#: Node]], r--[[#: any]])
+local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Node]], r--[[#: TypeObject]])--[[#: TypeObject | false | nil, Reason | nil]]
 	local op = node.value:GetValueString()
 
 	if r.Type == "tuple" then r = r:GetWithNumber(1) or Nil() end
