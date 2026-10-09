@@ -285,3 +285,24 @@ test("a method with a typed self and a return type is not analyzed for every cal
 	-- without it the result can be more precise for the object it is called on, so it is
 	assert(call_limit_warnings({signature = ""}) > 0)
 end)
+
+test("a function that takes nothing and has a return type is not analyzed for every call", function()
+	local function call_limit_warnings(signature)
+		local lines = {"local function get()" .. signature .. " return 1 end"}
+
+		for i = 1, 60 do
+			table.insert(lines, "get()")
+		end
+
+		local count = 0
+
+		for _, d in ipairs(diagnose(table.concat(lines, "\n"))) do
+			if d.msg:find("analyzed 50 times", nil, true) then count = count + 1 end
+		end
+
+		return count
+	end
+
+	equal(call_limit_warnings(": number"), 0)
+	assert(call_limit_warnings("") > 0)
+end)

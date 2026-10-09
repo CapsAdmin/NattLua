@@ -53,7 +53,7 @@ local sort = function(a--[[#: string]], b--[[#: string]])
 	return a < b
 end
 
-function META:__tostring()
+function META:__tostring()--[[#: string]]
 	if self:IsSuppressed() then return "current_union" end
 
 	local s = {}
@@ -186,7 +186,7 @@ function META:GetData()
 	return self.Data
 end
 
-function META:GetCardinality()
+function META:GetCardinality()--[[#: number]]
 	return #self.Data
 end
 

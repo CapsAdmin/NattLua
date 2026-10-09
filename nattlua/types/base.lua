@@ -120,15 +120,15 @@ return function()
 		return false
 	end
 
-	function META:PushSuppress()
+	function META:PushSuppress()--[[#: nil]]
 		self.suppress_depth = (self.suppress_depth or 0) + 1
 	end
 
-	function META:PopSuppress()
+	function META:PopSuppress()--[[#: nil]]
 		self.suppress_depth = self.suppress_depth - 1
 	end
 
-	function META:IsSuppressed()
+	function META:IsSuppressed()--[[#: boolean]]
 		return (self.suppress_depth or 0) > 0
 	end
 

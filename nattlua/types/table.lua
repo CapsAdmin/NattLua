@@ -1146,7 +1146,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])
 	return copy
 end
 
-function META:GetContract()
+function META:GetContract()--[[#: TBaseType | false]]
 	return self.Contracts[#self.Contracts] or self.Contract
 end
 
@@ -1470,7 +1470,7 @@ function META:GetLuaType()
 	return to and to.Type == "string" and to.Data or self.Type
 end
 
-function META.New()
+function META.New()--[[#: TTable]]
 	return META.NewObject{
 		Type = "table",
 		TruthyFalsy = "truthy",

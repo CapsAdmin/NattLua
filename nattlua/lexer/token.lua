@@ -523,7 +523,7 @@ function META:ReplaceValue(new_str--[[#: string]])
 	self.value = new_str
 end
 
-function META:GetValueString()
+function META:GetValueString()--[[#: string]]
 	self.value = self.value or self.lexer.Code:GetStringSlice(self.start, self.stop)
 	return self.value
 end

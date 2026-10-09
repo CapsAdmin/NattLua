@@ -485,7 +485,7 @@ return function(META--[[#: ref any]])
 		do
 			local push, get, get_offset, pop = META:SetupContextValue("analyzer_environment")
 
-			function META:GetCurrentAnalyzerEnvironment()
+			function META:GetCurrentAnalyzerEnvironment()--[[#: "runtime" | "typesystem"]]
 				return get(self) or "runtime"
 			end
 

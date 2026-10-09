@@ -111,7 +111,7 @@ return function()
 			push(self, node)
 		end
 
-		function META:GetParentNode()
+		function META:GetParentNode()--[[#: Node | false]]
 			return get(self) or false--[[# as Node | false]]
 		end
 
@@ -229,7 +229,7 @@ return function()
 		...--[[#: ...any]]
 	) end
 
-	function META:GetToken()
+	function META:GetToken()--[[#: Token]]
 		return self.tokens[self.TokenPosition] or
 			self:NewToken("end_of_file", "see previous parser error")
 	end

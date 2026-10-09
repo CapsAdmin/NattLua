@@ -44,7 +44,7 @@ function META:IsLiteral()
 	return false
 end
 
-function META.New()
+function META.New()--[[#: TAny]]
 	return META.NewObject{
 		Type = "any",
 		TruthyFalsy = "unknown",

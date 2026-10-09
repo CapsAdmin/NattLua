@@ -262,13 +262,17 @@ return {
 			obj:SetFunctionBodyNode(node)
 		end
 
-		-- a method that takes nothing but its self has all that it takes typed if self is. Without a type
-		-- for what it returns it is analyzed with every object it is called on, as what it returns can
-		-- be more precise for them
+		-- a function that takes nothing, or nothing but a self that is typed, has all that it takes typed.
+		-- Without a type for what it returns it is analyzed for every call, as what it returns can be
+		-- more precise for the object it is called on
 		obj:SetExplicitInputSignature(
 			has_explicit_arguments(node) or
 			(
-				typed_self and
+				(
+					typed_self or
+					not node.self_call
+				)
+				and
 				#node.identifiers == 0 and
 				has_explicit_return_type(node)
 			)

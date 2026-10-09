@@ -124,13 +124,13 @@ end
 local Symbol = META.New
 return {
 	Symbol = Symbol,
-	Nil = function()
+	Nil = function()--[[#: TSymbol]]
 		return Symbol(NIL)
 	end,
-	True = function()
+	True = function()--[[#: TSymbol]]
 		return Symbol(TRUE)
 	end,
-	False = function()
+	False = function()--[[#: TSymbol]]
 		return Symbol(FALSE)
 	end,
 	TSymbol = TSymbol,
