@@ -141,13 +141,6 @@ return function(META--[[#: ref any]])
 			level = 1
 		end
 
-		-- the same problem found again while running a deferred call is not a new diagnostic
-		local unique_msg_str = msg_str
-
-		if self.processing_deferred_calls then
-			msg_str = "DEFERRED CALL: " .. msg_str
-		end
-
 		if
 			self.expect_diagnostic and
 			self.expect_diagnostic[1] and
@@ -164,7 +157,7 @@ return function(META--[[#: ref any]])
 		end
 
 		do
-			local key = unique_msg_str .. "-" .. (
+			local key = msg_str .. "-" .. (
 					severity or
 					"error"
 				) .. "-" .. (
