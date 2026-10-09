@@ -1,3 +1,4 @@
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --ANALYZE
 local tostring = tostring
 local table = _G.table
@@ -58,7 +59,7 @@ function META:__tostring()
 	return s
 end
 
-function META:Merge(tup--[[#: TTuple]])
+function META:Merge(tup--[[#: TTuple]])--[[#: TTuple]]
 	local src = self.Data
 	local len = tup:GetMinimumLength()
 
@@ -191,7 +192,7 @@ function META:CopyForReturn(map--[[#: Map<|any, TTuple|> | nil]])--[[#: TTuple]]
 	return copy
 end
 
-function META.IsSubsetOfTupleWithoutExpansion(a--[[#: TTuple]], b--[[#: TBaseType]])
+function META.IsSubsetOfTupleWithoutExpansion(a--[[#: TTuple]], b--[[#: TBaseType]])--[[#: boolean, Reason | string | nil]]
 	for i, a_val in ipairs(a:GetData()) do
 		local b_val, err = b:GetWithoutExpansion(i)
 
@@ -205,7 +206,7 @@ function META.IsSubsetOfTupleWithoutExpansion(a--[[#: TTuple]], b--[[#: TBaseTyp
 	return true
 end
 
-function META.IsSubsetOfTupleAtIndexWithoutExpansion(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#: number]])
+function META.IsSubsetOfTupleAtIndexWithoutExpansion(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#: number]])--[[#: boolean, Reason | string | nil]]
 	local a_val, a_err = a:GetWithNumber(i)
 
 	if not a_val then
@@ -233,7 +234,7 @@ function META.IsSubsetOfTupleAtIndexWithoutExpansion(a--[[#: TTuple]], b--[[#: T
 	return true
 end
 
-function META.IsSubsetOfTupleAtIndex(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#: number]])
+function META.IsSubsetOfTupleAtIndex(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#: number]])--[[#: boolean, Reason | string | nil]]
 	local a_val, a_err = a:GetWithNumber(i)
 	local b_val, b_err = b:GetWithNumber(i)
 
@@ -275,7 +276,7 @@ function META.IsSubsetOfTupleAtIndex(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#:
 	return true
 end
 
-function META.IsSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])
+function META.IsSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: boolean, Reason | string | nil]]
 	if shared.Equal(a, b) then return true end
 
 	for i = 1, math.max(a:GetMinimumLength2(), b:GetMinimumLength2()) do
@@ -306,7 +307,7 @@ function META.SubsetOrFallbackWithTuple(a--[[#: TTuple]], b--[[#: TTuple]])
 	return a, errors
 end
 
-function META.IsNotSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])
+function META.IsNotSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: boolean, Reason | string | nil]]
 	if shared.Equal(a, b) then return nil end
 
 	local errors = {}
@@ -339,7 +340,7 @@ function META.SubsetWithoutExpansionOrFallbackWithTuple(a--[[#: TTuple]], b--[[#
 	return a, errors
 end
 
-function META:HasTuples()
+function META:HasTuples()--[[#: boolean]]
 	for _, v in ipairs(self.Data) do
 		if v.Type == "tuple" then return true end
 	end
@@ -382,7 +383,7 @@ function META:GetUnpackedElementCount()--[[#: number]]
 	return (len + remainder) * rep
 end
 
-function META:GetTupleLength()
+function META:GetTupleLength()--[[#: number]]
 	local len = self:GetUnpackedElementCount()
 
 	for _, obj in ipairs(self.Data) do
@@ -396,11 +397,11 @@ function META:GetTupleLength()
 	return len
 end
 
-function META:IsInfinite()
+function META:IsInfinite()--[[#: boolean]]
 	return self.Remainder and self.Remainder.Repeat == math.huge
 end
 
-function META:HasVariadicElement()
+function META:HasVariadicElement()--[[#: boolean]]
 	-- Check if any element in the tuple is itself an infinite/variadic tuple
 	for _, v in ipairs(self.Data) do
 		if v.Type == "tuple" and (v:HasInfiniteValues() or v:IsInfinite()) then
@@ -411,7 +412,7 @@ function META:HasVariadicElement()
 	return false
 end
 
-function META:GetAtTupleIndex(i)
+function META:GetAtTupleIndex(i--[[#: number]])--[[#: TBaseType | nil]]
 	if i > self:GetTupleLength() then return nil end
 
 	local obj = self:GetWithNumber(i)--[[# as any]]
@@ -429,7 +430,7 @@ function META:GetAtTupleIndex(i)
 	return obj
 end
 
-function META:GetWithNumber(i--[[#: number]])
+function META:GetWithNumber(i--[[#: number]])--[[#: TBaseType | nil]]
 	local val = self.Data[i]
 
 	if not val and self.Repeat and i <= (#self.Data * self.Repeat) then
@@ -517,7 +518,7 @@ function META:IsLiteral()
 	return true
 end
 
-function META:GetWithoutExpansion(i--[[#: number]])
+function META:GetWithoutExpansion(i--[[#: number]])--[[#: TBaseType | nil]]
 	local val = self.Data[i]
 
 	if not val then if self.Remainder then return self.Remainder end end
@@ -528,7 +529,7 @@ function META:GetWithoutExpansion(i--[[#: number]])
 end
 
 -- TODO, this should really be SetWithNumber, and Set should take a number object
-function META:Set(i--[[#: number]], val--[[#: any]])
+function META:Set(i--[[#: number | TBaseType]], val--[[#: any]])--[[#: boolean, string | nil]]
 	if type(i) == "table" then
 		if i.Type ~= "number" then return false, "expected number" end
 
@@ -546,24 +547,24 @@ function META:Set(i--[[#: number]], val--[[#: any]])
 	return true
 end
 
-function META:IsEmpty()
+function META:IsEmpty()--[[#: boolean]]
 	return self:GetElementCount() == 0
 end
 
-function META:HasInfiniteValues()
+function META:HasInfiniteValues()--[[#: boolean]]
 	return self:GetElementCount() == math.huge
 end
 
 -- true if the tuple (infinite or a long repeat) cannot be copied one element at a time with Set
-function META:IsTooLongForSet()
+function META:IsTooLongForSet()--[[#: boolean]]
 	return self:GetElementCount() > MAX_SET_INDEX
 end
 
-function META:HasOneValue()
+function META:HasOneValue()--[[#: boolean]]
 	return self:GetElementCount() == 1
 end
 
-function META:IsTruthy()
+function META:IsTruthy()--[[#: boolean]]
 	local obj = self:GetWithNumber(1)
 
 	if obj then return obj:IsTruthy() end
@@ -571,7 +572,7 @@ function META:IsTruthy()
 	return false
 end
 
-function META:IsFalsy()
+function META:IsFalsy()--[[#: boolean]]
 	local obj = self:GetWithNumber(1)
 
 	if obj then return obj:IsFalsy() end
@@ -590,7 +591,7 @@ function META:GetElementCount()--[[#: number]]
 	return (#self.Data + remainder) * rep
 end
 
-function META:GetMinimumLength2()
+function META:GetMinimumLength2()--[[#: number]]
 	if self.Repeat == math.huge or self.Repeat == 0 then return 0 end
 
 	local len = #self.Data
@@ -605,7 +606,7 @@ function META:GetMinimumLength2()
 	return len
 end
 
-function META:GetMinimumLength()
+function META:GetMinimumLength()--[[#: number]]
 	if self.Repeat == math.huge or self.Repeat == 0 then return 0 end
 
 	local len = #self.Data
@@ -619,7 +620,7 @@ function META:GetMinimumLength()
 	return len
 end
 
-function META:GetSafeLength(arguments--[[#: TTuple | nil]])
+function META:GetSafeLength(arguments--[[#: TTuple | nil]])--[[#: number]]
 	if arguments then
 		local len = self:GetElementCount()
 		local arg_len = arguments:GetElementCount()
@@ -645,18 +646,18 @@ function META:GetSafeLength(arguments--[[#: TTuple | nil]])
 	return len
 end
 
-function META:AddRemainder(obj--[[#: TBaseType]])
+function META:AddRemainder(obj--[[#: TBaseType]])--[[#: TTuple]]
 	self.Remainder = obj
 	return self
 end
 
-function META:SetRepeat(amt--[[#: number]])
+function META:SetRepeat(amt--[[#: number]])--[[#: TTuple]]
 	assert(amt > 0)
 	self.Repeat = amt
 	return self
 end
 
-function META:ToTable(length--[[#: nil | number]])
+function META:ToTable(length--[[#: nil | number]])--[[#: List<|TBaseType|>]]
 	length = length or self:GetElementCount()
 	length = math.min(length, self:GetElementCount())
 	assert(length ~= math.huge, "length must be finite")
@@ -673,7 +674,7 @@ function META:Unpack(length--[[#: nil | number]])
 	return table_unpack(self:ToTable(length))
 end
 
-function META:ToTableWithoutExpansion()
+function META:ToTableWithoutExpansion()--[[#: List<|TBaseType|>]]
 	local tbl = {}
 
 	for i = 1, #self.Data do
@@ -685,7 +686,7 @@ function META:ToTableWithoutExpansion()
 	return tbl
 end
 
-function META:Slice(start--[[#: number]], stop--[[#: number]])
+function META:Slice(start--[[#: number | nil]], stop--[[#: number | nil]])--[[#: TTuple]]
 	-- TODO: not accurate yet
 	start = start or 1
 	stop = stop or #self.Data
@@ -716,7 +717,7 @@ function META:GetFirstValue()
 	return first
 end
 
-function META:Concat(tup--[[#: TTuple]])
+function META:Concat(tup--[[#: TTuple]])--[[#: TTuple]]
 	local start = self:GetElementCount()
 
 	for i, v in ipairs(tup:GetData()) do
@@ -726,7 +727,7 @@ function META:Concat(tup--[[#: TTuple]])
 	return self
 end
 
-function META:SetTable(data--[[#: List<|TBaseType|>]])
+function META:SetTable(data--[[#: List<|TBaseType|>]])--[[#: nil]]
 	self.Data = {}
 
 	for i, v in ipairs(data) do

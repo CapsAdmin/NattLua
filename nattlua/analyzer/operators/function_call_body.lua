@@ -112,14 +112,24 @@ local function check_argument_against_contract(self--[[#: Analyzer]], arg--[[#: 
 	return true
 end
 
+-- a function that is called has a body and what it takes and gives, the ones that don't are
+-- function signatures that are not called
+local function input_signature_of(obj--[[#: TypeObject]])--[[#: TTuple]]
+	return (obj--[[# as TFunction]]):GetInputSignature()--[[# as TTuple]]
+end
+
+local function output_signature_of(obj--[[#: TypeObject]])--[[#: TTuple]]
+	return (obj--[[# as TFunction]]):GetOutputSignature()--[[# as TTuple]]
+end
+
 return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])
-	local function_node = (obj--[[# as TFunction]]):GetFunctionBodyNode()
+	local function_node = (obj--[[# as TFunction]]):GetFunctionBodyNode()--[[# as Node]]
 	local is_generic_function = function_node.identifiers_typesystem
 	local is_type_function = function_node.Type == "statement_local_type_function" or
 		function_node.Type == "statement_type_function" or
 		function_node.Type == "expression_type_function"
 	-- analyze the input signature to resolve generics and other types
-	local input_signature = (obj--[[# as TFunction]]):GetInputSignature()
+	local input_signature = input_signature_of(obj)
 	local input_signature_length = input_signature:GetSafeLength(input)
 	local signature_override = {}
 
@@ -150,7 +160,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 				end
 			else
 				-- without generics we just check the input against the input signature
-				local new_tup, errors = input:SubsetWithoutExpansionOrFallbackWithTuple((obj--[[# as TFunction]]):GetInputSignature())
+				local new_tup, errors = input:SubsetWithoutExpansionOrFallbackWithTuple(input_signature_of(obj))
 
 				if errors then
 					for i, v in ipairs(errors) do
@@ -191,7 +201,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 				end
 
 				local arg = input:GetWithNumber(i)
-				local contract = input_signature:GetWithoutExpansion(i)
+				local contract = input_signature:GetWithoutExpansion(i)--[[# as TypeObject]]
 
 				if not arg then
 					-- if the argument is missing we expand input with nil
@@ -256,7 +266,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 						end
 					else
 						if not (func--[[# as TFunction]]):IsExplicitInputSignature() then
-							local contract = signature_override[i] or (obj--[[# as TFunction]]):GetInputSignature():GetWithNumber(i)
+							local contract = signature_override[i] or input_signature_of(obj):GetWithNumber(i)--[[# as TypeObject]]
 
 							if contract then
 								if contract.Type == "union" then
@@ -268,7 +278,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 
 									;(func--[[# as TFunction]]):SetInputSignature(tup)
 								elseif contract.Type == "function" then
-									local len = (func--[[# as TFunction]]):GetInputSignature():GetTupleLength()
+									local len = input_signature_of(func):GetTupleLength()
 									local new = contract:GetInputSignature():Copy(nil, true)
 									local err
 
@@ -289,7 +299,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 						end
 
 						if not (func--[[# as TFunction]]):IsExplicitOutputSignature() then
-							local contract = signature_override[i] or (obj--[[# as TFunction]]):GetOutputSignature():GetWithNumber(i)
+							local contract = signature_override[i] or output_signature_of(obj):GetWithNumber(i)--[[# as TypeObject]]
 
 							if contract then
 								if contract.Type == "union" then
@@ -334,10 +344,10 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 
 			if self:IsTypesystem() then
 				arg = input:GetWithoutExpansion(i)
-				contract = signature_override[i] or input_signature:GetWithoutExpansion(i)
+				contract = signature_override[i] or input_signature:GetWithoutExpansion(i)--[[# as TypeObject]]
 			else
 				arg = input:GetWithNumber(i)
-				contract = signature_override[i] or input_signature:GetWithNumber(i)
+				contract = signature_override[i] or input_signature:GetWithNumber(i)--[[# as TypeObject]]
 			end
 
 			if contract.Type == "union" then
@@ -512,7 +522,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 	-- this way we get a more accurate picture of what the function does
 	if not (obj--[[# as TFunction]]):IsExplicitInputSignature() then
 		if not (obj--[[# as TFunction]]):IsArgumentsInferred() and function_node.identifiers then
-			for i in ipairs((obj--[[# as TFunction]]):GetInputSignature():GetData()) do
+			for i in ipairs(input_signature_of(obj):GetData()) do
 				if function_node.self_call then
 					-- we don't count the actual self argument
 					local node = function_node.identifiers[i + 1]
@@ -531,19 +541,19 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 			end
 		end
 
-		local tup, err = input:Slice(1, (obj--[[# as TFunction]]):GetInputSignature():GetSafeLength(input))
+		local tup, err = input:Slice(1, input_signature_of(obj):GetSafeLength(input))
 
 		if not tup then
 			self:Error(err)
 		else
-			(obj--[[# as TFunction]]):GetInputSignature():Merge(tup)
+			input_signature_of(obj):Merge(tup)
 		end
 	end
 
 	do -- this is for the emitter
 		if function_node.identifiers then
 			for i, node in ipairs(function_node.identifiers) do
-				local obj = (obj--[[# as TFunction]]):GetInputSignature():GetWithNumber(i)
+				local obj = input_signature_of(obj):GetWithNumber(i)
 
 				if obj then node:AssociateType(obj) end
 			end
@@ -605,13 +615,13 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 				end
 			end
 
-			;(obj--[[# as TFunction]]):GetOutputSignature():Merge(copy or output)
+			;output_signature_of(obj):Merge(copy or output)
 		end
 
 		return output
 	end
 
-	output_signature = output_signature or (obj--[[# as TFunction]]):GetOutputSignature()
+	output_signature = output_signature or output_signature_of(obj)
 
 	-- check against the function's return type
 	for _, ret in ipairs(returns) do
