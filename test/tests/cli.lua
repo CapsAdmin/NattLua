@@ -176,3 +176,29 @@ test("colors", function()
 	-- Reset for other tests
 	colors.set_enabled(true)
 end)
+
+test(
+	"check without a path checks the entry point of the config",
+	function()
+		local Compiler = require("nattlua.compiler")
+		local old_from_file = Compiler.FromFile
+		local checked = {}
+		Compiler.FromFile = function(path, config)
+			table.insert(checked, path)
+			return {
+				Analyze = function()
+					return true
+				end,
+			}
+		end
+		local config = cli.get_config()
+		config.entry_point = SAMPLE_FILE
+		local ok, err = pcall(config.commands.check.cb, {}, {}, config, cli)
+		Compiler.FromFile = old_from_file
+		assert(ok, err)
+		assert(#checked == 1, "expected only the entry point, got " .. #checked .. " files")
+		assert(checked[1] == SAMPLE_FILE)
+	end,
+	setup,
+	teardown
+)

@@ -119,7 +119,6 @@ config.commands["check"] = {
 
 		if options.profile then prof = require("test.helpers.jit_profiler").New() end
 
-		args[1] = args[1] or "./*"
 		local cmp = {}
 		local entry_point = nil
 
@@ -131,6 +130,8 @@ config.commands["check"] = {
 			entry_point = config.entry_point
 			cmp[1] = Compiler.FromFile(entry_point, config)
 		else
+			args[1] = args[1] or "./*"
+
 			for i, path in ipairs(
 				cli.get_files{path = args, ignorefiles = config.ignorefiles, ext = {".lua", ".nlua"}}
 			) do
