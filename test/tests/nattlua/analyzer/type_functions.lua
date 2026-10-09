@@ -837,12 +837,12 @@ analyze(
     -- calling an undefined generic in a type expression should report it
     local x = 1 as UNDEFINED<||>
 ]],
-	"has no key"
+	"type \"UNDEFINED\" is not defined"
 )
 analyze(
 	[[
     local function f() end
     local x = f() as UNDEFINED<|1|>
 ]],
-	"has no key"
+	"type \"UNDEFINED\" is not defined"
 )

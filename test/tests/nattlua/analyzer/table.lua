@@ -116,7 +116,7 @@ test("indexing nil in a table with a contract should error", function()
         local tbl: {foo = true} = {foo = true}
         local a = tbl.bar
     ]],
-		"bar.-is not a subset of.-foo"
+		"has no key \"bar\""
 	)
 end)
 
@@ -650,7 +650,7 @@ analyze(
         [GREEN] = 4,
     }
 ]],
-	"has no key string"
+	"the key string is not allowed by"
 )
 analyze[[
     local type Foo = { bar = 1337 }

@@ -280,10 +280,10 @@ analyze[[
 ]]
 analyze([[
     local a: UNKNOWN_GLOBAL = true
-]], "has no key.-UNKNOWN_GLOBAL")
+]], 'type "UNKNOWN_GLOBAL" is not defined')
 analyze([[
     unknown_type_function<|1,2,3|>
-]], "has no key.-unknown_type_function")
+]], 'type "unknown_type_function" is not defined')
 analyze(
 	[[
     local type should_error = function()

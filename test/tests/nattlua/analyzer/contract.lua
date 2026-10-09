@@ -9,7 +9,7 @@ analyze(
 
     end
 ]],
-	"is not a subset of"
+	"has no key \"unknown\""
 )
 analyze(
 	[[
