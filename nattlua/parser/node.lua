@@ -360,6 +360,7 @@ local all_nodes = {
 	["expression_value"] = function()
 		return {
 			is_expression = true,
+			modifiers = false,
 			standalone_letter = false,
 			attribute = false,
 			is_identifier = false,

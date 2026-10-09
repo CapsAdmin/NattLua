@@ -103,8 +103,8 @@ function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifier
 
 				if more_modifiers then
 					if node.modifiers then
-						for _, v in ipairs(more_modifiers) do
-							table.insert(node.modifiers, v)
+						for i = 1, #more_modifiers do
+							node.modifiers[#node.modifiers + 1] = more_modifiers[i]
 						end
 					else
 						node.modifiers = more_modifiers
@@ -219,7 +219,8 @@ function META:ParseTypeFunctionBody(
 		self:PopParserEnvironment()
 	end
 
-	if node.identifiers_typesystem then
+	-- only a parser of teal has these
+	if (node.identifiers_typesystem--[[# as any]]) then
 		node.environment = "runtime"
 		self:PushParserEnvironment("runtime")
 	else
@@ -326,7 +327,7 @@ function META:LexString(str--[[#: string]], config--[[#: nil | any]])
 	return tokens, code
 end
 
-function META:ParseString(str--[[#: string]], config--[[#: nil | any]])
+function META:ParseString(str--[[#: string]], config--[[#: nil | any]])--[[#: Node | nil, any]]
 	local tokens, code = self:LexString(str, config)
 
 	if not tokens then return nil, code end
@@ -423,10 +424,11 @@ function META:ParseRootNode()--[[#: Node]]
 		end
 
 		if imported_index and imported_index ~= true then
-			self.RootStatement.imports = self.RootStatement.imports or {}
+			local root = self.RootStatement--[[# as Node]]
+			root.imports = root.imports or {}
 
 			for _, import in ipairs(imported_index.imports) do
-				table_insert(self.RootStatement.imports, import)
+				table_insert(root.imports, import)
 			end
 
 			table_insert(statements, imported_index.statements[1])

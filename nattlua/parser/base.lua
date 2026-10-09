@@ -441,7 +441,7 @@ return function()
 		end
 	end
 
-	function META:ParseStatementsUntilCondition(condition--[[#: function=(Token)>(boolean)]], out--[[#: List<|any|>]])
+	function META:ParseStatementsUntilCondition(condition--[[#: function=(Token)>(boolean) | nil]], out--[[#: List<|any|> | nil]])
 		out = out or {}
 		local i = #out
 

@@ -15,7 +15,7 @@ local type ParserConfig = {
 	file_name = string,
 	working_directory = string,
 	root_directory = string,
-	on_parsed_file = function=(ref Table, ref Table, ref Table)>(),
+	on_parsed_file = function=(ref string | nil, ref {[string] = any})>(),
 	pre_read_file = function=(ref Any, ref string)>(string | nil),
 	on_read_file = function=(ref Any, ref string, ref string)>(),
 }

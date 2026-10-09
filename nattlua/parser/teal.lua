@@ -28,7 +28,7 @@ return function(META--[[#: ref any]])
 
 			local identifier = self:ParseToken()
 			local token = self:ExpectToken(":")
-			local exp = self:ParseTealExpression(0)
+			local exp = self:ParseTealExpression(0)--[[# as any]]
 			exp.tokens[":"] = token
 			exp.identifier = identifier
 			return exp
@@ -71,8 +71,6 @@ return function(META--[[#: ref any]])
 
 	function META:ParseTealKeywordValueExpression()--[[#: Node | nil]]
 		local token = self:GetToken()
-
-		if not token then return end
 
 		if not typesystem_syntax:IsValue(token) then return end
 
@@ -140,7 +138,7 @@ return function(META--[[#: ref any]])
 			kv = self:EndNode(kv)
 			node.children = {kv}
 		else
-			local i = 1
+			local i = 1--[[# as number]]
 
 			for _ = self:GetPosition(), self:GetLength() do
 				local kv = self:StartNode("sub_statement_table_expression_value")
@@ -199,7 +197,7 @@ return function(META--[[#: ref any]])
 	function META:ParseTealSubExpression(node--[[#: Node]])--[[#: Node | nil]]
 		for _ = self:GetPosition(), self:GetLength() do
 			local left_node = node
-			local found = self:ParseIndexSubExpression() or
+			local found--[[#: any]] = self:ParseIndexSubExpression(nil) or
 				--self:ParseSelfCallSubExpression() or
 				--self:ParsePostfixTypeOperatorSubExpression() or
 				self:ParseTealCallSubExpression() --or
@@ -220,16 +218,17 @@ return function(META--[[#: ref any]])
 	end
 
 	function META:ParseTealExpression(priority--[[#: number | nil]])--[[#: Node | nil]]
+		priority = priority or 0
 		self:PushParserEnvironment("typesystem")
-		local node = self:ParseTealFunctionSignature() or
+		local node--[[#: any]] = self:ParseTealFunctionSignature() or
 			self:ParseTealVarargExpression() or
 			self:ParseTealKeywordValueExpression() or
 			self:ParseTealTable() or
 			self:ParseTealTuple()
 		local first = node
 
-		if node then
-			node = self:ParseTealSubExpression(node)
+		if first then
+			node = self:ParseTealSubExpression(first)
 
 			if
 				first.Type == "expression_value" and
@@ -250,7 +249,9 @@ return function(META--[[#: ref any]])
 		for _ = self:GetPosition(), self:GetLength() do
 			local info = typesystem_syntax:GetBinaryOperatorInfo(self:GetToken())
 
-			if not info or info.left_priority <= priority then break end
+			if not info then break end
+
+			if info.left_priority <= priority then break end
 
 			local left_node = node
 			node = self:StartNode("expression_binary_operator")
@@ -296,7 +297,7 @@ return function(META--[[#: ref any]])
 
 		local kv = self:StartNode("statement_assignment")
 		kv.tokens["type"] = self:ExpectValueTranslate("{", "type")
-		kv.left = {self:ParseString("_G[number] = 1").statements[1].left[1]}
+		kv.left = {parse_constant(self, "_G[number] = 1").statements[1].left[1]}
 		kv.tokens["="] = self:NewToken("symbol", "=")
 		kv.right = {self:ParseTealExpression(0)}
 		self:Advance(1) -- }
@@ -322,11 +323,17 @@ return function(META--[[#: ref any]])
 		return kv
 	end
 
+	-- the code that is parsed to make nodes is written here, so it parses
+	local function parse_constant(self--[[#: ref any]], code--[[#: string]])--[[#: any]]
+		return (self:ParseString(code)--[[# as any]])
+	end
+
+	-- a record is a node, or a list of nodes if it has no type arguments
 	local function ParseRecordBody(
 		self--[[#: META.@SelfArgument]],
-		assignment--[[#: Node]]
-	)
-		local func
+		assignment--[[#: any]]
+	)--[[#: any]]
+		local func = nil--[[# as any]]
 
 		if self:IsToken("<") then
 			func = self:StartNode("statement_local_type_function")
@@ -353,16 +360,18 @@ return function(META--[[#: ref any]])
 		block.statements = {}
 		table_insert(
 			block.statements,
-			self:ParseString("PushTypeEnvironment<|" .. name .. "|>").statements[1]
+			parse_constant(self, "PushTypeEnvironment<|" .. name .. "|>").statements[1]
 		)
 
 		for _ = self:GetPosition(), self:GetLength() do
-			local node = self:ParseTealEnumStatement() or
-				self:ParseTealAssignment() or
-				self:ParseTealRecord() or
-				self:ParseTealRecordMetamethod() or
-				self:ParseTealRecordKeyVal() or
-				self:ParseTealRecordArray()
+			local node = (
+					self:ParseTealEnumStatement() or
+					self:ParseTealAssignment() or
+					self:ParseTealRecord() or
+					self:ParseTealRecordMetamethod() or
+					self:ParseTealRecordKeyVal() or
+					self:ParseTealRecordArray()
+				)--[[# as any]]
 
 			if not node then break end
 
@@ -375,15 +384,15 @@ return function(META--[[#: ref any]])
 			end
 		end
 
-		table_insert(block.statements, self:ParseString("PopTypeEnvironment<||>").statements[1])
+		table_insert(block.statements, parse_constant(self, "PopTypeEnvironment<||>").statements[1])
 		block.tokens["end"] = self:ExpectToken("end")
 		block = self:EndNode(block)
 		self:PopParserEnvironment()
 
 		if func then
-			table_insert(func.statements, assignment)
-			table_insert(func.statements, block)
-			table_insert(func.statements, self:ParseString("return " .. name).statements[1])
+			table_insert(func.statements--[[# as any]], assignment)
+			table_insert(func.statements--[[# as any]], block)
+			table_insert(func.statements--[[# as any]], parse_constant(self, "return " .. name).statements[1])
 			func.tokens["end"] = self:NewToken("letter", "end")
 			func = self:EndNode(func)
 			return func

@@ -200,7 +200,7 @@ return function(META--[[#: ref any]])
 		return nil
 	end
 
-	function META:ParseIndexSubExpression(left_node--[[#: Node]])--[[#: Node | nil]]
+	function META:ParseIndexSubExpression(left_node--[[#: Node | nil]])--[[#: Node | nil]]
 		if not (self:IsToken(".") and self:IsTokenTypeOffset("letter", 1)) then
 			return
 		end
