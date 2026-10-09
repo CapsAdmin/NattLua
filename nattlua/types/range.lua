@@ -50,7 +50,7 @@ function META.New(min--[[#: TNumber]], max--[[#: TNumber]])
 end
 
 function META:GetLuaType()
-	if type(self:GetMin()) == "cdata" then return "cdata" end
+	if type(self:GetMin()--[[# as any]]) == "cdata" then return "cdata" end
 
 	return self.Type
 end
@@ -169,7 +169,7 @@ local function interval_operator(
 			-- the result is 0 .. divisor - 1, but if the left side is a short range that doesn't
 			-- wrap around at the divisor it is only a part of that
 			if
-				rmin == rmax and
+				(rmin--[[# as number]]) == rmax and
 				rmin ~= math_huge and
 				lmin ~= -math_huge and
 				lmax ~= math_huge and
@@ -214,11 +214,11 @@ function META.BinaryOperator(l--[[#: TRange]], r--[[#: TRange | TNumber]], op--[
 		elseif r.Type == "number" and (r--[[# as any]]):GetData() then
 			rmin = (r--[[# as any]]):GetData()
 			rmax = rmin
-		elseif r.Type == "number" then
+		else
 			rmin, rmax = -math_huge, math_huge
 		end
 
-		if type(lmin) == "number" and type(lmax) == "number" and type(rmin) == "number" then
+		if type(lmin--[[# as any]]) == "number" and type(lmax--[[# as any]]) == "number" and type(rmin--[[# as any]]) == "number" then
 			local result = interval_result(interval_operator(op, lmin, lmax, rmin, rmax))
 
 			if result then return result end
@@ -230,7 +230,7 @@ function META.BinaryOperator(l--[[#: TRange]], r--[[#: TRange | TNumber]], op--[
 			assert(l.MinNumber:BinaryOperator(r.MinNumber, op)),
 			assert(l.MaxNumber:BinaryOperator(r.MaxNumber, op))
 		)
-	elseif r.Type == "number" then
+	else
 		local r_min = r
 		local r_max = r
 		local num = r:GetData()

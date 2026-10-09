@@ -30,6 +30,7 @@ local META = require("nattlua.types.base")()
 --[[#type TUnion.left_right_source = {left = TBaseType, right = TBaseType} | false]]
 --[[#type TUnion.parent_table = {table = TBaseType, key = string} | false]]
 --[[#type TUnion.stored_truthy_falsy = any]]
+--[[#type TUnion.tuple_source_union = {union = TUnion, index = number} | false]]
 META.Type = "union"
 META:GetSet("Data", false--[[# as List<|TBaseType|>]])
 
@@ -67,7 +68,7 @@ function META:__tostring()--[[#: string]]
 		s[i] = tostring(data[i])
 	end
 
-	if not s[1] then
+	if not (s[1]--[[# as string | nil]]) then
 		self:PopSuppress()
 		return "|"
 	end
@@ -375,7 +376,7 @@ function META:HasType(typ--[[#: string]])
 	return self:GetType(typ) ~= false
 end
 
-function META:IsNil()
+function META:IsNil()--[[#: boolean]]
 	for _, obj in ipairs(self.Data) do
 		if obj:IsNil() then return true end
 	end
@@ -532,7 +533,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TUnion]]
 	return copy
 end
 
-function META:IsTruthy()
+function META:IsTruthy()--[[#: boolean]]
 	for _, v in ipairs(self.Data--[[# as List<|TBaseType|>]]) do
 		if v:IsTruthy() then return true end
 	end
@@ -540,7 +541,7 @@ function META:IsTruthy()
 	return false
 end
 
-function META:IsFalsy()
+function META:IsFalsy()--[[#: boolean]]
 	for _, v in ipairs(self.Data--[[# as List<|TBaseType|>]]) do
 		if v:IsFalsy() then return true end
 	end
@@ -603,7 +604,9 @@ function META.New(data--[[#: nil | List<|TBaseType|>]])--[[#: TUnion]]
 		Contract = false,
 	}
 
-	if data then add_data(self, data) end
+	local list = data--[[# as List<|TBaseType|> | nil]]
+
+	if list then add_data(self, list) end
 
 	return self
 end

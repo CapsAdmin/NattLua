@@ -89,10 +89,10 @@ do
 
 	-- Handle else conditional cases by removing redundant certain mutations
 	local function handle_else_conditionals(mutations--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]])--[[#: List<|Mutation|>]]
-		local result = shallow_copy(mutations)
+		local result = shallow_copy(mutations)--[[# as List<|Mutation|>]]
 
 		for i = #result, 1, -1 do
-			local mut = result[i]
+			local mut = result[i]--[[# as Mutation]]
 
 			if mut.scope:IsElseConditionalScope() then
 				-- Find first non-certain mutation before else
@@ -247,7 +247,7 @@ do
 	-- What the condition of an if says about the value is only where the if is reached, which is not all
 	-- of the places it is read from when the if is in a scope that is not certain from where it is read
 	local function if_is_certain_from(mut--[[#: Mutation]], scope--[[#: LexicalScope]])--[[#: boolean]]
-		local parent = mut.scope:GetParent()
+		local parent = mut.scope:GetParent()--[[# as LexicalScope | false]]
 		return not parent or parent:IsCertainFromScope(scope)
 	end
 
@@ -437,7 +437,9 @@ do -- upvalues
 	end
 
 	function LinearMutator:ClearTracked()
-		local mutations = self.mutations or self:Get()
+		local mutations = self.mutations
+
+		if not mutations then return end
 
 		for i = #mutations, 1, -1 do
 			if mutations[i].from_tracking then table_remove(mutations, i) end
@@ -471,7 +473,8 @@ do -- table
 		self.mutations_list = self.mutations_list or {}
 	end
 
-	function HashedMutator:InitBucket(hash--[[#: any]], scope--[[#: LexicalScope]], key--[[#: TypeObject]])
+	-- the mutations of a key in the order they were made, and how many of them are invalidations
+	function HashedMutator:InitBucket(hash--[[#: any]], scope--[[#: LexicalScope]], key--[[#: TypeObject]])--[[#: {[number] = Mutation, invalidations = number | nil}]]
 		self:Init()
 
 		if not self.mutations[hash] then
@@ -479,15 +482,15 @@ do -- table
 			table_insert(self.mutations_list, self.mutations[hash])
 		end
 
-		return self.mutations[hash]
+		return self.mutations[hash]--[[# as {[number] = Mutation, invalidations = number | nil}]]
 	end
 
 	function HashedMutator:Track(entry)
 		local hash = entry.hash
-		self:InitBucket(hash, entry.scope, entry.key)
-		local bucket = self.mutations[hash]
+		local bucket = self:InitBucket(hash, entry.scope, entry.key)
+		local mutations = bucket--[[# as List<|Mutation|>]]
 
-		if replaces_previous(bucket[#bucket], entry) then table_remove(bucket) end
+		if replaces_previous(mutations[#mutations], entry) then table_remove(mutations) end
 
 		local invalidations = bucket.invalidations or 0
 
@@ -497,16 +500,16 @@ do -- table
 			if invalidations >= entry.limit then return true end
 
 			bucket.invalidations = invalidations + 1
-		elseif #bucket - invalidations > entry.limit then
-			remove_dead_narrowing(bucket, entry.scope)
+		elseif #mutations - invalidations > entry.limit then
+			remove_dead_narrowing(mutations, entry.scope)
 
-			if #bucket - invalidations > entry.limit then
+			if #mutations - invalidations > entry.limit then
 				return false, error_messages.too_many_mutations()
 			end
 		end
 
 		table_insert(
-			bucket,
+			mutations,
 			{
 				scope = entry.scope,
 				value = entry.value,
@@ -519,7 +522,7 @@ do -- table
 	end
 
 	function HashedMutator:Resolve(hash--[[#: any]], scope--[[#: LexicalScope]], obj--[[#: TypeObject]])
-		return M.SolveMutations(self.mutations[hash], scope, obj)
+		return M.SolveMutations((self.mutations--[[# as Map<|any, List<|Mutation|>|>]])[hash]--[[# as List<|Mutation|>]], scope, obj)
 	end
 
 	function HashedMutator:Clear()
@@ -534,7 +537,7 @@ do -- table
 	function HashedMutator:RemoveScope(scope--[[#: LexicalScope]])
 		if not self:HasMutations() then return end
 
-		for _, bucket in ipairs(self.mutations_list) do
+		for _, bucket in ipairs(self.mutations_list--[[# as List<|List<|Mutation|>|>]]) do
 			for i = #bucket, 1, -1 do
 				if bucket[i].scope == scope then table_remove(bucket, i) end
 			end
@@ -544,7 +547,7 @@ do -- table
 	function HashedMutator:ClearTracked()
 		if not self:HasMutations() then return end
 
-		for _, bucket in ipairs(self.mutations_list) do
+		for _, bucket in ipairs(self.mutations_list--[[# as List<|List<|Mutation|>|>]]) do
 			for i = #bucket, 1, -1 do
 				if bucket[i].from_tracking then table_remove(bucket, i) end
 			end

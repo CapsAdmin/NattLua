@@ -16,6 +16,8 @@ local shared = require("nattlua.types.shared")
 local META = require("nattlua.types.base")()
 --[[#local type TNumber = META.@SelfArgument]]
 --[[#type TNumber.Type = "number"]]
+-- set when the number is the length of a table, see numeric for
+--[[#type TNumber.LengthSourceTable = any | nil]]
 -- a type of any kind, which the code tells apart by its Type, so what is known of it is the little
 -- that they have in common
 --[[#local type TBaseType = any]]
@@ -23,7 +25,7 @@ META.Type = "number"
 META:GetSet("Data", false--[[# as number | false]])
 META:GetSet("Hash", "")
 META:IsSet("DontWiden", false)
-local LNumberRange = require("nattlua.types" .. ".range"--[[# as any]]).LNumberRange--[[# as function=(TNumber, TNumber)>(TBaseType)]]
+local LNumberRange = require("nattlua.types" .. ".range"--[[# as any]]).LNumberRange--[[# as function=(number, number)>(TBaseType)]]
 
 function META:SetData()
 	if false--[[# as true]] then return end
@@ -65,7 +67,7 @@ function META.New(data--[[#: number | nil]])
 end
 
 function META:GetLuaType()
-	if type(self.Data) == "cdata" then return "cdata" end
+	if type(self.Data--[[# as any]]) == "cdata" then return "cdata" end
 
 	return self.Type
 end
@@ -98,7 +100,7 @@ function META:Widen()
 	return Number()
 end
 
-function META:CopyLiteralness(obj--[[#: TNumber]])
+function META:CopyLiteralness(obj--[[#: TBaseType]])
 	local self = self:Copy()
 
 	if obj.Type == "range" then
@@ -140,7 +142,7 @@ function META:__tostring()--[[#: string]]
 
 	if self:IsNan() then return "nan" end
 
-	if self.Data then return tostring(self.Data) end
+	if (self.Data--[[# as number | false]]) then return tostring(self.Data) end
 
 	return "number"
 end
@@ -198,8 +200,8 @@ do
 		end
 	end
 
-	function META.BinaryOperator(l--[[#: TNumber]], r--[[#: TBaseType]], op--[[#: keysof<|operators|>]])
-		local func = operators[op]
+	function META.BinaryOperator(l--[[#: TNumber]], r--[[#: TBaseType]], op--[[#: string]])
+		local func = (operators--[[# as Map<|string, any|>]])[op]
 
 		if not func then return nil, error_messages.binary(op, l, r) end
 
