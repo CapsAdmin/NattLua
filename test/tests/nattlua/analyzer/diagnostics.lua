@@ -223,3 +223,37 @@ test("the warning for a function that was called many times says which function"
 	-- where the function is, which is the code of the test here
 	equal(found.msg:find("function at .-:%d+ analyzed 50 times") ~= nil, true)
 end)
+
+test("assigning a field many times in a row is not too many mutations", function()
+	local lines = {"local t = {x = 0}"}
+
+	for i = 1, 150 do
+		table.insert(lines, "t.x = t.x + 1")
+	end
+
+	table.insert(lines, "local v = t.x")
+	equal(#diagnose(table.concat(lines, "\n")), 0)
+end)
+
+test("assigning a variable many times in a row is not too many mutations", function()
+	local lines = {"local x = 0"}
+
+	for i = 1, 150 do
+		table.insert(lines, "x = x + 1")
+	end
+
+	table.insert(lines, "local v = x")
+	equal(#diagnose(table.concat(lines, "\n")), 0)
+end)
+
+test("what is assigned in a loop is not dropped for the assignment after it", function()
+	local diagnostics = diagnose[[
+		local t = {x = 0}
+		for i = 1, _ as number do
+			t.x = 1
+			t.x = 2
+		end
+		attest.equal(t.x, _ as number)
+	]]
+	equal(#diagnostics, 0)
+end)

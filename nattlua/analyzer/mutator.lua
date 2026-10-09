@@ -1,8 +1,28 @@
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TUnion } = require("nattlua.types.union")]]
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = _G.ipairs
 local table_insert = _G.table.insert
 local table_remove = _G.table.remove
 local error_messages = require("nattlua.error_messages")
 local M = {}
+-- a value something was given in a scope, which of the scopes it is told by the scope
+--[[#local type Mutation = {
+	scope = LexicalScope,
+	value = TypeObject,
+	from_tracking = boolean | nil,
+	key = TypeObject | nil,
+	invalidation = boolean | nil,
+	hash = any,
+	limit = number,
+}]]
+-- what a condition says about a variable or field when it is true and when it is false
+--[[#local type TrackedEntry = {
+	truthy = TypeObject | nil,
+	falsy = TypeObject | nil,
+	inverted = boolean | nil,
+}]]
 
 do
 	local ipairs = _G.ipairs
@@ -11,7 +31,7 @@ do
 	local Union = require("nattlua.types.union").Union
 	local shallow_copy = require("nattlua.other.tablex").copy
 
-	local function is_part_of_sibling_scope(mut, scope)
+	local function is_part_of_sibling_scope(mut--[[#: Mutation]], scope--[[#: LexicalScope]])--[[#: boolean | nil]]
 		if scope == mut.scope then return false end
 
 		if scope:BelongsToIfStatement(mut.scope) then return true end
@@ -19,7 +39,12 @@ do
 		return mut.from_tracking and not mut.scope:Contains(scope)
 	end
 
-	local function certain_override(mut, scope, obj, test_scope_a)
+	local function certain_override(
+		mut--[[#: Mutation]],
+		scope--[[#: LexicalScope]],
+		obj--[[#: TypeObject]],
+		test_scope_a--[[#: LexicalScope]]
+	)--[[#: boolean]]
 		if mut.scope == scope then return false end
 
 		local test_scope_b = mut.scope:FindFirstConditionalScope()
@@ -30,7 +55,7 @@ do
 	end
 
 	-- Filter out mutations that are contained in other mutations' scopes
-	local function filter_non_contained_mutations(mutations, scope)
+	local function filter_non_contained_mutations(mutations--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]])--[[#: List<|Mutation|>]]
 		local filtered = {}
 
 		for i = 1, #mutations do
@@ -41,7 +66,7 @@ do
 
 				-- Check if this mutation is contained in later mutations' scopes
 				for j = i + 1, #mutations do
-					if mutations[j].scope:Contains(mut.scope) then
+					if (mutations[j]--[[# as Mutation]]).scope:Contains(mut.scope) then
 						if
 							not mut.scope:IsLoopScope() or
 							(
@@ -63,7 +88,7 @@ do
 	end
 
 	-- Handle else conditional cases by removing redundant certain mutations
-	local function handle_else_conditionals(mutations, scope)
+	local function handle_else_conditionals(mutations--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]])--[[#: List<|Mutation|>]]
 		local result = shallow_copy(mutations)
 
 		for i = #result, 1, -1 do
@@ -72,7 +97,7 @@ do
 			if mut.scope:IsElseConditionalScope() then
 				-- Find first non-certain mutation before else
 				for j = i - 1, 1, -1 do
-					local prev_mut = result[j]
+					local prev_mut = result[j]--[[# as Mutation]]
 
 					if
 						not prev_mut.scope:BelongsToIfStatement(scope) and
@@ -80,7 +105,7 @@ do
 					then
 						-- Remove redundant certain mutations
 						for k = j, 1, -1 do
-							if result[k].scope:IsCertainFromScope(scope) then
+							if (result[k]--[[# as Mutation]]).scope:IsCertainFromScope(scope) then
 								table.remove(result, k)
 							end
 						end
@@ -97,7 +122,11 @@ do
 	end
 
 	-- Process final mutations based on certain overrides
-	local function process_certain_overrides(mutations, scope, obj)
+	local function process_certain_overrides(
+		mutations--[[#: List<|Mutation|>]],
+		scope--[[#: LexicalScope]],
+		obj--[[#: TypeObject]]
+	)--[[#: List<|Mutation|>]]
 		local test_scope_a = scope:FindFirstConditionalScope()
 
 		if test_scope_a then
@@ -123,7 +152,11 @@ do
 		return mutations
 	end
 
-	local function remove_redundant_mutations(mutations, scope, obj)
+	local function remove_redundant_mutations(
+		mutations--[[#: List<|Mutation|>]],
+		scope--[[#: LexicalScope]],
+		obj--[[#: TypeObject]]
+	)--[[#: List<|Mutation|> | nil]]
 		-- Early exit for simple cases
 		if #mutations <= 1 then return mutations end
 
@@ -141,16 +174,20 @@ do
 		return process_certain_overrides(after_else_handling, scope, obj)
 	end
 
-	local function get_value(mut)
-		if mut.value.Type == "union" and #mut.value:GetData() == 1 then
-			return mut.value:GetData()[1]
+	local function get_value(mut--[[#: Mutation]])--[[#: TypeObject]]
+		local value = mut.value
+
+		if value.Type == "union" then
+			local data = (value--[[# as TUnion]]):GetData()
+
+			if #data == 1 then return data[1] end
 		end
 
-		return mut.value
+		return value
 	end
 
 	-- Check if union has both generic number and range types
-	local function has_generic_number_and_range(data)
+	local function has_generic_number_and_range(data--[[#: List<|TypeObject|>]])--[[#: boolean]]
 		local has_generic_number, has_range = false, false
 
 		for _, elem in ipairs(data) do
@@ -167,11 +204,12 @@ do
 	end
 
 	-- Narrow: remove generic number when range is present (inside if-block)
-	local function narrow_number_ranges(union, first)
+	local function narrow_number_ranges(union--[[#: TypeObject]], first--[[#: TypeObject]])--[[#: nil]]
 		if first.Type ~= "number" or first:IsLiteral() or union.Type ~= "union" then
 			return
 		end
 
+		local union = union--[[# as TUnion]]
 		local data = union:GetData()
 
 		if has_generic_number_and_range(data) then
@@ -184,11 +222,12 @@ do
 	end
 
 	-- Widen: remove ranges when generic number is present (after if-blocks)
-	local function widen_number_ranges(union, first)
+	local function widen_number_ranges(union--[[#: TypeObject]], first--[[#: TypeObject]])--[[#: nil]]
 		if first.Type ~= "number" or first:IsLiteral() or union.Type ~= "union" then
 			return
 		end
 
+		local union = union--[[# as TUnion]]
 		local data = union:GetData()
 
 		if has_generic_number_and_range(data) then
@@ -199,14 +238,14 @@ do
 	end
 
 	-- Get narrowed value from conditional tracking data
-	local function get_conditional_value(stack_entry, is_else)
+	local function get_conditional_value(stack_entry--[[#: TrackedEntry]], is_else--[[#: boolean]])--[[#: TypeObject | nil]]
 		if is_else then return stack_entry.falsy end
 
 		return stack_entry.truthy
 	end
 
 	-- Apply narrowing for upvalue in if-statement scope
-	local function narrow_upvalue(union, mut, obj)
+	local function narrow_upvalue(union--[[#: TUnion]], mut--[[#: Mutation]], obj--[[#: TypeObject]])--[[#: nil]]
 		if mut.scope:GetStatementType() ~= "statement_if" then return end
 
 		local data = mut.scope:FindTrackedUpvalue(obj)
@@ -215,13 +254,13 @@ do
 
 		local val = get_conditional_value(data.stack[#data.stack], mut.scope:IsElseConditionalScope())
 
-		if val and (val.Type ~= "union" or not val:IsEmpty()) then
+		if val and (val.Type ~= "union" or not (val--[[# as TUnion]]):IsEmpty()) then
 			union:RemoveType(val)
 		end
 	end
 
 	-- Apply narrowing for table in if-statement scope
-	local function narrow_table(union, mut, obj)
+	local function narrow_table(union--[[#: TUnion]], mut--[[#: Mutation]], obj--[[#: TypeObject]])--[[#: boolean]]
 		if mut.scope:GetStatementType() ~= "statement_if" or not mut.key then
 			return false
 		end
@@ -245,7 +284,7 @@ do
 				entry.truthy
 			)
 
-		if val and (val.Type ~= "union" or not val:IsEmpty()) then
+		if val and (val.Type ~= "union" or not (val--[[# as TUnion]]):IsEmpty()) then
 			union:RemoveType(val)
 			return true
 		end
@@ -253,11 +292,13 @@ do
 		return false
 	end
 
-	function M.SolveMutations(mutations, scope, obj)
+	function M.SolveMutations(mutations--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]], obj--[[#: TypeObject]])--[[#: TypeObject | nil]]
+		local last = mutations[#mutations]
+
 		-- common case early exit, if the last mutation was done in the same scope
-		if mutations[#mutations] and mutations[#mutations].scope == scope then
-			local first = get_value(mutations[#mutations])
-			local union = first.Type == "union" and first:Copy() or Union({first})
+		if last and last.scope == scope then
+			local first = get_value(last)
+			local union = first.Type == "union" and (first--[[# as TUnion]]):Copy() or Union({first})
 
 			if obj.Type == "upvalue" then union:SetUpvalue(obj) end
 
@@ -269,12 +310,13 @@ do
 
 		if not mutations then return end
 
-		local first = get_value(mutations[1])
-		local union = first.Type == "union" and first:Copy() or Union()
+		local first_mutation = mutations[1]--[[# as Mutation]]
+		local first = get_value(first_mutation)
+		local union = first.Type == "union" and (first--[[# as TUnion]]):Copy() or Union()
 		local start = first.Type == "union" and 2 or 1
 
 		for i = start, #mutations do
-			local mut = mutations[i]
+			local mut = mutations[i]--[[# as Mutation]]
 			local value = get_value(mut)
 
 			if i > 1 then
@@ -286,11 +328,11 @@ do
 					if
 						not narrowed and
 						value.Type ~= "any" and
-						mutations[1].value.Type ~= "union" and
-						mutations[1].value.Type ~= "function" and
+						first_mutation.value.Type ~= "union" and
+						first_mutation.value.Type ~= "function" and
 						union:HasTypeObject(value)
 					then
-						union:RemoveType(mutations[1].value)
+						union:RemoveType(first_mutation.value)
 					end
 				end
 			end
@@ -303,6 +345,19 @@ do
 		widen_number_ranges(union, first)
 		return union:Simplify()
 	end
+end
+
+-- A write in the same scope as the write before it makes that one dead, nothing can see it any more.
+-- Not in a loop though, there the writes of all the iterations are what the value after the loop can
+-- be, and not narrowing, which says what the value is and does not change it.
+local function replaces_previous(previous, entry)
+	return previous and
+		previous.scope == entry.scope and
+		not previous.from_tracking and
+		not entry.from_tracking and
+		not previous.invalidation and
+		not entry.invalidation and
+		not entry.scope:GetNearestLoopScope():IsLoopScope()
 end
 
 do -- upvalues
@@ -321,6 +376,10 @@ do -- upvalues
 
 	function LinearMutator:Track(entry)
 		self:Init()
+
+		if replaces_previous(self.mutations[#self.mutations], entry) then
+			table_remove(self.mutations)
+		end
 
 		if self.mutations[100] then return false, error_messages.too_many_mutations() end
 
@@ -390,6 +449,9 @@ do -- table
 		local hash = entry.hash
 		self:InitBucket(hash, entry.scope, entry.key)
 		local bucket = self.mutations[hash]
+
+		if replaces_previous(bucket[#bucket], entry) then table_remove(bucket) end
+
 		local invalidations = bucket.invalidations or 0
 
 		if entry.invalidation then
