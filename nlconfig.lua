@@ -15,6 +15,11 @@ config.parser = {
 	-- the sources use import to get the types of other files
 	skip_import = false,
 }
+config.analyzer = {
+	-- checking all of the project is a lot more work than what the defaults are for
+	max_iterations = 5000000,
+	max_time_seconds = 300,
+}
 config.commands = {}
 
 do -- custom commands specific for nattlua

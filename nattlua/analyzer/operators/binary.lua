@@ -1,3 +1,7 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { TypeObject, TNumber, TRange, TString } = import("~/nattlua/types/object.lua")]]
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local tostring = tostring
 local ipairs = ipairs
 local tonumber = tonumber
@@ -41,7 +45,13 @@ local COMPARISON_OPS = {
 	[">="] = "__le",
 }
 
-local function metatable_function(self, node, meta_method, l, r)
+local function metatable_function(
+	self--[[#: Analyzer]],
+	node--[[#: Node]],
+	meta_method--[[#: string]],
+	l--[[#: TypeObject]],
+	r--[[#: TypeObject]]
+)--[[#: TypeObject | nil]]
 	local r_metatable = (r.Type == "table" or r.Type == "string") and r:GetMetaTable()
 	local l_metatable = (l.Type == "table" or l.Type == "string") and l:GetMetaTable()
 
@@ -68,7 +78,7 @@ local function metatable_function(self, node, meta_method, l, r)
 	end
 end
 
-local function logical_cmp_cast(val--[[#: boolean | nil]], err--[[#: string | nil]])
+local function logical_cmp_cast(val--[[#: boolean | nil]], err--[[#: string | nil]])--[[#: TypeObject, Reason | nil]]
 	if not val and err then return val, error_messages.plain_error(err) end
 
 	if val == nil then
@@ -82,58 +92,63 @@ end
 
 local REL_CMP = {
 	["<"] = {
-		fn = function(a, b)
+		fn = function(a--[[#: number]], b--[[#: number]])--[[#: boolean]]
 			return a < b
 		end,
-		always_true = function(lm, lx, rm, rx)
+		always_true = function(lm--[[#: number]], lx--[[#: number]], rm--[[#: number]], rx--[[#: number]])--[[#: boolean]]
 			return lx < rm
 		end,
-		always_false = function(lm, lx, rm, rx)
+		always_false = function(lm--[[#: number]], lx--[[#: number]], rm--[[#: number]], rx--[[#: number]])--[[#: boolean]]
 			return lm >= rx
 		end,
 	},
 	[">"] = {
-		fn = function(a, b)
+		fn = function(a--[[#: number]], b--[[#: number]])--[[#: boolean]]
 			return a > b
 		end,
-		always_true = function(lm, lx, rm, rx)
+		always_true = function(lm--[[#: number]], lx--[[#: number]], rm--[[#: number]], rx--[[#: number]])--[[#: boolean]]
 			return lm > rx
 		end,
-		always_false = function(lm, lx, rm, rx)
+		always_false = function(lm--[[#: number]], lx--[[#: number]], rm--[[#: number]], rx--[[#: number]])--[[#: boolean]]
 			return lx <= rm
 		end,
 	},
 	["<="] = {
-		fn = function(a, b)
+		fn = function(a--[[#: number]], b--[[#: number]])--[[#: boolean]]
 			return a <= b
 		end,
-		always_true = function(lm, lx, rm, rx)
+		always_true = function(lm--[[#: number]], lx--[[#: number]], rm--[[#: number]], rx--[[#: number]])--[[#: boolean]]
 			return lx <= rm
 		end,
-		always_false = function(lm, lx, rm, rx)
+		always_false = function(lm--[[#: number]], lx--[[#: number]], rm--[[#: number]], rx--[[#: number]])--[[#: boolean]]
 			return lm > rx
 		end,
 	},
 	[">="] = {
-		fn = function(a, b)
+		fn = function(a--[[#: number]], b--[[#: number]])--[[#: boolean]]
 			return a >= b
 		end,
-		always_true = function(lm, lx, rm, rx)
+		always_true = function(lm--[[#: number]], lx--[[#: number]], rm--[[#: number]], rx--[[#: number]])--[[#: boolean]]
 			return lm >= rx
 		end,
-		always_false = function(lm, lx, rm, rx)
+		always_false = function(lm--[[#: number]], lx--[[#: number]], rm--[[#: number]], rx--[[#: number]])--[[#: boolean]]
 			return lx < rm
 		end,
 	},
 }
 
-local function get_range_bounds(t)
+local function get_range_bounds(t--[[#: TypeObject]])--[[#: number | false, number | false]]
 	if t.Type == "range" then return t:GetMin(), t:GetMax() end
 
 	return t:GetData(), t:GetData()
 end
 
-local function merge_ranges(min1, max1, min2, max2)
+local function merge_ranges(
+	min1--[[#: number]],
+	max1--[[#: number]],
+	min2--[[#: number]],
+	max2--[[#: number]]
+)--[[#: number | nil, number | nil]]
 	if max1 < min1 and max2 < min2 then return nil, nil end
 
 	if max1 < min1 then return min2, max2 end
@@ -143,19 +158,19 @@ local function merge_ranges(min1, max1, min2, max2)
 	return math_min(min1, min2), math_max(max1, max2)
 end
 
-local function build_number_type(min, max)
+local function build_number_type(min--[[#: number | nil]], max--[[#: number | nil]])--[[#: TypeObject | nil]]
 	if not min or not max then return nil end
 
 	return min == max and LNumber(min) or LNumberRange(min, max)
 end
 
-local function extract_bounds(t)
+local function extract_bounds(t--[[#: TypeObject]])--[[#: number, number]]
 	local min = t.Type == "range" and t:GetMin() or t.Data or -math_huge
 	local max = t.Type == "range" and t:GetMax() or t.Data or not t.Data and math_huge or min
 	return min, max
 end
 
-local function intersect_comparison(l, r, op)
+local function intersect_comparison(l--[[#: TypeObject]], r--[[#: TypeObject]], op--[[#: string]])--[[#: TypeObject | nil, TypeObject | nil, TypeObject | nil, TypeObject | nil]]
 	if l:IsNan() or r:IsNan() then return l, r end
 
 	local a_min, a_max = extract_bounds(l)
@@ -189,7 +204,7 @@ local function intersect_comparison(l, r, op)
 	return a_true, a_false, b_true, b_false
 end
 
-local function number_comparison(self, l, r, op)
+local function number_comparison(self--[[#: Analyzer]], l--[[#: TypeObject]], r--[[#: TypeObject]], op--[[#: string]])--[[#: TypeObject, Reason | nil]]
 	if REL_CMP[op] then
 		if self.constraint_store then
 			self.constraint_store:TrackRelationalCorrelation(op, l, r)
@@ -247,7 +262,7 @@ end
 
 local Binary
 
-local function coerce_number(l, r)
+local function coerce_number(l--[[#: TypeObject]], r--[[#: TypeObject]])--[[#: TypeObject, TypeObject]]
 	if l:IsLiteral() and r:IsLiteral() then
 		if (l.Type == "number" or l.Type == "range") and r.Type == "string" then
 			local num = tonumber(r:GetData())
@@ -272,7 +287,7 @@ local function coerce_number(l, r)
 end
 
 -- Helper to detect cdata types (checks both LuaType and TypeOverride)
-local function is_cdata(t)
+local function is_cdata(t--[[#: TypeObject]])--[[#: boolean]]
 	if t:GetLuaType() == "cdata" then return true end
 
 	if t.TypeOverride == "cdata" then return true end
@@ -280,7 +295,7 @@ local function is_cdata(t)
 	return false
 end
 
-local function is_cdata_or_cdata_union(t)
+local function is_cdata_or_cdata_union(t--[[#: TypeObject]])--[[#: boolean]]
 	if is_cdata(t) then return true end
 
 	if t.Type == "union" then
@@ -292,7 +307,7 @@ local function is_cdata_or_cdata_union(t)
 	return false
 end
 
-local function map_cdata_nullability(t, null_value)
+local function map_cdata_nullability(t--[[#: TypeObject]], null_value--[[#: boolean | nil]])--[[#: TypeObject]]
 	-- Map cdata members with new nullability value
 	if t.Type == "union" then
 		local new_members = {}
@@ -321,7 +336,13 @@ local function map_cdata_nullability(t, null_value)
 	end
 end
 
-local function track_cdata_narrowing(analyzer, cdata_type, non_null, nullable, is_not_equal)
+local function track_cdata_narrowing(
+	analyzer--[[#: Analyzer]],
+	cdata_type--[[#: TypeObject]],
+	non_null--[[#: TypeObject]],
+	nullable--[[#: TypeObject]],
+	is_not_equal--[[#: boolean]]
+)--[[#: nil]]
 	-- Swap truthy/falsy based on operator (~= nil vs == nil)
 	local truthy, falsy = is_not_equal and non_null or nullable, is_not_equal and nullable or non_null
 
@@ -332,7 +353,13 @@ local function track_cdata_narrowing(analyzer, cdata_type, non_null, nullable, i
 	end
 end
 
-function Binary(self, node, l, r, op)
+function Binary(
+	self--[[#: Analyzer]],
+	node--[[#: Node]],
+	l--[[#: TypeObject]],
+	r--[[#: TypeObject]],
+	op--[[#: string]]
+)--[[#: TypeObject | false | nil, Reason | nil]]
 	if l.Type == "any" or r.Type == "any" then return Any() end
 
 	if op == "and" then
@@ -515,7 +542,13 @@ function Binary(self, node, l, r, op)
 	return false, error_messages.binary(op, l, r)
 end
 
-local function BinaryWithUnion(self, node, l, r, op)
+local function BinaryWithUnion(
+	self--[[#: Analyzer]],
+	node--[[#: Node]],
+	l--[[#: TypeObject]],
+	r--[[#: TypeObject]],
+	op--[[#: string]]
+)--[[#: TypeObject | false | nil, Reason | nil]]
 	if l.Type == "any" or r.Type == "any" then return Any() end
 
 	if l.Type == "deferred" then l = l:Unwrap() end
@@ -759,7 +792,7 @@ local function BinaryWithUnion(self, node, l, r, op)
 	return Binary(self, node, l, r, op)
 end
 
-local function is_condition_expression(node)
+local function is_condition_expression(node--[[#: Node]])--[[#: boolean]]
 	-- walk up through nested binary operators to find if we're
 	-- inside a conditional statement's expression (if/while/repeat)
 	local n = node
@@ -789,10 +822,10 @@ end
 return {
 	BinaryCustom = BinaryWithUnion,
 	BinaryInner = Binary,
-	Binary = function(self, node)
+	Binary = function(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeObject | false | nil, Reason | nil]]
 		local op = node.value:GetValueString()
-		local l = nil
-		local r = nil
+		local l = nil--[[# as TypeObject | nil]]
+		local r = nil--[[# as TypeObject | nil]]
 
 		if op == "|" and self:IsTypesystem() then
 			local cur_union = Union()

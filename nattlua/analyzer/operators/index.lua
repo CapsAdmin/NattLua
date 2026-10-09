@@ -1,3 +1,6 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { TypeObject, TTable, TUnion, TString, TTuple } = import("~/nattlua/types/object.lua")]]
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = _G.ipairs
 local LString = require("nattlua.types.string").LString
 local Nil = require("nattlua.types.symbol").Nil
@@ -8,7 +11,12 @@ local Any = require("nattlua.types.any").Any
 local error_messages = require("nattlua.error_messages")
 local ConstString = require("nattlua.types.string").ConstString
 
-local function track_index(analyzer, tbl, key, val)
+local function track_index(
+	analyzer--[[#: Analyzer]],
+	tbl--[[#: TTable]],
+	key--[[#: TypeObject]],
+	val--[[#: TypeObject]]
+)--[[#: nil]]
 	if val.Type == "union" then
 		analyzer.narrowing_store:TrackTableIndex(tbl, key, val, analyzer)
 	else
@@ -16,7 +24,12 @@ local function track_index(analyzer, tbl, key, val)
 	end
 end
 
-local function index_table(analyzer, self, key, raw)
+local function index_table(
+	analyzer--[[#: Analyzer]],
+	self--[[#: TTable]],
+	key--[[#: TypeObject]],
+	raw--[[#: boolean | nil]]
+)--[[#: TypeObject | false | nil, Reason | nil]]
 	-- With an unknown key the result can be a field, but also anything __index returns.
 	-- Collecting the fields alone would include things like the internals of cdata.
 	if
@@ -201,7 +214,7 @@ local function index_table(analyzer, self, key, raw)
 	return val or Nil()
 end
 
-local function index_union(analyzer, obj, key)
+local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[[#: TypeObject]])--[[#: TUnion]]
 	local union = Union()
 
 	for _, obj in ipairs(obj:GetData()) do
@@ -221,7 +234,7 @@ local function index_union(analyzer, obj, key)
 	return union
 end
 
-local function index_string(analyzer, obj, key)
+local function index_string(analyzer--[[#: Analyzer]], obj--[[#: TString]], key--[[#: TypeObject]])--[[#: TypeObject | false | nil, Reason | nil]]
 	local index = obj:GetMetaTable():Get(ConstString("__index"))
 
 	if index:HasKey(key) then return analyzer:IndexOperator(index, key) end
@@ -229,7 +242,7 @@ local function index_string(analyzer, obj, key)
 	return obj:Get(key)
 end
 
-local function index_tuple(analyzer, obj, key)
+local function index_tuple(analyzer--[[#: Analyzer]], obj--[[#: TTuple]], key--[[#: TypeObject]])--[[#: TypeObject | false | nil, Reason | nil]]
 	if analyzer:IsRuntime() then
 		return analyzer:IndexOperator(analyzer:GetFirstValue(obj), key)
 	end
@@ -239,7 +252,7 @@ end
 
 return {
 	Index = function(META--[[#: ref any]])
-		function META:IndexOperator(obj, key, raw)
+		function META:IndexOperator(obj--[[#: TypeObject]], key--[[#: TypeObject]], raw--[[#: boolean | nil]])--[[#: TypeObject | false | nil, Reason | nil]]
 			self:CheckTimeout()
 
 			if self:IsRuntime() then

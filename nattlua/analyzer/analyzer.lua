@@ -1,3 +1,6 @@
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local class = require("nattlua.other.class")
 local tostring = tostring
 local error = error
@@ -25,7 +28,7 @@ do
 	local AnalyzeFunction = require("nattlua.analyzer.expressions.function").AnalyzeFunction
 	local error_messages = require("nattlua.error_messages")
 
-	function META:AnalyzeStatement(node)
+	function META:AnalyzeStatement(node--[[#: Node]])--[[#: nil]]
 		self.statement_count = self.statement_count + 1
 		self:CheckTimeout()
 		self:PushCurrentStatement(node)
@@ -136,7 +139,7 @@ do
 	local Any = require("nattlua.types.any").Any
 	local error_messages = require("nattlua.error_messages")
 
-	function META:AnalyzeRuntimeExpression(node)
+	function META:AnalyzeRuntimeExpression(node--[[#: Node]])--[[#: TypeObject | nil, Reason | nil]]
 		if node.Type == "expression_value" then
 			return AnalyzeAtomicValue(self, node)
 		elseif node.Type == "expression_binary_operator" then
@@ -190,7 +193,7 @@ do
 		self:FatalError("unhandled expression " .. node.Type)
 	end
 
-	function META:AnalyzeTypeExpression(node, parent_obj)
+	function META:AnalyzeTypeExpression(node--[[#: Node]], parent_obj--[[#: TypeObject]])--[[#: TypeObject | nil, Reason | nil]]
 		self:PushAnalyzerEnvironment("typesystem")
 		local obj = self:Assert(self:AnalyzeExpression(node))
 		self:PopAnalyzerEnvironment()
@@ -212,7 +215,7 @@ do
 		return obj
 	end
 
-	function META:AnalyzeExpression(node)
+	function META:AnalyzeExpression(node--[[#: Node]])--[[#: TypeObject | nil, Reason | nil]]
 		if node.Type == "statement_error" or node.Type == "expression_error" then
 			return Any()
 		end
@@ -246,7 +249,7 @@ do
 		return obj, err
 	end
 
-	function META:TestFunctionAssertDiagnosticCount(count)
+	function META:TestFunctionAssertDiagnosticCount(count--[[#: number | nil]])--[[#: nil]]
 		count = count or 0
 		self:AnalyzeUnreachableCode()
 
@@ -255,7 +258,7 @@ do
 		end
 	end
 
-	function META:AnalyzeConditionalExpression(exp)
+	function META:AnalyzeConditionalExpression(exp--[[#: Node]])--[[#: TypeObject]]
 		self:PushCurrentExpression(exp)
 		local no_operator_expression = exp.Type ~= "expression_binary_operator" and
 			exp.Type ~= "expression_prefix_operator" or
@@ -284,8 +287,8 @@ do
 		return obj
 	end
 
-	local max_iterations = 200000
-	local max_time_seconds = 20
+	local default_max_iterations = 200000
+	local default_max_time_seconds = 20
 	local checkpoint_iterations = 1024
 	local checkpoint_seconds = 0.01
 
@@ -303,6 +306,10 @@ do
 			self.last_checkpoint_time = start_prof
 		end
 
+		-- how much work is too much depends on what is analyzed, the whole project is a lot more
+		-- than a file
+		local max_iterations = self.config.max_iterations or default_max_iterations
+		local max_time_seconds = self.config.max_time_seconds or default_max_time_seconds
 		self.check_count = (self.check_count or 0) + 1
 		local count = self.check_count
 		local elapsed = start_prof - self.start_time

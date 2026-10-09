@@ -1,3 +1,9 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
+--[[#local type { TypeObject, TFunction, TTable } = import("~/nattlua/types/object.lua")]]
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local type = type
 local ipairs = ipairs
 local tostring = tostring
@@ -23,13 +29,13 @@ return function(META--[[#: ref any]])
 		self.upvalue_position = 0
 	end)
 
-	function META:PushScope(scope)
+	function META:PushScope(scope--[[#: LexicalScope]])--[[#: LexicalScope]]
 		table_insert(self.scope_stack, self.scope)
 		self.scope = scope
 		return scope
 	end
 
-	local function store_scope(self, scope)
+	local function store_scope(self--[[#: Analyzer]], scope--[[#: LexicalScope]])--[[#: nil]]
 		local node = self:GetCurrentStatement()
 
 		if node then
@@ -38,7 +44,7 @@ return function(META--[[#: ref any]])
 		end
 	end
 
-	function META:CreateAndPushFunctionScope(obj)
+	function META:CreateAndPushFunctionScope(obj--[[#: TFunction]])--[[#: LexicalScope]]
 		local scope = LexicalScope(obj:GetScope() or self:GetScope(), obj)
 		store_scope(self, scope)
 		self:PushScope(scope)
@@ -46,7 +52,7 @@ return function(META--[[#: ref any]])
 		return scope
 	end
 
-	function META:CreateAndPushModuleScope()
+	function META:CreateAndPushModuleScope()--[[#: LexicalScope]]
 		local scope = LexicalScope()
 		store_scope(self, scope)
 		self:PushScope(scope)
@@ -54,7 +60,7 @@ return function(META--[[#: ref any]])
 		return scope
 	end
 
-	function META:CreateAndPushScope()
+	function META:CreateAndPushScope()--[[#: LexicalScope]]
 		local scope = LexicalScope(self:GetScope())
 		store_scope(self, scope)
 		self:PushScope(scope)
@@ -62,7 +68,7 @@ return function(META--[[#: ref any]])
 		return scope
 	end
 
-	function META:PopScope()
+	function META:PopScope()--[[#: LexicalScope]]
 		local new = table_remove(self.scope_stack)
 		local old = self.scope
 
@@ -71,20 +77,25 @@ return function(META--[[#: ref any]])
 		return old
 	end
 
-	function META:GetScope()
+	function META:GetScope()--[[#: LexicalScope]]
 		return self.scope
 	end
 
-	function META:GetScopeStack()
+	function META:GetScopeStack()--[[#: List<|LexicalScope|>]]
 		return self.scope_stack
 	end
 
-	function META:IncrementUpvaluePosition()
+	function META:IncrementUpvaluePosition()--[[#: number]]
 		self.upvalue_position = self.upvalue_position + 1
 		return self.upvalue_position
 	end
 
-	function META:CreateLocalValue(key, obj, const, node)
+	function META:CreateLocalValue(
+		key--[[#: TypeObject | string]],
+		obj--[[#: TypeObject]],
+		const--[[#: boolean | nil]],
+		node--[[#: Node | nil]]
+	)--[[#: TUpvalue]]
 		-- check for re-declaration of const variable (const keyword cannot be re-declared)
 		local existing = self:FindLocalUpvalue(key)
 
@@ -109,7 +120,7 @@ return function(META--[[#: ref any]])
 		return upvalue
 	end
 
-	function META:FindLocalUpvalue(key, scope)
+	function META:FindLocalUpvalue(key--[[#: TypeObject | string]], scope--[[#: LexicalScope | nil]])--[[#: TUpvalue | nil]]
 		scope = scope or self:GetScope()
 
 		if not scope then return end
@@ -117,7 +128,7 @@ return function(META--[[#: ref any]])
 		return scope:FindUpvalue(key, self:GetCurrentAnalyzerEnvironment())
 	end
 
-	function META:GetLocalOrGlobalValue(key, scope)
+	function META:GetLocalOrGlobalValue(key--[[#: TypeObject | string]], scope--[[#: LexicalScope | nil]])--[[#: TypeObject | false | nil, Reason | nil]]
 		local upvalue = self:FindLocalUpvalue(key, scope)
 
 		if upvalue then
@@ -148,7 +159,12 @@ return function(META--[[#: ref any]])
 
 	local TEST_GARBAGE = _G.TEST_GARBAGE
 
-	function META:SetLocalOrGlobalValue(key, val, scope, node)
+	function META:SetLocalOrGlobalValue(
+		key--[[#: TypeObject]],
+		val--[[#: TypeObject]],
+		scope--[[#: LexicalScope | nil]],
+		node--[[#: Node | nil]]
+	)--[[#: TypeObject | TUpvalue | nil]]
 		local upvalue = self:FindLocalUpvalue(key, scope)
 
 		if upvalue then
@@ -179,22 +195,22 @@ return function(META--[[#: ref any]])
 
 	do -- environment
 		do
-			function META:SetEnvironmentOverride(node, obj, env)
+			function META:SetEnvironmentOverride(node--[[#: Node]], obj--[[#: TypeObject]], env--[[#: "runtime" | "typesystem"]])--[[#: nil]]
 				node.environments_override = node.environments_override or {}
 				node.environments_override[env] = obj
 			end
 
-			function META:GetGlobalEnvironmentOverride(node, env)
+			function META:GetGlobalEnvironmentOverride(node--[[#: Node]], env--[[#: "runtime" | "typesystem"]])--[[#: TypeObject | nil]]
 				if node.environments_override then return node.environments_override[env] end
 			end
 		end
 
 		do
-			function META:SetDefaultEnvironment(obj, env)
+			function META:SetDefaultEnvironment(obj--[[#: TypeObject]], env--[[#: "runtime" | "typesystem"]])--[[#: nil]]
 				self.default_environment[env] = obj
 			end
 
-			function META:GetDefaultEnvironment(env)
+			function META:GetDefaultEnvironment(env--[[#: "runtime" | "typesystem"]])--[[#: TypeObject]]
 				return self.default_environment[env]
 			end
 		end
@@ -204,7 +220,7 @@ return function(META--[[#: ref any]])
 			local push_typesystem, get_typesystem, get_offset_typesystem, pop_typesystem = META:SetupContextValue("global_environment_typesystem")
 			local push_nodes, get_nodes, get_offset_nodes, pop_nodes = META:SetupContextValue("global_environment_nodes")
 
-			function META:PushGlobalEnvironment(node, obj, env)
+			function META:PushGlobalEnvironment(node--[[#: Node]], obj--[[#: TypeObject]], env--[[#: "runtime" | "typesystem"]])--[[#: nil]]
 				node.environments = node.environments or {}
 				node.environments[env] = obj
 
@@ -217,7 +233,7 @@ return function(META--[[#: ref any]])
 				push_nodes(self, node)
 			end
 
-			function META:PopGlobalEnvironment(env)
+			function META:PopGlobalEnvironment(env--[[#: "runtime" | "typesystem"]])--[[#: nil]]
 				if env == "runtime" then
 					pop_runtime(self)
 				elseif env == "typesystem" then
@@ -227,7 +243,7 @@ return function(META--[[#: ref any]])
 				pop_nodes(self)
 			end
 
-			function META:GetGlobalEnvironment(env)
+			function META:GetGlobalEnvironment(env--[[#: "runtime" | "typesystem"]])--[[#: TypeObject]]
 				local g
 
 				if env == "runtime" then

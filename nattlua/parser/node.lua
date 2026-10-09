@@ -1001,10 +1001,8 @@ function META:Render(config)
 	local em = emitter.New(config)
 
 	if self.is_expression then
-		--[[#attest.expect_diagnostic<|"error", "mutate argument"|>]]
 		em:EmitExpression(self)
 	elseif self.is_statement then
-		--[[#attest.expect_diagnostic<|"error", "mutate argument"|>]]
 		em:EmitStatement(self)
 	end
 

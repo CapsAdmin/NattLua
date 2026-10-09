@@ -43,6 +43,7 @@ local META = class.CreateTemplate("lexical_scope")
 		typesystem = {list = List<|any|>, map = Map<|any, any|>},
 	},
 }]]
+--[[#type META.LexicalScope = META.@SelfArgument]]
 
 do
 	function META:IsUncertain()

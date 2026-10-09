@@ -1,3 +1,8 @@
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Code } = import("~/nattlua/code.lua")]]
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local table = _G.table
 local table_insert = table.insert
 local type = type
@@ -29,11 +34,15 @@ return function(META--[[#: ref any]])
 		self.constant_expression_warnings_ordered = {}
 	end)
 
-	function META:Assert(ok, err, ...)
+	function META:Assert(
+		ok--[[#: TypeObject | false | nil]],
+		err--[[#: Reason | string | nil]],
+		...--[[#: ...any]]
+	)--[[#: TypeObject, ...any]]
 		return self:AssertFallback(Any(), ok, err, ...)
 	end
 
-	function META:GetFirstValue(obj, err)
+	function META:GetFirstValue(obj--[[#: TypeObject | false | nil]], err--[[#: Reason | string | nil]])--[[#: TypeObject]]
 		if not obj then
 			self:Error(err)
 			return Any()
@@ -49,13 +58,22 @@ return function(META--[[#: ref any]])
 		return val
 	end
 
-	function META:ErrorIfFalse(ok, err, ...)
+	function META:ErrorIfFalse(
+		ok--[[#: TypeObject | false | nil]],
+		err--[[#: Reason | string | nil]],
+		...--[[#: ...any]]
+	)--[[#: TypeObject | false | nil, ...any]]
 		if not ok then self:Error(err) end
 
 		return ok, err, ...
 	end
 
-	function META:AssertFallback(obj, ok, err, ...)
+	function META:AssertFallback(
+		obj--[[#: TypeObject]],
+		ok--[[#: TypeObject | false | nil]],
+		err--[[#: Reason | string | nil]],
+		...--[[#: ...any]]
+	)--[[#: TypeObject, ...any]]
 		if not ok then
 			self:Error(err)
 			return obj
@@ -64,7 +82,11 @@ return function(META--[[#: ref any]])
 		return ok, err, ...
 	end
 
-	function META:AssertWarning(ok, err, ...)
+	function META:AssertWarning(
+		ok--[[#: TypeObject | false | nil]],
+		err--[[#: Reason | string | nil]],
+		...--[[#: ...any]]
+	)--[[#: TypeObject, ...any]]
 		if not ok then
 			self:Warning(err)
 			return Any()
@@ -73,7 +95,12 @@ return function(META--[[#: ref any]])
 		return ok, err, ...
 	end
 
-	function META:AssertWithNode(node, ok, err, ...)
+	function META:AssertWithNode(
+		node--[[#: Node]],
+		ok--[[#: TypeObject | false | nil]],
+		err--[[#: Reason | string | nil]],
+		...--[[#: ...any]]
+	)--[[#: TypeObject, ...any]]
 		if not ok then
 			self:Error(err, node)
 			return Any()
@@ -82,21 +109,21 @@ return function(META--[[#: ref any]])
 		return ok, err, ...
 	end
 
-	function META:AssertFatal(ok, err)
+	function META:AssertFatal(ok--[[#: any]], err--[[#: Reason | string | nil]])--[[#: nil]]
 		if not ok then
 			error(error_messages.ErrorMessageToString(err or "assertion failed!"), 2)
 		end
 	end
 
 	function META:ReportDiagnostic(
-		msg--[[#: {reasons = {[number] = string}} | {[number] = string}]],
+		msg--[[#: Reason | string]],
 		severity--[[#: "warning" | "error" | "fatal"]],
 		level--[[#: number | nil]],
-		node--[[#: any]],
-		code--[[#: any]],
+		node--[[#: Node | nil]],
+		code--[[#: Code | nil]],
 		start--[[#: number]],
 		stop--[[#: number]]
-	)
+	)--[[#: nil]]
 		if self.SuppressDiagnostics then return end
 
 		local msg_str = error_messages.ErrorMessageToString(msg)
@@ -177,22 +204,22 @@ return function(META--[[#: ref any]])
 	do
 		local push, get, pop = META:SetupContextRef("type_protected_call")
 
-		function META:PushProtectedCall()
+		function META:PushProtectedCall()--[[#: nil]]
 			push(self)
 		end
 
-		function META:PopProtectedCall()
+		function META:PopProtectedCall()--[[#: nil]]
 			pop(self)
 		end
 
-		function META:IsTypeProtectedCall()
+		function META:IsTypeProtectedCall()--[[#: boolean]]
 			return get(self)
 		end
 	end
 
 	-- the expression that provided the i:th argument of the call being analyzed, so a mismatch
 	-- can point at it. It is the call itself if no single expression provided the argument
-	function META:GetArgumentNode(i, call_node)
+	function META:GetArgumentNode(i--[[#: number]], call_node--[[#: Node | nil]])--[[#: Node | nil]]
 		call_node = call_node or self:GetCurrentExpression()
 
 		if
@@ -236,7 +263,11 @@ return function(META--[[#: ref any]])
 		return call_node
 	end
 
-	function META:Error(msg, level_or_node, node)
+	function META:Error(
+		msg--[[#: Reason | string]],
+		level_or_node--[[#: number | Node | nil]],
+		node--[[#: Node | nil]]
+	)--[[#: nil]]
 		local level
 
 		if type(level_or_node) == "number" then
@@ -253,7 +284,11 @@ return function(META--[[#: ref any]])
 		self:ReportDiagnostic(msg, "error", level, node, node and node.Code, start, stop)
 	end
 
-	function META:Warning(msg, level_or_node, node)
+	function META:Warning(
+		msg--[[#: Reason | string]],
+		level_or_node--[[#: number | Node | nil]],
+		node--[[#: Node | nil]]
+	)--[[#: nil]]
 		local level
 
 		if type(level_or_node) == "number" then
@@ -270,7 +305,11 @@ return function(META--[[#: ref any]])
 		self:ReportDiagnostic(msg, "warning", level, node, node and node.Code, start, stop)
 	end
 
-	function META:FatalError(msg, level_or_node, node)
+	function META:FatalError(
+		msg--[[#: Reason | string]],
+		level_or_node--[[#: number | Node | nil]],
+		node--[[#: Node | nil]]
+	)--[[#: nil]]
 		local level
 
 		if type(level_or_node) == "number" then
@@ -288,11 +327,11 @@ return function(META--[[#: ref any]])
 		error(msg, 2)
 	end
 
-	function META:GetDiagnostics()
+	function META:GetDiagnostics()--[[#: List<|any|>]]
 		return self.diagnostics
 	end
 
-	function META:ConstantIfExpressionWarning(msg, extra_key)
+	function META:ConstantIfExpressionWarning(msg--[[#: Reason | nil]], extra_key--[[#: any]])--[[#: nil]]
 		local node = self:GetCurrentExpression() or self:GetCurrentStatement()
 		assert(node)
 
@@ -319,13 +358,13 @@ return function(META--[[#: ref any]])
 		table.insert(self.constant_expression_warnings_ordered, self.constant_expression_warnings[key])
 	end
 
-	function META:ReportConstantIfExpressions()
+	function META:ReportConstantIfExpressions()--[[#: nil]]
 		for _, info in ipairs(self.constant_expression_warnings_ordered) do
 			if info ~= false and info.msg then self:Warning(info.msg, info.node) end
 		end
 	end
 
-	function META:ReportUnusedUpvalues(custom_scope)
+	function META:ReportUnusedUpvalues(custom_scope--[[#: LexicalScope | nil]])--[[#: nil]]
 		if not self.config.remove_unused then return end
 
 		local scope = custom_scope or self:GetScope()

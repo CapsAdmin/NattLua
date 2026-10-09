@@ -16,6 +16,7 @@ local META = class.CreateTemplate("upvalue")
 	key_users = any,
 }]]
 --[[#local type TUpvalue = META.@SelfArgument]]
+--[[#type META.TUpvalue = TUpvalue]]
 META:GetSet("Value", false--[[# as any]])
 META:GetSet("Key", false--[[# as any]])
 META:IsSet("Immutable", false--[[# as boolean]])
