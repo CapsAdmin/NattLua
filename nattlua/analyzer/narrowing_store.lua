@@ -95,7 +95,7 @@ end
 
 -- what the and or or said about the variables in it is not what is known when it is turned around
 -- by a not, so it says nothing of them
-function META:RestoreInversion(depth, count, list)
+function META:RestoreInversion(depth--[[#: number]], count--[[#: number]], list--[[#: List<|any|>]])
 	self.inverted_depth = depth
 
 	if depth % 2 == 1 and self.tracked_objects == list then
@@ -132,8 +132,6 @@ function META:TrackUpvalueUnion(obj--[[#: TypeObject]], truthy_union--[[#: TypeO
 	if not upvalue then return false, "no upvalue" end
 
 	local scope = analyzer:GetScope()
-
-	if not scope then return false, "no scope" end
 
 	local data = self.tracked_objects_done[upvalue]
 
@@ -173,9 +171,6 @@ function META:TrackTableIndexUnion(obj--[[#: TypeObject]], truthy_union--[[#: Ty
 	if hash == nil then return end
 
 	local scope = analyzer:GetScope()
-
-	if not scope then return end
-
 	local data = self.tracked_objects_done[tbl]
 
 	if not data then
@@ -248,8 +243,6 @@ do
 		end
 
 		local scope = analyzer:GetScope()
-
-		if not scope then return end
 
 		for _, upv in ipairs(scope:GetAllUpvaluesInScope()) do
 			if upv ~= checked_upvalue then
@@ -338,7 +331,7 @@ do
 end
 
 do
-	local function resolve_tracked_value(store--[[#: NarrowingStore]], stack--[[#: any]], set_upvalue_fn--[[#: any]], upvalue--[[#: TUpvalue]])
+	local function resolve_tracked_value(store--[[#: NarrowingStore]], stack--[[#: any]], set_upvalue_fn--[[#: any]], upvalue--[[#: TUpvalue | nil]])
 		local top = stack[#stack]
 
 		if store:IsTruthyExpressionContext() then
@@ -439,7 +432,8 @@ function META:ClearTracked()
 end
 
 function META:StashTrackedChanges()
-	self.track_stash[#self.track_stash + 1] = {
+	local stash = self.track_stash--[[# as List<|any|>]]
+	stash[#stash + 1] = {
 		self.tracked_objects,
 		self.tracked_objects_done,
 		self.truthy_depth,
@@ -448,9 +442,9 @@ function META:StashTrackedChanges()
 		self.inverted_depth,
 	}
 
-	if self:IsTruthyExpressionContext() then
+	if (self:IsTruthyExpressionContext()--[[# as boolean]]) then
 		self.inherited_context = "truthy"
-	elseif self:IsFalsyExpressionContext() then
+	elseif (self:IsFalsyExpressionContext()--[[# as boolean]]) then
 		self.inherited_context = "falsy"
 	end
 
@@ -461,8 +455,10 @@ function META:StashTrackedChanges()
 end
 
 function META:PopStashedTrackedChanges()
-	local t = self.track_stash[#self.track_stash]
-	self.track_stash[#self.track_stash] = nil
+	local stash = self.track_stash--[[# as List<|any|>]]
+	-- what is in it is what StashTrackedChanges put there
+	local t = stash[#stash]--[[# as any]]
+	stash[#stash] = nil--[[# as any]]
 	self.tracked_objects, self.tracked_objects_done = t[1], t[2]
 	self.truthy_depth, self.falsy_depth, self.inherited_context, self.inverted_depth = t[3], t[4], t[5], t[6]
 end
@@ -471,18 +467,16 @@ end
 function META:RemoveNarrowingOfScope(blocks--[[#: any]], scope--[[#: LexicalScope]])
 	for _, block in ipairs(blocks) do
 		for _, data in ipairs(block.tracked_objects or {}) do
-			local obj = data.kind == "upvalue" and data.upvalue or data.obj
+			local obj = (data.kind == "upvalue" and data.upvalue or data.obj)--[[# as any]]
 
-			obj.mutator:RemoveScope(scope)
+			;(obj.mutator.RemoveScope--[[# as function=(any, any)>(nil)]])(obj.mutator, scope)
 		end
 	end
 end
 
 function META:ClearScopedTrackedObjects(scope--[[#: LexicalScope]])
-	if scope.TrackedObjects then
-		for _, obj in ipairs(scope.TrackedObjects) do
-			obj.mutator:ClearTracked()
-		end
+	for _, obj in ipairs(scope.TrackedObjects) do
+		obj.mutator:ClearTracked()
 	end
 end
 
@@ -490,7 +484,7 @@ do
 	local function collect_values(stack--[[#: any]], field--[[#: string]], skip_applied--[[#: boolean | nil]])
 		if not stack or #stack == 0 then return end
 
-		local values = {}
+		local values = {}--[[# as List<|any|>]]
 
 		for _, entry in ipairs(stack) do
 			local v = entry[field]
@@ -531,7 +525,7 @@ do
 			if not obj then goto continue end
 
 			if data.kind == "upvalue" then
-				obj:SetUpvalue(data.upvalue)
+				(obj--[[# as any]]):SetUpvalue(data.upvalue)
 				analyzer:MutateUpvalue(data.upvalue, obj, true)
 			elseif data.kind == "table" then
 				analyzer:MutateTable(data.obj, data.key, obj, true)
@@ -643,7 +637,7 @@ do
 			if not val then goto continue end
 
 			if data.kind == "upvalue" then
-				val:SetUpvalue(data.upvalue)
+				(val--[[# as any]]):SetUpvalue(data.upvalue)
 				analyzer:MutateUpvalue(data.upvalue, val, true)
 			elseif data.kind == "table" then
 				analyzer:MutateTable(data.obj, data.key, val, true)
