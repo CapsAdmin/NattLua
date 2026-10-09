@@ -719,3 +719,19 @@ analyze[=[
 	attest.equal(m.f[2], _ as number)
 	attest.equal(m.q, m.p)
 ]=]
+analyze[=[
+	-- a struct read with a field name we don't know is the type of one of its fields
+	ffi.cdef[[
+		struct dynamic_numbers { int x; int y; };
+		struct dynamic_mixed { int n; char *p; bool b; };
+	]]
+	local numbers = ffi.new("struct dynamic_numbers")
+	local mixed = ffi.new("struct dynamic_mixed")
+	local name = _ as string
+	attest.equal(numbers[name], _ as number)
+	attest.equal(mixed[name], _ as number | boolean | nil | ffi.new<|"char *"|>)
+	-- literal names are unchanged
+	attest.equal(mixed.n, _ as number)
+	attest.equal(mixed.b, _ as boolean)
+	attest.equal(mixed.p, _ as ffi.new<|"char *"|> | nil)
+]=]

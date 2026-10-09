@@ -2,6 +2,10 @@
 
 local type ConstructorArgument = boolean | number | AnyFunction | nil | {[string | number] = self | number | AnyFunction | boolean | nil}
 
+analyzer function cdata_element(obj: any)
+	return context.cdecl_parser.element(obj)
+end
+
 function TCData<|T: ConstructorArgument, ...: ...any|>
 	local type is_pointer = type(T) == "table" and keysof<|T|> == number
 	local type is_array = type(T) == "table" and
@@ -88,16 +92,10 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 				obj = T[key]
 			end
 
-			-- reading an array or pointer with an unknown index is not an error and never gives nil
-			if is_array or is_pointer then obj = obj ~ nil end
-
-			if type(obj) == "table" and keysof<|obj|> == number then
-				return TCData<|obj|> | nil
-			end
-
-			if type(obj) == "number" or type(obj) == "boolean" then return obj end
-
-			return TCData<|obj|>
+			-- reading an array or pointer with an unknown index, or a struct with an unknown field name,
+			-- is not an error and never gives nil
+			obj = obj ~ nil
+			return cdata_element<|obj|>
 		end,
 		__le = function <|a: any, b: number | any|>
 			return boolean

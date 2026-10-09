@@ -283,6 +283,34 @@ function cparser.typeof_arg(cdecl, ...)
 	return process_arg(ctype) or ctype
 end
 
+-- The type of what an index of a cdata gives, from the type that is stored there (obj)
+-- numbers and booleans are read as is, the rest is a cdata. The null pointer is nil.
+-- obj is a union if the key could be any of several fields
+function cparser.element(obj)
+	if obj.Type == "union" then
+		local out = Union()
+
+		for _, v in ipairs(obj:GetData()) do
+			out:AddType(cparser.element(v))
+		end
+
+		return out
+	end
+
+	if obj.Type == "number" or obj.Type == "symbol" then return obj end
+
+	if obj.Type == "table" then
+		local data = obj:GetData()
+
+		-- a pointer, which is nil if it points to nothing
+		if #data == 1 and data[1].key.Type == "number" and not data[1].key:IsLiteral() then
+			return Union({TCData(obj), Nil()})
+		end
+	end
+
+	return TCData(obj)
+end
+
 function cparser.get_type(cdecl, ...)
 	assert(cdecl:IsLiteral(), "c_declaration must be a string literal")
 	local vars, typs, ctype = analyze(cdecl, "typeof", ...)
