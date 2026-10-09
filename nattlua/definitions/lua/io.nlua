@@ -28,7 +28,7 @@ type File = {
 	close = function=(self)>(boolean | nil, string, number | nil),
 	write = function=(self, ...(number | string))>(self | nil, string | nil),
 	flush = function=(self)>(boolean | nil, string | nil),
-	read = function <|self: File, ...: ...pattern|>
+	read = function <|self: self, ...: ...pattern|>
 		return check_read_args<|...|>
 	end,
 	lines = function=(self, ...(string | number))>(function=()>(string | nil)),

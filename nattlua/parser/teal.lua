@@ -219,7 +219,7 @@ return function(META--[[#: ref any]])
 		return node
 	end
 
-	function META:ParseTealExpression(priority--[[#: number]])--[[#: Node | nil]]
+	function META:ParseTealExpression(priority--[[#: number | nil]])--[[#: Node | nil]]
 		self:PushParserEnvironment("typesystem")
 		local node = self:ParseTealFunctionSignature() or
 			self:ParseTealVarargExpression() or

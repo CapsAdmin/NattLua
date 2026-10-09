@@ -436,7 +436,7 @@ return function()
 			return self:ParseToken()--[[# as Token]]
 		end
 
-		function META:NewToken(type--[[#: TokenType]], value--[[#: string]])
+		function META:NewToken(type--[[#: TokenType]], value--[[#: string]])--[[#: Token]]
 			return VirtualToken(type, value, 0, 0)
 		end
 	end
@@ -469,7 +469,7 @@ return function()
 	end
 
 	function META:ParseMultipleValues(
-		reader--[[#: ref function=(Parser, ...: ref ...any)>(ref (nil | Node))]],
+		reader--[[#: ref function=(Parser, ...: ref ...any)>(ref (nil | false | Node))]],
 		a--[[#: ref any]],
 		b--[[#: ref any]],
 		c--[[#: ref any]]
@@ -516,7 +516,7 @@ return function()
 	end
 
 	function META:ParseMultipleValuesAppend(
-		reader--[[#: ref function=(Parser, ...: ref ...any)>(ref (nil | Node))]],
+		reader--[[#: ref function=(Parser, ...: ref ...any)>(ref (nil | false | Node))]],
 		out--[[#: List<|Node|>]],
 		a--[[#: ref any]],
 		b--[[#: ref any]],

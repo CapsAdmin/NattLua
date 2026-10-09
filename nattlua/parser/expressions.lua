@@ -1,3 +1,8 @@
+--[[#local type { Token, TokenType } = import("~/nattlua/lexer/token.lua")]]
+
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+
+--[[#local type ParserConfig = import("~/nattlua/parser/config.nlua")]]
 local table_insert = _G.table.insert
 local table_remove = _G.table.remove
 local ipairs = _G.ipairs
@@ -25,7 +30,18 @@ local function get_import_error_details(
 	return table.concat(lines, "\n")
 end
 
-local function validate_import_path(self--[[#: any]], requested_path--[[#: string]], resolved_path--[[#: string]], start--[[#: Token]])
+-- what it needs of the parser
+--[[#local type ImportValidator = {
+	config = ParserConfig,
+	Error = function=(any, string, Token | nil, Token | nil, ...: ...any)>(nil),
+}]]
+
+local function validate_import_path(
+	self--[[#: ImportValidator]],
+	requested_path--[[#: string]],
+	resolved_path--[[#: string]],
+	start--[[#: Token]]
+)
 	if
 		self.config.pre_read_file and
 		self.config.pre_read_file(self, resolved_path) ~= nil
@@ -43,10 +59,6 @@ local function validate_import_path(self--[[#: any]], requested_path--[[#: strin
 	)
 	return false
 end
-
---[[#local type { Token, TokenType } = import("~/nattlua/lexer/token.lua")]]
-
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 
 return function(META--[[#: ref any]])
 	function META:ParseValueExpressionToken(expect_value--[[#: nil | string]])--[[#: Node]]
@@ -505,7 +517,7 @@ return function(META--[[#: ref any]])
 				if primary_node.value.sub_type == "import" then
 					self:HandleImportExpression(node, primary_node.value, node.expressions[1].value, start)
 				elseif primary_node.value.sub_type == "import_data" then
-					self:HandleImportDataExpression(node, node.expressions[1].value, start)
+					self:HandleImportDataExpression(node, node.expressions[1].value--[[# as Token]], start--[[# as Token]])
 				end
 			end
 
@@ -555,8 +567,9 @@ return function(META--[[#: ref any]])
 		function META:ParseTypeExpression(priority--[[#: number | nil]])--[[#: Node | nil]]
 			if self.TealCompat then return self:ParseTealExpression(priority) end
 
+			priority = priority or 0
 			self:PushParserEnvironment("typesystem")
-			local node
+			local node--[[#: any]]
 			local force_upvalue
 
 			if self:IsToken("^") then force_upvalue = self:ExpectToken("^") end
@@ -605,7 +618,9 @@ return function(META--[[#: ref any]])
 			for _ = self:GetPosition(), self:GetLength() do
 				local info = typesystem_syntax:GetBinaryOperatorInfo(self:GetToken())
 
-				if not (info and info.left_priority > priority) then break end
+				if not info then break end
+
+				if info.left_priority <= priority then break end
 
 				if not node then break end
 
@@ -906,7 +921,7 @@ return function(META--[[#: ref any]])
 				)
 			then
 				if primary_node.value.sub_type == "import_data" then
-					self:HandleImportDataExpression(node, node.expressions[1].value, start)
+					self:HandleImportDataExpression(node, node.expressions[1].value--[[# as Token]], start--[[# as Token]])
 				else
 					self:HandleImportExpression(node, primary_node.value, node.expressions[1].value, start)
 				end
@@ -1092,7 +1107,7 @@ return function(META--[[#: ref any]])
 		)
 			assert(tk_path.type == "string", "expected string token for import path")
 
-			if self.config.skip_import and not self.config.import_validation_only then
+			if (self.config.skip_import--[[# as boolean | nil]]) and not self.config.import_validation_only then
 				return
 			end
 
@@ -1146,7 +1161,7 @@ return function(META--[[#: ref any]])
 				key = key:sub(3)
 			end
 
-			if self.config.import_validation_only then
+			if (self.config.import_validation_only--[[# as boolean | nil]]) then
 				imported[key] = false
 				node.RootStatement = false
 				validate_import_path(self, str, path, start)
@@ -1206,7 +1221,7 @@ return function(META--[[#: ref any]])
 		function META:HandleImportDataExpression(node--[[#: Node]], tk_path--[[#: Token]], start--[[#: Token]])
 			assert(tk_path.type == "string", "expected string token for import path")
 
-			if self.config.skip_import and not self.config.import_validation_only then
+			if (self.config.skip_import--[[# as boolean | nil]]) and not self.config.import_validation_only then
 				return
 			end
 
@@ -1232,7 +1247,7 @@ return function(META--[[#: ref any]])
 
 			if key:sub(1, 2) == "./" then key = key:sub(3) end
 
-			if self.config.import_validation_only then
+			if (self.config.import_validation_only--[[# as boolean | nil]]) then
 				validate_import_path(self, path, node.path, start)
 				node.data = node.data or ""
 			elseif imported[key] == nil then
@@ -1331,7 +1346,7 @@ return function(META--[[#: ref any]])
 
 		function META:ParseRuntimeExpression(priority--[[#: number | nil]])--[[#: Node | false]]
 			if self:GetCurrentParserEnvironment() == "typesystem" then
-				return self:ParseTypeExpression(priority)
+				return self:ParseTypeExpression(priority) or false
 			end
 
 			priority = priority or 0
@@ -1364,7 +1379,7 @@ return function(META--[[#: ref any]])
 
 				-- Check for ternary operator ? (lowest precedence, right-assoc)
 				-- Exclude ?. (safe navigation) from being treated as ternary
-				if self:IsToken("?") and not self:IsToken("?.") and not self.in_ternary_middle then
+				if node and self:IsToken("?") and not self:IsToken("?.") and not self.in_ternary_middle then
 					node = self:ParseTernaryExpression(node)
 
 					break
@@ -1372,7 +1387,9 @@ return function(META--[[#: ref any]])
 
 				local info = runtime_syntax:GetBinaryOperatorInfo(self:GetToken())
 
-				if not info or info.left_priority <= priority then break end
+				if not info then break end
+
+				if info.left_priority <= priority then break end
 
 				if not node then break end
 

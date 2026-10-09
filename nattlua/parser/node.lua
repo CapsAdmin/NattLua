@@ -16,8 +16,9 @@ local META = class.CreateTemplate("node")
 	@Name = "Node",
 	Type = string,
 	Code = Code,
-	inferred_types = false | List<|any|>,
-	inferred_types_done = false | Map<|any, any|>,
+	-- made when the first type is associated with the node
+	inferred_types = nil | List<|any|>,
+	inferred_types_done = nil | Map<|any, any|>,
 	environment = "typesystem" | "runtime",
 	parent = false | self,
 	code_start = number,
