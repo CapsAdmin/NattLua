@@ -13,6 +13,7 @@ local runtime_syntax = require("nattlua.syntax.runtime")
 local typesystem_syntax = require("nattlua.syntax.typesystem")
 local path_util = require("nattlua.other.path")
 local formating = require("nattlua.other.formating")
+local NewNode = require("nattlua.parser.node").New
 
 local function get_import_error_details(
 	requested_path--[[#: string | nil]],
@@ -92,6 +93,26 @@ return function(META--[[#: ref any]])
 		return node
 	end
 
+	-- the analyzer takes a short function for a function: what it takes is the parameters, and what an
+	-- expression gives is what it returns
+	local function make_function_of(node--[[#: Node]])
+		node.identifiers = node.parameters
+
+		if node.body_type == "expression" then
+			local expression = node.expression
+			local return_node = NewNode(
+				"statement_return",
+				node.environment,
+				node.Code,
+				expression.code_start,
+				expression.code_stop,
+				node
+			)
+			return_node.expressions = {expression}
+			node.statements = {return_node}
+		end
+	end
+
 	function META:ParseShortFunctionExpression()--[[#: Node | nil]]
 		-- || -> expr (no params)
 		if self:IsToken("||") and self:IsTokenOffset("->", 1) then
@@ -110,6 +131,7 @@ return function(META--[[#: ref any]])
 				node.expression = self:ParseRuntimeExpression(0)
 			end
 
+			make_function_of(node)
 			node = self:EndNode(node)
 			return node
 		end
@@ -141,16 +163,12 @@ return function(META--[[#: ref any]])
 			node.parameters = {}
 
 			while true do
-				if not self:IsTokenType("letter") then
+				if not self:IsName() then
 					self:ErrorExpected("a parameter name")
 					return self:ErrorExpression()
 				end
 
-				local param_token = self:ParseToken()
-				local param_node = self:StartNode("expression_value")
-				param_node.value = param_token
-				param_node = self:EndNode(param_node)
-				table.insert(node.parameters, param_node)
+				table.insert(node.parameters, self:ParseValueExpressionToken())
 
 				if not self:IsToken(",") then break end
 
@@ -170,6 +188,7 @@ return function(META--[[#: ref any]])
 				node.expression = self:ParseRuntimeExpression(0)
 			end
 
+			make_function_of(node)
 			node = self:EndNode(node)
 			return node
 		end
@@ -177,11 +196,7 @@ return function(META--[[#: ref any]])
 		-- x -> expr (single param, no pipes)
 		if self:IsTokenType("letter") and self:IsTokenOffset("->", 1) then
 			local node = self:StartNode("expression_short_function")
-			local param_token = self:ParseToken()
-			local param_node = self:StartNode("expression_value")
-			param_node.value = param_token
-			param_node = self:EndNode(param_node)
-			node.parameters = {param_node}
+			node.parameters = {self:ParseValueExpressionToken()}
 			node.tokens["->"] = self:ExpectToken("->")
 
 			if self:IsToken("do") then
@@ -194,6 +209,7 @@ return function(META--[[#: ref any]])
 				node.expression = self:ParseRuntimeExpression(0)
 			end
 
+			make_function_of(node)
 			node = self:EndNode(node)
 			return node
 		end

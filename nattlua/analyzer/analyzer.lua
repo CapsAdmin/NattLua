@@ -159,6 +159,7 @@ do
 			return AnalyzeTable(self, node)
 		elseif
 			node.Type == "expression_function" or
+			node.Type == "expression_short_function" or
 			node.Type == "expression_analyzer_function" or
 			node.Type == "expression_type_function" or
 			node.Type == "expression_function_signature"

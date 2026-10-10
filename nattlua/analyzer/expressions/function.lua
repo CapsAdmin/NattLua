@@ -61,6 +61,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: Node]], func-
 
 	if
 		node.Type == "expression_function" or
+		node.Type == "expression_short_function" or
 		node.Type == "statement_function" or
 		node.Type == "statement_local_function"
 	then
@@ -216,6 +217,7 @@ local function has_explicit_arguments(node--[[#: Node]])
 		node.Type == "statement_function" or
 		node.Type == "statement_type_function" or
 		node.Type == "expression_function" or
+		node.Type == "expression_short_function" or
 		node.Type == "statement_local_function" or
 		node.Type == "expression_type_function" or
 		node.Type == "statement_local_type_function"

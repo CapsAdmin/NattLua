@@ -163,6 +163,7 @@ local all_nodes = {
 			is_expression = true,
 			return_types = false,
 			statements = false,
+			identifiers = false,
 			parameters = false,
 			body_type = false, -- "expression" or "block"
 			expression = false,
