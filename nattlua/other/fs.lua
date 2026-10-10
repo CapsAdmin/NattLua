@@ -556,7 +556,7 @@ else
 		function fs.get_current_directory()
 			local buffer = ffi.new("char[260]")
 			local length = ffi.C.GetCurrentDirectoryA(260, buffer)
-			return ffi.string(buffer, length):gsub("\\", "/")
+			return (ffi.string(buffer, length):gsub("\\", "/"))
 		end
 	end
 

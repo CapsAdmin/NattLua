@@ -19,7 +19,21 @@ struct pollfd {
 };
 int poll(struct pollfd *fds, nfds_t nfds, int timeout);
 ssize_t read(int fd, void *buf, size_t count);
+struct nattlua_timespec {
+	long tv_sec;
+	long tv_nsec;
+};
+int clock_gettime(int clock_id, struct nattlua_timespec *tp);
 ]]
+-- time that goes on while the server waits for the editor, as os.clock is the time that the process runs
+-- and it does not go on while it waits. What is waited for in seconds is waited for in this
+local CLOCK_MONOTONIC = ffi.os == "OSX" and 6 or 1
+local timespec = ffi.new("struct nattlua_timespec[1]")
+
+lsp.editor_helper.Now = function()
+	ffi.C.clock_gettime(CLOCK_MONOTONIC, timespec)
+	return tonumber(timespec[0].tv_sec) + tonumber(timespec[0].tv_nsec) / 1e9
+end
 local INPUT_FD = 0
 local POLLIN = 0x001
 local READ_CHUNK_SIZE = 65536
@@ -131,6 +145,19 @@ local active_job = nil--[[# as any]]
 local function enqueue_message(body)
 	local rpc = decode_message(body)
 
+	-- the answer of the editor to what the server asked it is not something to answer
+	if
+		type(rpc) == "table" and
+		rpc.method == nil and
+		rpc.id ~= nil and
+		(
+			rpc.result ~= nil or
+			rpc.error ~= nil
+		)
+	then
+		return
+	end
+
 	if type(rpc) == "table" and rpc.method == "$/cancelRequest" and rpc.id == nil then
 		lsp.CancelRequest(rpc.params and rpc.params.id)
 		return
@@ -141,6 +168,18 @@ end
 
 local function start_job(entry)
 	local id = type(entry.rpc) == "table" and entry.rpc.id or nil
+
+	-- looking at what the person changed, when nothing else is asked
+	if entry.idle then
+		active_job = {
+			co = coroutine.create(function()
+				lsp.OnIdle()
+			end),
+		}
+
+		return
+	end
+
 	active_job = {
 		id = id,
 		co = coroutine.create(function()
@@ -224,16 +263,20 @@ while true--[[# as boolean]] do
 			step_job()
 		else
 			if not pending[1] then
-				local body = read_message(-1)
+				-- it waits for the editor, or for the time when a document that was changed is looked at
+				local delay = lsp.GetIdleDelay()
+				local body = read_message(delay and math.ceil(delay * 1000) or -1)
 
 				if not body then
 					-- there is nothing more to wait for when what the editor says is over
 					if input_closed then lsp.OnExit(lsp.shutdown_requested and 0 or 1) end
 
-					return
-				end
+					if delay then pending[#pending + 1] = {idle = true} end
 
-				enqueue_message(body)
+					if not pending[1] then return end
+				else
+					enqueue_message(body)
+				end
 			end
 
 			if pending[1] then start_job(table.remove(pending, 1)) end

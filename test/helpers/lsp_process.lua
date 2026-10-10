@@ -159,6 +159,19 @@ function META:Pump(timeout)
 	return #self.inbox > before
 end
 
+-- lets the time go by for the time, reading what the server says
+function META:Wait(seconds)
+	local deadline = process.Now() + seconds
+
+	while true do
+		local left = deadline - process.Now()
+
+		if left <= 0 then break end
+
+		self:Pump(left)
+	end
+end
+
 -- a place in what was said by the server, to look from there
 function META:Mark()
 	self:Pump(0)
@@ -322,6 +335,16 @@ function META:Change(document, text)
 			contentChanges = {{text = text}},
 		}
 	)
+end
+
+-- what an editor does when the text of a document is typed: it sends the change, and some time after it
+-- asks for the semantic tokens of the document, which is when the server looks at the new text (it does
+-- not before, to be fast for a person who is typing). Returns the tokens
+function META:Type(document, text)
+	self:Change(document, text)
+	-- longer than the server waits to refresh
+	self:Wait(0.4)
+	return self:Request("textDocument/semanticTokens/full", {textDocument = {uri = document.uri}})
 end
 
 function META:Close(document)

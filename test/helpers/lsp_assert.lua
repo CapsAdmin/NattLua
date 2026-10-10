@@ -178,23 +178,92 @@ function M.ResponseError(err, what)
 	if type(err.message) ~= "string" then fail(what .. ".message is not a string", err) end
 end
 
--- applies the edits to the text, the way an editor does. The positions are lines and characters, with a
--- character that counts utf-16 code units
-function M.ApplyEdits(text, edits)
+-- the lines of a text, without the line breaks
+local function split_lines(text)
 	local lines = {}
 
 	for line in (text .. "\n"):gmatch("(.-)\n") do
 		table.insert(lines, line)
 	end
 
+	return lines
+end
+
+-- how many bytes of the line are before a character, which counts utf-16 code units like an editor does
+local function bytes_before(line, character)
+	local units = 0
+	local byte = 1
+
+	while byte <= #line and units < character do
+		local c = line:byte(byte)
+		local length = c < 0x80 and 1 or c < 0xE0 and 2 or c < 0xF0 and 3 or 4
+		-- a character above 0xFFFF is two units
+		units = units + (length == 4 and 2 or 1)
+		byte = byte + length
+	end
+
+	return byte - 1
+end
+
+-- the position, as an editor counts it, of the place in the text that is marked with | in the pattern. The
+-- pattern is found in the text, so it is what is around the place
+function M.PositionOf(text, pattern)
+	local marker = pattern:find("|", 1, true)
+
+	if not marker then error("the pattern has no |", 2) end
+
+	local plain = pattern:gsub("|", "")
+	local start = text:find(plain, 1, true)
+
+	if not start then error("could not find '" .. plain .. "' in the text", 2) end
+
+	local offset = start + marker - 2
+	local before = text:sub(1, offset)
+	local line = select(2, before:gsub("\n", ""))
+	local line_start = before:match(".*\n()") or 1
+	local in_line = text:sub(line_start, offset)
+	local units = 0
+
+	-- every character that starts in the line before the place is a unit, or two above 0xFFFF
+	local i = 1
+
+	while i <= #in_line do
+		local c = in_line:byte(i)
+		local length = c < 0x80 and 1 or c < 0xE0 and 2 or c < 0xF0 and 3 or 4
+		units = units + (length == 4 and 2 or 1)
+		i = i + length
+	end
+
+	return {line = line, character = units}
+end
+
+-- the text that a range is of
+function M.TextOfRange(text, range)
+	local lines = split_lines(text)
+
+	local function offset(position)
+		local result = 0
+
+		for i = 1, position.line do
+			result = result + #(lines[i] or "") + 1
+		end
+
+		return result + bytes_before(lines[position.line + 1] or "", position.character)
+	end
+
+	return text:sub(offset(range.start) + 1, offset(range["end"]))
+end
+
+-- applies the edits to the text, the way an editor does. The positions are lines and characters, with a
+-- character that counts utf-16 code units
+function M.ApplyEdits(text, edits)
+	local lines = split_lines(text)
+
 	local function offset_of(position)
 		local offset = 0
 
 		for i = 1, position.line do
-			if not lines[i] then
-				-- past the end of the text means the end of it
-				return #text
-			end
+			if not lines[i] then return #text end
 
 			offset = offset + #lines[i] + 1
 		end
@@ -203,19 +272,7 @@ function M.ApplyEdits(text, edits)
 
 		if not line then return #text end
 
-		-- the character of a line that is past the end of it is the end of it
-		local units = 0
-		local byte = 1
-
-		while byte <= #line and units < position.character do
-			local c = line:byte(byte)
-			local length = c < 0x80 and 1 or c < 0xE0 and 2 or c < 0xF0 and 3 or 4
-			-- a character above 0xFFFF is two units
-			units = units + (length == 4 and 2 or 1)
-			byte = byte + length
-		end
-
-		return math.min(offset + byte - 1, #text)
+		return math.min(offset + bytes_before(line, position.character), #text)
 	end
 
 	local ordered = {}

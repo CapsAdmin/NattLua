@@ -11,6 +11,9 @@ local json = require("language_server.json")
 local EditorHelper = require("language_server.editor_helper")
 local formating = require("nattlua.other.formating")
 local path = require("nattlua.other.path")
+local positions = require("language_server.positions")
+local fs = require("nattlua.other.fs")
+local path_normalize = path.Normalize
 local coroutine_running = coroutine.running
 local coroutine_yield = coroutine.yield
 local lsp = {}
@@ -80,18 +83,26 @@ local SemanticTokenModifiers = {
 	"defaultLibrary", -- For symbols that are part of the standard library.
 }
 
-local function get_range(code--[[#: Code]], start--[[#: number]], stop--[[#: number]])--[[#: LspRange]]
-	local data = code:SubPosToLineChar(start, stop)
+-- the range of what SubPosToLineChar gives, with the characters counted the way an editor counts them
+local function range_of_data(code--[[#: Code]], data--[[#: any]])--[[#: LspRange]]
+	local text = code:GetString()
+	local line_start = data.line_start - 1
+	local line_stop = data.line_stop - 1
 	return {
 		start = {
-			line = data.line_start - 1,
-			character = data.character_start - 1,
+			line = line_start,
+			character = positions.ByteToUnit(text, line_start, data.character_start - 1),
 		},
 		["end"] = {
-			line = data.line_stop - 1,
-			character = data.character_stop, -- not sure about this
+			line = line_stop,
+			-- the column of the last byte is the number of bytes before the end
+			character = positions.ByteToUnit(text, line_stop, data.character_stop),
 		},
 	}
+end
+
+local function get_range(code--[[#: Code]], start--[[#: number]], stop--[[#: number]])--[[#: LspRange]]
+	return range_of_data(code, code:SubPosToLineChar(start, stop))
 end
 
 local editor_helper = EditorHelper.New()
@@ -289,6 +300,14 @@ local function to_lsp_path(url--[[#: string]])--[[#: string]]
 	return path.PathToUrlScheme(url)
 end
 
+-- the position that an editor gives is of characters in units, and the code is looked at in bytes
+local function byte_position(path--[[#: string]], position--[[#: {line = number, character = number}]])--[[#: number, number]]
+	if not editor_helper:IsLoaded(path) then return position.line, position.character end
+
+	local text = editor_helper:GetCode(path):GetString()
+	return position.line, positions.UnitToByte(text, position.line, position.character)
+end
+
 editor_helper:SetConfigFunction(function(path--[[#: string | nil]])
 	local original_path = path
 	local wdir = editor_helper:GetWorkingDirectory()
@@ -362,7 +381,41 @@ function editor_helper:OnDiagnostics(path--[[#: string]], data--[[#: List<|Diagn
 	}
 end
 
+-- what the editor can do, which is what the server may ask it to do
+lsp.client_capabilities = {}--[[# as Params]]
+local server_request_id = 0
+
+-- asks the editor to ask again for what it was given when the server did not look at the text yet
+function lsp.RequestRefresh()
+	local workspace = lsp.client_capabilities.workspace or {}
+
+	for _, what in ipairs{{"semanticTokens", "workspace/semanticTokens/refresh"}, {"inlayHint", "workspace/inlayHint/refresh"}} do
+		local capability = workspace[what[1]]
+
+		if type(capability) == "table" and capability.refreshSupport then
+			server_request_id = server_request_id + 1
+			lsp.Call{id = "nattlua-" .. server_request_id, method = what[2]}
+		end
+	end
+end
+
+-- the seconds until the server has something to do if it is not asked anything
+function lsp.GetIdleDelay()--[[#: number | nil]]
+	if lsp.shutdown_requested then return nil end
+
+	return editor_helper:GetNextRefreshDelay()
+end
+
+-- what the server does when it is not asked anything and the person has stopped typing
+function lsp.OnIdle()
+	if lsp.shutdown_requested then return end
+
+	if editor_helper:RefreshDirtyFiles() then lsp.RequestRefresh() end
+end
+
 lsp.methods["initialize"] = function(params--[[#: Params]])
+	lsp.client_capabilities = params.capabilities or {}
+
 	if params.workspaceFolders and params.workspaceFolders[1] then
 		editor_helper:SetWorkingDirectory(to_fs_path(params.workspaceFolders[1].uri))
 	elseif params.rootUri then
@@ -564,7 +617,9 @@ lsp.methods["textDocument/references"] = function(params--[[#: Params]])
 
 	if not editor_helper:EnsureAnalyzed(path) then return {} end
 
-	local items = editor_helper:GetReferences(path, params.position.line, params.position.character)
+	local line, character = byte_position(path, params.position)
+	local include_declaration = not (params.context and params.context.includeDeclaration == false)
+	local items = editor_helper:GetReferences(path, line, character, include_declaration)
 
 	local result = {}
 
@@ -630,7 +685,8 @@ do
 			return {isIncomplete = false, items = {}}
 		end
 
-		local keyvalues, data = editor_helper:GetKeyValuesForCompletion(path, params.position.line, params.position.character - 1)
+		local line, character = byte_position(path, params.position)
+		local keyvalues, data = editor_helper:GetKeyValuesForCompletion(path, line, character - 1)
 		local items = {}
 
 		if keyvalues then
@@ -676,14 +732,11 @@ lsp.methods["textDocument/inlayHint"] = function(params--[[#: Params]])
 
 	local result = {}
 
+	local start_line, start_character = byte_position(path, params.range.start)
+	local stop_line, stop_character = byte_position(path, params.range["end"])
+
 	for _, hint in ipairs(
-		editor_helper:GetInlayHints(
-			path,
-			params.range.start.line + 1,
-			params.range.start.character + 1,
-			params.range["end"].line + 1,
-			params.range["end"].character + 1
-		)
+		editor_helper:GetInlayHints(path, start_line + 1, start_character + 1, stop_line + 1, stop_character + 1)
 	) do
 		local range = get_range(editor_helper:GetCode(path), hint.start, hint.stop)
 		table.insert(
@@ -735,16 +788,18 @@ do
 		end
 
 		node.kind = symbol_kind[node.kind] or node.kind
+		local text = editor_helper:GetCode(path):GetString()
 
-		if node.node then
-			node.range = get_range(editor_helper:GetCode(path), node.node:GetStartStop())
-			node.selectionRange = get_range(editor_helper:GetCode(path), node.node:GetStartStop())
-			node.node = nil
+		-- the ranges are made with characters in bytes
+		if node.range then node.range = positions.RangeToUnits(text, node.range) end
 
-			if node.children then
-				for _, child in ipairs(node.children) do
-					translate(child, path)
-				end
+		if node.selectionRange then
+			node.selectionRange = positions.RangeToUnits(text, node.selectionRange)
+		end
+
+		if node.children then
+			for _, child in ipairs(node.children) do
+				translate(child, path)
 			end
 		end
 	end
@@ -830,25 +885,15 @@ lsp.methods["textDocument/documentHighlight"] = function(params--[[#: Params]])
 
 	if not editor_helper:IsAnalyzed(path) then return {} end
 
-	local highlights = editor_helper:GetUpvalueHighlightRanges(path, params.position.line, params.position.character)
+	local highlights = editor_helper:GetUpvalueHighlightRanges(path, byte_position(path, params.position))
 
 	if not highlights then return {} end
 
 	local result = {}
 
 	for i, range_data in ipairs(highlights) do
-		local range = {
-			start = {
-				line = range_data.line_start - 1,
-				character = range_data.character_start - 1,
-			},
-			["end"] = {
-				line = range_data.line_stop - 1,
-				character = range_data.character_stop,
-			},
-		}
 		table.insert(result, {
-			range = range,
+			range = range_of_data(editor_helper:GetCode(path), range_data),
 			kind = 1, -- Text
 		})
 	end
@@ -860,7 +905,7 @@ lsp.methods["textDocument/signatureHelp"] = function(params--[[#: Params]])
 
 	if not editor_helper:EnsureAnalyzed(path) then return {} end
 
-	local result = editor_helper:GetSignatureHelp(path, params.position.line, params.position.character)
+	local result = editor_helper:GetSignatureHelp(path, byte_position(path, params.position))
 	return result or {signatures = {}, activeSignature = 0, activeParameter = 0}
 end
 lsp.methods["textDocument/rename"] = function(params--[[#: Params]])
@@ -870,7 +915,8 @@ lsp.methods["textDocument/rename"] = function(params--[[#: Params]])
 
 	local lsp_path = to_lsp_path(params.textDocument.uri)
 	local edits = {}
-	local instructions = editor_helper:GetRenameInstructions(fs_path, params.position.line, params.position.character, params.newName)
+	local line, character = byte_position(fs_path, params.position)
+	local instructions = editor_helper:GetRenameInstructions(fs_path, line, character, params.newName)
 
 	if not instructions then return edits end
 
@@ -895,12 +941,28 @@ lsp.methods["textDocument/definition"] = function(params--[[#: Params]])
 
 	if not editor_helper:EnsureAnalyzed(path) then return {} end
 
-	local node = editor_helper:GetDefinition(path, params.position.line, params.position.character)
+	local node = editor_helper:GetDefinition(path, byte_position(path, params.position))
 
 	if node and node.GetStartStop then
 		local start, stop = node:GetStartStop()
-		local path = node:GetSourcePath() or path
-		path = to_fs_path(path)
+		local source = node:GetSourcePath() or path
+		local path = to_fs_path(source)
+
+		-- a path that is not absolute is of the code that comes with the server, like the definitions of
+		-- what is built in, which are where the server runs and not in the workspace of the editor
+		if
+			source:sub(1, 1) ~= "/" and
+			not editor_helper.OpenFiles[path_normalize(path)] and
+			not fs.is_file(path)
+		then
+			path = editor_helper:GetServerDirectory() .. "/" .. source
+		end
+
+		-- what is defined in code that is not a file is not somewhere to go to
+		if not editor_helper.OpenFiles[path_normalize(path)] and not fs.is_file(path) then
+			return {}
+		end
+
 		editor_helper:OpenFile(path, node.Code:GetString())
 
 		if not editor_helper:EnsureAnalyzed(path) then return {} end
@@ -918,7 +980,7 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 
 	if not editor_helper:EnsureAnalyzed(path) then return {} end
 
-	local data = editor_helper:GetHover(path, params.position.line, params.position.character)
+	local data = editor_helper:GetHover(path, byte_position(path, params.position))
 
 	if not data then return {} end
 
@@ -987,12 +1049,16 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 
 	local wtf = data.found_parents
 	local linepos
+	local linecode
 
 	if wtf[1] then
 		add_line("parent nodes:")
 		local min, max = wtf[1]:GetStartStop()
 
-		if min then linepos = wtf[1].Code:SubPosToLineChar(min, max) end
+		if min then
+			linecode = wtf[1].Code
+			linepos = linecode:SubPosToLineChar(min, max)
+		end
 
 		for i = 1, #wtf do
 			local min, max = wtf[i]:GetStartStop()
@@ -1000,7 +1066,7 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 		end
 	end
 
-	if not linepos then return {} end
+	if not linepos or not linecode then return {} end
 
 	if data.scope then
 		add_line("scope:")
@@ -1024,16 +1090,7 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 	markdown = markdown:gsub("\\", "BSLASH_")
 	return {
 		contents = markdown,
-		range = {
-			start = {
-				line = linepos.line_start - 1,
-				character = linepos.character_start - 1,
-			},
-			["end"] = {
-				line = linepos.line_stop - 1,
-				character = linepos.character_stop,
-			},
-		},
+		range = range_of_data(linecode, linepos),
 	}
 end
 lsp.methods["$/setTrace"] = function(params--[[#: Params]])

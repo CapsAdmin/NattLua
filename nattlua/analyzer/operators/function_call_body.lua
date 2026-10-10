@@ -492,7 +492,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 				end
 
 				-- this will error down the line if something is wrong with the input signature
-				self:CreateLocalValue(identifier.value:GetValueString(), val)
+				self:CreateLocalValue(identifier.value:GetValueString(), val):SetParameterNode(identifier)
 			end
 		end
 

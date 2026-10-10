@@ -26,6 +26,7 @@ local Emitter = require("nattlua.emitter.emitter").New
 local BuildBaseEnvironment = require("nattlua.base_environment").BuildBaseEnvironment
 local runtime_env, typesystem_env, base_node_to_type = BuildBaseEnvironment()
 local path_util = require("nattlua.other.path")
+local positions = require("language_server.positions")
 local Token = require("nattlua.lexer.token")
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
@@ -52,6 +53,7 @@ local META = class.CreateTemplate("editor_helper")
 	OpenFiles = Map<|string, boolean|>,
 	VisibleFiles = Map<|string, boolean|>,
 	PublishedDiagnostics = Map<|string, boolean|>,
+	PublishedSyntaxErrors = Map<|string, boolean|>,
 	UseVisibleFilesForOpen = boolean,
 	InteractiveRefreshDelay = number,
 	-- the language server sets what it wants done while a long task is running, and the time it uses
@@ -82,6 +84,16 @@ local function apply_format_emitter_defaults(emitter_config--[[#: AnyTable]])
 	for k, v in pairs(format_emitter_defaults) do
 		if emitter_config[k] == nil then emitter_config[k] = v end
 	end
+end
+
+-- where the server runs, which is not the workspace of the editor: the code that comes with the server, like
+-- the definitions of what is built in, is where it runs
+local function server_directory()--[[#: string]]
+	return (fs.get_current_directory--[[# as function=()>(string)]])()
+end
+
+function META:GetServerDirectory()--[[#: string]]
+	return server_directory()
 end
 
 function META:SetWorkingDirectory(dir--[[#: string]])
@@ -140,6 +152,7 @@ function META.New()
 			OpenFiles = {}--[[# as Map<|string, boolean|>]],
 			VisibleFiles = {}--[[# as Map<|string, boolean|>]],
 			PublishedDiagnostics = {}--[[# as Map<|string, boolean|>]],
+			PublishedSyntaxErrors = {}--[[# as Map<|string, boolean|>]],
 			UseVisibleFilesForOpen = false--[[# as boolean]],
 			InteractiveRefreshDelay = 0.25--[[# as number]],
 			OnYield = false--[[# as false | function=(any)>(any)]],
@@ -148,6 +161,22 @@ function META.New()
 		},
 		true
 	)
+end
+
+-- where a variable is declared. A parameter is a variable of the signature of the function, and of every
+-- time the function is analyzed for a call, which are different variables of the same parameter
+local function declaration_of(upvalue--[[#: any]])--[[#: any]]
+	if not upvalue then return nil end
+
+	local parameter = upvalue:GetParameterNode()
+
+	if parameter then return parameter end
+
+	local identifier = upvalue:GetIdentifier()
+
+	if identifier and type(identifier) == "table" and identifier.GetStartStop then
+		return identifier
+	end
 end
 
 function META:NodeToType(obj--[[#: any]])--[[#: any]]
@@ -266,7 +295,62 @@ do
 		return self:GetTime() - dirty_since < (self.InteractiveRefreshDelay or 0)
 	end
 
-	function META:GetFile(path--[[#: string]])--[[#: FileData]]
+	-- whether a document that was changed is looked at without being asked for, which it is when it is one that
+-- the person sees
+function META:IsRefreshedWhenIdle(path--[[#: string]])--[[#: boolean]]
+	if not self.OpenFiles[path] then return false end
+
+	if self.UseVisibleFilesForOpen and not self.VisibleFiles[path] then return false end
+
+	return true
+end
+
+-- the seconds until the first of the documents that were changed is to be looked at, nil if there is no
+-- such document. The documents are looked at when the person has stopped typing
+function META:GetNextRefreshDelay()--[[#: number | nil]]
+	local soonest--[[#: number | nil]]
+
+	for path in pairs(self.DirtyFiles) do
+		if self:IsRefreshedWhenIdle(path) and self.DirtySince[path] then
+			local left = math.max(self.DirtySince[path] + (self.InteractiveRefreshDelay or 0) - self:GetTime(), 0)
+
+			if not soonest or left < soonest then soonest = left end
+		end
+	end
+
+	return soonest
+end
+
+-- looks at the documents that were changed for as long as they were not asked for, which says what is wrong
+-- with them. Returns true if there was one
+function META:RefreshDirtyFiles()--[[#: boolean]]
+	local due = {}--[[# as List<|string|>]]
+
+	for path in pairs(self.DirtyFiles) do
+		if
+			self:IsRefreshedWhenIdle(path) and
+			self.DirtySince[path] and
+			self:GetTime() - self.DirtySince[path] >= (self.InteractiveRefreshDelay or 0)
+		then
+			table.insert(due, path)
+		end
+	end
+
+	for _, path in ipairs(due) do
+		self:Yield()
+
+		-- a document that is only read is not analyzed
+		if self:IsLightLspMode(path) then
+			self:EnsureParsed(path)
+		else
+			self:EnsureAnalyzed(path)
+		end
+	end
+
+	return due[1] ~= nil
+end
+
+function META:GetFile(path--[[#: string]])--[[#: FileData]]
 		path = path_util.Normalize(path)
 
 		if not self.LoadedFiles[path] then
@@ -901,12 +985,27 @@ function META:Recompile(
 		self:Yield()
 
 		if should_publish(name) then
-			next_published[normalize_path(name)] = true
+			local key = normalize_path(name) --[[# as string]]
 
-			if #data > 0 then
-				self:OnDiagnostics(name, data)
+			if target_state == "parsed" and #data == 0 and not self.PublishedSyntaxErrors[key] then
+				-- the text was only read and not analyzed, so there is nothing to say about what the
+				-- analysis said before, which is not to be taken back by it
+				next_published[key] = self.PublishedDiagnostics[key]
 			else
-				self:OnClearDiagnostics(name)
+				next_published[key] = true
+				local has_syntax_error = false
+
+				for _, diagnostic in ipairs(data) do
+					if diagnostic.severity == "fatal" then has_syntax_error = true end
+				end
+
+				self.PublishedSyntaxErrors[key] = has_syntax_error or nil
+
+				if #data > 0 then
+					self:OnDiagnostics(name, data)
+				else
+					self:OnClearDiagnostics(name)
+				end
 			end
 		end
 	end
@@ -1022,6 +1121,7 @@ function META:CloseFile(path--[[#: string]])--[[#: nil]]
 	path = path_util.Normalize(path)
 	self.OpenFiles[path] = nil
 	self.PublishedDiagnostics[path] = nil
+	self.PublishedSyntaxErrors[path] = nil
 	self:ClearDirty(path)
 	self:SetFileContent(path, nil)
 	self:UnloadFile(path)
@@ -1354,8 +1454,14 @@ local function find_builtin_definition_node(token--[[#: Token | nil]])--[[#: Sou
 		table.insert(search_specs, {anchor = "function " .. root_name, symbol = root_name})
 	end
 
-	for _, builtin_path in ipairs(file_candidates) do
-		local content = fs.read(builtin_path)
+	for _, relative_path in ipairs(file_candidates) do
+		local content = fs.read(relative_path)
+		-- the definitions are where the server runs, which is not the workspace of the editor
+		local builtin_path = relative_path
+
+		if content and builtin_path:sub(1, 1) ~= "/" then
+			builtin_path = server_directory() .. "/" .. builtin_path
+		end
 
 		if content then
 			for _, spec in ipairs(search_specs) do
@@ -1446,6 +1552,23 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 		if mapped and mapped.GetStartStop then return mapped end
 
 		return nil
+	end
+
+	-- a variable is made where it is declared, which is told by the variable and not by the type that
+	-- it has, as the type of many variables is the same
+	if token.type == "letter" then
+		local declaration = declaration_of(token:FindUpvalue())
+
+		if declaration then
+			-- the name of a parameter is not its type
+			local name = declaration.Type == "expression_value" and declaration.value
+
+			if name and name.start and declaration.type_expression then
+				return create_source_node(declaration.Code:GetName(), declaration.Code:GetString(), name.start, name.stop)
+			end
+
+			return declaration
+		end
 	end
 
 	local all_types = token:FindType()
@@ -1801,7 +1924,30 @@ do
 end
 
 -- tokens when it is a variable, and the nodes of what made the type when it is not
-function META:GetReferences(path--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: List<|any|>]]
+-- the start and the end of the name where a variable is declared
+local function declaration_name_range(declaration--[[#: any]])--[[#: number | nil, number | nil]]
+	if not declaration then return nil, nil end
+
+	-- a token is a declaration of a function, the identifier of a variable is a node that has its token
+	if declaration.start and declaration.stop then return declaration.start, declaration.stop end
+
+	local name = declaration.value
+
+	if type(name) == "table" and name.start then return name.start, name.stop end
+
+	if declaration.GetStartStop then return declaration:GetStartStop() end
+
+	return nil, nil
+end
+
+-- include_declaration is whether the place where the variable is declared is one of the references, which it
+-- is unless it is false
+function META:GetReferences(
+	path--[[#: string]],
+	line--[[#: number]],
+	character--[[#: number]],
+	include_declaration--[[#: boolean | nil]]
+)--[[#: List<|any|>]]
 	local token, data = self:FindToken(path, line, character)
 
 	if not token then return {} end
@@ -1810,15 +1956,29 @@ function META:GetReferences(path--[[#: string]], line--[[#: number]], character-
 
 	if upvalue then
 		local references = {}--[[# as List<|Token|>]]
+		local declaration = declaration_of(upvalue)
+		local declaration_start, declaration_stop
+
+		if include_declaration == false then
+			declaration_start, declaration_stop = declaration_name_range(declaration)
+		end
 
 		for path, data in pairs(self.LoadedFiles) do
 			for _, v in ipairs(data.tokens) do
-				if
-					v:FindUpvalue() == upvalue and
-					v.type == "letter" and
-					v:GetValueString() == token:GetValueString()
-				then
-					table.insert(references, v)
+				if v.type == "letter" and v:GetValueString() == token:GetValueString() then
+					local other = v:FindUpvalue()
+
+					if
+						other == upvalue or
+						(
+							declaration and
+							declaration_of(other) == declaration
+						)
+					then
+						if not (declaration_start and v.start == declaration_start and v.stop == declaration_stop) then
+							table.insert(references, v)
+						end
+					end
 				end
 			end
 		end
@@ -1865,7 +2025,15 @@ do
 			return name
 		end
 
-		local function add_symbol(name--[[#: any]], kind--[[#: string]], n--[[#: any]], parent_symbols--[[#: List<|Symbol|> | nil]])--[[#: Symbol | nil]]
+		-- the name is what is selected of a symbol that is a statement, the range is all of the statement. The
+		-- characters of both are in bytes
+		local function add_symbol(
+			name--[[#: any]],
+			kind--[[#: string]],
+			n--[[#: any]],
+			parent_symbols--[[#: List<|Symbol|> | nil]],
+			name_node--[[#: any]]
+		)--[[#: Symbol | nil]]
 			name = normalize_symbol_name(name)
 
 			if not name then return end
@@ -1875,18 +2043,37 @@ do
 			if not start then return end
 
 			local code = self:GetCode(path)
-			local range_data = code:SubPosToLineChar(start, stop)
+
+			local function range_of(start--[[#: number]], stop--[[#: number]])
+				local range_data = code:SubPosToLineChar(start, stop)
+				return {
+					start = {line = range_data.line_start - 1, character = range_data.character_start - 1},
+					["end"] = {line = range_data.line_stop - 1, character = range_data.character_stop},
+				}
+			end
+
+			local selection_start, selection_stop = start, stop
+
+			if name_node then
+				local name_start, name_stop
+
+				if name_node.GetStartStop then
+					name_start, name_stop = name_node:GetStartStop()
+				else
+					name_start, name_stop = name_node.start, name_node.stop
+				end
+
+				-- only if it is in the statement
+				if name_start and name_start >= start and name_stop <= stop then
+					selection_start, selection_stop = name_start, name_stop
+				end
+			end
+
 			local symbol = {
 				name = name,
 				kind = kind,
-				range = {
-					start = {line = range_data.line_start - 1, character = range_data.character_start - 1},
-					["end"] = {line = range_data.line_stop - 1, character = range_data.character_stop},
-				},
-				selectionRange = {
-					start = {line = range_data.line_start - 1, character = range_data.character_start - 1},
-					["end"] = {line = range_data.line_stop - 1, character = range_data.character_stop},
-				},
+				range = range_of(start, stop),
+				selectionRange = range_of(selection_start, selection_stop),
 				children = {},
 			}
 			table.insert(parent_symbols or symbols, symbol)
@@ -1909,7 +2096,8 @@ do
 							"function",
 						"Function",
 						child,
-						current_symbols
+						current_symbols,
+						child.tokens["identifier"]
 					)
 				elseif
 					child.Type == "statement_local_assignment" or
@@ -1917,7 +2105,7 @@ do
 				then
 					if child.left then
 						for _, expr in ipairs(child.left) do
-							symbol = add_symbol(expr:Render(), "Variable", child, current_symbols)
+							symbol = add_symbol(expr:Render(), "Variable", child, current_symbols, expr)
 						end
 					end
 				elseif child.Type == "statement_local_type_function" then
@@ -1927,7 +2115,8 @@ do
 							"type function",
 						"Function",
 						child,
-						current_symbols
+						current_symbols,
+						child.tokens["identifier"]
 					)
 				end
 
@@ -2086,6 +2275,7 @@ do
 		if not self:IsLoaded(path) then return {} end
 
 		local data = self:GetFile(path)
+		local code_text = data.code:GetString()
 		local integers = {}--[[# as List<|number|>]]
 		local last_y = 0
 		local last_x = 0
@@ -2125,8 +2315,9 @@ do
 			local lines = stringx.split(token:GetValueString(), "\n")
 			local line_start = pos_data.line_start - 1
 			local line_stop = pos_data.line_stop - 1
-			local char_start = pos_data.character_start - 1
-			local char_stop = pos_data.character_stop - 1
+			-- the editor counts characters in utf-16 units, the code is in bytes
+			local char_start = positions.ByteToUnit(code_text, line_start, pos_data.character_start - 1)
+			local char_stop = positions.ByteToUnit(code_text, line_stop, pos_data.character_stop - 1)
 			--
 			local start_line = table.remove(lines, 1)
 			local middle_lines
@@ -2134,7 +2325,7 @@ do
 			if #lines > 1 then middle_lines = lines end
 
 			if start_line then
-				local len = #start_line
+				local len = positions.Units(start_line)
 				local y = line_start - last_y
 				local x = char_start - last_x
 
@@ -2153,7 +2344,7 @@ do
 
 			if middle_lines then
 				for i, line in ipairs(middle_lines) do
-					local len = #line
+					local len = positions.Units(line)
 					local y = line_start - last_y + i
 					local x = 0
 

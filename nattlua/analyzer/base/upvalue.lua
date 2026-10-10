@@ -26,6 +26,9 @@ META:GetSet("UseCount", 0)
 META:GetSet("RuntimeUseCount", 0)
 META:GetSet("TypesystemUseCount", 0)
 META:GetSet("Identifier", false--[[# as any]])
+-- the parameter that the variable is the value of while the function is analyzed for a call, as the
+-- variable that is made for every call is another than the one of the parameter in its signature
+META:GetSet("ParameterNode", false--[[# as any]])
 META:IsSet("FromForLoop", false--[[# as boolean]])
 
 function META:SetTruthyFalsyUnion(t--[[#: any]], f--[[#: any]])
@@ -116,6 +119,7 @@ function META.New(obj--[[#: any]])
 		Shadow = false,
 		Position = false,
 		Scope = false,
+		ParameterNode = false,
 		mutator = require("nattlua.analyzer.mutator").Linear(),
 		UseCount = 0,
 		RuntimeUseCount = 0,

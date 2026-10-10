@@ -447,3 +447,59 @@ test("what is printed is not what is said to the editor", function()
 		)
 	end)
 end)
+
+test("the editor is asked to ask again when the server looked at the text, if it can be asked", function()
+	local client = LSP.New():Start()
+	local ok, err = xpcall(function()
+		client:Initialize({
+			capabilities = {
+				workspace = {
+					semanticTokens = {refreshSupport = true},
+					inlayHint = {refreshSupport = true},
+				},
+			},
+		})
+		local document = client:Open("main.nlua", DEFAULT_CODE)
+		client:Show(document)
+		client:WaitForDiagnostics(document)
+		local mark = client:Mark()
+		client:Change(document, DEFAULT_CODE .. "local y = 1\n")
+		local request = client:WaitFor(function(message)
+			return message.method == "workspace/semanticTokens/refresh" and message.id ~= nil
+		end, 5, mark)
+		assert(request, "the editor was not asked to refresh the semantic tokens")
+		local hints = client:WaitFor(function(message)
+			return message.method == "workspace/inlayHint/refresh" and message.id ~= nil
+		end, 5, mark)
+		assert(hints, "the editor was not asked to refresh the inlay hints")
+		-- the editor answers what it was asked, which is not answered by the server
+		local after = client:Mark()
+		client:Send({jsonrpc = "2.0", id = request.id, result = json.null})
+		client:Send({jsonrpc = "2.0", id = hints.id, result = json.null})
+		client:Wait(0.5)
+
+		for _, message in ipairs(client:Messages(after)) do
+			assert(message.error == nil, "the answer of the editor was answered with an error: " .. json_of(message))
+		end
+
+		client:Stop()
+	end, debug.traceback)
+	client:Kill()
+
+	if not ok then error(err, 0) end
+end)
+
+test("the editor is not asked to refresh anything when it did not say that it can", function()
+	session(function(client)
+		local document = client:Open("main.nlua", DEFAULT_CODE)
+		client:Show(document)
+		client:WaitForDiagnostics(document)
+		local mark = client:Mark()
+		client:Change(document, DEFAULT_CODE .. "local y = 1\n")
+		client:Wait(1.2)
+
+		for _, message in ipairs(client:Messages(mark)) do
+			assert(not (message.method and message.id ~= nil), "the editor was asked something: " .. json_of(message))
+		end
+	end)
+end)
