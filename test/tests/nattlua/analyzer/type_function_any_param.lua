@@ -148,13 +148,13 @@ analyze[[
 -- Chaining: generic function that calls another generic function
 -- internally, both using type function return types
 -- ============================================================
---[[ TODO: this is a separate bug to investigate, the code after a call to a function that has a type
-function in its return type used to not be analyzed at all, so it was never seen that in a generic function
-with an argument that is a union a check of a field does not narrow it:
+--[[ TODO: the code after a call to a function that has a type function in its return type used to not be
+analyzed at all, so it was never seen that map does not work as it is written. A function with <|T|> before
+its arguments is a type function, its body is run in the typesystem where nothing is narrowed, so
 if result.ok then
 	result.value
 end
-says that result has the member with ok = false
+says that result has the member with ok = false. Whether such a function should narrow is not decided
 analyze[[
     local type function Wrapper<|T: any, E: any|>
         return {
