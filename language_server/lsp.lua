@@ -1,4 +1,11 @@
 --DONT_ANALYZE
+--[[#local type { Code } = import("~/nattlua/code.lua")]]
+-- what a client sends is json, and which fields it has depends on the method that is called
+--[[#type Params = {[string] = any}]]
+-- a symbol as it is made into json, the fields that are added or taken away depend on where it is from
+--[[#type LspNode = {[string] = any}]]
+--[[#type LspRange = {start = {line = number, character = number}, ["end"] = {line = number, character = number}}]]
+--[[#type CachedTokens = {result_id = string, data = List<|number|>, path = string | nil}]]
 local b64 = require("language_server.base64")
 local EditorHelper = require("language_server.editor_helper")
 local formating = require("nattlua.other.formating")
@@ -6,18 +13,19 @@ local path = require("nattlua.other.path")
 local coroutine_running = coroutine.running
 local coroutine_yield = coroutine.yield
 local lsp = {}
-lsp.methods = {}
-lsp.cancelled_requests = {}
+lsp.methods = {}--[[# as Map<|string, function=(Params)>(any)|>]]
+-- the id of a request is a number or a string
+lsp.cancelled_requests = {}--[[# as Map<|number | string, boolean|>]]
 
-function lsp.CancelRequest(id)
+function lsp.CancelRequest(id--[[#: number | string | nil]])--[[#: nil]]
 	if id ~= nil then lsp.cancelled_requests[id] = true end
 end
 
-function lsp.ClearCancelledRequest(id)
+function lsp.ClearCancelledRequest(id--[[#: number | string | nil]])--[[#: nil]]
 	if id ~= nil then lsp.cancelled_requests[id] = nil end
 end
 
-function lsp.IsRequestCancelled(id)
+function lsp.IsRequestCancelled(id--[[#: number | string | nil]])--[[#: boolean]]
 	return id ~= nil and lsp.cancelled_requests[id] == true or false
 end
 
@@ -71,7 +79,7 @@ local SemanticTokenModifiers = {
 	"defaultLibrary", -- For symbols that are part of the standard library.
 }
 
-local function get_range(code, start, stop)
+local function get_range(code--[[#: Code]], start--[[#: number]], stop--[[#: number]])--[[#: LspRange]]
 	local data = code:SubPosToLineChar(start, stop)
 	return {
 		start = {
@@ -87,18 +95,18 @@ end
 
 local editor_helper = EditorHelper.New()
 lsp.editor_helper = editor_helper
-editor_helper.debug = false
-editor_helper.OnYield = function()
+editor_helper.debug = false--[[# as boolean]]
+editor_helper.OnYield = function(_--[[#: any]])
 	return lsp.Checkpoint()
 end
 local semantic_token_cache = {
-	next_id = 0,
-	by_path = {},
-	by_result_id = {},
+	next_id = 0--[[# as number]],
+	by_path = {}--[[# as Map<|string, CachedTokens|>]],
+	by_result_id = {}--[[# as Map<|string, CachedTokens|>]],
 }
 
-local function copy_integer_array(data)
-	local copy = {}
+local function copy_integer_array(data--[[#: List<|number|>]])--[[#: List<|number|>]]
+	local copy = {}--[[# as List<|number|>]]
 
 	for i = 1, #data do
 		copy[i] = data[i]
@@ -107,7 +115,7 @@ local function copy_integer_array(data)
 	return copy
 end
 
-local function arrays_equal(a, b)
+local function arrays_equal(a--[[#: List<|number|>]], b--[[#: List<|number|>]])--[[#: boolean]]
 	if #a ~= #b then return false end
 
 	for i = 1, #a do
@@ -117,12 +125,12 @@ local function arrays_equal(a, b)
 	return true
 end
 
-local function next_semantic_result_id()
+local function next_semantic_result_id()--[[#: string]]
 	semantic_token_cache.next_id = semantic_token_cache.next_id + 1
 	return tostring(semantic_token_cache.next_id)
 end
 
-local function store_semantic_tokens(fs_path, data)
+local function store_semantic_tokens(fs_path--[[#: string]], data--[[#: List<|number|>]])--[[#: string, List<|number|>]]
 	fs_path = path.Normalize(fs_path)
 	local existing = semantic_token_cache.by_path[fs_path]
 
@@ -144,7 +152,7 @@ local function store_semantic_tokens(fs_path, data)
 	return result_id, stored.data
 end
 
-local function clear_semantic_tokens(fs_path)
+local function clear_semantic_tokens(fs_path--[[#: string]])--[[#: nil]]
 	fs_path = path.Normalize(fs_path)
 	local existing = semantic_token_cache.by_path[fs_path]
 
@@ -153,7 +161,7 @@ local function clear_semantic_tokens(fs_path)
 	semantic_token_cache.by_path[fs_path] = nil
 end
 
-local function compute_semantic_token_edit(old_data, new_data)
+local function compute_semantic_token_edit(old_data--[[#: List<|number|>]], new_data--[[#: List<|number|>]])--[[#: {start = number, deleteCount = number, data = List<|number|>}]]
 	local prefix = 0
 	local old_len = #old_data
 	local new_len = #new_data
@@ -171,7 +179,7 @@ local function compute_semantic_token_edit(old_data, new_data)
 	end
 
 	local delete_count = old_len - prefix - suffix
-	local inserted = {}
+	local inserted = {}--[[# as List<|number|>]]
 
 	for i = prefix + 1, new_len - suffix do
 		inserted[#inserted + 1] = new_data[i]
@@ -184,7 +192,7 @@ local function compute_semantic_token_edit(old_data, new_data)
 	}
 end
 
-local function build_semantic_tokens_full(fs_path)
+local function build_semantic_tokens_full(fs_path--[[#: string]])--[[#: Params]]
 	if editor_helper:ShouldDeferInteractiveRefresh(fs_path) then
 		local normalized_path = path.Normalize(fs_path)
 		local existing = semantic_token_cache.by_path[normalized_path]
@@ -208,7 +216,7 @@ local function build_semantic_tokens_full(fs_path)
 	}
 end
 
-local function build_semantic_tokens_delta(fs_path, previous_result_id)
+local function build_semantic_tokens_delta(fs_path--[[#: string]], previous_result_id--[[#: string]])--[[#: Params]]
 	if editor_helper:ShouldDeferInteractiveRefresh(fs_path) then
 		local normalized_path = path.Normalize(fs_path)
 		local previous = semantic_token_cache.by_result_id[previous_result_id]
@@ -250,14 +258,17 @@ local function build_semantic_tokens_delta(fs_path, previous_result_id)
 
 	local previous = semantic_token_cache.by_result_id[previous_result_id]
 
-	if not previous or previous.path ~= fs_path then
-		return build_semantic_tokens_full(fs_path)
-	end
+	if not previous then return build_semantic_tokens_full(fs_path) end
 
+	-- two conditions and not one with an or, as the analysis loses that previous is not nil after an or like that
+	if previous.path ~= fs_path then return build_semantic_tokens_full(fs_path) end
+
+	-- storing the new tokens changes the cache that this was found in
+	local previous_data = previous.data
 	local latest_data = editor_helper:GetSemanticTokens(fs_path)
 	local result_id, stored_data = store_semantic_tokens(fs_path, latest_data)
 
-	if previous_result_id == result_id or arrays_equal(previous.data, stored_data) then
+	if previous_result_id == result_id or arrays_equal(previous_data, stored_data) then
 		return {
 			edits = {},
 			resultId = result_id,
@@ -265,20 +276,20 @@ local function build_semantic_tokens_delta(fs_path, previous_result_id)
 	end
 
 	return {
-		edits = {compute_semantic_token_edit(previous.data, stored_data)},
+		edits = {compute_semantic_token_edit(previous_data, stored_data)},
 		resultId = result_id,
 	}
 end
 
-local function to_fs_path(url)
+local function to_fs_path(url--[[#: string]])--[[#: string]]
 	return path.UrlSchemeToPath(url, editor_helper:GetWorkingDirectory())
 end
 
-local function to_lsp_path(url)
+local function to_lsp_path(url--[[#: string]])--[[#: string]]
 	return path.PathToUrlScheme(url)
 end
 
-editor_helper:SetConfigFunction(function(path)
+editor_helper:SetConfigFunction(function(path--[[#: string | nil]])
 	local original_path = path
 	local wdir = editor_helper:GetWorkingDirectory()
 	path = path or wdir
@@ -308,7 +319,7 @@ editor_helper:SetConfigFunction(function(path)
 	end
 end)
 
-function editor_helper:OnClearDiagnostics(path)
+function editor_helper:OnClearDiagnostics(path--[[#: string]])
 	lsp.Call{
 		method = "textDocument/publishDiagnostics",
 		params = {
@@ -318,7 +329,7 @@ function editor_helper:OnClearDiagnostics(path)
 	}
 end
 
-function editor_helper:OnDiagnostics(path, data)
+function editor_helper:OnDiagnostics(path--[[#: string]], data--[[#: List<|Diagnostic|>]])
 	local DiagnosticSeverity = {
 		error = 1,
 		fatal = 1, -- from lexer and parser
@@ -351,7 +362,7 @@ function editor_helper:OnDiagnostics(path, data)
 	}
 end
 
-lsp.methods["initialize"] = function(params)
+lsp.methods["initialize"] = function(params--[[#: Params]])
 	if params.workspaceFolders and params.workspaceFolders[1] then
 		editor_helper:SetWorkingDirectory(to_fs_path(params.workspaceFolders[1].uri))
 	elseif params.rootUri then
@@ -403,10 +414,10 @@ lsp.methods["initialize"] = function(params)
 		},
 	}
 end
-lsp.methods["initialized"] = function(params)
+lsp.methods["initialized"] = function(params--[[#: Params]])
 	editor_helper:Initialize()
 end
-lsp.methods["textDocument/codeAction"] = function(params)
+lsp.methods["textDocument/codeAction"] = function(params--[[#: Params]])
 	local actions = {}
 	local has_unused = false
 
@@ -453,19 +464,25 @@ lsp.methods["textDocument/codeAction"] = function(params)
 
 	return actions
 end
-lsp.methods["nattlua/format"] = function(params)
+lsp.methods["nattlua/format"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 	local code = editor_helper:Format(params.code, path)
+
+	if not code then error("could not format " .. path) end
+
 	return {
 		code = b64.encode(code),
 	}
 end
-lsp.methods["textDocument/formatting"] = function(params)
+lsp.methods["textDocument/formatting"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 	local code = editor_helper:GetCurrentContent(path)
+
+	if not code then return {} end
+
 	local new_code = editor_helper:Format(code, path)
 
-	if new_code ~= code then
+	if new_code and new_code ~= code then
 		return {
 			{
 				range = {
@@ -479,27 +496,27 @@ lsp.methods["textDocument/formatting"] = function(params)
 
 	return {}
 end
-lsp.methods["shutdown"] = function(params)
+lsp.methods["shutdown"] = function(params--[[#: Params]])
 	table.print(params)
 end
-lsp.methods["textDocument/semanticTokens/full"] = function(params)
+lsp.methods["textDocument/semanticTokens/full"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 	return build_semantic_tokens_full(path)
 end
-lsp.methods["textDocument/semanticTokens/full/delta"] = function(params)
+lsp.methods["textDocument/semanticTokens/full/delta"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 	return build_semantic_tokens_delta(path, params.previousResultId)
 end
-lsp.methods["$/cancelRequest"] = function(params)
+lsp.methods["$/cancelRequest"] = function(params--[[#: Params]])
 	if params and params.id ~= nil then lsp.CancelRequest(params.id) end
 end
-lsp.methods["workspace/didChangeConfiguration"] = function(params)
+lsp.methods["workspace/didChangeConfiguration"] = function(params--[[#: Params]])
 	if params.settings and params.settings.nattlua then
 		editor_helper.workspace_config = params.settings.nattlua
 	end
 end
-lsp.methods["nattlua/visibleEditors"] = function(params)
-	local paths = {}
+lsp.methods["nattlua/visibleEditors"] = function(params--[[#: Params]])
+	local paths = {}--[[# as List<|string|>]]
 
 	if params and params.uris then
 		for i, uri in ipairs(params.uris) do
@@ -515,29 +532,27 @@ lsp.methods["nattlua/visibleEditors"] = function(params)
 		end
 	end
 end
-lsp.methods["textDocument/didOpen"] = function(params)
+lsp.methods["textDocument/didOpen"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 	editor_helper:OpenFile(path, params.textDocument.text)
 end
-lsp.methods["textDocument/didClose"] = function(params)
+lsp.methods["textDocument/didClose"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 	clear_semantic_tokens(path)
 	editor_helper:CloseFile(path)
 end
-lsp.methods["textDocument/didChange"] = function(params)
+lsp.methods["textDocument/didChange"] = function(params--[[#: Params]])
 	editor_helper:UpdateFile(to_fs_path(params.textDocument.uri), params.contentChanges[1].text)
 end
-lsp.methods["textDocument/didSave"] = function(params)
+lsp.methods["textDocument/didSave"] = function(params--[[#: Params]])
 	editor_helper:SaveFile(to_fs_path(params.textDocument.uri))
 end
-lsp.methods["textDocument/references"] = function(params)
+lsp.methods["textDocument/references"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 
 	if not editor_helper:EnsureAnalyzed(path) then return {} end
 
 	local items = editor_helper:GetReferences(path, params.position.line, params.position.character)
-
-	if not items then return {} end
 
 	local result = {}
 
@@ -596,7 +611,7 @@ do
 		operator = 24, -- operator
 		type_parameter = 25, -- generic type parameter
 	}
-	lsp.methods["textDocument/completion"] = function(params)
+	lsp.methods["textDocument/completion"] = function(params--[[#: Params]])
 		local path = to_fs_path(params.textDocument.uri)
 
 		if not editor_helper:EnsureAnalyzed(path) then
@@ -638,7 +653,7 @@ do
 	end
 end
 
-lsp.methods["textDocument/inlayHint"] = function(params)
+lsp.methods["textDocument/inlayHint"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 
 	if editor_helper:ShouldDeferInteractiveRefresh(path) then return {} end
@@ -702,7 +717,7 @@ do
 		TypeParameter = 26,
 	}
 
-	local function translate(node, path)
+	local function translate(node--[[#: LspNode]], path--[[#: string]])--[[#: nil]]
 		if node.name == nil or tostring(node.name):match("^%s*$") then
 			node.name = "<anonymous>"
 		end
@@ -722,7 +737,7 @@ do
 		end
 	end
 
-	lsp.methods["textDocument/documentSymbol"] = function(params)
+	lsp.methods["textDocument/documentSymbol"] = function(params--[[#: Params]])
 		local path = to_fs_path(params.textDocument.uri)
 
 		if editor_helper:ShouldDeferInteractiveRefresh(path) then
@@ -751,12 +766,12 @@ end
 
 if false--[[# as boolean]] then
 	-- Also implement the resolve method if you want to defer loading the details
-	lsp.methods["codeLens/resolve"] = function(params)
+	lsp.methods["codeLens/resolve"] = function(params--[[#: Params]])
 		-- This can be used to lazily load more detailed information when the user
 		-- interacts with the code lens
 		return params
 	end
-	lsp.methods["textDocument/codeLens"] = function(params)
+	lsp.methods["textDocument/codeLens"] = function(params--[[#: Params]])
 		do
 			return {}
 		end
@@ -794,7 +809,7 @@ if false--[[# as boolean]] then
 	end
 end
 
-lsp.methods["textDocument/documentHighlight"] = function(params)
+lsp.methods["textDocument/documentHighlight"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 
 	if editor_helper:ShouldDeferInteractiveRefresh(path) then return {} end
@@ -828,7 +843,7 @@ lsp.methods["textDocument/documentHighlight"] = function(params)
 
 	return result
 end
-lsp.methods["textDocument/signatureHelp"] = function(params)
+lsp.methods["textDocument/signatureHelp"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 
 	if not editor_helper:EnsureAnalyzed(path) then return {} end
@@ -836,7 +851,7 @@ lsp.methods["textDocument/signatureHelp"] = function(params)
 	local result = editor_helper:GetSignatureHelp(path, params.position.line, params.position.character)
 	return result or {signatures = {}, activeSignature = 0, activeParameter = 0}
 end
-lsp.methods["textDocument/rename"] = function(params)
+lsp.methods["textDocument/rename"] = function(params--[[#: Params]])
 	local fs_path = to_fs_path(params.textDocument.uri)
 
 	if not editor_helper:EnsureAnalyzed(fs_path) then return {} end
@@ -863,7 +878,7 @@ lsp.methods["textDocument/rename"] = function(params)
 		},
 	}
 end
-lsp.methods["textDocument/definition"] = function(params)
+lsp.methods["textDocument/definition"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 
 	if not editor_helper:EnsureAnalyzed(path) then return {} end
@@ -886,7 +901,7 @@ lsp.methods["textDocument/definition"] = function(params)
 
 	return {}
 end
-lsp.methods["textDocument/hover"] = function(params)
+lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 
 	if not editor_helper:EnsureAnalyzed(path) then return {} end
@@ -897,11 +912,11 @@ lsp.methods["textDocument/hover"] = function(params)
 
 	local markdown = ""
 
-	local function add_line(str)
+	local function add_line(str--[[#: string]])--[[#: nil]]
 		markdown = markdown .. str .. "\n\n"
 	end
 
-	local function add_code(str)
+	local function add_code(str--[[#: any]])--[[#: nil]]
 		add_line("```lua\n" .. tostring(str) .. "\n```")
 	end
 
@@ -1009,14 +1024,14 @@ lsp.methods["textDocument/hover"] = function(params)
 		},
 	}
 end
-lsp.methods["$/setTrace"] = function(params)
+lsp.methods["$/setTrace"] = function(params--[[#: Params]])
 	local value = params.value
 end
 
 do
 	local MessageType = {error = 1, warning = 2, info = 3, log = 4}
 
-	function lsp.ShowMessage(type, msg)
+	function lsp.ShowMessage(type--[[#: "error" | "warning" | "info" | "log"]], msg--[[#: string]])
 		lsp.Call{
 			method = "window/showMessage",
 			params = {
@@ -1026,7 +1041,7 @@ do
 		}
 	end
 
-	function lsp.LogMessage(type, msg)
+	function lsp.LogMessage(type--[[#: "error" | "warning" | "info" | "log"]], msg--[[#: string]])
 		lsp.Call{
 			method = "window/logMessage",
 			params = {
@@ -1036,7 +1051,7 @@ do
 		}
 	end
 
-	function lsp.PublishDecorations(path)
+	function lsp.PublishDecorations(path--[[#: string]])
 		local highlights = editor_helper:GetHighlightRanges(path)
 
 		if not highlights then return end
@@ -1066,8 +1081,10 @@ do
 end
 
 -- this can be overriden
-function lsp.Call(params)
-	if lsp.methods[params.method] then lsp.methods[params.method](params) end
+function lsp.Call(params--[[#: Params]])
+	local method = lsp.methods[params.method]
+
+	if method then method(params) end
 end
 
 return lsp

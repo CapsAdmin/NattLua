@@ -1168,7 +1168,7 @@ function META:PopContract()
 	table.remove(self.Contracts)
 end
 
-function META:HasLiteralKeys()
+function META:HasLiteralKeys()--[[#: boolean]]
 	if self:IsSuppressed() then return true end
 
 	local contract = self:GetContract()

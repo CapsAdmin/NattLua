@@ -1809,7 +1809,7 @@ function META:GetReferences(path--[[#: string]], line--[[#: number]], character-
 	local upvalue = token:FindUpvalue()
 
 	if upvalue then
-		local references = {}
+		local references = {}--[[# as List<|Token|>]]
 
 		for path, data in pairs(self.LoadedFiles) do
 			for _, v in ipairs(data.tokens) do
