@@ -17,6 +17,7 @@ return {
 
 		local returns = loop_scope:GetNearestFunctionScope().returns
 		local ended_by_return = false
+		local ended_by_break = false
 
 		-- Execute the repeat loop
 		for i = 1, max_iterations do
@@ -37,6 +38,7 @@ return {
 
 			if not should_continue then
 				if break_reason == "certain_break" then
+					ended_by_break = true
 					self:ClearBreak()
 
 					if self:IsRuntime() and count == 1 then
@@ -49,6 +51,7 @@ return {
 					break
 				elseif break_reason == "uncertain_break" then
 					-- Mark uncertainty for widening in subsequent code
+					ended_by_break = true
 					self:PushBreakUncertainty(loop_scope, true)
 					self:ClearBreak()
 
@@ -120,6 +123,10 @@ return {
 
 		-- Clean up the loop context
 		self:PopLoopContext(loop_scope)
+
+		-- a loop that is left when its condition is true, and it is always false, and is not left with a break
+		-- never ends, so what is after it is not run
+		if not ended_by_break and final_condition:IsCertainlyFalse() then self:EndFlow() end
 		-- Apply final mutations
 		self.narrowing_store:ClearTracked()
 	end,

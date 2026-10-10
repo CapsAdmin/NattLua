@@ -319,9 +319,10 @@ return function(META--[[#: ref any]])
 		end
 	end
 
-	-- calling a function that always throws ends what is run after the call, if the call is run. A call in a
-	-- branch that might not be run only makes the function maybe end there, like a return does
-	function META:ThrowByCall()
+	-- what is run after this in the scope is not run, like after a return, if this is run. In a branch that
+	-- might not be run it only makes the function maybe end here. It is what a call to a function that always
+	-- throws does, and a loop that never ends
+	function META:EndFlow()
 		local scope = self:GetScope()
 
 		-- the root scope of a function is certain, as it is for a return

@@ -41,6 +41,7 @@ return {
 		local count = 0
 		local loop_scope = self:PushLoopContext(statement, obj)
 		local returns = loop_scope:GetNearestFunctionScope().returns
+		local ended_by_break = false
 
 		for i = 1, max_iterations do
 			count = count + 1
@@ -55,6 +56,7 @@ return {
 
 			if not should_continue then
 				if break_reason == "certain_break" then
+					ended_by_break = true
 					self:ClearBreak()
 
 					if self:IsRuntime() and count == 1 then
@@ -65,6 +67,7 @@ return {
 
 					break
 				elseif break_reason == "uncertain_break" then
+					ended_by_break = true
 					self:ClearBreak()
 
 					if self:IsRuntime() then
@@ -112,5 +115,8 @@ return {
 		end
 
 		self:PopLoopContext(loop_scope)
+
+		-- a loop that is always true and is not left with a break never ends, so what is after it is not run
+		if not ended_by_break and obj:IsCertainlyTrue() then self:EndFlow() end
 	end,
 }

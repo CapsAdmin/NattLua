@@ -640,3 +640,53 @@ test("every function that is found while the functions that were never called ar
 	]=]
 	equal(#diagnostics, 3)
 end)
+
+test("a function that ends with a loop that never ends does not return nothing", function()
+	local diagnostics = diagnose[=[
+		local function f(x: number): string
+			while true do
+				if x > 0.5 then return "a" end
+			end
+		end
+	]=]
+	equal(#diagnostics, 0)
+
+	local diagnostics = diagnose[=[
+		local function f(x: number): string
+			repeat
+				if x > 0.5 then return "a" end
+			until false
+		end
+	]=]
+	equal(#diagnostics, 0)
+end)
+
+test("a function that ends with a loop that can end returns nothing when it does", function()
+	local d = only[=[
+		local function f(x: number): string
+			while true do
+				if x > 0.5 then break end
+			end
+		end
+	]=]
+	equal(d.msg, "return #1: nil is not a subset of string")
+	equal(d.text, "string")
+
+	local d = only[=[
+		local function f(x: number): string
+			for i = 1, 10 do
+				if x > 0.5 then return "a" end
+			end
+		end
+	]=]
+	equal(d.msg, "return #1: nil is not a subset of string")
+
+	local d = only[=[
+		local function f(x: number): string
+			repeat
+				if x > 0.5 then break end
+			until false
+		end
+	]=]
+	equal(d.msg, "return #1: nil is not a subset of string")
+end)
