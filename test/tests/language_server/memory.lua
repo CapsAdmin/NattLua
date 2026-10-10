@@ -2,6 +2,7 @@
 -- compiler that it was loaded with, and that keeps all of the files that it imports, so what is kept is
 -- not the file but everything around it
 local EditorHelper = require("language_server.editor_helper")
+local path_util = require("nattlua.other.path")
 local LSPClient = require("test.helpers.lsp_client")
 local LSP = require("test.helpers.lsp_process")
 local lsp = require("language_server.lsp")
@@ -200,4 +201,31 @@ do -- the memory of what was released is given back when it is much, as the coll
 	_G.collectgarbage = collect
 
 	if not ok then error(err, 0) end
+end
+
+do -- a document that is not seen any more does not keep what it was compiled to, and is loaded when it is needed
+	local helper = helper_with{
+		["./memory_a.nlua"] = "return 1",
+		["./memory_b.nlua"] = "return 2",
+	}
+	helper:OpenFile("./memory_one.nlua", "local a = import(\"./memory_a.nlua\")\n")
+	helper:OpenFile("./memory_two.nlua", "local b = import(\"./memory_b.nlua\")\n")
+	helper:SetVisibleFiles{"./memory_one.nlua", "./memory_two.nlua"}
+	assert(helper:Recompile("./memory_one.nlua"))
+	assert(helper:Recompile("./memory_two.nlua"))
+	assert(helper:IsLoaded("./memory_a.nlua") and helper:IsLoaded("./memory_b.nlua"))
+	-- the person went to the other document
+	helper:SetVisibleFiles{"./memory_two.nlua"}
+	assert(not helper:IsLoaded("./memory_one.nlua"), "a document that is not seen is loaded")
+	assert(not helper:IsLoaded("./memory_a.nlua"), "what a document that is not seen imports is loaded")
+	assert(helper:IsLoaded("./memory_two.nlua") and helper:IsLoaded("./memory_b.nlua"), "what is seen is not loaded")
+	-- it is still a document that is open, and asking for it loads it
+	assert(helper.OpenFiles[path_util.Normalize("./memory_one.nlua")], "the document is not open any more")
+	assert(helper:GetFile("./memory_one.nlua").code:GetString():find("memory_a", 1, true), "the document is not loaded when it is asked for")
+	-- and it is when it is seen
+	helper:SetVisibleFiles{"./memory_one.nlua"}
+	assert(helper:Recompile("./memory_one.nlua"))
+	assert(helper:IsLoaded("./memory_a.nlua"), "what a document that is seen imports is not loaded")
+	assert(not helper:IsLoaded("./memory_two.nlua"), "a document that is not seen is loaded")
+	assert(not helper:IsLoaded("./memory_b.nlua"), "what a document that is not seen imports is loaded")
 end

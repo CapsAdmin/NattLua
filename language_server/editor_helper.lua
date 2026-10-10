@@ -359,6 +359,9 @@ end
 function META:GetFile(path--[[#: string]])--[[#: FileData]]
 		path = path_util.Normalize(path)
 
+		-- a document that is open and is not seen is not loaded
+		if not self.LoadedFiles[path] and self.OpenFiles[path] then self:EnsureParsed(path) end
+
 		if not self.LoadedFiles[path] then
 			self:DebugLog("[ " .. path .. " ] is not loaded")
 			self:DebugLog("=== these are loaded ===")
@@ -473,9 +476,34 @@ function META:SetVisibleFiles(paths--[[#: List<|string|> | nil]])--[[#: List<|st
 		end
 	end
 
+	local hidden = {}--[[# as List<|string|>]]
+
+	for path in pairs(self.VisibleFiles) do
+		if not next_visible[path] then table.insert(hidden, path) end
+	end
+
 	self.VisibleFiles = next_visible
 	self.UseVisibleFilesForOpen = true
+
+	for _, path in ipairs(hidden) do
+		self:EvictFile(path)
+	end
+
 	return newly_visible
+end
+
+-- A document that is not seen is not looked at, and what it was compiled to is the document and all of the
+-- files that it imports, hundreds of megabytes for each document that was seen in a session. It is compiled
+-- again when it is seen, which it is for every document that is seen
+function META:EvictFile(path--[[#: string]])--[[#: nil]]
+	if not self.OpenFiles[path] then return end
+
+	if not self.LoadedFiles[path] and not self.ImportsOf[path] then return end
+
+	self.LoadedFiles[path] = nil
+	self.ImportsOf[path] = nil
+
+	if self:ReleaseUnusedFiles() >= MANY_RELEASED_FILES then collectgarbage() end
 end
 
 function META:IsVisibleFile(path--[[#: string | nil]])--[[#: boolean]]
