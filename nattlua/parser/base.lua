@@ -18,6 +18,7 @@ local os_clock = os.clock
 local class = require("nattlua.other.class")
 local formating = require("nattlua.other.formating")
 local VirtualToken = require("nattlua.lexer.token").NewVirtualToken
+local runtime_syntax = require("nattlua.syntax.runtime")
 return function()
 	local META = class.CreateTemplate("parser")
 	--[[#type META.@SelfArgument = {
@@ -30,6 +31,8 @@ return function()
 		RootStatement = false | Node,
 		-- for the timeout check
 		in_ternary_middle = boolean | nil,
+		-- the labels and the gotos of the blocks that are being parsed, the innermost last
+		goto_blocks = List<|{labels = Map<|string, boolean|>, gotos = List<|Node|>}|>,
 		check_count = number,
 		start_time = false | number,
 		last_checkpoint_count = number,
@@ -77,6 +80,7 @@ return function()
 				tokens = tokens,
 				suppress_on_parsed_node = false,
 				RootStatement = false,
+				goto_blocks = {}--[[# as List<|{labels = Map<|string, boolean|>, gotos = List<|Node|>}|>]],
 				TealCompat = false,
 				dont_hoist_next_import = false,
 				imported = false,
@@ -355,6 +359,25 @@ return function()
 		return token.type == token_type
 	end
 
+	-- a name is a word that is not a keyword of the language. The words that are keywords of nattlua only, like
+	-- import and ref, can still be names
+	function META:IsName(offset--[[#: number | nil]])--[[#: boolean]]
+		local token = self.tokens[self.TokenPosition + (offset or 0)]
+		return token ~= nil and
+			token.type == "letter" and
+			not runtime_syntax:IsKeyword(token) and
+			not runtime_syntax:IsKeywordValue(token)
+	end
+
+	function META:ExpectName()--[[#: Token]]
+		if self:IsTokenType("letter") and not self:IsName() then
+			self:ErrorExpected("a name")
+			return self:NewToken("letter", "")
+		end
+
+		return self:ExpectTokenType("letter")
+	end
+
 	function META:ParseToken()--[[#: Token]]
 		local tk = self:GetToken()
 		self:Advance(1)
@@ -456,9 +479,21 @@ return function()
 		end
 	end
 
+	-- a function and the root are where the labels that a goto can go to stop
+	local function is_function_boundary(owner--[[#: Node | false]])--[[#: boolean]]
+		return not owner or owner.Type == "statement_root" or owner.Type:find("function", 1, true) ~= nil
+	end
+
+	-- these end the block that the statement is in, so there is nothing wrong with a return before them
+	local block_end = {["end"] = true, ["else"] = true, ["elseif"] = true, ["until"] = true}
+
 	function META:ParseStatementsUntilCondition(condition--[[#: function=(Token)>(boolean) | nil]], out--[[#: List<|any|> | nil]])
 		out = out or {}
 		local i = #out
+		local owner = self:GetParentNode()
+		local block = {labels = {}--[[# as Map<|string, boolean|>]], gotos = {}--[[# as List<|Node|>]]}
+		local blocks = self.goto_blocks
+		blocks[#blocks + 1] = block
 
 		for _ = self:GetPosition(), self:GetLength() do
 			local tk = self:GetToken()
@@ -472,10 +507,56 @@ return function()
 			if node.Type then
 				i = i + 1
 				out[i] = node
+
+				if node.Type == "statement_goto_label" then
+					block.labels[node.tokens["identifier"]:GetValueString()] = true
+				elseif node.Type == "statement_goto" then
+					table.insert(block.gotos, node)
+				elseif node.Type == "statement_return" then
+					-- the return can end with a ;
+					if self:IsToken(";") then
+						local semicolon = (self--[[# as any]]):ParseStatement()
+						i = i + 1
+						out[i] = semicolon
+					end
+
+					local next_token = self:GetToken()
+
+					if
+						next_token and
+						next_token.type ~= "end_of_file" and
+						not (
+							condition and
+							condition(next_token)
+						)
+						and
+						not (
+							next_token.type == "letter" and
+							block_end[next_token.sub_type or ""]
+						)
+					then
+						self:Error("$1 has to be the last statement of a block", node.tokens["return"], self:GetTokenOffset(-1), "return")
+					end
+				end
 			else
 				for _, v in ipairs(node) do
 					i = i + 1
 					out[i] = v
+				end
+			end
+		end
+
+		table.remove(blocks)
+
+		-- a goto goes to a label that is in the block of it or in a block around that in the same function
+		for _, goto_node in ipairs(block.gotos) do
+			local identifier = goto_node.tokens["identifier"]
+
+			if not block.labels[identifier:GetValueString()] then
+				if is_function_boundary(owner) or not blocks[#blocks] then
+					self:Error("no visible label $1 for goto", identifier, identifier, identifier:GetValueString())
+				else
+					table.insert(blocks[#blocks].gotos, goto_node)
 				end
 			end
 		end

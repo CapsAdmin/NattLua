@@ -208,7 +208,7 @@ return function(META--[[#: ref any]])
 
 		local node = self:StartNode("expression_binary_operator", left_node)
 		node.value = self:ParseToken()
-		node.right = self:ParseValueExpressionType("letter")
+		node.right = self:ParseValueExpressionName()
 		node.left = left_node
 		node = self:EndNode(node)
 		return node
@@ -242,7 +242,7 @@ return function(META--[[#: ref any]])
 
 		local node = self:StartNode("expression_binary_operator", left_node)
 		node.value = self:ParseToken()
-		node.right = self:ParseValueExpressionType("letter")
+		node.right = self:ParseValueExpressionName()
 		node.left = left_node
 		node = self:EndNode(node)
 		return node
@@ -395,7 +395,7 @@ return function(META--[[#: ref any]])
 					return node
 				elseif self:IsTokenType("letter") and self:IsTokenOffset("=", 1) then
 					local node = self:StartNode("sub_statement_table_key_value")
-					node.tokens["identifier"] = self:ExpectTokenType("letter")
+					node.tokens["identifier"] = self:ExpectName()
 					node.tokens["="] = self:ExpectToken("=")
 					node.value_expression = self:ParseTypeExpression(0)
 					node = self:EndNode(node)
@@ -732,7 +732,7 @@ return function(META--[[#: ref any]])
 					return node
 				elseif self:IsTokenType("letter") and self:IsTokenOffset("=", 1) then
 					local node = self:StartNode("sub_statement_table_key_value")
-					node.tokens["identifier"] = self:ExpectTokenType("letter")
+					node.tokens["identifier"] = self:ExpectName()
 
 					if self:IsToken(":") and not self:IsTokenOffset("(", 2) then
 						node.tokens[":"] = self:ExpectToken(":")
@@ -756,7 +756,7 @@ return function(META--[[#: ref any]])
 					not self:IsTokenOffset("(", 3)
 				then
 					local node = self:StartNode("sub_statement_table_key_value")
-					node.tokens["identifier"] = self:ExpectTokenType("letter")
+					node.tokens["identifier"] = self:ExpectName()
 					node.tokens[":"] = self:ExpectToken(":")
 					node.type_expression = self:ExpectTypeExpression(0)
 
@@ -952,7 +952,7 @@ return function(META--[[#: ref any]])
 
 			local node = self:StartNode("expression_binary_operator", left_node)
 			node.value = self:ParseToken()
-			node.right = self:ParseValueExpressionType("letter")
+			node.right = self:ParseValueExpressionName()
 			node.left = left_node
 			node.safe_navigation = true
 			node = self:EndNode(node)
@@ -1006,7 +1006,7 @@ return function(META--[[#: ref any]])
 			local node = self:StartNode("expression_binary_operator", left_node)
 			node.value = self:ParseToken() -- consume ?. (will be used as safe navigation marker)
 			node.value = self:ParseToken() -- consume :
-			node.right = self:ParseValueExpressionType("letter")
+			node.right = self:ParseValueExpressionName()
 			node.left = left_node
 			node.safe_navigation = true
 			node = self:EndNode(node)

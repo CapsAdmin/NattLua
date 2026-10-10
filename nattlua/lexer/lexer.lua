@@ -700,6 +700,72 @@ do
 	local B = string.byte
 	local escape_character = B([[\]])
 
+	-- the characters that are escaped by a \ and are what they say, \ followed by a new line is a new line
+	local simple_escapes = {}
+
+	for char in ("abfnrtv\\\"'\n\r"):gmatch(".") do
+		simple_escapes[B(char)] = true
+	end
+
+	-- reads what is after the \, which is where the string reader has stopped
+	local function read_escape(self--[[#: Lexer]], start--[[#: number]])
+		-- the string that is not ended is told by the string reader
+		if self:GetPosition() > self:GetLength() then return end
+
+		local char = self:ReadByte()
+
+		if simple_escapes[char] then
+			-- \r\n is one new line
+			if char == B("\r") and self:PeekByte() == B("\n") then self:Advance(1) end
+		elseif char == B("z") then
+			self:ReadSpace()
+		elseif char == B("x") then
+			if IsHex(self:PeekByte()) and IsHex(self:PeekByteOffset(1)) then
+				self:Advance(2)
+			else
+				self:Error("invalid escape sequence, \\x needs two hexadecimal digits", start, self:GetPosition() - 1)
+			end
+		elseif IsNumber(char) then
+			local value = char - B("0")
+
+			for _ = 1, 2 do
+				local next_char = self:PeekByte()
+
+				if not next_char or not IsNumber(next_char) then break end
+
+				value = value * 10 + next_char - B("0")
+				self:Advance(1)
+			end
+
+			if value > 255 then
+				self:Error("invalid escape sequence, \\ddd is 255 at most", start, self:GetPosition() - 1)
+			end
+		elseif char == B("u") then
+			local length = 0
+
+			if self:PeekByte() == B("{") then
+				length = 1
+
+				for _ = 1, 100 do
+					local next_char = self:PeekByteOffset(length)
+
+					if not next_char or not IsHex(next_char) then break end
+
+					length = length + 1
+				end
+
+				if length > 1 and self:PeekByteOffset(length) == B("}") then
+					self:Advance(length + 1)
+					return
+				end
+			end
+
+			self:Error("invalid escape sequence, \\u needs {hexadecimal digits}", start, self:GetPosition() - 1)
+		else
+			self:Error("invalid escape sequence \\" .. string.char(char), start, self:GetPosition() - 1)
+		end
+	end
+
 	local function build_string_reader(name--[[#: string]], quote--[[#: string]])
 		return function(self--[[#: Lexer]])--[[#: TokenReturnType]]
 			if not self:IsString(quote) then return false end
@@ -711,11 +777,7 @@ do
 				local char = self:ReadByte()
 
 				if char == escape_character then
-					local char = self:ReadByte()
-
-					if char == B("z") and not self:IsString(quote) then
-						self:ReadSpace()
-					end
+					read_escape(self, self:GetPosition() - 1)
 				elseif char == B("\n") then
 					self:Advance(-1)
 					self:Error("expected " .. name:lower() .. " quote to end", start, self:GetPosition() - 1)

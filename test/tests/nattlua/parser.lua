@@ -516,6 +516,126 @@ test("a syntax error says what was expected and what was found, and is reported 
 	equal(found[1].line, 1)
 end)
 
+-- what lua does not accept is not accepted by the parser either, it would only fail later
+local function parse_fails(code, pattern)
+	-- only lexed and parsed, as the code that is made from it is compiled by lua, which says no to some of it
+	_G.TEST = true
+	local compiler = nl.Compiler(code, "test", nil, 3)
+	compiler:Lex()
+	local ok, err = compiler:Parse()
+	_G.TEST = false
+
+	if ok then error("expected an error for: " .. code, 3) end
+
+	err = tostring(err):gsub("\27%[[0-9;]*m", "")
+
+	if not err:find(pattern) then
+		error("the error for: " .. code .. "\ndoes not match: " .. pattern .. "\n" .. err, 3)
+	end
+end
+
+local function parse_succeeds(code)
+	_G.TEST = true
+	local compiler = nl.Compiler(code, "test", nil, 3)
+	compiler:Lex()
+	local ok, err = compiler:Parse()
+	_G.TEST = false
+
+	if not ok then error("expected no error for: " .. code .. "\n" .. tostring(err), 3) end
+end
+
+test("a local needs a name", function()
+	parse_fails("local 1 = 2", "expected a name but got.-1")
+	parse_fails("local \"a\" = 2", "expected a name but got")
+	parse_fails("local = 2", "expected a name but got.-=")
+end)
+
+test("a return is the last statement of a block", function()
+	parse_fails("return return", "last statement of a block")
+	parse_fails("return 1 print(2)", "last statement of a block")
+	parse_fails("do return end return 1 print(2)", "last statement of a block")
+	parse_succeeds("return")
+	parse_succeeds("return 1")
+	parse_succeeds("return 1;")
+	parse_succeeds("if x then return end print(1)")
+	parse_succeeds("do return end print(1)")
+	parse_succeeds("local function f() return 1 end return f")
+end)
+
+test("a break is inside of a loop", function()
+	parse_fails("break", "not inside a loop")
+	parse_fails("if x then break end", "not inside a loop")
+	parse_fails("do break end", "not inside a loop")
+	parse_fails("while true do local function f() break end end", "not inside a loop")
+	parse_fails("for i = 1, 2 do local f = function() break end end", "not inside a loop")
+	parse_succeeds("while true do break end")
+	parse_succeeds("repeat break until true")
+	parse_succeeds("for i = 1, 2 do break end")
+	parse_succeeds("for k, v in pairs({}) do if k then break end end")
+	parse_succeeds("while true do do break end end")
+	parse_succeeds("while true do local function f() while true do break end end end")
+end)
+
+test("a goto goes to a label that is visible", function()
+	parse_fails("goto nope", "no visible label.-nope")
+	parse_fails("do ::a:: end goto a", "no visible label.-a")
+	parse_fails("goto a do ::a:: end", "no visible label.-a")
+	parse_fails("::a:: local function f() goto a end", "no visible label.-a")
+	parse_succeeds("goto a ::a::")
+	parse_succeeds("::a:: goto a")
+	parse_succeeds("do goto a end ::a::")
+	parse_succeeds("while true do goto continue ::continue:: end")
+	parse_succeeds("for i = 1, 2 do for j = 1, 2 do goto next end ::next:: end")
+	parse_succeeds("local function f() goto a ::a:: end")
+	-- goto is a name too
+	parse_succeeds("local goto = 1 return goto")
+end)
+
+test("a string has escapes that exist", function()
+	parse_fails("local s = \"a\\qb\"", "invalid escape sequence")
+	parse_fails("local s = 'a\\qb'", "invalid escape sequence")
+	parse_fails("local s = \"\\xZZ\"", "invalid escape sequence")
+	parse_fails("local s = \"\\256\"", "invalid escape sequence")
+	parse_succeeds("local s = \"\\a\\b\\f\\n\\r\\t\\v\\\\\\\"\\'\"")
+	parse_succeeds("local s = \"\\65\\066\\0\\255\"")
+	parse_succeeds("local s = \"\\x41\\xfF\"")
+	parse_succeeds("local s = \"a\\z   b\"")
+	parse_succeeds("local s = \"a\\\nb\"")
+	parse_succeeds("local s = [[a\\qb]]")
+end)
+
+test("a keyword is not a name", function()
+	parse_fails("local end = 1", "expected a name but got.-end")
+	parse_fails("local if = 1", "expected a name but got.-if")
+	parse_fails("local nil = 1", "expected a name but got.-nil")
+	parse_fails("local function f(end) end", "expected a name but got.-end")
+	parse_fails("local function end() end", "expected a name but got.-end")
+	parse_fails("function end() end", "expected a name but got.-end")
+	parse_fails("function a.end() end", "expected a name but got.-end")
+	parse_fails("function a:end() end", "expected a name but got.-end")
+	parse_fails("local t = {end = 1}", "expected.-but got.-end")
+	parse_fails("local x = a.end", "expected a name but got.-end")
+	parse_fails("a.end = 1", "expected a name but got.-end")
+	parse_fails("a:end()", "expected a name but got.-end")
+	parse_fails("for end = 1, 2 do end", "expected a name but got.-end")
+	parse_fails("for k, in in pairs(t) do end", "expected a name but got.-in")
+	parse_fails("goto end", "expected a name but got.-end")
+	parse_fails("::end::", "expected a name but got.-end")
+	-- these are keywords of the language, but they can be names
+	parse_succeeds("local type, import, ref, continue, goto, const, literal = 1, 2, 3, 4, 5, 6, 7")
+	parse_succeeds("local t = {import = 1, ref = 2, continue = 3, goto = 4} return t.import, t.ref, t.continue, t.goto")
+	parse_succeeds("local function ref(literal, const) return const end")
+	parse_succeeds("local x <const> = 1")
+end)
+
+test("a numeric for has a start and a limit", function()
+	parse_fails("for i = 1 do end", "expected.-,.-but got.-do")
+	parse_fails("for i = 1, do end", "expected an expression but got.-do")
+	parse_succeeds("for i = 1, 2 do end")
+	parse_succeeds("for i = 1, 2, 3 do end")
+	parse_succeeds("for i = 10, 1, -1 do end")
+end)
+
 parse[[
     £ assert(parser:GetParentNodeOffset(1).Type == "statement_root")
     £ assert(parser:GetParentNodeOffset(1).Type == "statement_root")

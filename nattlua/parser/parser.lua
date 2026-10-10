@@ -85,7 +85,7 @@ function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifier
 	if self:IsToken("...") then
 		node.value = self:ExpectToken("...")
 	else
-		node.value = self:ExpectTokenType("letter")
+		node.value = self:ExpectName()
 
 		if self:IsToken("<") and not node.modifiers then
 			node.tokens["<"] = self:ExpectToken("<")
@@ -116,6 +116,14 @@ function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifier
 		end
 	end
 
+	node = self:EndNode(node)
+	return node
+end
+
+-- a name that is given to something, like what is after a . or a :
+function META:ParseValueExpressionName()--[[#: Node]]
+	local node = self:StartNode("expression_value")
+	node.value = self:ExpectName()
 	node = self:EndNode(node)
 	return node
 end

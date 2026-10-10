@@ -88,7 +88,12 @@ return function(META--[[#: ref any]])
 
 	do
 		function META:ParseFunctionNameIndex()--[[#: Node | false]]
-			if not runtime_syntax:IsValue(self:GetToken()) then return false end
+			if not runtime_syntax:IsValue(self:GetToken()) then
+				-- a keyword is where the name should be
+				if self:IsTokenType("letter") then return self:ParseValueExpressionName() end
+
+				return false
+			end
 
 			local node--[[#: any]] = self:ParseValueExpressionToken()
 			local first = node
@@ -101,7 +106,7 @@ return function(META--[[#: ref any]])
 				local self_call = self:IsToken(":")
 				node = self:StartNode("expression_binary_operator")
 				node.value = self:ParseToken()
-				node.right = self:ParseValueExpressionType("letter")
+				node.right = self:ParseValueExpressionName()
 				node.left = left
 				node.right.self_call = self_call
 				node.is_left_assignment = true
@@ -198,7 +203,7 @@ return function(META--[[#: ref any]])
 		end
 
 		node.tokens["function"] = self:ExpectToken("function")
-		node.tokens["identifier"] = self:ExpectTokenType("letter")
+		node.tokens["identifier"] = self:ExpectName()
 		self:ParseFunctionBody(node)
 		node = self:EndNode(node)
 		return node
@@ -219,7 +224,7 @@ return function(META--[[#: ref any]])
 		node.tokens["local"] = self:ExpectToken("local")
 		node.tokens["analyzer"] = self:ExpectToken("analyzer")
 		node.tokens["function"] = self:ExpectToken("function")
-		node.tokens["identifier"] = self:ExpectTokenType("letter")
+		node.tokens["identifier"] = self:ExpectName()
 		self:ParseAnalyzerFunctionBody(node, true)
 		node = self:EndNode(node)
 		return node
@@ -242,19 +247,48 @@ return function(META--[[#: ref any]])
 		local node = self:StartNode("statement_local_type_function")
 		node.tokens["local"] = self:ExpectToken("local")
 		node.tokens["function"] = self:ExpectToken("function")
-		node.tokens["identifier"] = self:ExpectTokenType("letter")
+		node.tokens["identifier"] = self:ExpectName()
 		self:ParseTypeFunctionBody(node)
 		node = self:EndNode(node)
 		return node
 	end
 
-	function META:ParseBreakStatement()--[[#: Node | false]]
-		if not self:IsToken("break") then return false end
+	do
+		local loops = {
+			statement_while = true,
+			statement_repeat = true,
+			statement_numeric_for = true,
+			statement_generic_for = true,
+		}
 
-		local node = self:StartNode("statement_break")
-		node.tokens["break"] = self:ExpectToken("break")
-		node = self:EndNode(node)
-		return node
+		-- a break ends the loop that it is in, which is not any loop that is around the function
+		local function is_in_loop(self--[[#: META.@SelfArgument]])--[[#: boolean]]
+			for level = 1, 1000 do
+				local parent = self:GetParentNodeOffset(level)
+
+				if not parent then return false end
+
+				if parent.Type:find("function", 1, true) then return false end
+
+				if loops[parent.Type] then return true end
+			end
+
+			return false
+		end
+
+		function META:ParseBreakStatement()--[[#: Node | false]]
+			if not self:IsToken("break") then return false end
+
+			local node = self:StartNode("statement_break")
+			node.tokens["break"] = self:ExpectToken("break")
+
+			if not is_in_loop(self) then
+				self:Error("$1 is not inside a loop", node.tokens["break"], node.tokens["break"], "break")
+			end
+
+			node = self:EndNode(node)
+			return node
+		end
 	end
 
 	function META:ParseDoStatement()--[[#: Node | false]]
@@ -288,7 +322,7 @@ return function(META--[[#: ref any]])
 
 		local node = self:StartNode("statement_goto_label")
 		node.tokens["::"] = self:ExpectToken("::")
-		node.tokens["identifier"] = self:ExpectTokenType("letter")
+		node.tokens["identifier"] = self:ExpectName()
 		node.tokens["::"] = self:ExpectToken("::")
 		node = self:EndNode(node)
 		return node
@@ -301,7 +335,7 @@ return function(META--[[#: ref any]])
 
 		local node = self:StartNode("statement_goto")
 		node.tokens["goto"] = self:ExpectToken("goto")
-		node.tokens["identifier"] = self:ExpectTokenType("letter")
+		node.tokens["identifier"] = self:ExpectName()
 		node = self:EndNode(node)
 		return node
 	end
@@ -394,6 +428,8 @@ return function(META--[[#: ref any]])
 			node.left = self:ParseMultipleValues(self.ParseIdentifier)
 		end
 
+		if not node.left[1] then self:ErrorExpected("a name") end
+
 		if self:IsToken("=") then
 			node.tokens["="] = self:ExpectToken("=")
 			node.right = self:ParseMultipleValues(self.ExpectRuntimeExpression, 0)
@@ -413,6 +449,10 @@ return function(META--[[#: ref any]])
 		node.identifiers = self:ParseFixedMultipleValues(1, self.ParseIdentifier)
 		node.tokens["="] = self:ExpectToken("=")
 		node.expressions = self:ParseFixedMultipleValues(3, self.ExpectRuntimeExpression, 0)
+
+		-- there is a start and a limit, the step is optional
+		if not node.expressions[2] then self:ErrorExpected(formating.QuoteToken(",")) end
+
 		node.tokens["do"] = self:ExpectToken("do")
 		node.statements = self:ParseStatementsUntilEnd()
 		node.tokens["end"] = self:ExpectToken("end", node.tokens["do"])
