@@ -42,18 +42,22 @@ function META:GetRoot()
 	return self
 end
 
-function META:Copy()
-	if false--[[# as true]] then return _--[[# as META.Token]] end -- TODO
-	local copy = META.New(self.type, self.lexer, self.start, self.stop, self.whitespace_start)
+-- the copy is made like the token it is of, so it has the type of it and writing to it would write to that
+function META:Copy()--[[#: META.@SelfArgument]]
+	local copy = META.New(self.type, self.lexer, self.start, self.stop, self.whitespace_start)--[[# as any]]
 
 	if self.value then copy.value = self.value end
 
-	if self.string_value then copy.string_value = self.string_value end
+	-- which fields a token has is not the same for all of them
+	local string_value = self.string_value--[[# as false | string]]
+	local inferred_types = self.inferred_types--[[# as false | List<|any|>]]
 
-	if self.inferred_types then
+	if string_value then copy.string_value = string_value end
+
+	if inferred_types then
 		copy.inferred_types = {}
 
-		for i, v in ipairs(self.inferred_types) do
+		for i, v in ipairs(inferred_types) do
 			copy.inferred_types[i] = v
 		end
 	end
@@ -62,7 +66,7 @@ function META:Copy()
 		copy.whitespace = {}
 
 		for i, v in ipairs(self.whitespace) do
-			copy.whitespace[i] = v:Copy()
+			copy.whitespace[i] = (v--[[# as META.@SelfArgument]]):Copy()
 		end
 	end
 
@@ -463,7 +467,6 @@ function META:HasWhitespace()--[[#: boolean]]
 end
 
 function META:GetWhitespace()--[[#: List<|META.@SelfArgument|>]]
-	if false--[[# as true]] then return _--[[# as List<|META.Token|>]] end -- TODO
 	if self.whitespace then return self.whitespace end
 
 	if self.whitespace_start then
