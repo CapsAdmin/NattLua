@@ -33,6 +33,7 @@ local Token = require("nattlua.lexer.token")
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local META = class.CreateTemplate("editor_helper")
+local SLOW_RECOMPILE_SECONDS = 0.5
 -- a configuration is what the project config gives, so which fields it has is not known here
 --[[#type AnyTable = {[string] = any}]]
 --[[#type Diagnostic = {severity = string, code = Code | nil, start = number, stop = number, message = string, trace = string | nil, unreachable = boolean | nil}]]
@@ -497,7 +498,26 @@ function META:OnClearDiagnostics(name--[[#: string]]) end
 
 function META:OnResponse(response--[[#: any]]) end
 
+-- The traces that LuaJIT compiled keep the objects that they were compiled with, and what was compiled
+-- before is kept by them, with all of the files that it imported, until they are flushed. That is as much as
+-- what is used when there are many files that are imported
 function META:Recompile(
+	path--[[#: string | nil]],
+	lol--[[#: boolean | nil]],
+	diagnostics--[[#: Diagnostics | nil]],
+	on_save_path--[[#: string | nil]],
+	target_state--[[#: string | nil]]
+)--[[#: boolean, string | nil]]
+	local started = self:GetTime()
+	local ok, reason = self:CompileFile(path, lol, diagnostics, on_save_path, target_state)
+	self:ReleaseUnusedFiles()
+
+	if _G.jit and self:GetTime() - started > SLOW_RECOMPILE_SECONDS then _G.jit.flush() end
+
+	return ok, reason
+end
+
+function META:CompileFile(
 	path--[[#: string | nil]],
 	lol--[[#: boolean | nil]],
 	diagnostics--[[#: Diagnostics | nil]],
@@ -1146,7 +1166,33 @@ function META:CloseFile(path--[[#: string]])--[[#: nil]]
 	self:ClearDirty(path)
 	self:SetFileContent(path, nil)
 	self:UnloadFile(path)
+	self.ImportsOf[path] = nil
+	self:ReleaseUnusedFiles()
 	self:OnClearDiagnostics(path)
+end
+
+-- A file that is loaded keeps the compiler that it was loaded with, and that keeps the files that it imported,
+-- which for a file that imports many files is hundreds of megabytes. The files that are kept are the open
+-- ones, the ones that were compiled, and what those import. What a file that was closed imported, and what
+-- a file imported before it was changed, is not kept, as nothing is looking at it
+function META:ReleaseUnusedFiles()--[[#: nil]]
+	local needed = {}--[[# as Map<|string, boolean|>]]
+
+	for open_path in pairs(self.OpenFiles) do
+		needed[open_path] = true
+	end
+
+	for root, imports in pairs(self.ImportsOf) do
+		needed[root] = true
+
+		for imported in pairs(imports) do
+			needed[imported] = true
+		end
+	end
+
+	for loaded_path in pairs(self.LoadedFiles) do
+		if not needed[loaded_path] then self.LoadedFiles[loaded_path] = nil end
+	end
 end
 
 -- the open files that import the file, or import a file that imports it, are not what they were when the file

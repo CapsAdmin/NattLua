@@ -989,13 +989,11 @@ lsp.methods["textDocument/definition"] = function(params--[[#: Params]])
 			return {}
 		end
 
-		editor_helper:OpenFile(path, node.Code:GetString())
-
-		if not editor_helper:EnsureAnalyzed(path) then return {} end
-
+		-- the file is not opened for this: it would be kept as one that is open, with all of the files that it
+		-- imports, for every file that a person goes to the definition in
 		return {
 			uri = to_lsp_path(path),
-			range = get_range(editor_helper:GetCode(path), start, stop),
+			range = get_range(node.Code, start, stop),
 		}
 	end
 

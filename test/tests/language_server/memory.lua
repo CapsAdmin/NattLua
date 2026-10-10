@@ -1,0 +1,141 @@
+-- what the language server keeps when documents are closed and changed. A file that is loaded keeps the
+-- compiler that it was loaded with, and that keeps all of the files that it imports, so what is kept is
+-- not the file but everything around it
+local EditorHelper = require("language_server.editor_helper")
+local LSPClient = require("test.helpers.lsp_client")
+local LSP = require("test.helpers.lsp_process")
+local lsp = require("language_server.lsp")
+
+local function helper_with(files)
+	local helper = EditorHelper.New()
+	helper:Initialize()
+
+	for name, text in pairs(files) do
+		helper:SetFileContent(name, text)
+	end
+
+	return helper
+end
+
+do -- what a document imported is not kept when it is closed
+	local helper = helper_with{
+		["./memory_a.nlua"] = "return 1",
+		["./memory_b.nlua"] = "return 2",
+	}
+	helper:OpenFile(
+		"./memory_main.nlua",
+		"local a = import(\"./memory_a.nlua\")\nlocal b = import(\"./memory_b.nlua\")\n"
+	)
+	assert(helper:IsLoaded("./memory_a.nlua"), "the import is not loaded while the document is open")
+	assert(helper:IsLoaded("./memory_b.nlua"), "the import is not loaded while the document is open")
+	helper:CloseFile("./memory_main.nlua")
+	assert(not helper:IsLoaded("./memory_a.nlua"), "the import of a document that was closed is still loaded")
+	assert(not helper:IsLoaded("./memory_b.nlua"), "the import of a document that was closed is still loaded")
+end
+
+do -- what a document does not import any more is not kept
+	local helper = helper_with{
+		["./memory_a.nlua"] = "return 1",
+		["./memory_b.nlua"] = "return 2",
+	}
+	helper:OpenFile(
+		"./memory_main.nlua",
+		"local a = import(\"./memory_a.nlua\")\nlocal b = import(\"./memory_b.nlua\")\n"
+	)
+	assert(helper:IsLoaded("./memory_b.nlua"))
+	helper:UpdateFile("./memory_main.nlua", "local a = import(\"./memory_a.nlua\")\n")
+	assert(helper:Recompile("./memory_main.nlua"))
+	assert(helper:IsLoaded("./memory_a.nlua"), "an import that is still imported is not loaded")
+	assert(
+		not helper:IsLoaded("./memory_b.nlua"),
+		"an import that the document does not have any more is still loaded"
+	)
+end
+
+do -- what another document that is open imports is kept
+	local helper = helper_with{
+		["./memory_a.nlua"] = "return 1",
+		["./memory_b.nlua"] = "return 2",
+	}
+	helper:OpenFile(
+		"./memory_one.nlua",
+		"local a = import(\"./memory_a.nlua\")\nlocal b = import(\"./memory_b.nlua\")\n"
+	)
+	helper:OpenFile("./memory_two.nlua", "local b = import(\"./memory_b.nlua\")\n")
+	helper:CloseFile("./memory_one.nlua")
+	assert(not helper:IsLoaded("./memory_a.nlua"), "an import that no document that is open has is loaded")
+	assert(helper:IsLoaded("./memory_b.nlua"), "an import of a document that is open was not kept")
+	helper:CloseFile("./memory_two.nlua")
+	assert(not helper:IsLoaded("./memory_b.nlua"), "an import of no document that is open is loaded")
+end
+
+do -- the compiled traces of luajit keep what was compiled, so they are flushed after a long compile
+	local helper = helper_with{}
+	local flushes = 0
+	local flush = jit.flush
+
+	jit.flush = function()
+		flushes = flushes + 1
+	end
+
+	local ok, err = pcall(function()
+		helper.Now = function()
+			return 0
+		end
+		helper:OpenFile("./memory_main.nlua", "local a = 1\n")
+		assert(flushes == 0, "the traces were flushed for a compile that took no time")
+		local now = 0
+
+		helper.Now = function()
+			now = now + 1
+			return now
+		end
+
+		assert(helper:Recompile("./memory_main.nlua"))
+		assert(flushes > 0, "the traces were not flushed for a compile that took long")
+	end)
+
+	jit.flush = flush
+
+	if not ok then error(err, 0) end
+end
+
+do -- going to a definition does not open the file that it is in, as an open file is kept with what it imports
+	local workspace = LSP.MakeWorkspace()
+	local ok, err = pcall(function()
+		workspace:Write("lib.nlua", "local function value() return 1 end\nreturn {value = value}\n")
+		local main_text = "local lib = import(\"./lib.nlua\")\nlocal x = lib.value()\n"
+		workspace:Write("main.nlua", main_text)
+		local client = LSPClient.New()
+		client:SetWorkingDirectory(workspace.path)
+		client:Initialize(lsp, "file://" .. workspace.path)
+		local main_uri = "file://" .. workspace.path .. "/main.nlua"
+		client:Notify(
+			lsp,
+			"textDocument/didOpen",
+			{textDocument = {uri = main_uri, languageId = "nattlua", version = 1, text = main_text}}
+		)
+		local result = client:Call(
+			lsp,
+			"textDocument/definition",
+			{textDocument = {uri = main_uri}, position = {line = 1, character = 16}}
+		)
+		assert(
+			result and result.uri and result.uri:find("lib.nlua", 1, true),
+			"the definition is not in the file that is imported"
+		)
+		assert(
+			not lsp.editor_helper.OpenFiles[workspace.path .. "/lib.nlua"],
+			"the file that the definition is in was opened"
+		)
+		client:Notify(lsp, "textDocument/didClose", {textDocument = {uri = main_uri}})
+		assert(
+			not lsp.editor_helper:IsLoaded(workspace.path .. "/lib.nlua"),
+			"the file that was imported is loaded when no document is open"
+		)
+	end)
+
+	workspace:Cleanup()
+
+	if not ok then error(err, 0) end
+end
