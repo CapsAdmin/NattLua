@@ -365,6 +365,26 @@ test("a request that is cancelled before it is begun is answered as cancelled", 
 	end)
 end)
 
+test("a cancel that comes after the answer is not kept for a request that comes later", function()
+	session(function(client)
+		local document = client:Open("main.nlua", DEFAULT_CODE)
+		client:Show(document)
+		client:WaitForDiagnostics(document)
+		local params = {textDocument = {uri = document.uri}}
+		local id = client:RequestAsync("textDocument/documentSymbol", params)
+		assert(client:WaitForResponse(id, 10), "no answer")
+		-- an editor cancels what it asked for and has the answer to, as the answer and the cancel cross
+		client:Notify("$/cancelRequest", {id = id})
+		client:Wait(0.1)
+		-- the same number is a new request (it should not be, but a stale cancel is kept for ever)
+		local mark = client:Mark()
+		client:Send({jsonrpc = "2.0", id = id, method = "textDocument/documentSymbol", params = params})
+		local answer = client:WaitForResponse(id, 10, mark)
+		assert(answer, "no answer to the request that came later")
+		assert(answer.result, "the request is cancelled by a cancel that came after the answer: " .. json_of(answer))
+	end)
+end)
+
 test("a cancel of a request that is not there does nothing", function()
 	session(function(client)
 		client:Notify("$/cancelRequest", {id = 123456})

@@ -160,7 +160,18 @@ local function enqueue_message(body)
 	end
 
 	if type(rpc) == "table" and rpc.method == "$/cancelRequest" and rpc.id == nil then
-		lsp.CancelRequest(rpc.params and rpc.params.id)
+		local id = rpc.params and rpc.params.id
+
+		-- an editor cancels a request that it has the answer to too, and what is not cancelled by anything
+		-- would be kept for as long as the server runs
+		local in_flight = active_job ~= nil and active_job.id == id
+
+		for _, entry in ipairs(pending) do
+			if type(entry.rpc) == "table" and entry.rpc.id == id then in_flight = true end
+		end
+
+		if in_flight then lsp.CancelRequest(id) end
+
 		return
 	end
 
