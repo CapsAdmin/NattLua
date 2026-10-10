@@ -404,6 +404,11 @@ return function(META--[[#: ref any]])
 	function META:ParseLocalAssignmentStatement()--[[#: Node | false]]
 		if not (self:IsToken("local") or self:IsToken("const")) then return false end
 
+		-- const is a name when nothing that is declared follows it, like in const = 1
+		if self:IsToken("const") and not self:IsName(1) and not self:IsTokenOffset("{", 1) then
+			return false
+		end
+
 		local node = self:StartNode("statement_local_assignment")
 
 		if self:IsToken("local") then

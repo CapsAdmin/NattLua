@@ -27,6 +27,33 @@ require("nattlua.parser.statements")(META)
 require("nattlua.parser.teal")(META)
 require("nattlua.parser.lsx")(META)
 
+-- the words that start a statement or end a block, which a modifier is not followed by. The function of
+-- ref function=(any)>(any) is not one
+local statement_words = {
+	["local"] = true,
+	["if"] = true,
+	["for"] = true,
+	["while"] = true,
+	["repeat"] = true,
+	["return"] = true,
+	["break"] = true,
+	["do"] = true,
+	["end"] = true,
+	["else"] = true,
+	["elseif"] = true,
+	["until"] = true,
+}
+
+local function starts_statement_or_ends_block(self--[[#: META.@SelfArgument]])--[[#: boolean]]
+	local tk = self:GetTokenOffset(1)
+
+	if tk.type ~= "letter" then return false end
+
+	if tk.sub_type == "function" then return not self:IsTokenOffset("=", 2) end
+
+	return statement_words[tk.sub_type or ""] == true
+end
+
 -- the modifiers are in order and also by their name
 function META:ParseModifiers()--[[#: {[number | string] = any} | nil]]
 	local modifiers--[[#: {[number | string] = any} | nil]]
@@ -50,12 +77,16 @@ function META:ParseModifiers()--[[#: {[number | string] = any} | nil]]
 		local tk = self:GetToken()
 
 		if tk.sub_type == "ref" or tk.sub_type == "literal" then
+			-- a modifier is followed by what it is for, which is not a keyword like the local of the statement after
 			if
 				self:IsTokenOffset("=", 1) or
 				self:IsTokenOffset(",", 1) or
 				self:IsTokenOffset(")", 1) or
 				self:IsTokenOffset("in", 1) or
-				self:IsTokenOffset(":", 1)
+				self:IsTokenOffset(":", 1) or
+				self:IsTokenOffset(";", 1) or
+				self:IsTokenTypeOffset("end_of_file", 1) or
+				starts_statement_or_ends_block(self)
 			then
 				break
 			end

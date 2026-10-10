@@ -628,6 +628,19 @@ test("a keyword is not a name", function()
 	parse_succeeds("local x <const> = 1")
 end)
 
+test("the words that are keywords of nattlua only are names where nothing is declared", function()
+	-- const is a name when no name that is declared follows it
+	parse_succeeds("const = 1")
+	parse_succeeds("local x = 1 const = x * 50 return const")
+	parse_succeeds("const x = 1")
+	-- ref is a name when the next word is a keyword like the local of the next statement, or nothing
+	parse_succeeds("local ref\nlocal x = 1")
+	parse_succeeds("local ref")
+	parse_succeeds("local literal\nlocal x = 1")
+	parse_succeeds("local ref x = 1")
+	parse_succeeds("local function f(ref a: number) return a end")
+end)
+
 test("a numeric for has a start and a limit", function()
 	parse_fails("for i = 1 do end", "expected.-,.-but got.-do")
 	parse_fails("for i = 1, do end", "expected an expression but got.-do")
