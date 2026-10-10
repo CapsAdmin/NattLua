@@ -384,6 +384,11 @@ return function(META--[[#: ref any]])
 				self:PushAnalyzerEnvironment("typesystem")
 				local generics_func = self:GetLocalOrGlobalValue(name)
 
+				if not generics_func then
+					self:PopAnalyzerEnvironment()
+					error("cannot find typesystem function " .. name:GetData())
+				end
+
 				if generics_func.Type ~= "function" then
 					self:PopAnalyzerEnvironment()
 					error("cannot find typesystem function " .. name:GetData())
@@ -603,7 +608,9 @@ return function(META--[[#: ref any]])
 			function META:LuaTypesToTuple(tps)
 				local tbl = cast_lua_types_to_types(tps)
 
-				if tbl[1] and tbl[1].Type == "tuple" and #tbl == 1 then return tbl[1] end
+				local first = tbl[1]
+
+				if first and first.Type == "tuple" and #tbl == 1 then return first end
 
 				return Tuple(tbl)
 			end

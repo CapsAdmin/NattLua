@@ -868,3 +868,44 @@ test("the code after a call to a function that has a type function in its return
 	]=]
 	equal(d.text, "2")
 end)
+
+test("a function that can return and throws if it does not is not a function that always throws", function()
+	local d = only[=[
+		local function cast(v: any)
+			if v == 1 then return "a" end
+
+			error("not a one")
+		end
+
+		local function one(v: any)
+			local r = cast(v)
+			return r
+		end
+
+		local y: nil = one(1)
+	]=]
+	equal(d.msg, "\"a\" is not a subset of nil")
+	equal(d.text, "one(1)")
+
+	-- what is after the call in a loop is still run
+	local d = only[=[
+		local function cast(v: any)
+			if v == 1 then return "a" end
+
+			error("not a one")
+		end
+
+		local function all(list: List<|any|>)
+			local out = {}
+
+			for i, v in ipairs(list) do
+				out[i] = cast(v)
+			end
+
+			return out
+		end
+
+		local x: nil = all({1, 2})
+	]=]
+	equal(d.text, "all({1, 2})")
+end)

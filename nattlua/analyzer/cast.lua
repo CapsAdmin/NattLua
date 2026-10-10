@@ -1,3 +1,4 @@
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local Function = require("nattlua.types.function").Function
 local LNumber = require("nattlua.types.number").LNumber
 local Table = require("nattlua.types.table").Table
@@ -14,7 +15,7 @@ local ipairs = _G.ipairs
 local math_huge = _G.math.huge
 
 -- what a lua function gave or took, which can be any lua value
-local function cast_lua_type_to_type(v--[[#: any]])
+local function cast_lua_type_to_type(v--[[#: any]])--[[#: TypeObject]]
 	local t = type(v)
 
 	if t == "table" and v.Type ~= nil then
@@ -47,7 +48,7 @@ local function cast_lua_type_to_type(v--[[#: any]])
 	error(debug.traceback("NYI " .. tostring(t) .. " " .. tostring(v)))
 end
 
-local function cast_lua_types_to_types(tps--[[#: List<|any|>]])
+local function cast_lua_types_to_types(tps--[[#: List<|any|>]])--[[#: List<|TypeObject|>]]
 	local tbl = {}
 
 	for i, v in ipairs(tps) do

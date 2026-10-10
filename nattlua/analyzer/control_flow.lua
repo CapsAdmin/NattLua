@@ -262,13 +262,28 @@ return function(META--[[#: ref any]])
 	function META:ThrowSilentError(assert_expression)
 		if assert_expression and assert_expression:IsCertainlyTrue() then return end
 
-		for _, frame in ipairs(self:GetCallStack()) do
+		local frames = self:GetCallStack()
+		-- the function that is called throws to the one that calls it if it throws whichever way it is
+		-- run, which it does not if it can return before this
+		local throws_from = #frames
+
+		while
+			throws_from > 1 and
+			not frames[throws_from].scope:GetNearestFunctionScope().uncertain_function_return
+		do
+			throws_from = throws_from - 1
+		end
+
+		for i, frame in ipairs(frames) do
 			local function_scope = frame.scope:GetNearestFunctionScope()
 
 			if not assert_expression or assert_expression:IsCertainlyTrue() then
 				if not self.LEFT_SIDE_OR or self.LEFT_SIDE_OR:IsCertainlyTrue() then
-					function_scope.lua_silent_error = function_scope.lua_silent_error or {}
-					table_insert(function_scope.lua_silent_error, self:GetScope())
+					if i >= throws_from then
+						function_scope.lua_silent_error = function_scope.lua_silent_error or {}
+						table_insert(function_scope.lua_silent_error, self:GetScope())
+					end
+
 					frame.scope:UncertainReturn()
 				end
 			end
@@ -412,7 +427,8 @@ return function(META--[[#: ref any]])
 
 		if not thrown then
 			scope:CollectOutputSignatures(node, types)
-		else
+		elseif not function_scope.returns[1] then
+			-- it always throws, a function that returns in some other way does not
 			scope.throws = true
 		end
 
