@@ -139,3 +139,65 @@ do -- going to a definition does not open the file that it is in, as an open fil
 
 	if not ok then error(err, 0) end
 end
+
+do -- a file that is not analyzed is not compiled again for every request that is made of it
+	local helper = helper_with{}
+	local compiles = 0
+	local compile = helper.CompileFile
+
+	helper.CompileFile = function(self, ...)
+		compiles = compiles + 1
+		return compile(self, ...)
+	end
+
+	helper:OpenFile("./memory_plain.lua", "local a = 1\n")
+
+	for _ = 1, 5 do
+		helper:EnsureAnalyzed("./memory_plain.lua")
+	end
+
+	assert(compiles <= 2, "a file that is not analyzed was compiled " .. compiles .. " times")
+	-- it is when it is changed
+	local before = compiles
+	helper:UpdateFile("./memory_plain.lua", "local a = 2\n")
+	helper:EnsureAnalyzed("./memory_plain.lua")
+	assert(compiles > before, "a file that was changed was not compiled")
+end
+
+do -- the memory of what was released is given back when it is much, as the collector would wait for more
+	local files = {}
+	local imports = {}
+
+	for i = 1, 30 do
+		files["./memory_many_" .. i .. ".nlua"] = "return " .. i
+		imports[i] = "local a" .. i .. " = import(\"./memory_many_" .. i .. ".nlua\")"
+	end
+
+	local helper = helper_with(files)
+
+	-- a compile that takes long is collected after too, which is not what this is about
+	helper.Now = function()
+		return 0
+	end
+
+	helper:OpenFile("./memory_main.nlua", table.concat(imports, "\n") .. "\n")
+	local collects = 0
+	local collect = collectgarbage
+
+	_G.collectgarbage = function(...)
+		collects = collects + 1
+		return collect(...)
+	end
+
+	local ok, err = pcall(function()
+		helper:OpenFile("./memory_small.nlua", "local a = 1\n")
+		helper:CloseFile("./memory_small.nlua")
+		assert(collects == 0, "the memory was collected for a file that released nothing")
+		helper:CloseFile("./memory_main.nlua")
+		assert(collects > 0, "the memory of the files that were released was not collected")
+	end)
+
+	_G.collectgarbage = collect
+
+	if not ok then error(err, 0) end
+end

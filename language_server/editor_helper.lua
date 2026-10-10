@@ -34,6 +34,8 @@ local Token = require("nattlua.lexer.token")
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local META = class.CreateTemplate("editor_helper")
 local SLOW_RECOMPILE_SECONDS = 0.5
+local MANY_RELEASED_FILES = 20
+local jit = _G.jit--[[# as jit | nil]]
 -- a configuration is what the project config gives, so which fields it has is not known here
 --[[#type AnyTable = {[string] = any}]]
 --[[#type Diagnostic = {severity = string, code = Code | nil, start = number, stop = number, message = string, trace = string | nil, unreachable = boolean | nil}]]
@@ -45,7 +47,7 @@ local SLOW_RECOMPILE_SECONDS = 0.5
 --[[#type KeyValue = {val = string, obj = any}]]
 -- a node of the syntax tree, or one that is made to point at a file that is not code, which has the same methods
 --[[#type SourceNode = {Code = Code, GetStartStop = function=()>(number, number), GetSourcePath = function=()>(string)}]]
---[[#type FileData = {code = Code, tokens = List<|Token|>, compiler = any, parsed = boolean, analyzed = boolean}]]
+--[[#type FileData = {code = Code, tokens = List<|Token|>, compiler = any, parsed = boolean, analyzed = boolean, analysis_skipped = boolean | nil}]]
 --[[#type META.@SelfArgument = {
 	TempFiles = Map<|string, string|>,
 	LoadedFiles = Map<|string, FileData|>,
@@ -512,7 +514,13 @@ function META:Recompile(
 	local ok, reason = self:CompileFile(path, lol, diagnostics, on_save_path, target_state)
 	self:ReleaseUnusedFiles()
 
-	if _G.jit and self:GetTime() - started > SLOW_RECOMPILE_SECONDS then _G.jit.flush() end
+	if self:GetTime() - started > SLOW_RECOMPILE_SECONDS then
+		if jit then jit.flush() end
+
+		-- what was compiled before is not used now, and it is as much as what is used: the collector would
+		-- wait for the memory to be twice what it was, and it would be so after the next compile too
+		collectgarbage()
+	end
 
 	return ok, reason
 end
@@ -739,6 +747,13 @@ function META:CompileFile(
 		end
 
 		if target_state == "parsed" or syntax_only then should_analyze = false end
+
+		-- the file is not one that is analyzed, which is not so for a file that was only asked to be parsed
+		if path and not should_analyze and not target_state then
+			local data = self.LoadedFiles[path]
+
+			if data then data.analysis_skipped = true end
+		end
 
 		if should_analyze then
 			local restore_import_roots
@@ -1167,7 +1182,10 @@ function META:CloseFile(path--[[#: string]])--[[#: nil]]
 	self:SetFileContent(path, nil)
 	self:UnloadFile(path)
 	self.ImportsOf[path] = nil
-	self:ReleaseUnusedFiles()
+
+	-- the collector waits for the memory to be twice what it was, and what was released is as much as is used
+	if self:ReleaseUnusedFiles() >= MANY_RELEASED_FILES then collectgarbage() end
+
 	self:OnClearDiagnostics(path)
 end
 
@@ -1175,7 +1193,7 @@ end
 -- which for a file that imports many files is hundreds of megabytes. The files that are kept are the open
 -- ones, the ones that were compiled, and what those import. What a file that was closed imported, and what
 -- a file imported before it was changed, is not kept, as nothing is looking at it
-function META:ReleaseUnusedFiles()--[[#: nil]]
+function META:ReleaseUnusedFiles()--[[#: number]]
 	local needed = {}--[[# as Map<|string, boolean|>]]
 
 	for open_path in pairs(self.OpenFiles) do
@@ -1190,9 +1208,16 @@ function META:ReleaseUnusedFiles()--[[#: nil]]
 		end
 	end
 
+	local released = 0
+
 	for loaded_path in pairs(self.LoadedFiles) do
-		if not needed[loaded_path] then self.LoadedFiles[loaded_path] = nil end
+		if not needed[loaded_path] then
+			self.LoadedFiles[loaded_path] = nil
+			released = released + 1
+		end
 	end
+
+	return released
 end
 
 -- the open files that import the file, or import a file that imports it, are not what they were when the file
@@ -1285,6 +1310,12 @@ function META:EnsureAnalyzed(path--[[#: string]])--[[#: boolean]]
 	if self:IsLightLspMode(path) then
 		return self:IsParsed(path) or self:EnsureParsed(path)
 	end
+
+	-- A file that is not analyzed is not one that is made analyzed by compiling it again, which is all of the
+	-- files that it imports parsed once more, for every request that is made of it
+	local data = self.LoadedFiles[path]
+
+	if data and data.analysis_skipped and not self:IsDirty(path) then return false end
 
 	local ok, err = self:Recompile(path)
 

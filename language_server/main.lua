@@ -180,6 +180,8 @@ end
 
 -- what the server works on is printed, to see what it is doing when it does not answer
 local trace_jobs = os.getenv("NATTLUA_LSP_TRACE_JOBS") ~= nil
+-- how much memory the lua heap is, after each job: the heap and the memory of the process are not the same
+local trace_memory = os.getenv("NATTLUA_LSP_TRACE_MEMORY") ~= nil
 
 local function start_job(entry)
 	local id = type(entry.rpc) == "table" and entry.rpc.id or nil
@@ -233,6 +235,10 @@ end
 
 local function finish_job(response)
 	if response then write_message(response) end
+
+	if trace_memory then
+		print("heap", math.floor(collectgarbage("count") / 1024) .. "MB")
+	end
 
 	if active_job and active_job.id ~= nil then
 		lsp.ClearCancelledRequest(active_job.id)
