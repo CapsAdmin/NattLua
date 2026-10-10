@@ -53,31 +53,28 @@ return function(META--[[#: ref any]])
 				self[key_i] = 0--[[# as META.@SelfArgument[key_i] ]]
 			end)
 
-			local function push(self--[[#: ref any]], value--[[#: any]])
-				if false--[[# as true]] then return end
-
+			local function push(self--[[#: ref any]], value--[[#: any]])--[[#: nil]]
 				self[key_i] = self[key_i] + 1
 				self[key][self[key_i]] = value
 			end
 
-			local function get(self--[[#: ref any]])
+			-- what is pushed is whatever the one that uses the stack wants, and nothing if nothing was
+			local function get(self--[[#: ref any]])--[[#: any]]
 				local val = self[key][self[key_i]]
 				return val
 			end
 
-			local function get_offset(self, offset--[[#: number]])
+			local function get_offset(self--[[#: ref any]], offset--[[#: number | nil]])--[[#: any]]
 				local val = self[key][self[key_i] - (offset or 1) + 1]
 				return val
 			end
 
-			local function pop(self--[[#: ref any]])
-				if false--[[# as true]] then return end
-
+			local function pop(self--[[#: ref any]])--[[#: nil]]
 				self[key][self[key_i]] = nil
 				self[key_i] = self[key_i] - 1
 			end
 
-			local function get_stack(self--[[#: ref any]])
+			local function get_stack(self--[[#: ref any]])--[[#: any]]
 				return self[key]
 			end
 
@@ -85,11 +82,9 @@ return function(META--[[#: ref any]])
 		end
 
 		function META:PopContextValue(key--[[#: string]])
-			-- typesystem doesn't know that a value is always inserted before it's popped
-			if false--[[# as true]] then return end
-
-			self.context_values[key][self.context_values[key].i] = nil
-			self.context_values[key].i = self.context_values[key].i - 1
+			local values = assert(self.context_values[key], "popped a context value that was not pushed")
+			values[values.i] = nil
+			values.i = values.i - 1
 		end
 
 		function META:GetContextStack(key--[[#: string]])
@@ -118,15 +113,15 @@ return function(META--[[#: ref any]])
 				self[key] = 0--[[# as META.@SelfArgument[key] ]]
 			end)
 
-			local function push(self--[[#: ref any]])
+			local function push(self--[[#: ref any]])--[[#: nil]]
 				self[key] = self[key] + 1
 			end
 
-			local function get(self--[[#: ref any]])
+			local function get(self--[[#: ref any]])--[[#: boolean]]
 				return self[key] > 0
 			end
 
-			local function pop(self--[[#: ref any]])
+			local function pop(self--[[#: ref any]])--[[#: nil]]
 				self[key] = self[key] - 1
 			end
 
