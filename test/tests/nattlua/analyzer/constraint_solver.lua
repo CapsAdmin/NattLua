@@ -287,12 +287,12 @@ analyze([[
 ]])
 analyze([[
     -- Inequality with overlapping domains
-    -- intersect_comparison narrows y to match x's domain, then non-matching pairs
+    -- x and y can be any pair that is not equal, so 2 and 4 are possible, and 3 and 4
     local x: 1 | 2 | 3
     local y: 2 | 3 | 4
 
     if x ~= y then
-        attest.equal(x + y, _ as 3 | 4 | 5)
+        attest.equal(x + y, _ as 3 | 4 | 5 | 6 | 7)
     end
 ]])
 analyze([[
