@@ -1,6 +1,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
 local runtime_syntax = require("nattlua.syntax.runtime")
 local ConstString = require("nattlua.types.string").ConstString
@@ -62,7 +63,7 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 				self:Error(msg)
 			end
 
-			obj = Any()
+			obj = Any()--[[# as TypeObject]]
 		end
 	end
 
@@ -101,7 +102,7 @@ end
 
 return {
 	LookupValue = lookup_value,
-	AnalyzeAtomicValue = function(self--[[#: Analyzer]], node--[[#: Node]])
+	AnalyzeAtomicValue = function(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeObject]]
 		local tk = node.value
 
 		if tk.sub_type == "nil" then
@@ -170,6 +171,6 @@ return {
 			end
 		end
 
-		self:FatalError("unhandled value type " .. type .. " " .. node:Render())
+		self:FatalError("unhandled value type " .. tk.type .. " " .. node:Render())
 	end,
 }

@@ -2044,7 +2044,7 @@ do
 		-- Track arithmetic dependencies from a binary expression (left op right -> result_upvalue)
 		-- analyzer: the analyzer context with ExtractExpressionUpvalues method
 		-- statement: the local assignment statement (contains .right)
-		function META:TrackArithmeticDependencies(analyzer--[[#: Analyzer]], result_upvalue--[[#: TUpvalue | nil]], exp_val--[[#: TypeObject]])
+		function META:TrackArithmeticDependencies(analyzer--[[#: Analyzer]], result_upvalue--[[#: TUpvalue | nil]], exp_val--[[#: Node]])
 			if not result_upvalue then return end
 
 			local op = exp_val.value.sub_type or exp_val.value:GetValueString()

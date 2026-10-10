@@ -985,9 +985,6 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeO
 			-- only apply in the left branch. The right branch may have its own
 			-- equality constraints (e.g., y == 2) that get added during analysis.
 			forked_store:ClearEqualityConstraints()
-			-- Apply equality narrowing on the forked store so the right branch
-			-- sees correct narrowings from its own constraints (added during right-side eval)
-			forked_store:ApplyEqualityNarrowing(self)
 
 			-- Mark arithmetic constraints dirty and propagate on forked store
 			for _, c in pairs(forked_store.constraints) do

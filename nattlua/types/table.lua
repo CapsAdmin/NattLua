@@ -1431,7 +1431,7 @@ do
 
 	function META:DisableUniqueness()
 		self.disabled_unique_id = self.UniqueID
-		self.UniqueID = false
+		self.UniqueID = false--[[# as false | number]]
 	end
 
 	function META:EnableUniqueness()

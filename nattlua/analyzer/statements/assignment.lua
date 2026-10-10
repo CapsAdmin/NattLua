@@ -51,7 +51,7 @@ end
 return {
 	AnalyzeAssignment = function(self--[[#: Analyzer]], statement--[[#: Node]])
 		local left = {}
-		local right = {}
+		local right = {}--[[# as List<|TypeObject|>]]
 
 		-- first we evaluate the left hand side
 		for left_pos, exp_key in ipairs(statement.left) do
@@ -169,7 +169,8 @@ return {
 				self:GetCurrentAnalyzerEnvironment() == "typesystem" and
 				statement.Type == "statement_local_assignment"
 			then
-				val = Deferred(exp_key.value:GetValueString())
+				-- only made when there is no type expression, and the contract is only set when there is one
+				val = Deferred(exp_key.value:GetValueString())--[[# as TypeObject]]
 			end
 
 			val = val or Nil()
@@ -397,7 +398,7 @@ return {
 						left = statement.left[1],
 						right = statement.right[1],
 						parent = statement,
-					}
+					}--[[# as Node]] -- what the binary operation reads of a node is what is set here
 					-- Analyze the binary operation to get the result type
 					local result = self:AssertWithNode(bop, Binary(self, bop))
 					-- Assign the result back to the variable
