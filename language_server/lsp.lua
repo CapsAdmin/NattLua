@@ -638,13 +638,18 @@ lsp.methods["textDocument/references"] = function(params--[[#: Params]])
 		source_path = source_path or path
 		local fs_path = to_fs_path(source_path)
 		local lsp_path = to_lsp_path(source_path)
-		table.insert(
-			result,
-			{
-				uri = lsp_path,
-				range = get_range(editor_helper:GetCode(fs_path), start, stop),
-			}
-		)
+
+		-- what is in code that is not a file of the workspace, like the definitions of what is built in, is
+		-- not somewhere to go to
+		if editor_helper:IsLoaded(fs_path) then
+			table.insert(
+				result,
+				{
+					uri = lsp_path,
+					range = get_range(editor_helper:GetCode(fs_path), start, stop),
+				}
+			)
+		end
 	end
 
 	return result

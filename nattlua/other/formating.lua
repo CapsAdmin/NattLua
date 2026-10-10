@@ -176,6 +176,11 @@ do
 	end
 
 	function formating.SubPosToLineCharCached(code--[[#: string]], start--[[#: number]], stop--[[#: number]])
+		-- the place in text that has nothing in it is where it would start
+		if #code == 0 then
+			return {character_start = 1, character_stop = 1, line_start = 1, line_stop = 1}
+		end
+
 		start = math.min(math.max(1, start), #code)
 		stop = math.min(math.max(1, stop), #code)
 		local cache = get_cache(code)
@@ -191,6 +196,10 @@ do
 
 	function formating.LineCharToSubPosCached(code--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: number]]
 		local _, cache = get_cache(code)
+
+		-- there is no place in text that has nothing in it, other than where it would start
+		if #cache == 0 then return 1 end
+
 		line = math.min(math.max(1, line), #cache)
 		assert(cache[line])
 		character = math.min(math.max(1, character), #cache[line])

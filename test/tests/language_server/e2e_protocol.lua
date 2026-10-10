@@ -3,6 +3,7 @@
 local LSP = require("test.helpers.lsp_process")
 local A = require("test.helpers.lsp_assert")
 local json = require("language_server.json")
+local process_now = require("test.helpers.process").Now
 local DEFAULT_CODE = "local a = 1\nlocal function foo(x: number)\n\treturn x + a\nend\n"
 
 -- a started and initialized server that is stopped when the function is done, and killed if the function
@@ -501,5 +502,41 @@ test("the editor is not asked to refresh anything when it did not say that it ca
 		for _, message in ipairs(client:Messages(mark)) do
 			assert(not (message.method and message.id ~= nil), "the editor was asked something: " .. json_of(message))
 		end
+	end)
+end)
+
+test("a request that is being worked on is cancelled at once, also when the work is a lot of analysis", function()
+	session(function(client)
+		local shown = client:Open("shown.nlua", DEFAULT_CODE)
+		client:Show(shown)
+		client:WaitForDiagnostics(shown)
+		-- a document that is not shown is not analyzed until something asks for it
+		local lines = {}
+
+		for i = 1, 20000 do
+			lines[i] = "local variable_" .. i .. " = " .. i .. " + 1"
+		end
+
+		local big = client:Open("big.nlua", table.concat(lines, "\n") .. "\n")
+		local mark = client:Mark()
+		local id = client:RequestAsync("textDocument/hover", {
+			textDocument = {uri = big.uri},
+			position = {line = 5, character = 8},
+		})
+		-- it is being worked on when this is said
+		client:Wait(0.4)
+		local cancelled_at = process_now()
+		client:Notify("$/cancelRequest", {id = id})
+		local response = client:WaitForResponse(id, 10, mark)
+		assert(response, "no answer to a request that was cancelled")
+		assert(response.error and response.error.code == -32800, "it is not answered as cancelled: " .. json_of(response))
+		assert(
+			response.received_at - cancelled_at < 3,
+			"the answer to the cancel took " .. (response.received_at - cancelled_at) .. " seconds"
+		)
+		-- the server works after it
+		local symbols, err = client:Request("textDocument/documentSymbol", {textDocument = {uri = shown.uri}}, 30)
+		assert(not err, json_of(err))
+		assert(#symbols > 0)
 	end)
 end)

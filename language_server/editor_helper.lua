@@ -1089,10 +1089,12 @@ function META:Format(code--[[#: string]], path--[[#: string]], extra_emitter_con
 		file_data.compiler.Config and
 		file_data.compiler.Config.parser or
 		{}
+	-- a tree of text that could not be read has what was made of it to go on, which is not something to write out
 	local can_reuse_loaded_tree = file_data and
 		file_data.compiler and
 		file_data.code:GetString() == code and
-		loaded_parser_cfg.skip_import == config.parser.skip_import
+		loaded_parser_cfg.skip_import == config.parser.skip_import and
+		not self.PublishedSyntaxErrors[normalize_path(path) --[[# as string]]]
 
 	if can_reuse_loaded_tree and file_data then
 		local cfg_copy = {}
@@ -2416,7 +2418,16 @@ do
 				then
 					if child.left then
 						for _, expr in ipairs(child.left) do
-							symbol = add_symbol(expr:Render(), "Variable", child, current_symbols, expr)
+							-- the name of what is made, which is not its type or what is written of it when text can not
+							-- be read
+							local name = expr.Type == "expression_value" and expr.value and expr.value:GetValueString()
+
+							if not name then
+								local ok, rendered = pcall(expr.Render, expr)
+								name = ok and rendered or nil
+							end
+
+							symbol = add_symbol(name, "Variable", child, current_symbols, expr)
 						end
 					end
 				elseif child.Type == "statement_local_type_function" then

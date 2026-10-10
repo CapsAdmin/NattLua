@@ -4,6 +4,8 @@
 local LSP = require("test.helpers.lsp_process")
 local A = require("test.helpers.lsp_assert")
 local json = require("language_server.json")
+local b64 = require("language_server.base64")
+local process = require("test.helpers.process")
 
 -- a started and initialized server that is stopped when the function is done, and killed if the function
 -- fails. It also fails if the server broke the protocol or did not end when it was told to
@@ -624,6 +626,41 @@ test("formatting is the edit that makes the text the formatted text, and is noth
 	end)
 end)
 
+test("the text is formatted the same by the server, by the format method and by the command line", function()
+	session(function(client)
+		local texts = {
+			"local   a=1\nlocal b =   2\nif a then\nprint(1)\nend\n",
+			"local function f(x:number,y: string):boolean\nreturn x>1 and y=='a'\nend\nlocal t={a=1,b={c=2},[3]=4}\nfor i=1,10 do print(i) end\n",
+			"--[[#local type X = {a=number}]]\nlocal x: X = {a=1}\nlocal s = \"日本😀\" -- comment\nreturn x\n",
+		}
+
+		for i, text in ipairs(texts) do
+			local name = "format" .. i .. ".nlua"
+			local document = open(client, name, text)
+			local edits = client:Request(
+				"textDocument/formatting",
+				{textDocument = {uri = document.uri}, options = {tabSize = 4, insertSpaces = true}}
+			)
+			local by_server = A.ApplyEdits(text, edits)
+			local result, err = client:Request("nattlua/format", {textDocument = {uri = document.uri}, code = text})
+			assert(not err, json_of(err))
+			local by_method = b64.decode(result.code)
+			-- the way the extension formats with a process of its own
+			local command = process.Spawn(
+				{arg and arg[-1] or "luajit", "nattlua.lua", "fmt", "-", "--stdin-path=" .. client.workspace.path .. "/" .. name},
+				{}
+			)
+			command:Write(text)
+			command:CloseInput()
+			assert(command:Wait(20) == 0, "the formatter of the command line did not end well: " .. command.stdout)
+			local by_command = command.stdout
+			command:Kill()
+			assert(by_server == by_method, "the server and the format method differ for text " .. i .. ":\n" .. by_server .. "\n~=\n" .. by_method)
+			assert(by_server == by_command, "the server and the command line differ for text " .. i .. ":\n" .. by_server .. "\n~=\n" .. by_command)
+		end
+	end)
+end)
+
 test("text that can not be read is not formatted into something else", function()
 	session(function(client)
 		local text = "local a = = 1\nprint(a)\n"
@@ -634,6 +671,83 @@ test("text that can not be read is not formatted into something else", function(
 		)
 		assert(not err, json_of(err))
 		assert(A.ApplyEdits(text, edits or {}) == text, "text with a syntax error was changed to:\n" .. A.ApplyEdits(text, edits))
+	end)
+end)
+
+test("text with syntax errors that is saved is not formatted and is not an error of the server", function()
+	session(function(client)
+		local text = "local a = = 1\nlocal funcextra."
+		local document = open(client, "main.nlua", "local a = 1\nlocal function f() end\n")
+		client:Change(document, text)
+		document.text = text
+		-- the editor writes the file and tells the server that it did
+		client.workspace:Write("main.nlua", text)
+		client:Notify("textDocument/didSave", {textDocument = {uri = document.uri}})
+		client:Wait(0.5)
+		local edits, err = client:Request(
+			"textDocument/formatting",
+			{textDocument = {uri = document.uri}, options = {tabSize = 4, insertSpaces = true}}
+		)
+		assert(not err, "formatting text with syntax errors is an error: " .. json_of(err))
+		assert(A.ApplyEdits(text, edits or {}) == text, "text with syntax errors was changed")
+	end)
+end)
+
+test("requests for text with nothing in it, and for places that are not in it, are answered", function()
+	session(function(client)
+		local document = open(client, "main.nlua", "local a = 1\nprint(a)\n")
+		client:Type(document, "")
+
+		for _, request in ipairs{
+			{"textDocument/hover", {position = {line = 3, character = 4}}},
+			{"textDocument/definition", {position = {line = 0, character = 0}}},
+			{"textDocument/references", {position = {line = 2, character = 2}, context = {includeDeclaration = true}}},
+			{"textDocument/documentHighlight", {position = {line = 1, character = 1}}},
+			{"textDocument/completion", {position = {line = 0, character = 0}}},
+			{"textDocument/signatureHelp", {position = {line = 0, character = 0}}},
+			{"textDocument/documentSymbol", {}},
+			{"textDocument/rename", {position = {line = 0, character = 0}, newName = "x"}},
+			{"textDocument/inlayHint", {range = {start = {line = 0, character = 0}, ["end"] = {line = 5, character = 0}}}},
+		} do
+			local params = request[2]
+			params.textDocument = {uri = document.uri}
+			local _, err = client:Request(request[1], params)
+			assert(not err, request[1] .. " of text with nothing in it is an error: " .. json_of(err))
+		end
+	end)
+end)
+
+test("the symbols of text with a type that is not written yet are the ones that can be read", function()
+	session(function(client)
+		local text = "local type Point = {x = number, y = number}\nlocal p:"
+		local document = open(client, "main.nlua", text)
+		local result, err = client:Request("textDocument/documentSymbol", {textDocument = {uri = document.uri}})
+		assert(not err, "the symbols of text with a type that is not written yet is an error: " .. json_of(err))
+
+		for _, symbol in ipairs(result) do
+			A.DocumentSymbol(symbol)
+		end
+	end)
+end)
+
+test("references of what is built in are places that exist, or nothing", function()
+	session(function(client)
+		local text = "print(1)\nlocal s = tostring(2)\nprint(s)\n"
+		local document = open(client, "main.nlua", text)
+
+		for _, pattern in ipairs{"|print(1)", "= |tostring", "string.|format"} do
+			local params = {
+				textDocument = {uri = document.uri},
+				position = A.PositionOf(text .. "string.format\n", pattern),
+				context = {includeDeclaration = true},
+			}
+			local result, err = client:Request("textDocument/references", params)
+			assert(not err, "references of " .. pattern .. " is an error: " .. json_of(err))
+
+			for _, location in ipairs(result) do
+				A.Location(location)
+			end
+		end
 	end)
 end)
 

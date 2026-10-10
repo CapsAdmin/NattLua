@@ -94,6 +94,7 @@ end
 -- anything that can be made into json
 local function write_message(message--[[#: any]])
 	local encoded = json.encode(message)
+
 	local data = string.format("Content-Length: %d\r\n\r\n%s", #encoded, encoded)
 	OUTPUT:write(data)
 	OUTPUT:flush()
@@ -166,8 +167,20 @@ local function enqueue_message(body)
 	pending[#pending + 1] = {body = body, rpc = rpc}
 end
 
+-- what the server works on is printed, to see what it is doing when it does not answer
+local trace_jobs = os.getenv("NATTLUA_LSP_TRACE_JOBS") ~= nil
+
 local function start_job(entry)
 	local id = type(entry.rpc) == "table" and entry.rpc.id or nil
+
+	if trace_jobs then
+		print(
+			"job",
+			entry.idle and "idle" or (type(entry.rpc) == "table" and entry.rpc.method),
+			id,
+			type(entry.rpc) == "table" and entry.rpc.params and entry.rpc.params.textDocument and entry.rpc.params.textDocument.uri
+		)
+	end
 
 	-- looking at what the person changed, when nothing else is asked
 	if entry.idle then

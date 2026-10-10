@@ -1374,7 +1374,8 @@ do
 
 		done[self] = out
 
-		for _, mutations in ipairs(self.mutator:GetList()) do
+		-- there is no list of the mutations of a table that was given them without the list
+		for _, mutations in ipairs(self.mutator:GetList() or {}) do
 			for _, mutation in ipairs(mutations) do
 				local key = mutation.key
 				local val = self:GetMutatedValue(key, scope)

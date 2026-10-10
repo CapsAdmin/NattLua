@@ -126,6 +126,7 @@ local function spawn(args, env)
 
 	set_nonblocking(stdout_r)
 	set_nonblocking(stderr_r)
+	set_nonblocking(stdin_w)
 	return setmetatable(
 		{
 			pid = pid[0],
@@ -142,17 +143,25 @@ local function spawn(args, env)
 	)
 end
 
+-- writes what the child reads. While the child does not read, what it says is read, as it can not read while
+-- it waits for what it says to be read and both would wait for ever. Returns false if it could not be written
 function META:Write(data)
 	if not self.stdin then return false end
 
 	local written = 0
+	local errno_again = 11
 
 	while written < #data do
 		local n = tonumber(ffi.C.write(self.stdin, ffi.cast("const char *", data) + written, #data - written))
 
-		if n <= 0 then return false end
-
-		written = written + n
+		if n > 0 then
+			written = written + n
+		elseif ffi.errno() == errno_again then
+			-- the pipe is full
+			self:Pump(0.01)
+		else
+			return false
+		end
 	end
 
 	return true

@@ -1823,7 +1823,8 @@ return function()
 
 	local function general_kind(self--[[#: META.@SelfArgument]], node--[[#: Node]])
 		if node.Type == "statement_call_expression" then
-			for i, v in ipairs(node.value.expressions) do
+			-- what is not a call is made as a statement when text can not be read
+			for i, v in ipairs(node.value.expressions or {}) do
 				if v.Type == "expression_function" then return "other" end
 			end
 		end
