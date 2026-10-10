@@ -621,3 +621,95 @@ test("the code action removes what is not used, from the diagnostics that say it
 		assert(result:find("return 2", 1, true), "what is used is not in the text:\n" .. result)
 	end)
 end)
+
+local function labels_of(result)
+	local labels = {}
+
+	for _, item in ipairs(result.items) do
+		A.CompletionItem(item)
+		labels[item.label] = item
+	end
+
+	return labels
+end
+
+test("completion after a . gives the keys of what is before it", function()
+	session(function(client)
+		local text = "local t = {name = \"x\", count = 1, run = function() end}\nlocal v = t.na\n"
+		local document = open(client, "main.nlua", text)
+		local result, err = client:Request("textDocument/completion", at(document, "t.na|"))
+		assert(not err, json_of(err))
+		assert(result.isIncomplete == false)
+		local labels = labels_of(result)
+
+		for _, key in ipairs{"name", "count", "run"} do
+			assert(labels[key], "no " .. key .. " in the items: " .. json_of(result.items):sub(1, 400))
+		end
+
+		assert(not labels.print, "what is not a key of the table is in the items")
+		assert(labels.run.kind == 3 or labels.run.kind == 2, "the function is not a function: " .. json_of(labels.run))
+		-- right after the dot, before anything is written
+		local result = client:Request("textDocument/completion", at(document, "t.|na"))
+		local labels = labels_of(result)
+		assert(labels.name and labels.count, "no keys right after the dot: " .. json_of(result.items):sub(1, 300))
+	end)
+end)
+
+test("completion after a . works in text that can not be read, from what was read before", function()
+	session(function(client)
+		local before = "local t = {name = \"x\", count = 1}\nprint(t)\n"
+		local document = open(client, "main.nlua", before)
+		-- the person types t. on a new line, which is not a statement
+		local after = "local t = {name = \"x\", count = 1}\nprint(t)\nt."
+		client:Change(document, after)
+		local result, err = client:Request("textDocument/completion", {
+			textDocument = {uri = document.uri},
+			position = {line = 2, character = 2},
+			context = {triggerKind = 2, triggerCharacter = "."},
+		})
+		assert(not err, json_of(err))
+		local labels = labels_of(result)
+		assert(labels.name and labels.count, "no keys of t while it is being written: " .. json_of(result.items):sub(1, 300))
+	end)
+end)
+
+test("completion after a : gives the methods of a string, and after a . the functions of the library", function()
+	session(function(client)
+		local document = open(client, "main.nlua", "local s = \"abc\"\nprint(s)\n")
+		-- the person writes on the lines after, which is text that can not be read
+		local text = "local s = \"abc\"\nprint(s)\nlocal a = s:\nlocal b = string.\n"
+		client:Change(document, text)
+		document.text = text
+		local result = client:Request("textDocument/completion", at(document, "s:|"))
+		local labels = labels_of(result)
+		assert(labels.format and labels.rep and labels.sub, "no methods of a string: " .. json_of(result.items):sub(1, 300))
+		local result = client:Request("textDocument/completion", at(document, "string.|"))
+		local labels = labels_of(result)
+		assert(labels.format and labels.rep and labels.sub, "no functions of the string library: " .. json_of(result.items):sub(1, 300))
+	end)
+end)
+
+test("completion of a name gives what is in the scope, the globals and the keywords", function()
+	session(function(client)
+		local text = "local alpha_value = 1\nlocal function beta_function() end\nlocal v = alph\n"
+		local document = open(client, "main.nlua", text)
+		local result, err = client:Request("textDocument/completion", at(document, "= alph|"))
+		assert(not err, json_of(err))
+		local labels = labels_of(result)
+
+		for _, name in ipairs{"alpha_value", "beta_function", "print", "string", "local", "function"} do
+			assert(labels[name], "no " .. name .. " in the items")
+		end
+	end)
+end)
+
+test("completion is where the cursor is when the line has characters of more than a byte", function()
+	session(function(client)
+		local text = "local t = {name = 1, count = 2}\nlocal s = \"日本😀\" .. t.na\n"
+		local document = open(client, "main.nlua", text)
+		local result, err = client:Request("textDocument/completion", at(document, "t.na|"))
+		assert(not err, json_of(err))
+		local labels = labels_of(result)
+		assert(labels.name and labels.count, "no keys after characters that are more than a byte: " .. json_of(result.items):sub(1, 300))
+	end)
+end)

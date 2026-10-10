@@ -120,6 +120,20 @@ function positions.UnitToByte(text--[[#: string]], line--[[#: number]], column--
 	return i - start
 end
 
+-- the text of a line, which is from 0, without the line break
+function positions.Line(text--[[#: string]], line--[[#: number]])--[[#: string]]
+	local entry = get(text)
+	local start = entry.starts[line + 1]
+
+	if not start then return "" end
+
+	local next_start = entry.starts[line + 2]
+
+	if not next_start then return string_sub(text, start) end
+
+	return string_sub(text, start, next_start - 2)
+end
+
 -- a position {line, character} with the character in bytes, to one with it in units
 function positions.PositionToUnits(text--[[#: string]], position--[[#: {line = number, character = number}]])
 	return {

@@ -681,12 +681,14 @@ do
 	lsp.methods["textDocument/completion"] = function(params--[[#: Params]])
 		local path = to_fs_path(params.textDocument.uri)
 
-		if not editor_helper:EnsureAnalyzed(path) then
+		-- the text that is being written is often something that can not be read, which is not a reason to give
+		-- nothing: what the text said before it is what is known
+		if not editor_helper:EnsureAnalyzed(path) and not editor_helper:IsLoaded(path) then
 			return {isIncomplete = false, items = {}}
 		end
 
 		local line, character = byte_position(path, params.position)
-		local keyvalues, data = editor_helper:GetKeyValuesForCompletion(path, line, character - 1)
+		local keyvalues, data = editor_helper:GetKeyValuesForCompletion(path, line, character)
 		local items = {}
 
 		if keyvalues then

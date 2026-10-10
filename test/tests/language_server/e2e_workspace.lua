@@ -1,0 +1,253 @@
+-- a workspace of files on disk, which the editor opens some of: what the server does with files that
+-- import each other, with the files that are saved, and with the configuration of the project
+local LSP = require("test.helpers.lsp_process")
+local A = require("test.helpers.lsp_assert")
+local json = require("language_server.json")
+
+local function session(callback, options)
+	local client = LSP.New(options):Start()
+	local ok, err = xpcall(function()
+		client:Initialize()
+		callback(client)
+		local code = client:Stop()
+		assert(code == 0, "the server did not end with the exit code 0, it ended with " .. tostring(code))
+		assert(
+			#client.protocol_errors == 0,
+			"the server broke the protocol: " .. table.concat(client.protocol_errors, "\n")
+		)
+	end, debug.traceback)
+
+	if not ok then
+		client:Kill()
+		error(err, 0)
+	end
+end
+
+local function json_of(value)
+	return json.encode(value)
+end
+
+local function open(client, name, text, options)
+	local document = client:Open(name, text, options)
+	client:Show(document)
+	document.diagnostics = client:WaitForDiagnostics(document)
+	return document
+end
+
+-- the diagnostics that a document has when the server has had the time to say them, which is none if it
+-- never said anything
+local function settled(client, document)
+	client:Wait(1)
+	local last = {}
+
+	for _, message in ipairs(client:Notifications("textDocument/publishDiagnostics", document.since)) do
+		if message.params.uri == document.uri then last = message.params.diagnostics end
+	end
+
+	return last
+end
+
+local function at(document, pattern)
+	return {textDocument = {uri = document.uri}, position = A.PositionOf(document.text, pattern)}
+end
+
+local LIB = "local lib = {}\nfunction lib.double(n: number): number\n\treturn n * 2\nend\nlib.value = 21\nreturn lib\n"
+local MAIN = "local lib = import(\"./lib.nlua\")\nlocal r = lib.double(lib.value)\nlocal bad: string = r\n"
+
+test("a document that imports another is analyzed with what it imports", function()
+	session(function(client)
+		client.workspace:Write("lib.nlua", LIB)
+		local document = open(client, "main.nlua", MAIN)
+		local messages = {}
+
+		for _, diagnostic in ipairs(document.diagnostics) do
+			table.insert(messages, diagnostic.message:match("^[^\n]*"))
+		end
+
+		-- the number that is returned by the function of the other file is not a string
+		assert(#messages == 1 and messages[1] == "number is not a subset of string", json_of(messages))
+		local hover = client:Request("textDocument/hover", at(document, "lib.|double"))
+		local text = type(hover.contents) == "string" and hover.contents or json_of(hover.contents)
+		assert(text:find("number", 1, true), "the hover of what is imported is not its type: " .. text:sub(1, 200))
+	end)
+end)
+
+test("definition of what is imported goes to the file it is made in", function()
+	session(function(client)
+		client.workspace:Write("lib.nlua", LIB)
+		local document = open(client, "main.nlua", MAIN)
+		local result, err = client:Request("textDocument/definition", at(document, "lib.|double"))
+		assert(not err, json_of(err))
+		A.Location(result)
+		assert(result.uri == client:Uri("lib.nlua"), "the definition is not in the file it is imported from: " .. result.uri)
+		assert(A.TextOfRange(LIB, result.range) == "double", "the definition is of '" .. A.TextOfRange(LIB, result.range) .. "'")
+		-- what the import is made of is declared in the document that imports
+		local result, err = client:Request("textDocument/definition", at(document, "= |lib.double"))
+		assert(not err, json_of(err))
+		assert(result.uri == document.uri and result.range.start.line == 0)
+	end)
+end)
+
+test("a change of a file that is open is seen by the files that import it", function()
+	session(function(client)
+		client.workspace:Write("lib.nlua", LIB)
+		local main = open(client, "main.nlua", MAIN)
+		local lib = client:Open("lib.nlua", LIB, {write = false})
+		-- both of them are shown, like in two editors next to each other
+		client:Show(main, lib)
+		client:Wait(0.5)
+		-- the value that is passed to the function is a string now, which is in the file that is changed, and
+		-- the document that imports it is not changed
+		main.since = #client.inbox
+		client:Change(lib, (LIB:gsub("lib.value = 21", "lib.value = \"text\"")))
+		local diagnostics = client:WaitForDiagnostics(main, function(diagnostics)
+			for _, diagnostic in ipairs(diagnostics) do
+				if diagnostic.message:find("\"text\" is not a subset of number", 1, true) then return true end
+			end
+		end, 8)
+		assert(diagnostics, "the change of the file that is imported was not seen")
+	end)
+end)
+
+test("saving a document keeps the errors it has", function()
+	session(function(client)
+		local text = "local b: string = 1\n"
+		local document = open(client, "main.nlua", text)
+		assert(#document.diagnostics > 0)
+		document.since = #client.inbox
+		client:Notify("textDocument/didSave", {textDocument = {uri = document.uri}})
+		client:Wait(1)
+
+		for _, message in ipairs(client:Notifications("textDocument/publishDiagnostics", document.since)) do
+			if message.params.uri == document.uri then
+				assert(#message.params.diagnostics > 0, "the errors were taken back when the document was saved")
+			end
+		end
+	end)
+end)
+
+test("documents are given the diagnostics that are theirs", function()
+	session(function(client)
+		local first = open(client, "first.nlua", "local a: string = 1\n")
+		local second = open(client, "second.nlua", "local b: number = 2\n")
+		local third = open(client, "third.nlua", "local c: number = \"x\"\n")
+		assert(#first.diagnostics == 1 and #third.diagnostics == 1)
+		assert(#second.diagnostics == 0, "a document without errors has diagnostics: " .. json_of(second.diagnostics))
+		assert(A.TextOfRange("local a: string = 1\n", first.diagnostics[1].range) == "1")
+		assert(A.TextOfRange("local c: number = \"x\"\n", third.diagnostics[1].range) == "\"x\"")
+	end)
+end)
+
+test("a document that is not visible is looked at when it becomes visible", function()
+	session(function(client)
+		local first = open(client, "first.nlua", "local a: string = 1\n")
+		-- opened, but it is a tab that is not shown
+		local second = client:Open("second.nlua", "local b: string = 2\n")
+		client:Wait(0.8)
+		local before = client:Notifications("textDocument/publishDiagnostics", second.since)
+
+		for _, message in ipairs(before) do
+			if message.params.uri == second.uri then
+				assert(#message.params.diagnostics == 0, "a document that is not shown was analyzed")
+			end
+		end
+
+		client:Show(first, second)
+		local diagnostics = client:WaitForDiagnostics(second, function(diagnostics)
+			return #diagnostics > 0
+		end, 8)
+		assert(diagnostics, "the document was not looked at when it was shown")
+	end)
+end)
+
+test("closing and opening a document again gives the same diagnostics", function()
+	session(function(client)
+		local text = "local b: string = 1\n"
+		local document = open(client, "main.nlua", text)
+		client:Close(document)
+		client:WaitForDiagnostics(document, function(diagnostics)
+			return #diagnostics == 0
+		end)
+		local again = open(client, "main.nlua", text)
+		assert(again.diagnostics and #again.diagnostics == #document.diagnostics, json_of(again.diagnostics))
+	end)
+end)
+
+test("the project can say that its files are only read and not analyzed", function()
+	session(function(client)
+		client.workspace:Write(
+			"nlconfig.lua",
+			[[
+local config = {}
+config.commands = {}
+config.commands["get-compiler-config"] = function()
+	return {lsp = {analyze = false}}
+end
+return config
+]]
+		)
+		local types = client:Open("types.nlua", "local b: string = 1\n")
+		client:Show(types)
+		local diagnostics = settled(client, types)
+		assert(#diagnostics == 0, "a type error was found in a project that is only read: " .. json_of(diagnostics))
+		-- what can not be read is still an error
+		local syntax = client:Open("syntax.nlua", "local b = = 1\n")
+		client:Show(syntax)
+		-- an editor asks for the tokens of a document that is opened, which is when it is read
+		client:Request("textDocument/semanticTokens/full", {textDocument = {uri = syntax.uri}})
+		local found = settled(client, syntax)
+		assert(#found > 0, "a syntax error was not found")
+		-- unless the file says that it is analyzed
+		local forced = client:Open("forced.nlua", "--ANALYZE\nlocal b: string = 1\n")
+		client:Show(forced)
+		client:Request("textDocument/semanticTokens/full", {textDocument = {uri = forced.uri}})
+		-- which is when it is saved
+		client:Notify("textDocument/didSave", {textDocument = {uri = forced.uri}})
+		local diagnostics = client:WaitForDiagnostics(forced, function(diagnostics)
+			for _, diagnostic in ipairs(diagnostics) do
+				if diagnostic.message:find("number is not a subset of string", 1, true) then return true end
+			end
+		end)
+		assert(diagnostics, "a file with ANALYZE was not analyzed")
+	end)
+end)
+
+test("the files that a project ignores are not analyzed", function()
+	session(function(client)
+		client.workspace:Write(
+			"nlconfig.lua",
+			[[
+local config = {}
+config.ignorefiles = {"/ignored/"}
+config.commands = {}
+config.commands["get-compiler-config"] = function()
+	return {}
+end
+return config
+]]
+		)
+		local ignored = client:Open("ignored/main.nlua", "local b: string = 1\n")
+		client:Show(ignored)
+		local diagnostics = settled(client, ignored)
+		assert(#diagnostics == 0, "a file that is ignored was analyzed: " .. json_of(diagnostics))
+		local kept = open(client, "kept/main.nlua", "local b: string = 1\n")
+		assert(#kept.diagnostics > 0, "a file that is not ignored was not analyzed")
+	end)
+end)
+
+test("a file with a name that has spaces and characters of more than a byte is a file", function()
+	session(function(client)
+		local name = "my folder/ünï cödé.nlua"
+		local text = "local b: string = 1\n"
+		local document = open(client, name, text)
+		assert(#document.diagnostics > 0, "no diagnostics for a file with a name that is not simple")
+		local result, err = client:Request("textDocument/documentSymbol", {textDocument = {uri = document.uri}})
+		assert(not err and #result > 0, json_of(err))
+		-- the uri of the diagnostics is what the editor gave
+		local messages = client:Notifications("textDocument/publishDiagnostics", 0)
+
+		for _, message in ipairs(messages) do
+			A.Uri(message.params.uri)
+		end
+	end)
+end)

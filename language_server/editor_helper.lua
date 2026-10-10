@@ -54,6 +54,8 @@ local META = class.CreateTemplate("editor_helper")
 	VisibleFiles = Map<|string, boolean|>,
 	PublishedDiagnostics = Map<|string, boolean|>,
 	PublishedSyntaxErrors = Map<|string, boolean|>,
+	-- the files that a file imported when it was last read, by the path of the file
+	ImportsOf = Map<|string, Map<|string, boolean|>|>,
 	UseVisibleFilesForOpen = boolean,
 	InteractiveRefreshDelay = number,
 	-- the language server sets what it wants done while a long task is running, and the time it uses
@@ -153,6 +155,7 @@ function META.New()
 			VisibleFiles = {}--[[# as Map<|string, boolean|>]],
 			PublishedDiagnostics = {}--[[# as Map<|string, boolean|>]],
 			PublishedSyntaxErrors = {}--[[# as Map<|string, boolean|>]],
+			ImportsOf = {}--[[# as Map<|string, Map<|string, boolean|>|>]],
 			UseVisibleFilesForOpen = false--[[# as boolean]],
 			InteractiveRefreshDelay = 0.25--[[# as number]],
 			OnYield = false--[[# as false | function=(any)>(any)]],
@@ -641,6 +644,9 @@ function META:Recompile(
 
 	local ok, err = compiler:Parse()
 
+	-- what it imports is found again by the parse
+	if path then self.ImportsOf[path] = {} end
+
 	if ok then
 		if compiler.SyntaxTree.imports then
 			for _, root_node in ipairs(compiler.SyntaxTree.imports) do
@@ -654,6 +660,11 @@ function META:Recompile(
 
 					-- if root is false it failed to import and will be reported shortly after
 					if root then
+						if path then
+							self.ImportsOf[path] = self.ImportsOf[path] or {}
+							self.ImportsOf[path][normalize_path(root.parser.config.file_path) --[[# as string]]] = true
+						end
+
 						self:SetFileContent(root.parser.config.file_path, root.code:GetString())
 						self:LoadFile(root.parser.config.file_path, root.code, root.lexer_tokens, root.parser.compiler or compiler)
 						diagnostics[root.parser.config.file_path] = diagnostics[root.parser.config.file_path] or {}
@@ -987,7 +998,15 @@ function META:Recompile(
 		if should_publish(name) then
 			local key = normalize_path(name) --[[# as string]]
 
-			if target_state == "parsed" and #data == 0 and not self.PublishedSyntaxErrors[key] then
+			if
+				(
+					target_state == "parsed" or
+					syntax_only
+				)
+				and
+				#data == 0 and
+				not self.PublishedSyntaxErrors[key]
+			then
 				-- the text was only read and not analyzed, so there is nothing to say about what the
 				-- analysis said before, which is not to be taken back by it
 				next_published[key] = self.PublishedDiagnostics[key]
@@ -1128,10 +1147,36 @@ function META:CloseFile(path--[[#: string]])--[[#: nil]]
 	self:OnClearDiagnostics(path)
 end
 
+-- the open files that import the file, or import a file that imports it, are not what they were when the file
+-- is not, so they are to be looked at again
+function META:MarkImportersDirty(path--[[#: string]])--[[#: nil]]
+	local changed = {[path] = true}--[[# as Map<|string, boolean|>]]
+	local again = true
+
+	while again do
+		again = false
+
+		for open_path in pairs(self.OpenFiles) do
+			if not changed[open_path] then
+				for imported in pairs(self.ImportsOf[open_path] or {}) do
+					if changed[imported] then
+						changed[open_path] = true
+						self:MarkDirty(open_path)
+						again = true
+
+						break
+					end
+				end
+			end
+		end
+	end
+end
+
 function META:UpdateFile(path--[[#: string]], code--[[#: string]])--[[#: nil]]
 	path = path_util.Normalize(path)
 	self:SetFileContent(path, code)
 	self:MarkDirty(path)
+	self:MarkImportersDirty(path)
 end
 
 function META:SaveFile(path--[[#: string]])--[[#: nil]]
@@ -1913,13 +1958,135 @@ do
 		return nil
 	end
 
+	-- What can be written at the place in the text. After a . or a : it is the keys of what is before it, and
+	-- anywhere else it is what can be named there. The text has what is being written, which is not always
+	-- something that can be read, so what is known is what the last text that could be read says. Returns the
+	-- keys and which of the two it is
 	function META:GetKeyValuesForCompletion(path--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: Map<|string, KeyValue|> | nil, any]]
-		local data = self:GetHover(path, line, character)
+		local text = self:GetCurrentContent(path) or ""
+		local before = positions.Line(text, line):sub(1, character)
+		local prefix = before:match("[%w_]*$") or ""
+		local rest = before:sub(1, #before - #prefix)
+		-- a . after a word or a closing bracket, and not the .. of a concatenation or the ... of the rest
+		local separator = nil--[[# as nil | "." | ":"]]
 
-		if not data then return nil, nil end
+		if rest:find("[%w_%)%]\"']%.$") then
+			separator = "."
+		elseif rest:find("[%w_%)%]\"']:$") then
+			separator = ":"
+		end
 
-		print(data.token, data.obj, "<< autocompleting")
-		return get_key_values(self, data and data.obj, data.scope, false), data
+		if not separator then
+			-- anywhere else it is what is named in the scope of the place
+			local data = self:GetHover(path, line, math.max(character - #prefix - 1, 0))
+
+			if not data then return get_key_values(self, nil, nil, false), {context = "name", prefix = prefix} end
+
+			return get_key_values(self, nil, data.scope, false), {context = "name", prefix = prefix}
+		end
+
+		-- the end of what the keys are of, which is the character before the separator
+		local object_character = #rest - 2
+
+		if object_character < 0 then return nil, {context = "member", prefix = prefix} end
+
+		local data = self:GetHover(path, line, object_character)
+
+		-- the word before the separator is the word that the type is of, and not some other that is there
+		-- in the text that was last read
+		local word = rest:sub(1, #rest - 1):match("([%w_]+)$")
+
+		local obj = nil
+		local scope = nil
+
+		if data and not (word and data.token:GetValueString() ~= word) then
+			obj = data.obj
+			scope = data.scope
+		end
+
+		if not obj or obj.Type == "any" then
+			-- the text that was read does not have it where it is now, it is what is being written. What it
+			-- is, is what the words before the separator name, in the scope that was there before it
+			local chain = rest:sub(1, #rest - 1):match("([%w_%.:]+)$")
+			obj, scope = self:ResolveNameChain(path, text, chain)
+		end
+
+		if not obj or obj.Type == "any" then return nil, {context = "member", prefix = prefix} end
+
+		return get_key_values(self, obj, scope, true), {context = "member", prefix = prefix}
+	end
+
+	-- What a chain of names like a.b.c is, by the variable a in the scope that the last text that could be read
+	-- had at the place where the text now is different, and the keys b and c of it
+	function META:ResolveNameChain(path--[[#: string]], text--[[#: string]], chain--[[#: string | nil]])--[[#: any, any]]
+		if not chain or not self:IsLoaded(path) then return nil, nil end
+
+		local names = {}--[[# as List<|string|>]]
+
+		for name in chain:gmatch("[%w_]+") do
+			table.insert(names, name)
+		end
+
+		if not names[1] then return nil, nil end
+
+		local data = self:GetFile(path)
+		local old = data.code:GetString()
+		local same = 0
+		local limit = math.min(#old, #text)
+
+		while same < limit and old:byte(same + 1) == text:byte(same + 1) do
+			same = same + 1
+		end
+
+		-- the last token that is before what is different, that has a scope
+		local scope
+
+		for i = #data.tokens, 1, -1 do
+			local token = data.tokens[i]
+
+			if token.stop <= same then
+				local _, _, found = token:FindType()
+
+				if found then
+					scope = found
+
+					break
+				end
+			end
+		end
+
+		if not scope then return nil, nil end
+
+		local upvalue = scope:GetAllVisibleUpvalues()[names[1]]
+
+		if not upvalue then return nil, nil end
+
+		-- the value is not used by this, which would count as a use of it
+		upvalue.mutator:Init()
+		local obj = upvalue.mutator:Resolve(scope, upvalue) or upvalue:GetValue()
+
+		for i = 2, #names do
+			local candidates = obj.Type == "union" and obj:GetData() or {obj}
+			local found
+
+			for _, candidate in ipairs(candidates) do
+				if candidate.Type == "table" then
+					local value = candidate:Get(LString(names[i]))
+
+					if value then
+						found = value
+
+						break
+					end
+				end
+			end
+
+			if not found then return nil, nil end
+
+			obj = found
+		end
+
+		return obj, scope
 	end
 end
 
