@@ -242,9 +242,7 @@ do
 			and
 			self:IsExplicitInputSignature()
 		then
-			if self.scope and self.scope.throws then
-				analyzer:GetScope():CertainReturn()
-			end
+			if self.scope and self.scope.throws then analyzer:ThrowByCall() end
 
 			return (self:GetOutputSignature()--[[# as TTuple]]):CopyForReturn()
 		end
@@ -272,9 +270,7 @@ do
 				analyzer:Warning(error_messages.function_call_limit(self:GetFunctionBodyNode()))
 			end
 
-			if self.scope and self.scope.throws then
-				analyzer:GetScope():CertainReturn()
-			end
+			if self.scope and self.scope.throws then analyzer:ThrowByCall() end
 
 			return (self:GetOutputSignature()--[[# as TTuple]]):CopyForReturn()
 		end

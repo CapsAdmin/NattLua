@@ -587,3 +587,24 @@ test("the body of a loop over something that cannot be called is still analyzed"
 	]]
 	equal(#diagnostics, 2)
 end)
+
+test("what is after a loop is analyzed when the loop calls a function that always throws in a branch", function()
+	local d = only[=[
+		local function fatal(msg: string)--[[#: nil]]
+			error(msg)
+		end
+
+		local function f(t: List<|{kind = string}|>)
+			for _, x in ipairs(t) do
+				if x.kind == "a" then
+				else
+					fatal("unknown kind")
+				end
+			end
+
+			local bad: number = "a"
+		end
+	]=]
+	equal(d.msg, "string is not a subset of number")
+	equal(d.text, "\"a\"")
+end)

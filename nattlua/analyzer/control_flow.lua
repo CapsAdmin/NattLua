@@ -178,7 +178,7 @@ return function(META--[[#: ref any]])
 		end
 
 		-- Helper to check if we should continue loop iteration
-		function META:ShouldContinueLoop(loop_scope)
+		function META:ShouldContinueLoop(loop_scope)--[[#: boolean, "certain_break" | "uncertain_break" | "certain_return" | "uncertain_return" | nil]]
 			local certain_break, uncertain_break = self:DidBreakForLoop(loop_scope)
 
 			if certain_break then return false, "certain_break" end
@@ -316,6 +316,19 @@ return function(META--[[#: ref any]])
 				self.narrowing_store:ApplyMutationsAfterStatement(frame.scope, true, frame.scope:GetTrackedNarrowings(), self)
 				self:PopScope()
 			end
+		end
+	end
+
+	-- calling a function that always throws ends what is run after the call, if the call is run. A call in a
+	-- branch that might not be run only makes the function maybe end there, like a return does
+	function META:ThrowByCall()
+		local scope = self:GetScope()
+
+		-- the root scope of a function is certain, as it is for a return
+		if scope ~= scope:GetNearestFunctionScope() and scope:IsUncertain() then
+			scope:UncertainReturn()
+		else
+			scope:CertainReturn()
 		end
 	end
 
