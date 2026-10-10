@@ -916,27 +916,28 @@ lsp.methods["textDocument/rename"] = function(params--[[#: Params]])
 	if not editor_helper:EnsureAnalyzed(fs_path) then return {} end
 
 	local lsp_path = to_lsp_path(params.textDocument.uri)
-	local edits = {}
 	local line, character = byte_position(fs_path, params.position)
 	local instructions = editor_helper:GetRenameInstructions(fs_path, line, character, params.newName)
 
-	if not instructions then return edits end
+	if not instructions then return {} end
+
+	-- a field is in the files that use it, a variable is in the file that has it
+	local changes = {}
 
 	for _, edit in ipairs(instructions) do
+		local target = edit.path and to_lsp_path(edit.path) or lsp_path
+		local code = editor_helper:GetCode(edit.path or fs_path)
+		changes[target] = changes[target] or {}
 		table.insert(
-			edits,
+			changes[target],
 			{
-				range = get_range(editor_helper:GetCode(fs_path), edit.start, edit.stop),
+				range = get_range(code, edit.start, edit.stop),
 				newText = edit.to,
 			}
 		)
 	end
 
-	return {
-		changes = {
-			[lsp_path] = edits,
-		},
-	}
+	return {changes = changes}
 end
 lsp.methods["textDocument/definition"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)

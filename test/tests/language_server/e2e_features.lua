@@ -362,6 +362,57 @@ test("rename gives the edits that rename a variable and nothing else", function(
 	end)
 end)
 
+test("rename renames the variable that is under the cursor and not the others with the same name", function()
+	session(function(client)
+		local text = "local function a()\n\tlocal x = 1\n\treturn x\nend\nlocal function b()\n\tlocal x = 2\n\treturn x + x\nend\nlocal x = 3\nprint(a(), b(), x)\n"
+		local document = open(client, "main.nlua", text)
+
+		local function renamed(pattern)
+			local params = at(document, pattern)
+			params.newName = "renamed"
+			local result, err = client:Request("textDocument/rename", params)
+			assert(not err, json_of(err))
+			return A.ApplyEdits(text, result.changes[document.uri])
+		end
+
+		-- the one in a, from where it is declared
+		assert(
+			renamed("local |x = 1") == "local function a()\n\tlocal renamed = 1\n\treturn renamed\nend\nlocal function b()\n\tlocal x = 2\n\treturn x + x\nend\nlocal x = 3\nprint(a(), b(), x)\n"
+		)
+		-- the one in b, from where it is used
+		assert(
+			renamed("return |x + x") == "local function a()\n\tlocal x = 1\n\treturn x\nend\nlocal function b()\n\tlocal renamed = 2\n\treturn renamed + renamed\nend\nlocal x = 3\nprint(a(), b(), x)\n"
+		)
+		-- the one that is not in a function
+		assert(
+			renamed("print(a(), b(), |x)") == "local function a()\n\tlocal x = 1\n\treturn x\nend\nlocal function b()\n\tlocal x = 2\n\treturn x + x\nend\nlocal renamed = 3\nprint(a(), b(), renamed)\n"
+		)
+	end)
+end)
+
+test("a parameter is renamed, referenced and highlighted where it is declared and where it is used", function()
+	session(function(client)
+		local text = "local function double(number_in: number)\n\tlocal twice = number_in * 2\n\treturn number_in + twice\nend\nlocal r = double(4)\n"
+		local document = open(client, "main.nlua", text)
+
+		for _, pattern in ipairs{"double(|number_in", "twice = |number_in", "return |number_in"} do
+			local params = at(document, pattern)
+			params.newName = "amount"
+			local result = client:Request("textDocument/rename", params)
+			assert(
+				A.ApplyEdits(text, result.changes[document.uri]) == "local function double(amount: number)\n\tlocal twice = amount * 2\n\treturn amount + twice\nend\nlocal r = double(4)\n",
+				"the rename of a parameter from " .. pattern .. " is not all of it"
+			)
+			params.newName = nil
+			params.context = {includeDeclaration = true}
+			local references = client:Request("textDocument/references", params)
+			assert(#references == 3, "three places are expected from " .. pattern .. ": " .. json_of(references))
+			local highlights = client:Request("textDocument/documentHighlight", params)
+			assert(#highlights == 3, "three highlights are expected from " .. pattern .. ": " .. json_of(highlights))
+		end
+	end)
+end)
+
 test("the symbols of a document are the things it makes, and the ones in functions are in them", function()
 	session(function(client)
 		local text = "local top = 1\nlocal function outer()\n\tlocal function inner()\n\t\treturn 1\n\tend\n\treturn inner\nend\nlocal t = {a = 1}\n"

@@ -251,3 +251,40 @@ test("a file with a name that has spaces and characters of more than a byte is a
 		end
 	end)
 end)
+
+test("a field that is a function is renamed, referenced and highlighted in all of the files that use it", function()
+	session(function(client)
+		client.workspace:Write("lib.nlua", LIB)
+		local main_text = "local lib = import(\"./lib.nlua\")\nlocal r = lib.double(lib.value)\nlocal other = lib.double(2)\n"
+		local main = open(client, "main.nlua", main_text)
+		local lib = client:Open("lib.nlua", LIB, {write = false})
+		client:Show(main, lib)
+		client:Wait(0.5)
+
+		-- from a place where it is used, and from the place where it is declared
+		for _, where in ipairs{{main, main_text, "lib.|double(lib.value)"}, {lib, LIB, "lib.|double(n"}} do
+			local document, text, pattern = where[1], where[2], where[3]
+			local params = {textDocument = {uri = document.uri}, position = A.PositionOf(text, pattern), newName = "twice"}
+			local result, err = client:Request("textDocument/rename", params)
+			assert(not err, json_of(err))
+			assert(result.changes[client:Uri("main.nlua")], "no edits in main: " .. json_of(result))
+			assert(result.changes[client:Uri("lib.nlua")], "no edits in lib: " .. json_of(result))
+			local renamed_main = A.ApplyEdits(main_text, result.changes[client:Uri("main.nlua")])
+			local renamed_lib = A.ApplyEdits(LIB, result.changes[client:Uri("lib.nlua")])
+			assert(renamed_main == main_text:gsub("double", "twice"), "the uses are not all renamed:\n" .. renamed_main)
+			assert(renamed_lib == LIB:gsub("double", "twice"), "the declaration is not renamed:\n" .. renamed_lib)
+			-- the references are the same places
+			params.newName = nil
+			params.context = {includeDeclaration = true}
+			local references = client:Request("textDocument/references", params)
+			assert(#references == 3, "three places are expected: " .. json_of(references))
+		end
+
+		-- and the highlights are the ones in the file
+		local highlights = client:Request(
+			"textDocument/documentHighlight",
+			{textDocument = {uri = main.uri}, position = A.PositionOf(main_text, "lib.|double(lib.value)")}
+		)
+		assert(#highlights == 2, "the two uses in this file are expected: " .. json_of(highlights))
+	end)
+end)

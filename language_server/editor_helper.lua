@@ -1543,6 +1543,87 @@ local function maybe_remap_bundled_builtin_definition(node--[[#: any]], token--[
 	return node
 end
 
+-- a word that is the name of a field: after a . or a :, the key in a table that is made, or the name of a
+-- function that is a field
+local function is_field_name(token--[[#: Token]])--[[#: boolean]]
+	if token.type ~= "letter" then return false end
+
+	local node = token.parent
+	local parent = node and node.parent
+
+	if
+		parent and
+		parent.Type == "expression_binary_operator" and
+		parent.right == node and
+		parent.value and
+		(
+			parent.value.value == "." or
+			parent.value.value == ":"
+		)
+	then
+		return true
+	end
+
+	if node and node.Type == "sub_statement_table_key_value" and node.tokens["identifier"] == token then
+		return true
+	end
+
+	return false
+end
+
+-- the places that name the same field as the token does: a field is the same when it has the same name and the
+-- value of it is the same value, as the value is what is read from it wherever the table is. Returns the
+-- tokens and the path of the file each is in
+function META:GetFieldNames(token--[[#: Token]])--[[#: List<|{token = Token, path = string}|>]]
+	-- what a value is made by is where it is in the file, as a file that is analyzed for two documents has the
+	-- value of it twice, and they are not the same value
+	local function key_of(obj--[[#: any]])--[[#: any]]
+		local node
+
+		if obj.Type == "function" then node = obj:GetFunctionBodyNode() end
+
+		node = node or self:NodeToType(obj)
+
+		if node and node.GetStartStop and node.GetSourcePath then
+			return (node:GetSourcePath() or "") .. ":" .. node:GetStartStop()
+		end
+
+		return obj
+	end
+
+	local target
+
+	for _, obj in ipairs((token:FindType())) do
+		if obj.Type ~= "upvalue" then
+			target = key_of(obj)
+
+			break
+		end
+	end
+
+	local found = {}--[[# as List<|{token = Token, path = string}|>]]
+
+	if not target then return found end
+
+	local name = token:GetValueString()
+
+	for path, data in pairs(self.LoadedFiles) do
+		for _, other in ipairs(data.tokens) do
+			if other.type == "letter" and other:GetValueString() == name and is_field_name(other) then
+				for _, obj in ipairs((other:FindType())) do
+					if obj.Type ~= "upvalue" and key_of(obj) == target then
+						table.insert(found, {token = other, path = path})
+
+						break
+					end
+				end
+			end
+		end
+	end
+
+	return found
+end
+
 function META:GetRenameInstructions(path--[[#: string]], line--[[#: number]], character--[[#: number]], newName--[[#: string]])--[[#: List<|{start = number, stop = number, from = string | false, to = string}|> | nil]]
 	local token, data = self:FindToken(path, line, character)
 
@@ -1551,6 +1632,25 @@ function META:GetRenameInstructions(path--[[#: string]], line--[[#: number]], ch
 	local str = token:GetValueString()
 	local upvalue = token:FindUpvalue()
 	local edits = {}
+
+	if not upvalue and is_field_name(token) then
+		local names = self:GetFieldNames(token)
+
+		for _, name in ipairs(names) do
+			table.insert(
+				edits,
+				{
+					start = name.token.start,
+					stop = name.token.stop,
+					from = str,
+					to = newName,
+					path = name.path,
+				}
+			)
+		end
+
+		if edits[1] then return edits end
+	end
 
 	if not upvalue then
 		table.insert(
@@ -1565,11 +1665,30 @@ function META:GetRenameInstructions(path--[[#: string]], line--[[#: number]], ch
 		return edits
 	end
 
+	-- the variable is the one that is declared in the same place, a variable of the same name that is declared in
+	-- another place is another variable. Only a variable that is not told where it is declared is the same
+	-- by its name
+	local declaration = declaration_of(upvalue)
+
 	for i, v in ipairs((data--[[# as FileData]]).tokens) do
 		local u = v:FindUpvalue()
 
 		if u and v.type == "letter" and v:GetValueString() == str then
-			if u == upvalue or u:GetKey() == upvalue:GetKey() then
+			local other_declaration = declaration_of(u)
+
+			if
+				u == upvalue or
+				(
+					declaration and
+					other_declaration == declaration
+				)
+				or
+				(
+					not declaration and
+					not other_declaration and
+					u:GetKey() == upvalue:GetKey()
+				)
+			then
 				table.insert(
 					edits,
 					{
@@ -1806,17 +1925,32 @@ function META:GetUpvalueHighlightRanges(path--[[#: string]], line--[[#: number]]
 	if not token then return end
 
 	local upvalue = token:FindUpvalue()
-
-	if not upvalue then return end
-
 	local ranges = {}
 
-	for i, v in ipairs((data--[[# as FileData]]).tokens) do
-		local u = v:FindUpvalue()
+	if not upvalue then
+		-- a field is in the places in this file that name the same field
+		if not is_field_name(token) then return end
 
-		if u == upvalue and v.type == "letter" then
-			local start, stop = v.start, v.stop
-			table.insert(ranges, self:GetCode(path):SubPosToLineChar(start, stop))
+		for _, name in ipairs(self:GetFieldNames(token)) do
+			if normalize_path(name.path) == normalize_path(path) then
+				table.insert(ranges, self:GetCode(path):SubPosToLineChar(name.token.start, name.token.stop))
+			end
+		end
+
+		return ranges
+	end
+
+	local declaration = declaration_of(upvalue)
+
+	for i, v in ipairs((data--[[# as FileData]]).tokens) do
+		-- the words of the name, and not the other words that are in the declaration of it
+		if v.type == "letter" and v:GetValueString() == token:GetValueString() then
+			local u = v:FindUpvalue()
+
+			if u == upvalue or (declaration and u and declaration_of(u) == declaration) then
+				local start, stop = v.start, v.stop
+				table.insert(ranges, self:GetCode(path):SubPosToLineChar(start, stop))
+			end
 		end
 	end
 
@@ -2148,6 +2282,16 @@ function META:GetReferences(
 					end
 				end
 			end
+		end
+
+		if #references > 0 then return references end
+	end
+
+	if not upvalue and is_field_name(token) then
+		local references = {}--[[# as List<|Token|>]]
+
+		for _, name in ipairs(self:GetFieldNames(token)) do
+			table.insert(references, name.token)
 		end
 
 		if #references > 0 then return references end
