@@ -17,10 +17,9 @@ META.Type = "symbol"
 META:GetSet("Data", false--[[# as TRUE | FALSE | NIL | {}]])
 META:GetSet("Hash", ""--[[# as string]])
 
+-- it is not allowed, and it is not an error of the analysis that this function throws when it is called
 function META:SetData()
-	if false--[[# as true]] then return end
-
-	error("cannot mutate data")
+	(error--[[# as any]])("cannot mutate data")
 end
 
 function META:GetData()

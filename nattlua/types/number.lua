@@ -27,10 +27,9 @@ META:GetSet("Hash", "")
 META:IsSet("DontWiden", false--[[# as boolean]])
 local LNumberRange = require("nattlua.types" .. ".range"--[[# as any]]).LNumberRange--[[# as function=(number, number)>(TBaseType)]]
 
+-- it is not allowed, and it is not an error of the analysis that this function throws when it is called
 function META:SetData()
-	if false--[[# as true]] then return end
-
-	error("cannot mutate data")
+	(error--[[# as any]])("cannot mutate data")
 end
 
 --[[#local type TUnion = {

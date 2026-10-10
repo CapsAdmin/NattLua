@@ -353,11 +353,6 @@ function META:HasTuples()--[[#: boolean]]
 end
 
 function META:GetUnpackedElementCount()--[[#: number]]
-	if false--[[# as true]] then
-		-- TODO: recursion
-		return nil--[[# as number]]
-	end
-
 	local len = 0
 
 	for i, v in ipairs(self.Data) do
@@ -588,11 +583,6 @@ function META:IsFalsy()--[[#: boolean]]
 end
 
 function META:GetElementCount()--[[#: number]]
-	if false--[[# as true]] then
-		-- TODO: recursion
-		return nil--[[# as number]]
-	end
-
 	local remainder = self.Remainder and self.Remainder:GetElementCount() or 0
 	local rep = self.Repeat or 1
 	return (#self.Data + remainder) * rep
