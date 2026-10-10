@@ -516,6 +516,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 	self:PopGlobalEnvironment(self:GetCurrentAnalyzerEnvironment())
 	self:PopScope()
 	self.narrowing_store:ClearScopedTrackedObjects(scope)
+	self.narrowing_store:RemovePersistentNarrowing(scope)
 	self.narrowing_store:PopStashedTrackedChanges()
 	pop_contracts(self)
 

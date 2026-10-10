@@ -495,6 +495,16 @@ function META:ClearScopedTrackedObjects(scope--[[#: LexicalScope]])
 	end
 end
 
+-- what a return said was known after it, in the scopes of the function, is not known of what is shared
+-- with the function when it is done
+function META:RemovePersistentNarrowing(function_scope--[[#: LexicalScope]])
+	for _, entry in ipairs(function_scope.persistent_narrowing or {}) do
+		entry.obj.mutator:RemoveScope(entry.scope)
+	end
+
+	function_scope.persistent_narrowing = nil
+end
+
 do
 	local function collect_values(stack--[[#: any]], field--[[#: string]], skip_applied--[[#: boolean | nil]])
 		if not stack or #stack == 0 then return end
@@ -641,7 +651,10 @@ do
 		return val
 	end
 
-	function META:ApplyMutationsAfterStatement(scope--[[#: LexicalScope]], negate--[[#: boolean]], tracked_objects--[[#: any]], analyzer--[[#: Analyzer]])
+	-- persistent says the narrowing of a variable is told as a value that was given, so it is part of what the
+	-- value is after the scope it is made in, where the ways to get there are joined, and it is not only so
+	-- inside of that scope. What is known of a field is only known inside of the scope
+	function META:ApplyMutationsAfterStatement(scope--[[#: LexicalScope]], negate--[[#: boolean]], tracked_objects--[[#: any]], analyzer--[[#: Analyzer]], persistent--[[#: boolean | nil]])
 		if not tracked_objects then return end
 
 		if negate and not scope:GetNarrowingsNegatable() then return end
@@ -653,9 +666,16 @@ do
 
 			if data.kind == "upvalue" then
 				(val--[[# as any]]):SetUpvalue(data.upvalue)
-				analyzer:MutateUpvalue(data.upvalue, val, true)
+				analyzer:MutateUpvalue(data.upvalue, val, not persistent, persistent)
 			elseif data.kind == "table" then
 				analyzer:MutateTable(data.obj, data.key, val, true)
+			end
+
+			if persistent and data.kind == "upvalue" then
+				-- it is not cleared with the narrowing of a scope, so it is removed when the function is done
+				local function_scope = analyzer:GetScope():GetNearestFunctionScope()
+				function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
+				table.insert(function_scope.persistent_narrowing, {obj = data.upvalue, scope = analyzer:GetScope()})
 			end
 
 			if data.stack and #data.stack > 0 then

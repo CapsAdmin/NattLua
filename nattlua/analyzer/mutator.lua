@@ -263,18 +263,88 @@ do
 		return stack_entry.truthy
 	end
 
+	-- if the value is given in the scope by one of the mutations
+	local function gives_value_in(mutations--[[#: List<|Mutation|>]], branch--[[#: LexicalScope]])--[[#: boolean]]
+		for _, mut in ipairs(mutations) do
+			if
+				not mut.from_tracking and
+				(
+					mut.scope == branch or
+					(
+						branch:Contains(mut.scope) and
+						mut.scope:IsCertainFromScope(branch)
+					)
+				)
+			then
+				return true
+			end
+		end
+
+		return false
+	end
+
+	-- The ways to get past an if statement with an else are its branches. The value from before it is only
+	-- the value of a branch when the other branches give a value themselves, as then it is not the
+	-- value after the statement in any other way
+	local function other_branches_give_value(branch--[[#: LexicalScope]], mutations--[[#: List<|Mutation|>]])--[[#: boolean]]
+		local parent = branch:GetParent()--[[# as LexicalScope | false]]
+
+		if not parent then return false end
+
+		local has_else = branch:IsElseConditionalScope()
+		local others = {}--[[# as List<|LexicalScope|>]]
+
+		for _, child in ipairs(parent:GetChildren()--[[# as List<|LexicalScope|>]]) do
+			if child ~= branch and child:BelongsToIfStatement(branch) then
+				if child:IsElseConditionalScope() then has_else = true end
+
+				table_insert(others, child)
+			end
+		end
+
+		if not has_else or not others[1] then return false end
+
+		for _, other in ipairs(others) do
+			if not gives_value_in(mutations, other) then return false end
+		end
+
+		return true
+	end
+
+	-- whether the scope is run on every way to get to where the value is read, going up from the scope
+	local function reached_by_every_way(
+		current--[[#: LexicalScope | false]],
+		scope--[[#: LexicalScope]],
+		mutations--[[#: List<|Mutation|>]],
+		depth--[[#: number]]
+	)--[[#: boolean]]
+		if not current then return true end
+
+		local uncertain, uncertain_scope = current:IsUncertainFromScope(scope)
+
+		if not uncertain then return true end
+
+		if depth > 100 or not uncertain_scope then return false end
+
+		local branch = uncertain_scope--[[# as LexicalScope]]
+
+		if not other_branches_give_value(branch, mutations) then return false end
+
+		return reached_by_every_way(branch:GetParent()--[[# as LexicalScope | false]], scope, mutations, depth + 1)
+	end
+
 	-- What the condition of an if says about the value is only where the if is reached, which is not all
-	-- of the places it is read from when the if is in a scope that is not certain from where it is read
-	local function if_is_certain_from(mut--[[#: Mutation]], scope--[[#: LexicalScope]])--[[#: boolean]]
-		local parent = mut.scope:GetParent()--[[# as LexicalScope | false]]
-		return not parent or parent:IsCertainFromScope(scope)
+	-- of the places it is read from when the if is in a scope that is not certain from where it is read.
+	-- It is when that scope is a branch and all of the other ways to get to where it is read give a value
+	local function if_is_certain_from(mut--[[#: Mutation]], scope--[[#: LexicalScope]], mutations--[[#: List<|Mutation|>]])--[[#: boolean]]
+		return reached_by_every_way(mut.scope:GetParent()--[[# as LexicalScope | false]], scope, mutations, 1)
 	end
 
 	-- Apply narrowing for upvalue in if-statement scope
-	local function narrow_upvalue(union--[[#: TUnion]], mut--[[#: Mutation]], obj--[[#: TypeObject]], scope--[[#: LexicalScope]])--[[#: nil]]
+	local function narrow_upvalue(union--[[#: TUnion]], mut--[[#: Mutation]], obj--[[#: TypeObject]], scope--[[#: LexicalScope]], mutations--[[#: List<|Mutation|>]])--[[#: nil]]
 		if mut.scope:GetStatementType() ~= "statement_if" then return end
 
-		if not if_is_certain_from(mut, scope) then return end
+		if not if_is_certain_from(mut, scope, mutations) then return end
 
 		local data = mut.scope:FindTrackedUpvalue(obj)
 
@@ -288,12 +358,12 @@ do
 	end
 
 	-- Apply narrowing for table in if-statement scope
-	local function narrow_table(union--[[#: TUnion]], mut--[[#: Mutation]], obj--[[#: TypeObject]], scope--[[#: LexicalScope]])--[[#: boolean]]
+	local function narrow_table(union--[[#: TUnion]], mut--[[#: Mutation]], obj--[[#: TypeObject]], scope--[[#: LexicalScope]], mutations--[[#: List<|Mutation|>]])--[[#: boolean]]
 		if mut.scope:GetStatementType() ~= "statement_if" or not mut.key then
 			return false
 		end
 
-		if not if_is_certain_from(mut, scope) then return false end
+		if not if_is_certain_from(mut, scope, mutations) then return false end
 
 		local data = mut.scope:FindTrackedTable(obj, mut.key)
 
@@ -351,9 +421,9 @@ do
 
 			if i > 1 then
 				if obj.Type == "upvalue" then
-					narrow_upvalue(union, mut, obj, scope)
+					narrow_upvalue(union, mut, obj, scope, mutations)
 				elseif obj.Type == "table" then
-					local narrowed = narrow_table(union, mut, obj, scope)
+					local narrowed = narrow_table(union, mut, obj, scope, mutations)
 
 					if
 						not narrowed and

@@ -440,6 +440,17 @@ return function(META--[[#: ref any]])
 			scope:CertainReturn()
 		end
 
+		-- what is known when the return is not run is known after the if that the return is in, where it
+		-- is not known is the code after the scope that has that if
+		local if_scope = scope:GetStatementType() == "statement_if" and scope:GetParent()
+
+		if if_scope and if_scope ~= function_scope and function_scope:Contains(if_scope) then
+			self:PushScope(if_scope)
+			self.narrowing_store:ApplyMutationsAfterStatement(scope, true, scope:GetTrackedNarrowings(), self, true)
+			self:PopScope()
+			return
+		end
+
 		self:PushScope(function_scope)
 		self.narrowing_store:ApplyMutationsAfterStatement(scope, true, scope:GetTrackedNarrowings(), self)
 		self:PopScope()

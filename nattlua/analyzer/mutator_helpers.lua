@@ -89,7 +89,7 @@ return function(META--[[#: ref any]])
 		return upvalue:GetMutatedValue(self:GetScope())
 	end
 
-	function META:MutateUpvalue(upvalue, val--[[#: TypeObject]], from_tracking--[[#: boolean | nil]])
+	function META:MutateUpvalue(upvalue, val--[[#: TypeObject]], from_tracking--[[#: boolean | nil]], narrowing--[[#: boolean | nil]])
 		local scope = self:GetScope()
 
 		if self:IsInUncertainLoop(scope) and upvalue:GetScope() then
@@ -103,7 +103,7 @@ return function(META--[[#: ref any]])
 		self:AssertWarning(upvalue:Mutate(val, scope, from_tracking))
 
 		-- narrowing refines the value of the variable, only a real assignment makes it another key
-		if not from_tracking then upvalue:InvalidateKeyUsers(val, scope) end
+		if not from_tracking and not narrowing then upvalue:InvalidateKeyUsers(val, scope) end
 
 		-- Trigger arithmetic dependency recomputation
 		self.constraint_store:RecomputeArithmeticFor(upvalue)

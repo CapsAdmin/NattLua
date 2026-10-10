@@ -21,6 +21,7 @@ local META = class.CreateTemplate("lexical_scope")
 	upvalue_position = number,
 	uncertain_function_return = boolean,
 	TrackedObjects = List<|any|>,
+	persistent_narrowing = nil | List<|any|>,
 	loop_iteration = any,
 	returns = false | List<|{node = any, types = any}|>,
 	statement = any,

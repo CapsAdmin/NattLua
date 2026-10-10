@@ -765,6 +765,7 @@ local function errors_of(code)
 
 	return out
 end
+
 test("short functions are analyzed", function()
 	local diagnostics = errors_of[=[
 		local f = |a| -> a + 1
@@ -783,6 +784,7 @@ test("short functions are analyzed", function()
 	]=]
 	equal(#diagnostics, 0)
 end)
+
 test("a short function is a function that its body is checked in", function()
 	local diagnostics = errors_of[=[
 		local f = |a| -> a + 1
@@ -791,6 +793,7 @@ test("a short function is a function that its body is checked in", function()
 	equal(#diagnostics, 1)
 	equal(diagnostics[1].text, "f(1)")
 end)
+
 test("a short function that is not called is analyzed too", function()
 	local diagnostics = errors_of[=[
 		local f = || -> do
@@ -800,6 +803,7 @@ test("a short function that is not called is analyzed too", function()
 	equal(#diagnostics, 1)
 	equal(diagnostics[1].text, "\"a\"")
 end)
+
 test("what a short function is not told it takes is warned about at the name of it", function()
 	local d = only[=[
 		local f = x -> x
@@ -809,6 +813,7 @@ test("what a short function is not told it takes is warned about at the name of 
 	equal(d.text, "x")
 	equal(d.column, 13)
 end)
+
 test("a short function can be given as an argument", function()
 	local diagnostics = diagnose[=[
 		local function apply(f: function=(number)>(number), n: number)
@@ -824,90 +829,6 @@ test("a short function can be given as an argument", function()
 		attest.equal(apply2(x -> x * 2, 2), _ as number)
 	]=]
 	equal(#diagnostics, 0)
-end)
-
-test("the special fields of a function are types", function()
-	local diagnostics = diagnose[=[
-		local function f() end
-		local type before = f.@CallCount
-		attest.equal(before, 0)
-		f()
-		local type after = f.@CallCount
-		attest.equal(after, 1)
-	]=]
-	equal(#diagnostics, 0)
-end)
-
-test("a special field of a function that is not a type does not exist", function()
-	local d = only[=[
-		local function f() end
-		local type scope = f.@Scope
-	]=]
-	equal(d.msg, "the special field \"@Scope\" does not exist")
-	equal(d.text, "f.@Scope")
-
-	local d = only[=[
-		local function f() end
-		local type nope = f.@Nope
-	]=]
-	equal(d.msg, "the special field \"@Nope\" does not exist")
-end)
-
-test("the code after a call to a function that has a type function in its return type is analyzed", function()
-	local d = only[=[
-		local type function Wrapper<|T: any|>
-			return {value = T}
-		end
-
-		local function ok(value: number): Wrapper<|number|>
-			return {value = value}
-		end
-
-		local r = ok(42)
-		local y: string = 2
-	]=]
-	equal(d.text, "2")
-end)
-
-test("a function that can return and throws if it does not is not a function that always throws", function()
-	local d = only[=[
-		local function cast(v: any)
-			if v == 1 then return "a" end
-
-			error("not a one")
-		end
-
-		local function one(v: any)
-			local r = cast(v)
-			return r
-		end
-
-		local y: nil = one(1)
-	]=]
-	equal(d.msg, "\"a\" is not a subset of nil")
-	equal(d.text, "one(1)")
-
-	-- what is after the call in a loop is still run
-	local d = only[=[
-		local function cast(v: any)
-			if v == 1 then return "a" end
-
-			error("not a one")
-		end
-
-		local function all(list: List<|any|>)
-			local out = {}
-
-			for i, v in ipairs(list) do
-				out[i] = cast(v)
-			end
-
-			return out
-		end
-
-		local x: nil = all({1, 2})
-	]=]
-	equal(d.text, "all({1, 2})")
 end)
 
 test("a function that can fall through a branch with a loop that never ends returns nothing", function()
@@ -1024,6 +945,90 @@ test("a return that is always reached in a branch does not make the function alw
 	equal(diagnostics[1].msg, "if condition is always true")
 end)
 
+test("the code after a call to a function that has a type function in its return type is analyzed", function()
+	local d = only[=[
+		local type function Wrapper<|T: any|>
+			return {value = T}
+		end
+
+		local function ok(value: number): Wrapper<|number|>
+			return {value = value}
+		end
+
+		local r = ok(42)
+		local y: string = 2
+	]=]
+	equal(d.text, "2")
+end)
+
+test("a function that can return and throws if it does not is not a function that always throws", function()
+	local d = only[=[
+		local function cast(v: any)
+			if v == 1 then return "a" end
+
+			error("not a one")
+		end
+
+		local function one(v: any)
+			local r = cast(v)
+			return r
+		end
+
+		local y: nil = one(1)
+	]=]
+	equal(d.msg, "\"a\" is not a subset of nil")
+	equal(d.text, "one(1)")
+
+	-- what is after the call in a loop is still run
+	local d = only[=[
+		local function cast(v: any)
+			if v == 1 then return "a" end
+
+			error("not a one")
+		end
+
+		local function all(list: List<|any|>)
+			local out = {}
+
+			for i, v in ipairs(list) do
+				out[i] = cast(v)
+			end
+
+			return out
+		end
+
+		local x: nil = all({1, 2})
+	]=]
+	equal(d.text, "all({1, 2})")
+end)
+
+test("the special fields of a function are types", function()
+	local diagnostics = diagnose[=[
+		local function f() end
+		local type before = f.@CallCount
+		attest.equal(before, 0)
+		f()
+		local type after = f.@CallCount
+		attest.equal(after, 1)
+	]=]
+	equal(#diagnostics, 0)
+end)
+
+test("a special field of a function that is not a type does not exist", function()
+	local d = only[=[
+		local function f() end
+		local type scope = f.@Scope
+	]=]
+	equal(d.msg, "the special field \"@Scope\" does not exist")
+	equal(d.text, "f.@Scope")
+
+	local d = only[=[
+		local function f() end
+		local type nope = f.@Nope
+	]=]
+	equal(d.msg, "the special field \"@Nope\" does not exist")
+end)
+
 test("what is nil is narrowed away by a check with an or and an inequality of a field", function()
 	local diagnostics = diagnose[=[
 		local function f(previous: {path = string | nil, data = List<|number|>} | nil, p: string)
@@ -1045,4 +1050,161 @@ test("what is nil is narrowed away by a check with an or and an inequality of a 
 		end
 	]=]
 	equal(#diagnostics, 0)
+end)
+
+test("what an early return says in a block is not said to the other branch or to the code after the block", function()
+	local diagnostics = diagnose[=[
+		local function f(a: boolean | nil, b: boolean)
+			if b then
+				if a then return 1 end
+
+				return 2
+			else
+				if a then return 3 end
+
+				return 4
+			end
+		end
+
+		local function g(a: boolean | nil, b: boolean)
+			if b then
+				if a then return 1 end
+
+				return 2
+			end
+
+			if a then return 3 end
+
+			return 4
+		end
+	]=]
+	equal(#diagnostics, 0)
+
+	local d = only[=[
+		local function f(a: 1 | nil, b: boolean)
+			if b then
+				if not a then return end
+			end
+
+			local c: 1 = a
+		end
+	]=]
+	equal(d.text, "a")
+end)
+
+test("what an early return says of a field is not said outside of the block it is in", function()
+	local diagnostics = diagnose[=[
+		local function f(t: {x = 1 | nil}, b: boolean)
+			if b then
+				if t.x then return 1 end
+
+				return 2
+			else
+				if t.x then return 3 end
+
+				return 4
+			end
+		end
+	]=]
+	equal(#diagnostics, 0)
+
+	local d = only[=[
+		local function f(t: {x = 1 | nil}, b: boolean)
+			if b then
+				if not t.x then return end
+
+				local c: 1 = t.x
+			end
+
+			local d: 1 = t.x
+		end
+	]=]
+	equal(d.text, "t.x")
+	equal(d.line, 8)
+end)
+
+test("what an early return says is still said to the code after it in the block it is in", function()
+	local diagnostics = diagnose[=[
+		local function f(a: 1 | nil)
+			if not a then return end
+
+			local c: 1 = a
+		end
+
+		local function g(a: 1 | nil, b: boolean)
+			if b then
+				if not a then return end
+
+				local c: 1 = a
+			end
+		end
+	]=]
+	equal(#diagnostics, 0)
+end)
+
+test("what the branches of an if return or assign leaves one value after it", function()
+	local diagnostics = diagnose[=[
+		local function get(): number | nil
+			return math.random() > 0.5 and 1 or nil
+		end
+
+		local function both_return(c: boolean)
+			local obj = get()
+
+			if c then
+				if not obj then return 0 end
+			else
+				if not obj then return 1 end
+			end
+
+			return obj + 1
+		end
+
+		local function one_returns_one_assigns(c: boolean)
+			local obj = get()
+
+			if c then
+				if not obj then return 0 end
+			else
+				if not obj then obj = 7 end
+			end
+
+			return obj + 1
+		end
+
+		local function nested_assignment(c: boolean)
+			local obj = get()
+
+			if c then
+				if not obj then obj = get() end
+
+				if not obj then return 0 end
+			else
+				if not obj then obj = get() end
+
+				if not obj then return 1 end
+			end
+
+			return obj + 1
+		end
+	]=]
+	equal(#diagnostics, 0)
+
+	-- when only one of the branches says it is not nil, it can be
+	local d = only[=[
+		local function get(): number | nil
+			return math.random() > 0.5 and 1 or nil
+		end
+
+		local function f(c: boolean)
+			local obj = get()
+
+			if c then
+				if not obj then return 0 end
+			end
+
+			return obj + 1
+		end
+	]=]
+	equal(d.text, "obj + 1")
 end)
