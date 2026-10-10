@@ -878,3 +878,45 @@ test("completion is where the cursor is when the line has characters of more tha
 		assert(labels.name and labels.count, "no keys after characters that are more than a byte: " .. json_of(result.items):sub(1, 300))
 	end)
 end)
+
+test("the server does not keep the semantic tokens of every change of a document that is typed in", function()
+	session(function(client)
+		local function text_of(count)
+			local lines = {}
+
+			for i = 1, count do
+				lines[i] = "local value_" .. i .. " = " .. i
+			end
+
+			return table.concat(lines, "\n") .. "\n"
+		end
+
+		local document = open(client, "main.nlua", text_of(1))
+		local first = client:Request("textDocument/semanticTokens/full", {textDocument = {uri = document.uri}})
+		assert(first and first.resultId, "no tokens")
+		local previous = first
+
+		-- a person types a line at a time, and the editor asks for the tokens after each
+		for count = 2, 8 do
+			previous = client:Type(document, text_of(count))
+			assert(previous and previous.resultId, "no tokens for the change " .. count)
+			assert(previous.resultId ~= first.resultId, "the tokens did not change with the text")
+		end
+
+		-- the tokens that the editor has are the last ones, so the change from them is edits
+		local from_last = client:Request(
+			"textDocument/semanticTokens/full/delta",
+			{textDocument = {uri = document.uri}, previousResultId = previous.resultId}
+		)
+		assert(from_last.edits and #from_last.edits == 0, "no edits from the last tokens: " .. json_of(from_last):sub(1, 200))
+		-- the first tokens are not kept, so there is not a change from them, and the tokens are given whole
+		local from_first = client:Request(
+			"textDocument/semanticTokens/full/delta",
+			{textDocument = {uri = document.uri}, previousResultId = first.resultId}
+		)
+		assert(
+			from_first.data and not from_first.edits,
+			"the first tokens of a document that was changed 7 times are kept: " .. json_of(from_first):sub(1, 200)
+		)
+	end)
+end)

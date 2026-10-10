@@ -111,9 +111,12 @@ editor_helper.debug = false--[[# as boolean]]
 editor_helper.OnYield = function(_--[[#: any]])
 	return lsp.Checkpoint()
 end
+local MAX_KEPT_SEMANTIC_RESULTS = 3
 local semantic_token_cache = {
 	next_id = 0--[[# as number]],
 	by_path = {}--[[# as Map<|string, CachedTokens|>]],
+	-- the result ids that are kept of a document, the oldest first
+	ids_by_path = {}--[[# as Map<|string, List<|string|>|>]],
 	by_result_id = {}--[[# as Map<|string, CachedTokens|>]],
 }
 
@@ -161,6 +164,16 @@ local function store_semantic_tokens(fs_path--[[#: string]], data--[[#: List<|nu
 		result_id = result_id,
 		data = stored.data,
 	}
+	-- The editor asks what changed from the tokens that it was given last, so only the last few are kept for a
+	-- document: the tokens of a document that is typed in are new tokens every time and all of them were kept
+	local ids = semantic_token_cache.ids_by_path[fs_path] or {}
+	semantic_token_cache.ids_by_path[fs_path] = ids
+	table.insert(ids, result_id)
+
+	while #ids > MAX_KEPT_SEMANTIC_RESULTS do
+		semantic_token_cache.by_result_id[table.remove(ids, 1)] = nil
+	end
+
 	return result_id, stored.data
 end
 
@@ -170,6 +183,11 @@ local function clear_semantic_tokens(fs_path--[[#: string]])--[[#: nil]]
 
 	if existing then semantic_token_cache.by_result_id[existing.result_id] = nil end
 
+	for _, id in ipairs(semantic_token_cache.ids_by_path[fs_path] or {}) do
+		semantic_token_cache.by_result_id[id] = nil
+	end
+
+	semantic_token_cache.ids_by_path[fs_path] = nil
 	semantic_token_cache.by_path[fs_path] = nil
 end
 
