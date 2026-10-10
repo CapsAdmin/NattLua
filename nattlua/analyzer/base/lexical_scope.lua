@@ -340,11 +340,13 @@ do
 		self.certain_return = false
 	end
 
+	-- a return is certain for the scopes around it that always run it. The scopes outside of one that
+	-- might not run it are not ended by it
 	function META:CertainReturn()
 		for _, scope in ipairs(self.ParentList) do
 			scope.certain_return = true
 
-			if scope.returns then break end
+			if scope.returns or scope:IsUncertain() then break end
 		end
 	end
 

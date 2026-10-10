@@ -909,3 +909,117 @@ test("a function that can return and throws if it does not is not a function tha
 	]=]
 	equal(d.text, "all({1, 2})")
 end)
+
+test("a function that can fall through a branch with a loop that never ends returns nothing", function()
+	local function has(diagnostics, msg)
+		for _, d in ipairs(diagnostics) do
+			if d.msg == msg then return true end
+		end
+
+		return false
+	end
+
+	-- the return in the loop is always reached when x is more than 1, but x can be less
+	local diagnostics = diagnose[=[
+		local function f(x: number): string
+			if x > 1 then
+				while true do
+					if x > 0.5 then return "a" end
+				end
+			end
+		end
+	]=]
+	equal(has(diagnostics, "return #1: nil is not a subset of string"), true)
+
+	local diagnostics = diagnose[=[
+		local function f(x: number): string
+			if x > 1 then
+				repeat
+					if x > 0.5 then return "a" end
+				until false
+			end
+		end
+	]=]
+	equal(has(diagnostics, "return #1: nil is not a subset of string"), true)
+
+	-- the same when it is not known that the return is reached
+	local d = only[=[
+		local function f(x: number): string
+			if x > 1 then
+				while true do
+					if math.random() > 0.5 then return "a" end
+				end
+			end
+		end
+	]=]
+	equal(d.msg, "return #1: nil is not a subset of string")
+
+	-- when everything leaves the function there is nothing to fall through
+	local diagnostics = diagnose[=[
+		local function f(x: number): string
+			if x > 1 then
+				while true do
+					if math.random() > 0.5 then return "a" end
+				end
+			else
+				return "b"
+			end
+		end
+	]=]
+	equal(#diagnostics, 0)
+end)
+
+test("a return that is always reached in a branch does not make the function always return", function()
+	local function has(diagnostics, msg)
+		for _, d in ipairs(diagnostics) do
+			if d.msg == msg then return true end
+		end
+
+		return false
+	end
+
+	-- the return is always reached if x is more than 1, but x can be less
+	local diagnostics = diagnose[=[
+		local function f(x: number): string
+			if x > 1 then
+				if x > 0.5 then return "a" end
+			end
+		end
+	]=]
+	equal(has(diagnostics, "return #1: nil is not a subset of string"), true)
+
+	local diagnostics = diagnose[=[
+		local function f(x: number): string
+			if x > 1 then
+				while true do
+					return "a"
+				end
+			end
+		end
+	]=]
+	equal(has(diagnostics, "return #1: nil is not a subset of string"), true)
+
+	local diagnostics = diagnose[=[
+		local function f(x: number): string
+			if x > 1 then
+				for i = 1, 2 do
+					if x > 0.5 then return "a" end
+				end
+			end
+		end
+	]=]
+	equal(has(diagnostics, "return #1: nil is not a subset of string"), true)
+
+	-- when every way leaves the function there is nothing to fall through
+	local diagnostics = diagnose[=[
+		local function f(x: number): string
+			if x > 1 then
+				if x > 0.5 then return "a" end
+			else
+				return "b"
+			end
+		end
+	]=]
+	equal(#diagnostics, 1)
+	equal(diagnostics[1].msg, "if condition is always true")
+end)

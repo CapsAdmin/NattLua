@@ -436,7 +436,7 @@ return function(META--[[#: ref any]])
 			function_scope:UncertainReturn()
 			scope:UncertainReturn()
 		else
-			function_scope:CertainReturn()
+			-- this is certain for the scopes that always run it
 			scope:CertainReturn()
 		end
 
