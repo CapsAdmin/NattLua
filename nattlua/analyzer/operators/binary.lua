@@ -621,6 +621,11 @@ local function BinaryWithUnion(
 			new_union:SetLeftRightSource(l, r, op)
 			local truthy_union = Union():SetUpvalue(upvalue)
 			local falsy_union = Union():SetUpvalue(upvalue)
+			-- the right side is not narrowed to what the left side can be, it can be something else
+			local right_upvalue = original_r:GetUpvalue()--[[# as TUpvalue | false]]
+			local right_truthy_union = Union():SetUpvalue(right_upvalue)
+			local right_falsy_union = Union():SetUpvalue(right_upvalue)
+			local checked_type = false--[[# as boolean]]
 
 			if upvalue then upvalue:SetTruthyFalsyUnion(truthy_union, falsy_union) end
 
@@ -633,6 +638,7 @@ local function BinaryWithUnion(
 			-- special case for type(x) ==/~=
 			if self.type_checked and (op == "==" or op == "!=" or op == "~=") then
 				local type_checked = self.type_checked
+				checked_type = true
 				self.type_checked = false
 
 				for _, l_elem in ipairs(l:GetData()) do
@@ -686,9 +692,15 @@ local function BinaryWithUnion(
 								end
 							end
 
-							if res:IsTruthy() then truthy_union:AddType(elem_for_tracking) end
+							if res:IsTruthy() then
+								truthy_union:AddType(elem_for_tracking)
+								right_truthy_union:AddType(r_elem)
+							end
 
-							if res:IsFalsy() then falsy_union:AddType(elem_for_tracking) end
+							if res:IsFalsy() then
+								falsy_union:AddType(elem_for_tracking)
+								right_falsy_union:AddType(r_elem)
+							end
 
 							new_union:AddType(res)
 						end
@@ -729,7 +741,13 @@ local function BinaryWithUnion(
 				end
 
 				self.narrowing_store:TrackUpvalueUnion(l, truthy_union, falsy_union, op ~= "==", self)
-				self.narrowing_store:TrackUpvalueUnion(r, truthy_union, falsy_union, op ~= "==", self)
+
+				if checked_type then
+					self.narrowing_store:TrackUpvalueUnion(r, truthy_union, falsy_union, op ~= "==", self)
+				else
+					self.narrowing_store:TrackUpvalueUnion(r, right_truthy_union, right_falsy_union, op ~= "==", self)
+				end
+
 				-- Track correlation between upvalues when comparing with == or ~=
 				self.constraint_store:TrackEqualityCorrelation(op, l, r)
 				return new_union

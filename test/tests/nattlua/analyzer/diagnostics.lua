@@ -728,3 +728,28 @@ test("a value that is assigned in the then and in the else of an if in a loop is
 	]=]
 	equal(d.text, "x")
 end)
+
+test("comparing with something that can be nil does not change what the other side is", function()
+	local diagnostics = diagnose[=[
+		local function use(s: string) end
+
+		local function f(a: string, b: string | nil)
+			if b ~= a then use(a) end
+			if a ~= b then use(a) end
+			if b == a then use(a) else use(a) end
+		end
+	]=]
+	equal(#diagnostics, 0)
+end)
+
+test("comparing two unions narrows each to the ones that can be equal", function()
+	local diagnostics = diagnose[=[
+		local function f(a: 1 | 2 | 3, b: 2 | 3 | 4)
+			if a == b then
+				attest.equal(a, _ as 2 | 3)
+				attest.equal(b, _ as 2 | 3)
+			end
+		end
+	]=]
+	equal(#diagnostics, 0)
+end)
