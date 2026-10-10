@@ -70,6 +70,9 @@ function META:IsLiteral()
 end
 
 local context = require("nattlua.analyzer.context")
+-- what a function says of itself in the typesystem is what it takes and gives, and how many times it
+-- was called. What else it has is what the analyzer keeps to analyze it, which is not types
+local special_fields = {CallCount = true, InputSignature = true, OutputSignature = true}
 
 function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType | false), (any | nil)]]
 	if
@@ -82,13 +85,15 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType | false), (any | nil)]
 		local a = context:GetCurrentAnalyzer()
 
 		if a and a:GetCurrentAnalyzerEnvironment() == "typesystem" then
-			local func = self["Get" .. key:GetData():sub(2)]
+			local name = key:GetData():sub(2)
+			-- the getter that is told by the name
+			local func = special_fields[name] and self["Get" .. name]--[[# as function=(any)>(any) | nil]]
 
 			if not func then
 				return false, error_messages.unknown_special_field(key)
 			end
 
-			return func(self) or Nil()
+			return a:LuaTypesToTuple{func(self) or Nil()}:GetFirstValue()
 		end
 	end
 

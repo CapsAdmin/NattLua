@@ -825,3 +825,30 @@ test("a short function can be given as an argument", function()
 	]=]
 	equal(#diagnostics, 0)
 end)
+
+test("the special fields of a function are types", function()
+	local diagnostics = diagnose[=[
+		local function f() end
+		local type before = f.@CallCount
+		attest.equal(before, 0)
+		f()
+		local type after = f.@CallCount
+		attest.equal(after, 1)
+	]=]
+	equal(#diagnostics, 0)
+end)
+
+test("a special field of a function that is not a type does not exist", function()
+	local d = only[=[
+		local function f() end
+		local type scope = f.@Scope
+	]=]
+	equal(d.msg, "the special field \"@Scope\" does not exist")
+	equal(d.text, "f.@Scope")
+
+	local d = only[=[
+		local function f() end
+		local type nope = f.@Nope
+	]=]
+	equal(d.msg, "the special field \"@Nope\" does not exist")
+end)
