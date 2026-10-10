@@ -258,10 +258,9 @@ local function build_semantic_tokens_delta(fs_path--[[#: string]], previous_resu
 
 	local previous = semantic_token_cache.by_result_id[previous_result_id]
 
-	if not previous then return build_semantic_tokens_full(fs_path) end
-
-	-- two conditions and not one with an or, as the analysis loses that previous is not nil after an or like that
-	if previous.path ~= fs_path then return build_semantic_tokens_full(fs_path) end
+	if not previous or previous.path ~= fs_path then
+		return build_semantic_tokens_full(fs_path)
+	end
 
 	-- storing the new tokens changes the cache that this was found in
 	local previous_data = previous.data
