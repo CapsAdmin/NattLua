@@ -608,3 +608,35 @@ test("what is after a loop is analyzed when the loop calls a function that alway
 	equal(d.msg, "string is not a subset of number")
 	equal(d.text, "\"a\"")
 end)
+
+test("a function in a function in a function that is never called is analyzed", function()
+	local d = only[=[
+		local function outer(x: number)
+			local function inner(y: number)
+				local function innermost(z: number)
+					local bad: number = "a"
+				end
+			end
+		end
+	]=]
+	equal(d.msg, "string is not a subset of number")
+	equal(d.text, "\"a\"")
+end)
+
+test("every function that is found while the functions that were never called are analyzed is analyzed", function()
+	-- a function that is found by a function that is found is analyzed after the one that found it
+	local diagnostics = diagnose[=[
+		local function a()
+			local function b()
+				local function c()
+					local function d()
+						local x: number = "1"
+					end
+					local y: number = "2"
+				end
+				local z: number = "3"
+			end
+		end
+	]=]
+	equal(#diagnostics, 3)
+end)

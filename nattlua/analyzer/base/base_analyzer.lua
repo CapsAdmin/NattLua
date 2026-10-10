@@ -130,48 +130,44 @@ return function(META--[[#: ref any]])
 			local done = {}
 
 			while true do
-				local total = #self.deferred_calls
+				-- the functions that are found while these are analyzed are added to a list of their own, as
+				-- taking away the ones that are done from a list that is still added to makes a list with holes
+				local batch = self.deferred_calls
 
-				if total == 0 then break end
+				if not batch or #batch == 0 then break end
 
-				for i = total, 1, -1 do
-					local func = self.deferred_calls[i]
+				self.deferred_calls = {}
 
-					if func then
-						if
-							func:IsExplicitInputSignature() and
-							not func:IsCalled()
-							and
-							not done[func]
-						then
-							self:CrawlFunctionWithoutOrigin(func)
-							called_count = called_count + 1
-							done[func] = true
-							func:SetCalled(false)
-						end
+				for i = #batch, 1, -1 do
+					local func = batch[i]
+
+					if
+						func:IsExplicitInputSignature() and
+						not func:IsCalled()
+						and
+						not done[func]
+					then
+						self:CrawlFunctionWithoutOrigin(func)
+						called_count = called_count + 1
+						done[func] = true
+						func:SetCalled(false)
 					end
 				end
 
-				for i = total, 1, -1 do
-					local func = self.deferred_calls[i]
+				for i = #batch, 1, -1 do
+					local func = batch[i]
 
-					if func then
-						if
-							not func:IsExplicitInputSignature() and
-							not func:IsCalled()
-							and
-							not done[func]
-						then
-							self:CrawlFunctionWithoutOrigin(func)
-							called_count = called_count + 1
-							done[func] = true
-							func:SetCalled(false)
-						end
+					if
+						not func:IsExplicitInputSignature() and
+						not func:IsCalled()
+						and
+						not done[func]
+					then
+						self:CrawlFunctionWithoutOrigin(func)
+						called_count = called_count + 1
+						done[func] = true
+						func:SetCalled(false)
 					end
-				end
-
-				for i = total, 1, -1 do
-					self.deferred_calls[i] = nil
 				end
 			end
 
