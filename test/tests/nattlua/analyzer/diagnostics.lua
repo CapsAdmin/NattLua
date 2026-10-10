@@ -852,3 +852,19 @@ test("a special field of a function that is not a type does not exist", function
 	]=]
 	equal(d.msg, "the special field \"@Nope\" does not exist")
 end)
+
+test("the code after a call to a function that has a type function in its return type is analyzed", function()
+	local d = only[=[
+		local type function Wrapper<|T: any|>
+			return {value = T}
+		end
+
+		local function ok(value: number): Wrapper<|number|>
+			return {value = value}
+		end
+
+		local r = ok(42)
+		local y: string = 2
+	]=]
+	equal(d.text, "2")
+end)

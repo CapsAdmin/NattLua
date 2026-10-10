@@ -357,6 +357,9 @@ do
 	end
 
 	function META:GetNearestFunctionScope()--[[#: any]]
+		-- it is made a function scope after it is made, and what was found before that is another scope
+		if self.returns then return self end
+
 		if self.CachedFunctionScope then return self.CachedFunctionScope end
 
 		for _, scope in ipairs(self.ParentList) do
