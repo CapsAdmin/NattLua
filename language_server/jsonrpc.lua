@@ -21,6 +21,7 @@ local VERSION = "2.0"
 		message = string,
 	},
 }]]
+--[[#type Methods = Map<|string, Function|>]]
 local JSONRPC_ERRORS = {
 	PARSE_ERROR = -32700, -- Invalid JSON was received by the server. An error occurred on the server while parsing the JSON text.
 	INVALID_REQUEST = -32600, -- The JSON sent is not a valid Request object.
@@ -70,7 +71,7 @@ end
 local function handle_rpc(
 	rpc--[[#: Table]],
 	is_array--[[#: nil | boolean]],
-	methods--[[#: {[string] = Function}]],
+	methods--[[#: Methods]],
 	...--[[#: ...any]]
 )
 	if is_array then
@@ -80,7 +81,7 @@ local function handle_rpc(
 
 		local array--[[#: List<|Response|>]] = {}
 
-		for i, v in ipairs(rpc) do
+		for i, v in ipairs(rpc--[[# as any]]) do
 			local response = handle_rpc(v, nil, methods, ...)
 
 			if response then table.insert(array, response) end
@@ -95,13 +96,16 @@ local function handle_rpc(
 
 	if err then return err end
 
-	if not methods[rpc.method] then
+	local method = methods[rpc.method]
+
+	if not method then
 		return error_response(rpc.id, JSONRPC_ERRORS.METHOD_NOT_FOUND, "Method " .. rpc.method .. " not found.")
 	end
 
 	local ok, res, err = xpcall(
 		function(...)
-			return methods[rpc.method](rpc.params, ...)
+			-- it was checked to be there before this function was made
+			return (method--[[# as Function]])(rpc.params, ...)
 		end,
 		function(err--[[#: string]])
 			return debug.traceback(err)
@@ -159,7 +163,7 @@ local function handle_rpc(
 	}
 end
 
-function rpc_util.ReceiveJSON(data--[[#: string]], methods--[[#: {[string] = Function}]], ...--[[#: ...any]])
+function rpc_util.ReceiveJSON(data--[[#: string]], methods--[[#: Methods]], ...--[[#: ...any]])
 	local ok, rpc = pcall(json.decode, data)
 
 	if not ok then

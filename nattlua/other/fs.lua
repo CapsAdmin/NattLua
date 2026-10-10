@@ -666,14 +666,14 @@ function fs.write(path--[[#: string]], content--[[#: string]])
 end
 
 function fs.iterate(dir--[[#: string]], pattern--[[#: string | nil]])
-	local files = fs.get_files and fs.get_files(dir) or {}
+	local files = (fs.get_files and fs.get_files(dir) or {})--[[# as List<|string|>]]
 	local i = 0
 	local n = #files
 	return function()
 		i = i + 1
 
 		while i <= n do
-			local file = files[i]
+			local file = files[i]--[[# as string]] -- i is not more than the number of files
 
 			if not pattern or file:match(pattern) then return dir .. "/" .. file end
 

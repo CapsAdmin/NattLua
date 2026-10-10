@@ -445,7 +445,7 @@ return function(META--[[#: ref any]])
 			local s = ""
 			local ok, err = xpcall(function()
 				s = s .. node:Render()
-			end, function(err)
+			end, function(err--[[#: any]])
 				print(debug.traceback(err))
 			end)
 

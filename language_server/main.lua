@@ -71,7 +71,8 @@ local function read_message(timeout)
 	end
 end
 
-local function write_message(message)
+-- anything that can be made into json
+local function write_message(message--[[#: any]])
 	local encoded = json.encode(message)
 	local data = string.format("Content-Length: %d\r\n\r\n%s", #encoded, encoded)
 	OUTPUT:write(data)
@@ -85,7 +86,7 @@ end
 
 OUTPUT:setvbuf("no")
 
-function lsp.Call(params)
+function lsp.Call(params--[[#: any]])
 	write_message(params)
 end
 

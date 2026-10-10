@@ -1,15 +1,15 @@
 --[[# --ANALYZE
 local type Encoder = {[number] = number}]]
 local base64 = {}
-local extract = _G.bit32 and _G.bit32.extract -- Lua 5.2/Lua 5.3 in compatibility mode
-if not (extract--[[# as any]]) then
+local extract_candidate = _G.bit32 and _G.bit32.extract -- Lua 5.2/Lua 5.3 in compatibility mode
+if not (extract_candidate--[[# as any]]) then
 	if (_G.bit--[[# as any]]) then -- LuaJIT
 		local shl, shr, band = _G.bit.lshift, _G.bit.rshift, _G.bit.band
-		extract = function(v, from, width)
+		extract_candidate = function(v--[[#: number]], from--[[#: number]], width--[[#: number]])
 			return band(shr(v, from), shl(1, width) - 1)
 		end
 	elseif _G._VERSION == "Lua 5.1" then
-		extract = function(v, from, width)
+		extract_candidate = function(v--[[#: number]], from--[[#: number]], width--[[#: number]])
 			local w = 0
 			local flag = 2 ^ from
 
@@ -24,11 +24,13 @@ if not (extract--[[# as any]]) then
 			return w
 		end
 	else -- Lua 5.3+
-		extract = (load--[[# as function=(string)>(function=(...any)>(...any))]])[[return function( v, from, width )
+		extract_candidate = (load--[[# as function=(string)>(function=(...any)>(...any))]])[[return function( v, from, width )
 			return ( v >> from ) & ((1 << width) - 1)
 		end]]()
 	end
 end
+-- takes a number, where the bits it wants start and how many bits it wants, and gives the number they are
+local extract = extract_candidate--[[# as function=(number, number, number)>(number)]]
 
 function base64.makeencoder(s62--[[#: nil | string]], s63--[[#: nil | string]], spad--[[#: nil | string]])--[[#: Encoder]]
 	local characters = {
@@ -144,18 +146,18 @@ function base64.encode(
 
 			if not s then
 				s = char(
-					encoder[extract(v, 18, 6)],
-					encoder[extract(v, 12, 6)],
-					encoder[extract(v, 6, 6)],
+					(encoder[extract(v, 18, 6)]--[[# as number]]),
+					(encoder[extract(v, 12, 6)]--[[# as number]]),
+					(encoder[extract(v, 6, 6)]--[[# as number]]),
 					encoder[extract(v, 0, 6)]
 				)
 				cache[v] = s
 			end
 		else
 			s = char(
-				encoder[extract(v, 18, 6)],
-				encoder[extract(v, 12, 6)],
-				encoder[extract(v, 6, 6)],
+				(encoder[extract(v, 18, 6)]--[[# as number]]),
+				(encoder[extract(v, 12, 6)]--[[# as number]]),
+				(encoder[extract(v, 6, 6)]--[[# as number]]),
 				encoder[extract(v, 0, 6)]
 			)
 		end
@@ -168,14 +170,14 @@ function base64.encode(
 		local a, b = str:byte(n - 1, n)
 		local v = a * 0x10000 + b * 0x100
 		t[k] = char(
-			encoder[extract(v, 18, 6)],
-			encoder[extract(v, 12, 6)],
-			encoder[extract(v, 6, 6)],
-			encoder[64]
+			(encoder[extract(v, 18, 6)]--[[# as number]]),
+			(encoder[extract(v, 12, 6)]--[[# as number]]),
+			(encoder[extract(v, 6, 6)]--[[# as number]]),
+			(encoder[64]--[[# as number]])
 		)
 	elseif lastn == 1 then
 		local v = str:byte(n) * 0x10000
-		t[k] = char(encoder[extract(v, 18, 6)], encoder[extract(v, 12, 6)], encoder[64], encoder[64])
+		t[k] = char((encoder[extract(v, 18, 6)]--[[# as number]]), (encoder[extract(v, 12, 6)]--[[# as number]]), (encoder[64]--[[# as number]]), (encoder[64]--[[# as number]]))
 	end
 
 	return concat(t)
@@ -189,19 +191,17 @@ function base64.decode(
 	decoder = decoder or (DEFAULT_DECODER--[[# as Encoder]])
 	local pattern = "[^%w%+%/%=]"
 
-	if decoder then
-		local s62, s63
+	local s62, s63
 
-		for charcode, b64code in pairs(decoder) do
-			if b64code == 62 then
-				s62 = charcode
-			elseif b64code == 63 then
-				s63 = charcode
-			end
+	for charcode, b64code in pairs(decoder) do
+		if b64code == 62 then
+			s62 = charcode
+		elseif b64code == 63 then
+			s63 = charcode
 		end
-
-		pattern = ("[^%%w%%%s%%%s%%=]"):format(char(s62), char(s63))
 	end
+
+	pattern = ("[^%%w%%%s%%%s%%=]"):format(char(s62), char(s63))
 
 	b64 = b64:gsub(pattern, "")
 	local cache = usecaching and {}

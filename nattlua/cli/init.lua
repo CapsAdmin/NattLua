@@ -149,7 +149,8 @@ config.commands["check"] = {
 
 		for _, cmp in ipairs(cmp) do
 			if options["error-only"] then
-				local original_OnDiagnostic = cmp.OnDiagnostic
+				-- what the compiler has as OnDiagnostic
+				local original_OnDiagnostic = cmp.OnDiagnostic--[[# as function=(any, any, string, string, number, number, Node | nil, number | nil)>(nil)]]
 				cmp.OnDiagnostic = function(self, code, msg--[[#: string]], severity, start--[[#: number]], stop--[[#: number]], node--[[#: Node]], level--[[#: number]])
 					if severity == "error" or severity == "fatal" then
 						return original_OnDiagnostic(self, code, msg, severity, start, stop, node, level)
@@ -254,7 +255,8 @@ config.commands["fmt"] = {
 					path:sub(-#".lua") == ".lua"
 				local ok, err = xpcall(
 					function()
-						local new_lua_code = assert(Compiler.FromFile(path, config):Emit())
+						local compiler = assert(Compiler.FromFile(path, config))
+						local new_lua_code = assert(compiler:Emit())
 						config.emitter.comment_type_annotations = old
 
 						if options.check then

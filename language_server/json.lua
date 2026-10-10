@@ -62,7 +62,7 @@ function json.createEmptyObject()
 	return setmetatable({}, objectMt)
 end
 
-function json.isObject(t)
+function json.isObject(t--[[#: {[any] = any}]])
 	if t[1] ~= nil then return false end
 
 	return next(t) ~= nil or getmetatable(t) == objectMt
@@ -285,8 +285,9 @@ json._encode_string = encode_string
 local statusBuf--[[#: string]]
 local statusPos--[[#: number]]
 local statusTop--[[#: number]]
-local statusAry = {}
-local statusRef = {}
+-- for each depth that is decoded, if it is an array and what it fills
+local statusAry = {}--[[# as Map<|number, boolean|>]]
+local statusRef = {}--[[# as Map<|number, any|>]]
 
 local function find_line()--[[#: (number, number)]]
 	local line = 1--[[# as number]]
@@ -360,14 +361,17 @@ local function decode_unicode_escape(s--[[#: string]])--[[#: string]]
 end
 
 local function decode_string()--[[#: string]]
-	local has_unicode_escape = false
-	local has_escape = false
+	local has_unicode_escape = false--[[# as boolean]]
+	local has_escape = false--[[# as boolean]]
 	local i = statusPos + 1
 
 	while true do
-		i = string_find(statusBuf, "[%z\1-\31\\\"]", i)--[[# as number]]
+		local found = string_find(statusBuf, "[%z\1-\31\\\"]", i)--[[# as number | nil]]
 
-		if not i then decode_error("expected closing quote for string") end
+		if not found then decode_error("expected closing quote for string") end
+
+		-- decode_error throws
+		i = found--[[# as number]]
 
 		local x = string_byte(statusBuf, i)
 
@@ -470,7 +474,7 @@ end
 
 local function decode_number_negative()--[[#: number]]
 	statusPos = statusPos + 1
-	local c = string_byte(statusBuf, statusPos)
+	local c = string_byte(statusBuf, statusPos)--[[# as number | nil]]
 
 	if c then
 		if c == 0x30 then
@@ -596,7 +600,7 @@ local function decode_item()
 			if chr == 44 --[[ "," ]]
 			then return end
 
-			if statusAry[statusTop] then
+			if statusAry[statusTop]--[[# as boolean]] then
 				if chr ~= 93 --[[ "]" ]]
 				then decode_error("expected ']' or ','") end
 			else
@@ -610,7 +614,8 @@ local function decode_item()
 end
 
 function json.decode(str--[[#: string]])
-	if type(str) ~= "string" then
+	-- the type says it is a string, what is given is not always what the type says
+	if type(str--[[# as any]]) ~= "string" then
 		error("expected argument of type string, got " .. type(str))
 	end
 

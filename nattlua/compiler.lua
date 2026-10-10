@@ -171,7 +171,8 @@ function META:OnDiagnostic(
 	end
 end
 
-local traceback = function(self, obj, msg--[[#: string]])
+-- what was thrown is returned as it is when there is nothing to add to it, so it is not always a string
+local traceback = function(self--[[#: META.@SelfArgument]], obj--[[#: any]], msg--[[#: any]])--[[#: any]]
 	if self.debug or (_G.TEST--[[# as boolean | nil]]) or NATTLUA_MARKDOWN_OUTPUT then
 		local ret = {
 			xpcall(function()
@@ -181,7 +182,7 @@ local traceback = function(self, obj, msg--[[#: string]])
 				if self.analyzer then s = s .. self.analyzer:DebugStateToString() end
 
 				return s
-			end, function(msg)
+			end, function(msg--[[#: any]])
 				return callstack.traceback(tostring(msg), 2)
 			end),
 		}
@@ -292,7 +293,7 @@ function META:Analyze(analyzer, ...--[[#: ...any]])
 		end
 
 		return res
-	end, function(msg)
+	end, function(msg--[[#: any]])
 		return traceback(self, analyzer, msg) .. "\n" .. callstack.traceback(nil, 2)
 	end)
 	self.AnalyzedResult = res
@@ -304,7 +305,7 @@ function META:Analyze(analyzer, ...--[[#: ...any]])
 	return self
 end
 
-function META:Emit(cfg)
+function META:Emit(cfg--[[#: CompilerConfig.emitter | nil]])
 	if not self.SyntaxTree then
 		local ok, err = self:Parse()
 
@@ -350,7 +351,7 @@ function META.New(
 			Tokens = false,
 			SyntaxTree = false,
 			default_environment = false,
-			analyzer = false,
+			analyzer = false--[[# as false | Analyzer]],
 			AnalyzedResult = false,
 			debug = false,
 			is_base_environment = false,

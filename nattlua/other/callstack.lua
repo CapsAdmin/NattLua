@@ -27,7 +27,7 @@ if ok--[[# as boolean]] then
 		local out = msg .. str:sub(pos)
 
 		if NATTLUA_MARKDOWN_OUTPUT then
-			out = out:gsub("([%w%._%-%/]+):(%d+)", function(path, line)
+			out = out:gsub("([%w%._%-%/]+):(%d+)", function(path--[[#: string]], line--[[#: string]])
 				if path:find("/") or path:find("%.lua") or path:find("%.nlua") then
 					return "[" .. path .. ":" .. line .. "](" .. path .. "#L" .. line .. ")"
 				end
