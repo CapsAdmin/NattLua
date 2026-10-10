@@ -690,3 +690,41 @@ test("a function that ends with a loop that can end returns nothing when it does
 	]=]
 	equal(d.msg, "return #1: nil is not a subset of string")
 end)
+
+test("a value that is only assigned in the else of an if in a loop is not the only value after the loop", function()
+	local diagnostics = diagnose[=[
+		local function f(items: List<|number|>, c: boolean)
+			local ignored = false as boolean
+
+			for _, item in ipairs(items) do
+				if c then
+					print(item)
+				else
+					ignored = true
+				end
+			end
+
+			if not ignored then return 1 end
+		end
+	]=]
+	equal(#diagnostics, 0)
+end)
+
+test("a value that is assigned in the then and in the else of an if in a loop is the value after the loop", function()
+	local d = only[=[
+		local function f(items: List<|number|>, c: boolean)
+			local x = 0
+
+			for _, item in ipairs(items) do
+				if c then
+					x = 1
+				else
+					x = 2
+				end
+			end
+
+			local y: 0 = x
+		end
+	]=]
+	equal(d.text, "x")
+end)

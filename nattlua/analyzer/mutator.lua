@@ -87,6 +87,22 @@ do
 		return filtered
 	end
 
+	-- if the scope is a branch that comes after the other one in the same if statement, like an else after
+	-- the branch before it. The branch of the same statement from an earlier time, like the one of the last
+	-- time around a loop, is not
+	local function comes_after_branch(scope--[[#: LexicalScope]], other--[[#: LexicalScope]])--[[#: boolean]]
+		-- the siblings are told by the scope, which is any, as a scope has scopes
+		local sibling = scope:GetPreviousConditionalSibling()
+
+		while sibling do
+			if sibling == other then return true end
+
+			sibling = sibling:GetPreviousConditionalSibling()
+		end
+
+		return false
+	end
+
 	-- Handle else conditional cases by removing redundant certain mutations
 	local function handle_else_conditionals(mutations--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]])--[[#: List<|Mutation|>]]
 		local result = shallow_copy(mutations)--[[# as List<|Mutation|>]]
@@ -99,7 +115,10 @@ do
 				for j = i - 1, 1, -1 do
 					local prev_mut = result[j]--[[# as Mutation]]
 
+					-- the mutations of the branches before the else and of the else are all the ways to get past the
+					-- if, so it is only then that what was certain before it can't be seen
 					if
+						comes_after_branch(mut.scope, prev_mut.scope) and
 						not prev_mut.scope:BelongsToIfStatement(scope) and
 						not prev_mut.scope:IsCertainFromScope(scope)
 					then
