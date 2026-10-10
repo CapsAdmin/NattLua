@@ -4,8 +4,10 @@ local lsp = require("language_server.lsp")
 local json = require("language_server.json")
 local rpc_util = require("language_server.jsonrpc")
 local OUTPUT = io.stderr -- using STDERR explcitly to have a clean channel
-local session_output = io.open("lsp_session_out.rpc", "w")
-local session_input = io.open("lsp_session_in.rpc", "w")
+-- what is said in a session is written to files in the working directory, unless it is told not to
+local record_session = not os.getenv("NATTLUA_LSP_NO_SESSION_LOG")
+local session_output = record_session and io.open("lsp_session_out.rpc", "w")
+local session_input = record_session and io.open("lsp_session_in.rpc", "w")
 io.stdout:setvbuf("no")
 ffi.cdef[[
 typedef long ssize_t;
@@ -23,6 +25,8 @@ local POLLIN = 0x001
 local READ_CHUNK_SIZE = 65536
 local JSONRPC_REQUEST_CANCELLED = -32800
 local input_state = {buffer = ""}
+-- the editor closed what it speaks to the server with
+local input_closed = false
 
 local function record_input(str)
 	if session_input then
@@ -53,6 +57,8 @@ local function read_message(timeout)
 	while true do
 		local buffer = ffi.new("char[?]", READ_CHUNK_SIZE)
 		local read = ffi.C.read(INPUT_FD, buffer, READ_CHUNK_SIZE)
+
+		if read == 0 then input_closed = true end
 
 		if read <= 0 then return nil end
 
@@ -87,7 +93,19 @@ end
 OUTPUT:setvbuf("no")
 
 function lsp.Call(params--[[#: any]])
+	-- what is said to the editor is jsonrpc whatever it is
+	params.jsonrpc = params.jsonrpc or "2.0"
 	write_message(params)
+end
+
+-- the exit of the protocol ends the process, with what the protocol says it is ended with
+function lsp.OnExit(code--[[#: number]])
+	if session_output then session_output:close() end
+
+	if session_input then session_input:close() end
+
+	OUTPUT:flush()
+	os.exit(code)
 end
 
 local function decode_message(body)
@@ -126,6 +144,25 @@ local function start_job(entry)
 	active_job = {
 		id = id,
 		co = coroutine.create(function()
+			local rpc = entry.rpc
+
+			-- after shutdown the server only waits for exit
+			if
+				lsp.shutdown_requested and
+				type(rpc) == "table" and
+				rpc.method ~= "exit"
+			then
+				if rpc.id ~= nil then
+					return {
+						jsonrpc = "2.0",
+						id = rpc.id,
+						error = {code = -32600, message = "the server is shut down"},
+					}
+				end
+
+				return nil
+			end
+
 			return rpc_util.ReceiveJSON(entry.body, lsp.methods)
 		end),
 	}
@@ -189,7 +226,12 @@ while true--[[# as boolean]] do
 			if not pending[1] then
 				local body = read_message(-1)
 
-				if not body then return end
+				if not body then
+					-- there is nothing more to wait for when what the editor says is over
+					if input_closed then lsp.OnExit(lsp.shutdown_requested and 0 or 1) end
+
+					return
+				end
 
 				enqueue_message(body)
 			end

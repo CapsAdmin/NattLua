@@ -31,10 +31,11 @@ local JSONRPC_ERRORS = {
 -- SERVER_ERROR = -32000 to -32099, -- , reserved for implementation-defined server-errors.
 }
 
+-- the id of an error is null when it is not known which request it is the answer to
 local function error_response(id--[[#: nil | string]], code--[[#: number]], message--[[#: string]])
 	return {
 		jsonrpc = VERSION,
-		id = id,
+		id = id == nil and json.null or id,
 		error = {
 			code = code,
 			message = message,
@@ -42,17 +43,25 @@ local function error_response(id--[[#: nil | string]], code--[[#: number]], mess
 	}
 end
 
-local function check_request(rpc--[[#: Table]])
+-- what is decoded from json is any value, also the ones that are not objects
+local function check_request(rpc--[[#: any]])
+	if type(rpc) ~= "table" then
+		return error_response(nil, JSONRPC_ERRORS.INVALID_REQUEST, "a request must be an object")
+	end
+
+	-- the answer is for the request when it has an id that can be told
+	local id = (type(rpc.id) == "string" or type(rpc.id) == "number") and rpc.id or nil
+
 	if rpc.jsonrpc ~= VERSION then
 		return error_response(
-			nil,
+			id,
 			JSONRPC_ERRORS.INVALID_REQUEST,
 			"this server only accepts jsonrpc version " .. VERSION
 		)
 	end
 
 	if type(rpc.method) ~= "string" then
-		return error_response(nil, JSONRPC_ERRORS.INVALID_REQUEST, "method must be a string")
+		return error_response(id, JSONRPC_ERRORS.INVALID_REQUEST, "method must be a string")
 	end
 
 	do
@@ -99,6 +108,9 @@ local function handle_rpc(
 	local method = methods[rpc.method]
 
 	if not method then
+		-- a notification is not answered, even when it is not known
+		if rpc.id == nil then return end
+
 		return error_response(rpc.id, JSONRPC_ERRORS.METHOD_NOT_FOUND, "Method " .. rpc.method .. " not found.")
 	end
 

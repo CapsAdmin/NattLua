@@ -7,6 +7,7 @@
 --[[#type LspRange = {start = {line = number, character = number}, ["end"] = {line = number, character = number}}]]
 --[[#type CachedTokens = {result_id = string, data = List<|number|>, path = string | nil}]]
 local b64 = require("language_server.base64")
+local json = require("language_server.json")
 local EditorHelper = require("language_server.editor_helper")
 local formating = require("nattlua.other.formating")
 local path = require("nattlua.other.path")
@@ -369,7 +370,7 @@ lsp.methods["initialize"] = function(params--[[#: Params]])
 	end
 
 	return {
-		clientInfo = {name = "NattLua", version = "1.0"},
+		serverInfo = {name = "NattLua", version = "1.0"},
 		capabilities = {
 			textDocumentSync = {
 				openClose = true,
@@ -392,7 +393,6 @@ lsp.methods["initialize"] = function(params--[[#: Params]])
 			definitionProvider = true,
 			renameProvider = true,
 			definitionProvider = true,
-			inlineValueProvider = true,
 			referencesProvider = true,
 			completionProvider = {
 				resolveProvider = false,
@@ -495,8 +495,21 @@ lsp.methods["textDocument/formatting"] = function(params--[[#: Params]])
 
 	return {}
 end
+-- the server is asked to shut down, after which it only waits for exit
+lsp.shutdown_requested = false--[[# as boolean]]
 lsp.methods["shutdown"] = function(params--[[#: Params]])
-	table.print(params)
+	lsp.shutdown_requested = true
+	-- the answer is null
+	return json.null
+end
+
+-- what ends the process is told by whatever runs the server, as a test that calls the methods is not
+-- to be ended by it
+function lsp.OnExit(code--[[#: number]]) end
+
+lsp.methods["exit"] = function(params--[[#: Params]])
+	-- 0 if the server was asked to shut down before, and 1 if not
+	lsp.OnExit(lsp.shutdown_requested and 0 or 1)
 end
 lsp.methods["textDocument/semanticTokens/full"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)

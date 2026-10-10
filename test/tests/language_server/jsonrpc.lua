@@ -112,11 +112,27 @@ do
 	)
 	equal_json(
 		receive([[{"jsonrpc": "2.0", "method": "foobar, "params": "bar", "baz]   ]]),
-		[[{"jsonrpc": "2.0", "error": {"code": -32700, "message": "ERROR: expected '}' or ',' at line 1 col 41"}}]]
+		[[{"jsonrpc": "2.0", "error": {"code": -32700, "message": "ERROR: expected '}' or ',' at line 1 col 41"}, "id": null}]]
 	)
 	equal_json(
 		receive([[{"jsonrpc": "2.0", "method": 1, "params": "bar"}]]),
-		[[{"jsonrpc": "2.0", "error": {"code": -32600, "message": "method must be a string"}}]]
+		[[{"jsonrpc": "2.0", "error": {"code": -32600, "message": "method must be a string"}, "id": null}]]
+	)
+	-- a notification is not answered, also when it is not known
+	equal(receive([[{"jsonrpc": "2.0", "method": "foobar", "params": [1]}]]), nil)
+	-- the answer to a request that is not valid is for it, if it has an id
+	equal_json(
+		receive([[{"jsonrpc": "2.0", "method": 1, "id": 7}]]),
+		[[{"jsonrpc": "2.0", "error": {"code": -32600, "message": "method must be a string"}, "id": 7}]]
+	)
+	equal_json(
+		receive([[{"jsonrpc": "1.0", "method": "subtract", "id": "a"}]]),
+		[[{"jsonrpc": "2.0", "error": {"code": -32600, "message": "this server only accepts jsonrpc version 2.0"}, "id": "a"}]]
+	)
+	-- json that is not an object is not a request
+	equal_json(
+		receive("5"),
+		[[{"jsonrpc": "2.0", "error": {"code": -32600, "message": "a request must be an object"}, "id": null}]]
 	)
 	equal_json(
 		receive([=[[
@@ -124,11 +140,11 @@ do
         {"jsonrpc": "2.0", "method": "subtract", "params": [42, 23], "id": 2},
         {"jsonrpc": "2.0", "method": "subtract", "params": [42, 23], "id": 3},
     ]]=]),
-		[=[ {"error":{"code":-32700,"message":"ERROR: unexpected character ']' at line 5 col 5"},"jsonrpc":"2.0"} ]=]
+		[=[ {"error":{"code":-32700,"message":"ERROR: unexpected character ']' at line 5 col 5"},"jsonrpc":"2.0","id":null} ]=]
 	)
 	equal_json(
 		receive([=[[]]=]),
-		[[{"jsonrpc": "2.0", "error": {"code": -32600, "message": "empty batch array request"}}]]
+		[[{"jsonrpc": "2.0", "error": {"code": -32600, "message": "empty batch array request"}, "id": null}]]
 	)
 	equal(
 		receive([=[[
@@ -146,7 +162,7 @@ do
             {"jsonrpc": "2.0", "method": "subtract", "params": [42, 23], "id": 1},
         ]]=]),
 		[=[
-            {"error":{"code":-32700,"message":"ERROR: unexpected character ']' at line 7 col 9"},"jsonrpc":"2.0"}
+            {"error":{"code":-32700,"message":"ERROR: unexpected character ']' at line 7 col 9"},"jsonrpc":"2.0","id":null}
         ]=]
 	)
 end
