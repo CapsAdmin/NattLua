@@ -1024,9 +1024,23 @@ check(
 		comment_type_annotations = true,
 		type_annotations = true,
 	},
-	[=[return ffi.string(A, (B)--[[# as number]])
-return ffi.string(A, (((B))--[[# as number]]))
-return ffi.string(A, (B--[[# as number]]))]=]
+	[=[return ffi.string(A, (B)--[[# as number]])]=]
+)
+check(
+	{
+		pretty_print = true,
+		comment_type_annotations = true,
+		type_annotations = true,
+	},
+	[=[return ffi.string(A, (((B))--[[# as number]]))]=]
+)
+check(
+	{
+		pretty_print = true,
+		comment_type_annotations = true,
+		type_annotations = true,
+	},
+	[=[return ffi.string(A, (B--[[# as number]]))]=]
 )
 check(
 	{

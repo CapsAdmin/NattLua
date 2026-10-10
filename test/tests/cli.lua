@@ -231,7 +231,7 @@ end
 test(
 	"check reports a syntax error once and fails",
 	function()
-		local output, code = run_check("local function f(a)\n\tif a then\n\t\treturn 1\n\nprint(f(1))\n")
+		local output, code = run_check("local function f(a)\n\tif a then\n\t\tprint(1)\n\nprint(f(1))\n")
 		assert(code == 1, "expected the check to fail, got exit code " .. tostring(code))
 		assert(count(output, "fatal") == 1, "expected one syntax error, got:\n" .. output)
 		assert(
