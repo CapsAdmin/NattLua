@@ -49,6 +49,89 @@ faz]]
 	end
 end
 
+-- the positions of the cached version are what they are for every character of a text, which is what the version
+-- that made a place for every character of every text said (that version is the reference here)
+do
+	local function reference(code)
+		local sub_to_linechar, linechar_to_sub = {}, {}
+		local line, char = 1, 1
+
+		for i = 1, #code do
+			sub_to_linechar[i] = {line, char}
+			linechar_to_sub[line] = linechar_to_sub[line] or {}
+			linechar_to_sub[line][char] = i
+
+			if code:sub(i, i) == "\n" then
+				line = line + 1
+				char = 1
+			else
+				char = char + 1
+			end
+		end
+
+		return sub_to_linechar, linechar_to_sub
+	end
+
+	local texts = {
+		"",
+		"a",
+		"\n",
+		"\n\n",
+		"a\n",
+		"\na",
+		"foo\nbar\nfaz",
+		"foo\nbar\nfaz\n",
+		"foo\n\n\nbar\n\n",
+		"local s = \"日本😀\"\nreturn s\n",
+	}
+
+	for _, code in ipairs(texts) do
+		if #code > 0 then
+			local sub_to_linechar, linechar_to_sub = reference(code)
+
+			for start = -1, #code + 2 do
+				local clamped = math.min(math.max(1, start), #code)
+				local data = formating.SubPosToLineCharCached(code, start, start)
+				equal(data.line_start, sub_to_linechar[clamped][1], 2)
+				equal(data.character_start, sub_to_linechar[clamped][2], 2)
+			end
+
+			for line = -1, #linechar_to_sub + 2 do
+				for character = -1, 12 do
+					local l = math.min(math.max(1, line), #linechar_to_sub)
+					local c = math.min(math.max(1, character), #linechar_to_sub[l])
+					equal(formating.LineCharToSubPosCached(code, line, character), linechar_to_sub[l][c], 2)
+				end
+			end
+		end
+	end
+end
+
+-- the texts that were asked about are not all kept, as a person who types makes a new text every time
+do
+	local function upvalue(fn, name)
+		local i = 1
+
+		while true do
+			local found, value = debug.getupvalue(fn, i)
+
+			if not found then return nil end
+
+			if found == name then return value end
+
+			i = i + 1
+		end
+	end
+
+	local recent = upvalue(upvalue(formating.SubPosToLineCharCached, "get_line_starts"), "recent")
+
+	for i = 1, 200 do
+		formating.SubPosToLineCharCached("local a = " .. i .. "\nreturn a\n", 1, 5)
+	end
+
+	assert(#recent <= 16, "texts are kept without a limit: " .. #recent)
+end
+
 -- Helper: assert output contains all given plain substrings
 local function contains(output, ...)
 	for _, s in ipairs({...}) do

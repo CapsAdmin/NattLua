@@ -147,32 +147,61 @@ do
 end
 
 do
-	local sub_to_linechar--[[#: Map<|string, Map<|number, {number, number}|>|>]] = {}
-	local linechar_to_sub--[[#: Map<|string, Map<|number, Map<|number, number|>|>|>]] = {}
+	--[[#type LineStarts = {code = string, starts = List<|number|>}]]
+	-- Where the lines of a text start, for the texts that were asked about last. A text is asked about again and
+	-- again by everything that points at it, and a person who types makes a new text every time, so what is kept
+	-- is a few of them, and of each only where its lines start and not a place for every character of it
+	local CACHE_SIZE = 8
+	local recent = {}--[[# as List<|LineStarts|>]]
 
-	local function get_cache(code--[[#: string]])
-		if not sub_to_linechar[code] then
-			sub_to_linechar[code] = {}--[[# as sub_to_linechar[string] ~ nil]] -- TODO
-			linechar_to_sub[code] = {}--[[# as linechar_to_sub[string] ~ nil]]
-			local line = 1
-			local char = 1
-
-			for i = 1, #code do
-				local c = code:sub(i, i)
-				sub_to_linechar[code][i] = {line, char}
-				linechar_to_sub[code][line] = linechar_to_sub[code][line] or {}
-				linechar_to_sub[code][line][char] = i
-
-				if c == "\n" then
-					line = line + 1
-					char = 1
-				else
-					char = char + 1
+	local function get_line_starts(code--[[#: string]])--[[#: List<|number|>]]
+		for i, entry in ipairs(recent) do
+			if entry.code == code then
+				-- the one that was asked about is the first
+				if i > 1 then
+					table.remove(recent, i)
+					table.insert(recent, 1, entry)
 				end
+
+				return entry.starts
 			end
 		end
 
-		return assert(sub_to_linechar[code]), assert(linechar_to_sub[code])
+		-- only the lines that have a character in them, there is no line after a line break that ends the text
+		local starts = {}--[[# as List<|number|>]]
+		local length = #code
+
+		if length > 0 then
+			starts[1] = 1
+			local init = 1
+
+			while true do
+				local newline = code:find("\n", init, true)
+
+				if not newline or newline >= length then break end
+
+				starts[#starts + 1] = newline + 1
+				init = newline + 1
+			end
+		end
+
+		table.insert(recent, 1, {code = code, starts = starts})
+		recent[CACHE_SIZE + 1] = nil
+		return starts
+	end
+
+	-- the number of the line that the position is in
+	local function line_of(starts--[[#: List<|number|>]], position--[[#: number]])--[[#: number]]
+		local low = 1
+		local high = #starts
+
+		while low < high do
+			local middle = math.floor((low + high + 1) / 2)
+
+			if (starts[middle]--[[# as number]]) <= position then low = middle else high = middle - 1 end
+		end
+
+		return low
 	end
 
 	function formating.SubPosToLineCharCached(code--[[#: string]], start--[[#: number]], stop--[[#: number]])
@@ -183,27 +212,28 @@ do
 
 		start = math.min(math.max(1, start), #code)
 		stop = math.min(math.max(1, stop), #code)
-		local cache = get_cache(code)
-		local start = assert(cache[start])
-		local stop = assert(cache[stop])
+		local starts = get_line_starts(code)
+		local line_start = line_of(starts, start)
+		local line_stop = line_of(starts, stop)
 		return {
-			character_start = assert(start[2]),
-			character_stop = assert(stop[2]),
-			line_start = assert(start[1]),
-			line_stop = assert(stop[1]),
+			character_start = start - (starts[line_start]--[[# as number]]) + 1,
+			character_stop = stop - (starts[line_stop]--[[# as number]]) + 1,
+			line_start = line_start,
+			line_stop = line_stop,
 		}
 	end
 
 	function formating.LineCharToSubPosCached(code--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: number]]
-		local _, cache = get_cache(code)
-
 		-- there is no place in text that has nothing in it, other than where it would start
-		if #cache == 0 then return 1 end
+		if #code == 0 then return 1 end
 
-		line = math.min(math.max(1, line), #cache)
-		assert(cache[line])
-		character = math.min(math.max(1, character), #cache[line])
-		return assert(cache[line][character])
+		local starts = get_line_starts(code)
+		line = math.min(math.max(1, line), #starts)
+		-- the line break is a character of the line it ends
+		local line_start = starts[line]--[[# as number]]
+		local length = (starts[line + 1] or (#code + 1)) - line_start
+		character = math.min(math.max(1, character), length)
+		return line_start + character - 1
 	end
 end
 
