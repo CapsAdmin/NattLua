@@ -112,6 +112,21 @@ function META:RestoreInversion(depth--[[#: number]], count--[[#: number]], list-
 	end
 end
 
+-- what a condition says is known is not what is known of a value that is looked up again to compare
+-- it, like the field of an object in an or after a check of the object. Returns what to give to
+-- ResumeExpressionContext
+function META:SuspendExpressionContext()
+	local saved = {self.truthy_depth, self.falsy_depth, self.inherited_context}
+	self.truthy_depth = 0--[[# as number]]
+	self.falsy_depth = 0--[[# as number]]
+	self.inherited_context = false
+	return saved
+end
+
+function META:ResumeExpressionContext(saved--[[#: any]])
+	self.truthy_depth, self.falsy_depth, self.inherited_context = saved[1], saved[2], saved[3]
+end
+
 function META:PushInvertedExpressionContext()
 	self.inverted_depth = self.inverted_depth + 1
 end

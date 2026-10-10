@@ -723,7 +723,10 @@ local function BinaryWithUnion(
 					local falsy_union_lr = Union():SetUpvalue(upvalue)
 
 					for _, v in ipairs(union:GetData()) do
+						-- the value is looked up to be compared, whatever the condition it is in says is known
+						local saved = self.narrowing_store:SuspendExpressionContext()
 						local val, err = self:IndexOperator(v, key)
+						self.narrowing_store:ResumeExpressionContext(saved)
 
 						if val then
 							local l = val

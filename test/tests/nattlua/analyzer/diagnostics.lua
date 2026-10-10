@@ -1023,3 +1023,26 @@ test("a return that is always reached in a branch does not make the function alw
 	equal(#diagnostics, 1)
 	equal(diagnostics[1].msg, "if condition is always true")
 end)
+
+test("what is nil is narrowed away by a check with an or and an inequality of a field", function()
+	local diagnostics = diagnose[=[
+		local function f(previous: {path = string | nil, data = List<|number|>} | nil, p: string)
+			if not previous or previous.path ~= p then return 1 end
+
+			local d = previous.data
+		end
+
+		local function g(previous: {path = string | nil, data = List<|number|>} | nil)
+			if not previous or previous.path ~= "a" then return 1 end
+
+			local d = previous.data
+		end
+
+		local function h(previous: {path = string | nil, data = List<|number|>} | nil, p: string)
+			if not previous or previous.path == p then return 1 end
+
+			local d = previous.data
+		end
+	]=]
+	equal(#diagnostics, 0)
+end)
