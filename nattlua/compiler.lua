@@ -196,7 +196,7 @@ local traceback = function(self--[[#: META.@SelfArgument]], obj--[[#: any]], msg
 end
 
 -- the syntax errors after the first are mostly caused by it, so only the first is reported
-function META:OnSyntaxError(code--[[#: Code]], msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])
+function META:OnSyntaxError(code--[[#: Code]], msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])--[[#: nil]]
 	if self.reported_syntax_error then return end
 
 	self.reported_syntax_error = true
@@ -348,13 +348,13 @@ function META.New(
 			ParentSourceLine = line,
 			ParentSourceName = parent_name,
 			Config = config or false,
-			Tokens = false,
-			SyntaxTree = false,
-			default_environment = false,
+			Tokens = false--[[# as any]],
+			SyntaxTree = false--[[# as any]],
+			default_environment = false--[[# as any]],
 			analyzer = false--[[# as false | Analyzer]],
-			AnalyzedResult = false,
-			debug = false,
-			is_base_environment = false,
+			AnalyzedResult = false--[[# as any]],
+			debug = false--[[# as any]],
+			is_base_environment = false--[[# as boolean]],
 			errors = {},
 			reported_syntax_error = false--[[# as boolean]],
 		},

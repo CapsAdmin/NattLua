@@ -15,7 +15,8 @@ local assert = _G.assert
 
 --[[#type META.@Name = "Token"]]
 --[[#type META.TokenWhitespaceType = "line_comment" | "multiline_comment" | "comment_escape" | "space"]]
---[[#type META.TokenType = "analyzer_debug_code" | "parser_debug_code" | "letter" | "string" | "number" | "symbol" | "end_of_file" | "shebang" | "unknown" | META.TokenWhitespaceType]]
+-- fake is the type of tokens that the language server makes for the parts of a string it shows as code
+--[[#type META.TokenType = "analyzer_debug_code" | "parser_debug_code" | "letter" | "string" | "number" | "symbol" | "end_of_file" | "shebang" | "unknown" | "fake" | META.TokenWhitespaceType]]
 --[[#type META.@SelfArgument = {
 	@Name = "Token",
 	type = META.TokenType,
@@ -93,7 +94,8 @@ function META:GetLastAssociatedType()
 	return self.inferred_types[#self.inferred_types]
 end
 
-function META:FindType()
+-- the types that the nodes around the token have, the nodes around it, and the scope of the nearest node that has one
+function META:FindType()--[[#: List<|any|>, List<|any|>, any]]
 	local found_parents = {}
 
 	do
