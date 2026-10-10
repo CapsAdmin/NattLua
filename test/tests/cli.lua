@@ -183,8 +183,10 @@ test(
 		local Compiler = require("nattlua.compiler")
 		local old_from_file = Compiler.FromFile
 		local checked = {}
+		local received_config
 		Compiler.FromFile = function(path, config)
 			table.insert(checked, path)
+			received_config = config
 			return {
 				Analyze = function()
 					return true
@@ -193,11 +195,16 @@ test(
 		end
 		local config = cli.get_config()
 		config.entry_point = SAMPLE_FILE
+		config.entry_point_config = {parser = {skip_import = false}}
 		local ok, err = pcall(config.commands.check.cb, {}, {}, config, cli)
 		Compiler.FromFile = old_from_file
 		assert(ok, err)
 		assert(#checked == 1, "expected only the entry point, got " .. #checked .. " files")
 		assert(checked[1] == SAMPLE_FILE)
+		-- what the project wants for checking from the entry point is used for that
+		assert(received_config.parser.skip_import == false, "expected the imports to be followed")
+		-- and is not what the config is for anything else
+		assert(config.parser.skip_import == true, "expected the config itself to be left as it was")
 	end,
 	setup,
 	teardown
@@ -246,6 +253,36 @@ test(
 		local output, code = run_check("local x: number = 1\n")
 		assert(code == 0, "expected the check to succeed, got:\n" .. output)
 		assert(output == "exit:0\n", "expected nothing to be printed, got:\n" .. output)
+	end,
+	setup,
+	teardown
+)
+
+-- runs the formatter the way the editor does, from a directory that is not the one of the code
+local function run_fmt(code, stdin_path)
+	local file = TEST_DIR .. "/fmt_me.lua"
+	fs.write(file, code)
+	local interpreter = arg and arg[-1] or "luajit"
+	local handle = io.popen(
+		interpreter .. " nattlua.lua fmt - --stdin-path=" .. stdin_path .. " < " .. file .. " 2>&1; echo \"exit:$?\""
+	)
+	local output = handle:read("*all")
+	handle:close()
+	fs.remove_file(file)
+	output = output:gsub("\27%[[0-9;]*m", "")
+	return output, tonumber(output:match("exit:(%d+)%s*$"))
+end
+
+test(
+	"fmt formats code that imports files that are not where it is run from",
+	function()
+		local output, code = run_fmt(
+			"local a = import(\"does/not/exist/anywhere.lua\")\nlocal b=1\nreturn   a",
+			"/some/other/project/file.lua"
+		)
+		assert(code == 0, "expected the formatting to succeed, got:\n" .. output)
+		assert(not output:find("fatal", nil, true), output)
+		assert(output:find("local b = 1", nil, true), "expected the code to be formatted, got:\n" .. output)
 	end,
 	setup,
 	teardown

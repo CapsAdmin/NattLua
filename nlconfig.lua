@@ -11,16 +11,19 @@ config.ignorefiles = {
 	"examples/projects/love2d/love%-api/.*",
 	"test/tests/nattlua/analyzer/file_importing/deep_error/.*",
 }
-config.parser = {
-	-- the sources use import to get the types of other files
-	skip_import = false,
-}
-config.analyzer = {
-	-- checking all of the project is a lot more work than what the defaults are for
-	max_iterations = 5000000,
-	max_time_seconds = 300,
-	-- the project prints a lot as a program, which is not what checking it is for
-	disable_print = true,
+-- what is wanted when all of the project is checked from the entry point, and not for the other commands
+config.entry_point_config = {
+	parser = {
+		-- the sources use import to get the types of other files
+		skip_import = false,
+	},
+	analyzer = {
+		-- checking all of the project is a lot more work than what the defaults are for
+		max_iterations = 5000000,
+		max_time_seconds = 300,
+		-- the project prints a lot as a program, which is not what checking it is for
+		disable_print = true,
+	},
 }
 config.commands = {}
 
@@ -219,6 +222,8 @@ do -- custom commands specific for nattlua
 			},
 		},
 		cb = function(args, options, config, cli)
+			-- it checks from the entry points, so it wants what is wanted for that
+			config = cli.copy_and_deep_merge(config, config.entry_point_config or {})
 			local prof = require("test.helpers.jit_profiler").New{
 				file_url = "vscode://file/" .. io.popen("pwd"):read() .. "/${path}:${line}:1",
 			}

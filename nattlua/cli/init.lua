@@ -97,7 +97,36 @@ config.emitter = {
 	comment_type_annotations_in_lua_files = true,
 }
 config.commands = {}
+local function copy_and_deep_merge(a--[[#: AnyTable]], b--[[#: AnyTable]])--[[#: AnyTable]]
+	local result = {}
+
+	for k, v in pairs(a) do
+		if type(v) == "table" then
+			result[k] = copy_and_deep_merge(v, {}) -- Deep copy the table
+		else
+			result[k] = v
+		end
+	end
+
+	-- Then merge in values from 'b'
+	for k, v in pairs(b) do
+		if type(v) == "table" and type(result[k]) == "table" then
+			-- Both 'a' and 'b' have a table at this key, so merge them recursively
+			result[k] = copy_and_deep_merge(result[k], v)
+		elseif type(v) == "table" then
+			-- 'b' has a table but 'a' doesn't have this key or has a non-table value
+			result[k] = copy_and_deep_merge({}, v) -- Deep copy the table from 'b'
+		else
+			-- 'b' has a non-table value, which takes precedence
+			result[k] = v
+		end
+	end
+
+	return result
+end
+
 local cli = {}
+cli.copy_and_deep_merge = copy_and_deep_merge
 config.commands["run"] = {
 	description = "Run a NattLua file",
 	usage = "nattlua run <file> [args...]",
@@ -119,6 +148,12 @@ config.commands["check"] = {
 		local prof
 
 		if options.profile then prof = require("test.helpers.jit_profiler").New() end
+
+		-- what the project wants for checking all of it from its entry point is not for the other commands,
+		-- a formatter for example does not follow imports
+		if #args == 0 and config.entry_point and config.entry_point_config then
+			config = copy_and_deep_merge(config, config.entry_point_config)
+		end
 
 		local cmp = {}--[[# as List<|any|>]]
 		local entry_point = nil
@@ -237,6 +272,10 @@ config.commands["fmt"] = {
 	},
 	cb = function(args--[[#: List<|string|>]], options--[[#: AnyTable]], config--[[#: AnyTable]], cli--[[#: AnyTable]])
 		args[1] = args[1] or "./*"
+		-- the code is formatted as it is written, the files it imports are not needed for that and may not
+		-- be where they are from this directory, like when the code is from another project
+		config.parser = config.parser or {}
+		config.parser.skip_import = true
 
 		if #args == 1 and args[1] == "-" then
 			local input = io.read("*all")
@@ -504,34 +543,6 @@ function cli.help(command--[[#: string | nil]])
 			"\nRun " .. ansi.wrap(ansi.yellow, "nattlua help <command>") .. " for more information about a command.\n"
 		)
 	end
-end
-
-local function copy_and_deep_merge(a--[[#: AnyTable]], b--[[#: AnyTable]])--[[#: AnyTable]]
-	local result = {}
-
-	for k, v in pairs(a) do
-		if type(v) == "table" then
-			result[k] = copy_and_deep_merge(v, {}) -- Deep copy the table
-		else
-			result[k] = v
-		end
-	end
-
-	-- Then merge in values from 'b'
-	for k, v in pairs(b) do
-		if type(v) == "table" and type(result[k]) == "table" then
-			-- Both 'a' and 'b' have a table at this key, so merge them recursively
-			result[k] = copy_and_deep_merge(result[k], v)
-		elseif type(v) == "table" then
-			-- 'b' has a table but 'a' doesn't have this key or has a non-table value
-			result[k] = copy_and_deep_merge({}, v) -- Deep copy the table from 'b'
-		else
-			-- 'b' has a non-table value, which takes precedence
-			result[k] = v
-		end
-	end
-
-	return result
 end
 
 function cli.get_config()
