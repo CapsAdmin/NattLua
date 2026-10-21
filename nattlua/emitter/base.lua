@@ -1218,7 +1218,13 @@ return function()
 			self:EmitToken(node.tokens["->"])
 
 			if node.body_type == "block" then
+				self:Whitespace(" ")
+				self:EmitToken(node.tokens["do"])
+				self:Whitespace("\n")
 				self:EmitBlock(node.statements)
+				self:Whitespace("\n")
+				self:Whitespace("\t")
+				self:EmitToken(node.tokens["end"])
 			else
 				self:EmitExpression(node.expression)
 			end

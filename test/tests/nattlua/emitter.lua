@@ -1192,3 +1192,6 @@ check(
 	"local x = a ? b : c\nx ..= a == 1 ? 2 : 3",
 	"local x = a ? b : c\nx ..= a == 1 ? 2 : 3"
 )
+
+-- the do end of a short function with a block is kept
+check({pretty_print = true}, "foo(||-> do\n    return 1\nend)")
