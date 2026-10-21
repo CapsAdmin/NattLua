@@ -50,6 +50,8 @@ return function()
 	--[[#type META.@SelfArgument.FFI_DECLARATION_EMITTER = false | any]]
 	--[[#type META.@SelfArgument.pre_toggle_level = nil | number]]
 	--[[#type META.@SelfArgument.emitting_function_signature = boolean | nil]]
+	--[[#type META.@SelfArgument.measuring_flat = boolean | nil]]
+	--[[#type META.@SelfArgument.flat_lengths = Map<|Node, number|> | nil]]
 
 	do -- internal
 		function META:IsNodeUnused(node--[[#: Node]])
@@ -433,8 +435,107 @@ return function()
 			end
 		end
 
+		-- the state that emitting a node to measure it must not change
+		local MEASURE_STATE = {
+			"out",
+			"i",
+			"level",
+			"force_newlines",
+			"last_non_space_index",
+			"last_indent_index",
+			"last_newline_index",
+			"tracking_indents",
+			"toggled_indents",
+			"inside_call_expression",
+			"is_call_expression",
+			"OnEmitStatement",
+			"pre_toggle_level",
+			"emitting_function_signature",
+			"during_comment_type",
+		}
+
+		-- how long a node is when it is emitted on one line, which is only about the node and not about how
+		-- it was written, so that the code that is emitted is the same when it is emitted again
+		function META:GetFlatLength(node--[[#: Node]])--[[#: number]]
+			local cache = self.flat_lengths or {}
+			self.flat_lengths = cache
+			local cached = cache[node]
+
+			if cached then return cached end
+
+			local text = self:EmitOnOneLine(node)
+			local length = node:GetLength()
+
+			-- a line break and the indent after it is a space
+			if text then length = #text:gsub("%s*\n%s*", " ") end
+
+			cache[node] = length
+			return length
+		end
+
+		-- what a node is emitted as, on one line and without changing what is emitted, or nil if it can not
+		function META:EmitOnOneLine(node--[[#: Node]])--[[#: string | nil]]
+			local saved = {}
+
+			for _, key in ipairs(MEASURE_STATE) do
+				saved[key] = (self--[[# as any]])[key]
+			end
+
+			local saved_done = self.done
+			local saved_loop_nodes = self.loop_nodes
+			local saved_flat = self.measuring_flat
+			;(self--[[# as any]]).out = {}
+			self.i = 1
+			self.force_newlines = false
+			self.OnEmitStatement = false
+			self.measuring_flat = true
+
+			if self.done then
+				local done = {}
+
+				for k, v in pairs(self.done) do
+					done[k] = v
+				end
+
+				self.done = done
+			end
+
+			local ok = (
+				pcall(function()
+					local type = node.Type
+
+					if type:sub(1, 10) == "statement_" then
+						self:EmitStatement(node)
+					elseif type == "sub_statement_table_expression_value" then
+						self:EmitTableExpressionValue(node)
+					elseif type == "sub_statement_table_index_value" then
+						if node.spread then error("not measured") end
+
+						self:EmitExpression(node.value_expression)
+					else
+						self:EmitExpression(node)
+					end
+				end)
+			)--[[# as boolean]]
+			local text = self:Concat()
+
+			for _, key in ipairs(MEASURE_STATE) do
+				(self--[[# as any]])[key] = saved[key]
+			end
+
+			self.done = saved_done
+			self.loop_nodes = saved_loop_nodes
+			self.measuring_flat = saved_flat
+
+			if not ok then return nil end
+
+			return text
+		end
+
 		function META:ShouldLineBreakNode(node--[[#: Node]])--[[#: boolean]]
 			if self.config.pretty_print ~= true then return false end
+
+			if self.measuring_flat then return false end
 
 			if node.Type == "expression_table" or node.Type == "expression_type_table" then
 				for _, exp in ipairs(node.children) do
@@ -456,7 +557,7 @@ return function()
 				end
 			end
 
-			return node:GetLength() > self.config.max_line_length
+			return self:GetFlatLength(node) > self.config.max_line_length
 		end
 
 		function META:EmitLineBreakableExpression(node--[[#: Node]])
@@ -1895,13 +1996,16 @@ return function()
 
 		if #tbl == 0 then return false end
 
-		local first_node = tbl[1]--[[# as Node]]
-		local last_node = tbl[#tbl]--[[# as Node]]
-		--first_node = first_node:GetStatement()
-		--last_node = last_node:GetStatement()
-		local start = first_node.code_start
-		local stop = last_node.code_stop
-		return (stop - start) > self.config.max_line_length
+		if self.measuring_flat then return false end
+
+		-- the nodes with what is between them, which is ", "
+		local length = (#tbl - 1) * 2
+
+		for _, node in ipairs(tbl) do
+			length = length + self:GetFlatLength(node)
+		end
+
+		return length > self.config.max_line_length
 	end
 
 	function META:EmitNodeList(tbl--[[#: List<|Node|>]], func--[[#: Function]])
