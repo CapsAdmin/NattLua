@@ -1792,8 +1792,22 @@ return function()
 		return position ~= nil and code:sub(position, position) == "("
 	end
 
+	-- a statement that starts with a parenthesis is a part of the statement before it without the
+	-- semicolon, which is known from what the next statement is emitted as
+	function META:IsSemicolonNeeded(node--[[#: Node]])--[[#: boolean]]
+		local next_node = (node--[[# as any]]).next_statement--[[# as Node | nil]]
+
+		if next_node then
+			local text = self:EmitOnOneLine(next_node)
+
+			if text then return text:find("^%s*%(") ~= nil end
+		end
+
+		return is_followed_by_parenthesis(node)
+	end
+
 	function META:EmitSemicolonStatement(node--[[#: Node]])
-		if self.config.no_semicolon and not is_followed_by_parenthesis(node) then
+		if self.config.no_semicolon and not self:IsSemicolonNeeded(node) then
 			self:EmitToken(node.tokens[";"], "")
 		else
 			self:EmitToken(node.tokens[";"])
@@ -1951,11 +1965,47 @@ return function()
 		return "other"
 	end
 
+	-- a semicolon that is not emitted and has no comments would leave a line with only an indent
+	local function is_empty_semicolon(self--[[#: ref any]], node--[[#: Node]])--[[#: boolean]]
+		if node.Type ~= "statement_semicolon" then return false end
+
+		if not self.config.no_semicolon or self.config.pretty_print ~= true then
+			return false
+		end
+
+		if self:IsSemicolonNeeded(node) then return false end
+
+		local token = node.tokens[";"]
+
+		if token:HasWhitespace() then
+			for _, wtoken in ipairs(token:GetWhitespace()) do
+				if wtoken.type == "line_comment" or wtoken.type == "multiline_comment" then
+					if self:ShouldEmitComment(wtoken) then return false end
+				end
+			end
+		end
+
+		return true
+	end
+
 	function META:EmitStatements(tbl--[[#: List<|Node|>]])
 		local temp = {}
 
-		for _, node in ipairs(tbl) do
-			if not self:IsUnused(node) then table.insert(temp, node) end
+		for i, node in ipairs(tbl) do
+			if node.Type == "statement_semicolon" then
+				local next_node = tbl[i + 1]
+
+				while next_node and self:IsUnused(next_node) do
+					i = i + 1
+					next_node = tbl[i + 1]
+				end
+
+				;(node--[[# as any]]).next_statement = next_node
+			end
+
+			if not self:IsUnused(node) and not is_empty_semicolon(self, node) then
+				table.insert(temp, node)
+			end
 		end
 
 		tbl = temp
