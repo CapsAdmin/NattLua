@@ -265,6 +265,10 @@ config.commands["fmt"] = {
 	options = {
 		{name = "check", description = "checks if the files are formated"},
 		{
+			name = "dry-run",
+			description = "formats the files without writing them, and only shows the errors",
+		},
+		{
 			name = "stdin-path",
 			description = "sets the source path when reading code from stdin",
 			arg = "path",
@@ -286,6 +290,8 @@ config.commands["fmt"] = {
 			io.write(assert(Compiler.New(input, source_path, config):Emit()))
 			config.emitter.comment_type_annotations = old
 		else
+			local failed = 0
+
 			for _, path in ipairs(
 				cli.get_files{path = args, ignorefiles = config.ignorefiles, ext = {".lua", ".nlua"}}
 			) do
@@ -298,7 +304,9 @@ config.commands["fmt"] = {
 						local new_lua_code = assert(compiler:Emit())
 						config.emitter.comment_type_annotations = old
 
-						if options.check then
+						if options["dry-run"] then
+							-- emitting is all that is needed to know that the file can be formatted
+						elseif options.check then
 							local A = new_lua_code
 							local B = fs.read(path)
 
@@ -328,11 +336,15 @@ config.commands["fmt"] = {
 				)
 
 				if not ok then
+					config.emitter.comment_type_annotations = old
+					failed = failed + 1
 					cli.print_error("Failed to format file " .. path .. ": " .. tostring(err))
-				else
+				elseif not options["dry-run"] then
 					cli.print_success("Formatted " .. path)
 				end
 			end
+
+			if options["dry-run"] and failed > 0 then os.exit(1) end
 		end
 	end,
 }

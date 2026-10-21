@@ -210,7 +210,10 @@ function META:ParseFunctionBody(
 		self:PopParserEnvironment()
 	end
 
+	local in_ternary_middle = self.in_ternary_middle
+	self.in_ternary_middle = nil
 	node.statements = self:ParseStatementsUntilEnd()
+	self.in_ternary_middle = in_ternary_middle
 	node.tokens["end"] = self:ExpectToken("end", node.tokens["function"])
 	return node
 end

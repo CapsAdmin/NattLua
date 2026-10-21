@@ -51,3 +51,17 @@ analyze[[
     local x = true ? t.a : t.b
     attest.equal(x, _ as 1 | nil)
 ]]
+
+-- a method call is not allowed in the middle, the : is the one of the ternary
+analyze[[
+    local function format(...) return 1 end
+    local k = 0
+    local x = true ? "NULL" : format("a", k)
+    attest.equal(x, "NULL")
+]]
+-- the middle of a ternary is not the middle in parenthesis, a table or a function
+analyze[[
+    local a, b = true, false
+    local t = {Text = a ? (b ? "U" : "M") : (a ? "M" : "A")}
+    attest.equal(t.Text, "M")
+]]

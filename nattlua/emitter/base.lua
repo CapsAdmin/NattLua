@@ -843,8 +843,11 @@ return function()
 			self:Whitespace("\t")
 		end
 
+		-- the : of a ternary is not a type annotation
+		local colon_token = node.Type ~= "expression_ternary" and node.tokens[":"]
+
 		if not node.tokens[")"] then
-			if self.config.type_annotations and node.tokens[":"] then
+			if self.config.type_annotations and colon_token then
 				self:EmitInvalidLuaCode("EmitColonAnnotationExpression", node)
 			end
 
@@ -859,8 +862,8 @@ return function()
 				if not colon_expression then
 					if
 						self.config.type_annotations and
-						node.tokens[":"] and
-						node.tokens[":"].stop < token.start
+						colon_token and
+						colon_token.stop < token.start
 					then
 						self:EmitInvalidLuaCode("EmitColonAnnotationExpression", node)
 						colon_expression = true
@@ -882,7 +885,7 @@ return function()
 			end
 
 			if not colon_expression then
-				if self.config.type_annotations and node.tokens[":"] then
+				if self.config.type_annotations and colon_token then
 					self:EmitInvalidLuaCode("EmitColonAnnotationExpression", node)
 				end
 			end

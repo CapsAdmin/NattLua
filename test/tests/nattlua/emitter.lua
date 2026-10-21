@@ -1185,3 +1185,10 @@ end
 -- a semicolon before a statement that starts with a parenthesis is what ends the statement before it
 check({no_semicolon = true}, "x = 1\n;(y):Foo()", "x = 1\n;(y):Foo()")
 check({no_semicolon = true}, "x = 1;\ny = 2", "x = 1\ny = 2")
+
+-- the : of a ternary is not a type annotation
+check(
+	{pretty_print = true, comment_type_annotations = true, type_annotations = true},
+	"local x = a ? b : c\nx ..= a == 1 ? 2 : 3",
+	"local x = a ? b : c\nx ..= a == 1 ? 2 : 3"
+)

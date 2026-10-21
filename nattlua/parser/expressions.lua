@@ -247,6 +247,7 @@ return function(META--[[#: ref any]])
 
 	function META:ParseSelfCallSubExpression(left_node--[[#: Node]])--[[#: Node | nil]]
 		if
+			self.in_ternary_middle or
 			not (
 				self:IsToken(":") and
 				self:IsTokenTypeOffset("letter", 1) and
@@ -809,6 +810,8 @@ return function(META--[[#: ref any]])
 				if not self:IsToken("{") then return end
 
 				local tree = self:StartNode("expression_table")
+				local in_ternary_middle = self.in_ternary_middle
+				self.in_ternary_middle = nil
 				tree.tokens["{"] = self:ExpectToken("{")
 				tree.children = {}
 				tree.tokens["separators"] = {}
@@ -849,6 +852,7 @@ return function(META--[[#: ref any]])
 				end
 
 				tree.tokens["}"] = self:ExpectToken("}")
+				self.in_ternary_middle = in_ternary_middle
 				tree = self:EndNode(tree)
 				return tree
 			end
@@ -942,7 +946,10 @@ return function(META--[[#: ref any]])
 
 			local node = self:StartNode("expression_postfix_call", left_node)
 			node.safe_navigation = left_node.safe_navigation or false
+			local in_ternary_middle = self.in_ternary_middle
+			self.in_ternary_middle = nil
 			self:ParsePostfixCalls(node, primary_node)
+			self.in_ternary_middle = in_ternary_middle
 			node.left = left_node
 			node = self:EndNode(node)
 			return node
@@ -953,7 +960,10 @@ return function(META--[[#: ref any]])
 
 			local node = self:StartNode("expression_postfix_expression_index", left_node)
 			node.tokens["["] = self:ExpectToken("[")
+			local in_ternary_middle = self.in_ternary_middle
+			self.in_ternary_middle = nil
 			node.expression = self:ExpectRuntimeExpression()
+			self.in_ternary_middle = in_ternary_middle
 			node.tokens["]"] = self:ExpectToken("]")
 			node.left = left_node
 			node = self:EndNode(node)
@@ -1090,7 +1100,10 @@ return function(META--[[#: ref any]])
 			if not self:IsToken("(") then return end
 
 			local pleft = self:ExpectToken("(")
+			local in_ternary_middle = self.in_ternary_middle
+			self.in_ternary_middle = nil
 			local node = self:ExpectRuntimeExpression(0)
+			self.in_ternary_middle = in_ternary_middle
 			node.tokens["("] = node.tokens["("] or {}
 			table_insert(node.tokens["("], pleft)
 			node.tokens[")"] = node.tokens[")"] or {}
@@ -1332,9 +1345,10 @@ return function(META--[[#: ref any]])
 			node.condition = condition
 			node.tokens["?"] = self:ExpectToken("?")
 			-- Parse middle expression (cannot contain method calls due to : ambiguity)
+			local in_ternary_middle = self.in_ternary_middle
 			self.in_ternary_middle = true
 			node.then_expr = self:ExpectRuntimeExpression(0)
-			self.in_ternary_middle = nil
+			self.in_ternary_middle = in_ternary_middle
 
 			-- The : is required for ternary operator
 			if not self:IsToken(":") then
