@@ -455,6 +455,7 @@ function META:StashTrackedChanges()
 		self.falsy_depth,
 		self.inherited_context,
 		self.inverted_depth,
+		#self.tracked_objects,
 	}
 
 	if (self:IsTruthyExpressionContext()--[[# as boolean]]) then
@@ -476,6 +477,20 @@ function META:PopStashedTrackedChanges()
 	stash[#stash] = nil--[[# as any]]
 	self.tracked_objects, self.tracked_objects_done = t[1], t[2]
 	self.truthy_depth, self.falsy_depth, self.inherited_context, self.inverted_depth = t[3], t[4], t[5], t[6]
+	-- what was tracked while it was stashed was added to these lists, and is not what the caller knows when it is back
+	-- (the body clears its own lists when it is done with a statement, that are these as long as it did not)
+	local list = self.tracked_objects--[[# as List<|any|>]]
+
+	for i = #list, t[7] + 1, -1 do
+		local data = list[i]
+		list[i] = nil
+
+		if data.kind == "upvalue" then
+			self.tracked_objects_done[data.upvalue] = nil
+		elseif data.kind == "table" then
+			self.tracked_objects_done[data.tbl] = nil
+		end
+	end
 end
 
 -- what was narrowed by ApplyMutationsInIfElse for a scope that is over is not needed any more

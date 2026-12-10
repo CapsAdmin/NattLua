@@ -195,3 +195,20 @@ analyze[[
         return 2
     end
 ]]
+
+-- what a function narrowed of a value that it shares with others is not what the next function that is analyzed starts with
+analyze[[
+    local d = 0
+
+    if _ as boolean then d = 16384 end
+
+    local function a(flags: nil | number)
+        flags = flags or d
+        attest.equal(flags, _ as number | 0 | 16384)
+    end
+
+    local function b(flags: nil | number)
+        flags = flags or d
+        attest.equal(flags, _ as number | 0 | 16384)
+    end
+]]
