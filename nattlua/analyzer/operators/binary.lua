@@ -743,7 +743,11 @@ local function BinaryWithUnion(
 					return new_union
 				end
 
-				self.narrowing_store:TrackUpvalueUnion(l, truthy_union, falsy_union, op ~= "==", self)
+				-- what type(x) is compared to was tracked for x above, and l has the upvalue of x, which it would be tracked for
+				-- again as the other way around for ~=
+				if not checked_type then
+					self.narrowing_store:TrackUpvalueUnion(l, truthy_union, falsy_union, op ~= "==", self)
+				end
 
 				if checked_type then
 					self.narrowing_store:TrackUpvalueUnion(r, truthy_union, falsy_union, op ~= "==", self)

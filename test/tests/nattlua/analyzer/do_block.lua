@@ -263,3 +263,35 @@ analyze[[
         end
     end
 ]]
+
+-- what is left of a value after type(value) ~= "number" returns is the number, and not what it was not
+analyze[[
+    local function f(val: number | string)
+        if type(val) ~= "number" then return nil end
+
+        attest.equal(val, _ as number)
+    end
+]]
+analyze[[
+    local function f(val: number | boolean)
+        if type(val) ~= "number" then return nil end
+
+        attest.equal(val, _ as number)
+    end
+]]
+analyze[[
+    local function f(val: number | string)
+        if type(val) ~= "number" then error("not a number") end
+
+        attest.equal(val, _ as number)
+    end
+]]
+analyze[[
+    local function f(val: number | string)
+        if type(val) ~= "number" then
+            attest.equal(val, _ as string)
+        else
+            attest.equal(val, _ as number)
+        end
+    end
+]]
