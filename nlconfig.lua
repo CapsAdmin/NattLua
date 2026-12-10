@@ -4,6 +4,8 @@ config.ignorefiles = {
 	"test_focus_result%.lua",
 	"test_focus%.lua",
 	"build_output%.lua",
+	"^%./tmp/",
+	"^tmp/",
 	"nattlua_for_ai%.lua",
 	"language_server/json%.lua",
 	"examples/benchmarks/temp/.+",
