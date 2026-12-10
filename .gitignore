@@ -10,4 +10,5 @@ lsp_session.rpc
 lsp_session_in.rpc
 lsp_session_out.rpc
 **/*.DS_Store
-profiler_output**tmp/
+profiler_output**
+tmp/
