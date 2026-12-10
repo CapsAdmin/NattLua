@@ -1828,3 +1828,25 @@ analyze[[
 
     local found = path and (path:find("a") or path:find("b"))
 ]]
+analyze[[
+    -- the last elseif says what is left, for readability, it is not a mistake
+    local x = _ as "a" | "b" | "c"
+
+    if x == "a" then
+        print(1)
+    elseif x == "b" then
+        print(2)
+    elseif x == "c" then
+        print(3)
+    end
+]]
+analyze[[
+    local x = _ as "a" | "b"
+
+    if x == "a" then
+        print(1)
+    else
+        attest.expect_diagnostic<|"warning", "always true"|>
+        if x == "b" then print(2) end
+    end
+]]

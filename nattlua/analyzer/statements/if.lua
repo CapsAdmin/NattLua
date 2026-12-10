@@ -89,7 +89,17 @@ return {
 							end
 						end
 					elseif obj:IsCertainlyTrue() then
-						self:ConstantIfExpressionWarning(error_messages.if_always_true())
+						-- the last elseif (with no else) that is what is left after the ones before it, like the last
+						-- value of a union, says what it is for readability, it is not a mistake
+						if
+							i > 1 and
+							i == #statement.expressions and
+							#statement.statements == #statement.expressions
+						then
+							self:ConstantIfExpressionWarning()
+						else
+							self:ConstantIfExpressionWarning(error_messages.if_always_true())
+						end
 
 						for _, statement in ipairs(statements) do
 							statement:SetUnreachable(false)
