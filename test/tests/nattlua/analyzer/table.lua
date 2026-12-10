@@ -1370,3 +1370,19 @@ analyze[[
     t[k] = 1
     attest.equal(t.a, 1)
 ]]
+
+-- a table that was made outside of a function, that the function fills in, has the key the next time it is called
+analyze[[
+    local cache = {}
+    local function get(key: string)
+        attest.equal(cache[key] == nil, _ as any)
+        cache[key] = 1
+    end
+]]
+analyze[[
+    local cache = {}
+    local function get(key: "a" | "b")
+        attest.equal(cache[key] == nil, _ as any)
+        cache[key] = false
+    end
+]]

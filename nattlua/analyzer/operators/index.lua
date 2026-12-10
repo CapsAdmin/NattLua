@@ -26,6 +26,30 @@ local function track_index(
 	end
 end
 
+-- a table that was made outside of the function, like a cache the function fills in, is not
+-- what it was when it was made when the function is called, so a key it does not have is not known to be nil
+local function is_made_outside_function(analyzer--[[#: Analyzer]], tbl--[[#: TTable]])
+	local creation = tbl:GetCreationScope()
+	local scope = analyzer:GetScope()
+
+	if not analyzer:IsRuntime() or not creation or not scope then return false end
+
+	local func = scope:GetNearestFunctionScope()
+	return func ~= scope:GetRoot() and creation:GetNearestFunctionScope() ~= func
+end
+
+local function is_string_key(key--[[#: TypeObject]])
+	if key.Type == "string" then return not key:IsLiteral() end
+
+	if key.Type ~= "union" or key:GetCardinality() < 2 then return false end
+
+	for _, k in ipairs(key:GetData()) do
+		if k.Type ~= "string" then return false end
+	end
+
+	return true
+end
+
 local function index_table(
 	analyzer--[[#: Analyzer]],
 	self--[[#: TTable]],
@@ -173,6 +197,16 @@ local function index_table(
 
 	local val = self:GetMutatedValue(key, analyzer:GetScope())
 
+	if
+		val and
+		val.Type == "symbol" and
+		val:IsNil() and
+		is_string_key(key) and
+		is_made_outside_function(analyzer, self)
+	then
+		return Any()
+	end
+
 	-- If the key comes from a for loop bounded by #table (LengthSourceTable),
 	-- and the table is the same one, then the access is guaranteed to be within bounds.
 	-- Remove nil from the mutation result since all indices 1..#table are valid.
@@ -213,6 +247,7 @@ local function index_table(
 
 	val = self:Get(key)
 	if val and val.SetParentTable then val:SetParentTable(self, key) end
+
 	return val or Nil()
 end
 
