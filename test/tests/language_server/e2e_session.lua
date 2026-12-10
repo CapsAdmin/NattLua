@@ -42,7 +42,8 @@ end
 
 local function run_session(seed, steps)
 	state = seed
-	local client = LSP.New({env = {NATTLUA_LSP_TRACE_JOBS = "1"}}):Start()
+	-- the seeds and the waits of a session are of a server that looks at changes when an editor would have it
+	local client = LSP.New({env = {NATTLUA_LSP_TRACE_JOBS = "1"}, refresh_delay = 0.25}):Start()
 	local ok, err = xpcall(function()
 		for name, text in pairs(FILES) do
 			client.workspace:Write(name, text)
