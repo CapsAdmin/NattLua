@@ -84,7 +84,11 @@ return function(META--[[#: ref any]])
 				-- for all of the times it was analyzed. It is checked then (test/environment.lua)
 				if expected.statement == statement and expected.severity == "warning" then
 					for _, warning in ipairs(self.constant_expression_warnings_ordered) do
-						if error_messages.ErrorMessageToString(warning.msg):find(expected.msg) then
+						if
+							warning and
+							warning.msg and
+							error_messages.ErrorMessageToString(warning.msg):find(expected.msg)
+						then
 							expected.statement = false
 							expected.after = false
 
