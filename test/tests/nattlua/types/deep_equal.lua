@@ -672,7 +672,8 @@ do
 				error("uh oh")
 			end
 
-			return val, _ as any | ffi.get_type("int[1]")
+			-- the cdata that it was is any cdata
+			return val, _ as any | cdata
 		]]
 		assert(shared.Equal(a, b))
 	end)

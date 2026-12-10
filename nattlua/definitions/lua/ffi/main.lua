@@ -27,6 +27,7 @@ local Union = require("nattlua.types.union").Union
 local Nilable = require("nattlua.types.union").Nilable
 local Tuple = require("nattlua.types.tuple").Tuple
 local Boolean = require("nattlua.types.union").Boolean
+local shared = require("nattlua.types.shared")
 local Lexer = require("nattlua.lexer.lexer").New
 local Parser = require("nattlua.definitions.lua.ffi.parser").New
 local Emitter = require("nattlua.definitions.lua.ffi.emitter").New
@@ -126,6 +127,29 @@ end
 
 local function process_type(key, obj, is_typedef, mode)
 	if obj.Type == "function" then
+		-- c can write to what a pointer that is not const points to
+		local out_arguments = {}
+
+		for i, v in ipairs(obj:GetInputSignature():GetData()) do
+			if v.Type == "table" and not v.const_pointer then
+				local kv = v:GetData()[1]
+
+				if kv and kv.key.Type == "number" and not kv.key:IsLiteral() then
+					table.insert(out_arguments, i)
+				end
+			end
+		end
+
+		if out_arguments[1] then
+			obj:SetAfterCall(function(analyzer, input)
+				for _, i in ipairs(out_arguments) do
+					local arg = input:GetWithNumber(i)
+
+					if arg then cparser.reset_cdata(arg) end
+				end
+			end)
+		end
+
 		for i, v in ipairs(obj:GetInputSignature():GetData()) do
 			local newtype = process_arg(v)
 
@@ -310,6 +334,375 @@ function cparser.element(obj)
 	end
 
 	return TCData(obj)
+end
+
+local function is_cdata(obj)
+	return obj.Type == "table" and obj:GetLuaType() == "cdata"
+end
+
+local function is_nil(obj)
+	return obj.Type == "symbol" and obj:IsNil()
+end
+
+-- a pointer is a table with one key that is any number, an array has the keys 0 .. n
+local function is_pointer_table(obj)
+	if obj.Type ~= "table" then return false end
+
+	local data = obj:GetData()
+	return #data == 1 and data[1].key.Type == "number" and not data[1].key:IsLiteral()
+end
+
+-- what the field (or element) key of a cdata of the type T is declared as
+local function field_decl(T, key)
+	if T.Type ~= "table" then return nil end
+
+	if is_pointer_table(T) and key.Type == "string" then
+		local of = T:GetData()[1].val
+		return of.Type == "table" and of:Get(key) or nil
+	end
+
+	local decl = T:Get(key)
+
+	if decl then return decl end
+
+	-- an index that is outside of an array, or one that is not known, is of the type of the elements
+	if key.Type == "number" or key.Type == "range" then
+		local kv = T:GetData()[1]
+
+		if kv and (kv.key.Type == "number" or kv.key.Type == "range") then return kv.val end
+	end
+
+	return nil
+end
+
+-- what is stored in a field that is declared as decl when value is written to it, like luajit converts it
+local function convert(decl, value)
+	if value.Type == "union" then
+		local out = Union()
+		local first_err
+
+		for _, v in ipairs(value:GetData()) do
+			local stored, err = convert(decl, v)
+
+			if stored then
+				out:AddType(stored)
+			elseif not is_nil(v) then
+				return nil, err
+			else
+				first_err = first_err or err
+			end
+		end
+
+		-- a value that might be nil is written as what it is when it is not, like a pointer that might be null is
+		-- indexed. It is an error when it is only nil (TODO: a strict mode that says it)
+		if out:IsEmpty() then return nil, first_err end
+
+		return out
+	end
+
+	if value.Type == "any" then return cparser.element(decl) end
+
+	if decl.Type == "number" or decl.Type == "range" then
+		if value.Type == "number" or value.Type == "range" then return value end
+
+		-- a boxed number, like an int64_t
+		if is_cdata(value) then return Number() end
+
+		return nil, {"cannot convert ", value, " to ", decl}
+	end
+
+	-- a field that is one of several types (like a pointer that can be nil), what it is written as is the first
+	-- of them that it can be
+	if decl.Type == "union" and not shared.IsSubsetOf(decl, Boolean()) then
+		local first_err
+
+		for _, d in ipairs(decl:GetData()) do
+			if not is_nil(d) then
+				local stored, err = convert(d, value)
+
+				if stored then return stored end
+
+				first_err = first_err or err
+			end
+		end
+
+		return nil, first_err or {"cannot convert ", value, " to ", decl}
+	end
+
+	-- bool
+	if decl.Type == "union" or decl.Type == "symbol" then
+		if value.Type == "symbol" and not is_nil(value) then return value end
+
+		if value.Type == "number" or value.Type == "range" then return Boolean() end
+
+		return nil, {"cannot convert ", value, " to ", decl}
+	end
+
+	if decl.Type == "function" then return cparser.element(decl) end
+
+	if decl.Type == "table" then
+		if is_pointer_table(decl) then
+			-- nil is the null pointer, which is a cdata and not nil
+			if is_nil(value) then
+				local ptr = TCData(decl)
+				ptr:SetNullPointer(true)
+				return ptr
+			end
+
+			if is_cdata(value) then return value end
+
+			-- a string is a pointer to its characters
+			if value.Type == "string" then return TCData(decl) end
+
+			return nil, {"cannot convert ", value, " to a pointer"}
+		end
+
+		-- a struct or an array that is in it, what is written is copied into it
+		if value.Type == "table" then
+			local child = TCData(decl)
+
+			if not is_cdata(value) then cparser.init(child, value) end
+
+			return child
+		end
+
+		return nil, {"cannot convert ", value, " to ", decl}
+	end
+
+	return value
+end
+
+local function write(analyzer, self, key, decl, stored)
+	local buckets = self.mutator:Get()
+
+	-- a key that is not known, like arr[i], can be any of the ones that were written before
+	if not key:IsLiteral() then
+		local keys = {}
+
+		for _, bucket in pairs(buckets or {}) do
+			local entry = bucket[#bucket]
+
+			if entry and entry.key and entry.key:IsLiteral() then table.insert(keys, entry.key) end
+		end
+
+		for _, k in ipairs(keys) do
+			local current = self:GetMutatedValue(k, analyzer:GetScope())
+			analyzer:MutateTable(self, k, current and Union({current, stored}) or stored)
+		end
+	end
+
+	local hash = key:GetHashForMutationTracking()
+
+	if hash == nil then return end
+
+	-- what the field is before it is written to is what it is declared as, and not what the table that is
+	-- the cdata has (nothing)
+	if not (buckets and buckets[hash]) then
+		self:Mutate(key, cparser.element(decl), self:GetCreationScope() or analyzer:GetScope())
+	end
+
+	-- what it is filled in with when it is made is written when it is made
+	if self.cdata_initializing then
+		self:Mutate(key, stored, self:GetCreationScope() or analyzer:GetScope())
+		return
+	end
+
+	analyzer:MutateTable(self, key, stored)
+end
+
+-- cdata[key] = value, what is read after it is what was written, converted to what the field is
+function cparser.newindex(self, key, value)
+	local analyzer = analyzer_context:GetCurrentAnalyzer()
+
+	if self:GetNullPointer() == true then
+		analyzer:Error("attempt to index null cdata")
+		return
+	end
+
+	local T = self:Get(ConstString("T"))
+
+	if not T or T.Type ~= "table" then
+		analyzer:Error("non indexable cdata")
+		return
+	end
+
+	if key.Type == "union" then
+		-- it is one of them that is written to, the others are what they were
+		for _, k in ipairs(key:GetData()) do
+			local decl = field_decl(T, k)
+
+			if decl then
+				local stored = convert(decl, value)
+
+				if stored then
+					local current = self:GetMutatedValue(k, analyzer:GetScope())
+
+					if current and is_nil(current) then current = cparser.element(decl) end
+
+					write(analyzer, self, k, decl, current and Union({current, stored}) or stored)
+				end
+			end
+		end
+
+		return
+	end
+
+	local decl = field_decl(T, key)
+
+	if not decl then
+		analyzer:Error({"cdata has no member named ", key})
+		return
+	end
+
+	local stored, err = convert(decl, value)
+
+	if not stored then
+		analyzer:Error(err)
+		return
+	end
+
+	write(analyzer, self, key, decl, stored)
+end
+
+-- ffi.new(ct, ...) and ct(...) fill in the cdata with what is given, which is like writing to its fields
+function cparser.init(obj, ...)
+	local analyzer = analyzer_context:GetCurrentAnalyzer()
+	local T = obj:Get(ConstString("T"))
+
+	if not T or T.Type ~= "table" or is_pointer_table(T) then return end
+
+	-- what is given from the typesystem is a tuple
+	local args = {}
+
+	for i = 1, select("#", ...) do
+		local v = select(i, ...)
+
+		if v and v.Type == "tuple" then
+			for _, v in ipairs(v:GetData()) do
+				table.insert(args, v)
+			end
+		elseif v then
+			table.insert(args, v)
+		end
+	end
+
+	local first = args[1]
+
+	if not first then return end
+
+	obj.cdata_initializing = true
+	cparser.fill(obj, T, args)
+	obj.cdata_initializing = false
+end
+
+function cparser.fill(obj, T, args)
+	local analyzer = analyzer_context:GetCurrentAnalyzer()
+	local first = args[1]
+
+	if not first then return end
+
+	local kv = T:GetData()[1]
+
+	if not kv then return end
+
+	if kv.key.Type == "number" or kv.key.Type == "range" then
+		if first.Type ~= "table" or is_cdata(first) then return end
+
+		local values = {}
+
+		for i = 1, 10000 do
+			local v = first:Get(LNumber(i))
+
+			if not v then break end
+
+			values[i] = v
+		end
+
+		local size = math.huge
+
+		if kv.key.Type == "range" then
+			size = kv.key:GetMax() + 1
+		elseif kv.key:IsLiteral() then
+			size = kv.key:GetData() + 1
+		end
+
+		if #values > size then analyzer:Error("too many initializers") end
+
+		for i, v in ipairs(values) do
+			cparser.newindex(obj, LNumber(i - 1), v)
+		end
+
+		return
+	end
+
+	if first.Type == "table" and not is_cdata(first) and #args == 1 then
+		-- one table with the fields that are given by name, the rest are zero filled
+		for _, kv in ipairs(T:GetData()) do
+			local v = first:Get(kv.key)
+
+			if v and not is_nil(v) then cparser.newindex(obj, kv.key, v) end
+		end
+
+		return
+	end
+
+	for i, kv in ipairs(T:GetData()) do
+		local v = args[i]
+
+		-- a string is converted to a number, what number is not known
+		if v and v.Type ~= "string" and not is_nil(v) then cparser.newindex(obj, kv.key, v) end
+	end
+end
+
+-- c can write to what it is given a pointer to, what was written to it before is not known any more. What is in
+-- it, and what it points to, too
+function cparser.reset_cdata(obj, visited)
+	visited = visited or {}
+
+	if obj.Type == "union" then
+		for _, v in ipairs(obj:GetData()) do
+			cparser.reset_cdata(v, visited)
+		end
+
+		return
+	end
+
+	if not is_cdata(obj) or visited[obj] then return end
+
+	visited[obj] = true
+	local analyzer = analyzer_context:GetCurrentAnalyzer()
+	local T = obj:Get(ConstString("T"))
+
+	if not T or T.Type ~= "table" then return end
+
+	local keys = {}
+
+	for _, bucket in pairs(obj.mutator:Get() or {}) do
+		local entry = bucket[#bucket]
+
+		if entry and entry.key and not entry.from_tracking then table.insert(keys, entry.key) end
+	end
+
+	for _, key in ipairs(keys) do
+		local decl = field_decl(T, key)
+
+		if decl then
+			local current = obj:GetMutatedValue(key, analyzer:GetScope())
+			local keep = false
+
+			if current then
+				for _, v in ipairs(current.Type == "union" and current:GetData() or {current}) do
+					if is_cdata(v) then
+						cparser.reset_cdata(v, visited)
+						-- a struct that is in it is the same memory, a pointer can be another one
+						if decl.Type == "table" and not is_pointer_table(decl) then keep = true end
+					end
+				end
+			end
+
+			if not keep then analyzer:MutateTable(obj, key, cparser.element(decl)) end
+		end
+	end
 end
 
 function cparser.get_type(cdecl, ...)

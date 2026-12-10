@@ -6,86 +6,27 @@ analyzer function cdata_element(obj: any)
 	return context.cdecl_parser.element(obj)
 end
 
+-- a cdata is a view of memory, what is written to it is what is read from it (like a table) and what is given to
+-- fill it in when it is made is written to it. The type of it (T) is what its fields are declared as
+analyzer function cdata_newindex(self: any, key: any, value: any)
+	context.cdecl_parser.newindex(self, key, value)
+end
+
+analyzer function cdata_init(self: any, ...: ...any)
+	context.cdecl_parser.init(self, ...)
+end
+
+SetPreventInputExpansionOnFunction<|cdata_newindex, true|>
+SetPreventInputExpansionOnFunction<|cdata_init, true|>
+
 function TCData<|T: ConstructorArgument, ...: ...any|>
 	local type is_pointer = type(T) == "table" and keysof<|T|> == number
-	local type is_array = type(T) == "table" and
-		(
-			type(keysof<|T|>) == "number" or
-			type(keysof<|T|>) == "range"
-		)
 
-	-- this assumes keys are in order, which in the typesystem they SHOULD be
-	if ... then
-		-- what is given is the value of this one, and not of all that are made of the type
-		T = copy<|T|>
-
-		if is_array then
-			local tbl = copy<|...|>
-
-			if type(tbl) == "table" then
-				if #tbl - 1 > keysof<|T|> then error<|"too many initializers", 2|> end
-
-				local contract = T[keysof<|T|>]
-				T[keysof<|T|>] = nil
-
-				for i, v in ipairs(tbl) do
-					if not v subsetof contract then
-						error("expected type '" .. tostring(contract) .. "' at index " .. (i - 1), 2)
-					end
-
-					local obj = copy<|v|>
-
-					for k, v in pairs(contract) do
-						if rawget(obj, k) == nil then obj[k] = v end
-					end
-
-					T[i - 1] = obj
-				end
-			end
-		elseif type(T) == "table" then
-			local type first = select(1, ...)
-
-			if type(first) == "table" then
-				-- one table with the fields that are given by name, the rest are what they are
-				for k, v in pairs(T) do
-					local type given = rawget(first, k)
-
-					if given then
-						-- a cdata that is given, like a pointer, is what a field of that is, which is what the cdata is of
-						local type of = type(given) == "cdata" and rawget(given, "T")
-						T[k] = of or given
-					else
-						T[k] = v
-					end
-				end
-			else
-				local type i = 1
-
-				for k, v in pairs(T) do
-					local type l = select(i, ...)
-
-					if type(l) == "nil" then
-
-					-- a field that is not given is zero filled, it is what the field is
-					elseif type(l) == "string" then
-
-					-- do nothing, strings are converted to numbers
-					elseif type(l) == "table" then
-						T[k] = rawget(l, k) or v
-					else
-						T[k] = l
-					end
-
-					i = i + 1
-				end
-			end
-		else
-			T = ...
-		end
-	end
+	-- a number or a boolean that is boxed is what is given to it
+	if ... and type(T) ~= "table" then T = ... end
 
 	-- pointers are indexed by numbers, arrays are indexed by 0 .. n
-	return {
+	local type obj = {
 		T = T,
 		@MetaTable = self,
 		@TypeOverride = "cdata",
@@ -138,8 +79,14 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 
 			return number
 		end,
-		__newindex = function <|self: self, key: string | number, value: any|> end,
+		__newindex = function <|self: self, key: string | number, value: any|>
+			cdata_newindex<|self, key, value|>
+		end,
 	}
+
+	if ... and type(T) == "table" then cdata_init<|obj, ...|> end
+
+	return obj
 end
 
 function TCType<|T: ConstructorArgument|>
@@ -244,6 +191,18 @@ end
 analyzer function ffi.metatype(ctype: any, meta: any)
 	return context.cdecl_parser.metatype(ctype, meta)
 end
+
+-- c writes to the memory, what was written to it before is not known any more
+analyzer function ffi.copy(dst: any, src: any, len: nil | number | TCData<|number|>)
+	context.cdecl_parser.reset_cdata(dst)
+end
+
+analyzer function ffi.fill(dst: any, len: number | TCData<|number|>, c: any)
+	context.cdecl_parser.reset_cdata(dst)
+end
+
+SetPreventInputExpansionOnFunction<|ffi.copy, true|>
+SetPreventInputExpansionOnFunction<|ffi.fill, true|>
 
 analyzer function ffi.load(lib: string, global: boolean | nil)
 	return context.cdecl_parser.load(lib)

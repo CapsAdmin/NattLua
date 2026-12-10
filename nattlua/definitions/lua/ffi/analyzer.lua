@@ -101,6 +101,13 @@ local function cast(self, decl)
 		local arr = Table()
 		arr:Set(Number(), cast(self, assert(decl.of)))
 
+		-- what it points to can't be written to through it
+		if decl.of.type == "type" then
+			for _, v in ipairs(decl.of.modifiers) do
+				if v == "const" then arr.const_pointer = true end
+			end
+		end
+
 		if self:GetContextRef("function_argument") == true then
 			if
 				decl.of.type == "type" and

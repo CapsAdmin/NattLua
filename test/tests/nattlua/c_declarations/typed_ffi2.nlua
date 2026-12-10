@@ -119,3 +119,62 @@ do
 	local type ct = ffi.typeof<|"struct {int x;}"|>
 	type ct.@Name = "MyStruct"
 end
+
+do
+	-- what is written to a cdata is what is read from it, like a table
+	local cd = ffi.new<|"struct {int i; int j;}", 1337|>
+	attest.equal(cd.i, 1337)
+	attest.equal(cd.j, _ as number)
+	cd.i = 5
+	attest.equal(cd.i, 5)
+
+	if math.random() > 0.5 then cd.i = 7 end
+
+	attest.equal(cd.i, _ as 5 | 7)
+	local arr = ffi.new<|"int[2]"|>
+	arr[0] = 1
+	attest.equal(arr[0], 1)
+	attest.equal(arr[1], _ as number)
+	-- a write to an index that is not known can be to any of them
+	arr[_ as number] = 2
+	attest.equal(arr[0], _ as 1 | 2)
+end
+
+do
+	-- an array of structs that is filled in, what is in it is the same memory
+	local x = ffi.new<|"struct { int foo; }[2]", {{foo = 1}, {foo = 2}}|>
+	attest.equal(x[0].foo, 1)
+	x[0].foo = 3
+	attest.equal(x[0].foo, 3)
+end
+
+do
+	-- nil written to a pointer is the null pointer, it is a cdata and == nil
+	local cd = ffi.new<|"struct {int *p;}"|>
+	cd.p = nil
+	attest.equal(cd.p == nil, _ as boolean)
+end
+
+do
+	local cd = ffi.new<|"struct {int i;}"|>
+	attest.expect_diagnostic<|"error", "cannot convert"|>
+	cd.i = "foo"
+	attest.expect_diagnostic<|"error", "has no member named"|>
+	cd.nope = 1
+end
+
+do
+	-- c can write to what a pointer that is not const points to
+	ffi.cdef("typedef struct {int i;} cw_t; void cw_fill(cw_t *); void cw_look(const cw_t *);")
+	local cd = ffi.new<|"cw_t", 1337|>
+	ffi.C.cw_look(cd)
+	attest.equal(cd.i, 1337)
+	ffi.C.cw_fill(cd)
+	attest.equal(cd.i, _ as number)
+	cd.i = 1
+	ffi.fill(cd, 4, 0)
+	attest.equal(cd.i, _ as number)
+	cd.i = 1
+	ffi.copy(cd, ffi.new<|"cw_t"|>, 4)
+	attest.equal(cd.i, _ as number)
+end

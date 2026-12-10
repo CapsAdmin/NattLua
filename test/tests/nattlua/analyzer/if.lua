@@ -1125,7 +1125,7 @@ analyze[[
         error("uh oh")
     end
     
-    attest.equal(val, _ as any | ffi.get_type("int[1]"))
+    attest.equal(val, _ as any | cdata) -- the cdata that it was is any cdata
 ]]
 analyze(
 	[[
