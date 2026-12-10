@@ -511,6 +511,16 @@ local function without_do_blocks(scope--[[#: LexicalScope]])--[[#: LexicalScope]
 	return scope
 end
 
+-- whether the narrowing of a mutation is gone when the scope is over (all of the narrowing if there is no scope)
+local function narrowing_ends_with(mut--[[#: Mutation]], scope--[[#: LexicalScope | nil]])--[[#: boolean]]
+	if not mut.from_tracking then return false end
+
+	if not scope then return true end
+
+	local ended = scope--[[# as LexicalScope]]
+	return rawequal(mut.scope, ended) or ended:Contains(mut.scope)
+end
+
 -- A write in the same scope as the write before it makes that one dead, nothing can see it any more.
 -- Not in a loop though, there the writes of all the iterations are what the value after the loop can
 -- be, and not narrowing, which says what the value is and does not change it.
@@ -577,13 +587,17 @@ do -- upvalues
 		end
 	end
 
-	function LinearMutator:ClearTracked()
+	-- what was narrowed in a scope, or in what is in it, is not known any more when it is over, what was narrowed in
+	-- the scopes that it is in is
+	function LinearMutator:ClearTracked(scope--[[#: LexicalScope | nil]])
 		local mutations = self.mutations
 
 		if not mutations then return end
 
 		for i = #mutations, 1, -1 do
-			if mutations[i].from_tracking then table_remove(mutations, i) end
+			local mut = mutations[i]--[[# as Mutation]]
+
+			if narrowing_ends_with(mut, scope) then table_remove(mutations, i) end
 		end
 	end
 
@@ -686,12 +700,14 @@ do -- table
 		end
 	end
 
-	function HashedMutator:ClearTracked()
+	function HashedMutator:ClearTracked(scope--[[#: LexicalScope | nil]])
 		if not self:HasMutations() then return end
 
 		for _, bucket in ipairs(self.mutations_list--[[# as List<|List<|Mutation|>|>]]) do
 			for i = #bucket, 1, -1 do
-				if bucket[i].from_tracking then table_remove(bucket, i) end
+				local mut = bucket[i]--[[# as Mutation]]
+
+				if narrowing_ends_with(mut, scope) then table_remove(bucket, i) end
 			end
 		end
 	end

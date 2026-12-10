@@ -506,7 +506,8 @@ end
 
 function META:ClearScopedTrackedObjects(scope--[[#: LexicalScope]])
 	for _, obj in ipairs(scope.TrackedObjects) do
-		obj.mutator:ClearTracked()
+		-- the mutator is not typed (it is a linear or a hashed one), it does not change the scope
+		obj.mutator:ClearTracked(scope--[[# as any]])
 	end
 end
 

@@ -243,3 +243,23 @@ analyze[[
         end
     end
 ]]
+
+-- what a function that is called narrowed of a table is not what the caller narrowed of it, a field that was checked is still checked
+analyze[[
+    local meta = {}
+    meta.__index = meta
+    type meta.@SelfArgument = {a = nil | number, b = nil | number, @MetaTable = meta}
+
+    function meta:check()
+        if not self.b then return nil end
+
+        return 1
+    end
+
+    function meta:f()
+        if self.a then
+            self:check()
+            attest.equal(self.a, _ as number)
+        end
+    end
+]]
