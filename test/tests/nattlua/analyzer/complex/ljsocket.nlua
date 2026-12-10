@@ -1305,8 +1305,7 @@ do
 		if host == "*" then table.insert(flags, "passive") end
 
 		local addrinfos, err = M.find_address_info(
-			-- what is left of host after a table that has an address is returned is not narrowed by the analyzer
-			(host ~= "*" and host or nil) as nil | string,
+			host ~= "*" and host or nil,
 			service,
 			flags,
 			socket_type,
@@ -1696,10 +1695,12 @@ do
 
 		if not results then return results, count end
 
-		if count == 0 then return true end
+		-- count is what poll says is ready, results has the ones that have a flag that is known, so it can be empty when count is not 0
+		local result = results[1]
 
-		-- poll gives a result for the sockets that it was given, and there is one when the count is not 0
-		return (results[1] as results[1] ~ nil).events
+		if not result then return true end
+
+		return result.events
 	end
 
 	function meta:is_connected()
