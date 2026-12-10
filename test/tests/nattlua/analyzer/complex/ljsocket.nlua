@@ -1164,14 +1164,14 @@ function M.bind(host: string, service: string | number)
 
 	if not server then return server, err, num end
 
-	server:set_option("reuseaddr", 1)
+	server:set_socket_option("reuseaddr", 1)
 	local ok
 	ok, err, num = server:bind(info)
 
 	if not ok then return ok, err, num end
 
-	server:set_option("sndbuf", 65536)
-	server:set_option("rcvbuf", 65536)
+	server:set_socket_option("sndbuf", 65536)
+	server:set_socket_option("rcvbuf", 65536)
 	return server
 end
 
@@ -1420,14 +1420,6 @@ do
 		return ok, err, num
 	end
 
-	local level_options = {socket = SO, tcp = TCP}
-
-	local function option_level(key: SocketOption | TcpOption)
-		if TCP.lookup[key] and not SO.lookup[key] then return "tcp" end
-
-		return "socket"
-	end
-
 	local timeval = ffi.typeof[[
 		struct {
 			long tv_sec;
@@ -1435,10 +1427,71 @@ do
 		}
 	]]
 
-	function meta:set_option(key: SocketOption | TcpOption, val: boolean | number | cdata, level: nil | "socket" | "tcp")
-		if not self.fd then return nil, "closed", errno.EBADF end
+	-- the value as what setsockopt wants, an int, or a timeval for the timeouts when it is not windows
+	local function encode_option(key: string, val: boolean | number | cdata)
+		if key:lower() == "rcvtimeo" or key:lower() == "sndtimeo" then
+			if type(val) ~= "number" then
+				error("timeout must be a number of milliseconds, got " .. type(val), 3)
+			end
 
-		level = level or option_level(key)
+			if ffi.os == "Windows" then
+				return ffi.new("int[1]", val)
+			end
+
+			local tv = timeval()
+			tv.tv_sec = math.floor(val / 1000)
+			tv.tv_usec = (val % 1000) * 1000
+			return tv
+		end
+
+		if type(val) == "boolean" then
+			return ffi.new("int[1]", val and 1 or 0)
+		elseif type(val) == "number" then
+			return ffi.new("int[1]", val)
+		elseif type(val) ~= "cdata" then
+			error("unknown value type: " .. type(val))
+		end
+
+		return val
+	end
+
+	local function get_option_value(fd: Fd, level: number, optname: number, key: string)
+		local val
+		local size
+
+		if key:lower() == "rcvtimeo" or key:lower() == "sndtimeo" then
+			if ffi.os == "Windows" then
+				val = ffi.new("int[1]")
+				size = ffi.new("uint32_t[1]", ffi.sizeof("int"))
+			else
+				val = timeval()
+				size = ffi.new("uint32_t[1]", ffi.sizeof(timeval))
+			end
+		else
+			val = ffi.new("int[1]")
+			size = ffi.new("uint32_t[1]", ffi.sizeof("int"))
+		end
+
+		local ok, err, num = socket.getsockopt(fd, level, optname, ffi.cast("void *", val), size)
+
+		if not ok then return ok, err, num end
+
+		-- val is an int[1], and a timeval for the timeouts when it is not windows, which is what is made above, the analyzer does not
+		-- know that the checks of the os are the same
+		if key:lower() == "rcvtimeo" or key:lower() == "sndtimeo" then
+			if ffi.os == "Windows" then
+				return (val as ffi.new<|"int[1]"|>)[0]
+			else
+				return tonumber((val as ffi.new<|timeval|>).tv_sec) * 1000 + tonumber((val as ffi.new<|timeval|>).tv_usec) / 1000
+			end
+		else
+			return (val as ffi.new<|"int[1]"|>)[0]
+		end
+	end
+
+	-- the keys of SO are not the ones of TCP, so there is a function for each of them
+	function meta:set_socket_option(key: SocketOption, val: boolean | number | cdata)
+		if not self.fd then return nil, "closed", errno.EBADF end
 
 		if
 			ffi.os == "Windows" and
@@ -1456,43 +1509,31 @@ do
 			return true
 		end
 
-		if key:lower() == "rcvtimeo" or key:lower() == "sndtimeo" then
-			if type(val) ~= "number" then
-				error("timeout must be a number of milliseconds, got " .. type(val), 2)
-			end
-
-			if ffi.os == "Windows" then
-				val = ffi.new("int[1]", val)
-			else
-				local tv = timeval()
-				tv.tv_sec = math.floor(val / 1000)
-				tv.tv_usec = (val % 1000) * 1000
-				val = tv
-			end
-		else
-			if type(val) == "boolean" then
-				val = ffi.new("int[1]", val and 1 or 0)
-			elseif type(val) == "number" then
-				val = ffi.new("int[1]", val)
-			elseif type(val) ~= "cdata" then
-				error("unknown value type: " .. type(val))
-			end
-		end
-
+		local encoded = encode_option(key, val)
 		return socket.setsockopt(
 			self.fd,
-			SOL.strict_lookup(level),
-			-- the keys of SO are not the ones of TCP, the level says which it is, and the analyzer does not know that they go together
-			level_options[level].strict_lookup(key as any),
-			ffi.cast("void *", val),
-			ffi.sizeof(val)
+			SOL.strict_lookup("socket"),
+			SO.strict_lookup(key),
+			ffi.cast("void *", encoded),
+			ffi.sizeof(encoded)
 		)
 	end
 
-	function meta:get_option(key: SocketOption | TcpOption, level: nil | "socket" | "tcp")
+	function meta:set_tcp_option(key: TcpOption, val: boolean | number | cdata)
 		if not self.fd then return nil, "closed", errno.EBADF end
 
-		level = level or option_level(key)
+		local encoded = encode_option(key, val)
+		return socket.setsockopt(
+			self.fd,
+			SOL.strict_lookup("tcp"),
+			TCP.strict_lookup(key),
+			ffi.cast("void *", encoded),
+			ffi.sizeof(encoded)
+		)
+	end
+
+	function meta:get_socket_option(key: SocketOption)
+		if not self.fd then return nil, "closed", errno.EBADF end
 
 		if
 			ffi.os == "Windows" and
@@ -1502,44 +1543,13 @@ do
 			return self._broadcast_fake or 0
 		end
 
-		local val
-		local size
+		return get_option_value(self.fd, SOL.strict_lookup("socket"), SO.strict_lookup(key), key)
+	end
 
-		if key:lower() == "rcvtimeo" or key:lower() == "sndtimeo" then
-			if ffi.os == "Windows" then
-				val = ffi.new("int[1]")
-				size = ffi.new("uint32_t[1]", ffi.sizeof("int"))
-			else
-				val = timeval()
-				size = ffi.new("uint32_t[1]", ffi.sizeof(timeval))
-			end
-		else
-			val = ffi.new("int[1]")
-			size = ffi.new("uint32_t[1]", ffi.sizeof("int"))
-		end
+	function meta:get_tcp_option(key: TcpOption)
+		if not self.fd then return nil, "closed", errno.EBADF end
 
-		local ok, err, num = socket.getsockopt(
-			self.fd,
-			SOL.strict_lookup(level),
-			-- the keys of SO are not the ones of TCP, the level says which it is, and the analyzer does not know that they go together
-			level_options[level].strict_lookup(key as any),
-			ffi.cast("void *", val),
-			size
-		)
-
-		if not ok then return ok, err, num end
-
-		-- val is an int[1], and a timeval for the timeouts when it is not windows, which is what is made above, the analyzer does not
-		-- know that the checks of the os are the same
-		if key:lower() == "rcvtimeo" or key:lower() == "sndtimeo" then
-			if ffi.os == "Windows" then
-				return (val as ffi.new<|"int[1]"|>)[0]
-			else
-				return tonumber((val as ffi.new<|timeval|>).tv_sec) * 1000 + tonumber((val as ffi.new<|timeval|>).tv_usec) / 1000
-			end
-		else
-			return (val as ffi.new<|"int[1]"|>)[0]
-		end
+		return get_option_value(self.fd, SOL.strict_lookup("tcp"), TCP.strict_lookup(key), key)
 	end
 
 	do
@@ -1568,16 +1578,16 @@ do
 		end
 
 		function meta:maximize_buffer(key: "rcvbuf" | "sndbuf", cap: number)
-			local current = assert(self:get_option(key))
+			local current = assert(self:get_socket_option(key))
 			local size = math.min(M.get_buffer_limit(key) or cap, cap)
 
 			while size > current do
-				if self:set_option(key, size) then break end
+				if self:set_socket_option(key, size) then break end
 
 				size = math.floor(size / 2)
 			end
 
-			return assert(self:get_option(key))
+			return assert(self:get_socket_option(key))
 		end
 	end
 
