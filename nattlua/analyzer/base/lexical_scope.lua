@@ -36,6 +36,8 @@ local META = class.CreateTemplate("lexical_scope")
 	-- what is known of two values together after an and that returned, see RegisterImplications
 	implications = any,
 	ParentList = List<|any|>,
+	-- the scope that the function of this scope was called from, see IsUncertainFromScope
+	CallerScope = any,
 	ParentMap = Map<|any, any|>,
 	Root = any,
 	dependencies = Map<|any, any|>,
@@ -111,6 +113,32 @@ end
 
 function META:Contains(scope--[[#: any]])
 	return scope.ParentMap[self] ~= nil
+end
+
+-- The scopes that are run for this one to run are the parents of it up to the function it is in, and then the ones of
+-- the place the function was called from, as the parents of a function scope are where the function was made.
+-- This is the scope that the function this scope is in was called from, the next of them
+function META:GetNextFlowScope()--[[#: any]]
+	for _, scope in ipairs(self.ParentList) do
+		if scope.CallerScope then return scope.CallerScope end
+	end
+
+	return false
+end
+
+-- like Contains, but through the calls of functions, see GetNextFlowScope
+function META:FlowContains(scope--[[#: any]])
+	local current = scope
+
+	for _ = 1, 1000 do
+		if current.ParentMap[self] ~= nil then return true end
+
+		current = current:GetNextFlowScope()
+
+		if not current then return false end
+	end
+
+	return false
 end
 
 function META:GetRoot()
@@ -437,6 +465,45 @@ do
 
 		return false
 	end
+
+	function META:IsFlowCertainFromScope(from--[[#: any]])
+		return not self:IsFlowUncertainFromScope(from)
+	end
+
+	-- Like IsUncertainFromScope, but for what a value is when it is read in from. What is done in a function is
+	-- done where the function is called, which can be in an if, and the parents of a function scope are where the
+	-- function was made. See GetFlowParentList
+	function META:IsFlowUncertainFromScope(from--[[#: any]])
+		if from == self then return false end
+
+		if self:BelongsToIfStatement(from) then return true end
+
+		if self:FlowContains(from) then return false end
+
+		for _, scope in ipairs(self.ParentList) do
+			if scope == from then break end
+
+			local func = scope.node and scope.node:GetLastAssociatedType()
+
+			if func and func.Type ~= "function" then func = false end
+
+			if (func or scope.CallerScope) and not scope:FlowContains(from) then
+				if func and not func:IsCalled() then return true end
+
+				if scope.CallerScope then return scope.CallerScope:IsFlowUncertainFromScope(from) end
+
+				return false
+			end
+
+			if scope:IsTruthy() and scope:IsFalsy() then
+				if scope:FlowContains(from) then return false end
+
+				return true, scope
+			end
+		end
+
+		return false
+	end
 end
 
 function META:__tostring()
@@ -550,6 +617,7 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		contract_snapshots = {},
 		implications = false,
 		ParentList = {},
+		CallerScope = false,
 		ParentMap = {},
 		Root = false,
 		dependencies = {},

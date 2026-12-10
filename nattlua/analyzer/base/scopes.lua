@@ -47,6 +47,7 @@ return function(META--[[#: ref any]])
 
 	function META:CreateAndPushFunctionScope(obj--[[#: TFunction]])--[[#: LexicalScope]]
 		local scope = LexicalScope(obj:GetScope() or self:GetScope(), nil, obj)
+		scope.CallerScope = self:GetScope()
 		store_scope(self, scope)
 		self:PushScope(scope)
 		scope.upvalue_position = obj:GetUpvaluePosition() or self:IncrementUpvaluePosition() or 0

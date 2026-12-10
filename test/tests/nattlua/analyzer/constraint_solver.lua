@@ -548,7 +548,7 @@ analyze([[
     end
 ]])
 analyze([[
-    -- Arithmetic dependency with closure capture (function call doesn't narrow)
+    -- Arithmetic dependency with closure capture, the function is called where x is 1
     local x: 1 | 2
     local y: 1 | 2
     local z = x + y
@@ -558,7 +558,7 @@ analyze([[
     end
 
     if x == 1 then
-        attest.equal(fn(), _ as 2 | 3 | 4)
+        attest.equal(fn(), _ as 2 | 3)
     end
 ]])
 analyze([[

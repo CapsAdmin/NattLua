@@ -1299,7 +1299,7 @@ do
 
 				if
 					self:GetCreationScope() and
-					not scope:IsCertainFromScope(self:GetCreationScope())
+					not scope:IsFlowCertainFromScope(self:GetCreationScope())
 				then
 					scope = self:GetCreationScope()
 				end

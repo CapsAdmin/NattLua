@@ -36,23 +36,69 @@ do
 	-- is made further down, where what it needs is
 	local reached_by_every_way--[[#: function=(LexicalScope | false, LexicalScope, List<|Mutation|>, number)>(boolean)]]
 
-	-- whether a scope that is in a branch of an if (or is it) and the scope that reads the value are in different branches of it
-	local function in_sibling_branch(mutation_scope--[[#: LexicalScope]], scope--[[#: LexicalScope]])--[[#: boolean]]
-		for _, branch in ipairs(mutation_scope.ParentList--[[# as List<|LexicalScope|>]]) do
-			if branch:GetStatementType() == "statement_if" and not branch:IsConditionScope() then
-				if branch == scope or scope:Contains(branch) or branch:Contains(scope) then
-					-- the one that reads it is in this branch, or this one is in what it reads from
-					return false
-				end
+	-- The scopes that are run for the scope that reads the value to run, and the branches of the ifs that they are
+	-- a branch of. The branches of an if that is run are linked to each other, the same if in another iteration of a
+	-- loop or in another call of a function is run again, and has other branches
+	local function get_reader(scope--[[#: LexicalScope]])
+		local scopes = {}--[[# as Map<|any, true|>]]
+		local branches = {}--[[# as Map<|any, true|>]]
+		local current = scope--[[# as any]]
 
-				if scope:BelongsToIfStatement(branch) then return true end
+		for _ = 1, 1000 do
+			for _, reading in ipairs(current.ParentList--[[# as List<|LexicalScope|>]]) do
+				scopes[reading] = true
 
-				for _, reading in ipairs(scope.ParentList--[[# as List<|LexicalScope|>]]) do
-					if reading:GetStatementType() == "statement_if" and reading:BelongsToIfStatement(branch) then
-						return true
+				if reading:GetStatementType() == "statement_if" then
+					local other = reading:GetPreviousConditionalSibling()
+
+					for _ = 1, 1000 do
+						if not other then break end
+
+						branches[other] = true
+						other = other:GetPreviousConditionalSibling()
+					end
+
+					other = reading:GetNextConditionalSibling()
+
+					for _ = 1, 1000 do
+						if not other then break end
+
+						branches[other] = true
+						other = other:GetNextConditionalSibling()
 					end
 				end
+
+				if reading.CallerScope then break end
 			end
+
+			current = current:GetNextFlowScope()
+
+			if not current then break end
+		end
+
+		return scopes, branches
+	end
+
+	-- whether a scope that is in a branch of an if (or is it) and the scope that reads the value are in different
+	-- branches of it. The scopes are the ones that are run for them to run, a write in a function is in the branch
+	-- that the function is called from
+	local function in_sibling_branch(mutation_scope--[[#: LexicalScope]], scope--[[#: LexicalScope]])--[[#: boolean]]
+		local scopes, branches = get_reader(scope)
+		local current = mutation_scope--[[# as any]]
+
+		for _ = 1, 1000 do
+			for _, branch in ipairs(current.ParentList--[[# as List<|LexicalScope|>]]) do
+				-- from here on up it is what the one that reads it is in too
+				if scopes[branch] then return false end
+
+				if branches[branch] and not branch:IsConditionScope() then return true end
+
+				if branch.CallerScope then break end
+			end
+
+			current = current:GetNextFlowScope()
+
+			if not current then break end
 		end
 
 		return false
@@ -96,7 +142,7 @@ do
 
 				-- Check if this mutation is contained in later mutations' scopes
 				for j = i + 1, #mutations do
-					if (mutations[j]--[[# as Mutation]]).scope:Contains(mut.scope) then
+					if (mutations[j]--[[# as Mutation]]).scope:FlowContains(mut.scope) then
 						if
 							not mut.scope:IsLoopScope() or
 							(
@@ -159,11 +205,11 @@ do
 					if
 						comes_after_branch(mut.scope, prev_mut.scope, result) and
 						not prev_mut.scope:BelongsToIfStatement(scope) and
-						not prev_mut.scope:IsCertainFromScope(scope)
+						not prev_mut.scope:IsFlowCertainFromScope(scope)
 					then
 						-- Remove redundant certain mutations
 						for k = j, 1, -1 do
-							if (result[k]--[[# as Mutation]]).scope:IsCertainFromScope(scope) then
+							if (result[k]--[[# as Mutation]]).scope:IsFlowCertainFromScope(scope) then
 								table.remove(result, k)
 							end
 						end
@@ -193,7 +239,7 @@ do
 
 				if
 					certain_override(mut, scope, obj, test_scope_a) or
-					mut.scope:IsCertainFromScope(scope)
+					mut.scope:IsFlowCertainFromScope(scope)
 				then
 					-- Create new array with remaining mutations
 					local remaining = {}
@@ -311,7 +357,7 @@ do
 					mut.scope == branch or
 					(
 						branch:Contains(mut.scope) and
-						mut.scope:IsCertainFromScope(branch)
+						mut.scope:IsFlowCertainFromScope(branch)
 					)
 				)
 			then
@@ -359,7 +405,7 @@ do
 	)--[[#: boolean]]
 		if not current then return true end
 
-		local uncertain, uncertain_scope = current:IsUncertainFromScope(scope)
+		local uncertain, uncertain_scope = current:IsFlowUncertainFromScope(scope)
 
 		if not uncertain then return true end
 
