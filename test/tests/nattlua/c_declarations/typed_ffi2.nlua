@@ -79,6 +79,45 @@ do
 end
 
 do
+	-- a pointer field is a cdata, NULL is a cdata that == nil and not nil (it is truthy)
+	local cd = ffi.new<|"struct {int *p;}"|>
+	attest.equal<|cd.p, ffi.new<|"int *"|>|>
+end
+
+do
+	local p = ffi.cast<|"struct {int x;} *", nil|>
+
+	if math.random() > 0.5 then
+		-- indexing NULL is an error, also in a branch
+		attest.expect_diagnostic<|"error", "attempt to index null cdata"|>
+		local x = p.x
+		§ assert(not analyzer.expect_diagnostic[1], "no diagnostic")
+	end
+end
+
+do
+	local p = ffi.new<|"struct {int x;} *"|>
+
+	if p == nil then
+		attest.expect_diagnostic<|"error", "attempt to index null cdata"|>
+		local x = p.x
+		§ assert(not analyzer.expect_diagnostic[1], "no diagnostic")
+	end
+
+	if p ~= nil then attest.equal<|p.x, number|> end
+end
+
+do
+	local box = ffi.new<|"int"|>
+
+	if math.random() > 0.5 then
+		attest.expect_diagnostic<|"error", "non indexable cdata"|>
+		local x = box[0]
+		§ assert(not analyzer.expect_diagnostic[1], "no diagnostic")
+	end
+end
+
+do
 	-- .@Name is what the analyzer knows of it, and not a field that is set
 	local type ct = ffi.typeof<|"struct {int x;}"|>
 	type ct.@Name = "MyStruct"

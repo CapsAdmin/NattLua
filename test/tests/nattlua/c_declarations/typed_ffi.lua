@@ -81,7 +81,7 @@ analyze[=[
 ]=]
 analyze[=[
 	local ctype = ffi.typeof("struct { const char *foo; }")
-	attest.equal(ctype().foo, _ as nil | ffi.get_type<|"const char*"|>)
+	attest.equal(ctype().foo, _ as ffi.get_type<|"const char*"|>)
 ]=]
 analyze[=[
 	local struct
@@ -568,7 +568,7 @@ analyze[[
 	local str_v = ffi.new("const char *[?]", 1)
 
 	attest.equal(str_v, _ as ffi.new<|"const char*[1]"|>)
-	attest.equal(str_v[0], _ as ffi.new<|"const char*"|> | nil)
+	attest.equal(str_v[0], _ as ffi.new<|"const char*"|>)
 	if str_v[0] ~= nil then
 		local x = str_v[0]
 		§ assert(env.runtime.x:GetNullPointer() == false)
@@ -729,11 +729,11 @@ analyze[=[
 	local mixed = ffi.new("struct dynamic_mixed")
 	local name = _ as string
 	attest.equal(numbers[name], _ as number)
-	attest.equal(mixed[name], _ as number | boolean | nil | ffi.new<|"char *"|>)
+	attest.equal(mixed[name], _ as number | boolean | ffi.new<|"char *"|>)
 	-- literal names are unchanged
 	attest.equal(mixed.n, _ as number)
 	attest.equal(mixed.b, _ as boolean)
-	attest.equal(mixed.p, _ as ffi.new<|"char *"|> | nil)
+	attest.equal(mixed.p, _ as ffi.new<|"char *"|>)
 ]=]
 
 -- a ctype that is one of several, a struct that is not the same on every os, can be used as a type

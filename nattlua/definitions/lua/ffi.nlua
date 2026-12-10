@@ -98,14 +98,18 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 				return TCData<|T[number](...)|>
 			end
 
-			error<|"not callable", 2|>
+			type_error<|"not callable", 2|>
 		end,
 		__index = function <|self: self, key: string | number|>
 			if self.@NullPointer == true then
-				error<|"attempt to index null cdata", 2|>
+				type_error<|"attempt to index null cdata", 2|>
+				return any
 			end
 
-			if (type(T) ~= "table") == true then error<|"non indexable cdata", 2|> end
+			if (type(T) ~= "table") == true then
+				type_error<|"non indexable cdata", 2|>
+				return any
+			end
 
 			local type obj
 
@@ -155,7 +159,7 @@ function TCType<|T: ConstructorArgument|>
 			return TCData<|T, ...|>
 		end,
 		__index = function <|self: self, key: string | number|>
-			error<|"ctype does not support indexing", 2|>
+			type_error<|"ctype does not support indexing", 2|>
 		end,
 		__le = function <|self: self, other: self|>
 			return boolean
@@ -172,7 +176,7 @@ function TCType<|T: ConstructorArgument|>
 		-- TODO, __newindex is assigned and used while other fields are being assigned
 		-- so it has to be done at the end to prevent ie __add = from erroring
 		__newindex = function <|self: self, key: any, value: any|>
-			error<|"ctype does not support newindex", 2|>
+			type_error<|"ctype does not support newindex", 2|>
 		end,
 	}
 end

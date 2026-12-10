@@ -431,9 +431,10 @@ function Binary(
 
 			if cdata_type and cdata_type.Type ~= "union" then
 				-- Direct cdata comparison (not from union iteration)
+				-- a cdata that == nil is NULL
 				local non_null = map_cdata_nullability(cdata_type, false)
-				local nullable = map_cdata_nullability(cdata_type, nil)
-				track_cdata_narrowing(self, cdata_type, non_null, nullable, is_not_equal)
+				local null = map_cdata_nullability(cdata_type, true)
+				track_cdata_narrowing(self, cdata_type, non_null, null, is_not_equal)
 			end
 
 			return Boolean()

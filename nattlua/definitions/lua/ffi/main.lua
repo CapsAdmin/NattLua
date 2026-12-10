@@ -142,8 +142,8 @@ local function process_type(key, obj, is_typedef, mode)
 					ret:GetData()[1].key.Type == "number" and
 					not ret:GetData()[1].key:IsLiteral()
 				then
-					-- only pointers can be nil
-					obj:GetOutputSignature():Set(1, Union{Nil(), TCData(ret)})
+					-- a pointer that is returned can be NULL, which is a cdata that == nil, and not nil
+					obj:GetOutputSignature():Set(1, TCData(ret))
 				else
 					obj:GetOutputSignature():Set(1, TCData(ret))
 				end
@@ -239,7 +239,11 @@ end
 function cparser.cast(cdecl, src)
 	if cdecl.Type == "string" and cdecl:IsLiteral() then
 		local vars, typs, ctype = analyze(cdecl, "ffinew")
-		return TCData(ctype)
+		local cdata = TCData(ctype)
+
+		if src and src:IsNil() then cdata:SetNullPointer(true) end
+
+		return cdata
 	elseif cdecl.Type == "function" then
 		local vars, typs, ctype = analyze(LString("void(*)()"), "ffinew")
 		return TCData(ctype)
@@ -254,7 +258,7 @@ function cparser.cast(cdecl, src)
 		if T then
 			local cdata = TCData(T)
 
-			if src:IsNil() then cdata:SetNullPointer(true) end
+			if src and src:IsNil() then cdata:SetNullPointer(true) end
 
 			return cdata
 		end
@@ -284,7 +288,8 @@ function cparser.typeof_arg(cdecl, ...)
 end
 
 -- The type of what an index of a cdata gives, from the type that is stored there (obj)
--- numbers and booleans are read as is, the rest is a cdata. The null pointer is nil.
+-- numbers and booleans are read as is, the rest is a cdata. A pointer can be NULL, which is still a cdata
+-- (it is truthy, only == nil tells it apart)
 -- obj is a union if the key could be any of several fields
 function cparser.element(obj)
 	if obj.Type == "union" then
@@ -302,10 +307,6 @@ function cparser.element(obj)
 	if obj.Type == "table" then
 		local data = obj:GetData()
 
-		-- a pointer, which is nil if it points to nothing
-		if #data == 1 and data[1].key.Type == "number" and not data[1].key:IsLiteral() then
-			return Union({TCData(obj), Nil()})
-		end
 	end
 
 	return TCData(obj)
