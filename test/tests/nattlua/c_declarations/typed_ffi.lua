@@ -735,3 +735,34 @@ analyze[=[
 	attest.equal(mixed.b, _ as boolean)
 	attest.equal(mixed.p, _ as ffi.new<|"char *"|> | nil)
 ]=]
+
+-- a ctype that is one of several, a struct that is not the same on every os, can be used as a type
+analyze[=[
+	local struct_type
+
+	if _ as boolean then
+		struct_type = ffi.typeof([[struct { int a; }]])
+	else
+		struct_type = ffi.typeof([[struct { int a; int b; }]])
+	end
+
+	local function get_a(x: ffi.new<|struct_type|>)
+		return x.a
+	end
+
+	attest.equal(get_a(struct_type()), _ as number)
+]=]
+analyze[=[
+	local struct_type
+
+	if _ as boolean then
+		struct_type = ffi.typeof([[struct { int a; }]])
+	else
+		struct_type = ffi.typeof([[struct { int a; int b; }]])
+	end
+
+	local ptr = ffi.typeof("$*", struct_type)
+	local function get_a(x: ffi.new<|ptr|>)
+		return x.a
+	end
+]=]

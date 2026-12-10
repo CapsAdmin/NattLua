@@ -324,6 +324,17 @@ function cparser.get_raw_type(cdecl, ...)
 end
 
 function cparser.new(cdecl, ...)
+	-- a ctype that is one of several, ie a struct that is not the same on every os
+	if cdecl.Type == "union" then
+		local out = Union()
+
+		for _, v in ipairs(cdecl:GetData()) do
+			out:AddType(cparser.new(v, ...))
+		end
+
+		return out
+	end
+
 	if cdecl.Type == "table" then
 		local T = cdecl:Get(ConstString("T"))
 
