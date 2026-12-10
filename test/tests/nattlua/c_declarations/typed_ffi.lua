@@ -831,3 +831,17 @@ analyze[=[
 	attest.equal(type(ctype()), "cdata")
 	attest.equal(type(ffi.typeof("struct { int a; }*")), "cdata")
 ]=]
+
+-- a field that is given a cdata, like a pointer, is what the cdata is of, like the field of one that was not given it
+analyze[=[
+	local inner = ffi.typeof("struct { uint16_t a; }")
+	local inner_ptr = ffi.typeof("$*", inner)
+	local outer = ffi.typeof("struct { int x; $ *p; }", inner)
+	local storage = ffi.new("uint8_t[?]", 16)
+	local given = outer{p = ffi.cast(inner_ptr, storage)}
+	local plain = outer()
+	attest.equal(given.p, plain.p)
+	local function takes(x: ffi.new<|outer|>) end
+	takes(given)
+	takes(plain)
+]=]

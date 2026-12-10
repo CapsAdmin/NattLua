@@ -48,7 +48,15 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 			if type(first) == "table" then
 				-- one table with the fields that are given by name, the rest are what they are
 				for k, v in pairs(T) do
-					T[k] = rawget(first, k) or v
+					local type given = rawget(first, k)
+
+					if given then
+						-- a cdata that is given, like a pointer, is what a field of that is, which is what the cdata is of
+						local type of = type(given) == "cdata" and rawget(given, "T")
+						T[k] = of or given
+					else
+						T[k] = v
+					end
 				end
 			else
 				local type i = 1
