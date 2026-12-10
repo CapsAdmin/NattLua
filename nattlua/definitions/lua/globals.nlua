@@ -43,6 +43,46 @@ type tostring = function=(val: any)>(string)
 analyzer function next(t: Map<|any, any|>, k: any)
 	if t.Type == "any" then return types.Any(), types.Any() end
 
+	-- the first key of a table that has the keys that are known, an entry that was added where it is not known if it was
+	-- (in an if, in a loop that may not run) is only maybe there, and what is there is what the table has when it is looked at
+	if
+		analyzer:IsRuntime() and
+		t.Type == "table" and
+		t:HasLiteralKeys() and
+		(not k or (k.Type == "symbol" and k:IsNil()))
+	then
+		local maybe_keys = types.Union()
+		local maybe_vals = types.Union()
+
+		for _, kv in ipairs(t:GetData()) do
+			local val = analyzer:GetMutatedTableValue(t, kv.key) or kv.val
+
+			if val:IsCertainlyNil() then
+			-- it was removed
+			elseif val:CanBeNil() then
+				-- maybe
+				maybe_keys:AddType(kv.key)
+				maybe_vals:AddType(val)
+			else
+				-- it is there, the first one that is gives the key when the ones before it are not
+				if maybe_keys:IsEmpty() then return kv.key, val end
+
+				maybe_keys:AddType(kv.key)
+				maybe_vals:AddType(val)
+				return maybe_keys, maybe_vals
+			end
+		end
+
+		if maybe_keys:IsEmpty() then
+			-- there is nothing in it
+			return types.Nil(), types.Nil()
+		end
+
+		maybe_keys:AddType(types.Nil())
+		maybe_vals:AddType(types.Nil())
+		return maybe_keys, maybe_vals
+	end
+
 	if t:IsLiteral() then
 		if k and not (k.Type == "symbol" and k:IsNil()) then
 			for i, kv in ipairs(t:GetData()) do
