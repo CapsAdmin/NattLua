@@ -9,7 +9,9 @@ local has_ffi = ffi_loaded--[[# as boolean]]
 -- what a reader takes is the lexer that reads from a position, or a token, which are made after this
 --[[#type Reader = function=(any)>(string | nil)]]
 
--- the trie is an array of structs of the bytes that can come next
+-- the trie is flat arrays: the node that comes after byte b of node n is children[n * 256 + b], 0 when there is none.
+-- Reading an element of a flat array gives a number, where reading a struct of an array makes a cdata
+-- each time when it is not compiled
 local function build_ffi_reader(
 	items--[[#: List<|string|>]],
 	is_lexer--[[#: boolean | nil]],
@@ -17,22 +19,10 @@ local function build_ffi_reader(
 	longest--[[#: number]],
 	max_nodes--[[#: number]]
 )--[[#: Reader]]
-	local node_type = ffi.typeof([[
-		struct {
-			uint8_t children[256];
-			uint8_t end_marker;
-		}
-	]])
-	local node_array_type = ffi.typeof("$[?]", node_type)
-	local nodes = ffi.new(node_array_type, max_nodes)
+	local children = ffi.new("uint16_t[?]", max_nodes * 256)
+	local end_marker = ffi.new("uint8_t[?]", max_nodes)
 	local string_storage = {}
 	local node_count = 1
-
-	for i = 0, 255 do
-		nodes[0].children[i] = 0
-	end
-
-	nodes[0].end_marker = 0
 
 	for _, str in ipairs(items) do
 		local current_node = 0
@@ -42,25 +32,18 @@ local function build_ffi_reader(
 
 			if lowercase then byte_val = bit_bor(byte_val, 32) end
 
-			-- reading a uint8_t gives a number, it is not a cdata
-			local child_node = nodes[current_node].children[byte_val]--[[# as number]]
+			local child_node = children[current_node * 256 + byte_val]--[[# as number]]
 
 			if child_node == 0 then
 				child_node = node_count
 				node_count = node_count + 1
-
-				for j = 0, 255 do
-					nodes[child_node].children[j] = 0
-				end
-
-				nodes[child_node].end_marker = 0
-				nodes[current_node].children[byte_val] = child_node
+				children[current_node * 256 + byte_val] = child_node
 			end
 
 			current_node = child_node
 		end
 
-		nodes[current_node].end_marker = 1
+		end_marker[current_node] = 1
 		string_storage[current_node + 1] = str
 	end
 
@@ -74,14 +57,14 @@ local function build_ffi_reader(
 
 					if lowercase then b = bit_bor(b, 32) end
 
-					local child = nodes[node_index].children[b]
+					local child = children[node_index * 256 + b]
 
 					if child == 0 then break end
 
 					node_index = child
 				end
 
-				return nodes[node_index].end_marker == 1 and string_storage[node_index + 1] or nil
+				return end_marker[node_index] == 1 and string_storage[node_index + 1] or nil
 			end
 		end
 
@@ -90,14 +73,14 @@ local function build_ffi_reader(
 
 			for i = 0, longest - 1 do
 				local b = lexer:PeekByteOffset(i)
-				local child = nodes[node_index].children[b]
+				local child = children[node_index * 256 + b]
 
 				if child == 0 then break end
 
 				node_index = child
 			end
 
-			return nodes[node_index].end_marker == 1 and string_storage[node_index + 1] or nil
+			return end_marker[node_index] == 1 and string_storage[node_index + 1] or nil
 		end
 	end
 
@@ -107,24 +90,24 @@ local function build_ffi_reader(
 		if token_length > longest then return nil end
 
 		if token_length == 1 then
-			local child = nodes[0].children[token:GetByte(0)]
+			local child = children[token:GetByte(0)]
 
 			if child == 0 then return nil end
 
-			return nodes[child].end_marker == 1 and string_storage[child + 1] or nil
+			return end_marker[child] == 1 and string_storage[child + 1] or nil
 		end
 
 		local node_index = 0
 
 		for i = 0, token_length - 1 do
-			local child = nodes[node_index].children[token:GetByte(i)]
+			local child = children[node_index * 256 + token:GetByte(i)]
 
 			if child == 0 then return nil end
 
 			node_index = child
 		end
 
-		return nodes[node_index].end_marker == 1 and string_storage[node_index + 1] or nil
+		return end_marker[node_index] == 1 and string_storage[node_index + 1] or nil
 	end
 end
 
