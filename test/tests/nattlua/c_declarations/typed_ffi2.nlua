@@ -77,3 +77,9 @@ do
 	attest.equal<|tonumber(cd.b), number|>
 	attest.equal<|tonumber(cd.c), number|>
 end
+
+do
+	-- .@Name is what the analyzer knows of it, and not a field that is set
+	local type ct = ffi.typeof<|"struct {int x;}"|>
+	type ct.@Name = "MyStruct"
+end

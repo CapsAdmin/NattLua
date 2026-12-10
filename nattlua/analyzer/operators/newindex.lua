@@ -33,7 +33,17 @@ return {
 		end
 
 		local function newindex_table(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], val--[[#: TypeObject]], raw--[[#: boolean | nil]], allow_nil_set--[[#: boolean | nil]])
-			if not raw and obj:GetMetaTable() then
+			-- tbl.@Name = "x" sets what the analyzer knows of the table, it is not a field, like the index of it
+			if
+				not raw and
+				obj:GetMetaTable() and
+				(
+					key.Type ~= "string" or
+					not key:IsLiteral()
+					or
+					key:GetData():sub(1, 1) ~= "@"
+				)
+			then
 				local func = obj:GetMetaTable():Get(ConstString("__newindex"))
 
 				if func then
