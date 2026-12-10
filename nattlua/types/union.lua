@@ -124,7 +124,7 @@ local function find_index(self--[[#: TUnion]], obj--[[#: any]])
 			v.Type == obj_type and
 			(
 				obj_type ~= "function" or
-				v:GetFunctionBodyNode() == obj:GetFunctionBodyNode()
+				v.FunctionBodyNode == obj.FunctionBodyNode
 			)
 			and
 			shared.Equal(v, obj)
