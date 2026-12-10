@@ -99,6 +99,12 @@ local META = class.CreateTemplate("node")
 local all_nodes = {
 	["sub_statement_table_expression_value"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			value_expression = false,
 			type_expression = false,
@@ -115,6 +121,12 @@ local all_nodes = {
 	end,
 	["sub_statement_table_index_value"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			value_expression = false,
 			spread = false,
@@ -126,6 +138,12 @@ local all_nodes = {
 	end,
 	["sub_statement_table_key_value"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			value_expression = false,
 			type_expression = false,
@@ -142,6 +160,12 @@ local all_nodes = {
 	end,
 	["expression_function"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			return_types = false,
 			statements = false,
@@ -160,6 +184,12 @@ local all_nodes = {
 	end,
 	["expression_short_function"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			return_types = false,
 			statements = false,
@@ -179,6 +209,12 @@ local all_nodes = {
 	end,
 	["expression_analyzer_function"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			return_types = false,
 			statements = false,
@@ -199,6 +235,12 @@ local all_nodes = {
 	end,
 	["expression_type_function"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			statements = false,
 			identifiers = false,
@@ -216,6 +258,12 @@ local all_nodes = {
 	end,
 	["expression_function_signature"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			return_types = false,
 			identifiers = false,
@@ -234,6 +282,12 @@ local all_nodes = {
 	end,
 	["expression_attribute_expression"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			expression = false,
 			tokens = {
@@ -246,6 +300,12 @@ local all_nodes = {
 	end,
 	["expression_tuple"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			expressions = false,
 			tokens = {
@@ -257,6 +317,12 @@ local all_nodes = {
 	end,
 	["expression_vararg"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			value = false,
 			tokens = {
@@ -268,6 +334,12 @@ local all_nodes = {
 	end,
 	["expression_empty_union"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			tokens = {
 				["|"] = false,
@@ -277,12 +349,24 @@ local all_nodes = {
 	end,
 	["expression_error"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			tokens = {},
 		}
 	end,
 	["expression_type_table"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			children = false,
 			spread = false,
@@ -296,6 +380,12 @@ local all_nodes = {
 	end,
 	["expression_prefix_operator"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			value = false,
 			right = false,
@@ -307,6 +397,12 @@ local all_nodes = {
 	end,
 	["expression_table"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			is_array = false,
 			children = false,
@@ -322,6 +418,12 @@ local all_nodes = {
 	end,
 	["expression_postfix_expression_index"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			left = false,
 			expression = false,
@@ -335,6 +437,12 @@ local all_nodes = {
 	end,
 	["expression_postfix_call"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			RootStatement = false,
 			key = false,
@@ -361,6 +469,12 @@ local all_nodes = {
 	end,
 	["expression_value"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			modifiers = false,
 			standalone_letter = false,
@@ -381,6 +495,12 @@ local all_nodes = {
 	end,
 	["expression_union"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			fields = false,
 			tokens = {
@@ -394,6 +514,12 @@ local all_nodes = {
 	end,
 	["expression_typedef"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			decls = false,
 			tokens = {
@@ -405,6 +531,12 @@ local all_nodes = {
 	end,
 	["expression_binary_operator"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			is_left_assignment = false,
 			value = false,
@@ -417,6 +549,12 @@ local all_nodes = {
 	end,
 	["expression_ternary"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			condition = false,
 			then_expr = false,
@@ -430,6 +568,12 @@ local all_nodes = {
 	end,
 	["expression_dollar_sign"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			tokens = {
 				["$"] = false,
@@ -439,6 +583,12 @@ local all_nodes = {
 	end,
 	["expression_lsx"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			children = false,
 			tag = false,
@@ -456,6 +606,12 @@ local all_nodes = {
 	end,
 	["expression_postfix_operator"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			left = false,
 			value = false,
@@ -466,6 +622,12 @@ local all_nodes = {
 	end,
 	["expression_table_spread"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			expression = false,
 			tokens = {
@@ -476,6 +638,12 @@ local all_nodes = {
 	end,
 	["expression_enum_field"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			expression = false,
 			tokens = {
@@ -487,6 +655,12 @@ local all_nodes = {
 	end,
 	["expression_enum"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			fields = false,
 			tokens = {
@@ -500,6 +674,12 @@ local all_nodes = {
 	end,
 	["expression_struct"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			fields = false,
 			tokens = {
@@ -513,6 +693,12 @@ local all_nodes = {
 	end,
 	["expression_c_declaration"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			pointers = false,
 			arguments = false,
@@ -544,6 +730,12 @@ local all_nodes = {
 	end,
 	["expression_array"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_expression = true,
 			expression = false,
 			tokens = {
@@ -555,12 +747,24 @@ local all_nodes = {
 	end,
 	["statement_expression"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			value = false,
 		}
 	end,
 	["statement_call_expression"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			value = false,
 			tokens = {
@@ -574,6 +778,12 @@ local all_nodes = {
 	end,
 	["statement_generic_for"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			statements = false,
 			expressions = false,
@@ -590,6 +800,12 @@ local all_nodes = {
 	end,
 	["statement_numeric_for"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			statements = false,
 			expressions = false,
@@ -606,6 +822,12 @@ local all_nodes = {
 	end,
 	["statement_assignment"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			left = false,
 			right = false,
@@ -618,6 +840,12 @@ local all_nodes = {
 	end,
 	["statement_local_assignment"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			left = false,
 			right = false,
@@ -631,6 +859,12 @@ local all_nodes = {
 	end,
 	["statement_local_destructure_assignment"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			default = false,
 			default_comma = false,
@@ -648,6 +882,12 @@ local all_nodes = {
 	end,
 	["statement_if"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			statements = false,
 			expressions = false,
@@ -661,6 +901,12 @@ local all_nodes = {
 	end,
 	["statement_break"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			tokens = {
 				["break"] = false,
@@ -670,6 +916,12 @@ local all_nodes = {
 	end,
 	["statement_continue"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			tokens = {
 				["continue"] = false,
@@ -679,6 +931,12 @@ local all_nodes = {
 	end,
 	["statement_do"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			statements = false,
 			tokens = {
@@ -690,6 +948,12 @@ local all_nodes = {
 	end,
 	["statement_shebang"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			tokens = {
 				["shebang"] = false,
@@ -699,6 +963,12 @@ local all_nodes = {
 	end,
 	["statement_repeat"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			statements = false,
 			expression = false,
@@ -712,6 +982,12 @@ local all_nodes = {
 	end,
 	["statement_return"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			expressions = false,
 			tokens = {
@@ -722,6 +998,12 @@ local all_nodes = {
 	end,
 	["statement_goto_label"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			tokens = {
 				["::"] = false,
@@ -732,6 +1014,12 @@ local all_nodes = {
 	end,
 	["statement_while"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			statements = false,
 			expression = false,
@@ -746,6 +1034,12 @@ local all_nodes = {
 	end,
 	["statement_goto"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			tokens = {
 				["goto"] = false,
@@ -756,6 +1050,12 @@ local all_nodes = {
 	end,
 	["statement_destructure_assignment"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			default = false,
 			left = false,
@@ -771,6 +1071,12 @@ local all_nodes = {
 	end,
 	["statement_semicolon"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			tokens = {
 				[";"] = false,
@@ -780,6 +1086,12 @@ local all_nodes = {
 	end,
 	["statement_analyzer_debug_code"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			lua_code = false,
 			compiled_function = false,
@@ -790,6 +1102,12 @@ local all_nodes = {
 	end,
 	["statement_parser_debug_code"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			lua_code = false,
 			tokens = {
@@ -799,6 +1117,12 @@ local all_nodes = {
 	end,
 	["statement_end_of_file"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			tokens = {
 				["end_of_file"] = false,
@@ -808,12 +1132,24 @@ local all_nodes = {
 	end,
 	["statement_error"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			tokens = {},
 		}
 	end,
 	["statement_root"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			parser = false,
 			code = false,
@@ -833,6 +1169,12 @@ local all_nodes = {
 	end,
 	["statement_local_analyzer_function"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			return_types = false,
 			statements = false,
@@ -854,6 +1196,12 @@ local all_nodes = {
 	end,
 	["statement_local_function"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			return_types = false,
 			statements = false,
@@ -874,6 +1222,12 @@ local all_nodes = {
 	end,
 	["statement_function"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			return_types = false,
 			self_call = false,
@@ -894,6 +1248,12 @@ local all_nodes = {
 	end,
 	["statement_local_type_function"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			return_types = false,
 			identifiers_typesystem = false,
@@ -915,6 +1275,12 @@ local all_nodes = {
 	end,
 	["statement_analyzer_function"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			return_types = false,
 			self_call = false,
@@ -937,6 +1303,12 @@ local all_nodes = {
 	end,
 	["statement_type_function"] = function()
 		return {
+			Type = false,
+			environment = false,
+			code_start = false,
+			code_stop = false,
+			parent = false,
+			Code = false,
 			is_statement = true,
 			self_call = false,
 			statements = false,
@@ -970,6 +1342,7 @@ function META.New(
 )
 	if not all_nodes[type] then error(type .. " is not a valid node", 2) end
 
+	-- the fields every node has are in the literal of its kind too, so they are set in a table that has room for them
 	local init = all_nodes[type]()
 	init.Type = type
 	init.environment = environment
