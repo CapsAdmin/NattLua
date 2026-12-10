@@ -21,9 +21,109 @@ return function(META--[[#: ref any]])
 		self.recursively_called = {}
 	end)
 
+	-- attest.expect_diagnostic says that the statement after it reports the diagnostic. It is the one that comes after
+	-- it in the same list of statements, the ones in a function that it calls are not it. One that is the last one
+	-- of a block is checked when everything is analyzed (test/environment.lua)
+	local function arm_expected_diagnostics(self--[[#: any]], previous--[[#: any]], statement--[[#: any]])
+		for _, expected in ipairs(self.expect_diagnostic) do
+			if expected.after == previous and not expected.statement then expected.statement = statement end
+		end
+	end
+
+	local function_statements = {
+		statement_local_function = true,
+		statement_function = true,
+		statement_local_analyzer_function = true,
+		statement_analyzer_function = true,
+		statement_local_type_function = true,
+		statement_type_function = true,
+	}
+
+	-- a function that is not called is analyzed at the end, what is reported in it (like its arguments) is then
+	local function defines_function(statement--[[#: any]])
+		if function_statements[statement.Type] then return true end
+
+		local right = statement.right
+
+		if right then
+			if right.Type then return right.Type == "expression_function" end
+
+			for _, exp in ipairs(right) do
+				if exp.Type == "expression_function" then return true end
+			end
+		end
+
+		return false
+	end
+
+	local function check_expected_diagnostics(self--[[#: any]], statement--[[#: any]])
+		local list = self.expect_diagnostic
+
+		-- the statement was another attest.expect_diagnostic, they are all for the statement after them
+		for _, expected in ipairs(list) do
+			if expected.after == statement and not expected.statement then
+				for _, expected in ipairs(list) do
+					if expected.statement == statement then
+						expected.statement = false
+						expected.after = statement
+					end
+				end
+
+				return
+			end
+		end
+
+		for _, expected in ipairs(list) do
+			if expected.statement == statement then
+				if defines_function(statement) then
+					expected.statement = false
+					expected.after = false
+				end
+
+				-- a condition that is always true or false is reported at the end, when it is known that it is
+				-- for all of the times it was analyzed. It is checked then (test/environment.lua)
+				if expected.statement == statement and expected.severity == "warning" then
+					for _, warning in ipairs(self.constant_expression_warnings_ordered) do
+						if error_messages.ErrorMessageToString(warning.msg):find(expected.msg) then
+							expected.statement = false
+							expected.after = false
+
+							break
+						end
+					end
+				end
+			end
+
+			if expected.statement == statement then
+				local msg = "expected to find diagnostic: " .. expected.msg .. " (" .. expected.severity .. "), the statement after attest.expect_diagnostic did not report it"
+
+				if statement.Code then
+					local start, stop = statement:GetStartStop()
+					msg = statement.Code:BuildSourceCodePointMessage(msg, start, stop, 1)
+				end
+
+				error(msg)
+			end
+		end
+	end
+
 	function META:AnalyzeStatements(statements)
+		local previous = false
+
 		for _, statement in ipairs(statements) do
+			local expecting = self.expect_diagnostic and self.expect_diagnostic[1]
+
+			if expecting and statement.Type ~= "statement_end_of_file" then
+				arm_expected_diagnostics(self, previous, statement)
+			end
+
 			self:AnalyzeStatement(statement)
+
+			if expecting or (self.expect_diagnostic and self.expect_diagnostic[1]) then
+				check_expected_diagnostics(self, statement)
+			end
+
+			previous = statement
 
 			if self:DidCertainBreak() then break end
 

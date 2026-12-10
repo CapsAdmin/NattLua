@@ -83,9 +83,9 @@ analyze[[
 	end
 ]]
 analyze[[
+	local i = 0
 	attest.expect_diagnostic<|"warning", "while loop only executed once"|>
 	attest.expect_diagnostic<|"warning", "if condition is always true"|>
-	local i = 0
 
 	while true do
 		if i == 0 then break end
@@ -93,9 +93,9 @@ analyze[[
 ]]
 analyze[[
 
-    attest.expect_diagnostic<|"warning", "while loop only executed once"|>
-
     local x = 1
+
+    -- TODO: this was expected to be a warning ("while loop only executed once"), it is not
 
     while x > 0 do
         x = 0

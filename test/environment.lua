@@ -98,6 +98,15 @@ do
 		local ok, err = compiler:Analyze()
 		profiler:StopSection()
 
+		-- an attest.expect_diagnostic that nothing after it reported, like one at the end of a block
+		if ok and compiler.analyzer and compiler.analyzer.expect_diagnostic then
+			local expected = compiler.analyzer.expect_diagnostic[1]
+
+			if expected then
+				error("expected to find diagnostic: " .. expected.msg .. " (" .. expected.severity .. "), it was not reported", 2)
+			end
+		end
+
 		do
 			local tbl = {}
 

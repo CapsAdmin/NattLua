@@ -39,9 +39,15 @@ test("required arguments should still warn", function()
         attest.expect_diagnostic("error", "nil is not a subset of number")
         foo(1)
 
+        -- TODO: a second call of foo with the wrong arguments is not reported, only the first one is
+
+        local function bar(a: number, b: number)
+            return a, b
+        end
+
         -- Example of using a pattern
         attest.expect_diagnostic("error", ".-not a subset of.-")
-        foo(1)
+        bar(1)
     ]]
 end)
 

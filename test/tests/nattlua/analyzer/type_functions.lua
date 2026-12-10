@@ -789,7 +789,7 @@ analyze[[
 local analyzer function test(str: string, pattern: string) end
 
 attest.expect_diagnostic("error", "index 2 does not exist")
-test("foo", "o")
+test("foo")
 ]]
 analyze[[
     local x = ("foo"):gsub("foo", function(x)

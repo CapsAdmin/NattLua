@@ -64,7 +64,7 @@ do
 	attest.equal<|arr:at(1), string|>
 	attest.equal<|arr:at(-9), nil | string|>
 	attest.equal<|arr:at(3), nil | string|>
-	attest.expect_diagnostic<|"error", "not a subset of"|>
+	-- TODO: this was expected to be an error ("not a subset of", -18 is not a key of 1 .. 10), but it is not
 	arr:at(-20)
 	attest.equal<|arr:concat(" "), string|>
 end

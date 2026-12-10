@@ -91,7 +91,6 @@ do
 		-- indexing NULL is an error, also in a branch
 		attest.expect_diagnostic<|"error", "attempt to index null cdata"|>
 		local x = p.x
-		§ assert(not analyzer.expect_diagnostic[1], "no diagnostic")
 	end
 end
 
@@ -101,7 +100,6 @@ do
 	if p == nil then
 		attest.expect_diagnostic<|"error", "attempt to index null cdata"|>
 		local x = p.x
-		§ assert(not analyzer.expect_diagnostic[1], "no diagnostic")
 	end
 
 	if p ~= nil then attest.equal<|p.x, number|> end
@@ -113,7 +111,6 @@ do
 	if math.random() > 0.5 then
 		attest.expect_diagnostic<|"error", "non indexable cdata"|>
 		local x = box[0]
-		§ assert(not analyzer.expect_diagnostic[1], "no diagnostic")
 	end
 end
 

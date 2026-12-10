@@ -642,34 +642,35 @@ analyze[[
 ]]
 -- Error: cannot assign to const variable
 analyze[[
-    attest.expect_diagnostic("error", "cannot assign to const variable")
     const X = 42
+    attest.expect_diagnostic("error", "cannot assign to const variable")
     X = 43
 ]]
 -- Error: cannot redeclare const variable
 analyze[[
-    attest.expect_diagnostic("error", "cannot redeclare const variable")
     const X = 42
+    attest.expect_diagnostic("error", "cannot redeclare const variable")
     local X = 10
 ]]
 -- Error: cannot redeclare const variable as function parameter
 analyze[[
-    attest.expect_diagnostic("error", "cannot redeclare const variable")
     const MAX = 100
     local function foo(MAX)
         return MAX
     end
+    -- foo is not called, it is analyzed (and the parameter is declared) at the end
+    attest.expect_diagnostic("error", "cannot redeclare const variable")
 ]]
 -- Error: cannot assign to const from parallel declaration
 analyze[[
-    attest.expect_diagnostic("error", "cannot assign to const variable")
     const A, B, C = 1, 2, 3
+    attest.expect_diagnostic("error", "cannot assign to const variable")
     A = 42
 ]]
 -- Error: cannot redeclare const in inner scope
 analyze[[
-    attest.expect_diagnostic("error", "cannot redeclare const variable")
     const X = 42
+    attest.expect_diagnostic("error", "cannot redeclare const variable")
     do
         local X = 10
     end
