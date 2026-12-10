@@ -331,3 +331,34 @@ analyze[[
         end
     end
 ]]
+
+-- what is known after an if that throws is known where the if is, and not in the other branches of the if that it is in
+analyze[[
+    local function f(val: boolean | number | cdata, c: boolean)
+        if c then
+            if type(val) ~= "number" then error("not a number") end
+
+            attest.equal(val, _ as number)
+        else
+            attest.equal(val, _ as boolean | number | cdata)
+        end
+    end
+]]
+analyze[[
+    local function f(val: number | string, c: boolean)
+        if c then
+            if val == "a" then error("a") end
+        else
+            attest.equal(val, _ as number | string)
+        end
+
+        attest.equal(val, _ as number | string)
+    end
+]]
+analyze[[
+    local function f(val: number | string)
+        if type(val) == "string" then error("a string") end
+
+        attest.equal(val, _ as number)
+    end
+]]

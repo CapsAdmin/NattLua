@@ -327,7 +327,8 @@ return function(META--[[#: ref any]])
 			-- the code after the call in that scope is only reached if the condition of it is not true, when the
 			-- error is certain. If the error might not be thrown it tells nothing of the condition
 			if self:GetScope():IsCertainFromScope(frame.scope) then
-				self:PushScope(function_scope)
+				-- it is known after the if that it is in, which is in the scope that the branch of it is in, and not in the whole function
+				self:PushScope(frame.scope:GetParent() or function_scope)
 				self.narrowing_store:ApplyMutationsAfterStatement(frame.scope, true, frame.scope:GetTrackedNarrowings(), self)
 				self:PopScope()
 			end
