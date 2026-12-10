@@ -1,232 +1,338 @@
 --ANALYZE
-ffi.C = {}
-local type print = any
+-- what other files declared of the c functions is not what this declares them as
+§require("nattlua.definitions.lua.ffi.main").reset()
+
 local ffi = require("ffi")
-local socket = {}
-local e = {}
-local errno = {}
-local type Socket = number
+-- SOCKET is an int32_t (a number) on posix and a size_t (cdata) on windows
+local type Fd = number | TCData<|number|>
+-- strerror and gai_strerror give a message for every number, ffi.string of a null pointer crashes
+local type CErrorFunction = function=(number)>(cdata)
+-- the c functions give back what they return, or nil, the error message and the errno
+local type LowLevel = {
+	_lib_handle = any,
+	INVALID_SOCKET = Fd,
+	lasterror = function=(nil | number, nil | CErrorFunction)>(string, number),
+	initialize = nil | function=()>(cdata | (nil, string, number)),
+	shutdown = function=(Fd, number)>(true | (nil, string, number)),
+	inet_ntop = function=(number, cdata, cdata, number)>(cdata | (nil, string, number)),
+	blocking = function=(Fd, boolean)>(true | (nil, string, number)),
+	poll = function=(cdata, number, number)>(number | (nil, string, number)),
+	close = function=(Fd)>(true | (nil, string, number)),
+	getaddrinfo = function=(string | nil, string | nil, cdata | nil, cdata)>(true | (nil, string, number)),
+	getnameinfo = function=(cdata, number, cdata, number, cdata, number, number)>(true | (nil, string, number)),
+	create = function=(number, number, number)>(Fd | (nil, string, number)),
+	freeaddrinfo = function=(cdata)>(),
+	inet_ntoa = function=(cdata)>(cdata),
+	ntohs = function=(number)>(number),
+	setsockopt = function=(Fd, number, number, cdata, number)>(true | (nil, string, number)),
+	getsockopt = function=(Fd, number, number, cdata, cdata)>(true | (nil, string, number)),
+	accept = function=(Fd, cdata, cdata)>(Fd | (nil, string, number)),
+	-- the address is nil (NULL) for what has no address, c answers that with an error
+	bind = function=(Fd, cdata | nil, number)>(true | (nil, string, number)),
+	connect = function=(Fd, cdata | nil, number)>(true | (nil, string, number)),
+	listen = function=(Fd, number)>(true | (nil, string, number)),
+	recv = function=(Fd, cdata, number, number)>(number | (nil, string, number)),
+	recvfrom = function=(Fd, cdata, number, number, cdata, cdata)>(number | (nil, string, number)),
+	send = function=(Fd, string | cdata, number, number)>(number | (nil, string, number)),
+	sendto = function=(Fd, string | cdata, number, number, cdata | nil, number)>(number | (nil, string, number)),
+	getpeername = function=(Fd, cdata, cdata)>(true | (nil, string, number)),
+	getsockname = function=(Fd, cdata, cdata)>(true | (nil, string, number)),
+}
+local socket = {} as LowLevel
+local e
+local errno
+local pollfd
+local sockaddr
+local sockaddr_in
+local sockaddr_in6
+local sockaddr_ptr
+local addrinfo_hints
+local addrinfo_out
+local SOCKET
+local is_invalid_socket
 
 do
-	local C
+	local SocketLib = ffi.os == "Windows" and assert(ffi.load("ws2_32")) or ffi.C
+	socket._lib_handle = SocketLib
+	local id = 0
 
-	if ffi.os == "Windows" then
-		C = assert(ffi.load("ws2_32"))
-	else
-		C = ffi.C
+	-- the type of what it gives is up to the one that calls it, it declares the function with a name that is made here
+	local function load_c_function(lib: any, symbol_name: ref string, ...: ref ...any): any
+		local unique_name = id .. "_cdef_anon"
+		id = id + 1
+		local cdef = {}
+		local args = {}
+
+		for i = 1, select("#", ...) do
+			local val = select(i, ...)
+
+			if type(val) == "string" then
+				local start, stop = val:find("NAME", nil, true)
+
+				if start then
+					local before = val:sub(1, start - 1)
+					local after = val:sub(stop + 1, #val)
+					table.insert(cdef, before)
+					table.insert(cdef, "$")
+					table.insert(cdef, after)
+					table.insert(args, unique_name)
+				else
+					table.insert(cdef, val)
+				end
+			elseif type(val) == "cdata" then
+				table.insert(cdef, "$")
+				table.insert(args, val)
+			else
+				error("Invalid argument type: " .. type(val), 2)
+			end
+		end
+
+		local cdef = table.concat(cdef) .. "asm(\"" .. symbol_name .. "\");"
+		local ok, err = pcall(ffi.cdef, cdef, unpack(args))
+
+		if not ok then error(err, 2) end
+
+		local ok, func = pcall(function()
+			return lib[unique_name]
+		end)
+
+		if not ok then error(func, 2) end
+
+		return func
 	end
 
-	local function generic_function(
-		C_name: ref string,
-		cdef: ref string,
-		alias: ref (nil | string),
-		size_error_handling: ref (nil | boolean)
-	)
-		ffi.cdef(cdef)
-		alias = alias or C_name
-		local func_name = alias
-		local func = C[C_name]
+	local function ZERO_SUCCESS(ret: number)
+		if ret == 0 then return true end
 
-		if size_error_handling == false then
-			socket[func_name] = func
-		elseif size_error_handling then
-			socket[func_name] = function(...: ...any)
-				local len = func(...)
+		return nil, socket.lasterror()
+	end
 
-				if len < 0 then return nil, socket.lasterror() end
+	local function BELOW_ZERO_ERROR(ret: number)
+		if ret < 0 then return nil, socket.lasterror() end
 
-				return len
-			end
-		else
-			socket[func_name] = function(...: ...any)
-				local ret = func(...)
+		return ret
+	end
 
-				if ret == 0 then return true end
+	local function load_socket_function(symbol_name: ref string, error_handling: nil | function=(any, ...any)>(...any), ...: ref ...any)
+		local ok, func = pcall(load_c_function, SocketLib, symbol_name, ...)
 
-				return nil, socket.lasterror()
-			end
+		if not ok then error(func, 2) end
+
+		return function(...: ...any)
+			local ret = func(...)
+
+			if error_handling then return error_handling(ret, ...) end
+
+			return ret
 		end
 	end
 
-	ffi.cdef[[
-        struct in_addr {
-            uint32_t s_addr;
-        };
+	local in_addr = ffi.typeof([[struct { 
+		uint32_t s_addr; 
+	}]])
+	local in6_addr = ffi.typeof([[struct { 
+		union {
+			uint8_t u6_addr8[16];
+			uint16_t u6_addr16[8];
+			uint32_t u6_addr32[4];
+		} u6_addr; 
+	}]])
 
-        struct in6_addr {
-            union {
-                uint8_t u6_addr8[16];
-                uint16_t u6_addr16[8];
-                uint32_t u6_addr32[4];
-            } u6_addr;
-        };
-    ]]
-
-	-- https://www.cs.dartmouth.edu/~sergey/cs60/on-sockaddr-structs.txt
-	if ffi.os == "OSX" then
-		ffi.cdef[[
-            struct sockaddr {
-                uint8_t sa_len;
-                uint8_t sa_family;
-                char sa_data[14];
-            };
-
-            struct sockaddr_in {
-                uint8_t sin_len;
-                uint8_t sin_family;
-                uint16_t sin_port;
-                struct in_addr sin_addr;
-                char sin_zero[8];
-            };
-
-            struct sockaddr_in6 {
-                uint8_t sin6_len;
-                uint8_t sin6_family;
-                uint16_t sin6_port;
-                uint32_t sin6_flowinfo;
-                struct in6_addr sin6_addr;
-                uint32_t sin6_scope_id;
-            };
-        ]]
+	if jit.os == "OSX" then
+		sockaddr = ffi.typeof([[
+			struct {
+				uint8_t sa_len;
+				uint8_t sa_family;
+				char sa_data[14];
+			}
+		]])
+		sockaddr_in = ffi.typeof(
+			[[
+			struct {
+				uint8_t sin_len;
+				uint8_t sin_family;
+				uint16_t sin_port;
+				$ sin_addr;
+				char sin_zero[8];
+			}
+		]],
+			in_addr
+		)
+		sockaddr_in6 = ffi.typeof(
+			[[
+			struct {
+				uint8_t sin6_len;
+				uint8_t sin6_family;
+				uint16_t sin6_port;
+				uint32_t sin6_flowinfo;
+				$ sin6_addr;
+				uint32_t sin6_scope_id;
+			}
+		]],
+			in6_addr
+		)
+		SOCKET = ffi.typeof("int32_t")
+		addrinfo_out = ffi.typeof(
+			[[
+			struct {
+                int ai_flags;
+                int ai_family;
+                int ai_socktype;
+                int ai_protocol;
+                uint32_t ai_addrlen;
+                char *ai_canonname;
+                $ *ai_addr;
+                void *ai_next;
+            }
+		]],
+			sockaddr
+		)
+		socket.INVALID_SOCKET = -1
+		is_invalid_socket = function(fd: Fd)
+			return fd == socket.INVALID_SOCKET
+		end
 	elseif ffi.os == "Windows" then
-		ffi.cdef[[
-            struct sockaddr {
-                uint16_t sa_family;
-                char sa_data[14];
-            };
-
-            struct sockaddr_in {
-                int16_t sin_family;
-                uint16_t sin_port;
-                struct in_addr sin_addr;
-                uint8_t sin_zero[8];
-            };
-
-            struct sockaddr_in6 {
-                int16_t sin6_family;
-                uint16_t sin6_port;
-                uint32_t sin6_flowinfo;
-                struct in6_addr sin6_addr;
-                uint32_t sin6_scope_id;
-            };
-        ]]
-	else -- posix
-		ffi.cdef[[
-            struct sockaddr {
-                uint16_t sa_family;
-                char sa_data[14];
-            };
-
-            struct sockaddr_in {
-                uint16_t sin_family;
-                uint16_t sin_port;
-                struct in_addr sin_addr;
-                char sin_zero[8];
-            };
-
-            struct sockaddr_in6 {
-                uint16_t sin6_family;
-                uint16_t sin6_port;
-                uint32_t sin6_flowinfo;
-                struct in6_addr sin6_addr;
-                uint32_t sin6_scope_id;
-            };
-        ]]
-	end
-
-	if ffi.os == "Windows" then
-		ffi.cdef[[
-            typedef size_t SOCKET;
-
-            struct addrinfo {
+		sockaddr = ffi.typeof([[
+			struct {
+				uint16_t sa_family;
+				char sa_data[14];
+			}
+		]])
+		sockaddr_in = ffi.typeof(
+			[[
+			struct {
+				int16_t sin_family;
+				uint16_t sin_port;
+				$ sin_addr;
+				uint8_t sin_zero[8];
+			}
+		]],
+			in_addr
+		)
+		sockaddr_in6 = ffi.typeof(
+			[[
+			struct {
+				int16_t sin6_family;
+				uint16_t sin6_port;
+				uint32_t sin6_flowinfo;
+				$ sin6_addr;
+				uint32_t sin6_scope_id;
+			}
+		]],
+			in6_addr
+		)
+		SOCKET = ffi.typeof("size_t")
+		addrinfo_out = ffi.typeof(
+			[[
+			struct {
                 int ai_flags;
                 int ai_family;
                 int ai_socktype;
                 int ai_protocol;
                 size_t ai_addrlen;
                 char *ai_canonname;
-                struct sockaddr *ai_addr;
-                struct addrinfo *ai_next;
-            };
-        ]]
-		socket.INVALID_SOCKET = ffi.new("SOCKET", -1)
-	elseif ffi.os == "OSX" then
-		ffi.cdef[[
-            typedef int32_t SOCKET;
-
-            struct addrinfo {
-                int ai_flags;
-                int ai_family;
-                int ai_socktype;
-                int ai_protocol;
-                uint32_t ai_addrlen;
-                char *ai_canonname;
-                struct sockaddr *ai_addr;
-                struct addrinfo *ai_next;
-            };
-        ]]
-		socket.INVALID_SOCKET = -1
+                $ *ai_addr;
+                void *ai_next;
+            }
+		]],
+			sockaddr
+		)
+		socket.INVALID_SOCKET = ffi.cast(SOCKET, -1)
+		is_invalid_socket = function(fd: Fd)
+			return ffi.cast("intptr_t", fd) == -1
+		end
 	else
-		ffi.cdef[[
-            typedef int32_t SOCKET;
-
-            struct addrinfo {
+		sockaddr = ffi.typeof([[
+			struct {
+				uint16_t sa_family;
+				char sa_data[14];
+			}
+		]])
+		sockaddr_in = ffi.typeof(
+			[[
+			struct {
+				uint16_t sin_family;
+				uint16_t sin_port;
+				$ sin_addr;
+				char sin_zero[8];
+			}
+		]],
+			in_addr
+		)
+		sockaddr_in6 = ffi.typeof(
+			[[
+			struct {
+				uint16_t sin6_family;
+				uint16_t sin6_port;
+				uint32_t sin6_flowinfo;
+				$ sin6_addr;
+				uint32_t sin6_scope_id;
+			}
+		]],
+			in6_addr
+		)
+		SOCKET = ffi.typeof("int32_t")
+		addrinfo_out = ffi.typeof(
+			[[
+			struct {
                 int ai_flags;
                 int ai_family;
                 int ai_socktype;
                 int ai_protocol;
                 uint32_t ai_addrlen;
-                struct sockaddr *ai_addr;
+                $ *ai_addr;
                 char *ai_canonname;
-                struct addrinfo *ai_next;
-            };
-        ]]
+                void *ai_next;
+            }
+		]],
+			sockaddr
+		)
 		socket.INVALID_SOCKET = -1
+		is_invalid_socket = function(fd: Fd)
+			return fd == socket.INVALID_SOCKET
+		end
 	end
 
-	assert(ffi.sizeof("struct sockaddr") == 16)
-	assert(ffi.sizeof("struct sockaddr_in") == 16)
+	addrinfo_hints = addrinfo_out
+	assert(ffi.sizeof(sockaddr) == 16)
+	assert(ffi.sizeof(sockaddr_in) == 16)
+	pollfd = ffi.typeof([[
+		struct {
+			$ fd;
+			short events;
+			short revents;
+		}
+	]], SOCKET)
 
 	if ffi.os == "Windows" then
-		ffi.cdef[[
-
-            struct pollfd {
-                SOCKET fd;
-                short events;
-                short revents;
-            };
-            int WSAPoll(struct pollfd *fds, unsigned long int nfds, int timeout);
-
-            uint32_t GetLastError();
-            uint32_t FormatMessageA(
-                uint32_t dwFlags,
-                const void* lpSource,
-                uint32_t dwMessageId,
-                uint32_t dwLanguageId,
-                char* lpBuffer,
-                uint32_t nSize,
-                void *Arguments
-            );
-        ]]
-
-		local function WORD(low: number, high: number)
-			return bit.bor(low, bit.lshift(high, 8))
-		end
-
 		do
-			ffi.cdef[[int GetLastError();]]
+			local FormatMessageA = load_c_function(
+				ffi.C,
+				"FormatMessageA",
+				[[
+					uint32_t NAME(uint32_t dwFlags,
+						const void* lpSource,
+						uint32_t dwMessageId,
+						uint32_t dwLanguageId,
+						char* lpBuffer,
+						uint32_t nSize,
+						va_list *Arguments
+					)
+				]]
+			) as function=(number, cdata | nil, number, number, cdata, number, cdata | nil)>(number)
+			local WSAGetLastError = load_c_function(SocketLib, "WSAGetLastError", "int NAME()") as function=()>(number)
 			local FORMAT_MESSAGE_FROM_SYSTEM = 0x00001000
 			local FORMAT_MESSAGE_IGNORE_INSERTS = 0x00000200
 			local flags = bit.bor(FORMAT_MESSAGE_IGNORE_INSERTS, FORMAT_MESSAGE_FROM_SYSTEM)
-			local cache: Map<|number, string|> = {}
+			local cache = {}
 
-			function socket.lasterror(num: nil | number)
-				num = num or ffi.C.GetLastError()
+			function socket.lasterror(num)
+				num = num or WSAGetLastError()
 
 				if not cache[num] then
 					local buffer = ffi.new("char[512]")
-					local len = ffi.C.FormatMessageA(flags, nil, num, 0, buffer, ffi.sizeof(buffer), nil)
-					cache[num] = ffi.string(buffer, len - 2)
+					local len = FormatMessageA(flags, nil, num, 0, buffer, ffi.sizeof(buffer), nil)
+					cache[num] = len > 2 and ffi.string(buffer, len - 2) or tostring(num)
 				end
 
 				return cache[num], num
@@ -234,7 +340,6 @@ do
 		end
 
 		do
-			ffi.cdef[[int WSAStartup(uint16_t version, void *wsa_data);]]
 			local wsa_data
 
 			if jit.arch == "x64" then
@@ -246,7 +351,7 @@ do
                     char * lpVendorInfo;
                     char szDescription[257];
                     char szSystemStatus[129];
-                }*]])
+                }]])
 			else
 				wsa_data = ffi.typeof([[struct {
                     uint16_t wVersion;
@@ -256,51 +361,73 @@ do
                     unsigned short iMax_M;
                     unsigned short iMaxUdpDg;
                     char * lpVendorInfo;
-                }*]])
+                }]])
+			end
+
+			local WSAStartup = load_c_function(SocketLib, "WSAStartup", "int NAME(uint16_t version, ", wsa_data, " *wsa_data)") as function=(number, cdata)>(number)
+
+			local function WORD(low: number, high: number)
+				return bit.bor(low, bit.lshift(high, 8))
 			end
 
 			function socket.initialize()
 				local data = wsa_data()
 
-				if C.WSAStartup(WORD(2, 2), data) == 0 then return data end
+				if WSAStartup(WORD(2, 2), data) == 0 then return data end
 
 				return nil, socket.lasterror()
 			end
 		end
 
 		do
-			ffi.cdef[[int WSACleanup();]]
+			local WSACleanup = load_c_function(SocketLib, "WSACleanup", "int NAME()") as function=()>(number)
 
 			function socket.shutdown()
-				if C.WSACleanup() == 0 then return true end
+				if WSACleanup() == 0 then return true end
 
 				return nil, socket.lasterror()
 			end
 		end
 
-		if jit.arch ~= "x64" then -- xp or something
-			ffi.cdef[[int WSAAddressToStringA(struct sockaddr *, unsigned long, void *, const char *, unsigned long *);]]
+		if jit.arch == "x86" then
+			local WSAAddressToStringA = load_c_function(
+				SocketLib,
+				"WSAAddressToStringA",
+				"int NAME(",
+				sockaddr,
+				" *addr, unsigned long addrlen, void *reserved, char *name, unsigned long *namelen)"
+			) as function=(cdata, number, cdata | nil, cdata, cdata)>(number)
 
-			function socket.inet_ntop(family: number, pAddr: ffi.typeof_arg<|"void *"|>)
-				local strptr = ffi.new("char[256]")
-				-- win XP: http://memset.wordpress.com/2010/10/09/inet_ntop-for-win32/
-				local srcaddr = ffi.new("struct sockaddr_in")
+			function socket.inet_ntop(family, pAddr, strptr, strlen)
+				local srcaddr = sockaddr_in()
 				ffi.copy(srcaddr.sin_addr, pAddr, ffi.sizeof(srcaddr.sin_addr))
 				srcaddr.sin_family = family
-				local len = ffi.new("unsigned long[1]", ffi.sizeof(strptr))
-				C.WSAAddressToStringA(ffi.cast("struct sockaddr *", srcaddr), ffi.sizeof(srcaddr), nil, strptr, len)
+				local len = ffi.new("unsigned long[1]", strlen)
+
+				if
+					WSAAddressToStringA(ffi.cast(sockaddr_ptr, srcaddr), ffi.sizeof(srcaddr), nil, strptr, len) ~= 0
+				then
+					return nil, socket.lasterror()
+				end
+
 				return strptr
 			end
 		end
 
-		generic_function("closesocket", "int closesocket(SOCKET s);", "close")
+		socket.close = load_socket_function("closesocket", ZERO_SUCCESS, "int NAME(", SOCKET, ")") as LowLevel.close
 
 		do
-			ffi.cdef[[int ioctlsocket(SOCKET s, long cmd, unsigned long* argp);]]
+			local ioctlsocket = load_socket_function(
+				"ioctlsocket",
+				ZERO_SUCCESS,
+				"int NAME(",
+				SOCKET,
+				", long cmd, unsigned long* argp)"
+			) as function=(Fd, number, cdata)>(true | (nil, string, number))
 			local IOCPARM_MASK = 0x7
 			local IOC_IN = 0x80000000
 
-			local function _IOW(x: ref number, y: ref number, t: ref string)
+			local function _IOW(x: number, y: number, t: ref string)
 				return bit.bor(
 					IOC_IN,
 					bit.lshift(bit.band(ffi.sizeof(t), IOCPARM_MASK), 16),
@@ -311,56 +438,43 @@ do
 
 			local FIONBIO = _IOW(string.byte("f"), 126, "uint32_t")
 
-			function socket.blocking(fd: Socket, b: boolean)
-				local ret = C.ioctlsocket(fd, FIONBIO, ffi.new("int[1]", b and 0 or 1))
+			function socket.blocking(fd, b)
+				local ret = ioctlsocket(fd, FIONBIO, ffi.new("int[1]", b and 0 or 1))
 
-				if ret == 0 then return true end
+				if ret then return true end
 
 				return nil, socket.lasterror()
 			end
 		end
 
-		function socket.poll(fds: ffi.typeof_arg<|"struct pollfd*"|>, ndfs: number, timeout: number)
-			local ret = C.WSAPoll(fds, ndfs, timeout)
+		do
+			local WSAPoll = load_c_function(
+				SocketLib,
+				"WSAPoll",
+				"int NAME(",
+				pollfd,
+				" *fds, unsigned long int nfds, int timeout)"
+			) as function=(cdata, number, number)>(number)
 
-			if ret < 0 then return nil, socket.lasterror() end
+			function socket.poll(fds, ndfs, timeout)
+				local ret = WSAPoll(fds, ndfs, timeout)
 
-			return ret
+				if ret < 0 then return nil, socket.lasterror() end
+
+				return ret
+			end
 		end
 	else
-		ffi.cdef[[
-            struct pollfd {
-                SOCKET fd;
-                short events;
-                short revents;
-            };
-
-            int poll(struct pollfd *fds, unsigned long nfds, int timeout);
-
-            typedef long time_t;
-
-            typedef struct timeval {
-                time_t tv_sec;
-                time_t tv_usec;
-            } timeval;
-        ]]
-
 		do
-			local cache: Map<|number, string|> = {}
+			local strerror = load_c_function(ffi.C, "strerror", "const char *NAME(int errnum)") as CErrorFunction
+			local cache = {}
 
-			function socket.lasterror(num: nil | number)
-				num = num or ffi.C.GetLastError()
+			function socket.lasterror(num, err_func)
+				err_func = err_func or strerror
+				num = num or ffi.errno()
 
 				if not cache[num] then
-					local cstr = ffi.C.strerror(num)
-					local err
-
-					if cstr then
-						err = ffi.string(cstr)
-					else
-						err = "invalid error"
-					end
-
+					local err = ffi.string(err_func(num))
 					cache[num] = err == "" and tostring(num) or err
 				end
 
@@ -368,21 +482,20 @@ do
 			end
 		end
 
-		generic_function("close", "int close(SOCKET s);")
+		socket.close = load_socket_function("close", ZERO_SUCCESS, "int NAME(", SOCKET, ")") as LowLevel.close
 
 		do
-			ffi.cdef[[int fcntl(int, int, ...);]]
+			local fcntl = load_c_function(ffi.C, "fcntl", "int NAME(int fd, int cmd, ...)") as function=(Fd, number, ...any)>(number)
 			local F_GETFL = 3
 			local F_SETFL = 4
 			local O_NONBLOCK = 04000
 
-			if ffi.os == "OSX" then O_NONBLOCK = 0x0004 end
+			if jit.os == "OSX" then O_NONBLOCK = 0x0004 end
 
-			function socket.blocking(fd: Socket, b: boolean)
-				local flags = ffi.C.fcntl(fd, F_GETFL, 0)
+			function socket.blocking(fd, b)
+				local flags = fcntl(fd, F_GETFL, 0)
 
-				if flags < 0 then -- error
-				return nil, socket.lasterror() end
+				if flags < 0 then return nil, socket.lasterror() end
 
 				if b then
 					flags = bit.band(flags, bit.bnot(O_NONBLOCK))
@@ -390,7 +503,7 @@ do
 					flags = bit.bor(flags, O_NONBLOCK)
 				end
 
-				local ret = ffi.C.fcntl(fd, F_SETFL, ffi.new("int", flags))
+				local ret = fcntl(fd, F_SETFL, ffi.new("int", flags))
 
 				if ret < 0 then return nil, socket.lasterror() end
 
@@ -398,114 +511,173 @@ do
 			end
 		end
 
-		function socket.poll(fds: ffi.typeof_arg<|"struct pollfd*"|>, ndfs: number, timeout: number)
-			local ret = C.poll(fds, ndfs, timeout)
+		do
+			local poll = load_c_function(ffi.C, "poll", "int NAME(", pollfd, " *fds, unsigned long nfds, int timeout)") as function=(cdata, number, number)>(number)
 
-			if ret < 0 then return nil, socket.lasterror() end
+			function socket.poll(fds, ndfs, timeout)
+				local ret = poll(fds, ndfs, timeout)
+
+				if ret < 0 then return nil, socket.lasterror() end
+
+				return ret
+			end
+		end
+	end
+
+	do
+		local GAI_ERROR_HANDLER
+
+		if ffi.os == "Windows" then
+			function GAI_ERROR_HANDLER(ret: number)
+				if ret == 0 then return true end
+
+				return nil, socket.lasterror(ret)
+			end
+		else
+			local gai_strerror = load_c_function(ffi.C, "gai_strerror", "const char *NAME(int errcode)") as CErrorFunction
+
+			function GAI_ERROR_HANDLER(ret: number)
+				if ret == 0 then return true end
+
+				return nil, socket.lasterror(ret, gai_strerror)
+			end
+		end
+
+		socket.getaddrinfo = load_socket_function(
+			"getaddrinfo",
+			GAI_ERROR_HANDLER,
+			"int NAME(const char *node, const char *service, const ",
+			addrinfo_hints,
+			" *hints, ",
+			addrinfo_out,
+			" **res)"
+		) as LowLevel.getaddrinfo
+		socket.getnameinfo = load_socket_function(
+			"getnameinfo",
+			GAI_ERROR_HANDLER,
+			"int NAME(const ",
+			sockaddr,
+			"* sa, uint32_t salen, char* host, size_t hostlen, char* serv, size_t servlen, int flags)"
+		) as LowLevel.getnameinfo
+	end
+
+	socket.inet_ntop = socket.inet_ntop or
+		load_socket_function(
+			"inet_ntop",
+			function(ret, f, a, strptr, strlen)
+				if ret == nil then return nil, socket.lasterror() end
+
+				return strptr
+			end,
+			"const char *NAME(int af, const void *cp, char *buf, unsigned int len)"
+		)
+	socket.create = load_socket_function(
+		"socket",
+		function(ret)
+			if ret == nil or is_invalid_socket(ret) then return nil, socket.lasterror() end
 
 			return ret
-		end
-	end
-
-	ffi.cdef[[
-        char *strerror(int errnum);
-        int getaddrinfo(const char *node, const char *service, const struct addrinfo *hints, struct addrinfo **res);
-        int getnameinfo(const struct sockaddr* sa, uint32_t salen, char* host, size_t hostlen, char* serv, size_t servlen, int flags);
-        void freeaddrinfo(struct addrinfo *ai);
-        const char *gai_strerror(int errcode);
-        const char *inet_ntoa(struct in_addr in);
-        uint16_t ntohs(uint16_t netshort);
-    ]]
-
-	function socket.getaddrinfo(
-		node_name: nil | string,
-		service_name: nil | string,
-		hints: ffi.typeof_arg<|"struct addrinfo *"|> | nil,
-		result: ffi.typeof_arg<|"struct addrinfo **"|>
-	)
-		local ret = C.getaddrinfo(node_name, service_name, hints, result)
-
-		if ret == 0 then return true end
-
-		return nil, socket.lasterror(ret)
-	end
-
-	function socket.getnameinfo(
-		address: ffi.typeof_arg<|"struct sockaddr*"|> ~ nil,
-		length: number,
-		host: ffi.typeof_arg<|"char *"|> ~ nil,
-		hostlen: number,
-		serv: ffi.typeof_arg<|"char *"|> ~ nil,
-		servlen: number,
-		flags: number
-	)
-		local ret = C.getnameinfo(address, length, host, hostlen, serv, servlen, flags)
-
-		if ret == 0 then return true end
-
-		return nil, socket.lasterror(ret)
-	end
-
-	do
-		ffi.cdef[[const char *inet_ntop(int __af, const void *__cp, char *__buf, unsigned int __len);]]
-
-		function socket.inet_ntop(family: number, addrinfo: ffi.typeof_arg<|"void *"|>)
-			local strptr = ffi.new("char[256]")
-
-			if C.inet_ntop(family, addrinfo, strptr, ffi.sizeof(strptr)) == nil then
-				return nil, socket.lasterror()
-			end
-
-			return ffi.string(strptr)
-		end
-	end
-
-	do
-		ffi.cdef[[SOCKET socket(int af, int type, int protocol);]]
-
-		function socket.create(af: number, type: number, protocol: number)
-			local fd = C.socket(af, type, protocol)
-
-			if fd <= 0 then return nil, socket.lasterror() end
-
-			return fd
-		end
-	end
-
-	generic_function("shutdown", "int shutdown(SOCKET s, int how);")
-	generic_function(
+		end,
+		"",
+		SOCKET,
+		" NAME(int af, int type, int protocol)"
+	) as LowLevel.create
+	socket.freeaddrinfo = load_c_function(SocketLib, "freeaddrinfo", "void NAME(", addrinfo_out, " *ai)") as function=(cdata)>()
+	socket.inet_ntoa = load_c_function(SocketLib, "inet_ntoa", "char* NAME(const ", in_addr, "*)") as function=(cdata)>(cdata)
+	socket.ntohs = load_c_function(SocketLib, "ntohs", "uint16_t NAME(uint16_t netshort)") as function=(number)>(number)
+	socket.shutdown = load_socket_function("shutdown", ZERO_SUCCESS, "int NAME(", SOCKET, ", int how)")
+	socket.setsockopt = load_socket_function(
 		"setsockopt",
-		"int setsockopt(SOCKET s, int level, int optname, const void* optval, uint32_t optlen);"
-	)
-	generic_function(
+		ZERO_SUCCESS,
+		"int NAME(",
+		SOCKET,
+		", int level, int optname, const void* optval, uint32_t optlen)"
+	) as LowLevel.setsockopt
+	socket.getsockopt = load_socket_function(
 		"getsockopt",
-		"int getsockopt(SOCKET s, int level, int optname, void *optval, uint32_t *optlen);"
-	)
-	generic_function("accept", "SOCKET accept(SOCKET s, struct sockaddr *, int *);", nil, false)
-	generic_function("bind", "int bind(SOCKET s, const struct sockaddr* name, int namelen);")
-	generic_function("connect", "int connect(SOCKET s, const struct sockaddr * name, int namelen);")
-	generic_function("listen", "int listen(SOCKET s, int backlog);")
-	generic_function("recv", "int recv(SOCKET s, char* buf, int len, int flags);", nil, true)
-	generic_function(
+		ZERO_SUCCESS,
+		"int NAME(",
+		SOCKET,
+		", int level, int optname, void *optval, uint32_t *optlen)"
+	) as LowLevel.getsockopt
+	socket.accept = load_socket_function(
+		"accept",
+		function(ret)
+			if is_invalid_socket(ret) then return nil, socket.lasterror() end
+
+			return ret
+		end,
+		SOCKET,
+		" NAME(",
+		SOCKET,
+		", ",
+		sockaddr,
+		" *, int *)"
+	) as LowLevel.accept
+	socket.bind = load_socket_function(
+		"bind",
+		ZERO_SUCCESS,
+		"int NAME(",
+		SOCKET,
+		", const ",
+		sockaddr,
+		"* name, int namelen)"
+	) as LowLevel.bind
+	socket.connect = load_socket_function(
+		"connect",
+		ZERO_SUCCESS,
+		"int NAME(",
+		SOCKET,
+		", const ",
+		sockaddr,
+		"* name, int namelen)"
+	) as LowLevel.connect
+	socket.listen = load_socket_function("listen", ZERO_SUCCESS, "int NAME(", SOCKET, ", int backlog)") as LowLevel.listen
+	socket.recv = load_socket_function("recv", BELOW_ZERO_ERROR, "int NAME(", SOCKET, ", char* buf, int len, int flags)") as LowLevel.recv
+	socket.recvfrom = load_socket_function(
 		"recvfrom",
-		"int recvfrom(SOCKET s, char* buf, int len, int flags, struct sockaddr *src_addr, unsigned int *addrlen);",
-		nil,
-		true
-	)
-	generic_function("send", "int send(SOCKET s, const char* buf, int len, int flags);", nil, true)
-	generic_function(
+		BELOW_ZERO_ERROR,
+		"int NAME(",
+		SOCKET,
+		", char* buf, int len, int flags, ",
+		sockaddr,
+		" *src_addr, unsigned int *addrlen)"
+	) as LowLevel.recvfrom
+	socket.send = load_socket_function(
+		"send",
+		BELOW_ZERO_ERROR,
+		"int NAME(",
+		SOCKET,
+		", const char* buf, int len, int flags)"
+	) as LowLevel.send
+	socket.sendto = load_socket_function(
 		"sendto",
-		"int sendto(SOCKET s, const char* buf, int len, int flags, const struct sockaddr* to, int tolen);",
-		nil,
-		true
-	)
-	generic_function("getpeername", "int getpeername(SOCKET s, struct sockaddr *, unsigned int *);")
-	generic_function("getsockname", "int getsockname(SOCKET s, struct sockaddr *, unsigned int *);")
-	socket.inet_ntoa = C.inet_ntoa
-	socket.ntohs = C.ntohs
-
-	function socket.poll(fds: ffi.typeof_arg<|"struct pollfd*"|>, ndfs: number, timeout: number) end
-
+		BELOW_ZERO_ERROR,
+		"int NAME(",
+		SOCKET,
+		", const char* buf, int len, int flags, const ",
+		sockaddr,
+		"* to, int tolen)"
+	) as LowLevel.sendto
+	socket.getpeername = load_socket_function(
+		"getpeername",
+		ZERO_SUCCESS,
+		"int NAME(",
+		SOCKET,
+		", ",
+		sockaddr,
+		" *, unsigned int *)"
+	) as LowLevel.getpeername
+	socket.getsockname = load_socket_function(
+		"getsockname",
+		ZERO_SUCCESS,
+		"int NAME(",
+		SOCKET,
+		", ",
+		sockaddr,
+		" *, unsigned int *)"
+	) as LowLevel.getsockname
+	sockaddr_ptr = ffi.typeof("$*", sockaddr)
 	e = {
 		TCP_NODELAY = 1,
 		TCP_MAXSEG = 2,
@@ -703,9 +875,11 @@ do
 		MSG_CMSG_CLOEXEC = 0x40000000,
 	}
 	errno = {
+		EBADF = 9,
 		EAGAIN = 11,
-		EWOULDBLOCK = 11, -- is errno.EAGAIN
+		EWOULDBLOCK = 11,
 		EINVAL = 22,
+		ENOTCONN = 107,
 		ENOTSOCK = 88,
 		ECONNRESET = 104,
 		EINPROGRESS = 115,
@@ -730,6 +904,7 @@ do
 		e.SO_SNDTIMEO = 4101
 		e.POLLIN = 768
 		e.POLLPRI = 1024
+		e.POLLOUT = 16
 		e.SO_TYPE = 4104
 		e.POLLRDBAND = 512
 		e.POLLWRBAND = 32
@@ -740,16 +915,18 @@ do
 		e.POLLRDNORM = 256
 		e.SO_DONTROUTE = 16
 		e.SO_RCVLOWAT = 4100
+		errno.EBADF = 10009
 		errno.EINVAL = 10022
-		errno.EAGAIN = 10035 -- Note: Does not exist on Windows
+		errno.EAGAIN = 10035
 		errno.EWOULDBLOCK = 10035
 		errno.EINPROGRESS = 10036
+		errno.ENOTCONN = 10057
 		errno.ENOTSOCK = 10038
 		errno.ECONNRESET = 10054
 		errno.ETIMEDOUT = 10060
 	end
 
-	if ffi.os == "OSX" then
+	if jit.os == "OSX" then
 		e.SOL_SOCKET = 0xffff
 		e.SO_DEBUG = 0x0001
 		e.SO_ACCEPTCONN = 0x0002
@@ -757,10 +934,36 @@ do
 		e.SO_KEEPALIVE = 0x0008
 		e.SO_DONTROUTE = 0x0010
 		e.SO_BROADCAST = 0x0020
+		e.SO_LINGER = 0x0080
+		e.SO_OOBINLINE = 0x0100
+		e.SO_SNDBUF = 0x1001
+		e.SO_RCVBUF = 0x1002
+		e.SO_SNDLOWAT = 0x1003
+		e.SO_RCVLOWAT = 0x1004
+		e.SO_SNDTIMEO = 0x1005
+		e.SO_RCVTIMEO = 0x1006
+		e.SO_ERROR = 0x1007
+		e.SO_TYPE = 0x1008
+		e.POLLIN = 0x0001
+		e.POLLPRI = 0x0002
+		e.POLLOUT = 0x0004
+		e.POLLRDNORM = 0x0040
+		e.POLLWRNORM = 0x0004
+		e.POLLRDBAND = 0x0080
+		e.POLLWRBAND = 0x0100
+		e.POLLERR = 0x0008
+		e.POLLHUP = 0x0010
+		e.POLLNVAL = 0x0020
+		e.POLLEXTEND = 0x0200
+		e.POLLATTRIB = 0x0400
+		e.POLLNLINK = 0x0800
+		e.POLLWRITE = 0x1000
+		errno.EBADF = 9
 		errno.EINVAL = 22
 		errno.EAGAIN = 35
 		errno.EWOULDBLOCK = errno.EAGAIN
 		errno.EINPROGRESS = 36
+		errno.ENOTCONN = 57
 		errno.ENOTSOCK = 38
 		errno.ECONNRESET = 54
 		errno.ETIMEDOUT = 60
@@ -781,6 +984,7 @@ local function capture_flags(what: ref string)
 		end
 	end
 
+	local valid_flags = flags
 	return {
 		lookup = flags,
 		reverse = reverse,
@@ -802,6 +1006,38 @@ local function capture_flags(what: ref string)
 
 			return flags[key]
 		end,
+		table_to_flags = function(
+			flags: List<|keysof<|valid_flags|>|> | keysof<|valid_flags|> | Map<|keysof<|valid_flags|>, boolean|>,
+			operation: nil | function=(number, number)>(number)
+		)
+			if type(flags) == "string" then flags = {flags} end
+
+			operation = operation or bit.band
+			local out = 0
+
+			for k, v in pairs(flags) do
+				local flag = valid_flags[v] or valid_flags[k]
+
+				if not flag then error("invalid flag " .. tostring(v), 2) end
+
+				out = operation(out, tonumber(flag))
+			end
+
+			return out
+		end,
+		-- it is only called with the flags that are given, there is no flags to give the default of when there are none
+		flags_to_table = function(flags: number, operation: nil | function=(number, number)>(number))
+			if not flags then return valid_flags.default_valid_flag end
+
+			operation = operation or bit.band
+			local out = {}
+
+			for k, v in pairs(valid_flags) do
+				if operation(flags, v) > 0 then out[k] = true end
+			end
+
+			return out
+		end,
 	}
 end
 
@@ -813,266 +1049,326 @@ local SOL = capture_flags("SOL_")
 local SO = capture_flags("SO_")
 local TCP = capture_flags("TCP_")
 local POLL = capture_flags("POLL")
-
-local function table_to_flags(
-	valid_flags: ref Map<|string, number|>,
-	flags: List<|keysof<|valid_flags|>|> | keysof<|valid_flags|>,
-	operation: ref function=(number, number)>(number)
-)
-	if type(flags) == "string" then flags = {flags} end
-
-	operation = operation or bit.band
-	local out = 0
-
-	for _, v in ipairs(flags) do
-		out = operation(out, valid_flags[v])
-	end
-
-	return out
-end
-
-local function flags_to_table(
-	flags: ref number,
-	valid_flags: ref Map<|LiteralString, LiteralNumber|>,
-	operation: ref function=(number, number)>(number)
-)
-	if not flags then return valid_flags.default_valid_flag end
-
-	operation = operation or bit.band
-	local out = {}
-
-	for k, v in pairs(valid_flags) do
-		if operation(flags, v) > 0 then out[k] = true end
-	end
-
-	return out
-end
-
+local type AddressFamily = keysof<|AF.lookup|>
+local type SocketType = keysof<|SOCK.lookup|>
+local type Protocol = keysof<|IPPROTO.lookup|>
+local type AddressInfoFlag = keysof<|AI.lookup|>
+local type PollFlag = keysof<|POLL.lookup|>
+local type SocketOption = keysof<|SO.lookup|>
+local type TcpOption = keysof<|TCP.lookup|>
+local type PollFlags = PollFlag | List<|PollFlag|>
+local addrinfo_ptr = ffi.typeof("$*", addrinfo_out)
+-- the layout of addrinfo is not the same on every os, what getaddrinfo gives is a pointer to it and what recvfrom gives is a copy
+local type AddrinfoPtr = ffi.new<|addrinfo_ptr|> | ffi.new<|addrinfo_out|>
+-- the methods of an address are on its metatable, which is made here as the type of it is needed before the methods are
+local addrinfo_meta = {}
+addrinfo_meta.__index = addrinfo_meta
+-- what getaddrinfo gives, or what recvfrom filled in (a copy of the address of the sender), the pointer is nil after free
+local type AddressInfo = {
+	canonical_name = nil | string,
+	host = nil | string,
+	service = nil | string | number,
+	-- nil if the family, socket type or protocol is not known by name
+	family = nil | AddressFamily,
+	socket_type = nil | SocketType,
+	protocol = nil | Protocol,
+	-- only the flags that are set are in it
+	flags = {[AddressInfoFlag] = nil | true},
+	-- nil once it is freed, which the methods check
+	addrinfo = nil | AddrinfoPtr,
+	_ai_addr_storage = nil | cdata,
+	@MetaTable = addrinfo_meta,
+}
 local M = {}
 local timeout_messages = {}
 timeout_messages[errno.EINPROGRESS] = true
 timeout_messages[errno.EAGAIN] = true
 timeout_messages[errno.EWOULDBLOCK] = true
 timeout_messages[errno.ETIMEDOUT] = true
+local pollfd_array = ffi.typeof("$[?]", pollfd)
+
+local function normalize_poll_flags(flags: nil | PollFlags)
+	if not flags then return 0 end
+
+	if type(flags) == "string" then flags = {flags} end
+
+	if ffi.os == "Windows" then
+		local filtered_flags = {}
+
+		for _, flag in ipairs(flags) do
+			if flag ~= "err" and flag ~= "hup" then
+				table.insert(filtered_flags, flag)
+			end
+		end
+
+		if #filtered_flags == 0 then return 0 end
+
+		return POLL.table_to_flags(filtered_flags, bit.bor)
+	end
+
+	return POLL.table_to_flags(flags, bit.bor)
+end
 
 function M.poll(
-	s: ffi.typeof_arg<|"struct pollfd*"|> ~ nil,
-	flags: List<|keysof<|POLL.lookup|>|>,
+	entries: List<|{[1] = nil | {fd = nil | Fd}, [2] = nil | PollFlags, sock = nil | {fd = nil | Fd}, flags = nil | PollFlags}|>,
 	timeout: nil | number
 )
-	local pfd = ffi.new(
-		"struct pollfd[1]",
-		{
-			{
-				fd = s.fd,
-				events = table_to_flags(POLL.lookup, flags, bit.bor),
-				revents = 0,
-			},
-		}
-	)
-	local ok, err = socket.poll(pfd, 1, timeout or 0)
+	if #entries == 0 then return {}, 0 end
+
+	local pfd = ffi.new(pollfd_array, #entries)
+
+	for i, entry in ipairs(entries) do
+		local sock = entry[1] or entry.sock
+		local flags = entry[2] or entry.flags
+		assert(sock, "poll entry " .. i .. " is missing a socket")
+		assert(sock.fd, "poll entry " .. i .. " socket is missing fd")
+		pfd[i - 1].fd = sock.fd
+		pfd[i - 1].events = normalize_poll_flags(flags)
+		pfd[i - 1].revents = 0
+	end
+
+	local ok, err = socket.poll(pfd, #entries, timeout or 0)
 
 	if not ok then return ok, err end
 
-	return flags_to_table(pfd[0].revents, POLL.lookup, bit.bor), ok
-end
+	local results = {}
 
-local type AddressInfo = {
-	canonical_name = string | nil,
-	host = string | nil,
-	service = string | nil | number,
-	family = keysof<|AF.lookup|>,
-	socket_type = keysof<|SOCK.lookup|>,
-	protocol = keysof<|IPPROTO.lookup|>,
-	flags = List<|keysof<|AI.lookup|>|>,
-	addrinfo = ffi.new<|"struct addrinfo*"|>,
-}
+	for i = 0, #entries - 1 do
+		local events = POLL.flags_to_table(pfd[i].revents)
 
-local function addrinfo_get_ip(self: AddressInfo)
-	if self.addrinfo.ai_addr == nil then return nil end
-
-	local xxx = ffi.cast("struct sockaddr_in*", self.addrinfo.ai_addr).sin_addr
-	return socket.inet_ntop(AF.lookup[self.family], xxx)
-end
-
-local function addrinfo_get_port(self: AddressInfo)
-	if self.addrinfo.ai_addr == nil then return nil end
-
-	if self.family == "inet" then
-		return socket.ntohs(ffi.cast("struct sockaddr_in*", self.addrinfo.ai_addr).sin_port)
-	elseif self.family == "inet6" then
-		return socket.ntohs(ffi.cast("struct sockaddr_in6*", self.addrinfo.ai_addr).sin6_port)
-	end
-
-	return nil, "unknown family " .. tostring(self.family)
-end
-
-type AddressInfo.get_port = addrinfo_get_port
-type AddressInfo.get_ip = addrinfo_get_ip
-type AddressInfo.@Name = "AddressInfo"
-
-local function flags_to_list(
-	flags: ref number,
-	valid_flags: ref Map<|LiteralString, LiteralNumber|>,
-	operation: ref function=(number, number)>(number)
-)
-	operation = operation or bit.band
-	local list = {}
-
-	for k, v in pairs(valid_flags) do
-		if operation(flags, v) > 0 then table.insert(list, k) end
-	end
-
-	return list
-end
-
-local function addrinfo_to_table(
-	res: ffi.new<|"struct addrinfo *"|> ~ nil,
-	host: nil | string,
-	service: nil | string | number
-): AddressInfo
-	local info = {}
-
-	if res.ai_canonname ~= nil then
-		info.canonical_name = ffi.string(assert(res.ai_canonname))
-	end
-
-	info.host = host ~= "*" and host or nil
-	info.service = service
-	info.family = assert(AF.reverse[res.ai_family])
-	info.socket_type = assert(SOCK.reverse[res.ai_socktype])
-	info.protocol = assert(IPPROTO.reverse[res.ai_protocol])
-	info.flags = flags_to_list(res.ai_flags, AI.lookup, bit.band)
-	info.addrinfo = res
-	info.get_ip = addrinfo_get_ip
-	info.get_port = addrinfo_get_port
-	return info
-end
-
-function M.get_address_info(
-	data: {
-		host = nil | string,
-		service = nil | string | number,
-		socket_type = keysof<|SOCK.lookup|> | nil,
-		family = keysof<|AF.lookup|> | nil,
-		flags = List<|keysof<|AI.lookup|>|> | nil,
-		protocol = keysof<|IPPROTO.lookup|> | nil,
-	}
-)
-	local hints
-
-	if data.socket_type or data.protocol or data.flags or data.family then
-		hints = ffi.new(
-			"struct addrinfo[1]", -- TODO: [1] is not in the original code?
-			{
-				{
-					ai_family = data.family and AF.strict_lookup(data.family),
-					ai_socktype = data.socket_type and SOCK.strict_lookup(data.socket_type),
-					ai_protocol = data.protocol and IPPROTO.strict_lookup(data.protocol),
-					ai_flags = data.flags and table_to_flags(AI.lookup, data.flags, bit.bor),
-				},
+		if next(events) ~= nil then
+			results[#results + 1] = {
+				entry = entries[i + 1],
+				events = events,
 			}
-		)
-	end
-
-	local out = ffi.new("struct addrinfo*[1]")
-	local ok, err = socket.getaddrinfo(
-		data.host ~= "*" and data.host or nil,
-		data.service and tostring(data.service) or nil,
-		hints,
-		out
-	)
-
-	if not ok then return ok, err end
-
-	local tbl: List<|AddressInfo|> = {}
-	local res = out[0]
-
-	while res ~= nil do
-		table.insert(
-			tbl,
-			addrinfo_to_table(res as ffi.new<|"struct addrinfo *"|>, data.host, data.service)
-		)
-		res = assert(res.ai_next)
-	end
-
-	--ffi.C.freeaddrinfo(out[0])
-	return tbl
-end
-
-function M.find_first_address(
-	host: nil | string,
-	service: nil | number | string,
-	options: nil | {
-		socket_type = nil | keysof<|SOCK.lookup|>,
-		family = nil | keysof<|AF.lookup|>,
-		flags = nil | List<|keysof<|AI.lookup|>|> | nil,
-		protocol = nil | keysof<|IPPROTO.lookup|>,
-	}
-)
-	options = options or {}
-	local info = {}
-	info.host = host
-	info.service = service
-	info.family = options.family or "inet"
-	info.socket_type = options.socket_type or "stream"
-	info.protocol = options.protocol or "tcp"
-	info.flags = options.flags
-
-	if host == "*" then
-		info.flags = info.flags or {}
-		table.insert(info.flags, "passive")
-	end
-
-	local addrinfo, err = M.get_address_info(info)
-
-	if not addrinfo then return nil, err end
-
-	if not addrinfo[1] then
-		return nil, "no addresses found (empty address info table)"
-	end
-
-	for _, v in ipairs(addrinfo) do
-		if
-			v.family == info.family and
-			v.socket_type == info.socket_type and
-			v.protocol == info.protocol
-		then
-			return v
 		end
 	end
 
-	return addrinfo[1]
+	return results, ok
 end
+
+function M.bind(host: string, service: string | number)
+	local info, err = M.find_first_address_info(host, service, {"passive"}, "inet", "stream", "tcp")
+
+	if not info then return info, err end
+
+	local server, num
+	-- these are nil for a family, socket type or protocol that has no name, which is an error (invalid AF flag: nil)
+	server, err, num = M.create(info.family as AddressFamily, info.socket_type as SocketType, info.protocol as Protocol)
+
+	if not server then return server, err, num end
+
+	server:set_option("reuseaddr", 1)
+	local ok
+	ok, err, num = server:bind(info)
+
+	if not ok then return ok, err, num end
+
+	server:set_option("sndbuf", 65536)
+	server:set_option("rcvbuf", 65536)
+	return server
+end
+
+do
+	do
+		local meta = addrinfo_meta
+		type meta.@SelfArgument = AddressInfo
+
+		function M.addressinfo(
+			addrinfo_ptr: AddrinfoPtr,
+			host: nil | string,
+			service: nil | string | number
+		)
+			local info = {}
+
+			if addrinfo_ptr.ai_canonname ~= nil then
+				info.canonical_name = ffi.string(addrinfo_ptr.ai_canonname)
+			end
+
+			info.host = host ~= "*" and host or nil
+			info.service = service
+			info.family = AF.reverse[addrinfo_ptr.ai_family]
+			info.socket_type = SOCK.reverse[addrinfo_ptr.ai_socktype]
+			info.protocol = IPPROTO.reverse[addrinfo_ptr.ai_protocol]
+			info.flags = AI.flags_to_table(addrinfo_ptr.ai_flags, bit.band)
+			info.addrinfo = addrinfo_ptr
+			setmetatable(info, meta)
+			return info
+		end
+
+		local sockaddr_in_ptr = ffi.typeof("$*", sockaddr_in)
+
+		function meta:get_ip()
+			if not self.addrinfo then return nil, "freed" end
+
+			if self.addrinfo.ai_addr == nil then return nil end
+
+			local str = ffi.new("char[256]")
+			local addr = assert(
+				socket.inet_ntop(
+					AF.lookup[self.family],
+					ffi.cast(sockaddr_in_ptr, self.addrinfo.ai_addr).sin_addr,
+					str,
+					ffi.sizeof(str)
+				)
+			)
+			return ffi.string(addr)
+		end
+
+		local sockaddr_in6_ptr = ffi.typeof("$*", sockaddr_in6)
+
+		function meta:get_port()
+			if not self.addrinfo then return nil, "freed" end
+
+			if self.addrinfo.ai_addr == nil then return nil end
+
+			if self.family == "inet" then
+				return socket.ntohs(ffi.cast(sockaddr_in_ptr, self.addrinfo.ai_addr).sin_port)
+			elseif self.family == "inet6" then
+				return socket.ntohs(ffi.cast(sockaddr_in6_ptr, self.addrinfo.ai_addr).sin6_port)
+			end
+
+			return nil, "unknown family " .. tostring(self.family)
+		end
+
+		function meta:__tostring()
+			return string.format("addrinfo[%s-%s-%s]", self.family, self.socket_type, self.protocol)
+		end
+
+		function meta:free()
+			if not self.addrinfo then return end
+
+			self.addrinfo = nil
+		end
+
+		function meta:__gc()
+			self:free()
+		end
+
+		local addrinfo_out_array_boxed = ffi.typeof("$*[1]", addrinfo_out)
+
+		function M.find_address_info(
+			host: nil | string,
+			service: nil | string | number,
+			flags: nil | List<|AddressInfoFlag|>,
+			socket_type: nil | SocketType,
+			protocol: nil | Protocol,
+			family: nil | AddressFamily
+		)
+			local hints = addrinfo_hints{
+				ai_family = family and AF.strict_lookup(family) or nil,
+				ai_socktype = socket_type and SOCK.strict_lookup(socket_type) or nil,
+				ai_protocol = protocol and IPPROTO.strict_lookup(protocol) or nil,
+				ai_flags = flags and AI.table_to_flags(flags, bit.bor) or nil,
+			}
+			local out = addrinfo_out_array_boxed()
+			local ok, err = socket.getaddrinfo(host, service and tostring(service) or nil, hints, out)
+
+			if not ok then return ok, err end
+
+			local tbl = {}
+			-- getaddrinfo has filled in out[0] when it is ok, what is in an array of pointers that is made is nil to the analyzer
+			local addrinfo = out[0] as AddrinfoPtr
+
+			while true do
+				table.insert(tbl, setmetatable(M.addressinfo(addrinfo, host, service), meta))
+
+				if addrinfo.ai_next == nil then break end
+
+				addrinfo = ffi.cast(addrinfo_ptr, addrinfo.ai_next)
+			end
+
+			return tbl
+		end
+	end
+
+	function M.find_first_address_info(
+		host: nil | string | AddressInfo,
+		service: nil | string | number,
+		flags: nil | List<|AddressInfoFlag|>,
+		family: nil | AddressFamily,
+		socket_type: nil | SocketType,
+		protocol: nil | Protocol
+	)
+		if type(host) == "table" then
+			if not host.addrinfo then return nil, "freed" end
+
+			return host
+		end
+
+		service = tostring(service)
+		family = family or "inet"
+		socket_type = socket_type or "stream"
+		protocol = protocol or "tcp"
+		flags = flags or {}
+
+		if host == "*" then table.insert(flags, "passive") end
+
+		local addrinfos, err = M.find_address_info(
+			-- what is left of host after a table that has an address is returned is not narrowed by the analyzer
+			(host ~= "*" and host or nil) as nil | string,
+			service,
+			flags,
+			socket_type,
+			protocol,
+			family
+		)
+
+		if not addrinfos then return nil, err end
+
+		if not addrinfos[1] then
+			return nil, "no addresses found (empty address info table)"
+		end
+
+		for _, v in ipairs(addrinfos) do
+			if
+				v.family == family and
+				v.socket_type == socket_type and
+				v.protocol == protocol
+			then
+				return v
+			end
+		end
+
+		return addrinfos[1]
+	end
+end
+
+local sockaddr_in_boxed = ffi.typeof("$[1]", sockaddr_in)
+local int_box = ffi.typeof("int[1]")
 
 do
 	local meta = {}
 	meta.__index = meta
 	type meta.@SelfArgument = {
-		fd = Socket,
-		family = keysof<|AF.lookup|> | "unknown",
-		socket_type = keysof<|SOCK.lookup|> | "unknown",
-		protocol = keysof<|IPPROTO.lookup|> | "unknown",
+		-- nil once it is closed, which the methods check
+		fd = nil | Fd,
+		family = AddressFamily,
+		socket_type = SocketType,
+		protocol = Protocol,
 		blocking = boolean,
-		timeout_connected = nil | {string | AddressInfo, string},
+		debug = nil | boolean,
+		_closed = nil | boolean,
+		_broadcast_fake = nil | number,
+		receive_buffer = nil | cdata,
+		receive_buffer_size = nil | number,
+		receive_address = nil | ffi.new<|sockaddr_in_boxed|>,
+		receive_address_length = nil | ffi.new<|int_box|>,
+		-- the host and service to give on_connect when the connection is made
+		timeout_connected = nil | {[1] = nil | string | AddressInfo, [2] = nil | string | number},
 		on_close = nil | function=(self)>(),
-		on_connect = nil | function=(self, string | AddressInfo, string)>(),
-		on_send = nil | function=(self, string, number)>(nil | number, nil | string, nil | number),
-		on_receive = nil | function=(self, any, number, nil | number)>(),
-		debug = true | nil,
+		on_connect = nil | function=(self, nil | string | AddressInfo, nil | string | number)>(true | nil | (nil, string | nil, number | nil)),
+		on_send = nil | function=(self, string, number)>(number | (nil, string, number) | nil),
+		on_receive = nil | function=(self, cdata, number, nil | number)>(string | (nil, string | nil, number | nil)),
 		@MetaTable = meta,
 	}
-	type meta.@SelfArgument.@Name = "TSocket"
+	type meta.@SelfArgument.@Name = "Socket"
 
 	function meta:__tostring()
 		return string.format("socket[%s-%s-%s][%s]", self.family, self.socket_type, self.protocol, self.fd)
 	end
 
-	function M.create(
-		family: keysof<|AF.lookup|>,
-		socket_type: keysof<|SOCK.lookup|>,
-		protocol: keysof<|IPPROTO.lookup|>
-	)
+	function M.create(family: AddressFamily, socket_type: SocketType, protocol: Protocol)
 		local fd, err, num = socket.create(
 			AF.strict_lookup(family),
 			SOCK.strict_lookup(socket_type),
@@ -1094,12 +1390,22 @@ do
 	end
 
 	function meta:close()
+		if self._closed or self.fd == nil or is_invalid_socket(self.fd) then
+			return true
+		end
+
+		local fd = self.fd
+		self._closed = true
+		self.fd = nil
+
 		if self.on_close then self:on_close() end
 
-		return socket.close(self.fd)
+		return socket.close(fd)
 	end
 
 	function meta:set_blocking(b: boolean)
+		if not self.fd then return nil, "closed", errno.EBADF end
+
 		local ok, err, num = socket.blocking(self.fd, b)
 
 		if ok then self.blocking = b end
@@ -1107,21 +1413,54 @@ do
 		return ok, err, num
 	end
 
-	--[[
-	function meta:set_option(
-		key: keysof<|SO.lookup|> | keysof<|TCP.lookup|>,
-		val: boolean | number | cdata,
-		level: "tcp" | "udp"
-	)
-		level = level or "socket"
+	local level_options = {socket = SO, tcp = TCP}
 
-		if key:lower() == "rcvtimeo" then
+	local function option_level(key: SocketOption | TcpOption)
+		if TCP.lookup[key as any] and not SO.lookup[key as any] then return "tcp" end
+
+		return "socket"
+	end
+
+	local timeval = ffi.typeof[[
+		struct {
+			long tv_sec;
+			long tv_usec;
+		}
+	]]
+
+	function meta:set_option(key: SocketOption | TcpOption, val: boolean | number | cdata, level: nil | "socket" | "tcp")
+		if not self.fd then return nil, "closed", errno.EBADF end
+
+		level = level or option_level(key)
+
+		if
+			ffi.os == "Windows" and
+			key:lower() == "broadcast" and
+			self.socket_type == "stream"
+		then
+			if type(val) == "boolean" then
+				self._broadcast_fake = val and 1 or 0
+			elseif type(val) == "number" then
+				self._broadcast_fake = val
+			elseif type(val) == "cdata" then
+				self._broadcast_fake = val[0] as number
+			end
+
+			return true
+		end
+
+		if key:lower() == "rcvtimeo" or key:lower() == "sndtimeo" then
+			if type(val) ~= "number" then
+				error("timeout must be a number of milliseconds, got " .. type(val), 2)
+			end
+
 			if ffi.os == "Windows" then
 				val = ffi.new("int[1]", val)
 			else
-				local usec = val * 1000
-				val = ffi.new("struct timeval")
-				val.tv_usec = usec
+				local tv = timeval()
+				tv.tv_sec = math.floor(val / 1000)
+				tv.tv_usec = (val % 1000) * 1000
+				val = tv
 			end
 		else
 			if type(val) == "boolean" then
@@ -1133,164 +1472,204 @@ do
 			end
 		end
 
-		local env = SO
-
-		if level == "tcp" then env = TCP end
-
 		return socket.setsockopt(
 			self.fd,
 			SOL.strict_lookup(level),
-			env.strict_lookup(key),
+			-- the keys of SO are not the ones of TCP, the level says which it is, and the analyzer does not know that they go together
+			level_options[level].strict_lookup(key as any),
 			ffi.cast("void *", val),
 			ffi.sizeof(val)
 		)
 	end
-	]]
+
+	function meta:get_option(key: SocketOption | TcpOption, level: nil | "socket" | "tcp")
+		if not self.fd then return nil, "closed", errno.EBADF end
+
+		level = level or option_level(key)
+
+		if
+			ffi.os == "Windows" and
+			key:lower() == "broadcast" and
+			self.socket_type == "stream"
+		then
+			return self._broadcast_fake or 0
+		end
+
+		local val
+		local size
+
+		if key:lower() == "rcvtimeo" or key:lower() == "sndtimeo" then
+			if ffi.os == "Windows" then
+				val = ffi.new("int[1]")
+				size = ffi.new("uint32_t[1]", ffi.sizeof("int"))
+			else
+				val = timeval()
+				size = ffi.new("uint32_t[1]", ffi.sizeof(timeval))
+			end
+		else
+			val = ffi.new("int[1]")
+			size = ffi.new("uint32_t[1]", ffi.sizeof("int"))
+		end
+
+		local ok, err, num = socket.getsockopt(
+			self.fd,
+			SOL.strict_lookup(level),
+			-- the keys of SO are not the ones of TCP, the level says which it is, and the analyzer does not know that they go together
+			level_options[level].strict_lookup(key as any),
+			ffi.cast("void *", val),
+			size
+		)
+
+		if not ok then return ok, err, num end
+
+		-- val is an int[1], and a timeval for the timeouts when it is not windows, which is what is made above, the analyzer does not
+		-- know that the checks of the os are the same
+		if key:lower() == "rcvtimeo" or key:lower() == "sndtimeo" then
+			if ffi.os == "Windows" then
+				return (val as ffi.new<|"int[1]"|>)[0]
+			else
+				return tonumber((val as ffi.new<|timeval|>).tv_sec) * 1000 + tonumber((val as ffi.new<|timeval|>).tv_usec) / 1000
+			end
+		else
+			return (val as ffi.new<|"int[1]"|>)[0]
+		end
+	end
+
 	do
-		local function cast_value(val: boolean | number | cdata, key: string)
-			if type(val) == "boolean" then
-				return ffi.new("int[1]", val and 1 or 0)
-			elseif type(val) == "number" then
-				local n = val -- TODO
-				if key:lower() == "rcvtimeo" then
-					if ffi.os ~= "Windows" then
-						local usec = n * 1000 -- TODO
-						local tval = ffi.new("struct timeval")
-						tval.tv_usec = usec
-						return tval
+		local limit_paths = {
+			rcvbuf = "/proc/sys/net/core/rmem_max",
+			sndbuf = "/proc/sys/net/core/wmem_max",
+		}
+		local limits = {}
+
+		function M.get_buffer_limit(key: "rcvbuf" | "sndbuf")
+			if limits[key] == nil then
+				limits[key] = false
+
+				if ffi.os == "Linux" then
+					local file = io.open(limit_paths[key], "r")
+
+					if file then
+						limits[key] = tonumber(file:read("*l") as string) or false
+						file:close()
 					end
 				end
-
-				return ffi.new("int[1]", val)
-			elseif type(val) == "cdata" then
-				return val
 			end
 
-			error("unknown value type: " .. type(val), 3)
+			return limits[key] or nil
 		end
 
-		function meta:set_socket_option(key: keysof<|SO.lookup|>, val: boolean | number | cdata)
-			local val = cast_value(val, key)
-			return socket.setsockopt(
-				self.fd,
-				SOL.strict_lookup("socket"),
-				SO.strict_lookup(key),
-				ffi.cast("void *", val),
-				ffi.sizeof(val)
-			)
-		end
+		function meta:maximize_buffer(key: "rcvbuf" | "sndbuf", cap: number)
+			local current = assert(self:get_option(key))
+			local size = math.min(M.get_buffer_limit(key) or cap, cap)
 
-		function meta:set_tcp_option(key: keysof<|TCP.lookup|>, val: boolean | number | cdata)
-			local val = cast_value(val, key)
-			return socket.setsockopt(
-				self.fd,
-				SOL.strict_lookup("tcp"),
-				TCP.strict_lookup(key),
-				ffi.cast("void *", val),
-				ffi.sizeof(val)
-			)
+			while size > current do
+				if self:set_option(key, size) then break end
+
+				size = math.floor(size / 2)
+			end
+
+			return assert(self:get_option(key))
 		end
 	end
 
-	function meta:settimeout(t: number)
-		self:set_socket_option("rcvtimeo", t)
-	end
+	-- address: the host's numeric address when it was resolved already (the host still names it to the connection, tls
+	-- sends it as the server name)
+	function meta:connect(host: nil | string | AddressInfo, service: nil | string | number, address: nil | string | AddressInfo)
+		if not self.fd then return nil, "closed", errno.EBADF end
 
-	function meta:connect(host: string | AddressInfo, service: string)
-		local res
+		local res, err = M.find_first_address_info(
+			address or host,
+			service,
+			nil,
+			self.family,
+			self.socket_type,
+			self.protocol
+		)
 
-		if type(host) == "table" and host.addrinfo then
-			res = host
-		else
-			local res_, err = M.find_first_address(
-				host,
-				service,
-				{
-					family = self.family,
-					socket_type = self.socket_type,
-					protocol = self.protocol,
-				}
-			)
-
-			if not res_ then return res_, err end
-
-			res = res_
-		end
+		if not res then return res, err end
 
 		local ok, err, num = socket.connect(self.fd, res.addrinfo.ai_addr, res.addrinfo.ai_addrlen)
 
-		if not ok and self.blocking then
-			if timeout_messages[num] then
+		if not ok then
+			if not self.blocking and timeout_messages[num] then
 				self.timeout_connected = {host, service}
 				return true
 			end
-		elseif self.on_connect then
-			self:on_connect(host, service)
+
+			if timeout_messages[num] then return nil, "timeout", num end
+
+			return ok, err, num
 		end
 
-		if not ok then return ok, err, num end
+		if self.on_connect then self:on_connect(host, service) end
 
 		return true
 	end
 
-	function meta:poll_connect()
+	function meta:try_connect()
 		if self.on_connect and self.timeout_connected and self:is_connected() then
 			local ok, err, num = self:on_connect(unpack(self.timeout_connected))
-			self.timeout_connected = nil
+
+			if ok or (err ~= "tryagain" and err ~= "connecting") then
+				self.timeout_connected = nil
+			end
+
 			return ok, err, num
 		end
 
-		return nil, "timeout"
+		return nil, "tryagain"
 	end
 
-	function meta:bind(host: nil | string | AddressInfo, service: string | number | nil)
+	function meta:bind(host: nil | string | AddressInfo, service: nil | string | number)
+		if not self.fd then return nil, "closed", errno.EBADF end
+
 		if host == "*" then host = nil end
 
-		if type(service) == "number" then service = tostring(service) end
+		local res, err = M.find_first_address_info(
+			host,
+			service,
+			nil,
+			self.family,
+			self.socket_type,
+			self.protocol
+		)
 
-		local res
-
-		if type(host) == "table" and host.addrinfo then
-			res = host
-		else
-			local res_, err = M.find_first_address(
-				host,
-				service,
-				{
-					family = self.family,
-					socket_type = self.socket_type,
-					protocol = self.protocol,
-				}
-			)
-
-			if not res_ then return res_, err end
-
-			res = res_
-		end
+		if not res then return res, err end
 
 		return socket.bind(self.fd, res.addrinfo.ai_addr, res.addrinfo.ai_addrlen)
 	end
 
-	function meta:listen(max_connections: number | nil)
+	function meta:listen(max_connections: nil | number)
+		if not self.fd then return nil, "closed", errno.EBADF end
+
 		max_connections = max_connections or e.SOMAXCONN
 		return socket.listen(self.fd, max_connections)
 	end
 
 	function meta:accept()
-		local address = ffi.new("struct sockaddr_in[1]")
-		local fd, _ = socket.accept(
+		if not self.fd then return nil, "closed", errno.EBADF end
+
+		local address = sockaddr_in()
+		local fd, err, num = socket.accept(
 			self.fd,
-			ffi.cast("struct sockaddr *", address),
+			ffi.cast(sockaddr_ptr, address),
 			ffi.new("unsigned int[1]", ffi.sizeof(address))
 		)
 
-		if fd ~= socket.INVALID_SOCKET then
+		if not self.blocking and timeout_messages[num] then
+			return nil, "tryagain", num
+		end
+
+		if timeout_messages[num] then return nil, "timeout", num end
+
+		if not is_invalid_socket(fd) then
 			local client = setmetatable(
 				{
 					fd = fd,
-					family = "unknown",
-					socket_type = "unknown",
-					protocol = "unknown",
+					family = self.family,
+					socket_type = self.socket_type,
+					protocol = self.protocol,
 					blocking = true,
 				},
 				meta
@@ -1303,12 +1682,6 @@ do
 			return client
 		end
 
-		local err, num = socket.lasterror()
-
-		if self.blocking and timeout_messages[num] then
-			return nil, "timeout", num
-		end
-
 		if self.debug then
 			print(tostring(self), ": accept error", num, ":", err)
 		end
@@ -1316,11 +1689,31 @@ do
 		return nil, err, num
 	end
 
+	function meta:poll(timeout: nil | number, ...: ...PollFlag)
+		if not self.fd then return nil, "closed", errno.EBADF end
+
+		local results, count = M.poll({{self, {...}}}, timeout)
+
+		if not results then return results, count end
+
+		if count == 0 then return true end
+
+		-- poll gives a result for the sockets that it was given, and there is one when the count is not 0
+		return (results[1] as results[1] ~ nil).events
+	end
+
 	function meta:is_connected()
 		local ip, service, num = self:get_peer_name()
 		local ip2, service2, _ = self:get_name()
 
-		if not ip and (num == errno.ECONNRESET or num == errno.ENOTSOCK) then
+		if
+			not ip and
+			(
+				num == errno.ECONNRESET or
+				num == errno.ENOTSOCK or
+				num == errno.EBADF
+			)
+		then
 			return false, service, num
 		end
 
@@ -1332,25 +1725,27 @@ do
 	end
 
 	function meta:get_peer_name()
-		local data = ffi.new("struct sockaddr_in")
+		if not self.fd then return nil, "closed", errno.EBADF end
+
+		local data = sockaddr_in()
 		local len = ffi.new("unsigned int[1]", ffi.sizeof(data))
-		local ok, err, num = socket.getpeername(self.fd, ffi.cast("struct sockaddr *", data), len)
+		local ok, err, num = socket.getpeername(self.fd, ffi.cast(sockaddr_ptr, data), len)
 
 		if not ok then return ok, err, num end
 
-		return ffi.string(assert(socket.inet_ntoa(data.sin_addr))),
-		socket.ntohs(data.sin_port)
+		return ffi.string(socket.inet_ntoa(data.sin_addr)), socket.ntohs(data.sin_port)
 	end
 
 	function meta:get_name()
-		local data = ffi.new("struct sockaddr_in")
+		if not self.fd then return nil, "closed", errno.EBADF end
+
+		local data = sockaddr_in()
 		local len = ffi.new("unsigned int[1]", ffi.sizeof(data))
-		local ok, err, num = socket.getsockname(self.fd, ffi.cast("struct sockaddr *", data), len)
+		local ok, err, num = socket.getsockname(self.fd, ffi.cast(sockaddr_ptr, data), len)
 
 		if not ok then return ok, err, num end
 
-		return ffi.string(assert(socket.inet_ntoa(data.sin_addr))),
-		socket.ntohs(data.sin_port)
+		return ffi.string(socket.inet_ntoa(data.sin_addr)), socket.ntohs(data.sin_port)
 	end
 
 	local default_flags = 0
@@ -1362,6 +1757,10 @@ do
 	end
 
 	function meta:send(data: string, flags: nil | number, addr: nil | AddressInfo)
+		if not self.fd then return nil, "closed", errno.EBADF end
+
+		if addr and not addr.addrinfo then return nil, "freed" end
+
 		flags = flags or default_flags
 
 		if self.on_send then return self:on_send(data, flags) end
@@ -1369,9 +1768,23 @@ do
 		local len, err, num
 
 		if addr then
-			len, err, num = socket.sendto(self.fd, data, #data, flags, addr.addrinfo.ai_addr, addr.addrinfo.ai_addrlen)
+			-- addr.addrinfo is there, it was checked with the address above, which the analyzer does not follow (not (addr and not addr.addrinfo))
+			len, err, num = socket.sendto(
+				self.fd,
+				data,
+				#data,
+				flags,
+				(addr.addrinfo as AddrinfoPtr).ai_addr,
+				(addr.addrinfo as AddrinfoPtr).ai_addrlen
+			)
 		else
 			len, err, num = socket.send(self.fd, data, #data, flags)
+		end
+
+		if timeout_messages[num] then
+			if not self.blocking then return nil, "tryagain", num end
+
+			return nil, "timeout", num
 		end
 
 		if not len then return len, err, num end
@@ -1379,50 +1792,69 @@ do
 		if len > 0 then return len end
 	end
 
-	function meta:receive_from(address: nil | AddressInfo, size: nil | number, flags: nil | number)
-		local src_addr
-		local src_addr_size
-
-		if not address then
-			src_addr = ffi.new("struct sockaddr_in[1]")
-			src_addr_size = ffi.sizeof("struct sockaddr_in")
-		else
-			src_addr = address.addrinfo.ai_addr
-			src_addr_size = address.addrinfo.ai_addrlen
-		end
-
-		return self:receive(size, flags, src_addr, src_addr_size)
+	function meta:receive_from(size: nil | number, flags: nil | number)
+		return self:receive(size, flags, true)
 	end
 
-	function meta:receive(
-		size: nil | number,
-		flags: nil | number,
-		src_address: nil | ffi.new<|"struct sockaddr *"|> | ffi.new<|"struct sockaddr_in*"|>,
-		address_len: nil | number
-	)
+	function meta:receive(size: nil | number, flags: nil | number, return_address: nil | boolean)
+		if not self.fd then return nil, "closed", errno.EBADF end
+
 		size = size or 64000
-		local buff = ffi.new("char[?]", size as number)
+		local buff = self.receive_buffer
+
+		-- receive_buffer_size is set where receive_buffer is
+		if not buff or (self.receive_buffer_size as number) < size then
+			buff = ffi.new("char[?]", size)
+			self.receive_buffer = buff
+			self.receive_buffer_size = size
+		end
 
 		if self.on_receive then return self:on_receive(buff, size, flags) end
 
 		local len, err, num
-		local len_res
+		local addrinfo
 
-		if src_address then
-			len_res = ffi.new("int[1]", address_len)
+		if return_address then
+			local src_address = self.receive_address
+
+			if not src_address then
+				src_address = sockaddr_in_boxed()
+				self.receive_address = src_address
+				self.receive_address_length = int_box()
+			end
+
+			-- it is made where receive_address is
+			local ai_addrlen_res = self.receive_address_length as ffi.new<|int_box|>
+			ai_addrlen_res[0] = ffi.sizeof(sockaddr_in)
 			len, err, num = socket.recvfrom(
 				self.fd,
 				buff,
-				ffi.sizeof(buff),
+				size,
 				flags or 0,
-				ffi.cast("struct sockaddr *", src_address),
-				len_res
+				ffi.cast(sockaddr_ptr, src_address),
+				ai_addrlen_res
 			)
+
+			if len and len > 0 then
+				local addr_len = math.max(tonumber(ai_addrlen_res[0]) or 0, 0)
+				local addr_storage = ffi.new("uint8_t[?]", math.max(addr_len, 1))
+
+				if addr_len > 0 then ffi.copy(addr_storage, src_address, addr_len) end
+
+				addrinfo = M.addressinfo(
+					addrinfo_out{
+						ai_addr = ffi.cast(sockaddr_ptr, addr_storage),
+						ai_addrlen = addr_len,
+						ai_family = AF.strict_lookup(self.family),
+					}
+				)
+				addrinfo._ai_addr_storage = addr_storage
+			end
 		else
-			len, err, num = socket.recv(self.fd, buff, ffi.sizeof(buff), flags or 0)
+			len, err, num = socket.recv(self.fd, buff, size, flags or 0)
 		end
 
-		if num == errno.ECONNRESET then
+		if num == errno.ECONNRESET or num == errno.EBADF then
 			self:close()
 
 			if self.debug then print(tostring(self), ": closed") end
@@ -1431,7 +1863,13 @@ do
 		end
 
 		if not len then
-			if self.blocking and timeout_messages[num] then
+			if not self.blocking and timeout_messages[num] then
+				return nil, "tryagain", num
+			end
+
+			if timeout_messages[num] then
+				if self.debug then print(tostring(self), ": timeout") end
+
 				return nil, "timeout", num
 			end
 
@@ -1440,240 +1878,23 @@ do
 			return len, err, num
 		end
 
+		if len == 0 then
+			if self.debug then print(tostring(self), ": connection closed by peer") end
+
+			return nil, "closed", 0
+		end
+
 		if len > 0 then
 			if self.debug then print(tostring(self), ": received ", len, " bytes") end
 
-			if src_address then
-				return ffi.string(buff, len),
-				{
-					addrinfo = {
-						ai_addr = ffi.cast("struct sockaddr *", src_address),
-						ai_addrlen = len_res[0],
-					},
-					family = self.family,
-					get_port = addrinfo_get_port,
-					get_ip = addrinfo_get_ip,
-				} as AddressInfo -- this is a lie, but need to restructure the code to avoid it
-			end
-
-			return ffi.string(buff, len)
+			return ffi.string(buff, len), addrinfo
 		end
 
 		return nil, err, num
 	end
 end
 
-function M.bind(host: string, service: string)
-	local info, err = M.find_first_address(
-		host,
-		service,
-		{
-			family = "inet",
-			socket_type = "stream",
-			protocol = "tcp",
-			flags = {"passive"},
-		}
-	)
-
-	if not info then return info, err end
-
-	local server, num
-	server, err, num = M.create(info.family, info.socket_type, info.protocol)
-
-	if not server then return server, err, num end
-
-	server:set_socket_option("reuseaddr", 1)
-	local ok
-	ok, err, num = server:bind(info)
-
-	if not ok then return ok, err, num end
-
-	server:set_socket_option("sndbuf", 65536)
-	server:set_socket_option("rcvbuf", 65536)
-	return server
-end
-
-local type TEST = true
-
-if TEST then
-	local socket = M
-
-	do
-		local x = socket.get_address_info({host = "www.google.com"})
-
-		for _, info in ipairs((assert(x))) do
-			print("================================")
-			print("host: ", info.host)
-			print("service: ", info.service)
-			print("ip: ", info:get_ip())
-			print("port: ", info:get_port())
-			print("family: ", info.family)
-			print("socket_type: ", info.socket_type)
-			print("protocol: ", info.protocol)
-			print("addrinfo: ", info.addrinfo)
-			print("flags: ")
-
-			for k, v in pairs(info.flags) do
-				print("\t", k, v)
-			end
-
-			print("ai_flags: ", info.addrinfo.ai_flags)
-			print("ai_family: ", info.addrinfo.ai_family)
-			print("ai_socktype: ", info.addrinfo.ai_socktype)
-			print("ai_protocol: ", info.addrinfo.ai_protocol)
-			print("ai_addrlen: ", info.addrinfo.ai_addrlen)
-			print("ai_canonname: ", info.addrinfo.ai_canonname)
-			print("ai_addr: ", info.addrinfo.ai_addr)
-			print("ai_next: ", info.addrinfo.ai_next)
-			print("================================")
-		end
-	end
-
-	do -- blocking server
-		print("goto http://127.0.0.1:5001")
-
-		do -- server
-			local host = nil
-			local port = 5001
-			local info = assert(
-				socket.find_first_address(
-					"*",
-					port,
-					{
-						family = "inet",
-						socket_type = "stream",
-						protocol = "tcp",
-						flags = {"passive"}, -- fill in ip
-					}
-				)
-			)
-			-- Create a SOCKET for connecting to server
-			local server = assert(socket.create(info.family, info.socket_type, info.protocol))
-			server:set_socket_option("reuseaddr", 1)
-			assert(server:bind(info))
-			assert(server:listen())
-			local body = "<html><body><h1>hello world</h1></body></html>"
-			local header = "[HTTP/1.1 200 OK\r\n" .. "Server: masrv/0.1.0\r\n" .. "Date: Thu, 28 Mar 2013 22:16:09 GMT\r\n" .. "Content-Type: text/html\r\n" .. "Connection: Keep-Alive\r\n" .. "Content-Length: " .. #body .. "\r\n" .. "Last-Modified: Wed, 21 Sep 2011 14:34:51 GMT\r\n" .. "Accept-Ranges: bytes\r\n" .. "\r\n"
-			local content = header .. body
-
-			while true do
-				local client, err = server:accept()
-
-				if client then
-					assert(client:send(content))
-					print("client connected ", tostring(client))
-					local str, err = client:receive()
-
-					if str then
-						print(str)
-						client:close()
-					elseif err == "closed" then
-						client:close()
-					end
-				end
-
-				break
-			end
-		end
-	end
-
-	do -- non blocking client
-		local host = "www.freebsd.no"
-		local socket = assert(socket.create("inet", "stream", "tcp"))
-		assert(socket:connect(host, "http"))
-		assert(socket:set_blocking(false))
-
-		while true do
-			if socket:is_connected() then
-				assert(
-					socket:send(
-						"GET / HTTP/1.1\r\n" .. "Host: " .. host .. "\r\n" .. "User-Agent: Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:64.0) Gecko/20100101 Firefox/64.0\r\n" .. "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\r\n" .. "Accept-Language: nb,nb-NO;q=0.9,en;q=0.8,no-NO;q=0.6,no;q=0.5,nn-NO;q=0.4,nn;q=0.3,en-US;q=0.1\r\n" .. --"Accept-Encoding: gzip, deflate\r\n"..
-							"DNT: 1\r\n" .. "Connection: keep-alive\r\n" .. "Upgrade-Insecure-Requests: 1\r\n" .. "\r\n"
-					)
-				)
-				local str = ""
-				local total_length
-
-				while true do
-					local chunk, err = socket:receive()
-
-					if chunk then
-						str = str .. chunk
-
-						if not total_length then
-							total_length = assert(tonumber(assert(str:match("Content%-Length: (%d+)"))))
-						end
-
-						if #str >= total_length then
-							print(str)
-							return
-						end
-					elseif err ~= "timeout" then
-						if type(err) == "string" then error(err) end
-					end
-
-					break
-				end
-			else
-				socket:poll_connect()
-			end
-
-			break
-		end
-	end
-
-	do
-		local update_server, update_client
-		local port = 8080
-		local address = assert(socket.find_first_address("*", port))
-
-		do -- server
-			local server = assert(socket.create("inet", "dgram", "udp"))
-			assert(server:set_blocking(false))
-			assert(server:bind(address))
-			print("hosting at ", address:get_ip(), address:get_port())
-
-			function update_server()
-				local data, addr = server:receive_from()
-
-				if data then
-					if type(addr) == "table" then
-						assert(server:send_to(addr, "hello from server " .. os.clock()))
-					end
-				elseif addr ~= "timeout" then
-					if type(addr) == "string" then error(addr) end
-				end
-			end
-		end
-
-		do -- client
-			local client = assert(socket.create("inet", "dgram", "udp"))
-			assert(client:set_blocking(false))
-			local next_send = 0
-
-			function update_client()
-				if next_send < os.clock() then
-					assert(client:send_to(address, "hello from client " .. os.clock()))
-					next_send = os.clock() + math.random() + 0.5
-				end
-
-				local data, addr = client:receive_from(address)
-
-				if data then
-					if type(addr) == "table" then print(data, addr:get_ip(), addr:get_port()) end
-				elseif type(addr) == "string" and addr ~= "timeout" then
-					error(addr)
-				end
-			end
-		end
-
-		while true do
-			update_server()
-			update_client()
-
-			break
-		end
-	end
-end
-
+M.e = e
+M.errno = errno
+M.socket = socket
 return M
