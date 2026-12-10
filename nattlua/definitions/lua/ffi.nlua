@@ -132,7 +132,8 @@ function TCType<|T: ConstructorArgument|>
 	local type is_pointer = type(T) == "table" and keysof<|T|> == number
 	return {
 		T = T,
-		@TypeOverride = "ctype",
+		-- a ctype is a cdata to lua, type(ffi.typeof("int")) is "cdata"
+		@TypeOverride = "cdata",
 		@MetaTable = self,
 		__is_ctype = true,
 		__is_pointer = is_pointer,

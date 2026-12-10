@@ -823,3 +823,11 @@ analyze[=[
 	local w = ffi.new("struct { int x; int y; }", {x = ffi.cast("int", 5)})
 	attest.equal(w.y, _ as number)
 ]=]
+
+-- a ctype is a cdata to lua, type() of it is cdata
+analyze[=[
+	local ctype = ffi.typeof("int")
+	attest.equal(type(ctype), "cdata")
+	attest.equal(type(ctype()), "cdata")
+	attest.equal(type(ffi.typeof("struct { int a; }*")), "cdata")
+]=]
