@@ -34,10 +34,35 @@ do
 	-- is made further down, where what it needs is
 	local reached_by_every_way--[[#: function=(LexicalScope | false, LexicalScope, List<|Mutation|>, number)>(boolean)]]
 
+	-- whether a scope that is in a branch of an if (or is it) and the scope that reads the value are in different branches of it
+	local function in_sibling_branch(mutation_scope--[[#: LexicalScope]], scope--[[#: LexicalScope]])--[[#: boolean]]
+		for _, branch in ipairs(mutation_scope.ParentList--[[# as List<|LexicalScope|>]]) do
+			if branch:GetStatementType() == "statement_if" and not branch:IsConditionScope() then
+				if branch == scope or scope:Contains(branch) or branch:Contains(scope) then
+					-- the one that reads it is in this branch, or this one is in what it reads from
+					return false
+				end
+
+				if scope:BelongsToIfStatement(branch) then return true end
+
+				for _, reading in ipairs(scope.ParentList--[[# as List<|LexicalScope|>]]) do
+					if reading:GetStatementType() == "statement_if" and reading:BelongsToIfStatement(branch) then
+						return true
+					end
+				end
+			end
+		end
+
+		return false
+	end
+
 	local function is_part_of_sibling_scope(mut--[[#: Mutation]], scope--[[#: LexicalScope]])--[[#: boolean | nil]]
 		if scope == mut.scope then return false end
 
 		if scope:BelongsToIfStatement(mut.scope) then return true end
+
+		-- the mutation is in a scope in the branch of an if, and the read is in another branch of it
+		if in_sibling_branch(mut.scope, scope) then return true end
 
 		return mut.from_tracking and not mut.scope:Contains(scope)
 	end

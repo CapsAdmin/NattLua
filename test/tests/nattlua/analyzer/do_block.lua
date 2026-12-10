@@ -212,3 +212,34 @@ analyze[[
         attest.equal(flags, _ as number | 0 | 16384)
     end
 ]]
+
+-- what is set in an if in a branch is not what is known in the other branch of the if that it is in
+analyze[[
+    local function f(val: boolean | number, c: boolean, d: boolean)
+        if c then
+            if d then val = 1 else val = 2 end
+        else
+            attest.equal(val, _ as boolean | number)
+        end
+    end
+]]
+analyze[[
+    local function f(val: boolean | number, c: boolean, d: boolean)
+        if c then
+            if d then val = 1 else val = 2 end
+        else
+            if d then
+                attest.equal(val, _ as boolean | number)
+            end
+        end
+    end
+]]
+analyze[[
+    local function f(val: boolean | number, key: string)
+        if key:lower() == "a" or key:lower() == "b" then
+            if key == "x" then val = 1 else val = 2 end
+        else
+            attest.equal(val, _ as boolean | number)
+        end
+    end
+]]
