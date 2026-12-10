@@ -252,6 +252,9 @@ function META:GetArrayLength()--[[#: TBaseType]]
 end
 
 function META:FollowsContract(contract--[[#: TTable]])--[[#: boolean, Reason | string | nil]]
+	-- it is what it is, as it is for every other type (a ref argument is checked against itself)
+	if self == contract then return true end
+
 	if self:IsSuppressed() then return true end
 
 	if self:GetContract() == contract then return true end

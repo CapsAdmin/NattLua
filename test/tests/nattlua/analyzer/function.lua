@@ -1105,3 +1105,22 @@ analyze[[
 
     unknown(PANEL)
 ]]
+
+-- a ref argument is what it is given, which it is a subset of, also when it is a table that has a key that is a string and keys that are not
+analyze[[
+    local t = {a = 1}
+    t[_ as string] = "x"
+
+    local function f(x: ref any) return x end
+
+    f(t)
+]]
+analyze[[
+    local t = {a = function(x: number) return x end}
+    t[_ as string] = function() return 1 end
+
+    local function f(x: ref any) return x end
+
+    f(t)
+    f(t)
+]]
