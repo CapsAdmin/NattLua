@@ -94,7 +94,8 @@ if has_ffi--[[# as false]] then
 	end
 
 	local ctype
-	local refs = setmetatable({}, {_mode = "kv"})
+	-- the strings the pointers of a code object point into, for as long as the code object is used
+	local refs = setmetatable({}, {__mode = "k"})
 
 	function META.New(lua_code--[[#: string]], name--[[#: string | nil]])
 		name = name or callstack.get_line(2)
