@@ -776,3 +776,19 @@ analyze[=[
 		attest.equal(b, _ as cdata)
 	end
 ]=]
+
+-- a struct that is made with a table of the fields that are given has the others as what they are
+analyze[=[
+	local ctype = ffi.typeof([[struct {
+		int a;
+		int b;
+		int c;
+	}]])
+	local v = ctype({b = 2})
+	attest.equal(v.a, _ as number)
+	attest.equal(v.b, _ as 2)
+	attest.equal(v.c, _ as number)
+	local w = ffi.new("struct { int x; int y; }", {y = 3})
+	attest.equal(w.x, _ as number)
+	attest.equal(w.y, _ as 3)
+]=]

@@ -40,21 +40,30 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 				end
 			end
 		elseif type(T) == "table" then
-			local type i = 1
+			local type first = select(1, ...)
 
-			for k, v in pairs(T) do
-				local type l = select(i, ...)
-
-				if type(l) == "string" then
-
-				-- do nothing, strings are converted to numbers
-				elseif type(l) == "table" then
-					T[k] = rawget(l, k) or v
-				else
-					T[k] = l
+			if type(first) == "table" then
+				-- one table with the fields that are given by name, the rest are what they are
+				for k, v in pairs(T) do
+					T[k] = rawget(first, k) or v
 				end
+			else
+				local type i = 1
 
-				i = i + 1
+				for k, v in pairs(T) do
+					local type l = select(i, ...)
+
+					if type(l) == "string" then
+
+					-- do nothing, strings are converted to numbers
+					elseif type(l) == "table" then
+						T[k] = rawget(l, k) or v
+					else
+						T[k] = l
+					end
+
+					i = i + 1
+				end
 			end
 		else
 			T = ...
