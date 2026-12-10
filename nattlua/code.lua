@@ -39,9 +39,22 @@ if has_ffi--[[# as false]] then
 		name_len = number,
 	}]]
 	local ffi_string = ffi.string
+	-- the strings the pointers of a code object point into, for as long as the code object is used, and the
+	-- text of it as a string once it was asked for
+	local refs = setmetatable({}, {__mode = "k"})
 
 	function META:GetString()
-		return ffi_string(self.BufferOffsetPlusOne, self.buffer_len)
+		local ref = refs[self]
+		local str = ref[3]
+
+		-- making the string again is comparing all of it with the string that it is, which is a lot for a
+		-- large text that is asked for at every place that is pointed at in it
+		if not str then
+			str = ffi_string(self.BufferOffsetPlusOne, self.buffer_len)
+			ref[3] = str
+		end
+
+		return str
 	end
 
 	function META:GetName()
@@ -94,8 +107,6 @@ if has_ffi--[[# as false]] then
 	end
 
 	local ctype
-	-- the strings the pointers of a code object point into, for as long as the code object is used
-	local refs = setmetatable({}, {__mode = "k"})
 
 	function META.New(lua_code--[[#: string]], name--[[#: string | nil]])
 		name = name or callstack.get_line(2)
