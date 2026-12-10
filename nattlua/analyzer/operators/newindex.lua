@@ -7,6 +7,7 @@ local LString = require("nattlua.types.string").LString
 local Any = require("nattlua.types.any").Any
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
+local LNumber = require("nattlua.types.number").LNumber
 local Tuple = require("nattlua.types.tuple").Tuple
 local ConstString = require("nattlua.types.string").ConstString
 local error_messages = require("nattlua.error_messages")
@@ -136,7 +137,24 @@ return {
 		end
 
 		-- a union of keys that are known
-		local function is_union_of_literal_keys(key--[[#: TypeObject]])
+		-- the keys a key that is one of several can be, for "a" | "b", and for t[#t + 1] = v where #t is 0 .. 2
+		local function expand_key(key--[[#: TypeObject]])
+			if key.Type == "range" then
+				local min, max = key:GetMin(), key:GetMax()
+
+				if min ~= math.floor(min) or max ~= math.floor(max) or max - min < 1 or max - min > 100 then
+					return false
+				end
+
+				local keys = {}
+
+				for i = min, max do
+					keys[#keys + 1] = LNumber(i)
+				end
+
+				return keys
+			end
+
 			if key.Type ~= "union" or key:GetCardinality() < 2 then return false end
 
 			for _, k in ipairs(key:GetData()) do
@@ -145,15 +163,17 @@ return {
 				end
 			end
 
-			return true
+			return key:GetData()
 		end
 
 		function META:NewIndexOperator(obj, key--[[#: TypeObject]], val--[[#: TypeObject]], raw--[[#: boolean | nil]], allow_nil_set--[[#: boolean | nil]])
 			if obj.Type == "any" then return true end
 
 			-- t[k] = v with k being "a" | "b" sets one of them, each of them is v or what it was
-			if obj.Type == "table" and self:IsRuntime() and is_union_of_literal_keys(key) then
-				for _, k in ipairs(key:GetData()) do
+			local expanded = obj.Type == "table" and self:IsRuntime() and expand_key(key)
+
+			if expanded then
+				for _, k in ipairs(expanded--[[# as List<|any|>]]) do
 					local merged = Union()
 					merged:AddType(val)
 					merged:AddType((obj--[[# as TTable]]):GetMutatedValue(k, self:GetScope()) or Nil())

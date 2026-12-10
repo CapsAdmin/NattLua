@@ -47,3 +47,49 @@ analyze[[
 
     attest.equal(#out, _ as 1 .. 2)
 ]]
+
+-- what is added with a key that is one of several, like the length that is not known, is added to one of them
+analyze[[
+    local function f(c: boolean, d: boolean)
+        local out = {}
+
+        if c then table.insert(out, 1) end
+
+        if d then table.insert(out, 2) end
+
+        attest.equal(#out, _ as 0 .. 2)
+    end
+]]
+analyze[[
+    local function f(c: boolean)
+        local out = {}
+
+        if c then table.insert(out, 1) end
+
+        if c then table.insert(out, 2) end
+
+        attest.equal(#out == 0, _ as boolean)
+    end
+]]
+analyze[[
+    local function f(list: List<|"a" | "b"|>)
+        local out = {}
+
+        for _, k in ipairs(list) do
+            if k ~= "a" then table.insert(out, k) end
+        end
+
+        attest.equal(#out == 0, _ as boolean)
+    end
+]]
+-- what is certain is
+analyze[[
+    local function f(c: boolean)
+        local out = {}
+        table.insert(out, 1)
+
+        if c then table.insert(out, 2) end
+
+        attest.equal(#out, _ as 1 .. 2)
+    end
+]]
