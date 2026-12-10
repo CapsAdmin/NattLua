@@ -42,6 +42,8 @@ META:GetSet("AnalyzerFunction", false--[[# as false | Function]])
 META:IsSet("ArgumentsInferred", false--[[# as boolean]])
 META:IsSet("LiteralFunction", false--[[# as boolean]])
 META:GetSet("PreventInputArgumentExpansion", false)
+-- called with the analyzer and the arguments after a function without a body (like a c function) is called
+META:GetSet("AfterCall", false--[[# as false | function=(any, any)>()]])
 META:IsSet("InputArgumentsInferred", false--[[# as boolean]])
 META:GetSet("InputModifiers", false--[[# as TFunction.InputModifiers]])
 META:GetSet("OutputModifiers", false--[[# as TFunction.OutputModifiers]])
@@ -164,6 +166,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables)
 	copy.ExplicitOutputSignature = self.ExplicitOutputSignature
 	copy.ArgumentsInferred = self.ArgumentsInferred
 	copy.PreventInputArgumentExpansion = self.PreventInputArgumentExpansion
+	copy.AfterCall = self.AfterCall
 	copy.LiteralFunction = self.LiteralFunction
 	copy.InputArgumentsInferred = self.InputArgumentsInferred
 	copy.InputModifiers = self.InputModifiers
@@ -223,6 +226,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])
 	copy.ExplicitOutputSignature = self.ExplicitOutputSignature
 	copy.ArgumentsInferred = self.ArgumentsInferred
 	copy.PreventInputArgumentExpansion = self.PreventInputArgumentExpansion
+	copy.AfterCall = self.AfterCall
 	copy.LiteralFunction = self.LiteralFunction
 	copy.InputArgumentsInferred = self.InputArgumentsInferred
 	copy.InputModifiers = self.InputModifiers
@@ -332,6 +336,7 @@ function META.New(input--[[#: TTuple]], output--[[#: TTuple]])
 		ExplicitOutputSignature = false,
 		ArgumentsInferred = false,
 		PreventInputArgumentExpansion = false,
+		AfterCall = false,
 		InputSignature = input or false,
 		OutputSignature = output or false,
 		AnalyzerFunction = false,

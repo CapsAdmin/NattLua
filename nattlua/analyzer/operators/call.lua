@@ -227,7 +227,12 @@ do
 			return call_body(self, obj, input)
 		end
 
-		return call_function_signature(self, obj, input)
+		local ok, err = call_function_signature(self, obj, input)
+		local after_call = (obj--[[# as TFunction]]):GetAfterCall()
+
+		if ok and after_call then after_call(self, input) end
+
+		return ok, err
 	end
 
 	function function_call(self--[[#: TFunction]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]], not_recursive_call--[[#: boolean | nil]])
