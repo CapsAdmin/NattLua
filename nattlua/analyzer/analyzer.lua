@@ -41,7 +41,7 @@ do
 		elseif node.Type == "statement_while" then
 			AnalyzeWhile(self, node)
 		elseif node.Type == "statement_do" then
-			self:CreateAndPushScope()
+			self:CreateAndPushScope():SetStatement(node)
 			self:AnalyzeStatements(node.statements)
 			self:PopScope()
 		elseif node.Type == "statement_repeat" then

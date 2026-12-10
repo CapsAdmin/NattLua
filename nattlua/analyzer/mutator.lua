@@ -460,6 +460,20 @@ local function remove_dead_narrowing(list--[[#: List<|Mutation|>]], scope--[[#: 
 	end
 end
 
+-- A do block always runs, a write in it is a write in the scope around it. If it were not it would not be known that
+-- the write is in the branch of an if that the do is in, and the value from before the if would be a way to get past it
+local function without_do_blocks(scope--[[#: LexicalScope]])--[[#: LexicalScope]]
+	while scope:GetStatementType() == "statement_do" do
+		local parent = scope:GetParent()--[[# as LexicalScope | false]]
+
+		if not parent then break end
+
+		scope = parent
+	end
+
+	return scope
+end
+
 -- A write in the same scope as the write before it makes that one dead, nothing can see it any more.
 -- Not in a loop though, there the writes of all the iterations are what the value after the loop can
 -- be, and not narrowing, which says what the value is and does not change it.
@@ -489,6 +503,7 @@ do -- upvalues
 
 	function LinearMutator:Track(entry)
 		self:Init()
+		entry.scope = without_do_blocks(entry.scope)
 
 		if replaces_previous(self.mutations[#self.mutations], entry) then
 			table_remove(self.mutations)
@@ -575,6 +590,7 @@ do -- table
 	end
 
 	function HashedMutator:Track(entry)
+		entry.scope = without_do_blocks(entry.scope)
 		local hash = entry.hash
 		local bucket = self:InitBucket(hash, entry.scope, entry.key)
 		local mutations = bucket--[[# as List<|Mutation|>]]
