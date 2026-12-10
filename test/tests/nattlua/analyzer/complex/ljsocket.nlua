@@ -1423,7 +1423,7 @@ do
 	local level_options = {socket = SO, tcp = TCP}
 
 	local function option_level(key: SocketOption | TcpOption)
-		if TCP.lookup[key as any] and not SO.lookup[key as any] then return "tcp" end
+		if TCP.lookup[key] and not SO.lookup[key] then return "tcp" end
 
 		return "socket"
 	end
@@ -1557,7 +1557,8 @@ do
 					local file = io.open(limit_paths[key], "r")
 
 					if file then
-						limits[key] = tonumber(file:read("*l") as string) or false
+						local line = file:read("*l")
+						limits[key] = line and tonumber(line) or false
 						file:close()
 					end
 				end
@@ -1803,8 +1804,9 @@ do
 		size = size or 64000
 		local buff = self.receive_buffer
 
-		-- receive_buffer_size is set where receive_buffer is
-		if not buff or (self.receive_buffer_size as number) < size then
+		local buff_size = self.receive_buffer_size
+
+		if not buff or not buff_size or buff_size < size then
 			buff = ffi.new("char[?]", size)
 			self.receive_buffer = buff
 			self.receive_buffer_size = size
