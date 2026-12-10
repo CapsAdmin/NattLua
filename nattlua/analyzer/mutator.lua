@@ -31,6 +31,9 @@ do
 	local Union = require("nattlua.types.union").Union
 	local shallow_copy = require("nattlua.other.tablex").copy
 
+	-- is made further down, where what it needs is
+	local reached_by_every_way--[[#: function=(LexicalScope | false, LexicalScope, List<|Mutation|>, number)>(boolean)]]
+
 	local function is_part_of_sibling_scope(mut--[[#: Mutation]], scope--[[#: LexicalScope]])--[[#: boolean | nil]]
 		if scope == mut.scope then return false end
 
@@ -90,12 +93,21 @@ do
 	-- if the scope is a branch that comes after the other one in the same if statement, like an else after
 	-- the branch before it. The branch of the same statement from an earlier time, like the one of the last
 	-- time around a loop, is not
-	local function comes_after_branch(scope--[[#: LexicalScope]], other--[[#: LexicalScope]])--[[#: boolean]]
+	local function comes_after_branch(scope--[[#: LexicalScope]], other--[[#: LexicalScope]], mutations--[[#: List<|Mutation|>]])--[[#: boolean]]
 		-- the siblings are told by the scope, which is any, as a scope has scopes
 		local sibling = scope:GetPreviousConditionalSibling()
 
 		while sibling do
 			if sibling == other then return true end
+
+			-- the other is in the branch before, like the branch of an if in a branch, when it is set on all of the ways
+			-- through that branch
+			if
+				(sibling--[[# as LexicalScope]]):Contains(other) and
+				reached_by_every_way(other, sibling--[[# as LexicalScope]], mutations, 1)
+			then
+				return true
+			end
 
 			sibling = sibling:GetPreviousConditionalSibling()
 		end
@@ -118,7 +130,7 @@ do
 					-- the mutations of the branches before the else and of the else are all the ways to get past the
 					-- if, so it is only then that what was certain before it can't be seen
 					if
-						comes_after_branch(mut.scope, prev_mut.scope) and
+						comes_after_branch(mut.scope, prev_mut.scope, result) and
 						not prev_mut.scope:BelongsToIfStatement(scope) and
 						not prev_mut.scope:IsCertainFromScope(scope)
 					then
@@ -295,7 +307,7 @@ do
 		local others = {}--[[# as List<|LexicalScope|>]]
 
 		for _, child in ipairs(parent:GetChildren()--[[# as List<|LexicalScope|>]]) do
-			if child ~= branch and child:BelongsToIfStatement(branch) then
+			if child ~= branch and not child:IsConditionScope() and child:BelongsToIfStatement(branch) then
 				if child:IsElseConditionalScope() then has_else = true end
 
 				table_insert(others, child)
@@ -312,7 +324,7 @@ do
 	end
 
 	-- whether the scope is run on every way to get to where the value is read, going up from the scope
-	local function reached_by_every_way(
+	reached_by_every_way = function(
 		current--[[#: LexicalScope | false]],
 		scope--[[#: LexicalScope]],
 		mutations--[[#: List<|Mutation|>]],

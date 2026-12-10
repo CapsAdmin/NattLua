@@ -275,6 +275,8 @@ META:GetSet("PreviousConditionalSibling", false--[[# as any]])
 META:GetSet("NextConditionalSibling", false--[[# as any]])
 META:IsSet("ElseConditionalScope", false--[[# as boolean]])
 META:IsSet("LoopScope", false--[[# as boolean]])
+-- the scope that the condition of an elseif is looked at in, it is not one of the branches that the if goes to
+META:IsSet("ConditionScope", false--[[# as boolean]])
 
 function META:SetStatement(statement--[[#: any]])
 	self.statement = statement
@@ -556,6 +558,7 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		Falsy = false,
 		Parent = false,
 		LoopScope = false,
+		ConditionScope = false,
 		NextConditionalSibling = false,
 		PreviousConditionalSibling = false,
 		upvalues = {

@@ -30,6 +30,7 @@ return {
 
 				if blocks[1] then
 					else_scope = self:PushConditionalScope(statement, true, true)
+					else_scope:SetConditionScope(true)
 					self.narrowing_store:ApplyMutationsInIfElse(blocks, self)
 				end
 

@@ -74,3 +74,100 @@ analyze[[
 
     attest.equal(x, 2)
 ]]
+
+-- an if in a branch of an if, when every way through the inner one gives the value, the value from before is not a way past it
+analyze[[
+    local x
+
+    if _ as boolean then
+        if _ as boolean then
+            x = 1
+        else
+            x = 2
+        end
+    else
+        x = 3
+    end
+
+    attest.equal(x, _ as 1 | 2 | 3)
+]]
+analyze[[
+    local x
+
+    if _ as boolean then
+        if _ as boolean then
+            x = 1
+        elseif _ as boolean then
+            x = 2
+        else
+            x = 4
+        end
+    else
+        x = 3
+    end
+
+    attest.equal(x, _ as 1 | 2 | 3 | 4)
+]]
+analyze[[
+    local t = {}
+
+    if _ as boolean then
+        if _ as boolean then
+            t.f = 1
+        else
+            t.f = 2
+        end
+    else
+        t.f = 3
+    end
+
+    attest.equal(t.f, _ as 1 | 2 | 3)
+]]
+analyze[[
+    local x
+
+    if _ as boolean then
+        if _ as boolean then
+            if _ as boolean then
+                x = 1
+            else
+                x = 2
+            end
+        else
+            x = 3
+        end
+    else
+        x = 4
+    end
+
+    attest.equal(x, _ as 1 | 2 | 3 | 4)
+]]
+-- when it does not, it still is
+analyze[[
+    local x = 0
+
+    if _ as boolean then
+        if _ as boolean then
+            x = 1
+        end
+    else
+        x = 3
+    end
+
+    attest.equal(x, _ as 0 | 1 | 3)
+]]
+analyze[[
+    local x = 0
+
+    if _ as boolean then
+        if _ as boolean then
+            x = 1
+        elseif _ as boolean then
+            x = 2
+        end
+    else
+        x = 3
+    end
+
+    attest.equal(x, _ as 0 | 1 | 2 | 3)
+]]
