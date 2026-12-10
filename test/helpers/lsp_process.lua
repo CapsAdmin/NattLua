@@ -6,6 +6,12 @@ local process = require("test.helpers.process")
 local META = {}
 META.__index = META
 local DEFAULT_TIMEOUT = 15
+-- how long after the last change the server looks at a document, shorter than in an editor (0.25) so that
+-- the tests do not wait long for it
+local DEFAULT_REFRESH_DELAY = 0.05
+-- the time the server has after the refresh delay to look at the small documents of the tests and to say
+-- what it has to say about them
+local SETTLE_MARGIN = 0.15
 
 -- a directory to have the files of a workspace in, which is removed when the tests are done
 local function make_workspace()
@@ -55,6 +61,7 @@ function META.New(options)
 	self.workspace = options.workspace or make_workspace()
 	self.owns_workspace = not options.workspace
 	self.timeout = options.timeout or DEFAULT_TIMEOUT
+	self.refresh_delay = options.refresh_delay or DEFAULT_REFRESH_DELAY
 	self.env = options.env or {}
 	self.next_id = 0
 	-- everything that was said by the server, in order
@@ -67,7 +74,7 @@ function META.New(options)
 end
 
 function META:Start()
-	local env = {NATTLUA_LSP_NO_SESSION_LOG = "1"}
+	local env = {NATTLUA_LSP_NO_SESSION_LOG = "1", NATTLUA_LSP_REFRESH_DELAY = tostring(self.refresh_delay)}
 
 	for k, v in pairs(self.env) do
 		env[k] = v
@@ -170,6 +177,12 @@ function META:Wait(seconds)
 
 		self:Pump(left)
 	end
+end
+
+-- lets the server look at what was changed and say what it has to say about it, which is what a test waits
+-- for when it looks at everything that was said, or for something that is not said
+function META:Settle()
+	self:Wait(self.refresh_delay + SETTLE_MARGIN)
 end
 
 -- a place in what was said by the server, to look from there
@@ -343,7 +356,7 @@ end
 function META:Type(document, text)
 	self:Change(document, text)
 	-- longer than the server waits to refresh
-	self:Wait(0.4)
+	self:Settle()
 	return self:Request("textDocument/semanticTokens/full", {textDocument = {uri = document.uri}})
 end
 

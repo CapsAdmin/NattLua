@@ -94,7 +94,7 @@ test("an error that is still there after the text is changed is never reported a
 		assert(#document.diagnostics > 0)
 		-- the editor asks for the tokens of the new text, which the server reads
 		client:Type(document, "local b: string = 2\n")
-		client:Wait(1)
+		client:Settle()
 		local found
 
 		for _, message in ipairs(client:Messages(document.since)) do
@@ -139,7 +139,7 @@ test("a lot of changes in a row are looked at when they are done and not one by 
 			return #diagnostics == 2
 		end, 8)
 		assert(diagnostics, "the errors of the last text were not said")
-		client:Wait(1)
+		client:Settle()
 		local messages = client:Notifications("textDocument/publishDiagnostics", document.since)
 		-- the text was looked at once or twice and not for every one of the changes
 		assert(#messages <= 4, "the document was looked at " .. #messages .. " times for 30 changes")
@@ -683,7 +683,7 @@ test("text with syntax errors that is saved is not formatted and is not an error
 		-- the editor writes the file and tells the server that it did
 		client.workspace:Write("main.nlua", text)
 		client:Notify("textDocument/didSave", {textDocument = {uri = document.uri}})
-		client:Wait(0.5)
+		client:Settle()
 		local edits, err = client:Request(
 			"textDocument/formatting",
 			{textDocument = {uri = document.uri}, options = {tabSize = 4, insertSpaces = true}}

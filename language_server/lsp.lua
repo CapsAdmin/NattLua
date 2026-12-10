@@ -108,6 +108,13 @@ end
 local editor_helper = EditorHelper.New()
 lsp.editor_helper = editor_helper
 editor_helper.debug = false--[[# as boolean]]
+
+do
+	-- how long after the last change a document is looked at, which the tests of the server make short
+	local refresh_delay = tonumber(os.getenv("NATTLUA_LSP_REFRESH_DELAY") or "")
+
+	if refresh_delay then editor_helper.InteractiveRefreshDelay = refresh_delay end
+end
 editor_helper.OnYield = function(_--[[#: any]])
 	return lsp.Checkpoint()
 end

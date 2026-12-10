@@ -37,7 +37,7 @@ end
 -- the diagnostics that a document has when the server has had the time to say them, which is none if it
 -- never said anything
 local function settled(client, document)
-	client:Wait(1)
+	client:Settle()
 	local last = {}
 
 	for _, message in ipairs(client:Notifications("textDocument/publishDiagnostics", document.since)) do
@@ -95,7 +95,7 @@ test("a change of a file that is open is seen by the files that import it", func
 		local lib = client:Open("lib.nlua", LIB, {write = false})
 		-- both of them are shown, like in two editors next to each other
 		client:Show(main, lib)
-		client:Wait(0.5)
+		client:Settle()
 		-- the value that is passed to the function is a string now, which is in the file that is changed, and
 		-- the document that imports it is not changed
 		main.since = #client.inbox
@@ -116,7 +116,7 @@ test("saving a document keeps the errors it has", function()
 		assert(#document.diagnostics > 0)
 		document.since = #client.inbox
 		client:Notify("textDocument/didSave", {textDocument = {uri = document.uri}})
-		client:Wait(1)
+		client:Settle()
 
 		for _, message in ipairs(client:Notifications("textDocument/publishDiagnostics", document.since)) do
 			if message.params.uri == document.uri then
@@ -143,7 +143,7 @@ test("a document that is not visible is looked at when it becomes visible", func
 		local first = open(client, "first.nlua", "local a: string = 1\n")
 		-- opened, but it is a tab that is not shown
 		local second = client:Open("second.nlua", "local b: string = 2\n")
-		client:Wait(0.8)
+		client:Settle()
 		local before = client:Notifications("textDocument/publishDiagnostics", second.since)
 
 		for _, message in ipairs(before) do
@@ -259,7 +259,7 @@ test("a field that is a function is renamed, referenced and highlighted in all o
 		local main = open(client, "main.nlua", main_text)
 		local lib = client:Open("lib.nlua", LIB, {write = false})
 		client:Show(main, lib)
-		client:Wait(0.5)
+		client:Settle()
 
 		-- from a place where it is used, and from the place where it is declared
 		for _, where in ipairs{{main, main_text, "lib.|double(lib.value)"}, {lib, LIB, "lib.|double(n"}} do

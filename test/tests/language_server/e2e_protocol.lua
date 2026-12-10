@@ -497,7 +497,7 @@ test("the editor is asked to ask again when the server looked at the text, if it
 		local after = client:Mark()
 		client:Send({jsonrpc = "2.0", id = request.id, result = json.null})
 		client:Send({jsonrpc = "2.0", id = hints.id, result = json.null})
-		client:Wait(0.5)
+		client:Settle()
 
 		for _, message in ipairs(client:Messages(after)) do
 			assert(message.error == nil, "the answer of the editor was answered with an error: " .. json_of(message))
@@ -517,7 +517,7 @@ test("the editor is not asked to refresh anything when it did not say that it ca
 		client:WaitForDiagnostics(document)
 		local mark = client:Mark()
 		client:Change(document, DEFAULT_CODE .. "local y = 1\n")
-		client:Wait(1.2)
+		client:Settle()
 
 		for _, message in ipairs(client:Messages(mark)) do
 			assert(not (message.method and message.id ~= nil), "the editor was asked something: " .. json_of(message))
