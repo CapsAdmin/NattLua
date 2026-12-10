@@ -6,6 +6,7 @@ local ipairs = _G.ipairs
 local table_insert = _G.table.insert
 local table_remove = _G.table.remove
 local error_messages = require("nattlua.error_messages")
+local shared = require("nattlua.types.shared")
 local M = {}
 -- a value something was given in a scope, which of the scopes it is told by the scope
 --[[#local type Mutation = {
@@ -512,7 +513,9 @@ do
 						first_mutation.value.Type ~= "any" and
 						first_mutation.value.Type ~= "union" and
 						first_mutation.value.Type ~= "function" and
-						union:HasTypeObject(value)
+						union:HasTypeObject(value) and
+						-- a value that the first one has, like 5 and number, does not say that it was replaced
+						not shared.IsSubsetOf(value, first_mutation.value)
 					then
 						union:RemoveType(first_mutation.value)
 					end
@@ -564,10 +567,6 @@ at_call_site = function(scope--[[#: LexicalScope]])--[[#: LexicalScope]]
 		local caller = scope.CallerScope
 
 		if not caller or caller.UncalledFunctionScope then break end
-
-		local func = scope.node and scope.node:GetLastAssociatedType()
-
-		if func and func.Type == "function" and not func:IsCalled() then break end
 
 		scope = without_do_blocks(caller)
 	end

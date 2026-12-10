@@ -146,3 +146,11 @@ analyze[[
 
     attest.equal(t.x, _ as any | nil)
 ]]
+analyze[[
+    -- a value that is written in a branch, and that the value before it has, does not replace it
+    local t = {i = _ as number}
+
+    if math.random() > 0.5 then t.i = 5 end
+
+    attest.equal(t.i, _ as number | 5)
+]]

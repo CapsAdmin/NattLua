@@ -499,9 +499,16 @@ do
 			if func and func.Type ~= "function" then func = false end
 
 			if (func or scope.CallerScope) and not scope:FlowContains(from) then
-				if func and not func:IsCalled() then return true end
+				-- the scope of a call, it is as certain as the call. A function that is not called is analyzed at the
+				-- end (UncalledFunctionScope), what it does might not happen
+				if scope.CallerScope then
+					if scope.CallerScope.UncalledFunctionScope then return true end
 
-				if scope.CallerScope then return scope.CallerScope:IsFlowUncertainFromScope(from) end
+					return scope.CallerScope:IsFlowUncertainFromScope(from)
+				end
+
+				-- the function the node was made into last, which might not be the one of this scope
+				if func and not func:IsCalled() then return true end
 
 				return false
 			end

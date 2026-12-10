@@ -112,10 +112,16 @@ local function index_table(
 			end
 
 			if index.Type == "function" then
+				-- a key that was written to is what was written, the others are what __index gives
 				if self.mutator and self.mutator:HasMutations() then
-					local mutated = self:GetMutatedValue(key, analyzer:GetScope())
+					local hash = key:GetHashForMutationTracking()
+					local buckets = self.mutator:Get()
 
-					if mutated and mutated.Type ~= "symbol" then return mutated end
+					if hash ~= nil and buckets and buckets[hash] then
+						local mutated = self:GetMutatedValue(key, analyzer:GetScope())
+
+						if mutated and mutated.Type ~= "symbol" then return mutated end
+					end
 				end
 
 				analyzer:PushCurrentTypeTable(nil)
