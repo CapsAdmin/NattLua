@@ -63,8 +63,13 @@ if has_ffi--[[# as false]] then
 	end
 
 	function META:FindNearest(str--[[#: string]], start--[[#: number]])
-		for i = start, self.buffer_len do
-			if self:IsStringSlice(i, str) then return i + #str end
+		local len = #str
+		local first = str:byte(1)
+		local buffer = self.Buffer
+
+		-- only where the first byte is the same is the rest compared
+		for i = start, self.buffer_len - len + 1 do
+			if buffer[i] == first and self:IsStringSlice(i, str) then return i + len end
 		end
 	end
 
