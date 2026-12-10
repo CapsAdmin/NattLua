@@ -119,11 +119,17 @@ local function find_index(self--[[#: TUnion]], obj--[[#: any]])
 	for i = 1, len do
 		local v = data[i]--[[# as any]]
 
-		-- Check type first before expensive Equal call
-		if v.Type == obj_type and shared.Equal(v, obj) then
-			if obj_type ~= "function" or v:GetFunctionBodyNode() == obj:GetFunctionBodyNode() then
-				return i
-			end
+		-- functions of other bodies are not the same, which is cheaper to tell than whether they are Equal
+		if
+			v.Type == obj_type and
+			(
+				obj_type ~= "function" or
+				v:GetFunctionBodyNode() == obj:GetFunctionBodyNode()
+			)
+			and
+			shared.Equal(v, obj)
+		then
+			return i
 		end
 	end
 
