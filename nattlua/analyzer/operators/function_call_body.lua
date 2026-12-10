@@ -18,6 +18,8 @@ local shared = require("nattlua.types.shared")
 local function push_contract(self--[[#: Analyzer]], i--[[#: number]], arg--[[#: TypeObject]], contract--[[#: TypeObject]], arguments--[[#: TTuple]])
 	local env = self:GetScope():GetNearestFunctionScope()
 	;(arg--[[# as TTable]]):PushContract(contract)
+	-- the function sees the table as the contract says, what is known of it is for when it is back
+	table.insert(env.contract_snapshots, arg.mutator:Snapshot())
 	arg.mutator:Clear()
 	table.insert(env.contract_stack, arg)
 	arguments:Set(i, arg)
@@ -28,12 +30,22 @@ local function pop_contracts(self--[[#: Analyzer]])
 
 	if not env.contract_stack[1] then return end
 
-	for _, arg in ipairs(env.contract_stack) do
+	-- the last one that was given is the first to be given back, as the same table can be given more than once
+	for i = #env.contract_stack, 1, -1 do
+		local arg = env.contract_stack[i]
 		arg:PopContract()
-		arg.mutator:Clear()
+
+		if arg.mutator:HasWrites() then
+			-- it is not known what it is after what the function wrote
+			arg.mutator:Clear()
+		else
+			-- the function only looked at it
+			arg.mutator:Restore(env.contract_snapshots[i])
+		end
 	end
 
 	tablex.clear(env.contract_stack)
+	tablex.clear(env.contract_snapshots)
 end
 
 local function can_wrap_table_argument(contract--[[#: TypeObject]])

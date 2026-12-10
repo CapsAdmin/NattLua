@@ -1301,7 +1301,8 @@ do
 					scope = self:GetCreationScope()
 				end
 
-				table.insert(bucket, {scope = scope, value = val, contract = self:GetContract(), key = key})
+				-- initial says that it is what the table has, and not something that was written to it
+				table.insert(bucket, {scope = scope, value = val, contract = self:GetContract(), key = key, initial = true})
 			end
 		end
 	end

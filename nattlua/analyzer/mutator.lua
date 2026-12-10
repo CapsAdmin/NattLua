@@ -14,6 +14,8 @@ local M = {}
 	from_tracking = boolean | nil,
 	key = TypeObject | nil,
 	invalidation = boolean | nil,
+	-- what the table has, and not what was written to it
+	initial = boolean | nil,
 	hash = any,
 	limit = number,
 }]]
@@ -688,6 +690,54 @@ do -- table
 
 	function HashedMutator:HasMutations()
 		return self.mutations ~= false
+	end
+
+	-- What is known of the table that is not what was written to it, to be given back with Restore. The writes are not, the
+	-- table is shared by everything that has the type of it, and what was written to it somewhere else is not what the
+	-- function that is called has to do with
+	function HashedMutator:Snapshot()
+		if not self.mutations then return false end
+
+		local mutations, list = {}, {}
+
+		for hash, bucket in pairs(self.mutations--[[# as Map<|any, List<|Mutation|>|>]]) do
+			local copy = {}--[[# as {[number] = Mutation, invalidations = number | nil}]]
+
+			for _, mut in ipairs(bucket) do
+				if mut.from_tracking or mut.initial then table_insert(copy, mut) end
+			end
+
+			if copy[1] then
+				mutations[hash] = copy
+				table_insert(list, copy)
+			end
+		end
+
+		return {mutations = mutations, list = list}
+	end
+
+	function HashedMutator:Restore(snapshot--[[#: any]])
+		if not snapshot then
+			self.mutations = false
+			self.mutations_list = false
+			return
+		end
+
+		self.mutations = snapshot.mutations
+		self.mutations_list = snapshot.list
+	end
+
+	-- whether something was written to it, what is narrowed is not
+	function HashedMutator:HasWrites()
+		if not self.mutations then return false end
+
+		for _, bucket in ipairs(self.mutations_list--[[# as List<|List<|Mutation|>|>]]) do
+			for _, mut in ipairs(bucket) do
+				if not mut.from_tracking and not mut.initial then return true end
+			end
+		end
+
+		return false
 	end
 
 	function HashedMutator:RemoveScope(scope--[[#: LexicalScope]])
