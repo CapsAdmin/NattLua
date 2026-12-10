@@ -69,3 +69,11 @@ do
 	attest.equal(tonumber(x[0].foo), 1)
 	attest.equal(tonumber(x[1].foo), 2)
 end
+
+do
+	-- the fields that are not given are zero filled, they are still there
+	local cd = ffi.new<|"struct {int a; int b; int c;}", 1|>
+	attest.equal<|tonumber(cd.a), 1|>
+	attest.equal<|tonumber(cd.b), number|>
+	attest.equal<|tonumber(cd.c), number|>
+end

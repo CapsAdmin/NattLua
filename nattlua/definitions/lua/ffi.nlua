@@ -64,7 +64,10 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 				for k, v in pairs(T) do
 					local type l = select(i, ...)
 
-					if type(l) == "string" then
+					if type(l) == "nil" then
+
+					-- a field that is not given is zero filled, it is what the field is
+					elseif type(l) == "string" then
 
 					-- do nothing, strings are converted to numbers
 					elseif type(l) == "table" then
