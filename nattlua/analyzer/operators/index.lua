@@ -150,6 +150,36 @@ local function index_table(
 		return self:Get(key)
 	end
 
+	-- t[k] with k being "a" | "b" is t.a or t.b, a key the table does not have is nil
+	if
+		not raw and
+		not self:GetContract() and
+		not self:GetMetaTable() and
+		key.Type == "union" and
+		key:GetCardinality() >= 2 and
+		key:IsLiteral()
+	then
+		local union = Union()
+		local all_nil = true
+
+		for _, k in ipairs(key:GetData()) do
+			local val, err = index_table(analyzer, self, k, raw)
+
+			if not val then return val, err end
+
+			if val.Type ~= "symbol" or not val:IsNil() then all_nil = false end
+
+			union:AddType(val)
+		end
+
+		-- a cache that is filled in by the function has what an earlier call put there
+		if all_nil and is_string_key(key) and is_made_outside_function(analyzer, self) then
+			return Any()
+		end
+
+		return union
+	end
+
 	local tracked = analyzer.narrowing_store:GetTrackedTableWithKey(self, key)
 
 	if tracked then return tracked end

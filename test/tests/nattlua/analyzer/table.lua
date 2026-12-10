@@ -1386,3 +1386,20 @@ analyze[[
         cache[key] = false
     end
 ]]
+
+-- t[k] with k being a union of keys is nil for the keys the table does not have
+analyze[[
+    local A = {a = 1, b = 2}
+    local function f(key: "a" | "b" | "c")
+        attest.equal(A[key], _ as 1 | 2 | nil)
+    end
+]]
+analyze[[
+    local A = {a = 1, b = 2}
+    local B = {b = 1, c = 2}
+    local function f(key: "a" | "b" | "c")
+        if A[key] and not B[key] then
+            attest.equal(key, _ as "a" | "b" | "c")
+        end
+    end
+]]
