@@ -682,6 +682,9 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 				local check = false
 
 				for _, contract in ipairs(output_signature:GetData()) do
+					-- a union of a value and tuples (true | (nil, string)) has the value as one of its types, which is a tuple of one value
+					if contract.Type ~= "tuple" then contract = Tuple({contract}) end
+
 					local ok, reason = (output--[[# as TTuple]]):IsSubsetOfTuple(contract)
 
 					if ok then

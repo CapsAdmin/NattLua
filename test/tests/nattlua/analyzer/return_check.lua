@@ -58,3 +58,23 @@ analyze[[
         return false, "another string"
     end
 ]]
+
+-- a return type that is a union of a value and a tuple
+analyze[[
+    local function func(x: number): true | (nil, string, number)
+        if x == 0 then return true end
+
+        return nil, "error", 1
+    end
+
+    local ok, err, num = func(1)
+    attest.equal(ok, _ as true | nil)
+]]
+analyze(
+	[[
+    local function func(x: number): true | (nil, string, number)
+        return nil, 1, 1 -- HERE
+    end
+]],
+	"HERE"
+)
