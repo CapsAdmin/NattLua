@@ -2,6 +2,7 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local ipairs = _G.ipairs
 local LNumber = require("nattlua.types.number").LNumber
+local LNumberRange = require("nattlua.types.range").LNumberRange
 local ConstraintStore = require("nattlua.analyzer.constraint_store")
 local NarrowingStore = require("nattlua.analyzer.narrowing_store")
 return function(META--[[#: ref any]])
@@ -57,6 +58,21 @@ return function(META--[[#: ref any]])
 		final_len = cur
 
 		if final_len == 0 and not len_type:IsLiteral() then return len_type end
+
+		-- what was added where it is not known if it was (in a branch, or in a loop that may not run) is there for
+		-- the length that is the most, and not for the one that is the least
+		local certain_len = 0
+
+		for i = 1, final_len do
+			local val = tbl:GetMutatedValue(LNumber(i), scope)
+
+			-- a value that is nil for sure is what {nil, 1} has, it is only when it is not known
+			if not val or (val.Type == "union" and val:CanBeNil()) then break end
+
+			certain_len = i
+		end
+
+		if certain_len < final_len then return LNumberRange(certain_len, final_len) end
 
 		return LNumber(final_len)
 	end
