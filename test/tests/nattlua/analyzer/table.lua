@@ -1403,3 +1403,10 @@ analyze[[
         end
     end
 ]]
+analyze[[
+    -- a value that is one of several is inserted once
+    local t = {}
+    table.insert(t, _ as "a" | "b")
+    attest.equal(#t, 1)
+    attest.equal(t[1], _ as "a" | "b")
+]]

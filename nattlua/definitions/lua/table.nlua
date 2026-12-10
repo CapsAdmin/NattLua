@@ -14,28 +14,44 @@ do -- Basic table manipulation functions
 	end
 
 	analyzer function table.insert(tbl: List<|any|>, pos_val: AllTypesUnion ~ nil, val_: AllTypesUnion)
-		if tbl.Type == "any" then return end
+		local function insert(tbl, pos_val, val_)
+			if tbl.Type == "any" then return end
 
-		local pos, val = pos_val, val_
+			local pos, val = pos_val, val_
 
-		if not val then
-			val = pos
-			pos = analyzer:GetArrayLengthFromTable(tbl):BinaryOperator(types.LNumber(1), "+")
+			if not val then
+				val = pos
+				pos = analyzer:GetArrayLengthFromTable(tbl):BinaryOperator(types.LNumber(1), "+")
+			end
+
+			local contract = tbl:GetContract()
+
+			-- the contract can be something else than a table, like a table or nil
+			if contract and contract.Type == "table" then
+				local values = contract:GetValueUnion()
+				values:RemoveType(types.Nil())
+				analyzer:ErrorIfFalse(shared.IsSubsetOf(val, values))
+			end
+
+			if not tbl:HasLiteralKeys() then return end
+
+			analyzer:NewIndexOperator(tbl, pos, val)
 		end
 
-		local contract = tbl:GetContract()
+		-- it is one of the tables that it is inserted in
+		if tbl.Type == "union" then
+			for _, obj in ipairs(tbl:GetData()) do
+				insert(obj, pos_val, val_)
+			end
 
-		-- the contract can be something else than a table, like a table or nil
-		if contract and contract.Type == "table" then
-			local values = contract:GetValueUnion()
-			values:RemoveType(types.Nil())
-			analyzer:ErrorIfFalse(shared.IsSubsetOf(val, values))
+			return
 		end
 
-		if not tbl:HasLiteralKeys() then return end
-
-		analyzer:NewIndexOperator(tbl, pos, val)
+		insert(tbl, pos_val, val_)
 	end
+
+	-- a value that is one of several is inserted once, and not once for each of them
+	SetPreventInputExpansionOnFunction<|table.insert, true|>
 
 	analyzer function table.remove(tbl: List<|any|>, index: number | nil)
 		local len_obj = analyzer:GetArrayLengthFromTable(tbl)
