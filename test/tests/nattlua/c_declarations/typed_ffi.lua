@@ -766,3 +766,13 @@ analyze[=[
 		return x.a
 	end
 ]=]
+
+-- what is made of something that is not known is a cdata, and not a crash
+analyze[=[
+	local function f(x: any, s: string)
+		local a = ffi.new<|x|>
+		local b = ffi.new<|s|>
+		attest.equal(a, _ as cdata)
+		attest.equal(b, _ as cdata)
+	end
+]=]

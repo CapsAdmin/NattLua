@@ -341,6 +341,11 @@ function cparser.new(cdecl, ...)
 		if T then return TCData(T, ...) end
 	end
 
+	-- what it is of is not known, so what it makes is not either
+	if cdecl.Type == "any" or (cdecl.Type == "string" and not cdecl:IsLiteral()) then
+		return TCData(Any())
+	end
+
 	local vars, typs, ctype, dollar_signs = analyze(cdecl, "ffinew", ...)
 
 	if dollar_signs then return TCData(ctype) end
