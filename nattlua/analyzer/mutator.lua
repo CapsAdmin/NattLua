@@ -26,6 +26,9 @@ local M = {}
 	inverted = boolean | nil,
 }]]
 
+-- is made further down, where what it needs is
+local at_call_site--[[#: function=(LexicalScope)>(LexicalScope)]]
+
 do
 	local ipairs = _G.ipairs
 	local table = _G.table
@@ -36,37 +39,18 @@ do
 	-- is made further down, where what it needs is
 	local reached_by_every_way--[[#: function=(LexicalScope | false, LexicalScope, List<|Mutation|>, number)>(boolean)]]
 
-	-- The scopes that are run for the scope that reads the value to run, and the branches of the ifs that they are
-	-- a branch of. The branches of an if that is run are linked to each other, the same if in another iteration of a
-	-- loop or in another call of a function is run again, and has other branches
+	-- The scopes that are run for the scope that reads the value to run, and the times ifs were run that they are a
+	-- branch of (see LexicalScope:IsSameIfExecution)
 	local function get_reader(scope--[[#: LexicalScope]])
 		local scopes = {}--[[# as Map<|any, true|>]]
-		local branches = {}--[[# as Map<|any, true|>]]
+		local executions = {}--[[# as Map<|any, true|>]]
 		local current = scope--[[# as any]]
 
 		for _ = 1, 1000 do
 			for _, reading in ipairs(current.ParentList--[[# as List<|LexicalScope|>]]) do
 				scopes[reading] = true
 
-				if reading:GetStatementType() == "statement_if" then
-					local other = reading:GetPreviousConditionalSibling()
-
-					for _ = 1, 1000 do
-						if not other then break end
-
-						branches[other] = true
-						other = other:GetPreviousConditionalSibling()
-					end
-
-					other = reading:GetNextConditionalSibling()
-
-					for _ = 1, 1000 do
-						if not other then break end
-
-						branches[other] = true
-						other = other:GetNextConditionalSibling()
-					end
-				end
+				if reading.IfExecution then executions[reading.IfExecution] = true end
 
 				if reading.CallerScope then break end
 			end
@@ -76,14 +60,14 @@ do
 			if not current then break end
 		end
 
-		return scopes, branches
+		return scopes, executions
 	end
 
 	-- whether a scope that is in a branch of an if (or is it) and the scope that reads the value are in different
-	-- branches of it. The scopes are the ones that are run for them to run, a write in a function is in the branch
-	-- that the function is called from
+	-- branches of the same time the if was run. The scopes are the ones that are run for them to run, a write in a
+	-- function is in the branch that the function is called from
 	local function in_sibling_branch(mutation_scope--[[#: LexicalScope]], scope--[[#: LexicalScope]])--[[#: boolean]]
-		local scopes, branches = get_reader(scope)
+		local scopes, executions = get_reader(scope)
 		local current = mutation_scope--[[# as any]]
 
 		for _ = 1, 1000 do
@@ -91,7 +75,9 @@ do
 				-- from here on up it is what the one that reads it is in too
 				if scopes[branch] then return false end
 
-				if branches[branch] and not branch:IsConditionScope() then return true end
+				if branch.IfExecution and executions[branch.IfExecution] and not branch:IsConditionScope() then
+					return true
+				end
 
 				if branch.CallerScope then break end
 			end
@@ -107,7 +93,7 @@ do
 	local function is_part_of_sibling_scope(mut--[[#: Mutation]], scope--[[#: LexicalScope]])--[[#: boolean | nil]]
 		if scope == mut.scope then return false end
 
-		if scope:BelongsToIfStatement(mut.scope) then return true end
+		if scope:IsSameIfExecution(mut.scope) then return true end
 
 		-- the mutation is in a scope in the branch of an if, and the read is in another branch of it
 		if in_sibling_branch(mut.scope, scope) then return true end
@@ -142,7 +128,16 @@ do
 
 				-- Check if this mutation is contained in later mutations' scopes
 				for j = i + 1, #mutations do
-					if (mutations[j]--[[# as Mutation]]).scope:FlowContains(mut.scope) then
+					local later = mutations[j]--[[# as Mutation]]
+
+					if
+						later.scope:FlowContains(mut.scope) or
+						(
+							not later.from_tracking and
+							not mut.from_tracking and
+							at_call_site(later.scope):FlowContains(at_call_site(mut.scope))
+						)
+					then
 						if
 							not mut.scope:IsLoopScope() or
 							(
@@ -176,7 +171,7 @@ do
 			-- the other is in the branch before, like the branch of an if in a branch, when it is set on all of the ways
 			-- through that branch
 			if
-				(sibling--[[# as LexicalScope]]):Contains(other) and
+				(sibling--[[# as LexicalScope]]):FlowContains(other) and
 				reached_by_every_way(other, sibling--[[# as LexicalScope]], mutations, 1)
 			then
 				return true
@@ -204,7 +199,7 @@ do
 					-- if, so it is only then that what was certain before it can't be seen
 					if
 						comes_after_branch(mut.scope, prev_mut.scope, result) and
-						not prev_mut.scope:BelongsToIfStatement(scope) and
+						not prev_mut.scope:IsSameIfExecution(scope) and
 						not prev_mut.scope:IsFlowCertainFromScope(scope)
 					then
 						-- Remove redundant certain mutations
@@ -356,7 +351,7 @@ do
 				(
 					mut.scope == branch or
 					(
-						branch:Contains(mut.scope) and
+						branch:FlowContains(mut.scope) and
 						mut.scope:IsFlowCertainFromScope(branch)
 					)
 				)
@@ -380,7 +375,7 @@ do
 		local others = {}--[[# as List<|LexicalScope|>]]
 
 		for _, child in ipairs(parent:GetChildren()--[[# as List<|LexicalScope|>]]) do
-			if child ~= branch and not child:IsConditionScope() and child:BelongsToIfStatement(branch) then
+			if child ~= branch and not child:IsConditionScope() and child:IsSameIfExecution(branch) then
 				if child:IsElseConditionalScope() then has_else = true end
 
 				table_insert(others, child)
@@ -513,6 +508,8 @@ do
 					if
 						not narrowed and
 						value.Type ~= "any" and
+						-- any has every value, a value that is written does not say that it was replaced
+						first_mutation.value.Type ~= "any" and
 						first_mutation.value.Type ~= "union" and
 						first_mutation.value.Type ~= "function" and
 						union:HasTypeObject(value)
@@ -554,6 +551,25 @@ local function without_do_blocks(scope--[[#: LexicalScope]])--[[#: LexicalScope]
 		if not parent then break end
 
 		scope = parent
+	end
+
+	return scope
+end
+
+-- A write that is in the scope of a function (not in an if or a loop of it) is done where the function is called. A
+-- call in a branch of an if is then a write in that branch, and a write after it replaces it like it would replace a
+-- write that is not in a function. Narrowing is not, it is only so inside the function
+at_call_site = function(scope--[[#: LexicalScope]])--[[#: LexicalScope]]
+	for _ = 1, 1000 do
+		local caller = scope.CallerScope
+
+		if not caller or caller.UncalledFunctionScope then break end
+
+		local func = scope.node and scope.node:GetLastAssociatedType()
+
+		if func and func.Type == "function" and not func:IsCalled() then break end
+
+		scope = without_do_blocks(caller)
 	end
 
 	return scope

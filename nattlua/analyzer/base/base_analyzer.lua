@@ -106,7 +106,10 @@ return function(META--[[#: ref any]])
 		function META:CrawlFunctionWithoutOrigin(obj)
 			-- use function's arguments in case they have been maniupulated (ie string.gsub)
 			local arguments = obj:GetInputSignature():Copy()
-			self:CreateAndPushFunctionScope(obj)
+			-- it is not called from anywhere, what it does is not done where it is analyzed
+			local scope = self:CreateAndPushFunctionScope(obj)
+			scope.CallerScope = false
+			scope.UncalledFunctionScope = true
 			self:PushCurrentStatement(obj:GetFunctionBodyNode())
 			self:ErrorIfFalse(self:Call(obj, arguments, obj:GetFunctionBodyNode()))
 			self:PopCurrentStatement()

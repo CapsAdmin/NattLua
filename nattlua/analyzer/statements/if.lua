@@ -19,6 +19,8 @@ return {
 	AnalyzeIf = function(self--[[#: Analyzer]], statement--[[#: Node]])
 		local prev_obj = nil--[[# as TypeObject | nil]]
 		local blocks = {}--[[# as List<|Block|>]]
+		-- the scopes of this time the if is run, see LexicalScope:IsSameIfExecution
+		local execution = {}
 		local og_statement = statement
 
 		for i, statements in ipairs(statement.statements) do
@@ -31,6 +33,7 @@ return {
 				if blocks[1] then
 					else_scope = self:PushConditionalScope(statement, true, true)
 					else_scope:SetConditionScope(true)
+					else_scope.IfExecution = execution
 					self.narrowing_store:ApplyMutationsInIfElse(blocks, self)
 				end
 
@@ -181,6 +184,7 @@ return {
 		for i, block in ipairs(blocks) do
 			block.scope = self:GetScope()
 			local scope = self:PushConditionalScope(statement, block.obj:IsTruthy(), block.obj:IsFalsy())
+			scope.IfExecution = execution
 
 			if block.negatable == false then scope:SetNarrowingsNegatable(false) end
 

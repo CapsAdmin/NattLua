@@ -38,6 +38,10 @@ local META = class.CreateTemplate("lexical_scope")
 	ParentList = List<|any|>,
 	-- the scope that the function of this scope was called from, see IsUncertainFromScope
 	CallerScope = any,
+	-- the same for the scopes of one time an if is run, see IsSameIfExecution
+	IfExecution = any,
+	-- the scope a function that is not called is analyzed in, at the end (CrawlFunctionWithoutOrigin)
+	UncalledFunctionScope = boolean,
 	ParentMap = Map<|any, any|>,
 	Root = any,
 	dependencies = Map<|any, any|>,
@@ -341,6 +345,13 @@ function META.BelongsToIfStatement(a--[[#: any]], b--[[#: any]])
 	return yes
 end
 
+-- Whether the scopes are of the same time an if is run, its branches and the conditions of its elseifs. The same if in
+-- another iteration of a loop, or in another call of the function it is in, is run again. BelongsToIfStatement is
+-- the same if statement
+function META.IsSameIfExecution(a--[[#: any]], b--[[#: any]])
+	return a.IfExecution ~= false and a.IfExecution == b.IfExecution
+end
+
 function META:FindFirstConditionalScope()--[[#: any]]
 	if self.CachedConditionalScope then return self.CachedConditionalScope end
 
@@ -476,7 +487,7 @@ do
 	function META:IsFlowUncertainFromScope(from--[[#: any]])
 		if from == self then return false end
 
-		if self:BelongsToIfStatement(from) then return true end
+		if self:IsSameIfExecution(from) then return true end
 
 		if self:FlowContains(from) then return false end
 
@@ -618,6 +629,8 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		implications = false,
 		ParentList = {},
 		CallerScope = false,
+		IfExecution = false,
+		UncalledFunctionScope = false,
 		ParentMap = {},
 		Root = false,
 		dependencies = {},
