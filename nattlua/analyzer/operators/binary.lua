@@ -856,6 +856,29 @@ local function is_condition_expression(node--[[#: Node]])--[[#: boolean]]
 	return false
 end
 
+-- the first value of a tuple, and of each tuple in a union, nil if there is none
+local function first_values(obj--[[#: TypeObject]])--[[#: TypeObject]]
+	if obj.Type == "tuple" then
+		local val = obj:GetWithNumber(1)
+
+		if not val then return Nil() end
+
+		return first_values(val)
+	end
+
+	if obj.Type == "union" and obj:HasTuples() then
+		local out = Union()
+
+		for _, val in ipairs(obj:GetData()) do
+			out:AddType(first_values(val))
+		end
+
+		return out
+	end
+
+	return obj
+end
+
 local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeObject | false | nil, Reason | nil]]
 	local op = node.value:GetValueString()
 	local l = nil--[[# as TypeObject | nil]]
@@ -1060,6 +1083,12 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeO
 		if l.Type == "tuple" then l = self:GetFirstValue(l) or Nil() end
 
 		if r.Type == "tuple" then r = self:GetFirstValue(r) or Nil() end
+
+		-- a call of a union of functions gives what each of them returns, which can be a tuple, like (any,)*inf
+		-- or nothing. An expression is the first value of each of them
+		if l.Type == "union" and l:HasTuples() then l = first_values(l) end
+
+		if r.Type == "union" and r:HasTuples() then r = first_values(r) end
 	end
 
 	local ok, err = BinaryWithUnion(self, node, l, r, op)

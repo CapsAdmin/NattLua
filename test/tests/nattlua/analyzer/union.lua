@@ -213,3 +213,12 @@ analyze(
 ]],
 	"is not a subset"
 )
+analyze[[
+    -- a method of a union of tables can give nothing or any number of values, an expression is the first of each
+    local A = {a = 1}
+    function A:GetData() end
+    local B = {b = 1}
+    function B:GetData() return (_ as any)() end
+    local o = math.random() > 0.5 and A or B
+    attest.equal(1 == o:GetData(), _ as any | false)
+]]
