@@ -7,6 +7,7 @@ local ipairs = _G.ipairs
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
 local shallow_copy = require("nattlua.other.tablex").copy
+local shared = require("nattlua.types.shared")
 local META = {}
 META.__index = META
 --[[#type META.@Name = "NarrowingStore"]]
@@ -572,6 +573,8 @@ do
 				analyzer:MutateTable(data.obj, data.key, obj, true)
 			end
 
+			self:ApplyImplications(data, obj, analyzer)
+
 			::continue::
 		end
 	end
@@ -643,6 +646,129 @@ do
 end
 
 do
+	-- What an and says when it is false, and the code that follows only runs if it is. a and not b returning is that a is not
+	-- there or b is, so b is there when a is. It is known where a is narrowed to what it was in the condition, as long as neither
+	-- of them was written to since.
+	local function same_target(a--[[#: any]], b--[[#: any]])
+		if a.kind ~= b.kind then return false end
+
+		if a.kind == "upvalue" then return a.upvalue == b.upvalue end
+
+		local ka, kb = a.key--[[# as any]], b.key--[[# as any]]
+		return a.obj == b.obj and ka:GetHashForMutationTracking() == kb:GetHashForMutationTracking()
+	end
+
+	-- how many times it was written to, what is narrowed is not a write
+	local function write_count(data--[[#: any]])
+		local mutator = (data.kind == "upvalue" and data.upvalue or data.obj).mutator
+		local count = 0
+		local mutations = mutator:Get()
+
+		if not mutations then return 0 end
+
+		if data.kind == "table" then
+			mutations = mutations[(data.key--[[# as any]]):GetHashForMutationTracking()]
+
+			if not mutations then return 0 end
+		end
+
+		for _, mut in ipairs(mutations--[[# as List<|any|>]]) do
+			if not mut.from_tracking and not mut.initial then count = count + 1 end
+		end
+
+		return count
+	end
+
+	function META:RegisterImplications(tracked_objects--[[#: any]], analyzer--[[#: Analyzer]])
+		local entries = {}--[[# as List<|any|>]]
+
+		for _, data in ipairs(tracked_objects or {}) do
+			local top = data.stack and data.stack[#data.stack]
+
+			-- what is told by a comparison, like ~=, is told the other way around
+			if not top or not top.truthy or not top.falsy or top.inverted then return end
+
+			-- a variable that is not in the scope that the condition is in, like one of a type function that was called in it, is not
+			-- what it says anything of
+			local visible = true
+
+			if data.kind == "upvalue" then
+				local declared_in = data.upvalue.Scope--[[# as LexicalScope | false]]
+				local here = analyzer:GetScope()
+				visible = not declared_in or declared_in == here or declared_in:Contains(here)
+			end
+
+			-- the same value can be tracked more than once, it is what it is said to be the first time
+			local known = not visible
+
+			for _, entry in ipairs(entries) do
+				if same_target(entry.data, data) then
+					known = true
+
+					break
+				end
+			end
+
+			if not known then
+				table.insert(entries, {data = data, truthy = top.truthy, falsy = top.falsy})
+			end
+		end
+
+		-- it is only known of two, when one is as it is in the condition the other is not
+		if #entries ~= 2 then return end
+
+		local scope = analyzer:GetScope()
+		scope.implications = scope.implications or {}
+
+		for i = 1, 2 do
+			local ante, cons = entries[i]--[[# as any]], entries[3 - i]--[[# as any]]
+			table.insert(
+				scope.implications,
+				{
+					ante = ante.data,
+					ante_set = ante.truthy,
+					cons = cons.data,
+					cons_set = cons.falsy,
+					ante_writes = write_count(ante.data),
+					cons_writes = write_count(cons.data),
+				}
+			)
+		end
+	end
+
+	function META:ApplyImplications(data--[[#: any]], narrowed--[[#: TypeObject]], analyzer--[[#: Analyzer]])
+		local scope = analyzer:GetScope()
+		local scopes = {scope}--[[# as List<|LexicalScope|>]]
+
+		for _, parent in ipairs(scope.ParentList) do
+			table.insert(scopes, parent)
+		end
+
+		for _, s in ipairs(scopes) do
+			for _, implication in ipairs(s.implications or {}) do
+				if
+					same_target(implication.ante, data) and
+					write_count(implication.ante) == implication.ante_writes and
+					write_count(implication.cons) == implication.cons_writes and
+					shared.IsSubsetOf(narrowed, implication.ante_set)
+				then
+					local val = implication.cons_set
+
+					if not (val.Type == "union" and val:IsEmpty()) then
+						if implication.cons.kind == "upvalue" then
+							(val--[[# as any]]):SetUpvalue(implication.cons.upvalue)
+							analyzer:MutateUpvalue(implication.cons.upvalue, val, true)
+						else
+							analyzer:MutateTable(implication.cons.obj, implication.cons.key, val, true)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+do
 	local function solve(data--[[#: any]], scope--[[#: LexicalScope]], negate--[[#: boolean]])
 		local stack = data.stack
 
@@ -673,7 +799,11 @@ do
 	function META:ApplyMutationsAfterStatement(scope--[[#: LexicalScope]], negate--[[#: boolean]], tracked_objects--[[#: any]], analyzer--[[#: Analyzer]], persistent--[[#: boolean | nil]])
 		if not tracked_objects then return end
 
-		if negate and not scope:GetNarrowingsNegatable() then return end
+		if negate and not scope:GetNarrowingsNegatable() then
+			-- one of the parts of an and is not true, it is not known which, but it is known of them together
+			self:RegisterImplications(tracked_objects, analyzer)
+			return
+		end
 
 		for _, data in ipairs(tracked_objects) do
 			local val = solve(data, scope, negate)
@@ -686,6 +816,8 @@ do
 			elseif data.kind == "table" then
 				analyzer:MutateTable(data.obj, data.key, val, true)
 			end
+
+			self:ApplyImplications(data, val, analyzer)
 
 			if persistent and data.kind == "upvalue" then
 				-- it is not cleared with the narrowing of a scope, so it is removed when the function is done

@@ -33,6 +33,8 @@ local META = class.CreateTemplate("lexical_scope")
 	certain_return = boolean,
 	contract_stack = List<|any|>,
 	contract_snapshots = List<|any|>,
+	-- what is known of two values together after an and that returned, see RegisterImplications
+	implications = any,
 	ParentList = List<|any|>,
 	ParentMap = Map<|any, any|>,
 	Root = any,
@@ -546,6 +548,7 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		certain_return = false,
 		contract_stack = {},
 		contract_snapshots = {},
+		implications = false,
 		ParentList = {},
 		ParentMap = {},
 		Root = false,
