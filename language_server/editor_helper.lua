@@ -389,6 +389,19 @@ function META:GetFile(path--[[#: string]])--[[#: FileData]]
 		return data ~= nil and data.analyzed == true
 	end
 
+	-- what is loaded of the file is what compiling it (and not a file that imports it) made of the text it has,
+	-- as far as it is compiled when it is shown
+	function META:IsCompiledAsItself(path--[[#: string]])--[[#: boolean]]
+		path = path_util.Normalize(path)
+		local data = self.LoadedFiles[path]
+
+		if not data or self:IsDirty(path) then return false end
+
+		if not (data.analyzed or data.analysis_skipped) then return false end
+
+		return data.compiler ~= nil and data.compiler.Code == data.code
+	end
+
 	function META:LoadFile(path--[[#: string]], code--[[#: Code]], tokens--[[#: List<|Token|>]], compiler--[[#: any]], analyzed--[[#: boolean | nil]])--[[#: nil]]
 		path = path_util.Normalize(path)
 		self.LoadedFiles[path] = {

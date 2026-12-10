@@ -138,6 +138,26 @@ test("documents are given the diagnostics that are theirs", function()
 	end)
 end)
 
+test("a document that is opened before the server is told that it is shown is looked at once", function()
+	session(function(client)
+		-- what an editor does when the server starts: it opens the documents that are shown, and then says
+		-- which they are
+		local document = client:Open("main.nlua", "local b: string = 1\n")
+		client:Show(document)
+		assert(client:WaitForDiagnostics(document, function(diagnostics)
+			return #diagnostics > 0
+		end), "the document was not looked at")
+		client:Settle()
+		local published = 0
+
+		for _, message in ipairs(client:Notifications("textDocument/publishDiagnostics", document.since)) do
+			if message.params.uri == document.uri then published = published + 1 end
+		end
+
+		assert(published == 1, "the document was looked at " .. published .. " times")
+	end)
+end)
+
 test("a document that is not visible is looked at when it becomes visible", function()
 	session(function(client)
 		local first = open(client, "first.nlua", "local a: string = 1\n")

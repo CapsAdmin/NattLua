@@ -617,7 +617,13 @@ lsp.methods["nattlua/visibleEditors"] = function(params--[[#: Params]])
 	local newly_visible = editor_helper:SetVisibleFiles(paths)
 
 	for _, path in ipairs(newly_visible) do
-		if editor_helper.OpenFiles[path] and not editor_helper:IsLightLspMode(path) then
+		-- the documents that are shown when the server starts are opened before the server is told what is
+		-- shown, and were compiled when they were opened
+		if
+			editor_helper.OpenFiles[path] and
+			not editor_helper:IsLightLspMode(path) and
+			not editor_helper:IsCompiledAsItself(path)
+		then
 			editor_helper:Recompile(path)
 		end
 	end
