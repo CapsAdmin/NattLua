@@ -6,6 +6,7 @@ local tostring = tostring
 local LString = require("nattlua.types.string").LString
 local Any = require("nattlua.types.any").Any
 local Union = require("nattlua.types.union").Union
+local Nil = require("nattlua.types.symbol").Nil
 local Tuple = require("nattlua.types.tuple").Tuple
 local ConstString = require("nattlua.types.string").ConstString
 local error_messages = require("nattlua.error_messages")
@@ -134,8 +135,33 @@ return {
 			return true
 		end
 
+		-- a union of keys that are known
+		local function is_union_of_literal_keys(key--[[#: TypeObject]])
+			if key.Type ~= "union" or key:GetCardinality() < 2 then return false end
+
+			for _, k in ipairs(key:GetData()) do
+				if not k:IsLiteral() or (k.Type ~= "string" and k.Type ~= "number") then
+					return false
+				end
+			end
+
+			return true
+		end
+
 		function META:NewIndexOperator(obj, key--[[#: TypeObject]], val--[[#: TypeObject]], raw--[[#: boolean | nil]], allow_nil_set--[[#: boolean | nil]])
 			if obj.Type == "any" then return true end
+
+			-- t[k] = v with k being "a" | "b" sets one of them, each of them is v or what it was
+			if obj.Type == "table" and self:IsRuntime() and is_union_of_literal_keys(key) then
+				for _, k in ipairs(key:GetData()) do
+					local merged = Union()
+					merged:AddType(val)
+					merged:AddType((obj--[[# as TTable]]):GetMutatedValue(k, self:GetScope()) or Nil())
+					self:NewIndexOperator(obj, k, merged, raw, true)
+				end
+
+				return true
+			end
 
 			local ok, err
 

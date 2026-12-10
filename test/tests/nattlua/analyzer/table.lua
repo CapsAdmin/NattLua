@@ -1329,3 +1329,44 @@ analyze(
 ]],
 	"\"a\" is not a subset of number"
 )
+
+-- a value that is set with a key that is one of several is set for one of them
+analyze[[
+    local function f(k: "a" | "b")
+        local t = {}
+        t[k] = true
+        attest.equal(t.a, _ as true | nil)
+        attest.equal(t.b, _ as true | nil)
+    end
+]]
+analyze[[
+    local function f(k: "a" | "b")
+        local t = {a = 1, b = 2}
+        t[k] = 5
+        attest.equal(t.a, _ as 1 | 5)
+        attest.equal(t.b, _ as 2 | 5)
+    end
+]]
+analyze[[
+    local function f(list: List<|"a" | "b"|>)
+        local t = {}
+
+        for _, k in ipairs(list) do
+            t[k] = true
+        end
+
+        attest.equal(t.a, _ as true | nil)
+    end
+]]
+-- one key is as it was
+analyze[[
+    local t = {}
+    t.a = 1
+    attest.equal(t.a, 1)
+]]
+analyze[[
+    local k = "a" as "a"
+    local t = {}
+    t[k] = 1
+    attest.equal(t.a, 1)
+]]
