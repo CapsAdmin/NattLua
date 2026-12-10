@@ -1152,9 +1152,15 @@ function M.bind(host: string, service: string | number)
 
 	if not info then return info, err end
 
+	-- these are nil for a family, socket type or protocol that has no name
+	local family, socket_type, protocol = info.family, info.socket_type, info.protocol
+
+	if not family or not socket_type or not protocol then
+		return nil, "address has an unknown family, socket type or protocol"
+	end
+
 	local server, num
-	-- these are nil for a family, socket type or protocol that has no name, which is an error (invalid AF flag: nil)
-	server, err, num = M.create(info.family as AddressFamily, info.socket_type as SocketType, info.protocol as Protocol)
+	server, err, num = M.create(family, socket_type, protocol)
 
 	if not server then return server, err, num end
 
@@ -1202,6 +1208,8 @@ do
 			if not self.addrinfo then return nil, "freed" end
 
 			if self.addrinfo.ai_addr == nil then return nil end
+
+			if not self.family then return nil, "unknown family" end
 
 			local str = ffi.new("char[256]")
 			local addr = assert(
