@@ -1768,15 +1768,7 @@ do
 		local len, err, num
 
 		if addr then
-			-- addr.addrinfo is there, it was checked with the address above, which the analyzer does not follow (not (addr and not addr.addrinfo))
-			len, err, num = socket.sendto(
-				self.fd,
-				data,
-				#data,
-				flags,
-				(addr.addrinfo as AddrinfoPtr).ai_addr,
-				(addr.addrinfo as AddrinfoPtr).ai_addrlen
-			)
+			len, err, num = socket.sendto(self.fd, data, #data, flags, addr.addrinfo.ai_addr, addr.addrinfo.ai_addrlen)
 		else
 			len, err, num = socket.send(self.fd, data, #data, flags)
 		end
