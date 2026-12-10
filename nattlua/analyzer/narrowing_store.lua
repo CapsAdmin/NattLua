@@ -695,7 +695,13 @@ do
 			end
 
 			if data.stack and #data.stack > 0 then
-				data.stack[#data.stack].applied = true
+				local entry = data.stack[#data.stack]
+				-- what a function that is called in a condition looks at of the condition is not for it to say that it is applied
+				local function_scope = analyzer:GetScope():GetNearestFunctionScope()
+
+				if not entry.scope or entry.scope == function_scope or function_scope:Contains(entry.scope) then
+					entry.applied = true
+				end
 			end
 
 			::continue::

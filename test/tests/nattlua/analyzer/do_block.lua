@@ -295,3 +295,39 @@ analyze[[
         end
     end
 ]]
+
+-- a function that is called in a condition and checks a field of the table of the condition, does not take what the condition says of the table
+analyze[[
+    local meta = {}
+    meta.__index = meta
+    type meta.@SelfArgument = {a = nil | number, b = nil | number, @MetaTable = meta}
+
+    function meta:check()
+        if self.b then return 1 end
+
+        return nil
+    end
+
+    function meta:f()
+        if self.a and self:check() then
+            attest.equal(self.a, _ as number)
+        end
+    end
+]]
+analyze[[
+    local meta = {}
+    meta.__index = meta
+    type meta.@SelfArgument = {a = nil | number, b = nil | number, @MetaTable = meta}
+
+    function meta:check()
+        if not self.b then return nil end
+
+        return 1
+    end
+
+    function meta:f()
+        if self.a and self:check() then
+            attest.equal(self.a, _ as number)
+        end
+    end
+]]
