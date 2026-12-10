@@ -324,7 +324,9 @@ do
 			local FORMAT_MESSAGE_FROM_SYSTEM = 0x00001000
 			local FORMAT_MESSAGE_IGNORE_INSERTS = 0x00000200
 			local flags = bit.bor(FORMAT_MESSAGE_IGNORE_INSERTS, FORMAT_MESSAGE_FROM_SYSTEM)
-			local cache = {}
+			-- typed: lasterror has the signature of LowLevel, so its body is analyzed once (later calls use the
+			-- signature), and in that one time the cache is empty, so "if not cache[num]" would be always true
+			local cache: {[number] = nil | string} = {}
 
 			function socket.lasterror(num)
 				num = num or WSAGetLastError()
