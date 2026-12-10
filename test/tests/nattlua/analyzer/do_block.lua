@@ -171,3 +171,27 @@ analyze[[
 
     attest.equal(x, _ as 0 | 1 | 2 | 3)
 ]]
+
+-- a method called on a union is not a condition on the union
+analyze[[
+    local function f(k: "A" | "B")
+        if k:lower() == "a" or k:lower() == "b" then return 1 end
+
+        return 2
+    end
+]]
+analyze[[
+    local function f(k: "a" | "b")
+        local y = (k:lower() == "a") or k
+        attest.equal(y, _ as true | "a" | "b")
+    end
+]]
+analyze[[
+    local t = {a = 1, b = 2}
+
+    local function f(k: keysof<|t|>)
+        if k:lower() == "a" or k:lower() == "b" then return 1 end
+
+        return 2
+    end
+]]

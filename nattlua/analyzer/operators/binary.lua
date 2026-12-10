@@ -791,20 +791,27 @@ local function BinaryWithUnion(
 
 				local parent = node.parent
 
-				if
-					not parent or
-					parent.Type ~= "expression_binary_operator" or
-					(
-						parent.value.sub_type ~= (
-							"=="
+				-- The method of a union is looked up on each of the types of it. Those that do not have it are not what it is when it
+				-- is called, but when all of them have it nothing is known from it, and the nothing that is left for when it does not
+				-- have it must not be what the value is after k:lower() == "a" or k
+				local all_have_it = op == ":" and falsy_union:IsEmpty() and truthy_union:GetCardinality() == l:GetCardinality()
+
+				if not all_have_it then
+					if
+						not parent or
+						parent.Type ~= "expression_binary_operator" or
+						(
+							parent.value.sub_type ~= (
+								"=="
+							)
+							and
+							parent.value.sub_type ~= (
+								"~="
+							)
 						)
-						and
-						parent.value.sub_type ~= (
-							"~="
-						)
-					)
-				then
-					self.narrowing_store:TrackUpvalueUnion(l, truthy_union, falsy_union, nil, self)
+					then
+						self.narrowing_store:TrackUpvalueUnion(l, truthy_union, falsy_union, nil, self)
+					end
 				end
 
 				self.narrowing_store:TrackUpvalueUnion(r, truthy_union, falsy_union, nil, self)
