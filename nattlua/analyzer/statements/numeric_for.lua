@@ -170,6 +170,7 @@ return {
 				end
 			end
 
+			loop_scope.AnyNumberOfTimes = true
 			self:PushUncertainLoop(loop_scope)
 			self:PushBreakUncertainty(loop_scope, true)
 			self:CreateLocalValue(statement.identifiers[1].value:GetValueString(), init)

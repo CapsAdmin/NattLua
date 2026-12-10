@@ -42,6 +42,8 @@ local META = class.CreateTemplate("lexical_scope")
 	IfExecution = any,
 	-- the scope a function that is not called is analyzed in, at the end (CrawlFunctionWithoutOrigin)
 	UncalledFunctionScope = boolean,
+	-- a loop scope that is analyzed once for any number of times it is run
+	AnyNumberOfTimes = boolean,
 	ParentMap = Map<|any, any|>,
 	Root = any,
 	dependencies = Map<|any, any|>,
@@ -638,6 +640,7 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		CallerScope = false,
 		IfExecution = false,
 		UncalledFunctionScope = false,
+		AnyNumberOfTimes = false,
 		ParentMap = {},
 		Root = false,
 		dependencies = {},

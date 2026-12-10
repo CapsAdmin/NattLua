@@ -975,7 +975,8 @@ do
 		return {str}
 	end
 
-	attest.equal(length_split("abc", 3), _ as { [1] = string })
+	-- the loop can add any number of them
+	attest.equal(length_split("abc", 3), _ as { [1 .. inf] = nil | string } | { [1] = string })
 end
 
 ]]

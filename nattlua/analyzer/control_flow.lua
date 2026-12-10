@@ -230,6 +230,7 @@ return function(META--[[#: ref any]])
 			local has_uncertain_break = self:DidUncertainBreak()
 
 			if has_uncertain_condition or has_uncertain_break then
+				loop_scope.AnyNumberOfTimes = true
 				self:PushUncertainLoop(loop_scope)
 				self:PushBreakUncertainty(loop_scope, true)
 			else

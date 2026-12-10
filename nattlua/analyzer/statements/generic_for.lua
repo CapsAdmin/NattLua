@@ -118,7 +118,10 @@ return {
 			-- up as 0 | 1 | 2 after the loop instead of any number.
 			local widen = uncertain_end and i >= 2
 
-			if widen then self:PushUncertainLoop(inner_scope) end
+			if widen then
+				inner_scope.AnyNumberOfTimes = true
+				self:PushUncertainLoop(inner_scope)
+			end
 
 			self:AnalyzeStatements(statement.statements)
 
@@ -138,6 +141,9 @@ return {
 
 			-- actually, loop twice so that all upvalues have the chance to get bound
 			if one_loop and i == 3 then break end
+
+			-- the times after the first one were analyzed with what they write widened, more of them is the same
+			if uncertain_end and i >= 2 then break end
 
 			if brk then break end
 

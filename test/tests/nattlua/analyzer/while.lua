@@ -18,7 +18,7 @@ analyze[[
         if i >= 10 then break end
     end
 
-    attest.equal(o, 2) -- this should probably be number too as it's incremented in an uncertain loop
+    attest.equal(o, _ as 2 | number) -- it is incremented in a loop that goes around a number of times that is not known
 ]]
 analyze[[
     local a = 1
@@ -115,4 +115,51 @@ while #arr > 0 do
 	arr = {} 
 end
 
+]]
+analyze[[
+    -- a loop that is left with a break that might not happen can go around any number of times
+    local t = {}
+    local i = 0
+
+    while true do
+        table.insert(t, 1)
+        i = i + 1
+
+        if math.random() > 0.5 then break end
+    end
+
+    attest.equal(#t, _ as 1 .. inf)
+    attest.equal(t[1], 1)
+    attest.equal(i, _ as 1 | number)
+]]
+analyze[[
+    -- a loop with a condition that is not known can run no times
+    local t = {}
+
+    while math.random() > 0.5 do
+        table.insert(t, 1)
+    end
+
+    attest.equal(#t, _ as 0 .. inf)
+]]
+analyze[[
+    -- the body of a repeat is run at least once
+    local t = {}
+
+    repeat
+        table.insert(t, 1)
+    until math.random() > 0.5
+
+    attest.equal(#t, _ as 1 .. inf)
+    attest.equal(t[1], 1)
+]]
+analyze[[
+    -- a loop that goes over all of its keys writes all of them
+    local tbl = {}
+
+    for i = 1, 10000 do
+        tbl[i] = i
+    end
+
+    attest.equal(tbl[20], _ as 1 .. 10000)
 ]]

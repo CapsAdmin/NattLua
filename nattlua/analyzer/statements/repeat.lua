@@ -2,12 +2,14 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 -- Enhanced repeat loop implementation using context management
 local error_messages = require("nattlua.error_messages")
+local True = require("nattlua.types.symbol").True
+local analyze_next_times = require("nattlua.analyzer.statements.while").AnalyzeNextTimes
 return {
 	AnalyzeRepeat = function(self--[[#: Analyzer]], statement--[[#: Node]])
 		-- Analyze the until condition first to understand what we're dealing with
 		local condition_obj = self:AnalyzeConditionalExpression(statement.expression)
-		-- Enter loop context using enhanced context management
-		local loop_scope = self:PushLoopContext(statement, condition_obj)
+		-- the body is run at least once, what the until condition is only says if it is run again
+		local loop_scope = self:PushLoopContext(statement, True())
 		local max_iterations = self.max_loop_iterations or 32
 		local count = 0
 		-- Track upvalues and tables for mutation analysis
@@ -55,6 +57,10 @@ return {
 					self:PushBreakUncertainty(loop_scope, true)
 					self:ClearBreak()
 
+					if count == 1 and not loop_scope.AnyNumberOfTimes then
+					analyze_next_times(self, statement, loop_scope)
+				end
+
 					if self:IsRuntime() then
 						self:PushCurrentExpression(statement.expression)
 						self:ConstantIfExpressionWarning("uncertain break in repeat loop")
@@ -98,6 +104,10 @@ return {
 				-- Uncertain condition - we need to be conservative and exit
 				-- Mark uncertainty for subsequent analysis
 				self:PushBreakUncertainty(loop_scope, true)
+
+				if count == 1 and not loop_scope.AnyNumberOfTimes then
+					analyze_next_times(self, statement, loop_scope)
+				end
 
 				break
 			end

@@ -11,7 +11,32 @@ return function(META--[[#: ref any]])
 		self.narrowing_store = NarrowingStore.new()
 	end)
 
+	local get_array_length--[[#: function=(any, any)>(any)]]
+
+	-- In a loop that runs a number of times that is not known, what is added to a table that is made outside of it
+	-- can be added any number of times, so the length of it is at least what it is
 	function META:GetArrayLengthFromTable(tbl)
+		local len = get_array_length(self, tbl)
+		local scope = self:GetScope()
+
+		if
+			tbl.Type == "table" and
+			self:IsInUncertainLoop(scope) and
+			scope:GetNearestLoopScope().AnyNumberOfTimes and
+			tbl:GetCreationScope() and
+			not scope:GetNearestLoopScope():Contains(tbl:GetCreationScope())
+		then
+			if len.Type == "number" and len:IsLiteral() then
+				return LNumberRange(len:GetData(), math.huge)
+			elseif len.Type == "range" then
+				return LNumberRange(len:GetMin(), math.huge)
+			end
+		end
+
+		return len
+	end
+
+	get_array_length = function(self--[[#: any]], tbl--[[#: any]])
 		if tbl.Type ~= "table" then
 			if tbl.GetArrayLength then return tbl:GetArrayLength() end
 
@@ -21,6 +46,26 @@ return function(META--[[#: ref any]])
 		local len_type = tbl:GetArrayLength()
 		local scope = self:GetScope()
 		local len = 0
+
+		-- a length that is a range (like the one of a list that is added to in a loop) is at least as long as the keys
+		-- at the start of it that are there for sure, which can be less than the start of the range when they were
+		-- written where it is not certain
+		if len_type.Type == "range" then
+			local min = len_type:GetMin()
+			local certain = 0
+
+			for i = 1, math.min(min, 100) do
+				local val = tbl:GetMutatedValue(LNumber(i), scope)
+
+				if not val or val:CanBeNil() then break end
+
+				certain = i
+			end
+
+			if certain < min then return LNumberRange(certain, len_type:GetMax()) end
+
+			return len_type
+		end
 
 		if len_type.Type ~= "number" or not len_type:IsLiteral() then
 			return len_type

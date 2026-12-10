@@ -193,6 +193,32 @@ return {
 				return true
 			end
 
+			-- what was read or written of a key that the range has can be what is written now
+			if obj.Type == "table" and self:IsRuntime() and key.Type == "range" and obj.mutator:Get() then
+				local min, max = key:GetMin(), key:GetMax()
+				local keys = {}
+
+				for _, bucket in pairs(obj.mutator:Get()) do
+					local entry = bucket[#bucket]
+					local k = entry and entry.key
+
+					if
+						k and
+						k.Type == "number" and
+						k:IsLiteral() and
+						k:GetData() >= min and
+						k:GetData() <= max
+					then
+						table.insert(keys, k)
+					end
+				end
+
+				for _, k in ipairs(keys) do
+					local current = (obj--[[# as TTable]]):GetMutatedValue(k, self:GetScope()) or Nil()
+					self:MutateTable(obj, k, Union({current, val}))
+				end
+			end
+
 			local ok, err
 
 			if obj.Type == "union" then
