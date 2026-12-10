@@ -16,6 +16,9 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 
 	-- this assumes keys are in order, which in the typesystem they SHOULD be
 	if ... then
+		-- what is given is the value of this one, and not of all that are made of the type
+		T = copy<|T|>
+
 		if is_array then
 			local tbl = copy<|...|>
 

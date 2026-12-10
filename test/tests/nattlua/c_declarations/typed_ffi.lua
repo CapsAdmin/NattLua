@@ -792,3 +792,21 @@ analyze[=[
 	attest.equal(w.x, _ as number)
 	attest.equal(w.y, _ as 3)
 ]=]
+
+-- what a cdata is made with is the value of that one, and not of the ones that are made of the type after it
+analyze[=[
+	local ctype = ffi.typeof("struct { int a; int b; }")
+	local first = ctype({a = 1})
+	local second = ctype()
+	attest.equal(second.a, _ as number)
+	local third = ctype({b = 2})
+	attest.equal(third.a, _ as number)
+	attest.equal(first.a, _ as 1)
+	attest.equal(first.b, _ as number)
+	attest.equal(third.b, _ as 2)
+	local array = ffi.typeof("struct { int x; }[2]")
+	local one = array({{x = 5}})
+	local two = array()
+	attest.equal(one[0].x, _ as 5)
+	attest.equal(two[0].x, _ as number)
+]=]
