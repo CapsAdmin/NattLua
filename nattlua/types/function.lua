@@ -64,6 +64,10 @@ function META:__tostring()
 			"nil"
 		)
 	self:PopSuppress()
+	local limit = error_messages.type_string_limit
+
+	if limit and #s > limit then s = s:sub(1, limit + 1) end
+
 	return s
 end
 

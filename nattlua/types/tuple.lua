@@ -38,9 +38,18 @@ function META:__tostring()
 	local strings--[[#: List<|string|>]] = {}
 	local data = self.Data
 	local len = #data
+	local limit = error_messages.type_string_limit
+	local total = 0
 
 	for i = 1, len do
-		strings[i] = tostring(data[i])
+		local str = tostring(data[i])
+		strings[i] = str
+
+		if limit then
+			total = total + #str + 2
+
+			if total > limit + 2 then break end
+		end
 	end
 
 	if self.Remainder then table.insert(strings, tostring(self.Remainder)) end
@@ -58,6 +67,9 @@ function META:__tostring()
 	if self.Repeat then s = s .. "*" .. tostring(self.Repeat) end
 
 	self:PopSuppress()
+
+	if limit and #s > limit then s = s:sub(1, limit + 1) end
+
 	return s
 end
 

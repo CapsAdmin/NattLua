@@ -131,9 +131,13 @@ function META:__tostring()--[[#: string]]
 			if analyzer then
 				-- the analyzer is not a type this file knows
 				local call = analyzer.Call--[[# as function=(any, any, any)>(any, any)]]
+				-- what is analyzed in the call makes its text of types whole (a union is told apart by it)
+				local limit = error_messages.type_string_limit
+				error_messages.type_string_limit = false
 				local str = (
 					analyzer
 				):GetFirstValue(call(analyzer, func, Tuple({self})))
+				error_messages.type_string_limit = limit
 
 				if str and str.Type == "string" and str:IsLiteral() then
 					self:PopSuppress()
@@ -154,6 +158,8 @@ function META:__tostring()--[[#: string]]
 	if #self.Data <= 1 then indent = " " end
 
 	local contract = self:GetContract()
+	local limit = error_messages.type_string_limit
+	local total = 0
 
 	if contract and contract.Type == "table" and contract ~= self then
 		local contract_data = contract:GetData()
@@ -178,6 +184,12 @@ function META:__tostring()--[[#: string]]
 			else
 				s[i] = s[i] .. " = " .. val .. " as " .. tval
 			end
+
+			if limit then
+				total = total + #s[i] + 2
+
+				if total > limit + 2 then break end
+			end
 		end
 	else
 		local data = self.Data
@@ -187,15 +199,28 @@ function META:__tostring()--[[#: string]]
 			local keyval = assert(data[i])
 			local key, val = tostring(keyval.key), tostring(keyval.val)
 			s[i] = indent .. "[" .. key .. "]" .. " = " .. val
+
+			if limit then
+				total = total + #s[i] + 2
+
+				if total > limit + 2 then break end
+			end
 		end
 	end
 
 	level = level - 1
 	self:PopSuppress()
+	local str
 
-	if #self.Data <= 1 then return "{" .. table.concat(s, ",") .. " }" end
+	if #self.Data <= 1 then
+		str = "{" .. table.concat(s, ",") .. " }"
+	else
+		str = "{\n" .. table.concat(s, ",\n") .. "\n" .. ("\t"):rep(level) .. "}"
+	end
 
-	return "{\n" .. table.concat(s, ",\n") .. "\n" .. ("\t"):rep(level) .. "}"
+	if limit and #str > limit then str = str:sub(1, limit + 1) end
+
+	return str
 end
 
 function META:GetArrayLength()--[[#: TBaseType]]

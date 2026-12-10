@@ -13,9 +13,18 @@ local error_messages = {}
 -- a type can be an arbitrarily large structure, and a message that fills the screen with it
 -- hides the part that explains what is wrong
 local MAX_TYPE_LENGTH = 300
+-- while it is a number, the text of a table, tuple, union or function type can stop a little after this
+-- many characters: what it gives is then longer than it, and the same as the whole text up to it. A
+-- message only shows the start of a large type, which is then all that is made of it
+error_messages.type_string_limit = false--[[# as false | number]]
 
 local function type_to_string(obj--[[#: any]])--[[#: string]]
-	local str = tostring(obj)
+	local prev = error_messages.type_string_limit
+	error_messages.type_string_limit = MAX_TYPE_LENGTH + 1
+	local ok, str = pcall(tostring, obj)
+	error_messages.type_string_limit = prev
+
+	if not ok then error(str, 0) end
 
 	if #str <= MAX_TYPE_LENGTH then return str end
 

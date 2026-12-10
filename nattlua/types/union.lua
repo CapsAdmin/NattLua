@@ -78,7 +78,13 @@ function META:__tostring()--[[#: string]]
 	if len == 1 then return (s[1]--[[# as string]]) .. "|" end
 
 	table_sort(s, sort)
-	return table_concat(s, " | ")
+	local str = table_concat(s, " | ")
+	-- the text of the members is whole up to the limit, which is all that their order depends on
+	local limit = error_messages.type_string_limit
+
+	if limit and #str > limit then str = str:sub(1, limit + 1) end
+
+	return str
 end
 
 local ANY_TYPE = {}
