@@ -483,30 +483,34 @@ type xpcall = ReturnIfNonLiteral<|
 		return true, tuple
 	end
 |>
-type select = ReturnIfNonLiteral<|
-	analyzer function(index: number | "#", ...: ...any): ...any
-		local x = ...
+-- it is the index that has to be known, the values that are selected from are not looked at
+type select = analyzer function(index: number | "#", ...: ...any): ...any
+	local x = ...
 
-		-- there is no index zero, what is not known is not zero as far as is known
-		if index:GetData() == 0 then
-			analyzer:Error("bad argument #1 to 'select' (index out of range)")
-			return types.Any()
-		end
-
-		-- a negative index counts from the end
-		if index:GetData() ~= "#" and index:GetData() < 0 then
-			return types.Tuple():AddRemainder(types.Tuple({types.Any()}):SetRepeat(math.huge))
-		end
-
-		if x and x.Type == "tuple" then
-			if index:GetData() == "#" then return x:GetSafeLength() end
-
-			return x:GetAtTupleIndex(index:GetData())
-		end
-
-		return select(index:GetData(), ...)
+	-- which value it is is not known
+	if not index:IsLiteral() then
+		return types.Tuple():AddRemainder(types.Tuple({types.Any()}):SetRepeat(math.huge))
 	end
-|>
+
+	-- there is no index zero, what is not known is not zero as far as is known
+	if index:GetData() == 0 then
+		analyzer:Error("bad argument #1 to 'select' (index out of range)")
+		return types.Any()
+	end
+
+	-- a negative index counts from the end
+	if index:GetData() ~= "#" and index:GetData() < 0 then
+		return types.Tuple():AddRemainder(types.Tuple({types.Any()}):SetRepeat(math.huge))
+	end
+
+	if x and x.Type == "tuple" then
+		if index:GetData() == "#" then return x:GetSafeLength() end
+
+		return x:GetAtTupleIndex(index:GetData())
+	end
+
+	return select(index:GetData(), ...)
+end
 type select_type = analyzer function(index: 1 .. inf | "#", ...: ...any): ...any
 	local x = ...
 

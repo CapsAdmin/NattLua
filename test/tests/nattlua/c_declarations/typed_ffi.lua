@@ -810,3 +810,16 @@ analyze[=[
 	attest.equal(one[0].x, _ as 5)
 	attest.equal(two[0].x, _ as number)
 ]=]
+
+-- a struct made with values that are cdata, like a pointer, has the fields that are not given as what they are
+analyze[=[
+	local inner = ffi.typeof("struct { uint16_t a; }")
+	local inner_ptr = ffi.typeof("$*", inner)
+	local outer = ffi.typeof("struct { int x; int y; $ *p; void *q; }", inner)
+	local storage = ffi.new("uint8_t[?]", 16)
+	local v = outer{p = ffi.cast(inner_ptr, storage)}
+	attest.equal(v.x, _ as number)
+	attest.equal(v.y, _ as number)
+	local w = ffi.new("struct { int x; int y; }", {x = ffi.cast("int", 5)})
+	attest.equal(w.y, _ as number)
+]=]

@@ -441,3 +441,34 @@ analyze[[
         attest.equal(e, nil)
     end,1,2,3,4)
 ]]
+
+-- select only needs to know which value to give, what the values are does not matter
+analyze[[
+    local function f(...: ...any)
+        local a = select(1, ...)
+        local b = select(2, ...)
+        attest.equal(a, _ as any)
+        attest.equal(b, _ as any)
+    end
+]]
+analyze[[
+    local a = select(2, 1, _ as number, "a")
+    attest.equal(a, _ as number)
+]]
+analyze[[
+    local ffi = require("ffi")
+    local function f(c: cdata)
+        local first = select(1, c, 1)
+        attest.equal(first, _ as cdata)
+    end
+]]
+analyze[[
+    local x = select("#", _ as number, _ as string)
+    attest.equal(x, 2)
+]]
+analyze[[
+    local function f(index: number)
+        local x = select(index, 1, 2, 3)
+        attest.equal(x, _ as any)
+    end
+]]
