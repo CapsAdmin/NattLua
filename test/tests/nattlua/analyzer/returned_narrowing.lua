@@ -198,3 +198,17 @@ analyze([[
         end
     end
 ]])
+analyze[[
+    -- a function that returns an and says nothing of the parts of it when it is false
+    local type T = {Type = "a" | "b", lit = boolean}
+
+    local function is_a_lit(t: T)
+        return t.Type == "a" and t.lit
+    end
+
+    local function f(t: T)
+        if not is_a_lit(t) then
+            attest.equal(t.Type, _ as "a" | "b")
+        end
+    end
+]]

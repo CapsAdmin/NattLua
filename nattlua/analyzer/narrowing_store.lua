@@ -724,7 +724,8 @@ do
 
 					if current then
 						local truthy = filter(current, top.truthy)
-						local falsy = filter(current, top.falsy)
+						-- an and that is false is not known to be false in a part of it, so nothing is known then
+						local falsy = predicate.not_negatable and current or filter(current, top.falsy)
 						truthy:SetParentTable(tbl, top.key)
 						self:TrackTableIndexUnion(truthy, truthy, falsy, nil, analyzer)
 					end
