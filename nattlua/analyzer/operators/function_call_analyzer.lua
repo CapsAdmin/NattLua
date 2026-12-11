@@ -103,7 +103,7 @@ local function is_above_limit(argument_options--[[#: List<|List<|TypeObject|>|>]
 end
 
 local function unpack_union_tuples(obj--[[#: TypeObject]], input--[[#: TTuple]])
-	local input_signature = (obj--[[# as TFunction]]):GetInputSignature()--[[# as TTuple]]
+	local input_signature = (obj--[[# as TFunction]]):GetInputSignature()
 	local len = input_signature:GetSafeLength(input)
 	local packed_args = input:ToTable(len)
 
@@ -168,8 +168,8 @@ local function call_and_collect(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]
 end
 
 return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])--[[#: (TTuple, nil) | (false, Reason)]]
-	local input_signature = (obj--[[# as TFunction]]):GetInputSignature()--[[# as TTuple]]
-	local output_signature = (obj--[[# as TFunction]]):GetOutputSignature()--[[# as TTuple]]
+	local input_signature = (obj--[[# as TFunction]]):GetInputSignature()
+	local output_signature = (obj--[[# as TFunction]]):GetOutputSignature()
 
 	do
 		local new_tup, errors

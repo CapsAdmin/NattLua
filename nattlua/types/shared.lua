@@ -194,18 +194,16 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 
 		visited = visited or {}
 		local a_input = a:GetInputSignature()
-		local b_input = b:GetInputSignature()--[[# as TTuple]]
+		local b_input = b:GetInputSignature()
 
-		if not a_input or not b_input then return false, "missing input signature" end
 
 		local ok, reason = shared.Equal(a_input, b_input, visited)
 
 		if not ok then return false, "input signature mismatch: " .. reason end
 
 		local a_output = a:GetOutputSignature()
-		local b_output = b:GetOutputSignature()--[[# as TTuple]]
+		local b_output = b:GetOutputSignature()
 
-		if not a_output or not b_output then return false, "missing output signature" end
 
 		ok, reason = shared.Equal(a_output, b_output, visited)
 
@@ -652,7 +650,6 @@ function is_subset_of(
 		local a_input = a:GetInputSignature()
 		local b_input = b:GetInputSignature()
 
-		if not a_input or not b_input then return false, "missing input signature" end
 
 		local ok, reason = shared.IsSubsetOf(a_input, b_input, visited)
 
@@ -664,7 +661,6 @@ function is_subset_of(
 		local a_output = a:GetOutputSignature()
 		local b_output = b:GetOutputSignature()
 
-		if not a_output or not b_output then return false, "missing output signature" end
 
 		ok, reason = shared.IsSubsetOf(a_output, b_output, visited)
 

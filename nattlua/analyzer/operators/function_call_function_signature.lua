@@ -26,6 +26,6 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 		end
 	end
 
-	local ret = ((obj--[[# as TFunction]]):GetOutputSignature()--[[# as TTuple]]):CopyForReturn()
+	local ret = ((obj--[[# as TFunction]]):GetOutputSignature()):CopyForReturn()
 	return ret
 end

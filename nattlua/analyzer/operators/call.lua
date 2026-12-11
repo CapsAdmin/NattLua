@@ -177,7 +177,7 @@ do
 		-- infer any uncalled functions in the arguments to get their return type
 		for i, b in ipairs(input:GetData()) do
 			if b.Type == "function" and not b:IsCalled() and not b:IsExplicitOutputSignature() then
-				local a = ((obj--[[# as TFunction]]):GetInputSignature()--[[# as TTuple]]):GetWithNumber(i)
+				local a = ((obj--[[# as TFunction]]):GetInputSignature()):GetWithNumber(i)
 
 				if
 					a and
@@ -350,7 +350,7 @@ do
 
 			if self.scope and self.scope.throws then analyzer:EndFlow() end
 
-			return (self:GetOutputSignature()--[[# as TTuple]]):CopyForReturn()
+			return (self:GetOutputSignature()):CopyForReturn()
 		end
 
 		if
@@ -378,7 +378,7 @@ do
 
 			if self.scope and self.scope.throws then analyzer:EndFlow() end
 
-			return (self:GetOutputSignature()--[[# as TTuple]]):CopyForReturn()
+			return (self:GetOutputSignature()):CopyForReturn()
 		end
 
 		local recursively_called = analyzer:PushCallFrame(self, call_node, not_recursive_call)

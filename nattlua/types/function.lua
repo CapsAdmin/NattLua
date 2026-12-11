@@ -34,8 +34,9 @@ META:IsSet("Called", false--[[# as boolean]])
 META:GetSet("CallCount", 0)
 META:IsSet("ExplicitInputSignature", false--[[# as boolean]])
 META:IsSet("ExplicitOutputSignature", false--[[# as boolean]])
-META:GetSet("InputSignature", false--[[# as TTuple | false]])
-META:GetSet("OutputSignature", false--[[# as TTuple | false]])
+-- a function always has what it takes and gives, the ones made without it take and give nothing
+META:GetSet("InputSignature", false--[[# as TTuple]])
+META:GetSet("OutputSignature", false--[[# as TTuple]])
 META:GetSet("FunctionBodyNode", false--[[# as false | any]])
 META:GetSet("Scope", false--[[# as false | any]])
 META:GetSet("UpvaluePosition", false--[[# as false | number]])
@@ -129,35 +130,25 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 
 	do
 		local input = self.InputSignature
+		local mapped = map[input]
 
-		if input then
-			local mapped = map[input]
-
-			if mapped then
-				copy.InputSignature = mapped
-			else
-				map[input] = input:Copy(map, copy_tables)
-				copy.InputSignature = map[input]
-			end
+		if mapped then
+			copy.InputSignature = mapped
 		else
-			copy.InputSignature = false
+			map[input] = input:Copy(map, copy_tables)
+			copy.InputSignature = map[input]
 		end
 	end
 
 	do
 		local output = self.OutputSignature
+		local mapped = map[output]
 
-		if output then
-			local mapped = map[output]
-
-			if mapped then
-				copy.OutputSignature = mapped
-			else
-				map[output] = output:Copy(map, copy_tables)
-				copy.OutputSignature = map[output]
-			end
+		if mapped then
+			copy.OutputSignature = mapped
 		else
-			copy.OutputSignature = false
+			map[output] = output:Copy(map, copy_tables)
+			copy.OutputSignature = map[output]
 		end
 	end
 
@@ -192,33 +183,23 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TFunction]]
 
 	do
 		local input = self.InputSignature
+		local mapped = map[input]
 
-		if input then
-			local mapped = map[input]
-
-			if mapped then
-				copy.InputSignature = mapped
-			else
-				copy.InputSignature = input:CopyForReturn(map)
-			end
+		if mapped then
+			copy.InputSignature = mapped
 		else
-			copy.InputSignature = false
+			copy.InputSignature = input:CopyForReturn(map)
 		end
 	end
 
 	do
 		local output = self.OutputSignature
+		local mapped = map[output]
 
-		if output then
-			local mapped = map[output]
-
-			if mapped then
-				copy.OutputSignature = mapped
-			else
-				copy.OutputSignature = output:CopyForReturn(map)
-			end
+		if mapped then
+			copy.OutputSignature = mapped
 		else
-			copy.OutputSignature = false
+			copy.OutputSignature = output:CopyForReturn(map)
 		end
 	end
 
@@ -259,7 +240,6 @@ function META.IsCallbackSubsetOf(a--[[#: TFunction]], b--[[#: TFunction]])
 	local a_input = a:GetInputSignature()
 	local b_input = b:GetInputSignature()
 
-	if not a_input or not b_input then return false, "missing input signature" end
 
 	local ok, reason = shared.IsSubsetOf(a_input, b_input, nil, a_input:GetMinimumLength())
 
@@ -271,7 +251,6 @@ function META.IsCallbackSubsetOf(a--[[#: TFunction]], b--[[#: TFunction]])
 	local a_output = a:GetOutputSignature()
 	local b_output = b:GetOutputSignature()
 
-	if not a_output or not b_output then return false, "missing output signature" end
 
 	local ok, reason = shared.IsSubsetOf(a_output, b_output)
 
@@ -343,8 +322,8 @@ function META.New(input--[[#: TTuple | nil]], output--[[#: TTuple | nil]])
 		ArgumentsInferred = false,
 		PreventInputArgumentExpansion = false,
 		AfterCall = false,
-		InputSignature = input or false,
-		OutputSignature = output or false,
+		InputSignature = input or Tuple(),
+		OutputSignature = output or Tuple(),
 		AnalyzerFunction = false,
 		FunctionBodyNode = false,
 		Upvalue = false,

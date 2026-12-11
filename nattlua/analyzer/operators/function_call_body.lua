@@ -192,11 +192,11 @@ end
 -- a function that is called has a body and what it takes and gives, the ones that don't are
 -- function signatures that are not called
 local function input_signature_of(obj--[[#: TypeObject]])--[[#: TTuple]]
-	return (obj--[[# as TFunction]]):GetInputSignature()--[[# as TTuple]]
+	return (obj--[[# as TFunction]]):GetInputSignature()
 end
 
 local function output_signature_of(obj--[[#: TypeObject]])--[[#: TTuple]]
-	return (obj--[[# as TFunction]]):GetOutputSignature()--[[# as TTuple]]
+	return (obj--[[# as TFunction]]):GetOutputSignature()
 end
 
 -- a function that was analyzed before is not analyzed again for every call, but what it is given is still
