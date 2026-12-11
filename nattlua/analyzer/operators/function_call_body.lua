@@ -55,9 +55,41 @@ local function pop_receiver_contracts(self--[[#: Analyzer]])
 	tablex.clear(env.receiver_snapshots)
 end
 
--- what a function sees of a table argument: the contract, and it is the table that was given
-local function new_view(arg--[[#: TTable]], contract--[[#: TypeObject]])--[[#: TTable]]
-	local view = contract.Type == "table" and (contract--[[# as TTable]]):NewInstance() or Table()
+-- what a function sees of a table argument: the contract, and it is the table that was given. A union of
+-- tables is a view of each of them, which what the function checks of it tells apart
+local function new_view(arg--[[#: TTable]], contract--[[#: TypeObject]])--[[#: TypeObject]]
+	if contract.Type == "union" then
+		local union = Union()
+		local members = contract:GetData()
+
+		for i, member in ipairs(members) do
+			if member.Type ~= "table" then
+				union:AddType(member)
+			else
+				-- one that is in another one, like {} in {[any] = any} | {}, is that other one
+				local included = false
+
+				for j, other in ipairs(members) do
+					if
+						j ~= i and
+						other.Type == "table" and
+						shared.IsSubsetOf(member, other) and
+						not (j > i and shared.IsSubsetOf(other, member))
+					then
+						included = true
+
+						break
+					end
+				end
+
+				if not included then union:AddType(new_view(arg, member)) end
+			end
+		end
+
+		return union
+	end
+
+	local view = contract.Type == "table" and contract:NewInstance() or Table()
 	view:SetContract(contract)
 	view:SetAnalyzerEnvironment(arg:GetAnalyzerEnvironment())
 	view.ViewOf = arg
@@ -78,7 +110,7 @@ local function can_wrap_table_argument(contract--[[#: TypeObject]])
 	return true
 end
 
-local function get_argument_value(arg--[[#: TypeObject]], contract--[[#: TypeObject]])
+local function get_argument_value(self--[[#: Analyzer]], arg--[[#: TypeObject]], contract--[[#: TypeObject]])
 	if
 		arg and
 		arg.Type == "table" and
@@ -94,7 +126,24 @@ local function get_argument_value(arg--[[#: TypeObject]], contract--[[#: TypeObj
 		return new_view(arg--[[# as TTable]], contract)
 	end
 
-	local val = contract:GetFirstValue():Copy(nil, true)
+	local first = contract:GetFirstValue()
+
+	-- a value of the type, which does not copy all of what it is made of (the kinds of types are made of each
+	-- other, a copy of one is a copy of all of them)
+	if
+		self:IsRuntime() and
+		(
+			first.Type == "table" or
+			first.Type == "union" and
+			first:HasType("table")
+		)
+	then
+		local val = self:NewValueOfType(first)
+		val:SetContract(contract)
+		return val
+	end
+
+	local val = first:Copy(nil, true)
 	val:SetContract(contract)
 	return val
 end
@@ -415,7 +464,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 						test<|number|>(1)
 					]]
 					-- if it's a ref argument we pass the incoming value
-					input:Set(i, get_argument_value(arg, contract))
+					input:Set(i, get_argument_value(self, arg, contract))
 				end
 			elseif
 				arg and
@@ -441,14 +490,17 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				if doit and not (i == 1 and function_node.self_call) then
 					-- if it's not a ref argument we pass the incoming value
 					-- skip self parameter to avoid replacing the actual receiver with the contract type
-					input:Set(i, get_argument_value(arg, contract))
+					input:Set(i, get_argument_value(self, arg, contract))
+				elseif i == 1 and function_node.self_call and arg == contract and arg.Type == "table" then
+					-- a method that is analyzed with its self type, and not a table of it, would write to the type
+					input:Set(i, contract:NewInstance())
 				end
 			else
 				-- the missing arguments were added
 				local argument = arg--[[# as TypeObject]]
 
 				if argument.Type == "any" and argument.Type ~= contract.Type then
-					input:Set(i, get_argument_value(argument, contract))
+					input:Set(i, get_argument_value(self, argument, contract))
 				end
 			end
 		end
