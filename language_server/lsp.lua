@@ -385,7 +385,10 @@ function editor_helper:OnDiagnostics(path--[[#: string]], data--[[#: List<|Diagn
 	local diagnostics = {}
 
 	for i, v in ipairs(data) do
-		local range = get_range(v.code, v.start, v.stop)
+		-- what was reported without a place in the code is shown at the start of the file
+		local range = v.code and
+			get_range(v.code, v.start, v.stop) or
+			{start = {line = 0, character = 0}, ["end"] = {line = 0, character = 0}}
 		local tags
 
 		if v.message:find("is never used") or v.unreachable then tags = {1} end
@@ -511,9 +514,11 @@ lsp.methods["textDocument/codeAction"] = function(params--[[#: Params]])
 		end
 	end
 
-	if has_unused then
-		local path = to_fs_path(params.textDocument.uri)
-		local code = editor_helper:GetCurrentContent(path)
+	local path = has_unused and to_fs_path(params.textDocument.uri)
+	-- a file that can't be read has no code to remove from
+	local code = path and editor_helper:GetCurrentContent(path)
+
+	if path and code then
 		local new_code = editor_helper:Format(code, path, {remove_unused = true})
 
 		if new_code ~= code then
