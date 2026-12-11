@@ -2,7 +2,8 @@
 
 -- every kind of type is compared here and the kinds import this file, so they can't be imported
 -- back. What is checked of them is their tag (.Type), after which the kind is what the code uses
---[[#local type TBaseType = any]]
+--[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type TBaseType = TypeObject]]
 --[[#local type TTable = any]]
 --[[#local type TTuple = any]]
 local shared = {}

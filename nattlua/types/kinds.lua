@@ -1,5 +1,7 @@
 -- the kinds of types. A value of some kind is a TypeObject, and which kind it is is told by its .Type.
--- This imports all of them, so a file that is used by them can't import this
+-- This imports all of them, so a file that is used by them can't import this, it uses type_object.lua
+--[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+
 --[[#local type { TTable } = require("nattlua.types.table")]]
 
 --[[#local type { TUnion } = require("nattlua.types.union")]]
@@ -21,7 +23,8 @@
 --[[#local type { TDeferred } = require("nattlua.types.deferred")]]
 
 local kinds = {}
---[[#type kinds.TypeObject = TTable | TUnion | TTuple | TFunction | TNumber | TString | TAny | TSymbol | TRange | TDeferred]]
+--[[#type TypeObject = TTable | TUnion | TTuple | TFunction | TNumber | TString | TAny | TSymbol | TRange | TDeferred]]
+--[[#type kinds.TypeObject = TypeObject]]
 --[[#type kinds.TTable = TTable]]
 --[[#type kinds.TUnion = TUnion]]
 --[[#type kinds.TTuple = TTuple]]

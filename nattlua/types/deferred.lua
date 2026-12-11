@@ -3,9 +3,9 @@ local getmetatable = _G.getmetatable
 local shared = require("nattlua.types.shared")
 local tostring = _G.tostring
 local META = require("nattlua.types.base")()
--- a type of any kind, which the code tells apart by its Type, so what is known of it is the little
--- that they have in common
---[[#local type TBaseType = any]]
+-- a type of any kind, which the code tells apart by its Type
+--[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type TBaseType = TypeObject]]
 --[[#type META.@Name = "TDeferred"]]
 --[[#local type TDeferred = META.@SelfArgument]]
 --[[#type TDeferred.Type = "deferred"]]
@@ -119,7 +119,7 @@ function META:IsCertainlyNotNil()--[[#: boolean]]
 end
 
 -- once it is known what it is, it is that, also to what it has from base
-function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: any]]
+function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: TypeObject]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped ~= self then return unwrapped:Copy(map, copy_tables) end
@@ -136,7 +136,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	return copy
 end
 
-function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: any]]
+function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TypeObject]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped ~= self then return unwrapped:CopyForReturn(map) end
@@ -144,7 +144,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: any]]
 	return self
 end
 
-function META:GetFirstValue()--[[#: any]]
+function META:GetFirstValue()--[[#: TypeObject]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped ~= self then return unwrapped:GetFirstValue() end
@@ -160,7 +160,7 @@ function META:IsLiteral()--[[#: boolean]]
 	return false
 end
 
-function META:Widen()--[[#: any]]
+function META:Widen()--[[#: TypeObject]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped ~= self then return unwrapped:Widen() end
@@ -168,7 +168,7 @@ function META:Widen()--[[#: any]]
 	return self
 end
 
-function META:CopyLiteralness(obj--[[#: any]], map--[[#: Map<|any, any|> | nil]])--[[#: any]]
+function META:CopyLiteralness(obj--[[#: TypeObject | nil]], map--[[#: Map<|any, any|> | nil]])--[[#: TypeObject]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped ~= self then return unwrapped:CopyLiteralness(obj, map) end

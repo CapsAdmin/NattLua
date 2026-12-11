@@ -18,9 +18,9 @@ local table_unpack = _G.unpack or _G.table.unpack
 -- Set refuses to build tuples with more elements than this one by one
 local MAX_SET_INDEX = 32
 local META = require("nattlua.types.base")()
--- a type of any kind, which the code tells apart by its Type, so what is known of it is the little
--- that they have in common
---[[#local type TBaseType = any]]
+-- a type of any kind, which the code tells apart by its Type
+--[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type TBaseType = TypeObject]]
 META.Type = "tuple"
 --[[#type META.@Name = "TTuple"]]
 --[[#local type TTuple = META.@SelfArgument]]

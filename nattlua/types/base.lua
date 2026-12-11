@@ -1,5 +1,6 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --ANALYZE
 local assert = _G.assert
 local tostring = _G.tostring
@@ -14,8 +15,6 @@ return function()
 		Type = string,
 	}]]
 	--[[#local type TBaseType = META.@SelfArgument]]
-	-- a type of any kind, which the kinds can't name as kinds.lua imports them
-	--[[#local type TypeObject = any]]
 	--[[#type META.Type = string]]
 	-- only the kinds that are compared by what they are have a hash
 	--[[#type TBaseType.Hash = string | false | nil]]

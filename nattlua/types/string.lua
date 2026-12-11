@@ -7,9 +7,9 @@ local Number = require("nattlua.types.number").Number
 local context = require("nattlua.analyzer.context")
 local shared = require("nattlua.types.shared")
 local META = require("nattlua.types.base")()
--- a type of any kind, which the code tells apart by its Type, so what is known of it is the little
--- that they have in common
---[[#local type TBaseType = any]]
+-- a type of any kind, which the code tells apart by its Type
+--[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type TBaseType = TypeObject]]
 META.Type = "string"
 --[[#type META.@Name = "TString"]]
 --[[#local type TString = META.@SelfArgument]]

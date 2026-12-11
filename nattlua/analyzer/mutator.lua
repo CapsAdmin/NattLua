@@ -1,6 +1,6 @@
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 -- the kinds of types require this, so it can't import kinds.lua (it would see the kinds that are not done yet as any)
---[[#local type TypeObject = any]]
+--[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { TUnion } = require("nattlua.types.union")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = _G.ipairs

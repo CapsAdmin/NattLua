@@ -16,9 +16,9 @@ local False = require("nattlua.types.symbol").False
 --[[#local type { TNumber } = require("nattlua.types.number")]]
 
 local META = require("nattlua.types.base")()
--- a type of any kind, which the code tells apart by its Type, so what is known of it is the little
--- that they have in common
---[[#local type TBaseType = any]]
+-- a type of any kind, which the code tells apart by its Type
+--[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type TBaseType = TypeObject]]
 --[[#type META.@Name = "TRange"]]
 --[[#local type TRange = META.@SelfArgument]]
 --[[#type TRange.DontWiden = boolean]]

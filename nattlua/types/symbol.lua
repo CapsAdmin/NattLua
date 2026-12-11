@@ -4,9 +4,9 @@ local setmetatable = _G.setmetatable
 local error_messages = require("nattlua.error_messages")
 local shared = require("nattlua.types.shared")
 local META = require("nattlua.types.base")()
--- a type of any kind, which the code tells apart by its Type, so what is known of it is the little
--- that they have in common
---[[#local type TBaseType = any]]
+-- a type of any kind, which the code tells apart by its Type
+--[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type TBaseType = TypeObject]]
 local TRUE = {"true"}
 local FALSE = {"false"}
 local NIL = {"nil"}

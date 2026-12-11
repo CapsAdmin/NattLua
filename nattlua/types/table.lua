@@ -21,9 +21,9 @@ local math_abs = math.abs
 local math_huge = math.huge
 local META = require("nattlua.types.base")()
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
--- a type of any kind, which the code tells apart by its Type, so what is known of it is the little
--- that they have in common
---[[#local type TBaseType = any]]
+-- a type of any kind, which the code tells apart by its Type
+--[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type TBaseType = TypeObject]]
 --[[#local type TTable = META.@SelfArgument]]
 --[[#type TTable.Type = "table"]]
 --[[#type TTable.literal_data_cache = Map<|TBaseType, {key = TBaseType, val = TBaseType} | nil|>]]
@@ -723,6 +723,7 @@ function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]
 				is_other_literal_key(key, keyval.key)
 			)
 		then
+
 			local ok, reason
 
 			if reverse then
