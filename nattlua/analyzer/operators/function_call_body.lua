@@ -56,8 +56,7 @@ end
 
 -- what a function sees of a table argument: the contract, and it is the table that was given
 local function new_view(arg--[[#: TTable]], contract--[[#: TypeObject]])--[[#: TTable]]
-	local view = contract.Type == "table" and (contract--[[# as TTable]]):Copy() or Table()
-	view.mutator:Clear()
+	local view = contract.Type == "table" and (contract--[[# as TTable]]):NewInstance() or Table()
 	view:SetContract(contract)
 	view:SetAnalyzerEnvironment(arg:GetAnalyzerEnvironment())
 	view.ViewOf = arg

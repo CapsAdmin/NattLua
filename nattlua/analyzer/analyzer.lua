@@ -194,22 +194,23 @@ do
 		self:FatalError("unhandled expression " .. node.Type)
 	end
 
-	function META:AnalyzeTypeExpression(node--[[#: Node]], parent_obj--[[#: TypeObject]])--[[#: TypeObject]]
+	function META:AnalyzeTypeExpression(node--[[#: Node]], parent_obj--[[#: TypeObject]], new_table--[[#: boolean]])--[[#: TypeObject]]
 		self:PushAnalyzerEnvironment("typesystem")
 		local obj = self:Assert(self:AnalyzeExpression(node))
 		self:PopAnalyzerEnvironment()
 
 		if obj.Type == "table" then
-			if parent_obj.Type == "table" then
-				parent_obj:SetContract(obj)
-				return parent_obj
-			elseif parent_obj.Type == "tuple" and parent_obj:HasOneValue() then
-				local first = parent_obj:GetData()[1]
+			local first = parent_obj.Type == "tuple" and parent_obj:HasOneValue() and parent_obj:GetData()[1] or parent_obj
 
-				if first.Type == "table" then
+			if first.Type == "table" then
+				-- {} as T is a new table of the type, nothing else has it
+				if new_table then
 					first:SetContract(obj)
 					return parent_obj
 				end
+
+				-- a table that is there already keeps its own type, what is cast is a new value of the type
+				return obj:NewInstance()
 			end
 		end
 
@@ -231,7 +232,11 @@ do
 		if obj and node.type_expression then
 			self:PushCurrentExpression(node.type_expression)
 			local old = obj--[[# as TypeObject]]
-			obj = self:AnalyzeTypeExpression(node.type_expression, obj)
+			obj = self:AnalyzeTypeExpression(
+				node.type_expression,
+				obj,
+				node.Type == "expression_table" or node.Type == "expression_type_table"
+			)
 
 			if old.Type == "function" and obj.Type == "function" then
 				old:SetInputSignature(obj:GetInputSignature():Copy())

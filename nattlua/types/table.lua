@@ -77,6 +77,14 @@ function META:NewLens(contract--[[#: TBaseType]])--[[#: TTable]]
 	return lens
 end
 
+-- a new table that is only what the type says, self being the type
+function META:NewInstance()--[[#: TTable]]
+	local instance = self:Copy()
+	instance.mutator:Clear()
+	instance:SetContract(self)
+	return instance
+end
+
 -- the names of the fields that are set when the table is made and not written to after, {readonly Type = string}
 META:GetSet("ReadOnlyKeys", false--[[# as false | Map<|string, true|>]])
 

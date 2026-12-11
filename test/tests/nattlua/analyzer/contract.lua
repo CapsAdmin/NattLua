@@ -94,3 +94,16 @@ analyze[[
     local c: {x = number} = {x = 1}
     attest.equal(c.x, 1)
 ]]
+-- a as T is a new value of the type, a keeps its own
+analyze[[
+    local a = {x = 1}
+    local b = a as {x = number}
+    attest.equal(b.x, _ as number)
+    a.x = "s"
+    attest.equal(a.x, "s")
+]]
+-- a function that is cast still has its body, with the types of the cast
+analyze[[
+    local f = (function(x) return x end) as function=(number)>(number)
+    attest.equal(f(1), _ as number)
+]]

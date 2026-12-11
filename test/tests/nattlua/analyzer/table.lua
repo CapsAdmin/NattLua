@@ -877,7 +877,7 @@ analyze[[
     attest.expect_diagnostic("error", "has no key.-bar")
     x.bar = false
     
-    attest.equal(x, {} as {
+    attest.equal(x, _ as {
         foo = true,
     })
     attest.equal(Lol, {})
