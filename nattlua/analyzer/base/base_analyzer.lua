@@ -111,7 +111,9 @@ return function(META--[[#: ref any]])
 			scope.CallerScope = false
 			scope.UncalledFunctionScope = true
 			self:PushCurrentStatement(obj:GetFunctionBodyNode())
+			table_insert(self.uncalled_functions, obj:GetFunctionBodyNode())
 			self:ErrorIfFalse(self:Call(obj, arguments, obj:GetFunctionBodyNode()))
+			table.remove(self.uncalled_functions)
 			self:PopCurrentStatement()
 			self:PopScope()
 		end

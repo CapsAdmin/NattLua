@@ -1224,3 +1224,12 @@ test("only the first error of a function body is reported when the config asks f
 	equal(#diagnostics, 3)
 	equal(compiler.analyzer.suppressed_error_count, 1)
 end)
+
+test("an error in a function that is not called says so", function()
+	local _, compiler = diagnose[[
+		local function f(x: number)
+			local a: string = x
+		end
+	]]
+	assert(compiler.errors[1]:find("in a function that is not called", nil, true), compiler.errors[1])
+end)

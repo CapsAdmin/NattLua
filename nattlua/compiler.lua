@@ -112,6 +112,22 @@ function META:OnDiagnostic(
 				end
 			end
 		end
+
+		-- a function that nothing calls is analyzed with what its parameters are declared as, which is what
+		-- an error in it is about
+		local uncalled = self.analyzer.uncalled_functions[#self.analyzer.uncalled_functions]
+
+		if uncalled then
+			local info = uncalled.Code:SubPosToLineChar(uncalled:GetStartStop())
+			local path = uncalled.Code:GetName()
+
+			if path:sub(1, 1) == "@" then path = path:sub(2) end
+
+			table.insert(
+				messages,
+				"in a function that is not called (" .. path .. ":" .. info.line_start .. "), so its arguments are what its parameters are declared as"
+			)
+		end
 	end
 
 	local title = severity--[[# as string]]

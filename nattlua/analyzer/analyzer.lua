@@ -560,6 +560,7 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			statement_count = 0,
 			functions_with_error = {},
 			suppressed_error_count = 0,
+			uncalled_functions = {},
 		},
 		true
 	)
