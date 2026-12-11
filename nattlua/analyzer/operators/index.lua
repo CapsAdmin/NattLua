@@ -203,7 +203,7 @@ local function index_table(
 			local val = self:GetMutatedValue(key, analyzer:GetScope())
 
 			if val then
-				if val.Type == "union" then val = val:Copy(nil, true) end
+				if val.Type == "union" then val = val:Copy() end
 
 				-- what a lens reads is what the table has, as its own contract says
 				if self.LensOf then val = val:CopyLiteralness(contract_val) end

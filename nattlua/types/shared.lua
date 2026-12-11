@@ -102,27 +102,46 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 
 		if #adata ~= #bdata then return false, "table size mismatch" end
 
-		local matched = {}--[[# as {[number] = boolean | nil}]]
+		local b_literal = (b--[[# as TTable]]).literal_data_cache
+
+		-- a missing literal key is found without comparing the values, which can be large
+		for i = 1, #adata do
+			local hash = adata[i].key.Hash
+
+			if hash and not b_literal[hash] then return false, "table key-value mismatch" end
+		end
+		local matched = false--[[# as false | {[number] = boolean | nil}]]
 
 		for i = 1, #adata do
 			local akv = adata[i]
-			local ok = false
+			local hash = akv.key.Hash
+			-- a literal key is found by it, the keys of a table are not the same
+			local bkv = hash and b_literal[hash]
 
-			for j = 1, #bdata do
-				if not matched[j] then -- Skip already matched entries
-					if
-						shared.Equal(akv.key, bdata[j].key, visited) and
-						shared.Equal(akv.val, bdata[j].val, visited)
-					then
-						ok = true
-						matched[j] = true
+			if bkv then
+				if not shared.Equal(akv.val, bkv.val, visited) then
+					return false, "table key-value mismatch"
+				end
+			else
+				local ok = false
+				matched = matched or {}
 
-						break
+				for j = 1, #bdata do
+					if not matched[j] then -- Skip already matched entries
+						if
+							shared.Equal(akv.key, bdata[j].key, visited) and
+							shared.Equal(akv.val, bdata[j].val, visited)
+						then
+							ok = true
+							matched[j] = true
+
+							break
+						end
 					end
 				end
-			end
 
-			if not ok then return false, "table key-value mismatch" end
+				if not ok then return false, "table key-value mismatch" end
+			end
 		end
 
 		return true, "all table entries match"
@@ -152,23 +171,18 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 		for i = 1, len do
 			local a = assert(a.Data[i])
 			local ok = false
-			local reasons = {}
 
 			for j = 1, len do
-				local b = b.Data[j]
-				local reason
-				ok, reason = shared.Equal(a, b, visited)
+				if shared.Equal(a, b.Data[j], visited) then
+					ok = true
 
-				if ok then break end
-
-				table.insert(reasons, reason--[[# as string]])
+					break
+				end
 			end
 
 			if a.Type == "table" then visited[a] = true end
 
-			if not ok then
-				return false, "union value mismatch: " .. table.concat(reasons, "\n")
-			end
+			if not ok then return false, "union value mismatch" end
 		end
 
 		return true, "all union values match"
@@ -210,6 +224,12 @@ local function is_non_nullable(t--[[#: TBaseType]])--[[#: boolean]]
 	return false
 end
 
+
+local is_subset_of
+
+-- tables and unions can be made of themselves, like a type whose fields are a union of it and others. A pair that
+-- is being compared already is a subset where it comes up again, and what a check found is kept for the rest of
+-- it, so it does not compare the same pairs over and over
 function shared.IsSubsetOf(
 	a--[[#: TBaseType]],
 	b--[[#: TBaseType]],
@@ -217,6 +237,50 @@ function shared.IsSubsetOf(
 	max_length--[[#: nil | number]]
 )--[[#: (true, string | nil) | (false, Reason | string)]]
 	if a == b then return true end
+
+	if
+		max_length or
+		(
+			a.Type ~= "table" and
+			a.Type ~= "union"
+		)
+		or
+		(
+			b.Type ~= "table" and
+			b.Type ~= "union"
+		)
+	then
+		return is_subset_of(a, b, visited, max_length)
+	end
+
+	visited = visited or {}
+	local results = visited[a]
+
+	if not results then
+		results = {}
+		visited[a] = results
+	end
+
+	local result = results[b]
+
+	if result == true then return true end
+
+	if result ~= nil then return false, result end
+
+	results[b] = true
+	local ok, reason = is_subset_of(a, b, visited)
+
+	if not ok then results[b] = reason end
+
+	return ok, reason
+end
+
+function is_subset_of(
+	a--[[#: TBaseType]],
+	b--[[#: TBaseType]],
+	visited--[[#: any]],
+	max_length--[[#: nil | number]]
+)--[[#: (true, string | nil) | (false, Reason | string)]]
 
 	if b.Type == "deferred" then b = b:Unwrap() end
 
@@ -241,7 +305,7 @@ function shared.IsSubsetOf(
 	if a.Type == "number" then
 		if b.Type == "any" then return true end
 
-		if b.Type == "union" then return b:IsTargetSubsetOfChild(a) end
+		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
 
 		if b.Type == "range" then
 			if a.Data and a.Data >= b:GetMin() and a.Data <= b:GetMax() then
@@ -287,7 +351,7 @@ function shared.IsSubsetOf(
 	if a.Type == "string" then
 		if b.Type == "any" then return true end
 
-		if b.Type == "union" then return b:IsTargetSubsetOfChild(a) end
+		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
 
 		if b.Type ~= "string" then return false, error_messages.subset(a, b) end
 
@@ -325,7 +389,7 @@ function shared.IsSubsetOf(
 	if a.Type == "symbol" then
 		if b.Type == "any" then return true end
 
-		if b.Type == "union" then return b:IsTargetSubsetOfChild(a--[[# as any]]) end
+		if b.Type == "union" then return b:IsTargetSubsetOfChild(a--[[# as any]], visited) end
 
 		if b.Type ~= "symbol" then return false, error_messages.subset(a, b) end
 
@@ -402,7 +466,7 @@ function shared.IsSubsetOf(
 					end
 
 					a:PushSuppress()
-					local ok, err = shared.IsSubsetOf(akeyval.val, bkeyval.val)
+					local ok, err = shared.IsSubsetOf(akeyval.val, bkeyval.val, visited)
 					a:PopSuppress()
 
 					if not ok then
@@ -453,7 +517,7 @@ function shared.IsSubsetOf(
 			if t and t.Type == "any" and #a:GetData() == 0 then return true end
 		end
 
-		if b.Type == "union" then return b:IsTargetSubsetOfChild(a--[[# as any]]) end
+		if b.Type == "union" then return b:IsTargetSubsetOfChild(a--[[# as any]], visited) end
 
 		do
 			local t = a:GetWithNumber(1)
@@ -489,7 +553,7 @@ function shared.IsSubsetOf(
 			end
 
 			a:PushSuppress()
-			local ok, reason = shared.IsSubsetOf(a_val, b_val)
+			local ok, reason = shared.IsSubsetOf(a_val, b_val, visited)
 			a:PopSuppress()
 
 			if not ok then
@@ -523,7 +587,7 @@ function shared.IsSubsetOf(
 						break
 					end
 
-					local ok, reason = shared.IsSubsetOf(a_val, obj)
+					local ok, reason = shared.IsSubsetOf(a_val, obj, visited)
 
 					if ok then
 						found = true
@@ -545,7 +609,7 @@ function shared.IsSubsetOf(
 				end
 			else
 				a:PushSuppress()
-				local ok, reason = shared.IsSubsetOf(a_val, b)
+				local ok, reason = shared.IsSubsetOf(a_val, b, visited)
 				a:PopSuppress()
 
 				if not ok then
@@ -562,7 +626,7 @@ function shared.IsSubsetOf(
 
 		if b.Type == "any" then return true end
 
-		if b.Type == "union" then return b:IsTargetSubsetOfChild(a) end
+		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
 
 		if b.Type == "number" and not b.Data then return true end
 
@@ -578,7 +642,7 @@ function shared.IsSubsetOf(
 			b = assert(b:GetWithNumber(1--[[# as any]]))--[[# as TBaseType]]
 		end
 
-		if b.Type == "union" then return b:IsTargetSubsetOfChild(a) end
+		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
 
 		if b.Type == "any" then return true end
 
@@ -589,7 +653,7 @@ function shared.IsSubsetOf(
 
 		if not a_input or not b_input then return false, "missing input signature" end
 
-		local ok, reason = shared.IsSubsetOf(a_input, b_input)
+		local ok, reason = shared.IsSubsetOf(a_input, b_input, visited)
 
 		if not ok then
 			return false,
@@ -601,7 +665,7 @@ function shared.IsSubsetOf(
 
 		if not a_output or not b_output then return false, "missing output signature" end
 
-		ok, reason = shared.IsSubsetOf(a_output, b_output)
+		ok, reason = shared.IsSubsetOf(a_output, b_output, visited)
 
 		if
 			not ok and

@@ -723,8 +723,6 @@ function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]
 				is_other_literal_key(key, keyval.key)
 			)
 		then
-			if shared.Equal(key, keyval.key) then return keyval end
-
 			local ok, reason
 
 			if reverse then

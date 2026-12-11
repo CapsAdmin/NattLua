@@ -429,11 +429,11 @@ function META:GetType(typ--[[#: string]])
 	return false
 end
 
-function META:IsTargetSubsetOfChild(target--[[#: TBaseType]])--[[#: (true, nil) | (false, Reason)]]
+function META:IsTargetSubsetOfChild(target--[[#: TBaseType]], visited--[[#: any]])--[[#: (true, nil) | (false, Reason)]]
 	local errors = {}
 
 	for i, obj in ipairs(self.Data) do
-		local ok, reason = shared.IsSubsetOf(target, obj)
+		local ok, reason = shared.IsSubsetOf(target, obj, visited)
 
 		if ok then return true end
 
