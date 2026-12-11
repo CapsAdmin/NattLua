@@ -1,6 +1,16 @@
--- what is known of a table is still known after it is given to a function that only looks at it
+-- a function that is given a table can write to it what its parameter type allows, unless the parameter is ref
 analyze[[
     local function check(t: {a = nil | number}) return 1 end
+
+    local function f(t: {a = nil | number})
+        if t.a then
+            check(t)
+            attest.equal(t.a, _ as nil | number)
+        end
+    end
+]]
+analyze[[
+    local function check(t: ref {a = nil | number}) return 1 end
 
     local function f(t: {a = nil | number})
         if t.a then
@@ -9,6 +19,7 @@ analyze[[
         end
     end
 ]]
+-- what the parameter type does not have is not written to
 analyze[[
     local function check(t: {b = nil | number})
         if not t.b then return nil end

@@ -657,18 +657,18 @@ analyze[[
     end
     
     local function replaceIRs(haystack: {[number] = {number, number}})
-        § assert(#env.runtime.haystack.Contracts == 1)
+        § assert(env.runtime.haystack:GetViewOf() and env.runtime.haystack:GetContract())
         local i: number
         IREqual(haystack[i])
-        § assert(#env.runtime.haystack.Contracts == 1)
+        § assert(env.runtime.haystack:GetViewOf() and env.runtime.haystack:GetContract())
         IREqual(haystack[i])
-        § assert(#env.runtime.haystack.Contracts == 1)
+        § assert(env.runtime.haystack:GetViewOf() and env.runtime.haystack:GetContract())
     end
     
     local instList = {{1, 0}}
-    § assert(#env.runtime.instList.Contracts == 0)
+    § assert(not env.runtime.instList:GetContract())
     replaceIRs(instList)
-    § assert(#env.runtime.instList.Contracts == 0)    
+    § assert(not env.runtime.instList:GetContract())    
 ]]
 analyze[[
     local z = 2

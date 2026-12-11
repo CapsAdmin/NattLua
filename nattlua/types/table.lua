@@ -55,6 +55,9 @@ end
 META:GetSet("AnalyzerEnvironment", false--[[# as false | "runtime" | "typesystem"]])
 META:GetSet("MutationLimit", 100)
 META:GetSet("NullPointer", nil--[[# as nil | boolean]])
+-- the table that a function argument sees through its contract, see new_view in function_call_body.lua
+META:GetSet("ViewOf", false--[[# as false | TTable]])
+
 -- the names of the fields that are set when the table is made and not written to after, {readonly Type = string}
 META:GetSet("ReadOnlyKeys", false--[[# as false | Map<|string, true|>]])
 
@@ -1555,6 +1558,7 @@ function META.New()--[[#: TTable]]
 		ReferenceId = false,
 		MetaTable = false,
 		Contract = false,
+		ViewOf = false,
 		ReadOnlyKeys = false,
 		MutationLimit = 100,
 	}

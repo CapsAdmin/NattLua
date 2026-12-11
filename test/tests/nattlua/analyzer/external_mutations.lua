@@ -241,22 +241,35 @@ analyze[[
 ]]
 -- nested non-ref calls: inner call must not clobber outer's contract
 analyze[[
-    local function inner(tbl: {foo = number, bar = number})
+    local function inner(tbl: {foo = number})
+        attest.equal<|typeof tbl.foo, number|>
+    end
+
+    local function outer(tbl: {foo = number, bar = number})
+        attest.equal<|typeof tbl.foo, number|>
+        inner(tbl)
         attest.equal<|typeof tbl.foo, number|>
         attest.equal<|typeof tbl.bar, number|>
     end
 
-    local function outer(tbl: {foo = number})
-        attest.equal<|typeof tbl.foo, number|>
-        inner(tbl)
-        attest.equal<|typeof tbl.foo, number|>
-    end
-
     local tbl = {foo = 1, bar = 2}
     outer(tbl)
-    attest.equal(tbl.foo, 1)
-    attest.equal(tbl.bar, 2)
+    attest.equal(tbl.foo, _ as number)
+    attest.equal(tbl.bar, _ as number)
 ]]
+-- a parameter is a view of the table: what the caller's table has beyond the contract is not seen through it
+analyze(
+	[[
+    local function inner(tbl: {foo = number, bar = number}) end
+
+    local function outer(tbl: {foo = number})
+        inner(tbl)
+    end
+
+    outer({foo = 1, bar = 2})
+]],
+	"has no key \"bar\""
+)
 -- same table passed as two different arguments
 analyze[[
     local function takes_two(a: {x = number}, b: {x = number})
@@ -266,9 +279,9 @@ analyze[[
 
     local tbl = {x = 1}
     takes_two(tbl, tbl)
-    attest.equal(tbl.x, 1)
+    attest.equal(tbl.x, _ as number)
 ]]
--- non-ref mutations must not leak back to caller
+-- what a function without ref writes is not known to the caller, only what its parameter type allows
 analyze[[
     local function modify(tbl: {val = number})
         tbl.val = 999
@@ -276,7 +289,7 @@ analyze[[
 
     local tbl = {val = 1}
     modify(tbl)
-    attest.equal(tbl.val, 1)
+    attest.equal(tbl.val, _ as number)
 ]]
 -- ref vs non-ref on same table in sequence
 analyze[[
@@ -290,7 +303,7 @@ analyze[[
 
     local tbl = {val = 1}
     no_ref(tbl)
-    attest.equal(tbl.val, 1)
+    attest.equal(tbl.val, _ as number)
     with_ref(tbl)
     attest.equal(tbl.val, 100)
 ]]
@@ -305,7 +318,7 @@ analyze[[
 
     local tbl = {count = 0}
     recurse(tbl, 3)
-    attest.equal(tbl.count, 0)
+    attest.equal(tbl.count, _ as number)
 ]]
 -- non-ref table with return type check
 analyze[[
@@ -316,7 +329,7 @@ analyze[[
     local tbl = {x = 5}
     local result = transform(tbl)
     attest.equal<|typeof result, number|>
-    attest.equal(tbl.x, 5)
+    attest.equal(tbl.x, _ as number)
 ]]
 -- ref in a function type is passed by reference too
 analyze[[

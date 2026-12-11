@@ -788,6 +788,25 @@ do -- table
 		self.mutations_list = snapshot.list
 	end
 
+	-- the keys that something was written to, what is narrowed is not
+	function HashedMutator:GetWrittenKeys()--[[#: List<|TypeObject|>]]
+		local keys = {}--[[# as List<|TypeObject|>]]
+
+		if not self.mutations then return keys end
+
+		for _, bucket in ipairs(self.mutations_list--[[# as List<|List<|Mutation|>|>]]) do
+			for _, mut in ipairs(bucket) do
+				if not mut.from_tracking and not mut.initial then
+					table_insert(keys, mut.key--[[# as TypeObject]])
+
+					break
+				end
+			end
+		end
+
+		return keys
+	end
+
 	-- whether something was written to it, what is narrowed is not
 	function HashedMutator:HasWrites()
 		if not self.mutations then return false end

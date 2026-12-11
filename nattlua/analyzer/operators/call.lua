@@ -235,7 +235,102 @@ do
 		return ok, err
 	end
 
+	-- the tables given to parameters with a table type that are not ref, the function can write to them
+	local function collect_table_arguments(analyzer--[[#: Analyzer]], func--[[#: TFunction]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: List<|any|> | nil]]
+		-- an analyzer function does to its arguments what it says it does, and a call that is not written in
+		-- the code (a metamethod) is not given the table, it belongs to it
+		if
+			not analyzer:IsRuntime() or
+			func:GetAnalyzerFunction() or
+			not call_node or
+			call_node.Type ~= "expression_postfix_call"
+		then
+			return nil
+		end
+
+		local signature = func:GetInputSignature()
+
+		if not signature then return nil end
+
+		local node = func:GetFunctionBodyNode()
+		local self_call = node and node.self_call
+		-- a method changes the table it is called on, a:b() or a function made with a:b
+		local receiver = self_call or
+			call_node.left.Type == "expression_binary_operator" and
+			call_node.left.value.sub_type == ":"
+		local out
+
+		for i, arg in ipairs(input:GetData()) do
+			if arg.Type == "table" and not (receiver and i == 1) then
+				local contract = signature:GetWithNumber(i)
+
+				if
+					contract and
+					contract.Type == "table" and
+					not func:IsInputModifier(self_call and i - 1 or i, "ref")
+				then
+					out = out or {}
+					table_insert(out, arg)
+					table_insert(out, contract)
+				end
+			end
+		end
+
+		return out
+	end
+
+	-- a function does not say that it leaves what it is given as it was, what the contract of the parameter
+	-- allows it to write is what the table can be after the call
+	local function widen_key(analyzer--[[#: Analyzer]], arg--[[#: TTable]], key--[[#: TypeObject]], val--[[#: TypeObject]])
+		local current = arg:GetMutatedValue(key, analyzer:GetScope())
+
+		-- it is already as wide as the function could have made it
+		if current and shared.Equal(current, val) then return end
+
+		analyzer:MutateTable(arg, key, val)
+	end
+
+	local function widen_table_arguments(analyzer--[[#: Analyzer]], args--[[#: List<|any|>]])
+		for i = 1, #args, 2 do
+			local arg, contract = args[i], args[i + 1]--[[# as any]]
+			local own = arg:GetContract()
+
+			if own and own.Type ~= "table" then own = false end
+
+			for _, keyval in ipairs(arg:GetData()) do
+				local allowed = not contract:IsReadOnlyKey(keyval.key) and
+					not (own and own:IsReadOnlyKey(keyval.key)) and
+					contract:FindKeyValWide(keyval.key)
+
+				if allowed then
+					widen_key(analyzer, arg, keyval.key, own and own:Get(keyval.key) or allowed.val)
+				end
+			end
+
+			for _, keyval in ipairs(contract:GetData()) do
+				if
+					keyval.key:IsLiteral() and
+					not contract:IsReadOnlyKey(keyval.key) and
+					not arg:FindKeyValExact(keyval.key)
+				then
+					widen_key(analyzer, arg, keyval.key, own and own:Get(keyval.key) or keyval.val)
+				end
+			end
+		end
+	end
+
+	local function_call_inner
+
 	function function_call(self--[[#: TFunction]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]], not_recursive_call--[[#: boolean | nil]])
+		local args = collect_table_arguments(analyzer, self, input, call_node)
+		local res, err = function_call_inner(self, analyzer, input, call_node, not_recursive_call)
+
+		if args then widen_table_arguments(analyzer, args) end
+
+		return res, err
+	end
+
+	function function_call_inner(self--[[#: TFunction]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]], not_recursive_call--[[#: boolean | nil]])
 		if
 			analyzer:IsRuntime() and
 			self:IsCalled() and

@@ -97,7 +97,7 @@ function class.CreateTemplate(type_name--[[#: ref string]])--[[#: ref Table]]
 		end
 	end
 
-	local on_initialize = {}--[[# as List<|function=(AnyTable)>(nil)|>]]
+	local on_initialize = {}--[[# as List<|function=(ref AnyTable)>(nil)|>]]
 	local unrolled_keys
 
 	function META.NewObject(init--[[#: ref AnyTable]], unroll_functions--[[#: boolean | nil]])

@@ -15,37 +15,53 @@ local Any = require("nattlua.types.any").Any
 local Function = require("nattlua.types.function").Function
 local shared = require("nattlua.types.shared")
 
-local function push_contract(self--[[#: Analyzer]], i--[[#: number]], arg--[[#: TypeObject]], contract--[[#: TypeObject]], arguments--[[#: TTuple]])
+-- a method sees the table it is called on as its contract says while it runs, and what it writes is
+-- written to that table
+local function push_receiver_contract(self--[[#: Analyzer]], arg--[[#: TTable]], contract--[[#: TypeObject]])
 	local env = self:GetScope():GetNearestFunctionScope()
-	;(arg--[[# as TTable]]):PushContract(contract)
-	-- the function sees the table as the contract says, what is known of it is for when it is back
-	table.insert(env.contract_snapshots, arg.mutator:Snapshot())
+	arg:PushContract(contract)
+	table.insert(env.receiver_snapshots, arg.mutator:Snapshot())
 	arg.mutator:Clear()
-	table.insert(env.contract_stack, arg)
-	arguments:Set(i, arg)
+	table.insert(env.receivers, arg)
 end
 
-local function pop_contracts(self--[[#: Analyzer]])
+local function pop_receiver_contracts(self--[[#: Analyzer]])
 	local env = self:GetScope():GetNearestFunctionScope()
 
-	if not env.contract_stack[1] then return end
+	if not env.receivers[1] then return end
 
 	-- the last one that was given is the first to be given back, as the same table can be given more than once
-	for i = #env.contract_stack, 1, -1 do
-		local arg = env.contract_stack[i]
+	for i = #env.receivers, 1, -1 do
+		local arg = env.receivers[i]
+		local contract = arg:GetContract()
 		arg:PopContract()
 
 		if arg.mutator:HasWrites() then
-			-- it is not known what it is after what the function wrote
-			arg.mutator:Clear()
+			local written = arg.mutator:GetWrittenKeys()
+			arg.mutator:Restore(env.receiver_snapshots[i])
+
+			-- what the method wrote is only known as its contract says
+			for _, key in ipairs(written) do
+				self:MutateTable(arg, key, contract:Get(key) or Any())
+			end
 		else
-			-- the function only looked at it
-			arg.mutator:Restore(env.contract_snapshots[i])
+			-- the method only looked at it
+			arg.mutator:Restore(env.receiver_snapshots[i])
 		end
 	end
 
-	tablex.clear(env.contract_stack)
-	tablex.clear(env.contract_snapshots)
+	tablex.clear(env.receivers)
+	tablex.clear(env.receiver_snapshots)
+end
+
+-- what a function sees of a table argument: the contract, and it is the table that was given
+local function new_view(arg--[[#: TTable]], contract--[[#: TypeObject]])--[[#: TTable]]
+	local view = contract.Type == "table" and (contract--[[# as TTable]]):Copy() or Table()
+	view.mutator:Clear()
+	view:SetContract(contract)
+	view:SetAnalyzerEnvironment(arg:GetAnalyzerEnvironment())
+	view.ViewOf = arg
+	return view
 end
 
 local function can_wrap_table_argument(contract--[[#: TypeObject]])
@@ -75,10 +91,7 @@ local function get_argument_value(arg--[[#: TypeObject]], contract--[[#: TypeObj
 		and
 		not (arg--[[# as TTable]]):IsUnique()
 	then
-		local tbl = Table()
-		tbl:SetContract(contract)
-		tbl:SetAnalyzerEnvironment((arg--[[# as TTable]]):GetAnalyzerEnvironment())
-		return tbl
+		return new_view(arg--[[# as TTable]], contract)
 	end
 
 	local val = contract:GetFirstValue():Copy(nil, true)
@@ -390,7 +403,11 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 				arg:GetUpvalue() and
 				not (obj--[[# as TFunction]]):IsInputModifier(identifier_index, "ref")
 			then
-				push_contract(self, i, arg, contract, input)
+				if i == 1 and function_node.self_call then
+					push_receiver_contract(self, arg--[[# as TTable]], contract)
+				else
+					input:Set(i, new_view(arg--[[# as TTable]], contract))
+				end
 			elseif not (obj--[[# as TFunction]]):IsInputModifier(identifier_index, "ref") then
 				local doit = true
 
@@ -530,7 +547,7 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 	self.narrowing_store:ClearScopedTrackedObjects(scope)
 	self.narrowing_store:RemovePersistentNarrowing(scope)
 	self.narrowing_store:PopStashedTrackedChanges()
-	pop_contracts(self)
+	pop_receiver_contracts(self)
 
 	-- if the function is untyped we warn about untyped arguments
 	-- and we also merge merge the input into the function's input signature
