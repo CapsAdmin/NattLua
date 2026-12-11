@@ -79,10 +79,21 @@ function META:NewLens(contract--[[#: TBaseType]])--[[#: TTable]]
 end
 
 -- a new table that is only what the type says, self being the type
+-- a class type is the self argument of its own methods (see SetSelfArgument), it is what values of the class
+-- are, and not a value
+function META:IsClassType()--[[#: boolean]]
+	return self.SelfArgument == self
+end
+
 function META:NewInstance()--[[#: TTable]]
 	local instance = self:Copy()
 	instance.mutator:Clear()
 	instance:SetContract(self)
+
+	-- an instance of a class is not the class (the copy would be its own self argument), the class is what its
+	-- methods are analyzed with as self
+	if instance:IsClassType() then instance.SelfArgument = self end
+
 	return instance
 end
 
@@ -1163,7 +1174,7 @@ end
 
 function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TTable]]
 	-- what a call gives of a class type is a value of it, and not a copy of all the types the class is made of
-	if self.SelfArgument == self then return self:NewInstance() end
+	if self:IsClassType() then return self:NewInstance() end
 
 	map = map or {}
 	local existing = map[self]

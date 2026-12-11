@@ -130,20 +130,9 @@ local function get_argument_value(self--[[#: Analyzer]], arg--[[#: TypeObject]],
 
 	-- a value of the type, which does not copy all of what it is made of (the kinds of types are made of each
 	-- other, a copy of a class type is a copy of all of them)
-	local has_class_type = false
-
-	if first.Type == "union" then
-		for _, member in ipairs(first:GetData()) do
-			if member.Type == "table" and member:GetSelfArgument() == member then
-				has_class_type = true
-
-				break
-			end
-		end
-	end
-
 	if
-		has_class_type or
+		first.Type == "union" and
+		first:HasClassType() or
 		self:IsRuntime() and
 		(
 			first.Type == "table" or

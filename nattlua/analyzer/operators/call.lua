@@ -416,7 +416,7 @@ local function any_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], inpu
 		if
 			arg.Type == "table" and
 			arg:GetAnalyzerEnvironment() == "runtime" and
-			arg:GetSelfArgument() ~= arg
+			not arg:IsClassType()
 		then
 			local contract = arg:GetContract()
 

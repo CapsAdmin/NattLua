@@ -2960,3 +2960,9 @@ analyze[[
     end
     f(setmetatable({Type = "a"}, A))
 ]]
+analyze[[
+    -- an instance of a class type is not the class, it is the self argument of its methods
+    local t = {Type = "foo"}
+    § env.runtime.t:SetSelfArgument(env.runtime.t)
+    § local instance = env.runtime.t:NewInstance() assert(not instance:IsClassType()) assert(instance:GetSelfArgument() == env.runtime.t)
+]]

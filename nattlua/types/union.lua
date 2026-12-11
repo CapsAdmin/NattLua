@@ -385,6 +385,14 @@ function META:IsTypeExceptNil(typ--[[#: string]])
 	return false
 end
 
+function META:HasClassType()--[[#: boolean]]
+	for _, obj in ipairs(self.Data) do
+		if obj.Type == "table" and obj:IsClassType() then return true end
+	end
+
+	return false
+end
+
 function META:HasType(typ--[[#: string]])
 	return self:GetType(typ) ~= false
 end
