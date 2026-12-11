@@ -33,3 +33,9 @@ test("copy from constness", function()
 	assert(tbl:CopyLiteralness(contract))
 	assert(assert(tbl:Get(LString("foo"))):IsLiteral())
 end)
+analyze[[
+    local t = {a = 1}
+    t.a = 2
+    -- a copy has the writes of the table it was copied from
+    § local copy = env.runtime.t:Copy() assert(copy.mutator:HasWrites()) copy.mutator:ClearTracked()
+]]

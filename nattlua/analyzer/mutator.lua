@@ -827,8 +827,17 @@ do -- table
 		return self.mutations
 	end
 
-	function HashedMutator:Set(tbl)
-		self.mutations = tbl
+	function HashedMutator:Set(mutations--[[#: false | Map<|any, List<|Mutation|>|>]])
+		self.mutations = mutations
+		self.mutations_list = false
+
+		if not mutations then return end
+
+		self.mutations_list = {}
+
+		for _, bucket in pairs(mutations) do
+			table_insert(self.mutations_list, bucket)
+		end
 	end
 
 	function HashedMutator:GetList()
