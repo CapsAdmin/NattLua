@@ -15,6 +15,7 @@ local jit = _G.jit
 local False = require("nattlua.types.symbol").False
 local shared = require("nattlua.types.shared")
 local META = require("nattlua.types.base")()
+--[[#type META.@Name = "TNumber"]]
 --[[#local type TNumber = META.@SelfArgument]]
 --[[#type TNumber.Type = "number"]]
 -- set when the number is the length of a table, see numeric for
