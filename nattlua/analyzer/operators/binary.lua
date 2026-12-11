@@ -380,7 +380,7 @@ function Binary(
 	l--[[#: TypeObject]],
 	r--[[#: TypeObject]],
 	op--[[#: string]]
-)--[[#: (TypeObject, nil) | (false, Reason)]]
+)--[[#: (TypeObject, nil) | (false, Reason | string)]]
 	if l.Type == "any" or r.Type == "any" then return Any() end
 
 	if op == "and" then
@@ -569,7 +569,7 @@ local function BinaryWithUnion(
 	l--[[#: TypeObject]],
 	r--[[#: TypeObject]],
 	op--[[#: string]]
-)--[[#: (TypeObject, nil) | (false, Reason)]]
+)--[[#: (TypeObject, nil) | (false, Reason | string)]]
 	if l.Type == "any" or r.Type == "any" then return Any() end
 
 	if l.Type == "deferred" then l = l:Unwrap() end
@@ -910,7 +910,7 @@ local function first_values(obj--[[#: TypeObject]])--[[#: TypeObject]]
 	return obj
 end
 
-local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (TypeObject, nil) | (false, Reason)]]
+local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (TypeObject, nil) | (false, Reason | string)]]
 	local op = node.value:GetValueString()
 	local l = nil--[[# as TypeObject | nil]]
 	local r = nil--[[# as TypeObject | nil]]
@@ -1159,7 +1159,7 @@ return {
 	AsNumeric = as_numeric,
 	BinaryCustom = BinaryWithUnion,
 	BinaryInner = Binary,
-	Binary = function(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (TypeObject, nil) | (false, Reason)]]
+	Binary = function(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (TypeObject, nil) | (false, Reason | string)]]
 		local op = node.value:GetValueString()
 
 		if op == "and" or op == "or" then

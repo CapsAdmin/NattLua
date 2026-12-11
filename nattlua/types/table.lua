@@ -1325,7 +1325,7 @@ local function unpack_keyval(keyval--[[#: ref {key = any, val = any}]])
 	return key, val
 end
 
-function META.Extend(a--[[#: TTable]], b--[[#: TTable]])
+function META.Extend(a--[[#: TTable]], b--[[#: TTable]])--[[#: (TTable, nil) | (false, Reason | string)]]
 	local own_contract = a:GetContract() == a
 	a = a:Copy()
 	b = b:Copy()
@@ -1343,7 +1343,7 @@ function META.Extend(a--[[#: TTable]], b--[[#: TTable]])
 	return a
 end
 
-function META.Union(a--[[#: TTable]], b--[[#: TTable]])
+function META.Union(a--[[#: TTable]], b--[[#: TTable]])--[[#: TTable]]
 	assert(b.Type == "table")
 	local copy = META.New()
 
