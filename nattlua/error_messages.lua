@@ -339,6 +339,10 @@ function error_messages.argument_mutation(i--[[#: number]], arg--[[#: any]])--[[
 	}
 end
 
+function error_messages.readonly_field(key--[[#: any]])--[[#: Reason]]
+	return {"cannot write to the readonly field", key}
+end
+
 function error_messages.argument_contract_mutation(obj--[[#: any]], contract--[[#: any]])--[[#: Reason]]
 	return {
 		"cannot mutate argument",

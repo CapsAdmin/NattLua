@@ -2254,6 +2254,11 @@ return function()
 							self:EmitTypeExpression(node.value_expression)
 						end
 					elseif node.Type == "sub_statement_table_key_value" then
+						if node.tokens["readonly"] then
+							self:EmitToken(node.tokens["readonly"])
+							self:Whitespace(" ")
+						end
+
 						self:EmitToken(node.tokens["identifier"])
 						self:Whitespace(" ")
 						self:EmitToken(node.tokens["="])

@@ -55,6 +55,21 @@ end
 META:GetSet("AnalyzerEnvironment", false--[[# as false | "runtime" | "typesystem"]])
 META:GetSet("MutationLimit", 100)
 META:GetSet("NullPointer", nil--[[# as nil | boolean]])
+-- the names of the fields that are set when the table is made and not written to after, {readonly Type = string}
+META:GetSet("ReadOnlyKeys", false--[[# as false | Map<|string, true|>]])
+
+function META:AddReadOnlyKey(name--[[#: string]])
+	self.ReadOnlyKeys = self.ReadOnlyKeys or {}
+	self.ReadOnlyKeys[name] = true
+end
+
+function META:IsReadOnlyKey(key--[[#: TBaseType]])--[[#: boolean]]
+	return self.ReadOnlyKeys ~= false and
+		key.Type == "string" and
+		key:IsLiteral() and
+		self.ReadOnlyKeys[key:GetData()] == true
+end
+
 META:GetSet("ParentTable", false--[[# as false | {table = TBaseType, key = TBaseType}]])
 
 function META:SetParentTable(tbl--[[#: TBaseType]], key--[[#: TBaseType]])
@@ -1097,6 +1112,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables)
 	-- the metatable is also copied if it is part of what is copied, as it is for a class and the self type of it
 	copy.MetaTable = self.MetaTable and map[self.MetaTable] or self.MetaTable
 	copy.Contract = self.Contract
+	copy.ReadOnlyKeys = self.ReadOnlyKeys
 	copy.AnalyzerEnvironment = self.AnalyzerEnvironment
 	copy.mutator:Set(self.mutator:CopyRaw())
 	copy.CreationScope = self.CreationScope
@@ -1167,6 +1183,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])
 	-- the metatable is also copied if it is part of what is copied, as it is for a class and the self type of it
 	copy.MetaTable = self.MetaTable and map[self.MetaTable] or self.MetaTable
 	copy.Contract = self.Contract
+	copy.ReadOnlyKeys = self.ReadOnlyKeys
 	copy.AnalyzerEnvironment = self.AnalyzerEnvironment
 	copy.mutator:Set(self.mutator:CopyRaw())
 	copy.CreationScope = self.CreationScope
@@ -1538,6 +1555,7 @@ function META.New()--[[#: TTable]]
 		ReferenceId = false,
 		MetaTable = false,
 		Contract = false,
+		ReadOnlyKeys = false,
 		MutationLimit = 100,
 	}
 end

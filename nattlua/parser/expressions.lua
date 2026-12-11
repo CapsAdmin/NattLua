@@ -410,8 +410,20 @@ return function(META--[[#: ref any]])
 					node.value_expression = self:ParseTypeExpression(0)
 					node = self:EndNode(node)
 					return node
-				elseif self:IsTokenType("letter") and self:IsTokenOffset("=", 1) then
+				elseif
+					self:IsTokenType("letter") and
+					self:IsTokenOffset("=", 1) or
+					self:IsTokenValue("readonly") and
+					self:IsTokenTypeOffset("letter", 1) and
+					self:IsTokenOffset("=", 2)
+				then
 					local node = self:StartNode("sub_statement_table_key_value")
+
+					-- a field that is set when the table is made and not written to after
+					if self:IsTokenValue("readonly") and not self:IsTokenOffset("=", 1) then
+						node.tokens["readonly"] = self:ParseToken()
+					end
+
 					node.tokens["identifier"] = self:ExpectName()
 					node.tokens["="] = self:ExpectToken("=")
 					node.value_expression = self:ParseTypeExpression(0)
@@ -747,8 +759,20 @@ return function(META--[[#: ref any]])
 
 					node = self:EndNode(node)
 					return node
-				elseif self:IsTokenType("letter") and self:IsTokenOffset("=", 1) then
+				elseif
+					self:IsTokenType("letter") and
+					self:IsTokenOffset("=", 1) or
+					self:IsTokenValue("readonly") and
+					self:IsTokenTypeOffset("letter", 1) and
+					self:IsTokenOffset("=", 2)
+				then
 					local node = self:StartNode("sub_statement_table_key_value")
+
+					-- a field that is set when the table is made and not written to after
+					if self:IsTokenValue("readonly") and not self:IsTokenOffset("=", 1) then
+						node.tokens["readonly"] = self:ParseToken()
+					end
+
 					node.tokens["identifier"] = self:ExpectName()
 
 					if self:IsToken(":") and not self:IsTokenOffset("(", 2) then

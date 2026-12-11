@@ -14,7 +14,7 @@ local META = class.CreateTemplate("node")
 --[[#type META.@Name = "Node"]]
 --[[#type META.@SelfArgument = {
 	@Name = "Node",
-	Type = string,
+	readonly Type = string,
 	Code = Code,
 	-- made when the first type is associated with the node
 	inferred_types = nil | List<|any|>,

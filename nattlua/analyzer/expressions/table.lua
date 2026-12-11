@@ -53,6 +53,10 @@ return {
 			if node.Type == "sub_statement_table_key_value" then
 				local key = ConstString(node.tokens["identifier"]:GetValueString())
 
+				if node.tokens["readonly"] then
+					tbl:AddReadOnlyKey(node.tokens["identifier"]:GetValueString())
+				end
+
 				if node.type_expression then
 					self:PushAnalyzerEnvironment("typesystem")
 					local contract = self:GetFirstValue(self:AnalyzeExpression(node.type_expression)) or Nil()

@@ -1195,3 +1195,4 @@ check(
 
 -- the do end of a short function with a block is kept
 check({pretty_print = true}, "foo(||-> do\n    return 1\nend)")
+check({type_annotations = true}, [[local type T = {readonly Type = string, readonly = number}]])

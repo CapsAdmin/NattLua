@@ -59,6 +59,10 @@ return {
 
 			if contract then
 				if analyzer:IsRuntime() then
+					if contract.Type == "table" and (contract--[[# as TTable]]):IsReadOnlyKey(key) then
+						analyzer:Error(error_messages.readonly_field(key))
+					end
+
 					local existing
 					local err
 
