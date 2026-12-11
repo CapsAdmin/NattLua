@@ -62,3 +62,25 @@ analyze[[
         end
     end
 ]]
+test("a deferred type in a union is what it refers to when the union is indexed", function()
+	local Union = require("nattlua.types.union").Union
+	local Deferred = require("nattlua.types.deferred").Deferred
+	local Table = require("nattlua.types.table").Table
+	local LString = require("nattlua.types.string").LString
+	local ConstString = require("nattlua.types.string").ConstString
+	local analyzer = analyze[[]]
+	local a, b = Table(), Table()
+	a:Set(ConstString("Type"), LString("a"))
+	b:Set(ConstString("Type"), LString("b"))
+	local d = Deferred()
+	d:SetReference(Union({a, b}))
+	local union = Union({a})
+	table.insert(union.Data, d)
+	equal(#union:GetResolvedData(), 3)
+	local val = analyzer:IndexOperator(union, ConstString("Type"))
+	equal(val.Type, "union")
+
+	for _, v in ipairs(val:GetData()) do
+		equal(v.Type, "string")
+	end
+end)

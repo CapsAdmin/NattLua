@@ -480,8 +480,6 @@ local function copy_val(
 	return map[val]
 end
 
-local members_to_copy
-
 do
 	-- a deferred type in a union (false | T where T is declared before what it is) is what it refers to, a union of
 	-- the union then, which a copy has the members of
@@ -497,7 +495,8 @@ do
 		end
 	end
 
-	function members_to_copy(self--[[#: TUnion]])--[[#: List<|TBaseType|>]]
+	-- the members, with what a deferred one is in place of it
+	function META:GetResolvedData()--[[#: List<|TBaseType|>]]
 		for _, obj in ipairs(self.Data) do
 			if obj.Type == "deferred" then
 				local out = {}
@@ -519,7 +518,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: nil | bo
 	map[self] = copy
 	local data = copy.Data
 	local literal_data_cache = copy.literal_data_cache
-	local src = members_to_copy(self)
+	local src = self:GetResolvedData()
 
 	for i = 1, #src do
 		local obj = src[i]
@@ -556,7 +555,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TUnion]]
 	map[self] = copy
 	local data = copy.Data
 	local literal_data_cache = copy.literal_data_cache
-	local src = members_to_copy(self)
+	local src = self:GetResolvedData()
 
 	for i = 1, #src do
 		local obj = src[i]

@@ -296,7 +296,7 @@ end
 local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[[#: TypeObject]])--[[#: TUnion]]
 	local union = Union()
 
-	for _, obj in ipairs(obj:GetData()) do
+	for _, obj in ipairs(obj:GetResolvedData()) do
 		if obj.Type == "tuple" then obj = analyzer:GetFirstValue(obj) end
 
 		-- if we have a union with an empty table, don't do anything
