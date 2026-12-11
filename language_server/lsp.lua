@@ -11,6 +11,7 @@ local json = require("language_server.json")
 local EditorHelper = require("language_server.editor_helper")
 local formating = require("nattlua.other.formating")
 local path = require("nattlua.other.path")
+local table_print = require("nattlua.other.table_print").print
 local positions = require("language_server.positions")
 local fs = require("nattlua.other.fs")
 local path_normalize = path.Normalize
@@ -354,7 +355,7 @@ editor_helper:SetConfigFunction(function(path--[[#: string | nil]])
 			editor_helper:DebugLog("[ " .. (original_path or wdir) .. " ] loading config " .. config_path)
 			err.config_dir = dir .. "/"
 
-			if editor_helper.debug then table.print(err) end
+			if editor_helper.debug then table_print(err) end
 
 			return err
 		end

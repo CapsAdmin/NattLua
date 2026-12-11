@@ -16,6 +16,7 @@ local formating = require("nattlua.other.formating")
 local Union = require("nattlua.types.union").Union
 local Table = require("nattlua.types.table").Table
 local runtime_syntax = require("nattlua.syntax.runtime")
+local table_print = require("nattlua.other.table_print").print
 local typesystem_syntax = require("nattlua.syntax.typesystem")
 local callstack = require("nattlua.other.callstack")
 local bit = require("nattlua.other.bit")
@@ -598,7 +599,7 @@ function META:CompileFile(
 
 				if self.debug then
 					print(path, "->", new_path)
-					table.print(cfg)
+					table_print(cfg)
 				end
 
 				local b, reason = self:Recompile(new_path, true, diagnostics, on_save_path)
@@ -617,7 +618,7 @@ function META:CompileFile(
 			if self.debug then
 				print("recompiling entry point: " .. path)
 				print(cfg.lsp.entry_point, "->", path)
-				table.print(cfg)
+				table_print(cfg)
 			end
 
 			local ok, reason = self:Recompile(path, true, diagnostics, on_save_path)
