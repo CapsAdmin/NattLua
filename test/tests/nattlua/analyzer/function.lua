@@ -1117,6 +1117,14 @@ analyze[[
     attest.equal(obj.Foo, _ as any)
     obj:Foo()
 ]]
+analyze[[
+    -- a class type (the self argument of its methods) is not changed by an unknown call it is given to
+    local unknown = _ as any
+    local t = {Type = "foo"}
+    § env.runtime.t:SetSelfArgument(env.runtime.t)
+    unknown(t)
+    attest.equal<|t.Type, "foo"|>
+]]
 
 -- a ref argument is what it is given, which it is a subset of, also when it is a table that has a key that is a string and keys that are not
 analyze[[

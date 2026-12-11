@@ -408,7 +408,12 @@ local function any_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], inpu
 	-- it's ok to call any types, it will just return any
 	-- check arguments that can be mutated
 	for _, arg in ipairs(input:GetData()) do
-		if arg.Type == "table" and arg:GetAnalyzerEnvironment() == "runtime" then
+		-- a class type is what values of it are, which a call does not change
+		if
+			arg.Type == "table" and
+			arg:GetAnalyzerEnvironment() == "runtime" and
+			arg:GetSelfArgument() ~= arg
+		then
 			local contract = arg:GetContract()
 
 			if contract then
