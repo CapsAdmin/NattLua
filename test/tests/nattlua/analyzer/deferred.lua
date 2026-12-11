@@ -84,3 +84,17 @@ test("a deferred type in a union is what it refers to when the union is indexed"
 		equal(v.Type, "string")
 	end
 end)
+analyze[[
+    -- a field declared as a deferred type is narrowed by a field of it like a field of what it is
+    local type T = deferred
+    local type Entry = {key = T}
+    type T = {Type = "a", a = number} | {Type = "b", b = string}
+
+    local function f(list: List<|Entry|>)
+        for _, e in ipairs(list) do
+            if e.key.Type == "a" then
+                attest.equal(e.key.a, _ as number)
+            end
+        end
+    end
+]]

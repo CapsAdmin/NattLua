@@ -13,17 +13,34 @@ local Any = require("nattlua.types.any").Any
 local error_messages = require("nattlua.error_messages")
 local ConstString = require("nattlua.types.string").ConstString
 
+-- a field that is declared as a type that is declared before what it is (local type T = deferred) is what it is, as a
+-- value of its own that the field is the parent of, and not the type that others are of too
+local function resolve_deferred(val--[[#: TypeObject]])--[[#: TypeObject]]
+	if val.Type ~= "deferred" or not val:IsResolved() then return val end
+
+	val = val:Unwrap()
+
+	if val.Type == "union" then return val:Copy() end
+
+	return val
+end
+
+-- what is read of a table knows the table and key it is of, which narrowing it says where it is
 local function track_index(
 	analyzer--[[#: Analyzer]],
 	tbl--[[#: TTable]],
 	key--[[#: TypeObject]],
 	val--[[#: TypeObject]]
-)--[[#: nil]]
+)--[[#: TypeObject]]
+	val = resolve_deferred(val)
+
 	if val.Type == "union" then
 		analyzer.narrowing_store:TrackTableIndex(tbl, key, val, analyzer)
 	else
 		val:SetParentTable(tbl, key)
 	end
+
+	return val
 end
 
 -- a table that was made outside of the function, like a cache the function fills in, is not
@@ -143,9 +160,7 @@ local function index_table(
 						if val.Type == "union" and val:IsNil() then val:RemoveType(Nil()) end
 					end
 
-					track_index(analyzer, self, key, val)
-
-					return val
+					return track_index(analyzer, self, key, val)
 				end
 			end
 		end
@@ -213,9 +228,7 @@ local function index_table(
 
 				if not val:GetContract() then val:SetContract(contract_val) end
 
-				track_index(analyzer, self, key, val)
-
-				return val
+				return track_index(analyzer, self, key, val)
 			end
 		end
 
@@ -232,9 +245,7 @@ local function index_table(
 			end
 		end
 
-		track_index(analyzer, self, key, val)
-
-		return val
+		return track_index(analyzer, self, key, val)
 	end
 
 	local val = self:GetMutatedValue(key, analyzer:GetScope())
@@ -282,13 +293,15 @@ local function index_table(
 	end
 
 	if val then
-		track_index(analyzer, self, key, val)
-
-		return val
+		return track_index(analyzer, self, key, val)
 	end
 
 	val = self:Get(key)
-	if val then val:SetParentTable(self, key) end
+
+	if val then
+		val = resolve_deferred(val)
+		val:SetParentTable(self, key)
+	end
 
 	return val or Nil()
 end
