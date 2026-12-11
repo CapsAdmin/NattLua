@@ -660,3 +660,14 @@ analyze[[
 
     if type(b) == "number" then attest.equal(b, _ as number) end
 ]]
+analyze[[
+    -- two variables that are given the same any are narrowed each on their own
+    local function f(...: ...any)
+        local a, b = ...
+
+        if type(a) == "string" then
+            attest.equal(a, _ as string)
+            attest.equal(b, _ as any)
+        end
+    end
+]]

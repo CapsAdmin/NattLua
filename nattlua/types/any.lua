@@ -18,8 +18,11 @@ function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType]])--[[#: true]]
 	return true
 end
 
+-- an any of its own, which a variable can be narrowed through without narrowing others that had the same any
 function META:Copy()--[[#: TAny]]
-	return self
+	local copy = META.New()
+	copy:CopyInternalsFrom(self)
+	return copy
 end
 
 -- An unknown key can't be tracked by its value, but writes and reads through the same variable
