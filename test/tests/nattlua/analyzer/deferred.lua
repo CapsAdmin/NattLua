@@ -1,6 +1,3 @@
-do
-	return
-end
 
 analyze[[
     -- 1. Defining the Union and types.

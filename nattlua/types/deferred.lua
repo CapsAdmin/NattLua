@@ -20,11 +20,11 @@ function META:Unwrap(visited--[[#: any]])--[[#: any]]
 		if upv then ref = upv:GetValue() end
 	end
 
-	if ref and ref ~= self and ref.Type == "deferred" then
-		return ref:Unwrap(visited)
-	end
+	if not ref or ref == self then return self end
 
-	return self
+	if ref.Type == "deferred" then return ref:Unwrap(visited) end
+
+	return ref
 end
 
 function META:IsResolved()--[[#: any]]
@@ -118,7 +118,12 @@ function META:IsCertainlyNotNil()--[[#: boolean]]
 	return unwrapped:IsCertainlyNotNil()
 end
 
-function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: TDeferred]]
+-- once it is known what it is, it is that, also to what it has from base
+function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: any]]
+	local unwrapped = self:Unwrap()
+
+	if unwrapped ~= self then return unwrapped:Copy(map, copy_tables) end
+
 	map = map or {}
 
 	if map[self] then return map[self] end
@@ -129,6 +134,46 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	copy:SetReference(self:GetReference())
 	copy:CopyInternalsFrom(self)
 	return copy
+end
+
+function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: any]]
+	local unwrapped = self:Unwrap()
+
+	if unwrapped ~= self then return unwrapped:CopyForReturn(map) end
+
+	return self
+end
+
+function META:GetFirstValue()--[[#: any]]
+	local unwrapped = self:Unwrap()
+
+	if unwrapped ~= self then return unwrapped:GetFirstValue() end
+
+	return self
+end
+
+function META:IsLiteral()--[[#: boolean]]
+	local unwrapped = self:Unwrap()
+
+	if unwrapped ~= self then return unwrapped:IsLiteral() end
+
+	return false
+end
+
+function META:Widen()--[[#: any]]
+	local unwrapped = self:Unwrap()
+
+	if unwrapped ~= self then return unwrapped:Widen() end
+
+	return self
+end
+
+function META:CopyLiteralness(obj--[[#: any]], map--[[#: Map<|any, any|> | nil]])--[[#: any]]
+	local unwrapped = self:Unwrap()
+
+	if unwrapped ~= self then return unwrapped:CopyLiteralness(obj, map) end
+
+	return self
 end
 
 function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType]])--[[#: any, string | nil]]

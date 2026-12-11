@@ -469,6 +469,17 @@ return {
 						end
 					end
 
+					-- local type T = deferred declares T before what it is, which this says. What was made with T
+					-- before has the deferred, which is what it says from now on
+					if self:IsTypesystem() then
+						local declared = self:FindLocalUpvalue(key)
+						local existing = declared and declared:GetValue()
+
+						if existing and existing.Type == "deferred" and not existing:IsResolved() then
+							existing:SetReference(val)
+						end
+					end
+
 					local val = self:SetLocalOrGlobalValue(key, val, nil, exp_key)
 					self:MapTypeToNode(val, exp_key)
 

@@ -29,6 +29,9 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 
 	local obj, err = self:GetLocalOrGlobalValue(key)
 
+	-- a type that was declared before what it is (local type T = deferred) is what it is when it is known
+	if obj and obj.Type == "deferred" and obj:IsResolved() then obj = obj:Unwrap() end
+
 	if self:IsTypesystem() then
 		-- we fallback to runtime if we can't find the value in the typesystem
 		if not obj then
