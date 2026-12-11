@@ -258,7 +258,8 @@ return {
 					then
 						val = self:NewValueOfType(contract)
 					else
-						val = contract:Copy()
+						-- the tables of it too, what is written to the value is not written to what it is declared as
+						val = contract:Copy(nil, true)
 					end
 
 					val:SetContract(contract)

@@ -636,3 +636,10 @@ analyze[[
         end
     end
 ]]
+analyze[[
+    -- what is written to a variable that is declared without a value is not written to what it is declared as
+    local type A = {a = number}
+    local m: A | {b = number}
+    m.x = 1
+    attest.equal<|A, {a = number}|>
+]]
