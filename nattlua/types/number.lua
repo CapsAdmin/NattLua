@@ -268,7 +268,8 @@ do
 		local res = func(x.Data)
 		local lcontract = x:GetContract()
 
-		if lcontract then
+		-- a literal number contract is the least it can be
+		if lcontract and lcontract.Type == "number" then
 			local min = lcontract.Data
 
 			if min and min > res then
