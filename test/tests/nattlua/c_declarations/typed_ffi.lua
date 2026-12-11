@@ -77,7 +77,8 @@ analyze[=[
 	end
 
 	local val = struct()
-	attest.equal<|val, TCType{foo = number, bar2 = number} | TCType{foo = number, bar3 = number} | TCType{foo = number, uhoh = number, bar1 = number}|>
+	-- calling a ctype gives cdata of it
+	attest.equal<|val, TCData<|{foo = number, bar2 = number}|> | TCData<|{foo = number, bar3 = number}|> | TCData<|{foo = number, uhoh = number, bar1 = number}|>|>
 ]=]
 analyze[=[
 	local ctype = ffi.typeof("struct { const char *foo; }")
