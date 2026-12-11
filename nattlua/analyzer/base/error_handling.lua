@@ -109,17 +109,9 @@ return function(META--[[#: ref any]])
 		return ok, err, ...
 	end
 
-	function META:AssertWarning(
-		ok--[[#: TypeObject | false | nil]],
-		err--[[#: Reason | string | nil]],
-		...--[[#: ...any]]
-	)--[[#: TypeObject, ...any]]
-		if not ok then
-			self:Warning(assert(err))
-			return Any()
-		end
-
-		return ok, err, ...
+	-- what a function that returns (true, nil) | (false, Reason) says went wrong is a warning
+	function META:AssertWarning(ok--[[#: boolean]], err--[[#: Reason | string | nil]])--[[#: nil]]
+		if not ok then self:Warning(assert(err)) end
 	end
 
 	function META:AssertWithNode(

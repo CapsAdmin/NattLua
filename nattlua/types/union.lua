@@ -674,7 +674,7 @@ function META:IsNumeric()
 	return true
 end
 
-function META:Get(key)
+function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason)]]
 	local union = META.New()
 	local errors = {}
 

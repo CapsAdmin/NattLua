@@ -613,7 +613,7 @@ do -- upvalues
 		self.mutations = self.mutations or {}
 	end
 
-	function LinearMutator:Track(entry)
+	function LinearMutator:Track(entry)--[[#: (true, nil) | (false, Reason)]]
 		self:Init()
 		entry.scope = without_do_blocks(entry.scope)
 
@@ -708,7 +708,7 @@ do -- table
 		return self.mutations[hash]--[[# as {[number] = Mutation, invalidations = number | nil}]]
 	end
 
-	function HashedMutator:Track(entry)
+	function HashedMutator:Track(entry)--[[#: (true, nil) | (false, Reason)]]
 		entry.scope = without_do_blocks(entry.scope)
 		local hash = entry.hash
 		local bucket = self:InitBucket(hash, entry.scope, entry.key)

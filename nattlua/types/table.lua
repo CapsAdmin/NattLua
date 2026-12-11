@@ -555,7 +555,7 @@ function META:RemoveRedundantNilValues()
 	end
 end
 
-function META:Delete(key--[[#: TBaseType]])--[[#: boolean]]
+function META:Delete(key--[[#: TBaseType]])--[[#: true]]
 	for i = #self.Data, 1, -1 do
 		local keyval = self.Data[i]
 
@@ -754,7 +754,7 @@ function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]
 	return false, table_index_error(self, key, reasons, len == 0)
 end
 
-function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType | nil]], no_delete--[[#: boolean | nil]])--[[#: boolean, (any | nil)]]
+function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType | nil]], no_delete--[[#: boolean | nil]])--[[#: (true, nil) | (false, Reason | string)]]
 	if
 		key.Type == "string" and
 		key:IsLiteral() and
@@ -813,7 +813,7 @@ function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType | nil]], no_delete-
 	return true
 end
 
-function META:SetExplicit(key--[[#: TBaseType]], val--[[#: TBaseType]])
+function META:SetExplicit(key--[[#: TBaseType]], val--[[#: TBaseType]])--[[#: (true, nil) | (false, Reason | string)]]
 	if key.Type == "string" and key:IsLiteral() and key:GetData():sub(1, 1) == "@" then
 		-- the setter that is told by the name
 		local func = self["Set" .. key:GetData():sub(2)]--[[# as function=(any, any)>(any) | nil]]
@@ -833,7 +833,7 @@ function META:SetExplicit(key--[[#: TBaseType]], val--[[#: TBaseType]])
 	return true
 end
 
-function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType | false), (any | nil)]]
+function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason)]]
 	if
 		key.Type == "string" and
 		key:IsLiteral() and
@@ -868,7 +868,7 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType | false), (any | nil)]
 
 			if obj then
 				union:AddType(obj)
-			elseif reason then
+			else
 				table.insert(errors, reason)
 			end
 		end
@@ -1418,7 +1418,7 @@ do
 		return self.mutator:Resolve(hash, scope, self)
 	end
 
-	function META:Mutate(key--[[#: TBaseType]], val--[[#: TBaseType]], scope--[[#: any]], from_tracking--[[#: boolean | nil]])
+	function META:Mutate(key--[[#: TBaseType]], val--[[#: TBaseType]], scope--[[#: any]], from_tracking--[[#: boolean | nil]])--[[#: (true, nil) | (false, Reason)]]
 		local hash = key:GetHashForMutationTracking()
 
 		if hash == nil then return true end

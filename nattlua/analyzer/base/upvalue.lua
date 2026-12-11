@@ -1,3 +1,4 @@
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local class = require("nattlua.other.class")
 local error_messages = require("nattlua.error_messages")
 local tostring = _G.tostring
@@ -96,7 +97,7 @@ do
 		return self.mutator:Resolve(scope, self)
 	end
 
-	function META:Mutate(val--[[#: any]], scope--[[#: any]], from_tracking--[[#: boolean | nil]])
+	function META:Mutate(val--[[#: any]], scope--[[#: any]], from_tracking--[[#: boolean | nil]])--[[#: (true, nil) | (false, Reason)]]
 		val:SetUpvalue(self)
 		local ok, err = self.mutator:Track{scope = scope, value = val, from_tracking = from_tracking}
 

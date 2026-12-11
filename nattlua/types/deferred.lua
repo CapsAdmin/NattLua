@@ -1,3 +1,4 @@
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local setmetatable = _G.setmetatable
 local getmetatable = _G.getmetatable
 local shared = require("nattlua.types.shared")
@@ -177,21 +178,21 @@ function META:CopyLiteralness(obj--[[#: TypeObject | nil]], map--[[#: Map<|any, 
 	return self
 end
 
-function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType]])--[[#: any, string | nil]]
+function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType]])--[[#: (true, nil) | (false, Reason)]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped == self then
-		return false, "cannot set on unresolved deferred reference"
+		return false, {"cannot set on unresolved deferred reference"}
 	end
 
 	return unwrapped:Set(key, val)
 end
 
-function META:Get(key--[[#: TBaseType]])--[[#: any, string | nil]]
+function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason)]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped == self then
-		return false, "cannot get from unresolved deferred reference"
+		return false, {"cannot get from unresolved deferred reference"}
 	end
 
 	return unwrapped:Get(key)

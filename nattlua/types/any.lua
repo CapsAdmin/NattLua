@@ -10,11 +10,11 @@ local META = require("nattlua.types.base")()
 --[[#type TAny.Type = "any"]]
 META.Type = "any"
 
-function META:Get(key--[[#: TBaseType]])
+function META:Get(key--[[#: TBaseType]])--[[#: TBaseType]]
 	return self
 end
 
-function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType]])
+function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType]])--[[#: true]]
 	return true
 end
 

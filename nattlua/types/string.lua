@@ -2,6 +2,7 @@
 local tostring = tostring
 local setmetatable = _G.setmetatable
 local jit = _G.jit
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local error_messages = require("nattlua.error_messages")
 local Number = require("nattlua.types.number").Number
 local context = require("nattlua.analyzer.context")
@@ -58,7 +59,7 @@ function META:__tostring()
 	return "string"
 end
 
-function META:Get(key--[[#: any]])
+function META:Get(key--[[#: TBaseType]])--[[#: false, Reason]]
 	return false, error_messages.index_string_attempt(self, key)
 end
 

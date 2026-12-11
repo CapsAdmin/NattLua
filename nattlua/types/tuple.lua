@@ -248,17 +248,14 @@ function META.IsSubsetOfTupleAtIndexWithoutExpansion(a--[[#: TTuple]], b--[[#: T
 	return true
 end
 
-function META.IsSubsetOfTupleAtIndex(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#: number]])--[[#: boolean, Reason | string | nil, TBaseType | nil, TBaseType | string | nil, number | nil]]
-	local a_val, a_err = a:GetWithNumber(i)
-	local b_val, b_err = b:GetWithNumber(i)
+-- a missing value is the index missing, which is what getting it says
+function META.IsSubsetOfTupleAtIndex(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#: number]])--[[#: (true, nil) | (false, Reason | string, TBaseType, TBaseType, number)]]
+	local a_val = a:GetWithNumber(i)
+	local b_val = b:GetWithNumber(i)
 
-	if a_val and a_val.Type == "union" then
-		a_val, a_err = a_val:GetAtTupleIndex(1)
-	end
+	if a_val and a_val.Type == "union" then a_val = a_val:GetAtTupleIndex(1) end
 
-	if b_val and b_val.Type == "union" then
-		b_val, b_err = b_val:GetAtTupleIndex(1)
-	end
+	if b_val and b_val.Type == "union" then b_val = b_val:GetAtTupleIndex(1) end
 
 	if not a_val then
 		-- If b has infinite values (variadic), missing args are allowed
@@ -269,23 +266,21 @@ function META.IsSubsetOfTupleAtIndex(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#:
 		if b_val and b_val:CanBeNil() then
 			a_val = Nil()
 		else
-			return false, a_err, a_val or Nil(), b_val or Nil(), i
+			return false, error_messages.missing_index(i), Nil(), b_val or Nil(), i
 		end
 	end
 
-	if not b_val then return false, b_err, a_val or Nil(), b_val or Nil(), i end
+	if not b_val then return false, error_messages.missing_index(i), a_val, Nil(), i end
 
 	if b_val.Type == "tuple" then
-		b_val, b_err = b_val:GetWithNumber(1)
+		b_val = b_val:GetWithNumber(1)
 
-		if not b_val then return false, b_err, a_val or Nil(), b_val or Nil(), i end
+		if not b_val then return false, error_messages.missing_index(i), a_val, Nil(), i end
 	end
 
-	a_val = a_val or Nil()
-	b_val = b_val or Nil()
 	local ok, reason = shared.IsSubsetOf(a_val, b_val)
 
-	if not ok then return false, reason, a_val, b_val or Nil(), i end
+	if not ok then return false, reason, a_val, b_val, i end
 
 	return true
 end
@@ -302,10 +297,12 @@ function META.IsSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: boolean,
 	return true
 end
 
-function META.SubsetOrFallbackWithTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: TTuple, List<|{[number] = any}|>]]
+--[[#local type TupleSubsetError = {[1] = Reason | string, [2] = TBaseType, [3] = TBaseType, [4] = number}]]
+
+function META.SubsetOrFallbackWithTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: TTuple, List<|TupleSubsetError|>]]
 	if shared.Equal(a, b) then return a, {} end
 
-	local errors = {}--[[# as List<|{[number] = any}|>]]
+	local errors = {}--[[# as List<|TupleSubsetError|>]]
 
 	for i = 1, math.max(a:GetMinimumLength2(), b:GetMinimumLength2()) do
 		local ok, reason, a_val, b_val, offset = a.IsSubsetOfTupleAtIndex(a, b, i)
@@ -321,10 +318,10 @@ function META.SubsetOrFallbackWithTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#
 	return a, errors
 end
 
-function META.IsNotSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: List<|{[number] = any}|> | nil]]
+function META.IsNotSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: List<|TupleSubsetError|> | nil]]
 	if shared.Equal(a, b) then return nil end
 
-	local errors = {}--[[# as List<|{[number] = any}|>]]
+	local errors = {}--[[# as List<|TupleSubsetError|>]]
 
 	for i = 1, math.max(a:GetMinimumLength2(), b:GetMinimumLength2()) do
 		local ok, reason, a_val, b_val, offset = a.IsSubsetOfTupleAtIndex(a, b, i)
@@ -421,7 +418,8 @@ function META:HasVariadicElement()--[[#: boolean]]
 	return false
 end
 
-function META:GetAtTupleIndex(i--[[#: number]])--[[#: TBaseType | nil, boolean | nil]]
+-- the second value is true when it is an infinite tuple, or why there is no value
+function META:GetAtTupleIndex(i--[[#: number]])--[[#: TBaseType | false | nil, boolean | Reason | nil]]
 	if i > self:GetTupleLength() then return nil end
 
 	local obj = self:GetWithNumber(i)
@@ -490,7 +488,7 @@ function META:GetWithNumber(i--[[#: number]])--[[#: (TBaseType, nil) | (false, R
 	return val
 end
 
-function META:Get(key--[[#: TBaseType]])
+function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason)]]
 	if key.Type == "union" then
 		local union = Union()
 
@@ -538,14 +536,14 @@ function META:GetWithoutExpansion(i--[[#: number]])--[[#: (TBaseType, nil) | (fa
 end
 
 -- TODO, this should really be SetWithNumber, and Set should take a number object
-function META:Set(i--[[#: number | TBaseType]], val--[[#: any]])--[[#: boolean, string | nil]]
+function META:Set(i--[[#: number | TBaseType]], val--[[#: any]])--[[#: (true, nil) | (false, Reason)]]
 	local index = i--[[# as number]]
 
 	-- the index can be the number type
 	if type(i--[[# as any]]) == "table" then
 		local number_type = i--[[# as any]]
 
-		if number_type.Type ~= "number" then return false, "expected number" end
+		if number_type.Type ~= "number" then return false, {"expected number"} end
 
 		index = number_type:GetData()
 	end

@@ -1,3 +1,4 @@
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local tostring = _G.tostring
 local ipairs = _G.ipairs
 local setmetatable = _G.setmetatable
@@ -83,7 +84,7 @@ local context = require("nattlua.analyzer.context")
 -- was called. What else it has is what the analyzer keeps to analyze it, which is not types
 local special_fields = {CallCount = true, InputSignature = true, OutputSignature = true}
 
-function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType | false), (any | nil)]]
+function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason)]]
 	if
 		key.Type == "string" and
 		key:IsLiteral() and

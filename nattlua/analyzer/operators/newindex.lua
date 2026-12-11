@@ -1,6 +1,7 @@
 --[[#local type { TTable, TFunction, TUnion } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = ipairs
 local tostring = tostring
 local LString = require("nattlua.types.string").LString
@@ -14,7 +15,7 @@ local error_messages = require("nattlua.error_messages")
 local shared = require("nattlua.types.shared")
 return {
 	NewIndex = function(META--[[#: ref any]])
-		local function newindex_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[[#: TypeObject]], val--[[#: TypeObject]])
+		local function newindex_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[[#: TypeObject]], val--[[#: TypeObject]])--[[#: true]]
 			for _, v in ipairs(obj:GetData()) do
 				analyzer:NewIndexOperator(v, key, val)
 			end
@@ -22,7 +23,7 @@ return {
 			return true
 		end
 
-		local function newindex_tuple(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], val--[[#: TypeObject]])
+		local function newindex_tuple(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], val--[[#: TypeObject]])--[[#: (true, nil) | (false, Reason)]]
 			if analyzer:IsRuntime() then
 				-- get().x = 1 sets x on the first value that is returned, not on the tuple
 				analyzer:NewIndexOperator(analyzer:GetFirstValue(obj), key, val)
@@ -32,7 +33,8 @@ return {
 			return obj:Set(key, val)
 		end
 
-		local function newindex_table(analyzer--[[#: Analyzer]], obj--[[#: TTable]], key--[[#: TypeObject]], val--[[#: TypeObject]], raw--[[#: boolean | nil]], allow_nil_set--[[#: boolean | nil]])
+		-- a __newindex function gives what it returns
+		local function newindex_table(analyzer--[[#: Analyzer]], obj--[[#: TTable]], key--[[#: TypeObject]], val--[[#: TypeObject]], raw--[[#: boolean | nil]], allow_nil_set--[[#: boolean | nil]])--[[#: (true | TypeObject, nil) | (false, Reason)]]
 			local meta = not raw and obj:GetMetaTable()
 			local key_name = key.Type == "string" and key:GetData()
 
