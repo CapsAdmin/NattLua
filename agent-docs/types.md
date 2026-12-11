@@ -1,0 +1,48 @@
+# Type syntax
+
+Types are written natively in `.nlua` files and in `--[[# ]]` comments in `.lua` files.
+
+## Declarations
+
+- `local type X = ...` is scoped to the block, `type X = ...` is global from that point on.
+- `type X.field = ...` adds or changes a field of an existing type.
+- `type X.@Name = "Name"` sets the name shown by tooling.
+
+## Types
+
+- Primitives: `number`, `string`, `boolean`, `nil`, `any`; literals: `"hello"`, `42`, `true`
+- Unions `number | string | nil`, ranges `1 .. 100`, `1 .. inf`, `-inf .. inf`, Lua pattern strings `$"FOO_.-"`
+- Functions: `function=(a: number, ...any)>(boolean, string)`; a union of function types is a set of overloads
+- Tables: `{foo = number}`, `{[string] = number}`, lists `{[1 .. inf] = string | nil}`; `self` inside a table type is the table itself (`{value = number, children = self}`)
+- Generic aliases: `local type List<|T: any|> = {[1 .. inf] = T | nil}`, used as `List<|number|>`
+- `T ~ nil` removes from a union, `x as T` asserts, `keysof<|T|>` is the union of a table type's keys
+- `ref` on a parameter keeps the argument's exact type instead of widening it
+
+## Methods and self
+
+```lua
+local meta = {}
+meta.__index = meta
+type meta.@SelfArgument = {
+    fd = number,
+    @MetaTable = meta,
+}
+-- self in function meta:close() is @SelfArgument
+```
+
+## Comment syntax in .lua files
+
+```lua
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+local function foo(x--[[#: number]], y--[[#: string | nil]])--[[#: boolean]]
+local list = {}--[[# as List<|Node|>]]
+```
+
+## Typing a project
+
+When the analyzer cannot converge or reports noise on untyped code, add the fewest annotations that let it infer the rest:
+
+- Annotate function arguments; the body and return types are inferred from them. Annotating locals with a literal initializer is useless.
+- Annotate variables only when the analyzer cannot narrow them from use.
+- Types shared between files go in `.nlua` files loaded with `--[[#local type X = import("./x.nlua")]]`.
+- ffi types are built from `ffi.cdef`, `ffi.typeof` and friends; they need no extra annotations.

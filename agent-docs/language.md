@@ -1,0 +1,46 @@
+# Language and environments
+
+- Values are literal by default: `local x = 1` is exactly `1`, not `number`. Uncertain control flow produces unions (`1 | 2`), and the analyzer explores every path.
+- `.nlua` files may use the full syntax. `.lua` files are plain Lua, with types in `--[[# ]]` comments.
+
+## Runtime and typesystem
+
+Every statement and expression is analyzed in one of two environments, `runtime` or `typesystem` (`analyzer:IsRuntime()` / `analyzer:IsTypesystem()`, switched with `PushAnalyzerEnvironment` / `PopAnalyzerEnvironment`).
+
+| Construct | Environment |
+|-----------|-------------|
+| Normal code | runtime |
+| `type X = ...` | typesystem, global type |
+| `local type X = ...` | typesystem, scoped like `local` |
+| Type function bodies (`<\| ... \|>`) | typesystem, analyzed |
+| `analyzer function` bodies | raw Lua with access to the analyzer, not analyzed |
+| Type expressions on nodes (`x: T`, `as T`) | typesystem |
+
+- Runtime lookups fall back to the typesystem when a name is not found at runtime (`nattlua/analyzer/base/scopes.lua`). The typesystem reads runtime values with `typeof x`.
+- The operator sets differ, see `nattlua/syntax/runtime.lua` and `nattlua/syntax/typesystem.lua`. Typesystem only: `|` union, `~` exclusion, `&` intersection, `..` ranges, `typeof`, `$"pattern"`, `extends`, `subsetof`, `supersetof`, `unique`, `ref`, `literal`. Runtime only: `||`, `&&`, `??`, `!=`, compound assignment, short function syntax.
+- Type function arguments keep their exact identity (passed by reference). Use `ref` for that in runtime functions.
+
+## Three kinds of functions
+
+| Kind | Syntax | Analyzed | Emitted |
+|------|--------|----------|---------|
+| Normal | `function foo()` | yes | yes |
+| Analyzer | `analyzer function foo()` | no, the body is raw Lua operating on type objects | no |
+| Type | `function foo<\|T: any\|>` | yes, in the typesystem | no |
+
+`local function f<|T|>(args)` is a type function, not a generic function: its body runs in the typesystem and does no narrowing by design. Generic functions are barely tested and whether they narrow is undecided.
+
+## Debugging the analyzer
+
+- `print<|x|>` prints a type during analysis and is stripped from the output. Runtime `print(x)` also prints while analyzing, unless the config sets `disable_print`.
+- `§` runs the rest of the line as Lua during analysis, with `analyzer` and `env` in scope: `§print(env.runtime.x:GetUpvalue())`, `§print(analyzer:GetScope())`.
+
+## Gotchas
+
+- Every `PushAnalyzerEnvironment` needs a `PopAnalyzerEnvironment`, or the following nodes are analyzed in the wrong environment.
+- The emitter strips type functions, analyzer functions and typesystem statements.
+- `pairs`/`ipairs` in the typesystem iterate the type table data directly; at runtime they go through the index operators.
+- `rawget`/`rawset` in the typesystem call `Get`/`Set` on the table directly.
+- Typesystem reads (`print<|t.i|>`) see the raw table data, not the writes tracked per scope. To see what the runtime sees, probe with `local v = t.i`.
+- `if false--[[# as true]] then ... end` makes the analyzer run code that never runs (type level code next to runtime code). The one in `nattlua/other/class.lua` (`AddInitializer`) is required; do not add new ones to hide code from the checker.
+- Unions compared in the typesystem are not literal: `assert<|x == "foo"|>` fails when `x` is `"foo" | "bar"`, use `"foo" subsetof x`.

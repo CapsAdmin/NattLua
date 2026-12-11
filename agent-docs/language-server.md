@@ -1,0 +1,31 @@
+# Language server
+
+`luajit nattlua.lua lsp` (`language_server/main.lua`) reads requests on stdin and writes LSP frames on **stderr**; `print` goes to stdout. `language_server/lsp.lua` maps LSP methods to `language_server/editor_helper.lua`, which owns the compiled documents. Positions are UTF-16 (`language_server/positions.lua`).
+
+## Environment variables
+
+- `NATTLUA_LSP_NO_SESSION_LOG`: do not write `lsp_session_in.rpc` / `lsp_session_out.rpc` in the working directory (they grow without bound; the tests set it).
+- `NATTLUA_LSP_REFRESH_DELAY`: seconds after a change before the document is compiled again.
+- `NATTLUA_LSP_TRACE_JOBS`: print each job the server runs.
+- `NATTLUA_LSP_TRACE_MEMORY`: print the Lua heap after each job.
+
+## Tests
+
+- `test/tests/language_server/e2e_*` start a real server process through `test/helpers/lsp_process.lua` (spawning and pipes in `test/helpers/process.lua`, shape checks and UTF-16 helpers in `test/helpers/lsp_assert.lua`). They run as processes of their own next to the in-process tests.
+- Use `client:Settle()` to wait for a refresh, not fixed sleeps.
+- `e2e_session.lua` is a seeded random editor session. Seeds that found bugs are kept in the file. `SESSION_SEEDS`, `SESSION_STEPS`, `SESSION_TRACE`, `SESSION_WAIT`, `SESSION_HISTORY` and `SESSION_DEBUG` run more seeds or show what happens. The kept seeds depend on the session's refresh delay.
+- The other files in `test/tests/language_server/` call `editor_helper` in process.
+
+## Memory
+
+A document with a big import graph costs hundreds of megabytes to a gigabyte (parse trees and tokens of every imported file; graphs are not shared between documents). What keeps it alive:
+
+- LuaJIT traces keep the objects they were compiled with, so a replaced compiler is not freed until `jit.flush()`. `Recompile` flushes and collects after a slow compile.
+- Imported files are released with `ReleaseUnusedFiles` when nothing imports them anymore. Documents that stop being visible are evicted (`EvictFile`) and compiled again when seen, so rename and references do not see hidden documents.
+- Caches keyed by document version (positions, semantic token results) must be bounded.
+- RSS stays at its high-water mark after memory is freed; compare the Lua heap (`NATTLUA_LSP_TRACE_MEMORY`) instead.
+- The base environment is shared between documents: a global `type X` or `string.x = ...` from one document is visible in documents compiled later.
+
+## Formatter
+
+The formatter runs with the NattLua checkout as the working directory, also for files of other projects. Settings meant for checking the whole project live in `config.entry_point_config` in `nlconfig.lua` and are merged only by `check` without arguments and `self-check`, not by `fmt`.

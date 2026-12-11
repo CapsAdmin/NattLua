@@ -1,0 +1,37 @@
+# Analyzer: scopes, mutations and narrowing
+
+The analyzer simulates execution along every path instead of solving constraints:
+
+- A call with union or range arguments is analyzed once per combination of them, up to `max_combinations` (2000, `operators/function_call_analyzer.lua`).
+- Recursion is cut after `max_recursion_unrolls` (25, `control_flow.lua`), also when the same function object is called from different sites.
+- A whole analysis stops after `max_iterations` (200000) or `max_time_seconds` (20), set in the analyzer config (`nlconfig.lua` raises them for checking the whole project).
+
+Writes to tables and upvalues are not applied to the object directly; they are recorded as mutations on the scope where they happen (`nattlua/analyzer/mutator.lua`, `mutator_helpers.lua`), and a read solves which writes are visible from the reading scope. Narrowing from conditions is kept in the analyzer's `narrowing_store`. Scope state lives in `nattlua/analyzer/base/lexical_scope.lua`.
+
+## Scope relations
+
+- `IsUncertainFromScope` is lexical: is there an uncertain branch between two scopes. Reachability (`control_flow.lua`) needs this.
+- `IsFlowUncertainFromScope` / `FlowContains` / `GetNextFlowScope` follow the flow of a call: a write in a called function's body counts at the call site (`CallerScope`, set when a function scope is pushed). Only mutation solving uses the flow variants.
+- Scopes of one run of an `if` share `IfExecution`, so branches of the same run exclude each other while the same `if` in another loop iteration does not (`IsSameIfExecution`).
+- `AnyNumberOfTimes` marks loop scopes that were analyzed once for any iteration count. `while`/`repeat` get a widened extra pass when the first pass was not one; array lengths seen from outside widen to `n..inf` there.
+
+## Pitfalls
+
+- Storing remapped scopes for call site writes breaks reads across modules; the remapping happens only while filtering mutations.
+- Treating "same statement and iteration" as siblings breaks recursion (some tests then time out). Siblings are linked conditional scopes.
+- Storing `value | nil` for writes with a range key breaks assignability to `List` and makes every element read maybe-nil.
+- A function analyzed with its declared signature is analyzed once; called copies inherit `Called`. Warnings about constant conditions inside it come from that single pass.
+- Early-return narrowing persists for variables in the scope of the `if`, but for fields only inside it, which is deliberately conservative.
+
+## Is it an analyzer bug?
+
+Bugs, in order of priority:
+
+- Crashes: a Lua error with a traceback from inside `nattlua/`.
+- Faults: wrong inference (a definition returning `number | nil` where it always returns `number`), wrong narrowing, a branch reported as always true or false when it is not, warnings caused by wrong definitions.
+
+Not bugs: type errors in the analyzed code, warnings from missing type information, runtime errors in the emitted code.
+
+Hitting the iteration or time limit is a bug when the same code analyzed fine before, or when the recursion cut clearly missed a pattern. It is not one when untyped code simply has too many paths; then typing the code (see `types.md`) is the fix.
+
+Reproduce with a snippet on stdin: `echo 'local x = 1' | luajit nattlua.lua check -`. Tail calls hide frames in tracebacks, so follow the real call chain rather than only the top frame.

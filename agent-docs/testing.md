@@ -1,0 +1,66 @@
+# Tests
+
+`luajit nattlua.lua test [filter]` (`test/run.lua`, `test/environment.lua`) runs every file in `test/tests/` whose path matches the filter. The language server end to end tests (`language_server/e2e_*`) run as processes of their own next to the others, as they mostly wait for the server; `NATTLUA_TEST_SERIAL=1` runs everything in one process. `luajit nattlua.lua profile [filter]` runs them under the profiler.
+
+## Writing tests
+
+Two kinds of files:
+
+- `.lua` files run as Lua with the test helpers as globals.
+- `.nlua` files are analyzed directly, with no harness. Assertions are `attest.*` calls.
+
+Prefer the simple form:
+
+```lua
+analyze[[
+    local x = 1 + 2
+    attest.equal(x, 3)
+]]
+```
+
+When the test needs the analyzer afterwards:
+
+```lua
+local LString = require("nattlua.types.string").LString
+
+test("my feature works", function()
+    local analyzer = analyze[[
+        local x = 1 + 2
+    ]]
+    equal(3, analyzer:GetLocalOrGlobalValue(LString("x")):GetData())
+end)
+```
+
+Expecting errors:
+
+```lua
+analyze([[local x: number = "string"]], "is not a subset of")
+analyze([[bad code]], function(err) return err:find("expected error") end)
+analyze[[
+    attest.expect_diagnostic("error", "is not a subset of")
+    local x: number = "string"
+]]
+```
+
+| Helper | |
+|--------|-|
+| `test(name, fn)` | a named test |
+| `analyze(code, expect_error?, expect_warning?)` | analyze code, optionally expecting an error or warning (string pattern or function) |
+| `equal(a, b)` | Lua level equality |
+| `attest.equal(a, b)` / `attest.equal<\|A, B\|>` | type equality |
+| `attest.superset_of<\|A, B\|>` | type relation |
+| `attest.literal<\|T\|>` | T is literal |
+| `attest.expect_diagnostic<\|"error", "pattern"\|>` | the following code produces a diagnostic |
+
+The `attest` definitions are in `nattlua/definitions/attest.nlua`.
+
+`attest.expect_diagnostic` applies to the next statement in the same block, which must report it. Diagnostics of function defining statements and constant condition warnings are checked at the end of the file, and any expected diagnostic that was not reported fails the test.
+
+Every fixed analyzer bug gets a regression test that fails before the fix. A test whose expectation encodes old wording or old inference may be updated, but in a commit of its own that says so.
+
+## Where tests go
+
+- Analyzer behaviour: `test/tests/nattlua/analyzer/`, multi file scenarios in `test/tests/nattlua/analyzer/complex/`
+- Type objects: `test/tests/nattlua/types/`
+- Lexer, parser, emitter: the files of that name in `test/tests/nattlua/`
+- Language server: `test/tests/language_server/`
