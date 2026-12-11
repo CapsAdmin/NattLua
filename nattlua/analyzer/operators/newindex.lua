@@ -51,6 +51,21 @@ return {
 				end
 			end
 
+			-- a class type is what values of it are, a write to it is a write to such a value, which can't add to
+			-- or change what the class is. What is written is known where it is written
+			if analyzer:IsRuntime() and obj:IsClassType() then
+				local keyval, reason = obj:FindKeyValWide(key)
+
+				if not keyval then return false, reason end
+
+				local ok, reason = shared.IsSubsetOf(val, keyval.val)
+
+				if not ok then return false, reason end
+
+				analyzer:MutateTable(obj, key, val)
+				return true
+			end
+
 			local contract = obj:GetContract()
 
 			if contract then
@@ -141,21 +156,6 @@ return {
 				else
 					return obj:Set(key, val)
 				end
-			end
-
-			-- a class type is what values of it are, a write to it is a write to such a value, which can't add to
-			-- what the class is
-			if obj:IsClassType() then
-				local keyval, reason = obj:FindKeyValWide(key)
-
-				if not keyval then return false, reason end
-
-				local ok, reason = shared.IsSubsetOf(val, keyval.val)
-
-				if not ok then return false, reason end
-
-				analyzer:MutateTable(obj, key, val)
-				return true
 			end
 
 			analyzer:MutateTable(obj, key, val)

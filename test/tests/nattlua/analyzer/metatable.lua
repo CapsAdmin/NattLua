@@ -2976,3 +2976,12 @@ analyze[[
     § env.runtime.t:SetSelfArgument(env.runtime.t)
     § local instance = env.runtime.t:NewInstance() assert(not instance:IsClassType()) assert(instance:GetSelfArgument() == env.runtime.t)
 ]]
+analyze[[
+    -- also when the class type is its own contract and has a metatable, what is written is known where it is
+    -- written and the class stays what it is
+    local t = {x = _ as number | nil}
+    § env.runtime.t:SetSelfArgument(env.runtime.t) env.runtime.t:SetContract(env.runtime.t) env.runtime.t:SetMetaTable(require("nattlua.types.table").Table())
+    t.x = 1
+    attest.equal(t.x, 1)
+    § assert(env.runtime.t:FindKeyValExact(require("nattlua.types.string").ConstString("x")).val:CanBeNil())
+]]
