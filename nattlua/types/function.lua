@@ -116,7 +116,7 @@ local function copy_val(val--[[#: TBaseType | false]], map--[[#: Map<|any, any|>
 	return map[val]
 end
 
-function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables)
+function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: TFunction]]
 	map = map or {}
 	local existing = map[self]
 
@@ -178,7 +178,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables)
 	return copy
 end
 
-function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])
+function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TFunction]]
 	map = map or {}
 	local existing = map[self]
 
@@ -328,7 +328,7 @@ function META:IsOutputModifier(index--[[#: number]], modifier--[[#: string]])
 	return self.OutputModifiers[index][modifier]
 end
 
-function META.New(input--[[#: TTuple]], output--[[#: TTuple]])
+function META.New(input--[[#: TTuple | nil]], output--[[#: TTuple | nil]])
 	return META.NewObject{
 		TruthyFalsy = "truthy",
 		Type = "function",

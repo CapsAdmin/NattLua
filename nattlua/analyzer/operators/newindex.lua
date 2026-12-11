@@ -32,19 +32,13 @@ return {
 			return obj:Set(key, val)
 		end
 
-		local function newindex_table(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], val--[[#: TypeObject]], raw--[[#: boolean | nil]], allow_nil_set--[[#: boolean | nil]])
+		local function newindex_table(analyzer--[[#: Analyzer]], obj--[[#: TTable]], key--[[#: TypeObject]], val--[[#: TypeObject]], raw--[[#: boolean | nil]], allow_nil_set--[[#: boolean | nil]])
+			local meta = not raw and obj:GetMetaTable()
+			local key_name = key.Type == "string" and key:GetData()
+
 			-- tbl.@Name = "x" sets what the analyzer knows of the table, it is not a field, like the index of it
-			if
-				not raw and
-				obj:GetMetaTable() and
-				(
-					key.Type ~= "string" or
-					not key:IsLiteral()
-					or
-					key:GetData():sub(1, 1) ~= "@"
-				)
-			then
-				local func = obj:GetMetaTable():Get(ConstString("__newindex"))
+			if meta and not (key_name and key_name:sub(1, 1) == "@") then
+				local func = meta:Get(ConstString("__newindex"))
 
 				if func then
 					if func.Type == "table" then return func:Set(key, val) end

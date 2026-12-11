@@ -1,7 +1,5 @@
--- the kinds of types, for the places that know which one they have after checking .Type. This imports
--- all of them, so a file that is used by them can't import this
---[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
-
+-- the kinds of types. A value of some kind is a TypeObject, and which kind it is is told by its .Type.
+-- This imports all of them, so a file that is used by them can't import this
 --[[#local type { TTable } = require("nattlua.types.table")]]
 
 --[[#local type { TUnion } = require("nattlua.types.union")]]
@@ -20,8 +18,10 @@
 
 --[[#local type { TRange } = require("nattlua.types.range")]]
 
+--[[#local type { TDeferred } = require("nattlua.types.deferred")]]
+
 local kinds = {}
---[[#type kinds.TypeObject = TypeObject]]
+--[[#type kinds.TypeObject = TTable | TUnion | TTuple | TFunction | TNumber | TString | TAny | TSymbol | TRange | TDeferred]]
 --[[#type kinds.TTable = TTable]]
 --[[#type kinds.TUnion = TUnion]]
 --[[#type kinds.TTuple = TTuple]]
@@ -31,4 +31,5 @@ local kinds = {}
 --[[#type kinds.TAny = TAny]]
 --[[#type kinds.TSymbol = TSymbol]]
 --[[#type kinds.TRange = TRange]]
+--[[#type kinds.TDeferred = TDeferred]]
 return kinds

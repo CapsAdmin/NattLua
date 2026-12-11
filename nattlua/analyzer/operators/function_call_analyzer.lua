@@ -1,3 +1,4 @@
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --[[#local type { TFunction, TRange } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
@@ -163,7 +164,7 @@ local function call_and_collect(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]
 	end
 end
 
-return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])
+return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])--[[#: (TTuple, nil) | (false, Reason)]]
 	local input_signature = (obj--[[# as TFunction]]):GetInputSignature()--[[# as TTuple]]
 	local output_signature = (obj--[[# as TFunction]]):GetOutputSignature()--[[# as TTuple]]
 

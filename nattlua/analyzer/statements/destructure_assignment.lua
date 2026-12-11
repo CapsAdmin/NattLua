@@ -9,9 +9,9 @@ return {
 	AnalyzeDestructureAssignment = function(self--[[#: Analyzer]], statement--[[#: Node]])
 		local obj = self:Assert(self:AnalyzeExpression(statement.right))
 
-		if obj.Type == "union" then obj = obj:GetData()[1] end
+		if obj.Type == "union" then obj = obj:GetData()[1] or obj end
 
-		if obj.Type == "tuple" then obj = obj:GetWithNumber(1) end
+		if obj.Type == "tuple" then obj = obj:GetWithNumber(1) or obj end
 
 		if obj.Type ~= "table" then
 			self:Error(error_messages.destructure_assignment(obj.Type))

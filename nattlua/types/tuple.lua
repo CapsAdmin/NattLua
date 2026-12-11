@@ -439,7 +439,7 @@ function META:GetAtTupleIndex(i--[[#: number]])--[[#: TBaseType | nil, boolean |
 	return obj
 end
 
-function META:GetWithNumber(i--[[#: number]])--[[#: TBaseType | false | nil, Reason | nil]]
+function META:GetWithNumber(i--[[#: number]])--[[#: (TBaseType, nil) | (false, Reason)]]
 	local val = self.Data[i]
 
 	if not val and self.Repeat and i <= (#self.Data * self.Repeat) then
@@ -527,7 +527,7 @@ function META:IsLiteral()
 	return true
 end
 
-function META:GetWithoutExpansion(i--[[#: number]])--[[#: TBaseType | false | nil, Reason | nil]]
+function META:GetWithoutExpansion(i--[[#: number]])--[[#: (TBaseType, nil) | (false, Reason)]]
 	local val = self.Data[i]
 
 	if not val then if self.Remainder then return self.Remainder end end
@@ -714,7 +714,7 @@ function META:Slice(start--[[#: number | nil]], stop--[[#: number | nil]])--[[#:
 	return copy
 end
 
-function META:GetFirstValue()--[[#: TBaseType | false | nil, Reason | nil]]
+function META:GetFirstValue()--[[#: (TBaseType, nil) | (false, Reason)]]
 	if self.Remainder then return self.Remainder:GetFirstValue() end
 
 	local first, err = self:GetWithNumber(1)

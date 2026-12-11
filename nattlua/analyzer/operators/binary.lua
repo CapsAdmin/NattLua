@@ -1,7 +1,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
---[[#local type { TNumber, TRange, TString, TUnion } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { TNumber, TRange, TString, TUnion, TTable } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local tostring = tostring
@@ -80,8 +80,10 @@ local function metatable_function(
 	end
 end
 
-local function logical_cmp_cast(val--[[#: boolean | nil]], err--[[#: string | nil]])--[[#: TypeObject, Reason | nil]]
-	if not val and err then return val, error_messages.plain_error(err) end
+local function logical_cmp_cast(val--[[#: boolean | nil]], err--[[#: Reason | string | nil]])--[[#: (TypeObject, nil) | (false, Reason)]]
+	if val == false and err then
+		return false, type(err) == "string" and error_messages.plain_error(err) or err
+	end
 
 	if val == nil then
 		return Boolean()
@@ -139,8 +141,9 @@ local REL_CMP = {
 	},
 }
 
-local function get_range_bounds(t--[[#: TypeObject]])--[[#: number | false, number | false]]
-	if t.Type == "range" then return (t--[[# as TRange]]):GetMin(), (t--[[# as TRange]]):GetMax() end
+-- a number that is not literal, or a range of numbers, see as_numeric
+local function get_range_bounds(t--[[#: TNumber | TRange]])--[[#: number | false, number | false]]
+	if t.Type == "range" then return t:GetMin(), t:GetMax() end
 
 	return t:GetData(), t:GetData()
 end
@@ -166,13 +169,17 @@ local function build_number_type(min--[[#: number | nil]], max--[[#: number | ni
 	return min == max and LNumber(min) or LNumberRange(min, max)
 end
 
-local function extract_bounds(t--[[#: TypeObject]])--[[#: number, number]]
-	local min = t.Type == "range" and (t--[[# as TRange]]):GetMin() or t.Data or -math_huge
-	local max = t.Type == "range" and t:GetMax() or t.Data or not t.Data and math_huge or min
-	return min, max
+local function extract_bounds(t--[[#: TNumber | TRange]])--[[#: number, number]]
+	if t.Type == "range" then return t:GetMin(), t:GetMax() end
+
+	local data = t:GetData()
+
+	if data then return data, data end
+
+	return -math_huge, math_huge
 end
 
-local function intersect_comparison(l--[[#: TypeObject]], r--[[#: TypeObject]], op--[[#: string]])--[[#: TypeObject | nil, TypeObject | nil, TypeObject | nil, TypeObject | nil]]
+local function intersect_comparison(l--[[#: TNumber | TRange]], r--[[#: TNumber | TRange]], op--[[#: string]])--[[#: TypeObject | nil, TypeObject | nil, TypeObject | nil, TypeObject | nil]]
 	if l:IsNan() or r:IsNan() then return l, r end
 
 	local a_min, a_max = extract_bounds(l)
@@ -206,13 +213,13 @@ local function intersect_comparison(l--[[#: TypeObject]], r--[[#: TypeObject]], 
 	return a_true, a_false, b_true, b_false
 end
 
-local function number_comparison(self--[[#: Analyzer]], l--[[#: TypeObject]], r--[[#: TypeObject]], op--[[#: string]])--[[#: TypeObject, Reason | nil]]
+local function number_comparison(self--[[#: Analyzer]], l--[[#: TNumber | TRange]], r--[[#: TNumber | TRange]], op--[[#: string]])--[[#: (TypeObject, nil) | (false, Reason)]]
 	if REL_CMP[op] then
 		self.constraint_store:TrackRelationalCorrelation(op, l, r)
 
 		-- Literal constant folding
-		local l_val = l:IsLiteral() and l:GetData()
-		local r_val = r:IsLiteral() and r:GetData()
+		local l_val = l.Type == "number" and l:GetData()
+		local r_val = r.Type == "number" and r:GetData()
 
 		if l_val and r_val then
 			return REL_CMP[op].fn(l_val, r_val) and True() or False()
@@ -260,46 +267,56 @@ end
 
 local Binary
 
+-- what is a number to arithmetic and comparisons: a number, or a range of numbers (a range can be of cdata)
+local function as_numeric(obj--[[#: TypeObject]])--[[#: TNumber | TRange | false]]
+	if obj.Type == "number" then return obj end
+
+	if obj.Type == "range" and obj:IsNumeric() then return obj end
+
+	return false
+end
+
+-- a literal string that is a number is that number to arithmetic with a literal number
 local function coerce_number(l--[[#: TypeObject]], r--[[#: TypeObject]])--[[#: TypeObject, TypeObject]]
-	if l:IsLiteral() and r:IsLiteral() then
-		if (l.Type == "number" or l.Type == "range") and r.Type == "string" then
-			local num = tonumber(r:GetData())
+	if l.Type == "number" and r.Type == "string" then
+		local data = r:GetData()
+		local num = l:IsLiteral() and data and tonumber(data)
 
-			if num then r = LNumber(num) end
-		elseif l.Type == "string" and (r.Type == "number" or r.Type == "range") then
-			local num = tonumber(l:GetData())
+		if num then r = LNumber(num) end
+	elseif l.Type == "string" and r.Type == "number" then
+		local data = l:GetData()
+		local num = r:IsLiteral() and data and tonumber(data)
 
-			if num then l = LNumber(num) end
-		elseif l.Type == "string" and r.Type == "string" then
-			-- both are literal so there is a string
-			local lnum = tonumber((l--[[# as TString]]):GetData()--[[# as string]])
-			local rnum = tonumber((r--[[# as TString]]):GetData()--[[# as string]])
+		if num then l = LNumber(num) end
+	elseif l.Type == "string" and r.Type == "string" then
+		local ldata, rdata = l:GetData(), r:GetData()
+		local lnum = ldata and tonumber(ldata)
+		local rnum = rdata and tonumber(rdata)
 
-			if lnum and rnum then
-				l = LNumber(lnum)
-				r = LNumber(rnum)
-			end
+		if lnum and rnum then
+			l = LNumber(lnum)
+			r = LNumber(rnum)
 		end
 	end
 
 	return l, r
 end
 
--- Helper to detect cdata types (checks both LuaType and TypeOverride)
-local function is_cdata(t--[[#: TypeObject]])--[[#: boolean]]
-	if t:GetLuaType() == "cdata" then return true end
+-- Helper to detect cdata types (checks both LuaType and TypeOverride), a pointer that can be null is a table
+local function as_cdata(t--[[#: TypeObject]])--[[#: TTable | false]]
+	if t.Type ~= "table" then return false end
 
-	if t.TypeOverride == "cdata" then return true end
+	if t:GetLuaType() == "cdata" or t.TypeOverride == "cdata" then return t end
 
 	return false
 end
 
 local function is_cdata_or_cdata_union(t--[[#: TypeObject]])--[[#: boolean]]
-	if is_cdata(t) then return true end
+	if as_cdata(t) then return true end
 
 	if t.Type == "union" then
 		for _, member in ipairs(t:GetData()) do
-			if is_cdata(member) then return true end
+			if as_cdata(member) then return true end
 		end
 	end
 
@@ -312,8 +329,10 @@ local function map_cdata_nullability(t--[[#: TypeObject]], null_value--[[#: bool
 		local new_members = {}
 
 		for _, member in ipairs(t:GetData()) do
-			if is_cdata(member) then
-				local copy = member:Copy()
+			local cdata = as_cdata(member)
+
+			if cdata then
+				local copy = cdata:Copy()
 				copy:SetNullPointer(null_value)
 				table.insert(new_members, copy)
 			else
@@ -322,17 +341,20 @@ local function map_cdata_nullability(t--[[#: TypeObject]], null_value--[[#: bool
 		end
 
 		local result = Union(new_members)
+		local parent = t:GetParentTable()
 
-		if t.SetParentTable then
-			result:SetParentTable(t:GetParentTable().table, t:GetParentTable().key)
-		end
+		if parent then result:SetParentTable(parent.table, parent.key) end
 
 		return result
-	else
-		local copy = t:Copy()
-		copy:SetNullPointer(null_value)
-		return copy
 	end
+
+	local cdata = as_cdata(t)
+
+	if not cdata then return t end
+
+	local copy = cdata:Copy()
+	copy:SetNullPointer(null_value)
+	return copy
 end
 
 local function track_cdata_narrowing(
@@ -358,7 +380,7 @@ function Binary(
 	l--[[#: TypeObject]],
 	r--[[#: TypeObject]],
 	op--[[#: string]]
-)--[[#: TypeObject | false | nil, Reason | nil]]
+)--[[#: (TypeObject, nil) | (false, Reason)]]
 	if l.Type == "any" or r.Type == "any" then return Any() end
 
 	if op == "and" then
@@ -408,8 +430,10 @@ function Binary(
 			return res
 		end
 
-		if l:IsNumeric() and r:IsNumeric() then
-			local res = number_comparison(self, l, r, op)
+		local nl, nr = as_numeric(l), as_numeric(r)
+
+		if nl and nr then
+			local res = number_comparison(self, nl, nr, op)
 
 			if res then return res end
 		end
@@ -497,17 +521,11 @@ function Binary(
 				)
 			)
 		then
-			if l:IsLiteral() and r:IsLiteral() then
-				if l.Type == "range" and r.Type == "range" then
-					return LString(l:GetMin() .. r:GetMax())
-				elseif l.Type == "range" then
-					return LString(l:GetMin() .. r:GetData())
-				elseif r.Type == "range" then
-					return LString(l:GetData() .. r:GetMax())
-				else
-					return LString(l:GetData() .. r:GetData())
-				end
-			end
+			-- a range is not literal, so it is only known to be a string
+			local lv = l.Type ~= "range" and l:GetData()
+			local rv = r.Type ~= "range" and r:GetData()
+
+			if lv and rv then return LString(lv .. rv) end
 
 			return String()
 		end
@@ -517,17 +535,20 @@ function Binary(
 		if res then return res end
 	elseif ARITHMETIC_OPS[op] then
 		do -- arithmetic can be coerced to a number
-			local nl, nr = coerce_number(l, r)
+			local cl, cr = coerce_number(l, r)
+			local nl, nr = as_numeric(cl), as_numeric(cr)
 
-			if nl:IsNumeric() and nr:IsNumeric() then return nl:BinaryOperator(nr, op) end
+			if nl and nr then return nl:BinaryOperator(nr, op) end
 		end
 
 		local res = metatable_function(self, node, ARITHMETIC_OPS[op], l, r)
 
 		if res then return res end
 	elseif COMPARISON_OPS[op] then
-		if l:IsNumeric() and r:IsNumeric() then
-			local res = number_comparison(self, l, r, op)
+		local nl, nr = as_numeric(l), as_numeric(r)
+
+		if nl and nr then
+			local res = number_comparison(self, nl, nr, op)
 
 			if res then return res end
 		end
@@ -548,7 +569,7 @@ local function BinaryWithUnion(
 	l--[[#: TypeObject]],
 	r--[[#: TypeObject]],
 	op--[[#: string]]
-)--[[#: TypeObject | false | nil, Reason | nil]]
+)--[[#: (TypeObject, nil) | (false, Reason)]]
 	if l.Type == "any" or r.Type == "any" then return Any() end
 
 	if l.Type == "deferred" then l = l:Unwrap() end
@@ -578,31 +599,33 @@ local function BinaryWithUnion(
 			if l.Type == "tuple" and r.Type == "tuple" then
 				return l:Copy():Concat(r)
 			elseif l.Type == "string" and r.Type == "string" then
-				if l:IsLiteral() and r:IsLiteral() then
-					return LString(l:GetData() .. r:GetData())
-				end
+				local lv, rv = l:GetData(), r:GetData()
+
+				if lv and rv then return LString(lv .. rv) end
 
 				return false, error_messages.binary(op, l, r)
 			elseif l.Type == "number" and r.Type == "number" then
-				if l:IsLiteral() and r:IsLiteral() then
-					if l:GetData() == r:GetData() then return LNumber(l:GetData()) end
+				local lv, rv = l:GetData(), r:GetData()
 
-					return LNumberRange(l:GetData(), r:GetData())
+				if lv and rv then
+					if lv == rv then return LNumber(lv) end
+
+					return LNumberRange(lv, rv)
 				end
 
 				return l:Copy()
 			end
 		elseif op == "*" then
-			if l.Type == "tuple" and r.Type == "number" and r:IsLiteral() then
-				return l:Copy():SetRepeat(r:GetData())
-			end
+			local times = l.Type == "tuple" and r.Type == "number" and r:GetData()
+
+			if times then return l:Copy():SetRepeat(times) end
 		elseif op == "+" then
 			if l.Type == "table" and r.Type == "table" then return l:Union(r) end
 		end
 	end
 
 	if l.Type == "union" or r.Type == "union" then
-		local upvalue = l:GetUpvalue()--[[# as TUpvalue | false]]
+		local upvalue = l:GetUpvalue()
 		local original_l = l
 		local original_r = r
 
@@ -623,7 +646,7 @@ local function BinaryWithUnion(
 			local truthy_union = Union():SetUpvalue(upvalue)
 			local falsy_union = Union():SetUpvalue(upvalue)
 			-- the right side is not narrowed to what the left side can be, it can be something else
-			local right_upvalue = original_r:GetUpvalue()--[[# as TUpvalue | false]]
+			local right_upvalue = original_r:GetUpvalue()
 			local right_truthy_union = Union():SetUpvalue(right_upvalue)
 			local right_falsy_union = Union():SetUpvalue(right_upvalue)
 			local checked_type = false--[[# as boolean]]
@@ -685,7 +708,7 @@ local function BinaryWithUnion(
 							-- For cdata-nil comparisons, create copies with modified nullability
 							local elem_for_tracking = l_elem
 
-							if is_cdata(l_elem) and r_elem:IsNil() then
+							if as_cdata(l_elem) and r_elem:IsNil() then
 								if res:IsTruthy() then
 									elem_for_tracking = map_cdata_nullability(l_elem, false)
 								elseif res:IsFalsy() then
@@ -880,7 +903,7 @@ local function first_values(obj--[[#: TypeObject]])--[[#: TypeObject]]
 	return obj
 end
 
-local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeObject | false | nil, Reason | nil]]
+local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (TypeObject, nil) | (false, Reason)]]
 	local op = node.value:GetValueString()
 	local l = nil--[[# as TypeObject | nil]]
 	local r = nil--[[# as TypeObject | nil]]
@@ -906,6 +929,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeO
 		end
 
 		local heights_middle = self.narrowing_store:GetStackHeights()
+
 		local left_tracked = self.narrowing_store.track_count ~= track_count
 
 		-- attest.equal(nil and 1, nil)
@@ -1120,9 +1144,10 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeO
 end
 
 return {
+	AsNumeric = as_numeric,
 	BinaryCustom = BinaryWithUnion,
 	BinaryInner = Binary,
-	Binary = function(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeObject | false | nil, Reason | nil]]
+	Binary = function(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (TypeObject, nil) | (false, Reason)]]
 		local op = node.value:GetValueString()
 
 		if op == "and" or op == "or" then

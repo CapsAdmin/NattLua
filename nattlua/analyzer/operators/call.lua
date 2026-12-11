@@ -35,7 +35,7 @@ local function needs_input_copy(obj--[[#: TypeObject]])--[[#: boolean]]
 	return false
 end
 
-local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])--[[#: TTuple | false, Reason | nil]]
+local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 	if self:IsEmpty() then
 		return false, error_messages.operation("call", nil, "union")
 	end
@@ -136,11 +136,11 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 	return Tuple({new})
 end
 
-local function tuple_call(self--[[#: TTuple]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])--[[#: TTuple | false, Reason | nil]]
+local function tuple_call(self--[[#: TTuple]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 	return analyzer:Call((analyzer:GetFirstValue(self)), input, call_node, true)
 end
 
-local function table_call(self--[[#: TTable]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])--[[#: TTuple | false, Reason | nil]]
+local function table_call(self--[[#: TTable]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 	if not self:GetMetaTable() then
 		return false,
 		error_messages.because(error_messages.table_index(self, "__call"), {"it has no metatable"})
@@ -169,7 +169,7 @@ do
 	local call_body = require("nattlua.analyzer.operators.function_call_body")
 	local call_function_signature = require("nattlua.analyzer.operators.function_call_function_signature")
 
-	local function call_function_internal(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])
+	local function call_function_internal(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])--[[#: (TTuple, nil) | (false, Reason)]]
 		-- mark the object as called so the unreachable code step won't call it
 		;(obj--[[# as TFunction]]):SetCalled(true)
 		;(obj--[[# as TFunction]]):SetCallCount((obj--[[# as TFunction]]):GetCallCount() + 1)
@@ -321,7 +321,7 @@ do
 
 	local function_call_inner
 
-	function function_call(self--[[#: TFunction]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]], not_recursive_call--[[#: boolean | nil]])
+	function function_call(self--[[#: TFunction]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]], not_recursive_call--[[#: boolean | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 		local args = collect_table_arguments(analyzer, self, input, call_node)
 		local res, err = function_call_inner(self, analyzer, input, call_node, not_recursive_call)
 
@@ -330,7 +330,7 @@ do
 		return res, err
 	end
 
-	function function_call_inner(self--[[#: TFunction]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]], not_recursive_call--[[#: boolean | nil]])
+	function function_call_inner(self--[[#: TFunction]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]], not_recursive_call--[[#: boolean | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 		if
 			analyzer:IsRuntime() and
 			self:IsCalled() and
@@ -400,11 +400,11 @@ do
 	end
 end
 
-local function base_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])--[[#: TTuple | false, Reason | nil]]
+local function base_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 	return false, error_messages.invalid_type_call(self)
 end
 
-local function any_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node]])--[[#: TTuple | false, Reason | nil]]
+local function any_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 	-- it's ok to call any types, it will just return any
 	-- check arguments that can be mutated
 	for _, arg in ipairs(input:GetData()) do
@@ -431,7 +431,7 @@ local function any_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], inpu
 	return Tuple():AddRemainder(Tuple({Any()}):SetRepeat(math_huge))
 end
 
-local function call(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]], call_node--[[#: Node]], not_recursive_call--[[#: boolean | nil]])--[[#: TTuple | false, Reason | nil]]
+local function call(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]], call_node--[[#: Node | nil]], not_recursive_call--[[#: boolean | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 	if obj.Type == "any" then
 		return any_call(obj, self, input, call_node)
 	elseif obj.Type == "function" then
@@ -449,7 +449,7 @@ end
 
 return {
 	Call = function(META--[[#: ref any]])
-		function META:Call(obj--[[#: TypeObject]], input--[[#: TTuple]], call_node--[[#: Node]], not_recursive_call--[[#: boolean | nil]])--[[#: TTuple | false, Reason | nil]]
+		function META:Call(obj--[[#: TypeObject]], input--[[#: TTuple]], call_node--[[#: Node | nil]], not_recursive_call--[[#: boolean | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 			self:PushCurrentExpression(call_node)
 			local ret, err = call(self, obj, input, call_node, not_recursive_call)
 			self:PopCurrentExpression()

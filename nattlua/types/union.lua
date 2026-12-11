@@ -1,3 +1,4 @@
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local tostring = tostring
 local table = _G.table
 local type = _G.type
@@ -428,7 +429,7 @@ function META:GetType(typ--[[#: string]])
 	return false
 end
 
-function META:IsTargetSubsetOfChild(target--[[#: TBaseType]])
+function META:IsTargetSubsetOfChild(target--[[#: TBaseType]])--[[#: (true, nil) | (false, Reason)]]
 	local errors = {}
 
 	for i, obj in ipairs(self.Data) do

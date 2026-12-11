@@ -240,21 +240,18 @@ end
 do
 	function formating.FormatMessage(msg--[[#: string]], ...--[[#: ...(string | List<|string|>)]])
 		for i = 1, select("#", ...) do
-			local arg = select(i, ...)--[[# as string | List<|string|> or "?"]]
+			local arg = select(i, ...)
+			local text
 
 			if type(arg) == "table" then
-				arg = formating.QuoteTokens(arg)
-			elseif type(arg--[[# as any]]) == "string" then
-				if not arg:find("\n", nil, true) then
-					arg = formating.QuoteToken(tostring(arg))
-				else
-					arg = tostring(arg)
-				end
+				text = formating.QuoteTokens(arg)
+			elseif arg:find("\n", nil, true) then
+				text = arg
 			else
-				arg = tostring(arg)
+				text = formating.QuoteToken(arg)
 			end
 
-			msg = stringx.replace(msg, "$" .. i, arg)
+			msg = stringx.replace(msg, "$" .. i, text)
 		end
 
 		return msg

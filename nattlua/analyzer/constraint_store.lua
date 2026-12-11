@@ -1,8 +1,10 @@
---[[#local type { TRange } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { TRange, TNumber, TUnion } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+-- what a constraint is about: a variable, or the type of a constant it is compared with
+--[[#local type Operand = TUpvalue | TypeObject]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local Union = require("nattlua.types.union").Union
 local shared = require("nattlua.types.shared")
@@ -446,7 +448,7 @@ end
 
 -- Add an equality constraint between two upvalues
 -- op: optional operator string ("==" or "~=", "!=") to track original comparison
-function META:AddEquality(a--[[#: TypeObject]], b--[[#: TypeObject]], op--[[#: string | nil]])
+function META:AddEquality(a--[[#: Operand]], b--[[#: Operand]], op--[[#: string | nil]])
 	local id = self:next_id()
 	local constraint = {
 		id = id,
@@ -465,7 +467,7 @@ function META:AddEquality(a--[[#: TypeObject]], b--[[#: TypeObject]], op--[[#: s
 	end
 
 	if b.Type == "upvalue" and not self:GetDomain(b) then
-		self:RegisterDomain(b, a:GetValue())
+		self:RegisterDomain(b, b:GetValue())
 	end
 
 	-- Update equivalence classes (transitive closure)
@@ -474,7 +476,7 @@ function META:AddEquality(a--[[#: TypeObject]], b--[[#: TypeObject]], op--[[#: s
 end
 
 -- Union two equivalence classes
-function META:union_equivalence(a--[[#: TypeObject]], b--[[#: TypeObject]])
+function META:union_equivalence(a--[[#: Operand]], b--[[#: Operand]])
 	local class_a = self:equiv_class(a)
 	local class_b = self:equiv_class(b)
 
@@ -488,7 +490,7 @@ function META:union_equivalence(a--[[#: TypeObject]], b--[[#: TypeObject]])
 end
 
 -- Get equivalence class for an upvalue
-function META:equiv_class(upvalue--[[#: TUpvalue]])
+function META:equiv_class(upvalue--[[#: Operand]])
 	if not self.equivalence[upvalue] then
 		self.equivalence[upvalue] = {[upvalue] = true}
 	end
@@ -547,7 +549,7 @@ function META:GetOriginalValue(union--[[#: TypeObject]], result_value--[[#: Type
 end
 
 -- Add an inequality constraint between two upvalues
-function META:AddInequality(a--[[#: TypeObject]], b--[[#: TypeObject]])
+function META:AddInequality(a--[[#: Operand]], b--[[#: Operand]])
 	local id = self:next_id()
 	local constraint = {
 		id = id,
@@ -563,7 +565,7 @@ end
 
 -- Add a relational constraint between two upvalues
 -- op: "<", ">", "<=", ">="
-function META:AddRelational(a--[[#: TypeObject]], b--[[#: TypeObject]], op--[[#: string]])
+function META:AddRelational(a--[[#: Operand]], b--[[#: Operand]], op--[[#: string]])
 	local id = self:next_id()
 	local constraint = {
 		id = id,
@@ -594,31 +596,37 @@ end
 -- Handles: union-vs-union, range-vs-range, union-vs-range, range-vs-union, number-vs-anything
 -- Note: "number" type is treated like an infinite range (-inf..inf)
 -- Note: LNumber literals (Type=="number" but IsLiteral) are NOT treated as ranges
-function META:NarrowByRelational(domain_a--[[#: TypeObject]], domain_b--[[#: TypeObject]], op--[[#: string]])--[[#: TypeObject, TypeObject]]
-	if not domain_a or not domain_b then return nil, nil end
+do
+	local function as_range(domain--[[#: TypeObject]])--[[#: TRange | TNumber | false]]
+		if domain.Type == "range" then return domain:IsNumeric() and domain end
 
-	-- Treat "number" type like range (infinite bounds), but not LNumber literals
-	local a_is_literal = domain_a.IsLiteral and domain_a:IsLiteral()
-	local b_is_literal = domain_b.IsLiteral and domain_b:IsLiteral()
-	local a_is_union = domain_a.Type == "union"
-	local b_is_union = domain_b.Type == "union"
-	local a_is_range = domain_a:IsNumeric() and not a_is_literal and not a_is_union
-	local b_is_range = domain_b:IsNumeric() and not b_is_literal and not b_is_union
+		if domain.Type == "number" and not domain:IsLiteral() then return domain end
 
-	if a_is_range and b_is_range then
-		return self:NarrowRangeByRelational(domain_a, domain_b, op)
-	elseif a_is_union and b_is_union then
-		return self:NarrowUnionByRelational(domain_a, domain_b, op)
-	elseif a_is_union and b_is_range then
-		return self:NarrowUnionRangeByRelational(domain_a, domain_b, op)
-	elseif a_is_range and b_is_union then
-		-- Swap and invert operator for range-vs-union
-		local inv_op = self:InvertRelationalOp(op)
-		local new_b, new_a = self:NarrowUnionRangeByRelational(domain_b, domain_a, inv_op)
-		return new_a, new_b
+		return false
 	end
 
-	return nil, nil
+	function META:NarrowByRelational(domain_a--[[#: TypeObject | nil]], domain_b--[[#: TypeObject | nil]], op--[[#: string]])--[[#: TypeObject | nil, TypeObject | nil]]
+		if not domain_a or not domain_b then return nil, nil end
+
+		local a_union = domain_a.Type == "union" and domain_a
+		local b_union = domain_b.Type == "union" and domain_b
+		local a_range = as_range(domain_a)
+		local b_range = as_range(domain_b)
+
+		if a_range and b_range then
+			return self:NarrowRangeByRelational(a_range, b_range, op)
+		elseif a_union and b_union then
+			return self:NarrowUnionByRelational(a_union, b_union, op)
+		elseif a_union and b_range then
+			return self:NarrowUnionRangeByRelational(a_union, b_range, op)
+		elseif a_range and b_union then
+			-- Swap and invert operator for range-vs-union
+			local new_b, new_a = self:NarrowUnionRangeByRelational(b_union, a_range, self:InvertRelationalOp(op))
+			return new_a, new_b
+		end
+
+		return nil, nil
+	end
 end
 
 -- Invert a relational operator (swap sides)
@@ -655,35 +663,26 @@ end
 -- Extract numeric value from a type (LNumber or Union wrapping a single literal)
 -- Ranges return nil as they can't represent a single number.
 -- Callers always pass NattLua type objects, never raw Lua numbers.
-local function extract_numeric(val--[[#: TypeObject]])
-	if not val then return nil end
-
-	if val.Type == "number" and val.GetData then
-		local d = val:GetData()
-		return type(d) == "number" and d or nil
-	end
+local function extract_numeric(val--[[#: TypeObject]])--[[#: number | nil]]
+	local num = val
 
 	if val.Type == "union" then
 		-- If it's a union with a single numeric element, extract it
-		local data = val:GetData()
+		if val:GetCardinality() ~= 1 then return nil end
 
-		if #data == 1 then
-			local elem = data[1]
+		num = val:GetData()[1]
+	end
 
-			if elem.Type == "number" and elem.GetData then
-				local d = elem:GetData()
-				return type(d) == "number" and d or nil
-			end
-		end
-
-		return nil
+	if num and num.Type == "number" then
+		local d = num:GetData()
+		return type(d) == "number" and d or nil
 	end
 
 	return nil
 end
 
 -- Check if a < b relation holds
-local function rel_holds(a_val--[[#: TypeObject]], b_val--[[#: TypeObject]], op--[[#: string]])
+local function rel_holds(a_val--[[#: number]], b_val--[[#: number]], op--[[#: string]])
 	if op == "<" then
 		return a_val < b_val
 	elseif op == ">" then
@@ -788,7 +787,7 @@ end
 
 -- Narrow two ranges based on a relational constraint
 -- Also handles "number" type (treated as -inf..inf)
-function META:NarrowRangeByRelational(range_a--[[#: TypeObject]], range_b--[[#: TypeObject]], op--[[#: string]])--[[#: TypeObject, TypeObject]]
+function META:NarrowRangeByRelational(range_a--[[#: TRange | TNumber]], range_b--[[#: TRange | TNumber]], op--[[#: string]])--[[#: TypeObject | nil, TypeObject | nil]]
 	-- Handle "number" type as infinite range
 	local a_min, a_max
 
@@ -853,14 +852,14 @@ function META:NarrowRangeByRelational(range_a--[[#: TypeObject]], range_b--[[#: 
 end
 
 -- Helper to extract numeric value from a type element
-local function get_num(val--[[#: TypeObject]])
-	if val.Type == "number" and val:IsLiteral() then return val:GetData() end
+local function get_num(val--[[#: TypeObject]])--[[#: number | nil]]
+	if val.Type == "number" then return val:GetData() or nil end
 
 	return nil
 end
 
 -- Narrow two unions based on a relational constraint (extracted from original NarrowByRelational)
-function META:NarrowUnionByRelational(domain_a--[[#: TypeObject]], domain_b--[[#: TypeObject]], op--[[#: string]])--[[#: TypeObject, TypeObject]]
+function META:NarrowUnionByRelational(domain_a--[[#: TUnion]], domain_b--[[#: TUnion]], op--[[#: string]])--[[#: TypeObject | nil, TypeObject | nil]]
 	local a_data = domain_a:GetData()
 	local b_data = domain_b:GetData()
 	-- Filter domain_a: keep only values where a op b holds for at least one b
@@ -926,7 +925,7 @@ function META:NarrowUnionByRelational(domain_a--[[#: TypeObject]], domain_b--[[#
 end
 
 -- Narrow union_a vs range_b based on relational constraint
-function META:NarrowUnionRangeByRelational(union_a--[[#: TypeObject]], range_b--[[#: TypeObject]], op--[[#: string]])--[[#: TypeObject, TypeObject]]
+function META:NarrowUnionRangeByRelational(union_a--[[#: TUnion]], range_b--[[#: TRange | TNumber]], op--[[#: string]])--[[#: TypeObject | nil, TypeObject | nil]]
 	local a_data = union_a:GetData()
 	local b_min--[[#: number]], b_max--[[#: number]]
 
@@ -1000,7 +999,7 @@ end
 
 -- Add an arithmetic dependency: result = left op right
 -- left and right are upvalues, result is an upvalue
-function META:AddArithmetic(result--[[#: TUpvalue]], op--[[#: string]], left--[[#: TypeObject]], right--[[#: TypeObject]])
+function META:AddArithmetic(result--[[#: TUpvalue]], op--[[#: string]], left--[[#: Operand]], right--[[#: Operand | nil]])
 	local id = self:next_id()
 	local constraint = {
 		id = id,
@@ -1336,7 +1335,7 @@ function META:PropagateUntilFixedPoint(scope--[[#: LexicalScope]])
 end
 
 -- Check if two upvalues are equality-correlated
-function META:AreEqualityCorrelated(a--[[#: TypeObject]], b--[[#: TypeObject]])
+function META:AreEqualityCorrelated(a--[[#: Operand]], b--[[#: Operand]])
 	if not a or not b then return false end
 
 	local class_a = self:equiv_class(a)
@@ -1345,7 +1344,7 @@ function META:AreEqualityCorrelated(a--[[#: TypeObject]], b--[[#: TypeObject]])
 end
 
 -- Check if two upvalues have an inequality constraint between them
-function META:AreInequalityCorrelated(a--[[#: TypeObject]], b--[[#: TypeObject]])
+function META:AreInequalityCorrelated(a--[[#: Operand]], b--[[#: Operand]])
 	if not a or not b then return false end
 
 	local deps_a = self:get_dependents(a)
@@ -1533,7 +1532,7 @@ end
 
 -- Query relationship between two upvalues
 -- Returns: true (equal), false (inequal), or nil (unknown)
-function META:QueryRelationship(a--[[#: TypeObject]], b--[[#: TypeObject]])
+function META:QueryRelationship(a--[[#: Operand]], b--[[#: Operand]])
 	local deps_a = self:get_dependents(a)
 
 	if not deps_a then return nil end
@@ -1771,12 +1770,12 @@ function META:next_id()
 	return self.constraint_id
 end
 
-function META:add_dependent(upvalue--[[#: TUpvalue]], cid--[[#: number]])
+function META:add_dependent(upvalue--[[#: Operand]], cid--[[#: number]])
 	self.dependents[upvalue] = self.dependents[upvalue] or {}
 	table.insert(self.dependents[upvalue], cid)
 end
 
-function META:get_dependents(upvalue--[[#: TUpvalue]])
+function META:get_dependents(upvalue--[[#: Operand]])
 	return self.dependents[upvalue]
 end
 
@@ -1814,14 +1813,12 @@ do
 	-- ----------------------------------------------------------------
 	local AnalyzeAtomicValue = require("nattlua.analyzer.expressions.atomic_value").AnalyzeAtomicValue
 
-	function META:QueryCorrelatedComputation(op--[[#: string]], l--[[#: TypeObject]], r--[[#: TypeObject]])
+	function META:QueryCorrelatedComputation(op--[[#: string]], l--[[#: TUnion]], r--[[#: TUnion]])
 		local l_upvalue = l:GetUpvalue()
 		local r_upvalue = r:GetUpvalue()
-		local has_l_upvalue = l_upvalue ~= nil and l_upvalue ~= false
-		local has_r_upvalue = r_upvalue ~= nil and r_upvalue ~= false
 		local correlation
 
-		if has_l_upvalue and has_r_upvalue then
+		if l_upvalue and r_upvalue then
 			correlation = self:QueryRelationship(l_upvalue, r_upvalue)
 		end
 
@@ -1846,8 +1843,8 @@ do
 		end
 
 		-- --- Equivalence branch ---
-		local l_equiv = has_l_upvalue and self:GetEquivalenceGroupId(l_upvalue)
-		local r_equiv = has_r_upvalue and self:GetEquivalenceGroupId(r_upvalue)
+		local l_equiv = l_upvalue and self:GetEquivalenceGroupId(l_upvalue)
+		local r_equiv = r_upvalue and self:GetEquivalenceGroupId(r_upvalue)
 		local l_union_equiv = self:GetEquivalenceGroupIdFromUnion(l)
 		local r_union_equiv = self:GetEquivalenceGroupIdFromUnion(r)
 		local same_equiv = (
@@ -1985,19 +1982,7 @@ do
 			local r_domain = self:GetDomain(r_upvalue) or r_upvalue:GetValue()
 
 			if not is_single_literal(r_domain) then
-				local inv_op
-
-				if op == "<" then
-					inv_op = ">"
-				elseif op == ">" then
-					inv_op = "<"
-				elseif op == "<=" then
-					inv_op = ">="
-				elseif op == ">=" then
-					inv_op = "<="
-				end
-
-				self:AddRelational(r_upvalue, l, inv_op)
+				self:AddRelational(r_upvalue, l, self:InvertRelationalOp(op))
 			end
 		end
 	end

@@ -215,7 +215,7 @@ function shared.IsSubsetOf(
 	b--[[#: TBaseType]],
 	visited--[[#: any]],
 	max_length--[[#: nil | number]]
-)--[[#: boolean, Reason | string | nil]]
+)--[[#: (true, string | nil) | (false, Reason | string)]]
 	if a == b then return true end
 
 	if b.Type == "deferred" then b = b:Unwrap() end
@@ -513,7 +513,7 @@ function shared.IsSubsetOf(
 		for _, a_val in ipairs(a.Data) do
 			if b.Type == "union" then
 				a:PushSuppress()
-				local reasons
+				local reasons--[[#: List<|Reason | string|> | nil]]
 				local found = false
 
 				for i, obj in ipairs(b.Data) do
@@ -531,13 +531,16 @@ function shared.IsSubsetOf(
 						break
 					end
 
-					reasons = reasons or {}
+					reasons = reasons or {}--[[# as List<|Reason | string|>]]
 					reasons[i] = reason
 				end
 
 				a:PopSuppress()
 
 				if not found then
+					-- an empty union has nothing that could explain it
+					if not reasons then return false, error_messages.subset(a_val, b) end
+
 					return false, error_messages.because(error_messages.subset(a_val, b), reasons)
 				end
 			else

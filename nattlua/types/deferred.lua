@@ -180,5 +180,6 @@ function META.New(name--[[#: string | nil]])--[[#: TDeferred]]
 end
 
 return {
+	TDeferred = TDeferred,
 	Deferred = META.New,
 }

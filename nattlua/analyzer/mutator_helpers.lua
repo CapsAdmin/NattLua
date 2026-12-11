@@ -26,8 +26,10 @@ return function(META--[[#: ref any]])
 			tbl:GetCreationScope() and
 			not scope:GetNearestLoopScope():Contains(tbl:GetCreationScope())
 		then
-			if len.Type == "number" and len:IsLiteral() then
-				return LNumberRange(len:GetData(), math.huge)
+			local literal_len = len.Type == "number" and len:GetData()
+
+			if literal_len then
+				return LNumberRange(literal_len, math.huge)
 			elseif len.Type == "range" then
 				return LNumberRange(len:GetMin(), math.huge)
 			end

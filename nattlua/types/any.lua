@@ -18,7 +18,7 @@ function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType]])
 	return true
 end
 
-function META:Copy()
+function META:Copy()--[[#: TAny]]
 	return self
 end
 

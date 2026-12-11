@@ -321,7 +321,7 @@ function META:GetArrayLength()--[[#: TBaseType]]
 	return LNumber(len)
 end
 
-function META:FollowsContract(contract--[[#: TTable]])--[[#: boolean, Reason | string | nil]]
+function META:FollowsContract(contract--[[#: TTable]])--[[#: (true, nil) | (false, Reason | string)]]
 	-- it is what it is, as it is for every other type (a ref argument is checked against itself)
 	if self == contract then return true end
 
@@ -478,13 +478,13 @@ end
 -- repeats that they differ, so a reason is only kept when the table has a wider key to explain.
 local MAX_REASONS = 3
 
-local function is_informative_reason(key--[[#: TBaseType]], table_key--[[#: TBaseType]], reasons--[[#: List<|Reason|>]])
+local function is_informative_reason(key--[[#: TBaseType]], table_key--[[#: TBaseType]], reasons--[[#: List<|Reason | string|>]])
 	if #reasons >= MAX_REASONS then return false end
 
 	return not (key:IsLiteral() and table_key:IsLiteral())
 end
 
-local function table_index_error(self--[[#: TTable]], key--[[#: TBaseType]], reasons--[[#: List<|Reason|>]], is_empty--[[#: boolean]])
+local function table_index_error(self--[[#: TTable]], key--[[#: TBaseType]], reasons--[[#: List<|Reason | string|>]], is_empty--[[#: boolean | nil]])
 	local err = error_messages.table_index(self, key)
 
 	if is_empty then return error_messages.because(err, {"the table is empty"}) end
@@ -598,7 +598,7 @@ do
 		return table.concat(out, separator and separator:GetData() or nil)
 	end
 
-	function META:Remove(index--[[#: TBaseType]])--[[#: TBaseType | false, Reason | nil]]
+	function META:Remove(index--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason)]]
 		local index_num = index:GetData()
 		local removed_val--[[#: TBaseType | nil]] = nil
 		local found_index--[[#: number | nil]] = nil
@@ -673,14 +673,14 @@ function META:HasKey(key--[[#: TBaseType]])--[[#: boolean]]
 	return false
 end
 
-function META:FindKeyValExact(key--[[#: TBaseType]])--[[#: ({key = TBaseType, val = TBaseType} | false), (any | nil)]]
+function META:FindKeyValExact(key--[[#: TBaseType]])--[[#: ({key = TBaseType, val = TBaseType}, nil) | (false, Reason)]]
 	if key.Type == "deferred" then key = key:Unwrap() end
 
-	local keyval, reason = read_cache(self, key)
+	local keyval = read_cache(self, key)
 
-	if keyval then return keyval, reason end
+	if keyval then return keyval end
 
-	local reasons = {}
+	local reasons = {}--[[# as List<|Reason | string|>]]
 
 	for i, keyval in ipairs(self.Data--[[# as any]]) do
 		if keyval then
@@ -697,14 +697,14 @@ function META:FindKeyValExact(key--[[#: TBaseType]])--[[#: ({key = TBaseType, va
 	return false, table_index_error(self, key, reasons)
 end
 
-function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]])--[[#: ({key = TBaseType, val = TBaseType} | false), (any | nil)]]
+function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]])--[[#: ({key = TBaseType, val = TBaseType}, nil) | (false, Reason)]]
 	if key.Type == "deferred" then key = key:Unwrap() end
 
 	local keyval = read_cache_no_error(self, key)
 
 	if keyval then return keyval end
 
-	local reasons--[[#: List<|any|>]] = {}
+	local reasons = {}--[[# as List<|Reason | string|>]]
 	local data = self.Data
 	local len = #data
 	local skip_literals = is_literal_key(key)
@@ -1098,7 +1098,7 @@ local function copy_val_for_return(val--[[#: TBaseType | false]], map--[[#: Map<
 	return val:CopyForReturn(map)
 end
 
-function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables)
+function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: TTable]]
 	map = map or {}
 	local existing = map[self]
 
@@ -1161,7 +1161,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables)
 	return copy
 end
 
-function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])
+function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TTable]]
 	map = map or {}
 	local existing = map[self]
 

@@ -539,7 +539,7 @@ return function(META--[[#: ref any]])
 				node.expressions[1].value.type == "string"
 			then
 				if primary_node.value.sub_type == "import" then
-					self:HandleImportExpression(node, primary_node.value, node.expressions[1].value, start)
+					self:HandleImportExpression(node, primary_node.value, node.expressions[1].value--[[# as Token]], start--[[# as Token]])
 				elseif primary_node.value.sub_type == "import_data" then
 					self:HandleImportDataExpression(node, node.expressions[1].value--[[# as Token]], start--[[# as Token]])
 				end
@@ -956,7 +956,7 @@ return function(META--[[#: ref any]])
 				if primary_node.value.sub_type == "import_data" then
 					self:HandleImportDataExpression(node, node.expressions[1].value--[[# as Token]], start--[[# as Token]])
 				else
-					self:HandleImportExpression(node, primary_node.value, node.expressions[1].value, start)
+					self:HandleImportExpression(node, primary_node.value, node.expressions[1].value--[[# as Token]], start--[[# as Token]])
 				end
 			end
 		end

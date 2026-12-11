@@ -37,41 +37,31 @@ local function analyze_number(self--[[#: Analyzer]], expression--[[#: Node]], wh
 	self:PopCurrentExpression()
 end
 
-local function get_largest_number(obj--[[#: TypeObject]])
-	if not obj:IsLiteral() then return end
+-- the largest number a literal value can be, nothing for what is not literal (a range is not)
+local function get_largest_number(obj--[[#: TypeObject]])--[[#: number | nil]]
+	if obj.Type == "number" then return obj:GetData() or nil end
 
-	if obj.Type == "union" then
-		local max = -math.huge
+	if obj.Type ~= "union" or not obj:IsLiteral() then return nil end
 
-		for _, v in ipairs(obj:GetData()) do
-			if v:IsNumeric() then
-				if v.Type == "range" then
-					max = math.max(max, v:GetMax())
-				else
-					max = math.max(max, v:GetData())
-				end
-			end
+	local max = -math.huge
+
+	for _, v in ipairs(obj:GetData()) do
+		if v.Type == "number" then
+			local data = v:GetData()
+
+			if data then max = math.max(max, data) end
 		end
-
-		return max
-	elseif obj.Type == "range" then
-		return obj:GetMax()
 	end
 
-	-- a string or a symbol has data too, but it is not something to count to
-	if not obj:IsNumeric() then return end
-
-	return obj:GetData()
+	return max
 end
 
 return {
 	AnalyzeNumericFor = function(self--[[#: Analyzer]], statement--[[#: Node]])
 		-- a loop that has a value that is not a number goes on as if the value was a number that is not known,
 		-- or as if there was no step, as that can't be counted with
-		-- the casts are there as the union of what is given and the number is not treated as the types of the
-		-- analyzer by the calls on it further down
-		local init = (analyze_number(self, statement.expressions[1], "initial value") or Number())--[[# as TypeObject]]
-		local max = (analyze_number(self, statement.expressions[2], "limit") or Number())--[[# as TypeObject]]
+		local init = analyze_number(self, statement.expressions[1], "initial value") or Number()
+		local max = analyze_number(self, statement.expressions[2], "limit") or Number()
 		local step = statement.expressions[3] and
 			analyze_number(self, statement.expressions[3], "step")
 
@@ -92,7 +82,7 @@ return {
 		loop_scope:SetLoopScope(true)
 
 		if literal_init and literal_max and literal_step and literal_max < 1000 then
-			for i = literal_init, literal_max, literal_step--[[# as number]] do
+			for i = literal_init, literal_max, literal_step do
 				local brk = false
 				-- Use context-based uncertainty checking
 				local is_uncertain = self:IsInBreakUncertainty(loop_scope) or
@@ -141,13 +131,7 @@ return {
 			if literal_init then
 				-- when the end is not known the variable is anything from where it starts
 				if max:IsNumeric() or max.Type == "any" then
-					if max.Type == "any" or not max:IsLiteral() then
-						init = LNumberRange(literal_init, math.huge)
-					elseif literal_max then
-						init = LNumberRange(literal_init, literal_max)
-					else
-						init = LNumberRange(literal_init, max)
-					end
+					init = LNumberRange(literal_init, literal_max or math.huge)
 				else
 					init = LNumber(literal_init)
 				end
@@ -157,13 +141,8 @@ return {
 					init.LengthSourceTable = max.LengthSourceTable
 				end
 
-				if init.Type == "number" then (init--[[# as TNumber]]):SetDontWiden(true) end
+				if init.Type == "number" then init:SetDontWiden(true) end
 			else
-				if init:IsNumeric() and max:IsNumeric() then
-					if init:IsLiteral() and max:IsLiteral() then
-						init = LNumberRange((init--[[# as TNumber]]):GetData(), (max--[[# as TNumber]]):GetData())
-					end
-				end
 
 				if max.Type == "any" then
 					init = self:WidenForUncertainty(init, loop_scope)

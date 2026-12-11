@@ -78,11 +78,11 @@ return {
 				self.narrowing_store:ClearTracked()
 
 				if obj.Type == "union" and obj:GetCardinality() == 1 then
-					obj = obj:GetData()[1]
+					obj = obj:GetData()[1] or obj
 				end
 
 				if obj.Type == "tuple" and obj:HasOneValue() then
-					obj = obj:GetWithNumber(1)
+					obj = obj:GetWithNumber(1) or obj
 				end
 
 				if obj.Type == "tuple" then
@@ -189,14 +189,15 @@ return {
 					local contract = contract
 
 					if contract.Type == "tuple" and contract:HasOneValue() then
-						contract = contract:GetWithNumber(1)
+						contract = contract:GetWithNumber(1) or contract
 					end
 
 					lens = val.Type == "table" and
 						contract.Type == "table" and
 						statement.right and
 						statement.right[left_pos] and
-						statement.right[left_pos].Type ~= "expression_table"
+						statement.right[left_pos].Type ~= "expression_table" and
+						val
 
 					-- we copy the literalness of the contract so that
 					-- local a: number = 1
@@ -210,9 +211,11 @@ return {
 					end
 
 					if val.Type == "function" and contract.Type == "function" then
-						if val:IsCallbackSubsetOf(contract) then
-							val:SetInputSignature(contract:GetInputSignature():Copy())
-							val:SetOutputSignature(contract:GetOutputSignature():Copy())
+						local input, output = contract:GetInputSignature(), contract:GetOutputSignature()
+
+						if input and output and val:IsCallbackSubsetOf(contract) then
+							val:SetInputSignature(input:Copy())
+							val:SetOutputSignature(output:Copy())
 							val:SetArgumentsInferred(true)
 						end
 					end
@@ -223,13 +226,13 @@ return {
 					self:PopCurrentExpression()
 				else
 					if contract.Type == "tuple" and contract:HasOneValue() then
-						contract = contract:GetWithNumber(1)
+						contract = contract:GetWithNumber(1) or contract
 					end
 				end
 
 				-- we set a's contract to be number
 				if lens then
-					val = val:NewLens(contract)
+					val = lens:NewLens(contract)
 				else
 					val:SetContract(contract)
 				end
@@ -435,7 +438,8 @@ return {
 									contract.Type == "table" and
 									statement.right and
 									statement.right[left_pos] and
-									statement.right[left_pos].Type ~= "expression_table"
+									statement.right[left_pos].Type ~= "expression_table" and
+									val
 
 								if not lens then val = val:CopyLiteralness(contract) end
 
@@ -444,7 +448,7 @@ return {
 								self:PopCurrentExpression()
 
 								if lens then
-									val = val:NewLens(contract)
+									val = lens:NewLens(contract)
 								else
 									val:SetContract(contract)
 								end

@@ -42,9 +42,11 @@ return function(META--[[#: ref any]])
 		return self:AssertFallback(Any(), ok, err, ...)
 	end
 
+	-- the helpers below take what a function returned, a value or nothing and why, which their parameters can't
+	-- say is together, so the why is asserted where there is no value
 	function META:GetFirstValue(obj--[[#: TypeObject | false | nil]], err--[[#: Reason | string | nil]])--[[#: TypeObject]]
 		if not obj then
-			self:Error(err)
+			self:Error(assert(err))
 			return Any()
 		end
 
@@ -63,7 +65,7 @@ return function(META--[[#: ref any]])
 		err--[[#: Reason | string | nil]],
 		...--[[#: ...any]]
 	)--[[#: TypeObject | false | nil, ...any]]
-		if not ok then self:Error(err) end
+		if not ok then self:Error(assert(err)) end
 
 		return ok, err, ...
 	end
@@ -75,7 +77,7 @@ return function(META--[[#: ref any]])
 		...--[[#: ...any]]
 	)--[[#: TypeObject, ...any]]
 		if not ok then
-			self:Error(err)
+			self:Error(assert(err))
 			return obj
 		end
 
@@ -88,7 +90,7 @@ return function(META--[[#: ref any]])
 		...--[[#: ...any]]
 	)--[[#: TypeObject, ...any]]
 		if not ok then
-			self:Warning(err)
+			self:Warning(assert(err))
 			return Any()
 		end
 
@@ -102,7 +104,7 @@ return function(META--[[#: ref any]])
 		...--[[#: ...any]]
 	)--[[#: TypeObject, ...any]]
 		if not ok then
-			self:Error(err, node)
+			self:Error(assert(err), node)
 			return Any()
 		end
 
@@ -326,7 +328,7 @@ return function(META--[[#: ref any]])
 		return self.diagnostics
 	end
 
-	function META:ConstantIfExpressionWarning(msg--[[#: Reason | nil]], extra_key--[[#: any]])--[[#: nil]]
+	function META:ConstantIfExpressionWarning(msg--[[#: Reason | string | nil]], extra_key--[[#: any]])--[[#: nil]]
 		local node = self:GetCurrentExpression() or self:GetCurrentStatement()
 		assert(node)
 

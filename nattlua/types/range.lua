@@ -71,7 +71,7 @@ function META:IsLiteral()
 	return false
 end
 
-function META:CopyLiteralness(obj--[[#: TBaseType]])
+function META:CopyLiteralness(obj--[[#: TBaseType]])--[[#: TRange]]
 	local self = self:Copy()
 
 	if obj.Type == "range" then
@@ -87,7 +87,7 @@ function META:CopyLiteralness(obj--[[#: TBaseType]])
 	return self
 end
 
-function META:Copy()
+function META:Copy()--[[#: TRange]]
 	local copy = LNumberRange(self:GetMin(), self:GetMax())
 	copy:CopyInternalsFrom(self)
 	copy.LengthSourceTable = self.LengthSourceTable

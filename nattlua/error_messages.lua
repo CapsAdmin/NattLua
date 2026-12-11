@@ -62,7 +62,7 @@ function error_messages.ErrorMessageToString(tbl--[[#: any]])--[[#: string]]
 	return table_concat(out, " ")
 end
 
-function error_messages.because(msg--[[#: Reason]], reason--[[#: Reason]])--[[#: Reason]]
+function error_messages.because(msg--[[#: Reason]], reason--[[#: Reason | string]])--[[#: Reason]]
 	-- a reason that is the message again explains nothing
 	if type(reason) == "table" and #reason == #msg then
 		local same = true
@@ -83,15 +83,15 @@ function error_messages.because(msg--[[#: Reason]], reason--[[#: Reason]])--[[#:
 	return msg
 end
 
-function error_messages.argument(i--[[#: number]], reason--[[#: Reason]])
+function error_messages.argument(i--[[#: number]], reason--[[#: Reason | string]])
 	return {"argument #" .. i .. ":", reason}
 end
 
-function error_messages.return_(i--[[#: number]], reason--[[#: Reason]])
+function error_messages.return_(i--[[#: number]], reason--[[#: Reason | string]])
 	return {"return #" .. i .. ":", reason}
 end
 
-function error_messages.table_key(reason--[[#: Reason]])
+function error_messages.table_key(reason--[[#: Reason | string]])
 	return {"the key", reason}
 end
 
@@ -99,7 +99,7 @@ function error_messages.unknown_special_field(key--[[#: any]])--[[#: Reason]]
 	return {"the special field", key, "does not exist"}
 end
 
-function error_messages.table_value(reason--[[#: Reason]])
+function error_messages.table_value(reason--[[#: Reason | string]])
 	return {"the value", reason}
 end
 

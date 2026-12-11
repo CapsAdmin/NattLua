@@ -1,7 +1,7 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
---[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { TTuple, TTable } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = ipairs
 local error = error
@@ -22,9 +22,13 @@ local LNumber = require("nattlua.types.number").LNumber
 local Number = require("nattlua.types.number").Number
 local LNumberRange = require("nattlua.types.range").LNumberRange
 
-local function metatable_function(analyzer--[[#: Analyzer]], meta_method--[[#: string]], obj--[[#: TypeObject]], node--[[#: Node]])--[[#: TypeObject | nil]]
-	if obj:GetMetaTable() then
-		local func = obj:GetMetaTable():Get(ConstString(meta_method))
+local as_numeric = require("nattlua.analyzer.operators.binary").AsNumeric
+
+local function metatable_function(analyzer--[[#: Analyzer]], meta_method--[[#: string]], obj--[[#: TTable]], node--[[#: Node]])--[[#: TypeObject | nil]]
+	local meta = obj:GetMetaTable()
+
+	if meta then
+		local func = meta:Get(ConstString(meta_method))
 
 		if func then
 			return analyzer:Assert(((analyzer:Call(func, Tuple({obj}), node))--[[# as TTuple]]):GetWithNumber(1))
@@ -32,7 +36,7 @@ local function metatable_function(analyzer--[[#: Analyzer]], meta_method--[[#: s
 	end
 end
 
-local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Node]], r--[[#: TypeObject]])--[[#: TypeObject | false | nil, Reason | nil]]
+local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Node]], r--[[#: TypeObject]])--[[#: (TypeObject, nil) | (false, Reason)]]
 	local op = node.value:GetValueString()
 
 	if r.Type == "tuple" then r = r:GetWithNumber(1) or Nil() end
@@ -46,15 +50,19 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Node]], r--[[#: Type
 			r:MakeUnique(true)
 			return r
 		elseif op == "$" then
-			if r.Type ~= "string" or not r:IsLiteral() then
+			local pattern = r.Type == "string" and r:GetData()
+
+			if not pattern then
 				return false, error_messages.string_pattern_invalid_construction(r)
 			end
 
-			return StringPattern(r:GetData())
+			return StringPattern(pattern)
 		elseif op == "|" then
 			return r
 		end
 	end
+
+	local num = as_numeric(r)
 
 	if op == "not" or op == "!" then
 		if r:IsTruthy() and r:IsFalsy() then
@@ -69,8 +77,8 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Node]], r--[[#: Type
 			local res = metatable_function(analyzer, "__unm", r, node)
 
 			if res then return res end
-		elseif r:IsNumeric() then
-			return r:PrefixOperator(op)
+		elseif num then
+			return num:PrefixOperator(op)
 		elseif r.Type == "any" then
 			return r
 		end
@@ -79,14 +87,14 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Node]], r--[[#: Type
 			local res = metatable_function(analyzer, "__bnot", r, node)
 
 			if res then return res end
-		elseif r:IsNumeric() then
-			return r:PrefixOperator(op)
+		elseif num then
+			return num:PrefixOperator(op)
 		elseif r.Type == "any" then
 			return r
 		end
 	elseif op == "+" then
-		if r:IsNumeric() then
-			return r:PrefixOperator(op)
+		if num then
+			return num:PrefixOperator(op)
 		elseif r.Type == "any" then
 			return r
 		end
@@ -113,7 +121,7 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Node]], r--[[#: Type
 		elseif r.Type == "string" then
 			local str = r:GetData()
 
-			if r:IsLiteral() then return LNumber(#str) end
+			if str then return LNumber(#str) end
 
 			return LNumberRange(0, math_huge)
 		elseif r.Type == "any" then

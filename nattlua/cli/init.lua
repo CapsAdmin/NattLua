@@ -110,9 +110,11 @@ local function copy_and_deep_merge(a--[[#: AnyTable]], b--[[#: AnyTable]])--[[#:
 
 	-- Then merge in values from 'b'
 	for k, v in pairs(b) do
-		if type(v) == "table" and type(result[k]) == "table" then
+		local existing = result[k]
+
+		if type(v) == "table" and type(existing) == "table" then
 			-- Both 'a' and 'b' have a table at this key, so merge them recursively
-			result[k] = copy_and_deep_merge(result[k], v)
+			result[k] = copy_and_deep_merge(existing, v)
 		elseif type(v) == "table" then
 			-- 'b' has a table but 'a' doesn't have this key or has a non-table value
 			result[k] = copy_and_deep_merge({}, v) -- Deep copy the table from 'b'
@@ -132,7 +134,7 @@ config.commands["run"] = {
 	usage = "nattlua run <file> [args...]",
 	options = {},
 	cb = function(args--[[#: List<|string|>]])
-		assert(Compiler.LoadFile(args[1]))(table.unpack(args, 2))
+		assert(Compiler.LoadFile((assert(args[1], "expected a file to run"))))(table.unpack(args, 2))
 	end,
 }
 config.commands["check"] = {
@@ -282,7 +284,7 @@ config.commands["fmt"] = {
 		config.parser.skip_import = true
 
 		if #args == 1 and args[1] == "-" then
-			local input = io.read("*all")
+			local input = assert(io.read("*all"))
 			local source_path = options["stdin-path"] or "stdin-"
 			local old = config.emitter.comment_type_annotations
 			config.emitter.comment_type_annotations = config.emitter.comment_type_annotations_in_lua_files and

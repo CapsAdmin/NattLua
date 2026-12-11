@@ -1,3 +1,4 @@
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --[[#local type { TFunction } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
@@ -5,7 +6,7 @@
 local ipairs = ipairs
 local error_messages = require("nattlua.error_messages")
 local table_unpack = _G.table.unpack or _G.unpack
-return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])
+return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])--[[#: (TTuple, nil) | (false, Reason)]]
 	do
 		local new_tup, errors = input:SubsetOrFallbackWithTuple((obj--[[# as TFunction]]):GetInputSignature())
 

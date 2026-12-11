@@ -323,10 +323,11 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 									;(func--[[# as TFunction]]):SetInputSignature(tup)
 								elseif contract.Type == "function" then
 									local len = input_signature_of(func):GetTupleLength()
-									local new = contract:GetInputSignature():Copy(nil, true)
+									local contract_input = input_signature_of(contract)
+									local new = contract_input:Copy(nil, true)
 									local err
 
-									if not contract:GetInputSignature():IsInfinite() then
+									if not contract_input:IsInfinite() then
 										new, err = new:Slice(1, len)
 									end
 

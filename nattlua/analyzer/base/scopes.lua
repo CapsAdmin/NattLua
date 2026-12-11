@@ -128,7 +128,7 @@ return function(META--[[#: ref any]])
 		return scope:FindUpvalue(key, self:GetCurrentAnalyzerEnvironment())
 	end
 
-	function META:GetLocalOrGlobalValue(key--[[#: TypeObject | string]], scope--[[#: LexicalScope | nil]])--[[#: TypeObject | false | nil, Reason | nil]]
+	function META:GetLocalOrGlobalValue(key--[[#: TypeObject | string]], scope--[[#: LexicalScope | nil]])--[[#: (TypeObject, nil) | (false, Reason)]]
 		local upvalue = self:FindLocalUpvalue(key, scope)
 
 		if upvalue then

@@ -52,7 +52,7 @@ function META:GetHashForMutationTracking()
 	return self.Data
 end
 
-function META:Copy()
+function META:Copy()--[[#: TSymbol]]
 	local copy = self.New(self.Data)
 	copy:CopyInternalsFrom(self)
 	return copy

@@ -77,8 +77,8 @@ return function(META--[[#: ref any]])
 		return analyzed_return
 	end
 
-	function META:AnalyzeExpressions(expressions--[[#: List<|Node|> | nil]], out--[[#: List<|TypeObject|> | nil]])
-		if not expressions then return end
+	function META:AnalyzeExpressions(expressions--[[#: List<|Node|> | nil]], out--[[#: List<|TypeObject|> | nil]])--[[#: List<|TypeObject|>]]
+		if not expressions then return out or {} end
 
 		out = out or {}
 		local i = #out + 1

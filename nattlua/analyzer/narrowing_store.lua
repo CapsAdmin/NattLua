@@ -2,7 +2,7 @@
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
---[[#local type { TUnion } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { TUnion, TTuple } = import("~/nattlua/types/kinds.lua")]]
 local ipairs = _G.ipairs
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
@@ -290,7 +290,7 @@ function META:TrackTableIndexUnion(obj--[[#: TypeObject]], truthy_union--[[#: Ty
 end
 
 do
-	local function collect(branch--[[#: List<|TypeObject|>]], idx--[[#: number]])
+	local function collect(branch--[[#: List<|TTuple|>]], idx--[[#: number]])
 		local vals = {}
 
 		for _, b in ipairs(branch) do
@@ -300,7 +300,7 @@ do
 		return #vals > 0 and Union(vals) or Union({Nil()})
 	end
 
-	local function track_tuple_sibling_narrowing(self--[[#: NarrowingStore]], checked_upvalue--[[#: TUpvalue]], checked_val--[[#: TypeObject]], analyzer--[[#: Analyzer]])
+	local function track_tuple_sibling_narrowing(self--[[#: NarrowingStore]], checked_upvalue--[[#: TUpvalue]], checked_val--[[#: TUnion]], analyzer--[[#: Analyzer]])
 		local source_info = checked_val:GetTupleSourceUnion()
 
 		if not source_info then return end
@@ -835,8 +835,6 @@ do
 					end
 				end
 			end
-
-			::continue::
 		end
 	end
 end

@@ -267,7 +267,7 @@ function META:Analyze(analyzer, ...--[[#: ...any]])
 		end
 	end
 
-	analyzer = analyzer or Analyzer(self.Config and self.Config.analyzer)
+	analyzer = analyzer or Analyzer(self.Config and self.Config.analyzer or nil)
 	analyzer.compiler = self
 	self.analyzer = analyzer
 	analyzer.OnDiagnostic = function(analyzer, code, msg--[[#: string]], severity, start--[[#: number]], stop--[[#: number]], node--[[#: Node]], level--[[#: number]])

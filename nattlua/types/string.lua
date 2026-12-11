@@ -42,7 +42,7 @@ function META:GetHashForMutationTracking()
 	return self
 end
 
-function META:Copy()
+function META:Copy()--[[#: TString]]
 	local copy = new(self.Data or nil, self.PatternContract or nil)
 	copy.MetaTable = self:GetMetaTable()
 	copy:CopyInternalsFrom(self)
@@ -116,7 +116,7 @@ function META:Widen()
 	return META.New()
 end
 
-function META:CopyLiteralness(obj--[[#: TBaseType]])
+function META:CopyLiteralness(obj--[[#: TBaseType]])--[[#: TString]]
 	local self = self:Copy()
 
 	if obj.Type == "string" and obj.PatternContract then

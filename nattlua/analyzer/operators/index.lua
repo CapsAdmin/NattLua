@@ -22,7 +22,7 @@ local function track_index(
 	if val.Type == "union" then
 		analyzer.narrowing_store:TrackTableIndex(tbl, key, val, analyzer)
 	else
-		if val.SetParentTable then val:SetParentTable(tbl, key) end
+		val:SetParentTable(tbl, key)
 	end
 end
 
@@ -55,7 +55,7 @@ local function index_table(
 	self--[[#: TTable]],
 	key--[[#: TypeObject]],
 	raw--[[#: boolean | nil]]
-)--[[#: TypeObject | false | nil, Reason | nil]]
+)--[[#: (TypeObject, nil) | (false, Reason)]]
 	-- With an unknown key the result can be a field, but also anything __index returns.
 	-- Collecting the fields alone would include things like the internals of cdata.
 	if
@@ -285,7 +285,7 @@ local function index_table(
 	end
 
 	val = self:Get(key)
-	if val and val.SetParentTable then val:SetParentTable(self, key) end
+	if val then val:SetParentTable(self, key) end
 
 	return val or Nil()
 end
@@ -310,7 +310,7 @@ local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[
 	return union
 end
 
-local function index_string(analyzer--[[#: Analyzer]], obj--[[#: TString]], key--[[#: TypeObject]])--[[#: TypeObject | false | nil, Reason | nil]]
+local function index_string(analyzer--[[#: Analyzer]], obj--[[#: TString]], key--[[#: TypeObject]])--[[#: (TypeObject, nil) | (false, Reason)]]
 	local index = (obj:GetMetaTable()--[[# as TTable]]):Get(ConstString("__index"))--[[# as TTable]]
 
 	if index:HasKey(key) then return analyzer:IndexOperator(index, key) end
@@ -318,7 +318,7 @@ local function index_string(analyzer--[[#: Analyzer]], obj--[[#: TString]], key-
 	return obj:Get(key)
 end
 
-local function index_tuple(analyzer--[[#: Analyzer]], obj--[[#: TTuple]], key--[[#: TypeObject]])--[[#: TypeObject | false | nil, Reason | nil]]
+local function index_tuple(analyzer--[[#: Analyzer]], obj--[[#: TTuple]], key--[[#: TypeObject]])--[[#: (TypeObject, nil) | (false, Reason)]]
 	if analyzer:IsRuntime() then
 		return analyzer:IndexOperator(analyzer:GetFirstValue(obj), key)
 	end
@@ -328,7 +328,7 @@ end
 
 return {
 	Index = function(META--[[#: ref any]])
-		function META:IndexOperator(obj--[[#: TypeObject]], key--[[#: TypeObject]], raw--[[#: boolean | nil]])--[[#: TypeObject | false | nil, Reason | nil]]
+		function META:IndexOperator(obj--[[#: TypeObject]], key--[[#: TypeObject]], raw--[[#: boolean | nil]])--[[#: (TypeObject, nil) | (false, Reason)]]
 			self:CheckTimeout()
 
 			if self:IsRuntime() then

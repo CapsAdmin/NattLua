@@ -11,7 +11,7 @@ local error_messages = require("nattlua.error_messages")
 local math_huge = math.huge
 return {
 	AnalyzeGenericFor = function(self--[[#: Analyzer]], statement--[[#: Node]])
-		local args = self:AnalyzeExpressions(statement.expressions)--[[# as List<|TypeObject|>]]
+		local args = self:AnalyzeExpressions(statement.expressions)
 		local callable_iterator = table.remove(args, 1)--[[# as TypeObject | nil]]
 
 		if not callable_iterator then return end
@@ -41,12 +41,12 @@ return {
 			-- a call that was reported gives any and not a tuple
 			if values.Type == "any" then
 				-- what the variables are is not known, so the body is analyzed as it is with anything for them
-				values = Tuple():AddRemainder(Tuple({Any()}):SetRepeat(math_huge))--[[# as TypeObject]]
+				values = Tuple():AddRemainder(Tuple({Any()}):SetRepeat(math_huge))
 				one_loop = true
 			end
 
 			if values.Type == "tuple" and values:HasOneValue() then
-				values = values:GetWithNumber(1)
+				values = values:GetWithNumber(1) or values
 			end
 
 			if values.Type == "union" then

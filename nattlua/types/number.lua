@@ -99,7 +99,7 @@ function META:Widen()
 	return Number()
 end
 
-function META:CopyLiteralness(obj--[[#: TBaseType]])
+function META:CopyLiteralness(obj--[[#: TBaseType]])--[[#: TNumber]]
 	local self = self:Copy()
 
 	if obj.Type == "range" then

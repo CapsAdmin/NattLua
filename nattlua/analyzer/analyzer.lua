@@ -227,7 +227,7 @@ do
 	local Any = require("nattlua.types.any").Any
 	local error_messages = require("nattlua.error_messages")
 
-	function META:AnalyzeRuntimeExpression(node--[[#: Node]])--[[#: TypeObject | nil, Reason | nil]]
+	function META:AnalyzeRuntimeExpression(node--[[#: Node]])--[[#: (TypeObject, nil) | (nil, Reason)]]
 		if node.Type == "expression_value" then
 			return AnalyzeAtomicValue(self, node)
 		elseif node.Type == "expression_binary_operator" then
@@ -318,7 +318,7 @@ do
 		return obj
 	end
 
-	function META:AnalyzeExpression(node--[[#: Node]])--[[#: TypeObject | nil, Reason | nil]]
+	function META:AnalyzeExpression(node--[[#: Node]])--[[#: (TypeObject, nil) | (nil, Reason)]]
 		if node.Type == "statement_error" or node.Type == "expression_error" then
 			return Any()
 		end
@@ -339,9 +339,12 @@ do
 				node.Type == "expression_table" or node.Type == "expression_type_table"
 			)
 
-			if old.Type == "function" and obj.Type == "function" then
-				old:SetInputSignature(obj:GetInputSignature():Copy())
-				old:SetOutputSignature(obj:GetOutputSignature():Copy())
+			local input = obj.Type == "function" and obj:GetInputSignature()
+			local output = obj.Type == "function" and obj:GetOutputSignature()
+
+			if old.Type == "function" and input and output then
+				old:SetInputSignature(input:Copy())
+				old:SetOutputSignature(output:Copy())
 				old:SetArgumentsInferred(true)
 			end
 
