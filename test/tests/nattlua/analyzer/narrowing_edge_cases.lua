@@ -643,3 +643,10 @@ analyze[[
     m.x = 1
     attest.equal<|A, {a = number}|>
 ]]
+analyze[[
+    -- any assigned to a variable that can be any stays what it is, it is not all of what the variable can be
+    local function f(config: nil | any)
+        config = config or {}
+        local x = config.file_path
+    end
+]]

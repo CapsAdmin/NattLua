@@ -200,7 +200,18 @@ return {
 						val
 
 					-- any, or something that can be any, is what the contract says it is
-					if (val.Type == "any" or val.Type == "union" and val:HasType("any")) and contract.Type ~= "any" then
+					if
+									(
+										val.Type == "any" or
+										val.Type == "union" and
+										val:HasType("any")
+									) and
+									contract.Type ~= "any" and
+									not (
+										contract.Type == "union" and
+										contract:HasType("any")
+									)
+								then
 						val = self:NewValueOfType(contract)
 					-- we copy the literalness of the contract so that
 					-- local a: number = 1
@@ -465,7 +476,18 @@ return {
 									val
 
 								-- any, or something that can be any, is what the contract says it is
-								if (val.Type == "any" or val.Type == "union" and val:HasType("any")) and contract.Type ~= "any" then
+								if
+									(
+										val.Type == "any" or
+										val.Type == "union" and
+										val:HasType("any")
+									) and
+									contract.Type ~= "any" and
+									not (
+										contract.Type == "union" and
+										contract:HasType("any")
+									)
+								then
 									val = self:NewValueOfType(contract)
 								elseif not lens then
 									val = val:CopyLiteralness(contract)
