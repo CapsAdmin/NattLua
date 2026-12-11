@@ -131,3 +131,14 @@ analyze[[
     local function take(o: META.@SelfArgument) end
     take(setmetatable({mods = false}, META))
 ]]
+-- any assigned to a variable with a type is a value of that type
+analyze[[
+    local function get(): any return 1 end
+    local function f(x: number | string)
+        x = get()
+        attest.equal(x, _ as number | string)
+    end
+    f(1)
+    local y: number = get()
+    attest.equal(y, _ as number)
+]]

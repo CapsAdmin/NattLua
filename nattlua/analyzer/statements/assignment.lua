@@ -199,11 +199,16 @@ return {
 						statement.right[left_pos].Type ~= "expression_table" and
 						val
 
+					-- any, or something that can be any, is what the contract says it is
+					if (val.Type == "any" or val.Type == "union" and val:HasType("any")) and contract.Type ~= "any" then
+						val = self:NewValueOfType(contract)
 					-- we copy the literalness of the contract so that
 					-- local a: number = 1
 					-- becomes
 					-- local a: number = number
-					if not lens then val = val:CopyLiteralness(contract) end
+					elseif not lens then
+						val = val:CopyLiteralness(contract)
+					end
 
 					if val.Type == "table" and contract.Type == "table" then
 						-- coerce any untyped functions based on contract
@@ -441,7 +446,12 @@ return {
 									statement.right[left_pos].Type ~= "expression_table" and
 									val
 
-								if not lens then val = val:CopyLiteralness(contract) end
+								-- any, or something that can be any, is what the contract says it is
+								if (val.Type == "any" or val.Type == "union" and val:HasType("any")) and contract.Type ~= "any" then
+									val = self:NewValueOfType(contract)
+								elseif not lens then
+									val = val:CopyLiteralness(contract)
+								end
 
 								self:PushCurrentExpression(exp_key)
 								self:ErrorIfFalse(check_type_against_contract(val, contract))

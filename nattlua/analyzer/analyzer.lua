@@ -303,11 +303,21 @@ do
 				return obj:NewInstance()
 			end
 
-			-- what is not a table becomes a value of the type, the type itself would be changed by what is
-			-- written to that value. self in a table constructor is that table, not a type
-			if self:IsRuntime() and obj ~= self:GetCurrentTypeTable() then return obj:NewInstance() end
-		elseif obj.Type == "union" and self:IsRuntime() and obj:HasType("table") then
-			-- the same for the tables of a union, x as T | false
+			-- self in a table constructor is that table, not a type
+			if obj == self:GetCurrentTypeTable() then return obj end
+		end
+
+		-- what is not a table becomes a value of the type
+		if self:IsRuntime() then return self:NewValueOfType(obj) end
+
+		return obj
+	end
+
+	-- a value of a type, and not the type itself, which what is written to the value would change
+	function META:NewValueOfType(obj--[[#: TypeObject]])--[[#: TypeObject]]
+		if obj.Type == "table" then return obj:NewInstance() end
+
+		if obj.Type == "union" and obj:HasType("table") then
 			local union = Union()
 
 			for _, member in ipairs(obj:GetData()) do
