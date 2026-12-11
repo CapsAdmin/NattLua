@@ -91,10 +91,12 @@ return {
 					if existing then
 						if val.Type == "function" and existing.Type == "function" then
 							local identifiers = (val--[[# as TFunction]]):GetInputIdentifiers()
+							-- a function type that is only a signature has no names to count
+							local existing_identifiers = existing:GetInputIdentifiers()
 
 							if identifiers then
 								for i, v in ipairs(identifiers) do
-									if not existing:GetInputIdentifiers()[i] then
+									if existing_identifiers and not existing_identifiers[i] then
 										analyzer:Error(error_messages.too_many_arguments())
 
 										break
