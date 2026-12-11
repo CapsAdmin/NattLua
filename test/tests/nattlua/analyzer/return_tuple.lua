@@ -108,3 +108,17 @@ analyze[[
     end
     B(_ as number)
 ]]
+-- what was taken apart from a tuple union and returned as it was is the tuple union
+analyze[[
+    local function inner(x: number): (true, nil) | (false, {[number] = string})
+        if x > 1 then return true end
+        return false, {"no"}
+    end
+    local function outer(x: number): (true, nil) | (false, {[number] = string})
+        local ok, err = inner(x)
+        if ok and x > 2 then print(1) end
+        return ok, err
+    end
+    local a, b = outer(_ as number)
+    if not a then attest.equal(b, _ as {[number] = string}) end
+]]

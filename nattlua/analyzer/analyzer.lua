@@ -17,6 +17,58 @@ require("nattlua.analyzer.operators.newindex").NewIndex(META)
 require("nattlua.analyzer.operators.call").Call(META)
 
 do
+	local Union = require("nattlua.types.union").Union
+	local Tuple = require("nattlua.types.tuple").Tuple
+	local Nil = require("nattlua.types.symbol").Nil
+	local shared = require("nattlua.types.shared")
+
+	-- local ok, err = f() return ok, err returns what f returned, (T, nil) | (false, Reason), and not each of them
+	-- as they can be alone, which would be (false, nil) too. What is read is a copy, the source is on the value
+	-- the variable was declared with, which it still is when it was not narrowed or changed
+	local function tuple_source(val--[[#: TypeObject]])
+		local upvalue = val.Type == "union" and val:GetUpvalue()
+
+		if not upvalue then return false end
+
+		local declared = upvalue:GetValue()
+
+		if declared.Type ~= "union" or not shared.Equal(declared, val) then return false end
+
+		return declared:GetTupleSourceUnion()
+	end
+
+	local function rejoin_tuple_siblings(types--[[#: List<|TypeObject|>]])--[[#: List<|TypeObject|>]]
+		local first = types[1]
+
+		if not types[2] or not first then return types end
+
+		local source = tuple_source(first)
+
+		if not source or source.index ~= 1 then return types end
+
+		for i = 2, #types do
+			local sibling = tuple_source(types[i])
+
+			if not sibling or sibling.union ~= source.union or sibling.index ~= i then return types end
+		end
+
+		local joined = Union()
+
+		for _, tup in ipairs(source.union:GetData()) do
+			if tup.Type ~= "tuple" then return types end
+
+			local values = {}
+
+			for i = 1, #types do
+				values[i] = tup:GetWithNumber(i) or Nil()
+			end
+
+			joined:AddType(Tuple(values))
+		end
+
+		return {joined}
+	end
+
 	local AnalyzeDestructureAssignment = require("nattlua.analyzer.statements.destructure_assignment").AnalyzeDestructureAssignment
 	local AnalyzeIf = require("nattlua.analyzer.statements.if").AnalyzeIf
 	local AnalyzeGenericFor = require("nattlua.analyzer.statements.generic_for").AnalyzeGenericFor
@@ -47,7 +99,7 @@ do
 		elseif node.Type == "statement_repeat" then
 			AnalyzeRepeat(self, node)
 		elseif node.Type == "statement_return" then
-			local ret = self:AnalyzeExpressions(node.expressions)
+			local ret = rejoin_tuple_siblings(self:AnalyzeExpressions(node.expressions))
 			self:Return(node, ret)
 		elseif node.Type == "statement_break" then
 			self:Break()
