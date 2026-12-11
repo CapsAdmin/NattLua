@@ -354,7 +354,7 @@ function META.New(
 	line = line or "unknown line"
 	name = name or path .. ":" .. line
 
-	if config then config = copy_config(config) end
+	config = config and copy_config(config)
 
 	return META.NewObject(
 		{
