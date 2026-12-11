@@ -14,7 +14,8 @@ function class.CreateTemplate(type_name--[[#: ref string]])--[[#: ref Table]]
 			self[name] = val
 			return self
 		end
-		META["Get" .. name] = function(self--[[#: ref META.@SelfArgument]])--[[#: NonLiteral<|default|>]]
+		-- what the field is where it is read, which a condition before it can have narrowed
+		META["Get" .. name] = function(self--[[#: ref META.@SelfArgument]])
 			return self[name]
 		end
 	end

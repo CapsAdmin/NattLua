@@ -124,3 +124,40 @@ analyze[[
         end
     end
 ]]
+analyze[[
+    -- what is known where a function is called holds in its body when it is analyzed for that call
+    local META = {}
+    META.__index = META
+    type META.@SelfArgument = {Data = string | false}
+
+    function META:IsLiteral()
+        return self.Data ~= false
+    end
+
+    function META:GetData()
+        return self.Data
+    end
+
+    local function f(s: META.@SelfArgument)
+        if s:IsLiteral() then
+            attest.equal(s:GetData(), _ as string)
+        end
+    end
+]]
+analyze[[
+    -- a function with a declared signature is analyzed once for all of its calls, which can't know what the first
+    -- of them knew
+    local type T = {x = string | false}
+
+    local function g(t: T)
+        return t.x
+    end
+
+    local function f(t: T)
+        if t.x then
+            local a = g(t)
+        end
+
+        attest.equal(g(t), _ as string | false)
+    end
+]]

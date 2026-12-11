@@ -93,6 +93,26 @@ do
 		return false
 	end
 
+	-- what a condition says holds in the scopes in it, and in the body of a function that is called there when the
+	-- function is analyzed for that call (a function analyzed once for all calls can't know it)
+	local function narrowing_reaches(narrowing_scope--[[#: LexicalScope]], scope--[[#: LexicalScope]])--[[#: boolean]]
+		local current = scope--[[# as any]]
+
+		for _ = 1, 1000 do
+			if narrowing_scope:Contains(current) then return true end
+
+			local function_scope = current:GetNearestFunctionScope()
+
+			if not function_scope or not function_scope.AnalyzedPerCall or not function_scope.CallerScope then
+				return false
+			end
+
+			current = function_scope.CallerScope
+		end
+
+		return false
+	end
+
 	local function is_part_of_sibling_scope(mut--[[#: Mutation]], scope--[[#: LexicalScope]])--[[#: boolean | nil]]
 		if scope == mut.scope then return false end
 
@@ -101,7 +121,7 @@ do
 		-- the mutation is in a scope in the branch of an if, and the read is in another branch of it
 		if in_sibling_branch(mut.scope, scope) then return true end
 
-		return mut.from_tracking and not mut.scope:Contains(scope)
+		return mut.from_tracking and not narrowing_reaches(mut.scope, scope)
 	end
 
 	local function certain_override(

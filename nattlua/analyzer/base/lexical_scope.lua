@@ -42,6 +42,8 @@ local META = class.CreateTemplate("lexical_scope")
 	IfExecution = any,
 	-- the scope a function that is not called is analyzed in, at the end (CrawlFunctionWithoutOrigin)
 	UncalledFunctionScope = boolean,
+	-- a function scope of a call that its function is analyzed for, which what is known where it is called holds in
+	AnalyzedPerCall = boolean,
 	-- a loop scope that is analyzed once for any number of times it is run
 	AnyNumberOfTimes = boolean,
 	-- what the condition a function returns tracked of tables, see StartReturnCapture
@@ -644,6 +646,7 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		CallerScope = false,
 		IfExecution = false,
 		UncalledFunctionScope = false,
+		AnalyzedPerCall = false,
 		AnyNumberOfTimes = false,
 		returned_narrowing = false,
 		ParentMap = {},

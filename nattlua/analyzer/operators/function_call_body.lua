@@ -514,6 +514,9 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	-- crawl the function with the new arguments
 	-- return_result is either a union of tuples or a single tuple
 	local scope = self:CreateAndPushFunctionScope(obj)
+	-- a function with a declared signature is analyzed once for all of its calls, unless it takes something by ref
+	scope.AnalyzedPerCall = not (obj--[[# as TFunction]]):IsExplicitInputSignature() or
+		(obj--[[# as TFunction]]):HasReferenceTypes()
 	self.narrowing_store:StashTrackedChanges()
 	function_node.scope = scope
 	obj.scope = scope
