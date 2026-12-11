@@ -131,6 +131,17 @@ analyze[[
     local function take(o: META.@SelfArgument) end
     take(setmetatable({mods = false}, META))
 ]]
+-- what is assigned to a variable that was narrowed is checked against what it was declared as
+analyze([[
+    local function f(x: number | {a = number})
+        if type(x) == "number" then x = "str" end
+    end
+    f(1)
+]], "string is not a subset of")
+analyze([[
+    local y: number | nil = _ as number | nil
+    if y then y = "bad" end
+]], "string is not a subset of")
 -- any assigned to a variable with a type is a value of that type
 analyze[[
     local function get(): any return 1 end

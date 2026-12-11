@@ -429,10 +429,13 @@ return {
 				elseif exp_key.Type == "expression_value" then
 					-- plain assignment: a = 1
 					if self:IsRuntime() then -- check for any previous upvalues
-						local existing_value = self:GetLocalOrGlobalValue(key)
+						-- what the variable was declared with says what it can be, not what it is narrowed to here
+						local upvalue = self:FindLocalUpvalue(key)
+						local existing_value = upvalue and upvalue:GetValue() or self:GetLocalOrGlobalValue(key)
 						local contract = existing_value and existing_value:GetContract()
 
-						if contract then
+						-- nothing, from code that is not reached with any value, is not checked against it
+						if contract and not (val.Type == "union" and val:IsEmpty()) then
 							if contract.Type == "tuple" then
 								contract = self:GetFirstValue(contract)
 							end

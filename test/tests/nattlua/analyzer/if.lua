@@ -1419,10 +1419,10 @@ analyze[[
     end
 ]]
 analyze[[
-    local x: true | false | 2
+    local x: true | false | 2 | 1
 
     if x then
-        attest.equal(x, _  as true | 2)
+        attest.equal(x, _  as true | 2 | 1)
         x = 1
     end
 

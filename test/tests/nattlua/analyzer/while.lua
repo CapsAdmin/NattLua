@@ -57,10 +57,10 @@ analyze[[
 
 ]]
 analyze[[
-    local x: nil | 1
+    local x: nil | number
 
     while x ~= nil do
-        attest.equal(x, 1)
+        attest.equal(x, _ as number)
         x = x + 1
         attest.equal(x, _ as number)
         attest.equal(x>10, _ as true | false)
