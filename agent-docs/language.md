@@ -23,6 +23,7 @@ Every statement and expression is analyzed in one of two environments, `runtime`
 ## Contracts and arguments
 
 - A declared type is a contract. A value assigned to a local or a field with a contract is checked against it and widened to it: after `local x: number = 10; x = 5` (or `t.a = 5` on `t: {a = number}`), the value is `number`, not `5`. It stays literal only where the contract is literal (`"a" | "b"`). Narrowing from conditions still applies.
+- `local b: T = a` (and `b = a` for a `b` declared with a contract) is a lens: `b` is the table that `a` is, seen through `T`. Reads through `b` are widened to `T`, writes through `b` are checked against `T` and land on the table as they are, so `a` sees them. A new table (`local b: T = {...}`) gets `T` as its own contract.
 - Table arguments are copies: inside `function f(t: T)`, `t` is seen through `T` only, and what `f` writes to it does not reach the caller.
 - A function does not promise to leave what it is given alone, so after any call `f(t)` to a parameter with a table type that is not `ref`, every field of `t` that `T` covers is what the caller's contract (or else `T`) allows: `t.a = 1; f(t)` makes `t.a` `nil | number` for `T = {a = nil | number}`, whether `f` writes or not. Fields `T` does not have keep what was known of them.
 - `t: ref T` passes the table itself: the function is analyzed for each call, its writes reach the caller and nothing is widened. `ref` works in function types too (`function=(ref T)>()`).
@@ -52,5 +53,5 @@ Every statement and expression is analyzed in one of two environments, `runtime`
 - `rawget`/`rawset` in the typesystem call `Get`/`Set` on the table directly.
 - Typesystem reads (`print<|t.i|>`) see the raw table data, not the writes tracked per scope. To see what the runtime sees, probe with `local v = t.i`.
 - `if false--[[# as true]] then ... end` makes the analyzer run code that never runs (type level code next to runtime code). The one in `nattlua/other/class.lua` (`AddInitializer`) is required; do not add new ones to hide code from the checker.
-- `x as T` on a table sets T as the contract of the table itself, not of the expression (unlike TypeScript). Every name that refers to the table sees T afterwards, so casting an existing table to a looser type in one place weakens it everywhere. Cast where the table is made (`{}--[[# as T]]`), not to view it differently.
+- `x as T` overrides the type: for a table that exists already, the result is a new value of type `T` and `x` keeps its own type (writes to the result do not reach `x`). `{} as T` is a new table, so it gets `T` as its contract. A cast function keeps its body, analyzed with the types of the cast. To see an existing table through another type and keep it the same table, use `local b: T = a`.
 - Unions compared in the typesystem are not literal: `assert<|x == "foo"|>` fails when `x` is `"foo" | "bar"`, use `"foo" subsetof x`.
