@@ -150,7 +150,7 @@ return {
 							numerical_index = numerical_index + 1
 						else
 							for i = 1, obj:GetSafeLength() do
-								self:NewIndexOperator(tbl, LNumber(numerical_index + 1), obj:GetWithNumber(i))
+								self:NewIndexOperator(tbl, LNumber(numerical_index + 1), obj:GetWithNumber(i) or Nil())
 								numerical_index = numerical_index + 1
 							end
 
