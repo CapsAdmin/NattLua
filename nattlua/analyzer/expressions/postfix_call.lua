@@ -131,13 +131,19 @@ return {
 		local returned_tuple = nil--[[# as any]]
 
 		if self_arg and self_arg.Type == "union" then
+			-- a:b() with a union calls each of them with its own b, not with all the b's there are, which can also
+			-- be one function when they are the same to the union
+			local key = self:AnalyzeExpression(node.left.right)
+
 			for _, self_arg in ipairs(self_arg:GetData()) do
-				local tup = postfix_call(self, self_arg, node, callable)
+				-- one that does not have b was reported when b was looked up
+				local own = self:IndexOperator(self_arg, key)
+				local tup = own and postfix_call(self, self_arg, node, own)
 
 				if tup then
 					local s = self:GetFirstValue(tup)
 
-					if s and s.IsEmpty and not s:IsEmpty() then
+					if s and not (s.Type == "union" and s:IsEmpty()) then
 						if returned_tuple then returned_tuple:AddType(s) end
 
 						returned_tuple = returned_tuple or Union({s})

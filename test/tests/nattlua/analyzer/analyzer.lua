@@ -730,7 +730,6 @@ attest.equal(res, 1)
 ]]
 analyze[[
 local x = io.popen("")
-attest.expect_diagnostic("error", "nil is not a subset of")
 attest.expect_diagnostic("error", "cannot index nil with")
 local y = x:read("*all")
 attest.equal(y, _ as nil | string)

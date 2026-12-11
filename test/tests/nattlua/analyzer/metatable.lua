@@ -2910,3 +2910,36 @@ analyze[[
         return self:A()
     end
 ]]
+-- a method called on a union of classes is called with the method of each class
+analyze[[
+    local function make_base()
+        local META = {}
+        META.__index = META
+        type META.@SelfArgument = {Type = string}
+
+        function META:GetLuaType(): string
+            return self.Type
+        end
+
+        return META
+    end
+
+    local A = make_base()
+    type A.@SelfArgument.Type = "a"
+    type A.@SelfArgument.a_field = number
+
+    function A:OnlyA(): number
+        return self.a_field
+    end
+
+    local B = make_base()
+    type B.@SelfArgument.Type = "b"
+
+    local function f(x: A.@SelfArgument | B.@SelfArgument)
+        attest.equal(x:GetLuaType(), _ as string)
+
+        if x.Type == "a" then attest.equal(x:OnlyA(), _ as number) end
+    end
+
+    f(setmetatable({Type = "a", a_field = 1}, A))
+]]
