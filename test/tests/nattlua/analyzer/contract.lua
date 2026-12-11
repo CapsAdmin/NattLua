@@ -107,3 +107,27 @@ analyze[[
     local f = (function(x) return x end) as function=(number)>(number)
     attest.equal(f(1), _ as number)
 ]]
+-- what is not a table cast to a table type is a new value of it, writing to it does not change the type
+analyze[[
+    local type T = {mods = false | {[number] = string}}
+    local a = _ as T
+    a.mods = {} as {[number] = string}
+    local b = _ as T
+    attest.equal(b.mods, _ as false | {[number] = string})
+]]
+analyze[[
+    local META = {}
+    META.__index = META
+    type META.@SelfArgument = {mods = false | {[number] = string}}
+
+    function META:SetMod(i: number, s: string)
+        local map = self.mods or {} as {[number] = string}
+        self.mods = map
+        map[i] = s
+    end
+
+    local typed = _ as META.@SelfArgument
+    typed:SetMod(1, "a")
+    local function take(o: META.@SelfArgument) end
+    take(setmetatable({mods = false}, META))
+]]

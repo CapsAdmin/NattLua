@@ -17,8 +17,9 @@ local M = {}
 	invalidation = boolean | nil,
 	-- what the table has, and not what was written to it
 	initial = boolean | nil,
+	-- only on what is given to Track, what a bucket stores does not have them
 	hash = any,
-	limit = number,
+	limit = number | nil,
 }]]
 -- what a condition says about a variable or field when it is true and when it is false
 --[[#local type TrackedEntry = {

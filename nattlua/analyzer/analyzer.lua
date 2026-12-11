@@ -212,6 +212,19 @@ do
 				-- a table that is there already keeps its own type, what is cast is a new value of the type
 				return obj:NewInstance()
 			end
+
+			-- what is not a table becomes a value of the type, the type itself would be changed by what is
+			-- written to that value. self in a table constructor is that table, not a type
+			if self:IsRuntime() and obj ~= self:GetCurrentTypeTable() then return obj:NewInstance() end
+		elseif obj.Type == "union" and self:IsRuntime() and obj:HasType("table") then
+			-- the same for the tables of a union, x as T | false
+			local union = Union()
+
+			for _, member in ipairs(obj:GetData()) do
+				union:AddType(member.Type == "table" and member:NewInstance() or member)
+			end
+
+			return union
 		end
 
 		return obj

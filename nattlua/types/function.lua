@@ -302,8 +302,7 @@ end
 
 function META:SetInputModifier(index--[[#: number]], modifiers--[[#: Map<|string, any|>]])
 	local map = self.InputModifiers or {}--[[# as Map<|number, Map<|string, any|>|>]]
-	-- assigning this to the function would change what every function is to the analyzer
-	;(self--[[# as any]]).InputModifiers = map
+	self.InputModifiers = map
 	map[index] = modifiers
 end
 
