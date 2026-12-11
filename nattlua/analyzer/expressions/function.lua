@@ -128,6 +128,10 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: Node]], func-
 				if node.self_call then i = i + 1 end
 			end
 
+			if node.Type == "expression_function_signature" and key.modifiers then
+				func:SetInputModifier(i, collect_modifiers(key.modifiers))
+			end
+
 			if key.identifier and key.identifier.sub_type ~= "..." then
 				args[i] = self:GetFirstValue(self:AnalyzeExpression(key))
 				self:MapTypeToNode(self:CreateLocalValue(key.identifier:GetValueString(), args[i]), key)

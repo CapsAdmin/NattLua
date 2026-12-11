@@ -318,3 +318,10 @@ analyze[[
     attest.equal<|typeof result, number|>
     attest.equal(tbl.x, 5)
 ]]
+-- ref in a function type is passed by reference too
+analyze[[
+    local f = _ as function=(ref {a = number})>(nil)
+    local t = {a = 1}
+    f(t)
+    attest.equal(t.a, 1)
+]]
