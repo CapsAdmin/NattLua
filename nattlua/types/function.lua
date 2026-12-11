@@ -136,8 +136,9 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 		if mapped then
 			copy.InputSignature = mapped
 		else
-			map[input] = input:Copy(map, copy_tables)
-			copy.InputSignature = map[input]
+			local input_copy = input:Copy(map, copy_tables)
+			map[input] = input_copy
+			copy.InputSignature = input_copy
 		end
 	end
 
@@ -148,8 +149,9 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 		if mapped then
 			copy.OutputSignature = mapped
 		else
-			map[output] = output:Copy(map, copy_tables)
-			copy.OutputSignature = map[output]
+			local output_copy = output:Copy(map, copy_tables)
+			map[output] = output_copy
+			copy.OutputSignature = output_copy
 		end
 	end
 
@@ -316,6 +318,7 @@ function META.New(input--[[#: TTuple | nil]], output--[[#: TTuple | nil]])
 		TruthyFalsy = "truthy",
 		Type = "function",
 		Called = false,
+		CallCount = 0,
 		Contract = false,
 		Hash = false,
 		ExplicitInputSignature = false,
