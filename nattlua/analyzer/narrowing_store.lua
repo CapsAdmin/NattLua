@@ -102,6 +102,51 @@ function META:TakePartlyUnknown()
 	return partly_unknown
 end
 
+-- how many times each variable was tracked, see JoinConjunction
+function META:GetStackHeights()--[[#: Map<|any, number|>]]
+	local heights = {}
+
+	for _, data in ipairs(self.tracked_objects) do
+		if data.kind == "upvalue" then heights[data] = #data.stack end
+	end
+
+	return heights
+end
+
+-- the right side of an and is analyzed knowing the left side is true, so what it says of a variable the left
+-- side also said something of is more than that: it is what the variable is when the and is true. When it is
+-- false, the left side or the right side is. Without this the two are unioned like the sides of an or
+function META:JoinConjunction(before--[[#: Map<|any, number|>]], middle--[[#: Map<|any, number|>]])
+	for _, data in ipairs(self.tracked_objects) do
+		if data.kind == "upvalue" then
+			local stack = data.stack
+			local from = (before[data] or 0) + 1
+			local mid = middle[data] or 0
+
+			if mid >= from and #stack > mid then
+				local top = stack[#stack]
+				local falsy = Union()
+
+				for i = from, #stack do
+					if stack[i].falsy then falsy:AddType(stack[i].falsy) end
+				end
+
+				for i = #stack, from, -1 do
+					stack[i] = nil
+				end
+
+				stack[from] = {
+					truthy = top.truthy,
+					falsy = falsy,
+					inverted = top.inverted,
+					scope = top.scope,
+					sibling = top.sibling,
+				}
+			end
+		end
+	end
+end
+
 -- The right side of an and or an or is analyzed knowing what the left side says, whatever the
 -- expression is part of. In not (a and b) the b is still analyzed knowing a is true, only what is
 -- known of the whole is turned around. Returns what to give to RestoreInversion

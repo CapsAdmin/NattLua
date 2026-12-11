@@ -95,3 +95,27 @@ analyze[[
     end
     F()
 ]]
+-- what the right side of an and says of a variable is what it is when the and is true
+analyze[[
+    local function F(x: number | string | nil)
+        if x and type(x) == "number" then attest.equal(x, _ as number) end
+    end
+    F(_ as number | string | nil)
+
+    local function G(x: 1 | 2 | 3 | nil)
+        if x and x == 1 then attest.equal(x, 1) end
+    end
+    G(_ as 1 | 2 | 3 | nil)
+
+    local function H(x: 1 | 2 | 3)
+        if x == 1 or x == 2 then attest.equal(x, _ as 1 | 2) end
+    end
+    H(_ as 1 | 2 | 3)
+
+    local type A = {Type = "a", a = number}
+    local type B = {Type = "b", b = string}
+    local function I(x: A | B | nil)
+        if x and x.Type == "a" then attest.equal(x.a, _ as number) end
+    end
+    I(_ as A | B | nil)
+]]

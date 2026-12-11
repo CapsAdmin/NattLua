@@ -898,12 +898,14 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeO
 
 	if op == "and" then
 		local track_count = self.narrowing_store.track_count
+		local heights_before = self.narrowing_store:GetStackHeights()
 		l = self:Assert(self:AnalyzeExpression(node.left))
 
 		if l.Type == "union" then
 			self.narrowing_store:TrackUpvalueUnion(l, l:GetTruthy(), l:GetFalsy(), nil, self)
 		end
 
+		local heights_middle = self.narrowing_store:GetStackHeights()
 		local left_tracked = self.narrowing_store.track_count ~= track_count
 
 		-- attest.equal(nil and 1, nil)
@@ -963,6 +965,8 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeO
 			then
 				self.narrowing_store:MarkPartlyUnknown()
 			end
+
+			self.narrowing_store:JoinConjunction(heights_before, heights_middle)
 
 			-- Merge: union domains from both branches of the and-expression
 			if forked_store then
