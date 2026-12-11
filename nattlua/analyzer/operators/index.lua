@@ -95,6 +95,8 @@ local function index_table(
 		if index then
 			if index == self then return self:Get(key) end
 
+			local index_meta = index.Type == "table" and index:GetMetaTable()
+
 			if
 				index.Type == "table" and
 				(
@@ -103,8 +105,9 @@ local function index_table(
 						index
 					):HasKey(key) or
 					(
-						index:GetMetaTable() and
-						index:GetMetaTable():HasKey(ConstString("__index"))
+						index_meta and
+						index_meta.Type == "table" and
+						index_meta:HasKey(ConstString("__index"))
 					)
 				)
 			then
