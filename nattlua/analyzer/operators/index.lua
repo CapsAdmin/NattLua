@@ -205,6 +205,9 @@ local function index_table(
 			if val then
 				if val.Type == "union" then val = val:Copy(nil, true) end
 
+				-- what a lens reads is what the table has, as its own contract says
+				if self.LensOf then val = val:CopyLiteralness(contract_val) end
+
 				if not val:GetContract() then val:SetContract(contract_val) end
 
 				track_index(analyzer, self, key, val)

@@ -108,8 +108,9 @@ return {
 								return true
 							end
 
-							-- what is written is widened to the contract, as it is for a local with a contract
-							val = val:CopyLiteralness(existing)
+							-- what is written is widened to the contract, as it is for a local with a contract, a
+							-- lens writes it to the table as it is and is widened when it is read
+							if not obj.LensOf then val = val:CopyLiteralness(existing) end
 						else
 							if existing.Type == "symbol" and existing:IsNil() then
 								local contract_keyval = contract:FindKeyValWide(key)

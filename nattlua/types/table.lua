@@ -58,6 +58,25 @@ META:GetSet("NullPointer", nil--[[# as nil | boolean]])
 -- the table that a function argument sees through its contract, see new_view in function_call_body.lua
 META:GetSet("ViewOf", false--[[# as false | TTable]])
 
+-- the table that this one is a lens of, local b: T = a: the same table seen through another contract, see NewLens
+META:GetSet("LensOf", false--[[# as false | TTable]])
+
+-- what a lens has is what the table has, only the contract is its own
+function META:NewLens(contract--[[#: TBaseType]])--[[#: TTable]]
+	local root = self.LensOf or self
+	local lens = META.New()
+	lens.Data = root.Data
+	lens.literal_data_cache = root.literal_data_cache
+	lens.mutator = root.mutator
+	lens.MetaTable = root.MetaTable
+	lens.CreationScope = root.CreationScope
+	lens.AnalyzerEnvironment = root.AnalyzerEnvironment
+	lens.ReferenceId = root.ReferenceId
+	lens.Contract = contract
+	lens.LensOf = root
+	return lens
+end
+
 -- the names of the fields that are set when the table is made and not written to after, {readonly Type = string}
 META:GetSet("ReadOnlyKeys", false--[[# as false | Map<|string, true|>]])
 
@@ -1328,13 +1347,17 @@ do
 
 		if bucket[1] == nil then
 			if (self.Type--[[# as string]]) == "table" then
-				-- initialize the table mutations with an existing value or nil
-				local val = ((self:GetContract() or self):Get(key) or Nil())--[[# as any]]
+				-- initialize the table mutations with an existing value or nil, a lens shares them with its table
+				local owner = self
+
+				if self.LensOf then owner = self.LensOf--[[# as TTable]] end
+
+				local val = (((owner:GetContract() or owner)--[[# as TTable]]):Get(key) or Nil())--[[# as any]]
 
 				-- a table that has no contract has the entry of a wide key, [string] = 1, if it
 				-- was set for some key, a variable that is a string might not be that key
 				if
-					not self:GetContract() and
+					not owner:GetContract() and
 					self:GetAnalyzerEnvironment() == "runtime" and
 					not key:IsLiteral() and
 					not val:CanBeNil()
@@ -1353,7 +1376,7 @@ do
 				end
 
 				-- initial says that it is what the table has, and not something that was written to it
-				table.insert(bucket, {scope = scope, value = val, contract = self:GetContract(), key = key, initial = true})
+				table.insert(bucket, {scope = scope, value = val, contract = owner:GetContract(), key = key, initial = true})
 			end
 		end
 	end
@@ -1559,6 +1582,7 @@ function META.New()--[[#: TTable]]
 		MetaTable = false,
 		Contract = false,
 		ViewOf = false,
+		LensOf = false,
 		ReadOnlyKeys = false,
 		MutationLimit = 100,
 	}

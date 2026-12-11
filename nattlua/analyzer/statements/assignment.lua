@@ -182,6 +182,9 @@ return {
 				local contract = self:Assert(self:AnalyzeExpression(exp_key.type_expression))
 				self:PopAnalyzerEnvironment()
 
+				-- local b: T = a, b is the table that a is, seen through T
+				local lens = false
+
 				if right[left_pos] then
 					local contract = contract
 
@@ -189,11 +192,17 @@ return {
 						contract = contract:GetWithNumber(1)
 					end
 
+					lens = val.Type == "table" and
+						contract.Type == "table" and
+						statement.right and
+						statement.right[left_pos] and
+						statement.right[left_pos].Type ~= "expression_table"
+
 					-- we copy the literalness of the contract so that
 					-- local a: number = 1
 					-- becomes
 					-- local a: number = number
-					val = val:CopyLiteralness(contract)
+					if not lens then val = val:CopyLiteralness(contract) end
 
 					if val.Type == "table" and contract.Type == "table" then
 						-- coerce any untyped functions based on contract
@@ -219,7 +228,11 @@ return {
 				end
 
 				-- we set a's contract to be number
-				val:SetContract(contract)
+				if lens then
+					val = val:NewLens(contract)
+				else
+					val:SetContract(contract)
+				end
 
 				-- this is for "local a: number" without the right side being assigned
 				if not right[left_pos] then
@@ -417,11 +430,24 @@ return {
 							end
 
 							if contract then
-								val = val:CopyLiteralness(contract)
+								-- b = a where b is declared with a contract, b is the table that a is, seen through it
+								local lens = val.Type == "table" and
+									contract.Type == "table" and
+									statement.right and
+									statement.right[left_pos] and
+									statement.right[left_pos].Type ~= "expression_table"
+
+								if not lens then val = val:CopyLiteralness(contract) end
+
 								self:PushCurrentExpression(exp_key)
 								self:ErrorIfFalse(check_type_against_contract(val, contract))
 								self:PopCurrentExpression()
-								val:SetContract(contract)
+
+								if lens then
+									val = val:NewLens(contract)
+								else
+									val:SetContract(contract)
+								end
 							end
 						end
 					end

@@ -73,3 +73,24 @@ analyze[[
     t2.k = "b"
     attest.equal(t2.k, "b")
 ]]
+-- local b: T = a is the table that a is, seen through T
+analyze[[
+    local a = {x = 1}
+    local b: {x = number} = a
+    attest.equal(b.x, _ as number)
+    b.x = 2
+    attest.equal(a.x, 2)
+    attest.equal(b.x, _ as number)
+]]
+analyze[[
+    local a = {x = 1}
+    local b: {x = number} = {x = 0}
+    b = a
+    b.x = 4
+    attest.equal(a.x, 4)
+]]
+-- a new table gets the contract itself, nothing else has it
+analyze[[
+    local c: {x = number} = {x = 1}
+    attest.equal(c.x, 1)
+]]
