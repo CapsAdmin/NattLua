@@ -325,18 +325,19 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 					signature_override[i] = arg
 				elseif type_expression then
-					local val, err
+					local val
 
 					if function_node.self_call and i == 1 then
+						local err
 						val, err = input_signature:GetWithNumber(i)
+
+						if not val then
+							val = Any()
+							self:Error(error_messages.argument(i, err))
+						end
 					else
 						self:CreateLocalValue(identifier, Any())
-						val, err = self:AnalyzeExpression(type_expression)
-					end
-
-					if not val then
-						val = Any()
-						self:Error(error_messages.argument(i, err))
+						val = self:AnalyzeExpression(type_expression)
 					end
 
 					self:CreateLocalValue(identifier, val)

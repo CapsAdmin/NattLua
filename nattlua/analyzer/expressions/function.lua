@@ -79,7 +79,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: Node]], func-
 					func:SetInputModifier((node.self_call and i - 1) or i, collect_modifiers(key.modifiers))
 				end
 
-				args[i] = self:AssertFallback(Nil(), self:AnalyzeExpression(key.type_expression))
+				args[i] = self:AnalyzeExpression(key.type_expression)
 			elseif key.value.sub_type == "..." then
 				args[i] = VarArg(Any())
 			else

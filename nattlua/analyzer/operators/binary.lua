@@ -911,8 +911,8 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (Type
 	if op == "|" and self:IsTypesystem() then
 		local cur_union = Union()
 		self:PushCurrentTypeUnion(cur_union)
-		local l = self:Assert(self:AnalyzeExpression(node.left))
-		local r = self:Assert(self:AnalyzeExpression(node.right))
+		local l = self:AnalyzeExpression(node.left)
+		local r = self:AnalyzeExpression(node.right)
 		self:PopCurrentTypeUnion()
 		cur_union:AddType(l)
 		cur_union:AddType(r)
@@ -922,7 +922,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (Type
 	if op == "and" then
 		local track_count = self.narrowing_store.track_count
 		local heights_before = self.narrowing_store:GetStackHeights()
-		l = self:Assert(self:AnalyzeExpression(node.left))
+		l = self:AnalyzeExpression(node.left)
 
 		if l.Type == "union" then
 			self.narrowing_store:TrackUpvalueUnion(l, l:GetTruthy(), l:GetFalsy(), nil, self)
@@ -970,7 +970,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (Type
 
 			track_count = self.narrowing_store.track_count
 			self.narrowing_store:PushTruthyExpressionContext()
-			r = self:Assert(self:AnalyzeExpression(node.right))
+			r = self:AnalyzeExpression(node.right)
 			self.narrowing_store:PopTruthyExpressionContext()
 
 			-- if the right side can be false, so can the and with the left side true
@@ -1007,14 +1007,14 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (Type
 			end
 		end
 	elseif op == "??" then
-		l = self:Assert(self:AnalyzeExpression(node.left)):GetFirstValue()
+		l = self:GetFirstValue(self:AnalyzeExpression(node.left))
 
 		if l.Type == "union" then
 			self.narrowing_store:TrackUpvalueUnion(l, l:GetTruthy(), l:GetFalsy(), nil, self)
 		end
 
 		if l:IsCertainlyNil() then
-			r = self:Assert(self:AnalyzeExpression(node.right)):GetFirstValue()
+			r = self:GetFirstValue(self:AnalyzeExpression(node.right))
 			return r
 		elseif l:IsCertainlyNotNil() then
 			return l
@@ -1029,7 +1029,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (Type
 			end
 
 			self.narrowing_store:PushTruthyExpressionContext()
-			r = self:Assert(self:AnalyzeExpression(node.right)):GetFirstValue()
+			r = self:GetFirstValue(self:AnalyzeExpression(node.right))
 			self.narrowing_store:PopTruthyExpressionContext()
 
 			if scope then
@@ -1046,7 +1046,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (Type
 	elseif op == "or" then
 		local heights_before = self.narrowing_store:GetStackHeights()
 		self.narrowing_store:PushFalsyExpressionContext()
-		l = self:Assert(self:AnalyzeExpression(node.left))
+		l = self:AnalyzeExpression(node.left)
 		self.narrowing_store:PopFalsyExpressionContext()
 
 		if l.Type == "union" then
@@ -1057,7 +1057,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (Type
 
 		if l:IsCertainlyFalse() then
 			self.narrowing_store:PushFalsyExpressionContext()
-			r = self:Assert(self:AnalyzeExpression(node.right))
+			r = self:AnalyzeExpression(node.right)
 			self.narrowing_store:PopFalsyExpressionContext()
 		elseif l:IsCertainlyTrue() then
 			r = Nil()
@@ -1097,7 +1097,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (Type
 
 			self.LEFT_SIDE_OR = l
 			self.narrowing_store:PushFalsyExpressionContext()
-			r = self:Assert(self:AnalyzeExpression(node.right))
+			r = self:AnalyzeExpression(node.right)
 			self.narrowing_store:PopFalsyExpressionContext()
 			self.LEFT_SIDE_OR = false
 
@@ -1117,8 +1117,8 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (Type
 			end
 		end
 	else
-		l = self:Assert(self:AnalyzeExpression(node.left))
-		r = self:Assert(self:AnalyzeExpression(node.right))
+		l = self:AnalyzeExpression(node.left)
+		r = self:AnalyzeExpression(node.right)
 
 		-- TODO: more elegant way of dealing with self?
 		if op == ":" then

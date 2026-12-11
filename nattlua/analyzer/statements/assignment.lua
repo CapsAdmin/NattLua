@@ -60,10 +60,10 @@ return {
 				left[left_pos] = ConstString(exp_key.value:GetValueString())
 			elseif exp_key.Type == "expression_postfix_expression_index" then
 				-- foo[bar] = *
-				left[left_pos] = self:Assert(self:AnalyzeExpression(exp_key.expression))
+				left[left_pos] = self:AnalyzeExpression(exp_key.expression)
 			elseif exp_key.Type == "expression_binary_operator" then
 				-- foo.bar = *
-				left[left_pos] = self:Assert(self:AnalyzeExpression(exp_key.right))
+				left[left_pos] = self:AnalyzeExpression(exp_key.right)
 			else
 				self:FatalError("unhandled assignment expression " .. tostring(exp_key:Render()))
 			end
@@ -74,7 +74,7 @@ return {
 				-- when "self" is looked up in the typesystem in analyzer:AnalyzeExpression, we refer left[right_pos]
 				-- use context?
 				self.left_assigned = left[right_pos] or false
-				local obj = self:Assert(self:AnalyzeExpression(exp_val))
+				local obj = self:AnalyzeExpression(exp_val)
 				self.narrowing_store:ClearTracked()
 
 				if obj.Type == "union" and obj:GetCardinality() == 1 then
@@ -179,7 +179,7 @@ return {
 			-- local a: >>number<< = 1
 			if exp_key.type_expression then
 				self:PushAnalyzerEnvironment("typesystem")
-				local contract = self:Assert(self:AnalyzeExpression(exp_key.type_expression))
+				local contract = self:AnalyzeExpression(exp_key.type_expression)
 				self:PopAnalyzerEnvironment()
 
 				-- local b: T = a, b is the table that a is, seen through T
@@ -316,12 +316,12 @@ return {
 					local obj_expr = exp_key.left
 					local field_name = exp_key.right.value:GetValueString()
 					-- Analyze the object once
-					local obj = self:Assert(self:AnalyzeExpression(obj_expr))
+					local obj = self:AnalyzeExpression(obj_expr)
 					self.narrowing_store:ClearTracked()
 					-- Get the current value at obj[field_name]
 					local field_val = self:Assert(self:IndexOperator(obj, ConstString(field_name)))
 					-- Analyze the right side
-					local right_val = self:Assert(self:AnalyzeExpression(statement.right[1]))
+					local right_val = self:AnalyzeExpression(statement.right[1])
 					-- Apply the binary operation
 					local result = self:AssertWithNode(exp_key, BinaryWithUnion(self, exp_key, field_val, right_val, base_op))
 					-- Write result back
@@ -360,10 +360,10 @@ return {
 
 					-- Unwrap nested postfix: for x.y.z.field, obj_expr = x.y.z, idx_key = "field"
 					if exp_key.Type == "expression_postfix_expression_index" then
-						idx_key = self:Assert(self:AnalyzeExpression(exp_key.expression))
+						idx_key = self:AnalyzeExpression(exp_key.expression)
 						obj_expr = exp_key.left
 						-- Analyze the object once
-						local obj = self:Assert(self:AnalyzeExpression(obj_expr))
+						local obj = self:AnalyzeExpression(obj_expr)
 						self.narrowing_store:ClearTracked()
 
 						if self:IsRuntime() then idx_key = self:GetFirstValue(idx_key) or Nil() end
@@ -392,7 +392,7 @@ return {
 						}
 						-- We need to analyze the binary op with current_val as the left operand
 						-- Reuse BinaryWithUnion pattern: analyze left and right, then combine
-						local right_val = self:Assert(self:AnalyzeExpression(statement.right[1]))
+						local right_val = self:AnalyzeExpression(statement.right[1])
 						local result = self:AssertWithNode(bop, BinaryWithUnion(self, bop, current_val, right_val, base_op))
 						-- Write result back
 						self:PushCurrentExpression(statement.left[1])
@@ -508,7 +508,7 @@ return {
 				else
 					-- TODO: refactor out to mutation assignment?
 					-- index assignment: foo[a] = 1
-					local obj = self:Assert(self:AnalyzeExpression(exp_key.left))
+					local obj = self:AnalyzeExpression(exp_key.left)
 					self.narrowing_store:ClearTracked()
 
 					if self:IsRuntime() then key = self:GetFirstValue(key) or Nil() end

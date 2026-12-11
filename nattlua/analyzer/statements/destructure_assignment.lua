@@ -7,7 +7,7 @@ local Nil = require("nattlua.types.symbol").Nil
 local error_messages = require("nattlua.error_messages")
 return {
 	AnalyzeDestructureAssignment = function(self--[[#: Analyzer]], statement--[[#: Node]])
-		local obj = self:Assert(self:AnalyzeExpression(statement.right))
+		local obj = self:AnalyzeExpression(statement.right)
 
 		if obj.Type == "union" then obj = obj:GetData()[1] or obj end
 

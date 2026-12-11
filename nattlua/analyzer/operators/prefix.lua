@@ -141,11 +141,6 @@ return {
 				local obj = analyzer:AnalyzeExpression(node.right)
 				analyzer:PopNilAccessAllowed()
 				analyzer:PopAnalyzerEnvironment()
-
-				if not obj then
-					return false, error_messages.typeof_lookup_missing(node.right:Render())
-				end
-
 				return obj:GetContract() or obj
 			end
 		end
@@ -154,7 +149,7 @@ return {
 			analyzer.narrowing_store:PushInvertedExpressionContext()
 		end
 
-		local r = analyzer:Assert(analyzer:AnalyzeExpression(node.right))
+		local r = analyzer:AnalyzeExpression(node.right)
 
 		if node.value.sub_type == "not" then
 			analyzer.narrowing_store:TrackDependentUpvalues(r, nil, analyzer)

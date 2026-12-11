@@ -386,10 +386,6 @@ function error_messages.invalid_number(value--[[#: any]])--[[#: Reason]]
 	return {"unable to convert", value, "to number"}
 end
 
-function error_messages.typeof_lookup_missing(type_name--[[#: string]])--[[#: Reason]]
-	return {"cannot find '", type_name, "' in the current typesystem scope"}
-end
-
 function error_messages.plain_error(msg--[[#: any]])--[[#: Reason]]
 	return {msg}
 end

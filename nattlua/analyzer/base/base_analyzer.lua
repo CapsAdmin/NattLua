@@ -84,15 +84,10 @@ return function(META--[[#: ref any]])
 		local i = #out + 1
 
 		for _, expression in ipairs(expressions) do
-			local obj, err = self:AnalyzeExpression(expression)
+			local obj = self:AnalyzeExpression(expression)
 
-			if not obj then
-				self:Error(err)
-				obj = Any()
-			end
-
-			if obj and obj.Type == "tuple" and obj:HasOneValue() then
-				obj = obj:GetWithNumber(1)
+			if obj.Type == "tuple" and obj:HasOneValue() then
+				obj = assert(obj:GetWithNumber(1))
 			end
 
 			out[i] = obj

@@ -6,7 +6,7 @@ local Any = require("nattlua.types.any").Any
 
 local function AnalyzeTernary(self--[[#: Analyzer]], node--[[#: Node]])
 	-- Analyze condition
-	local condition = self:Assert(self:AnalyzeExpression(node.condition))
+	local condition = self:AnalyzeExpression(node.condition)
 
 	-- Track union for condition (if it's a union, narrow based on truthy/falsy)
 	if condition.Type == "union" then
@@ -17,7 +17,7 @@ local function AnalyzeTernary(self--[[#: Analyzer]], node--[[#: Node]])
 	if condition:IsCertainlyTrue() then
 		-- Condition is always true, result is then-expression
 		self.narrowing_store:PushTruthyExpressionContext()
-		local then_expr = self:Assert(self:AnalyzeExpression(node.then_expr))
+		local then_expr = self:AnalyzeExpression(node.then_expr)
 		self.narrowing_store:PopTruthyExpressionContext()
 
 		if then_expr.Type == "union" then
@@ -28,7 +28,7 @@ local function AnalyzeTernary(self--[[#: Analyzer]], node--[[#: Node]])
 	elseif condition:IsCertainlyFalse() then
 		-- Condition is always false, result is else-expression
 		self.narrowing_store:PushFalsyExpressionContext()
-		local else_expr = self:Assert(self:AnalyzeExpression(node.else_expr))
+		local else_expr = self:AnalyzeExpression(node.else_expr)
 		self.narrowing_store:PopFalsyExpressionContext()
 
 		if else_expr.Type == "union" then
@@ -40,7 +40,7 @@ local function AnalyzeTernary(self--[[#: Analyzer]], node--[[#: Node]])
 
 	-- Analyze then-expression (truthy branch)
 	self.narrowing_store:PushTruthyExpressionContext()
-	local then_expr = self:Assert(self:AnalyzeExpression(node.then_expr))
+	local then_expr = self:AnalyzeExpression(node.then_expr)
 	self.narrowing_store:PopTruthyExpressionContext()
 
 	-- Track union for then-expression
@@ -50,7 +50,7 @@ local function AnalyzeTernary(self--[[#: Analyzer]], node--[[#: Node]])
 
 	-- Analyze else-expression (falsy branch)
 	self.narrowing_store:PushFalsyExpressionContext()
-	local else_expr = self:Assert(self:AnalyzeExpression(node.else_expr))
+	local else_expr = self:AnalyzeExpression(node.else_expr)
 	self.narrowing_store:PopFalsyExpressionContext()
 
 	-- Track union for else-expression

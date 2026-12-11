@@ -255,8 +255,8 @@ do
 		elseif node.Type == "expression_postfix_expression_index" then
 			return self:Assert(
 				self:IndexOperator(
-					self:Assert(self:AnalyzeExpression(node.left)),
-					self:Assert(self:AnalyzeExpression(node.expression))
+					self:AnalyzeExpression(node.left),
+					self:AnalyzeExpression(node.expression)
 				)
 			)
 		elseif node.Type == "expression_table" or node.Type == "expression_type_table" then
@@ -300,7 +300,7 @@ do
 
 	function META:AnalyzeTypeExpression(node--[[#: Node]], parent_obj--[[#: TypeObject]], new_table--[[#: boolean]])--[[#: TypeObject]]
 		self:PushAnalyzerEnvironment("typesystem")
-		local obj = self:Assert(self:AnalyzeExpression(node))
+		local obj = self:AnalyzeExpression(node)
 		self:PopAnalyzerEnvironment()
 
 		if obj.Type == "table" then
@@ -344,7 +344,8 @@ do
 		return obj
 	end
 
-	function META:AnalyzeExpression(node--[[#: Node]])--[[#: (TypeObject, nil) | (nil, Reason)]]
+	-- what could not be analyzed is reported here and is any after it
+	function META:AnalyzeExpression(node--[[#: Node]])--[[#: TypeObject]]
 		if node.Type == "statement_error" or node.Type == "expression_error" then
 			return Any()
 		end
@@ -352,11 +353,14 @@ do
 		self:PushCurrentExpression(node)
 		local obj, err = self:AnalyzeRuntimeExpression(node)
 
-		if not obj then self:Error(err) end
+		if not obj then
+			self:Error(err)
+			obj = Any()
+		end
 
 		self:PopCurrentExpression()
 
-		if obj and node.type_expression then
+		if node.type_expression then
 			self:PushCurrentExpression(node.type_expression)
 			local old = obj--[[# as TypeObject]]
 			obj = self:AnalyzeTypeExpression(
@@ -377,10 +381,9 @@ do
 			self:PopCurrentExpression()
 		end
 
-		if obj then node:AssociateType(obj) end
-
+		node:AssociateType(obj)
 		node.scope = self:GetScope()
-		return obj, err
+		return obj
 	end
 
 	function META:TestFunctionAssertDiagnosticCount(count--[[#: number | nil]])--[[#: nil]]
@@ -405,7 +408,7 @@ do
 			self.narrowing_store:PushTruthyExpressionContext()
 		end
 
-		local obj = self:Assert(self:AnalyzeExpression(exp))
+		local obj = self:AnalyzeExpression(exp)
 		self.narrowing_store:TrackDependentUpvalues(obj, nil, self)
 
 		if no_operator_expression then
