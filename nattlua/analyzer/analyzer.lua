@@ -69,6 +69,40 @@ do
 		return {joined}
 	end
 
+	local loop_statements = {
+		statement_numeric_for = true,
+		statement_generic_for = true,
+		statement_while = true,
+		statement_repeat = true,
+	}
+
+	-- goto continue with ::continue:: as the last statement of a loop it is in is a continue, of that loop or out of
+	-- the loops in it, the code after it in the loop it is in runs when it is not taken either way
+	local function jumps_to_end_of_loop(node--[[#: Node]])--[[#: boolean]]
+		local name = node.tokens["identifier"]:GetValueString()
+		local parent = node.parent
+
+		while parent do
+			if loop_statements[parent.Type] then
+				local last = parent.statements[#parent.statements]
+
+				if
+					last and
+					last.Type == "statement_goto_label" and
+					last.tokens["identifier"]:GetValueString() == name
+				then
+					return true
+				end
+			end
+
+			if parent.Type:find("function", nil, true) then return false end
+
+			parent = parent.parent
+		end
+
+		return false
+	end
+
 	local AnalyzeDestructureAssignment = require("nattlua.analyzer.statements.destructure_assignment").AnalyzeDestructureAssignment
 	local AnalyzeIf = require("nattlua.analyzer.statements.if").AnalyzeIf
 	local AnalyzeGenericFor = require("nattlua.analyzer.statements.generic_for").AnalyzeGenericFor
@@ -106,7 +140,9 @@ do
 		elseif node.Type == "statement_call_expression" then
 			self:AnalyzeExpression(node.value)
 		elseif node.Type == "statement_continue" then
-			self._continue_ = true
+			self:Continue()
+		elseif node.Type == "statement_goto" then
+			if jumps_to_end_of_loop(node) then self:Continue() end
 		elseif
 			node.Type == "statement_destructure_assignment" or
 			node.Type == "statement_local_destructure_assignment"

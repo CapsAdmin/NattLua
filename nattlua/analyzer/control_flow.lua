@@ -131,7 +131,19 @@ return function(META--[[#: ref any]])
 
 			if self:DidCertainBreak() then break end
 
-			if self._continue_ then return end
+			if self._continue_ then
+				local scope = self:GetScope()
+
+				-- a branch that might not be taken goes on after it, the code after it is what runs when it is not
+				if
+					scope:IsConditionalScope() and
+					not scope:IsCertainFromScope(self._continue_.loop_scope)
+				then
+					self._continue_ = false
+				end
+
+				return
+			end
 
 			if self:GetScope():DidCertainReturn() then
 				self:GetScope():ClearCertainReturn()
@@ -169,6 +181,22 @@ return function(META--[[#: ref any]])
 			self:PushScope(loop_scope)
 			self.narrowing_store:ApplyMutationsAfterStatement(scope, true, scope:GetTrackedNarrowings(), self)
 			self:PopScope()
+		end
+
+		-- the code after a continue in a branch, or a goto to the end of the loop, runs when the branch was not taken
+		function META:Continue()
+			local scope = self:GetScope()
+			local loop_scope = scope:GetNearestLoopScope()
+
+			if not loop_scope then return end
+
+			if scope ~= loop_scope then
+				self:PushScope(loop_scope)
+				self.narrowing_store:ApplyMutationsAfterStatement(scope, true, scope:GetTrackedNarrowings(), self)
+				self:PopScope()
+			end
+
+			self._continue_ = {loop_scope = loop_scope}
 		end
 
 		function META:DidCertainBreak()
