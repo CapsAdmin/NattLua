@@ -318,6 +318,31 @@ end
 
 function META:OnPreCreateNode(node--[[#: Node]]) end
 
+-- one config is often given for many files, so the file of each is set on a copy of it
+local function copy_config(config--[[#: CompilerConfig]])--[[#: CompilerConfig]]
+	local copy = {}--[[# as {[string] = any}]]
+
+	for k, v in pairs(config) do
+		copy[k] = v
+	end
+
+	for _, name in ipairs({"lexer", "emitter", "parser", "analyzer"}--[[# as List<|"lexer" | "emitter" | "parser" | "analyzer"|>]]) do
+		local section = {}--[[# as {[string] = any}]]
+
+		for k, v in pairs(config[name] or {}) do
+			section[k] = v
+		end
+
+		-- the config of the parts of the compiler have the files of the compiler config
+		section.file_path = section.file_path or config.file_path
+		section.file_name = section.file_name or config.file_name
+		section.root_directory = section.root_directory or config.root_directory
+		copy[name] = section
+	end
+
+	return copy--[[# as CompilerConfig]]
+end
+
 function META.New(
 	lua_code--[[#: string]],
 	name--[[#: string]],
@@ -329,18 +354,7 @@ function META.New(
 	line = line or "unknown line"
 	name = name or path .. ":" .. line
 
-	if config then
-		-- the config of the parts of the compiler have the files of the compiler config
-		local sections = config--[[# as {[string] = {[string] = any}}]]
-
-		for _, v in ipairs{"lexer", "emitter", "parser", "analyzer"} do
-			local section = sections[v] or {}
-			sections[v] = section
-			section.file_path = section.file_path or config.file_path
-			section.file_name = section.file_name or config.file_name
-			section.root_directory = section.root_directory or config.root_directory
-		end
-	end
+	if config then config = copy_config(config) end
 
 	return META.NewObject(
 		{
@@ -363,7 +377,7 @@ function META.New(
 end
 
 function META.FromFile(path--[[#: string]], config)
-	config = config or {}
+	config = copy_config(config or {})
 	config.file_path = config.file_path or path
 	config.file_name = config.file_name or "@" .. path
 	local f, err = io.open(path, "rb")
@@ -379,7 +393,7 @@ function META.FromFile(path--[[#: string]], config)
 end
 
 function META.Load(code, name--[[#: string]], config)
-	config = config or {}
+	config = copy_config(config or {})
 	config.file_name = config.file_name or name
 	local obj = META.New(code, config.file_name, config)
 	local code, err = obj:Emit()
