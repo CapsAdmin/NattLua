@@ -173,6 +173,10 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 
 		return true, "all union values match"
 	elseif a.Type == "function" then
+		if a.FunctionBodyNode and b.FunctionBodyNode and a.FunctionBodyNode ~= b.FunctionBodyNode then
+			return false, "different function bodies"
+		end
+
 		visited = visited or {}
 		local a_input = a:GetInputSignature()
 		local b_input = b:GetInputSignature()--[[# as TTuple]]

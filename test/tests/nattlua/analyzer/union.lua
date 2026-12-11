@@ -222,3 +222,11 @@ analyze[[
     local o = math.random() > 0.5 and A or B
     attest.equal(1 == o:GetData(), _ as any | false)
 ]]
+analyze[[
+    local A = {}
+    function A:GetData() return 1 end
+    local B = {}
+    function B:GetData() return "b" end
+    local x = _ as boolean and A or B
+    attest.equal(x:GetData(), _ as 1 | "b")
+]]
