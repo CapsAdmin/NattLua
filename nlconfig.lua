@@ -213,6 +213,44 @@ do -- custom commands specific for nattlua
 			print("roughly " .. math.floor(total_tokens) .. "k tokens for claude")
 		end,
 	}
+	-- the analysis the self-check makes, from the entry points of the project with what is wanted for that.
+	-- on_compiler is given each compiler before it analyzes, the analyzer and the config are returned
+	local function analyze_self_check(config, cli, on_compiler)
+		config = cli.copy_and_deep_merge(config, config.entry_point_config or {})
+		local Compiler = require("nattlua.compiler")
+		local entry_points = {
+			config.entry_point or
+			"./nattlua.lua",
+			"./language_server/main.lua",
+			"./language_server/lsp.lua",
+		}
+		local analyzer_config = {}
+
+		for k, v in pairs(config.analyzer or {}) do
+			analyzer_config[k] = v
+		end
+
+		analyzer_config.working_directory = ("./")
+		local analyzer = require("nattlua.analyzer.analyzer").New(analyzer_config)
+
+		for _, entry_point in ipairs(entry_points) do
+			cli.print_success("Analyzing from entry point: " .. entry_point)
+			local compiler = Compiler.FromFile(entry_point, config)
+
+			if on_compiler then on_compiler(compiler) end
+
+			analyzer.parsed_paths[entry_point] = true
+			analyzer.parsed_paths["./" .. entry_point] = true
+			local ok, err = compiler:Analyze(analyzer)
+
+			if not ok then
+				cli.print_error("Analysis failed for entry point " .. entry_point .. ": " .. tostring(err))
+			end
+		end
+
+		return analyzer, config
+	end
+
 	config.commands["self-check"] = {
 		description = "Analyze the whole project starting from multiple entry points and output statistics",
 		options = {
@@ -224,87 +262,51 @@ do -- custom commands specific for nattlua
 			},
 		},
 		cb = function(args, options, config, cli)
-			-- it checks from the entry points, so it wants what is wanted for that
-			config = cli.copy_and_deep_merge(config, config.entry_point_config or {})
 			local prof = require("test.helpers.jit_profiler").New{
 				file_url = "vscode://file/" .. io.popen("pwd"):read() .. "/${path}:${line}:1",
 			}
-			local Compiler = require("nattlua.compiler")
-			local entry_points = {
-				config.entry_point or
-				"./nattlua.lua",
-				"./language_server/main.lua",
-				"./language_server/lsp.lua",
-			}
-			local all_files = cli.get_files{
+			local count = 0
+			local analyzer, config = analyze_self_check(config, cli, function(compiler)
+				local original_OnDiagnostic = compiler.OnDiagnostic
+				compiler.OnDiagnostic = function(self, code, msg, severity, ...)
+					if not options["error-only"] or (severity == "error" or severity == "fatal") then
+						local t = table.pack{original_OnDiagnostic(self, code, msg, severity, ...)}
+						local max = tonumber(options["max-errors"])
+
+						if max and count >= max then
+							print("too many errors (> " .. max .. "), exiting")
+							os.exit(1)
+						end
+
+						count = count + 1
+						return table.unpack(t)
+					end
+				end
+			end)
+			local all_files = {}
+
+			for _, path in ipairs(cli.get_files{
 				path = "./*",
 				ignorefiles = config.ignorefiles,
 				ext = {".lua", ".nlua"},
-			}
-			-- filter out examples and other non-core files
-			local filtered = {}
-
-			for _, path in ipairs(all_files) do
+			}) do
+				-- examples and other files that are not part of nattlua are not checked
 				if not path:find("^examples/") and not path:find("^%./examples/") then
-					table.insert(filtered, path)
-				end
-			end
-
-			all_files = filtered
-			local analyzer_config = {}
-
-			for k, v in pairs(config.analyzer or {}) do
-				analyzer_config[k] = v
-			end
-
-			analyzer_config.working_directory = ("./")
-			local analyzer = require("nattlua.analyzer.analyzer").New(analyzer_config)
-
-			for _, entry_point in ipairs(entry_points) do
-				cli.print_success("Analyzing from entry point: " .. entry_point)
-				local compiler = Compiler.FromFile(entry_point, config)
-
-				do
-					local count = 0
-					local original_OnDiagnostic = compiler.OnDiagnostic
-					compiler.OnDiagnostic = function(self, code, msg, severity, ...)
-						if not options["error-only"] or (severity == "error" or severity == "fatal") then
-							local t = table.pack{original_OnDiagnostic(self, code, msg, severity, ...)}
-							local max = tonumber(options["max-errors"])
-
-							if max and count >= max then
-								print("too many errors (> " .. max .. "), exiting")
-								os.exit(1)
-							end
-
-							count = count + 1
-							return table.unpack(t)
-						end
-					end
-				end
-
-				analyzer.parsed_paths[entry_point] = true
-				analyzer.parsed_paths["./" .. entry_point] = true
-				local ok, err = compiler:Analyze(analyzer)
-
-				if not ok then
-					cli.print_error("Analysis failed for entry point " .. entry_point .. ": " .. tostring(err))
+					table.insert(all_files, path)
 				end
 			end
 
 			local total_statement_count = analyzer.statement_count or 0
-			local files_checked_via_imports = 0
 			local final_tracked = {}
+			local files_checked_via_imports = 0
 
 			for path, _ in pairs(analyzer.parsed_paths) do
 				local clean = path:gsub("^%./", "")
-				final_tracked[clean] = true
-			end
 
-			files_checked_via_imports = 0
-
-			for _ in pairs(final_tracked) do
-				files_checked_via_imports = files_checked_via_imports + 1
+				if not final_tracked[clean] then
+					final_tracked[clean] = true
+					files_checked_via_imports = files_checked_via_imports + 1
+				end
 			end
 
 			local unchecked_list = {}
@@ -333,6 +335,232 @@ do -- custom commands specific for nattlua
 			end
 
 			prof:Stop()
+		end,
+	}
+	config.commands["probe"] = {
+		description = "Show what the self-check analysis says of the expressions at a position each time it analyzes them: the type, the calls it is analyzed for and the variables in it",
+		usage = "nattlua probe path:line[:column] [--locals] [--diagnostics] [--max=n]",
+		options = {
+			{name = "locals", description = "also show what the variables named in the expression are there"},
+			{name = "diagnostics", description = "also show the diagnostics reported on that line"},
+			{name = "full", description = "show types with all of their fields, not a class by its name"},
+			{
+				name = "max",
+				description = "stop after this many times the position is analyzed (default 20)",
+				arg = "number",
+			},
+		},
+		cb = function(args, options, config, cli)
+			local target = assert(args[1], "expected path:line[:column]")
+			local target_path, target_line, target_column = target:match("^(.-):(%d+):?(%d*)$")
+			assert(target_path, "expected path:line[:column], got " .. target)
+			target_path = target_path:gsub("^%./", "")
+			target_line = tonumber(target_line)
+			target_column = tonumber(target_column)
+			local max = tonumber(options.max) or 20
+			local hits = 0
+			local previous_calls
+			local matches_code = {}
+
+			local function is_target_code(code)
+				if not code then return false end
+
+				local res = matches_code[code]
+
+				if res == nil then
+					local name = code:GetName():gsub("^@", ""):gsub("^%./", "")
+					res = name:sub(-#target_path) == target_path
+					matches_code[code] = res
+				end
+
+				return res
+			end
+
+			local function position(node)
+				local start, stop = node:GetStartStop()
+				local info = node.Code:SubPosToLineChar(start, stop)
+				return info, start, stop
+			end
+
+			local function location(node)
+				if not node or not node.Code then return "?" end
+
+				local info = position(node)
+				return node.Code:GetName():gsub("^@", "") .. ":" .. info.line_start .. ":" .. info.character_start
+			end
+
+			local function short(str, limit)
+				str = str:gsub("%s+", " ")
+
+				if #str > limit then str = str:sub(1, limit) .. " ..." end
+
+				return str
+			end
+
+			-- a table of a class is told by the name of the class (TTable, Token), as its fields can be all of the analyzer
+			local describe
+
+			-- the fields of a table, one level deep, the values of them as they are described otherwise
+			local function fields(obj)
+				local out = {}
+
+				for _, kv in ipairs(obj:GetData()) do
+					local ok, key = pcall(tostring, kv.key)
+					table.insert(out, (ok and key or "?") .. " = " .. describe(kv.val, true))
+				end
+
+				return "{" .. table.concat(out, ", ") .. "}"
+			end
+
+			function describe(obj, nested)
+				if options.full and not nested and obj.Type == "table" then return fields(obj) end
+
+				if obj.Type == "union" then
+					local out = {}
+
+					for i, member in ipairs(obj:GetData()) do
+						out[i] = describe(member, nested)
+					end
+
+					return #out == 0 and "<empty union>" or table.concat(out, " | ")
+				end
+
+				if obj.Type == "tuple" then
+					local out = {}
+
+					for i, member in ipairs(obj:GetData()) do
+						out[i] = describe(member)
+					end
+
+					if obj.Remainder then table.insert(out, describe(obj.Remainder) .. "...") end
+
+					return "(" .. table.concat(out, ", ") .. ")"
+				end
+
+				if obj.Type == "function" then
+					local input, output = obj:GetInputSignature(), obj:GetOutputSignature()
+					return "function=" .. (input and describe(input) or "?") .. ">" .. (output and describe(output) or "?")
+				end
+
+				if obj.Type == "table" then
+					local meta = obj:GetMetaTable()
+					local name = obj:GetName() or meta and meta.Type == "table" and meta:GetName()
+
+					if name and name.Type == "string" and name:GetData() then return name:GetData() end
+
+					-- a kind of type without a name is told by its Type, {Type = "number"}
+					local kind = obj:FindKeyValExact(require("nattlua.types.string").ConstString("Type"))
+
+					if kind and kind.val.Type == "string" and kind.val:GetData() then
+						return "{Type = \"" .. kind.val:GetData() .. "\"}"
+					end
+				end
+
+				local ok, str = pcall(tostring, obj)
+				return ok and str or "<" .. tostring(str) .. ">"
+			end
+
+			local META = require("nattlua.analyzer.analyzer")
+			local AnalyzeExpression = META.AnalyzeExpression
+
+			META.AnalyzeExpression = function(analyzer, node)
+				local obj, err = AnalyzeExpression(analyzer, node)
+
+				if is_target_code(node.Code) then
+					local info, start, stop = position(node)
+
+					if
+						info.line_start == target_line and
+						(
+							not target_column or
+							info.character_start == target_column
+						)
+					then
+						hits = hits + 1
+						local source = node.Code:GetString():sub(start, stop):match("^[^\n]*")
+						io.write(
+							("#%d %s:%d:%d %s (%s)\n"):format(
+								hits,
+								target_path,
+								info.line_start,
+								info.character_start,
+								source,
+								analyzer:GetCurrentAnalyzerEnvironment()
+							)
+						)
+						io.write(
+							"  type: " .. (
+									obj and
+									short(describe(obj), 400) or
+									"nothing, " .. short(require("nattlua.error_messages").ErrorMessageToString(err), 300)
+								) .. "\n"
+						)
+						local stack = analyzer:GetCallStack()
+						local calls = {}
+
+						for i = #stack, math.max(1, #stack - 5), -1 do
+							local frame = stack[i]
+							local body = frame.obj.GetFunctionBodyNode and frame.obj:GetFunctionBodyNode()
+							table.insert(
+								calls,
+								"  in " .. location(body or nil) .. " called at " .. location(frame.call_node or nil) .. "\n"
+							)
+						end
+
+						calls = table.concat(calls)
+
+						if calls == previous_calls then
+							io.write("  (analyzed for the same calls)\n")
+						else
+							io.write(calls)
+							previous_calls = calls
+						end
+
+						if options.locals then
+							local seen = {}
+
+							for name in source:gmatch("[%a_][%w_]*") do
+								if not seen[name] then
+									seen[name] = true
+									local upvalue = analyzer:FindLocalUpvalue(name)
+
+									if upvalue then
+										local val = analyzer:GetMutatedUpvalue(upvalue) or upvalue:GetValue()
+										local contract = val.GetContract and val:GetContract()
+										io.write(
+											"  " .. name .. " = " .. short(describe(val), options.full and 3000 or 300) .. (
+													contract and
+													contract ~= val and
+													" (contract " .. short(describe(contract), 150) .. ")" or
+													""
+												) .. "\n"
+										)
+									end
+								end
+							end
+						end
+
+						if hits >= max then
+							io.write("stopped after " .. max .. " times, see --max\n")
+							os.exit(0)
+						end
+					end
+				end
+
+				return obj, err
+			end
+
+			analyze_self_check(config, cli, function(compiler)
+				local original_OnDiagnostic = compiler.OnDiagnostic
+				compiler.OnDiagnostic = function(self, code, msg, severity, start, stop, ...)
+					if not options.diagnostics or not is_target_code(code) then return end
+
+					if code:SubPosToLineChar(start, stop).line_start ~= target_line then return end
+
+					return original_OnDiagnostic(self, code, msg, severity, start, stop, ...)
+				end
+			end)
+			io.write(hits .. " times\n")
 		end,
 	}
 end

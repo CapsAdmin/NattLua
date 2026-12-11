@@ -43,6 +43,7 @@ Every statement and expression is analyzed in one of two environments, `runtime`
 ## Debugging the analyzer
 
 - `print<|x|>` prints a type during analysis and is stripped from the output. Runtime `print(x)` also prints while analyzing, unless the config sets `disable_print`.
+- `luajit nattlua.lua probe path:line[:column]` runs the self-check analysis and prints, each time an expression starting there is analyzed, its type, the calls it is analyzed for (`--locals` adds the variables named in it, `--diagnostics` the diagnostics on that line). Use it when a diagnostic of the self-check does not reproduce in a small file: what a function is analyzed with depends on who calls it.
 - `§` runs the rest of the line as Lua during analysis, with `analyzer` and `env` in scope: `§print(env.runtime.x:GetUpvalue())`, `§print(analyzer:GetScope())`.
 
 ## Gotchas
