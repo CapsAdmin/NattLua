@@ -376,6 +376,10 @@ do
 				analyzer:Warning(error_messages.function_call_limit(self:GetFunctionBodyNode()))
 			end
 
+			if self.ReturnedNarrowing then
+				analyzer.narrowing_store:ApplyReturnedNarrowing(self.ReturnedNarrowing, input:GetData(), analyzer)
+			end
+
 			if self.scope and self.scope.throws then analyzer:EndFlow() end
 
 			return (self:GetOutputSignature()):CopyForReturn()

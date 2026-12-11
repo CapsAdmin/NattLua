@@ -181,3 +181,20 @@ analyze[[
         if s:IsLiteral() and s:GetData():sub(1, 1) == "@" then end
     end
 ]]
+-- a function without a declared signature that is called many times is not analyzed again, it still narrows
+analyze([[
+    local META = {}
+    META.__index = META
+    type META.@SelfArgument = {Data = string | false}
+
+    function META:IsLiteral()
+        return self.Data ~= false
+    end
+
+    local function f(s: META.@SelfArgument)
+]] .. string.rep("        local _ = s:IsLiteral()\n", 55) .. [[
+        if s:IsLiteral() then
+            attest.equal(s.Data, _ as string)
+        end
+    end
+]])
