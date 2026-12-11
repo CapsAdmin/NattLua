@@ -260,11 +260,13 @@ do -- custom commands specific for nattlua
 				description = "maximum number of errors to output before exiting (only applies with --error-only)",
 				arg = "number",
 			},
+			{name = "profile", description = "run with the profiler, which makes it a few times slower"},
 		},
 		cb = function(args, options, config, cli)
-			local prof = require("test.helpers.jit_profiler").New{
-				file_url = "vscode://file/" .. io.popen("pwd"):read() .. "/${path}:${line}:1",
-			}
+			local prof = options.profile and
+				require("test.helpers.jit_profiler").New{
+					file_url = "vscode://file/" .. io.popen("pwd"):read() .. "/${path}:${line}:1",
+				}
 			local count = 0
 			local analyzer, config = analyze_self_check(config, cli, function(compiler)
 				local original_OnDiagnostic = compiler.OnDiagnostic
@@ -334,7 +336,7 @@ do -- custom commands specific for nattlua
 				end
 			end
 
-			prof:Stop()
+			if prof then prof:Stop() end
 		end,
 	}
 	config.commands["probe"] = {
