@@ -150,7 +150,7 @@ local function get_argument_value(self--[[#: Analyzer]], arg--[[#: TypeObject]],
 	return val
 end
 
-local function shrink_union_to_function_signature(obj--[[#: TypeObject]])
+local function shrink_union_to_function_signature(obj--[[#: TUnion]])
 	local arg = Tuple()
 	local ret = Tuple()
 
