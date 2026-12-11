@@ -21,6 +21,8 @@ META.__index = META
 	inherited_context = any,
 	inverted_depth = number,
 	not_negatable = boolean,
+	partly_unknown = boolean,
+	track_count = number,
 	@MetaTable = META,
 }]]
 --[[#local type NarrowingStore = META.@SelfArgument]]
@@ -37,6 +39,9 @@ function META.new()
 			inherited_context = false,
 			inverted_depth = 0--[[# as number]],
 			not_negatable = false--[[# as boolean]],
+			partly_unknown = false--[[# as boolean]],
+			-- how many times something was tracked, an expression that does not change it says nothing of what it is in
+			track_count = 0--[[# as number]],
 		},
 		META
 	)
@@ -83,6 +88,18 @@ function META:TakeNotNegatable()
 	local not_negatable = self.not_negatable
 	self.not_negatable = false--[[# as boolean]]
 	return not_negatable
+end
+
+-- a part of an and that says nothing that is tracked, like f() in f() and x, can be the part that is false,
+-- so when the and is false nothing is known of the other parts, not even of them together
+function META:MarkPartlyUnknown()
+	self.partly_unknown = true--[[# as boolean]]
+end
+
+function META:TakePartlyUnknown()
+	local partly_unknown = self.partly_unknown
+	self.partly_unknown = false--[[# as boolean]]
+	return partly_unknown
 end
 
 -- The right side of an and or an or is analyzed knowing what the left side says, whatever the
@@ -166,6 +183,7 @@ function META:TrackUpvalueUnion(obj--[[#: TypeObject]], truthy_union--[[#: TypeO
 			scope = scope,
 		}
 	)
+	self.track_count = self.track_count + 1
 	return true
 end
 
@@ -223,6 +241,7 @@ function META:TrackTableIndexUnion(obj--[[#: TypeObject]], truthy_union--[[#: Ty
 			scope = scope,
 		}
 	)
+	self.track_count = self.track_count + 1
 end
 
 do
@@ -276,6 +295,9 @@ do
 							analyzer,
 							upv
 						)
+						-- it is what the checked value says, not a part of the condition of its own
+						local stack = self.tracked_objects_done[upv].stack
+						stack[#stack].sibling = true
 					end
 				end
 			end
@@ -688,6 +710,8 @@ do
 			-- what is told by a comparison, like ~=, is told the other way around
 			if not top or not top.truthy or not top.falsy or top.inverted then return end
 
+			if top.sibling then goto continue end
+
 			-- a variable that is not in the scope that the condition is in, like one of a type function that was called in it, is not
 			-- what it says anything of
 			local visible = true
@@ -712,6 +736,8 @@ do
 			if not known then
 				table.insert(entries, {data = data, truthy = top.truthy, falsy = top.falsy})
 			end
+
+			::continue::
 		end
 
 		-- it is only known of two, when one is as it is in the condition the other is not
@@ -764,6 +790,8 @@ do
 					end
 				end
 			end
+
+			::continue::
 		end
 	end
 end
@@ -801,7 +829,10 @@ do
 
 		if negate and not scope:GetNarrowingsNegatable() then
 			-- one of the parts of an and is not true, it is not known which, but it is known of them together
-			self:RegisterImplications(tracked_objects, analyzer)
+			if not scope:GetNarrowingsPartlyUnknown() then
+				self:RegisterImplications(tracked_objects, analyzer)
+			end
+
 			return
 		end
 

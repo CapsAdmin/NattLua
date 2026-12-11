@@ -248,6 +248,8 @@ META:GetSet("TrackedNarrowings", false--[[# as any]])
 -- what is known when the condition of the scope is true can't be turned around to what is known
 -- when it is false if the condition has an and in it, as only one of its parts has to be false
 META:GetSet("NarrowingsNegatable", true--[[# as boolean]])
+-- a part of the condition is not tracked, see NarrowingStore:MarkPartlyUnknown
+META:GetSet("NarrowingsPartlyUnknown", false--[[# as boolean]])
 
 function META:FindTrackedUpvalue(upvalue--[[#: any]])
 	local objects = self:GetTrackedNarrowings()
@@ -648,6 +650,7 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		ElseConditionalScope = false,
 		ConditionalScope = false,
 		NarrowingsNegatable = true,
+		NarrowingsPartlyUnknown = false,
 		TrackedUpvalues = false,
 		TrackedTables = false,
 		Truthy = false,

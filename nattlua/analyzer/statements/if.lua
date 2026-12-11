@@ -38,8 +38,10 @@ return {
 				end
 
 				self.narrowing_store:TakeNotNegatable()
+				self.narrowing_store:TakePartlyUnknown()
 				local obj = self:AnalyzeConditionalExpression(exp)
 				local negatable = not self.narrowing_store:TakeNotNegatable()
+				local partly_unknown = self.narrowing_store:TakePartlyUnknown()
 
 				if else_scope then
 					self:PopConditionalScope()
@@ -54,6 +56,7 @@ return {
 							tracked_objects = self.narrowing_store:GetTrackedObjects(nil, nil, self),
 							obj = obj,
 							negatable = negatable,
+							partly_unknown = partly_unknown,
 						}
 					)
 					self.narrowing_store:ClearTracked()
@@ -65,6 +68,7 @@ return {
 							tracked_objects = self.narrowing_store:GetTrackedObjects(nil, nil, self),
 							obj = obj,
 							negatable = negatable,
+							partly_unknown = partly_unknown,
 						}
 					)
 				end
@@ -166,6 +170,7 @@ return {
 							tracked_objects = blocks[#blocks] and blocks[#blocks].tracked_objects,
 							obj = prev_obj,
 							negatable = blocks[#blocks] and blocks[#blocks].negatable,
+							partly_unknown = blocks[#blocks] and blocks[#blocks].partly_unknown,
 							is_else = true,
 						}
 					)
@@ -197,6 +202,8 @@ return {
 			scope.IfExecution = execution
 
 			if block.negatable == false then scope:SetNarrowingsNegatable(false) end
+
+			if block.partly_unknown then scope:SetNarrowingsPartlyUnknown(true) end
 
 			-- Snapshot constraint store for this branch (isolation)
 			self.constraint_store:PushScope()

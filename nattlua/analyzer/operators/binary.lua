@@ -897,11 +897,14 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeO
 	end
 
 	if op == "and" then
+		local track_count = self.narrowing_store.track_count
 		l = self:Assert(self:AnalyzeExpression(node.left))
 
 		if l.Type == "union" then
 			self.narrowing_store:TrackUpvalueUnion(l, l:GetTruthy(), l:GetFalsy(), nil, self)
 		end
+
+		local left_tracked = self.narrowing_store.track_count ~= track_count
 
 		-- attest.equal(nil and 1, nil)
 		if l:IsCertainlyFalse() then
@@ -939,6 +942,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeO
 			-- Apply relational narrowing so the right side sees narrowed values
 			self.constraint_store:ApplyRelationalNarrowing(self:GetScope())
 
+			track_count = self.narrowing_store.track_count
 			self.narrowing_store:PushTruthyExpressionContext()
 			r = self:Assert(self:AnalyzeExpression(node.right))
 			self.narrowing_store:PopTruthyExpressionContext()
@@ -948,6 +952,16 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeO
 
 			if r.Type == "union" then
 				self.narrowing_store:TrackUpvalueUnion(r, r:GetTruthy(), r:GetFalsy(), nil, self)
+			end
+
+			if
+				not left_tracked and
+				l:IsFalsy()
+				or
+				self.narrowing_store.track_count == track_count and
+				r:IsFalsy()
+			then
+				self.narrowing_store:MarkPartlyUnknown()
 			end
 
 			-- Merge: union domains from both branches of the and-expression

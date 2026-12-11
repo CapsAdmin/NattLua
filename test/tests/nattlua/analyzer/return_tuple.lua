@@ -85,3 +85,26 @@ analyze[[
     attest.equal(y, _ as string | nil)
     attest.equal(z, _ as number | nil)
 ]]
+-- what an early return with a part that is not tracked says is nothing, the values of a tuple stay correlated
+analyze[[
+    local function inner(x: number): (true, nil) | (false, {[number] = string})
+        if x > 1 then return true end
+        return false, {"no"}
+    end
+    local function f(): boolean return math.random() > 0.5 end
+    local function need(r: {[number] = string}) end
+
+    local function A(x: number)
+        local ok, reason = inner(x)
+        if f() and not ok then return end
+        if not ok then need(reason) end
+    end
+    A(_ as number)
+
+    local function B(x: number)
+        local ok, reason = inner(x)
+        if not ok and f() then return end
+        if not ok then need(reason) end
+    end
+    B(_ as number)
+]]
