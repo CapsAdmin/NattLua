@@ -179,7 +179,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: Node]], func-
 end
 
 local function analyze_return_types(self--[[#: Analyzer]], node--[[#: Node]], func--[[#: any]])
-	local ret = {}
+	local ret = {}--[[# as List<|TypeObject|>]]
 
 	if node.return_types then
 		-- TODO:

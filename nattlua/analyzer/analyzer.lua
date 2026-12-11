@@ -80,7 +80,7 @@ do
 	-- the loops in it, the code after it in the loop it is in runs when it is not taken either way
 	local function jumps_to_end_of_loop(node--[[#: Node]])--[[#: boolean]]
 		local name = node.tokens["identifier"]:GetValueString()
-		local parent = node.parent
+		local parent--[[#: Node | false]] = node.parent
 
 		while parent do
 			if loop_statements[parent.Type] then

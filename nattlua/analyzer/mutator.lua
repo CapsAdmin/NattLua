@@ -629,6 +629,9 @@ do -- upvalues
 	end
 
 	function LinearMutator:Resolve(scope--[[#: LexicalScope]], obj--[[#: TypeObject]])
+		-- nothing was tracked yet
+		if not self.mutations then return nil end
+
 		return M.SolveMutations(self.mutations, scope, obj)
 	end
 

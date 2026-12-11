@@ -379,7 +379,8 @@ end
 function META.FromFile(path--[[#: string]], config)
 	config = copy_config(config or {})
 	config.file_path = config.file_path or path
-	config.file_name = config.file_name or "@" .. path
+	local file_name = config.file_name or "@" .. path
+	config.file_name = file_name
 	local f, err = io.open(path, "rb")
 
 	if not f then return nil, err end
@@ -389,13 +390,14 @@ function META.FromFile(path--[[#: string]], config)
 
 	if not code then return nil, path .. " empty file" end
 
-	return META.New(code, config.file_name, config)
+	return META.New(code, file_name, config)
 end
 
 function META.Load(code, name--[[#: string]], config)
 	config = copy_config(config or {})
-	config.file_name = config.file_name or name
-	local obj = META.New(code, config.file_name, config)
+	local file_name = config.file_name or name
+	config.file_name = file_name
+	local obj = META.New(code, file_name, config)
 	local code, err = obj:Emit()
 
 	if not code then return nil, err end

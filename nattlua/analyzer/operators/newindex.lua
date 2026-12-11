@@ -1,4 +1,4 @@
---[[#local type { TTable, TFunction } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { TTable, TFunction, TUnion } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local ipairs = ipairs
@@ -14,7 +14,7 @@ local error_messages = require("nattlua.error_messages")
 local shared = require("nattlua.types.shared")
 return {
 	NewIndex = function(META--[[#: ref any]])
-		local function newindex_union(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], val--[[#: TypeObject]])
+		local function newindex_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[[#: TypeObject]], val--[[#: TypeObject]])
 			for _, v in ipairs(obj:GetData()) do
 				analyzer:NewIndexOperator(v, key, val)
 			end

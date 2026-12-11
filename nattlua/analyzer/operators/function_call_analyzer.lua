@@ -36,11 +36,13 @@ local function should_expand(arg--[[#: TypeObject]], contract--[[#: TypeObject]]
 	return false
 end
 
-local function get_all_values(val--[[#: TypeObject]])
+local function get_all_values(val--[[#: TypeObject]])--[[#: List<|TypeObject|>]]
 	if val.Type == "range" then
 		-- extract min and max as separate values like a union, not as a range
 		-- TODO: also include Number, because we have no idea what's between the range
-		return {(val--[[# as TRange]]):GetMinNumber(), (val--[[# as TRange]]):GetMaxNumber(), Number()}
+		return {val:GetMinNumber(), val:GetMaxNumber(), Number()}
+	elseif val.Type ~= "union" then
+		return {val}
 	else
 		local out = {}
 
