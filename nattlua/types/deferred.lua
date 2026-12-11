@@ -118,7 +118,7 @@ function META:IsCertainlyNotNil()--[[#: boolean]]
 	return unwrapped:IsCertainlyNotNil()
 end
 
-function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: any]]
+function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: TDeferred]]
 	map = map or {}
 
 	if map[self] then return map[self] end
@@ -151,7 +151,8 @@ function META:Get(key--[[#: TBaseType]])--[[#: any, string | nil]]
 	return unwrapped:Get(key)
 end
 
-function META:__index(key--[[#: any]])--[[#: any]]
+-- analyzed for each key, so that a method of it is that method
+function META:__index(key--[[#: ref any]])
 	if key == "Type" then
 		local unwrapped = META.Unwrap(self)
 
