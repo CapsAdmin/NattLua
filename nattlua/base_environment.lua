@@ -173,7 +173,7 @@ return {
 
 		typesystem_env.string_metatable:Set(
 			new_bootstrap_key(bootstrap_keys, "__index"),
-			assert(typesystem_env:Get(LStringNoMeta("string")), "failed to find string table")
+			(assert(typesystem_env:Get(LStringNoMeta("string")), "failed to find string table"))
 		)
 
 		for _, key in ipairs(bootstrap_keys) do
