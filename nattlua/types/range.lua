@@ -210,12 +210,10 @@ function META.BinaryOperator(l--[[#: TRange]], r--[[#: TRange | TNumber]], op--[
 		local rmin, rmax
 
 		if r.Type == "range" then
-			rmin, rmax = (r--[[# as TRange]]):GetMin(), (r--[[# as TRange]]):GetMax()
-		elseif r.Type == "number" and r:GetData() then
-			rmin = r:GetData()
-			rmax = rmin
+			rmin, rmax = r:GetMin(), r:GetMax()
 		else
-			rmin, rmax = -math_huge, math_huge
+			local data = r:GetData()
+			rmin, rmax = data or -math_huge, data or math_huge
 		end
 
 		if type(lmin--[[# as any]]) == "number" and type(lmax--[[# as any]]) == "number" and type(rmin--[[# as any]]) == "number" then
@@ -227,8 +225,8 @@ function META.BinaryOperator(l--[[#: TRange]], r--[[#: TRange | TNumber]], op--[
 
 	if r.Type == "range" then
 		return META.New(
-			assert(l.MinNumber:BinaryOperator(r.MinNumber, op)),
-			assert(l.MaxNumber:BinaryOperator(r.MaxNumber, op))
+			assert(l.MinNumber:NumberOperator(r.MinNumber, op)),
+			assert(l.MaxNumber:NumberOperator(r.MaxNumber, op))
 		)
 	else
 		local r_min = r
@@ -243,7 +241,7 @@ function META.BinaryOperator(l--[[#: TRange]], r--[[#: TRange | TNumber]], op--[
 				r_max = LNumber(num - 1)
 			end
 
-			return META.New(assert(l.MinNumber:BinaryOperator(r_min, op)), r_max)
+			return META.New(assert(l.MinNumber:NumberOperator(r_min, op)), r_max)
 		else
 			if not num then
 				r_min = LNumber(-math.huge)
@@ -251,8 +249,8 @@ function META.BinaryOperator(l--[[#: TRange]], r--[[#: TRange | TNumber]], op--[
 			end
 
 			return META.New(
-				assert(l.MinNumber:BinaryOperator(r_min, op)),
-				assert(l.MaxNumber:BinaryOperator(r_max, op))
+				assert(l.MinNumber:NumberOperator(r_min, op)),
+				assert(l.MaxNumber:NumberOperator(r_max, op))
 			)
 		end
 	end

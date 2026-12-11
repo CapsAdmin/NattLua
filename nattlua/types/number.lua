@@ -1,3 +1,4 @@
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --ANALYZE
 local math = _G.math
 local assert = _G.assert
@@ -39,7 +40,7 @@ end
 }]]
 local VERSION--[[#: string]] = jit and "LUAJIT" or _VERSION
 
-local function compute_hash(num--[[#: nil | number]])
+local function compute_hash(num--[[#: number | false | nil]])
 	if not num then return "N" end
 
 	local s = tostring(tonumber(num))
@@ -53,7 +54,7 @@ local function compute_hash(num--[[#: nil | number]])
 	return s
 end
 
-function META.New(data--[[#: number | nil]])
+function META.New(data--[[#: number | false | nil]])
 	return META.NewObject{
 		Type = META.Type,
 		Data = data or false,
@@ -199,28 +200,37 @@ do
 		end
 	end
 
+	-- two numbers give a number, a range is only made with a range
+	function META.NumberOperator(l--[[#: TNumber]], r--[[#: TNumber]], op--[[#: string]])--[[#: (TNumber, nil) | (nil, Reason)]]
+		local func = (operators--[[# as Map<|string, any|>]])[op]
+
+		if not func then return nil, error_messages.binary(op, l, r) end
+
+		local ldata, rdata = l.Data, r.Data
+
+		if not ldata or not rdata then return Number() end
+
+		return LNumber(func(ldata, rdata))
+	end
+
 	function META.BinaryOperator(l--[[#: TNumber]], r--[[#: TBaseType]], op--[[#: string]])
+		if r.Type ~= "range" then return l:NumberOperator(r, op) end
+
 		local func = (operators--[[# as Map<|string, any|>]])[op]
 
 		if not func then return nil, error_messages.binary(op, l, r) end
 
 		if l.Data == false then return Number() end
 
-		if r.Type == "range" then
-			local l_min = l.Data
-			local l_max = l.Data
-			local r_min = r:GetMin()
-			local r_max = r:GetMax()
-			local result = require("nattlua.types" .. ".range").NumberRangeOperator(op, l_min, r_min, r_max)
+		local l_min = l.Data
+		local l_max = l.Data
+		local r_min = r:GetMin()
+		local r_max = r:GetMax()
+		local result = require("nattlua.types" .. ".range").NumberRangeOperator(op, l_min, r_min, r_max)
 
-			if result then return result end
+		if result then return result end
 
-			return LNumberRange(func(l_min, r_min), func(l_max, r_max))
-		end
-
-		if r.Data == false then return Number() end
-
-		return LNumber(func(assert(l.Data), assert(r.Data)))
+		return LNumberRange(func(l_min, r_min), func(l_max, r_max))
 	end
 end
 
