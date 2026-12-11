@@ -402,6 +402,130 @@ function _G.run_single_test(test)
 		test_file_count = test_file_count + 1
 	end
 
+	-- The tests of the language server as a process of its own mostly wait for what it says, so each file of
+	-- them is run in a process of its own while the other tests run in this one. NATTLUA_TEST_SERIAL=1 runs
+	-- them here, one after the other
+	local function is_process_test(test)
+		return test.name:find("^language_server/e2e_") ~= nil
+	end
+
+	-- the processors this process can run on, which are fewer than the machine has when it is limited to some
+	local function processor_count()
+		local ok, ffi = pcall(require, "ffi")
+
+		if ok and ffi.os == "Linux" then
+			pcall(ffi.cdef, "int sched_getaffinity(int pid, size_t cpusetsize, void *mask);")
+			local mask = ffi.new("uint8_t[128]")
+			local ok, result = pcall(function()
+				return ffi.C.sched_getaffinity(0, 128, mask)
+			end)
+
+			if ok and result == 0 then
+				local count = 0
+
+				for i = 0, 127 do
+					local byte = mask[i]
+
+					while byte > 0 do
+						count = count + bit.band(byte, 1)
+						byte = bit.rshift(byte, 1)
+					end
+				end
+
+				if count > 0 then return count end
+			end
+		end
+
+		return 2
+	end
+
+	local function start_process_test(entry)
+		local process = require("test.helpers.process")
+		local interpreter = arg and arg[-1] or "luajit"
+		-- the filter is the whole path, which only that file has
+		entry.process = process.Spawn({interpreter, "nattlua.lua", "test", entry.test.path})
+		entry.process:CloseInput()
+		entry.started = get_time()
+	end
+
+	local function finish_process_test(entry)
+		local proc = entry.process
+		entry.done = true
+		local output = (proc.stdout .. proc.stderr):gsub("\27%[[%d;]*m", "")
+		local count = tonumber(output:match("ran (%d+) tests in"))
+
+		if proc.exit_status ~= 0 or not count then
+			entry.failed = output
+			return
+		end
+
+		total_test_count = total_test_count + count
+		test_file_count = test_file_count + 1
+		current_test_name = entry.test.name
+		update_test_line("DONE", format_time(get_time() - entry.started), ansi.wrap(ansi.dim, "  own process"))
+	end
+
+	-- takes the tests that are run in processes of their own out of the list and starts them
+	function _G.start_process_tests(tests, profiling)
+		local list = {queued = {}, running = {}, max = math.max(1, processor_count() - 1)}
+
+		-- a single file is run here, and a profile is of everything
+		if #tests < 2 or profiling or os.getenv("NATTLUA_TEST_SERIAL") then return list end
+
+		for i = #tests, 1, -1 do
+			if is_process_test(tests[i]) then
+				table.insert(list.queued, 1, {test = table.remove(tests, i)})
+			end
+		end
+
+		_G.pump_process_tests(list)
+		return list
+	end
+
+	-- reads what they say, notes the ones that ended and starts the next ones
+	function _G.pump_process_tests(list)
+		for i = #list.running, 1, -1 do
+			local entry = list.running[i]
+			entry.process:Pump(0)
+
+			if entry.process:Wait(0) ~= nil then
+				finish_process_test(entry)
+				table.remove(list.running, i)
+				table.insert(list, entry)
+			end
+		end
+
+		while list.queued[1] and #list.running < list.max do
+			local entry = table.remove(list.queued, 1)
+			start_process_test(entry)
+			table.insert(list.running, entry)
+		end
+	end
+
+	function _G.finish_process_tests(list)
+		while list.running[1] or list.queued[1] do
+			_G.pump_process_tests(list)
+
+			if list.running[1] then list.running[1].process:Pump(0.05) end
+		end
+
+		for _, entry in ipairs(list) do
+			if entry.failed then
+				error("failed to run " .. entry.test.path .. " in a process of its own:\n" .. entry.failed, 2)
+			end
+		end
+	end
+
+	-- the processes are not left running when a test here failed
+	function _G.kill_process_tests(list)
+		for _, entry in ipairs(list.running) do
+			entry.process:Kill()
+		end
+
+		list.queued = {}
+		list.running = {}
+	end
+
 	function _G.end_tests()
 		local luajit_startup_time = _G.EARLY_STARTUP_TIME or 0
 		local actual_total = os.clock() - luajit_startup_time
