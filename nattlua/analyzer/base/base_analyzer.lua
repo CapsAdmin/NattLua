@@ -557,7 +557,8 @@ return function(META--[[#: ref any]])
 		do
 			for _, type in ipairs{"Function", "Table", "Tuple", "Union"} do
 				local push, get, get_offset, pop = META:SetupContextValue("current_type_" .. type)
-				META["PushCurrentType" .. type] = function(self, obj--[[#: TypeObject]])
+				-- nil is that there is none, as in what __index is called for while a table is made
+				META["PushCurrentType" .. type] = function(self, obj--[[#: TypeObject | nil]])
 					push(self, obj)
 				end
 				META["PopCurrentType" .. type] = function(self--[[#: Analyzer]])
