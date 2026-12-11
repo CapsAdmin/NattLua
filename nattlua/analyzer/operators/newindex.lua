@@ -145,8 +145,8 @@ return {
 							;(obj--[[# as TTable]]):SetExplicit(key, val)
 						end
 					end
-				elseif analyzer:IsTypesystem() then
-					return obj:GetContract():SetExplicit(key, val)
+				elseif analyzer:IsTypesystem() and contract.Type == "table" then
+					return contract:SetExplicit(key, val)
 				end
 			end
 
