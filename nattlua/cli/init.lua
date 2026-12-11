@@ -280,7 +280,7 @@ config.commands["check"] = {
 				end
 			end
 
-			local list = {}
+			local list = {}--[[# as List<|{path = string, analyzed = number, total = number, ratio = number}|>]]
 
 			for root, file in pairs(files) do
 				local total = math.max(count(root, root.Code, {}), file.analyzed)

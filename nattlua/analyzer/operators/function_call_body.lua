@@ -175,7 +175,7 @@ local function shrink_union_to_function_signature(obj--[[#: TypeObject]])
 	return Function(arg, ret)
 end
 
-local function check_argument_against_contract(self--[[#: Analyzer]], arg--[[#: TypeObject]], contract--[[#: TypeObject]], i--[[#: number]])
+local function check_argument_against_contract(self--[[#: Analyzer]], arg--[[#: TypeObject | nil]], contract--[[#: TypeObject]], i--[[#: number]])
 	local ok, reason
 
 	-- f(1, ...) passes whatever ... holds, the value of this parameter is the first of those

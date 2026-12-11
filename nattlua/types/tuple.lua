@@ -94,8 +94,8 @@ function META:Merge(tup--[[#: TTuple]])--[[#: TTuple]]
 end
 
 local function copy_val(
-	val--[[#: TBaseType]],
-	map--[[#: Map<|any, TTuple|>]],
+	val--[[#: TBaseType | false]],
+	map--[[#: Map<|any, any|>]],
 	copy_tables--[[#: boolean | nil]]
 )
 	if not val then return val end
@@ -107,7 +107,7 @@ local function copy_val(
 	return assert(map[val])
 end
 
-function META:Copy(map--[[#: Map<|any, TTuple|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: TTuple]]
+function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: TTuple]]
 	map = map or {}
 	local existing = map[self]
 

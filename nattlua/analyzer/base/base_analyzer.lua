@@ -35,7 +35,7 @@ return function(META--[[#: ref any]])
 	require("nattlua.analyzer.base.scopes")(META)
 	require("nattlua.analyzer.base.error_handling")(META)
 
-	function META:AnalyzeRootStatement(statement, a--[[#: TypeObject]], b--[[#: TypeObject]], c, d, e, f)
+	function META:AnalyzeRootStatement(statement, a--[[#: TypeObject | nil]], b--[[#: TypeObject | nil]], c, d, e, f)
 		--if not a and self.analyzed_root_statements[statement] then
 		--return self.analyzed_root_statements[statement]:Copy({}, true)
 		--end

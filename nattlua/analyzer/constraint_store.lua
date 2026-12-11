@@ -530,7 +530,7 @@ function META:GetSourceValues(union--[[#: TypeObject]])
 end
 
 -- Get the original value that produced a specific result value
-function META:GetOriginalValue(union--[[#: TypeObject]], result_value--[[#: TypeObject]])--[[#: TypeObject]]
+function META:GetOriginalValue(union--[[#: TypeObject]], result_value--[[#: TypeObject]])--[[#: TypeObject | nil]]
 	local source_map = self.source_values[union]
 
 	if not source_map then return nil end
@@ -698,7 +698,7 @@ end
 
 -- Narrow a domain (union or range) against a literal numeric value
 -- Returns narrowed domain or nil if no change
-function META:NarrowDomainByLiteral(domain--[[#: TypeObject]], literal_val--[[#: TypeObject]], op--[[#: string]])--[[#: TypeObject, boolean | nil]]
+function META:NarrowDomainByLiteral(domain--[[#: TypeObject]], literal_val--[[#: TypeObject]], op--[[#: string]])--[[#: TypeObject | nil, boolean | nil]]
 	local lit_num = extract_numeric(literal_val)
 
 	if not lit_num then return nil end
@@ -1368,7 +1368,7 @@ end
 
 -- Compute the result of an arithmetic constraint
 -- Handles equality correlation: if left==right, only compute matching pairs
-function META:ComputeArithmetic(constraint--[[#: Constraint]])--[[#: TypeObject]]
+function META:ComputeArithmetic(constraint--[[#: Constraint]])--[[#: TypeObject | nil]]
 	-- Use GetEffectiveDomain to fall back to upvalue's own value when domain is nil/empty
 	local left_domain = constraint.left and self:GetEffectiveDomain(constraint.left)
 	-- For right operand: use domain if it's an upvalue, otherwise use the literal value directly

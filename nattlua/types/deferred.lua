@@ -125,8 +125,9 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	if unwrapped ~= self then return unwrapped:Copy(map, copy_tables) end
 
 	map = map or {}
+	local existing = map[self]
 
-	if map[self] then return map[self] end
+	if existing then return existing end
 
 	local copy = self.New()
 	map[self] = copy

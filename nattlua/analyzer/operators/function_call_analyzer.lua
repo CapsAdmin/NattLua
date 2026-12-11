@@ -122,7 +122,8 @@ local function unpack_union_tuples(obj--[[#: TypeObject]], input--[[#: TTuple]])
 	local has_expandable_args = false
 
 	for i, val in ipairs(packed_args) do
-		if should_expand(val, input_signature:GetWithNumber(i)) then
+		-- the arguments are as many as the signature has, see GetSafeLength
+		if should_expand(val, assert(input_signature:GetWithNumber(i))) then
 			argument_options[i] = get_all_values(val)
 			has_expandable_args = true
 		else

@@ -525,7 +525,7 @@ return function(META--[[#: ref any]])
 		self:PopCurrentExpression()
 	end
 
-	function META:Return(node--[[#: Node]], types--[[#: TypeObject]])
+	function META:Return(node--[[#: Node]], types--[[#: List<|TypeObject|>]])
 		local scope = self:GetScope()
 		local function_scope = scope:GetNearestFunctionScope()
 
