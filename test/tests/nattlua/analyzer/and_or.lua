@@ -119,3 +119,16 @@ analyze[[
     end
     I(_ as A | B | nil)
 ]]
+-- what one side of an or says of a variable is not what it is when the other side is what is true
+analyze[[
+    local type A = {Type = "a"}
+    local type B = {Type = "b"}
+    local function f(l: A | B, r: A | B)
+        if l.Type == "a" or r.Type == "a" then
+            attest.equal(l, _ as A | B)
+        else
+            attest.equal(l, _ as B)
+        end
+    end
+    f(_ as A | B, _ as A | B)
+]]

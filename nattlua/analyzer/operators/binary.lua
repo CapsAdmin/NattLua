@@ -1044,6 +1044,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (Type
 			return Union({l, r}):Simplify()
 		end
 	elseif op == "or" then
+		local heights_before = self.narrowing_store:GetStackHeights()
 		self.narrowing_store:PushFalsyExpressionContext()
 		l = self:Assert(self:AnalyzeExpression(node.left))
 		self.narrowing_store:PopFalsyExpressionContext()
@@ -1051,6 +1052,8 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (Type
 		if l.Type == "union" then
 			self.narrowing_store:TrackUpvalueUnion(l, l:GetTruthy(), l:GetFalsy(), nil, self)
 		end
+
+		local heights_middle = self.narrowing_store:GetStackHeights()
 
 		if l:IsCertainlyFalse() then
 			self.narrowing_store:PushFalsyExpressionContext()
@@ -1101,6 +1104,8 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (Type
 			if r.Type == "union" then
 				self.narrowing_store:TrackUpvalueUnion(r, r:GetTruthy(), r:GetFalsy(), nil, self)
 			end
+
+			self.narrowing_store:JoinDisjunction(heights_before, heights_middle)
 
 			-- Merge: union domains from both branches of the or-expression
 			-- Main store has left-branch state; forked store has right-branch state

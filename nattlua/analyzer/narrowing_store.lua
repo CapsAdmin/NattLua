@@ -147,6 +147,42 @@ function META:JoinConjunction(before--[[#: Map<|any, number|>]], middle--[[#: Ma
 	end
 end
 
+-- an or is true when one of its sides is, so what one side says of a variable the other side does not say
+-- anything of is not what it is when the or is true: if x == 1 or y == 2 then x can be anything. What it is
+-- when the or is false is still what that side says when it is false
+function META:JoinDisjunction(before--[[#: Map<|any, number|>]], middle--[[#: Map<|any, number|>]])
+	for _, data in ipairs(self.tracked_objects) do
+		if data.kind == "upvalue" then
+			local stack = data.stack
+			local from = (before[data] or 0) + 1
+			local mid = middle[data] or 0
+			local on_left = mid >= from
+			local on_right = #stack > mid
+
+			if on_left ~= on_right then
+				local top = stack[#stack]
+				local truthy = Union()
+
+				if top.truthy then truthy:AddType(top.truthy) end
+
+				if top.falsy then truthy:AddType(top.falsy) end
+
+				for i = #stack, from, -1 do
+					stack[i] = nil
+				end
+
+				stack[from] = {
+					truthy = truthy,
+					falsy = top.falsy,
+					inverted = top.inverted,
+					scope = top.scope,
+					sibling = top.sibling,
+				}
+			end
+		end
+	end
+end
+
 -- The right side of an and or an or is analyzed knowing what the left side says, whatever the
 -- expression is part of. In not (a and b) the b is still analyzed knowing a is true, only what is
 -- known of the whole is turned around. Returns what to give to RestoreInversion

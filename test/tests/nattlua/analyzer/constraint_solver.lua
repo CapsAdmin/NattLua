@@ -1084,8 +1084,8 @@ analyze([[
     local y: 1 | 2
 
     if x == 1 or y == 2 then
-        -- Both variables narrowed by truthy/falsy tracking from or-condition
-        attest.equal(x + y, _ as 3)
+        -- x is anything when y == 2 is what is true, and y when x == 1 is: (1, 1), (1, 2) and (2, 2)
+        attest.equal(x + y, _ as 2 | 3 | 4)
     end
 ]])
 analyze([[
@@ -1134,8 +1134,8 @@ analyze([[
     local y: 1 | 2 | 3
 
     if x ~= 1 or y ~= 3 then
-        -- Truthy/falsy tracking narrows based on union of both branches
-        attest.equal(x + y, _ as 3 | 4 | 5)
+        -- only x == 1 and y == 3 together is not this, every other pair is
+        attest.equal(x + y, _ as 2 | 3 | 4 | 5 | 6)
     end
 ]])
 analyze([[
