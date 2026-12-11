@@ -28,10 +28,14 @@ function META:Unwrap(visited--[[#: any]])--[[#: any]]
 	return ref
 end
 
-function META:IsResolved()--[[#: any]]
+function META:IsResolved()--[[#: boolean]]
 	local ref = self:GetReference()
+
+	if ref and ref ~= self then return true end
+
 	local upv = self:GetUpvalue()
-	return (ref and ref ~= self) or (upv and upv:GetValue() and upv:GetValue() ~= self)
+	local val = upv and upv:GetValue()
+	return val and val ~= self or false
 end
 
 function META:IsTruthy()--[[#: boolean]]
