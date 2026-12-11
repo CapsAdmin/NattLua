@@ -2943,3 +2943,20 @@ analyze[[
 
     f(setmetatable({Type = "a", a_field = 1}, A))
 ]]
+-- what a method of a union of classes returns is all of what it returns
+analyze[[
+    local A = {}
+    A.__index = A
+    type A.@SelfArgument = {Type = "a"}
+    function A:Get(): (number, nil) | (false, string) return 1, nil end
+    local B = {}
+    B.__index = B
+    type B.@SelfArgument = {Type = "b"}
+    function B:Get(): (number, nil) | (false, string) return false, "no" end
+    local function need(s: string) end
+    local function f(x: A.@SelfArgument | B.@SelfArgument)
+        local val, err = x:Get()
+        if not val then need(err) end
+    end
+    f(setmetatable({Type = "a"}, A))
+]]

@@ -8,6 +8,7 @@ local ipairs = _G.ipairs
 local Union = require("nattlua.types.union").Union
 local Tuple = require("nattlua.types.tuple").Tuple
 local Nil = require("nattlua.types.symbol").Nil
+local Any = require("nattlua.types.any").Any
 local AnalyzeImport = require("nattlua.analyzer.expressions.import").AnalyzeImport
 local AnalyzeRequire = require("nattlua.analyzer.expressions.require").AnalyzeRequire
 
@@ -141,16 +142,24 @@ return {
 				local tup = own and postfix_call(self, self_arg, node, own)
 
 				if tup then
-					local s = self:GetFirstValue(tup)
+					-- all of what it returns, local val, err = x:b() is told by each of them together. What any returns
+					-- is any number of anything, which is any to the others
+					local val = self_arg.Type == "any" and Any() or
+						tup.Type == "tuple" and
+						tup:HasOneValue() and
+						tup:GetWithNumber(1) or
+						tup
 
-					if s and not (s.Type == "union" and s:IsEmpty()) then
-						if returned_tuple then returned_tuple:AddType(s) end
-
-						returned_tuple = returned_tuple or Union({s})
+					if not (val.Type == "union" and val:IsEmpty()) then
+						returned_tuple = returned_tuple or Union()
+						returned_tuple:AddType(val)
 					end
 				end
 			end
 		end
+
+		-- like a function that returns a union of tuples, it is in a tuple
+		if returned_tuple and returned_tuple:HasTuples() then returned_tuple = Tuple({returned_tuple}) end
 
 		if not returned_tuple then
 			local val, err = postfix_call(self, self_arg, node, callable)
