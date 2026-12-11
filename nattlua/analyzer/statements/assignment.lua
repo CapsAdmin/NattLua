@@ -246,7 +246,21 @@ return {
 				if not right[left_pos] then
 					-- make a copy of the contract and use it
 					-- so the value can change independently from the contract
-					val = contract:Copy()
+					-- a class type is not a value, a copy of a union keeps the class types in it
+					if
+						self:IsRuntime() and
+						(
+							contract.Type == "table" and
+							contract:IsClassType() or
+							contract.Type == "union" and
+							contract:HasClassType()
+						)
+					then
+						val = self:NewValueOfType(contract)
+					else
+						val = contract:Copy()
+					end
+
 					val:SetContract(contract)
 				end
 			end
