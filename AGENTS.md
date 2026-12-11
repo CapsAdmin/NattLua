@@ -12,11 +12,11 @@ NattLua is a variant of LuaJIT with optional types. It is a lexer, parser, type 
 # Running
 Use the luajit installed on the system. `nattlua.lua` is the CLI entry point; project specific commands are defined in `nlconfig.lua`.
 
-- Check a file: `luajit nattlua.lua check path/to/file.lua` (`--error-only` to only show errors, `--parse-only` to skip analysis)
+- Check a file: `luajit nattlua.lua check path/to/file.lua` (`--error-only` to only show errors, `--parse-only` to skip analysis, `--statements` to show how much of each file was analyzed)
 - Run tests whose path matches a filter: `luajit nattlua.lua test analyzer/union`
 - Run the whole test suite: `luajit nattlua.lua test` (about 12s). `NATTLUA_TEST_SERIAL=1` runs everything in one process.
 - Profile the tests: `luajit nattlua.lua profile [filter]`
-- Check the whole project with itself: `luajit nattlua.lua self-check` (`--error-only`). Self-checking (bootstrapping) is a work in progress: it reports errors and can take minutes.
+- Check the whole project with itself: `luajit nattlua.lua self-check` (`--error-only`, `--max-errors=n`, `--profile`). Self-checking (bootstrapping) is a work in progress: it reports errors and takes about a minute. It reports only the first error of a function body (`first_error_per_function` in `nlconfig.lua`), as the others are mostly caused by it.
 - Build the single file bundle: `luajit nattlua.lua build fast` (writes `build_output.lua`)
 
 - If you need to write a temporary script to run, write it in `./tmp/` (git-ignored, and ignored by the checker).
