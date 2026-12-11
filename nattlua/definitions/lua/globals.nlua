@@ -573,15 +573,14 @@ type select_type = analyzer function(index: 1 .. inf | "#", ...: ...any): ...any
 end
 
 analyzer function type(obj: any)
-	if obj.Type == "any" then return types.String() end
-
-	if obj.Type == "union" then
+	-- what the type of it is compared to says what it is, any is any of them
+	if obj.Type == "any" or obj.Type == "union" then
 		analyzer.type_checked = obj
 		local copy = types.Union()
 		copy:SetUpvalue(obj:GetUpvalue())
 
-		for _, v in ipairs(obj:GetData()) do
-			copy:AddType(types.LString(v:GetLuaType()))
+		for _, v in ipairs(obj.Type == "union" and obj:GetData() or {obj}) do
+			copy:AddType(v.Type == "any" and types.String() or types.LString(v:GetLuaType()))
 		end
 
 		return copy

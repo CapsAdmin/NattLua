@@ -139,7 +139,7 @@ local function get_trace_location(
 		pc_lines = List<|{func = AnyFunction, pc = number, depth = number, loc = string}|>,
 	}]]
 )--[[#: string | nil]]
-	if not (trace--[[# as any]]) then return nil end
+	if not trace then return nil end
 
 	local builtin_loc--[[#: string | nil]] = nil
 

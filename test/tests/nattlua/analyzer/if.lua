@@ -1125,7 +1125,9 @@ analyze[[
         error("uh oh")
     end
     
-    attest.equal(val, _ as any | cdata) -- the cdata that it was is any cdata
+    -- any, or the cdata one of the branches made
+    local c = ffi.new("int[1]", 0)
+    attest.equal(val, _ as any | typeof c)
 ]]
 analyze(
 	[[

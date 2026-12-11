@@ -650,3 +650,13 @@ analyze[[
         local x = config.file_path
     end
 ]]
+analyze[[
+    -- type(x) of any is any type name, and what it is compared to says what x is
+    local a = _ as any
+
+    if type(a) == "number" then attest.equal(a, _ as number) end
+
+    local b = _ as any | nil
+
+    if type(b) == "number" then attest.equal(b, _ as number) end
+]]

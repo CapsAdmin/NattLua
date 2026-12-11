@@ -672,8 +672,9 @@ do
 				error("uh oh")
 			end
 
-			-- the cdata that it was is any cdata
-			return val, _ as any | cdata
+			-- what it is after the if is any, or the cdata one of the branches made
+			local c = ffi.new("int[1]", 0)
+			return val, _ as any | typeof c
 		]]
 		assert(shared.Equal(a, b))
 	end)

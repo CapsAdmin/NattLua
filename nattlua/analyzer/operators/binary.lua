@@ -20,6 +20,7 @@ local Symbol = require("nattlua.types.symbol").Symbol
 local False = require("nattlua.types.symbol").False
 local Nil = require("nattlua.types.symbol").Nil
 local LNumber = require("nattlua.types.number").LNumber
+local Number = require("nattlua.types.number").Number
 local LNumberRange = require("nattlua.types.range").LNumberRange
 local math_max = math.max
 local math_min = math.min
@@ -300,6 +301,23 @@ local function coerce_number(l--[[#: TypeObject]], r--[[#: TypeObject]])--[[#: T
 	end
 
 	return l, r
+end
+
+-- what type(x) == "number" says x is when x is any
+local function value_of_lua_type(name--[[#: TypeObject]])--[[#: TypeObject | false]]
+	if name.Type ~= "string" or not name:IsLiteral() then return false end
+
+	local str = name:GetData()
+
+	if str == "number" then return Number() end
+
+	if str == "string" then return String() end
+
+	if str == "boolean" then return Boolean() end
+
+	if str == "nil" then return Nil() end
+
+	return false
 end
 
 -- Helper to detect cdata types (checks both LuaType and TypeOverride), a pointer that can be null is a table
@@ -662,8 +680,11 @@ local function BinaryWithUnion(
 			-- special case for type(x) ==/~=
 			if self.type_checked and (op == "==" or op == "!=" or op == "~=") then
 				local type_checked = self.type_checked
+				local checked = type_checked.Type == "union" and type_checked:GetData() or {type_checked}
 				checked_type = true
 				self.type_checked = false
+				-- any compared to a type that is not one of them says nothing of it
+				local says_something = type_checked.Type ~= "any"
 
 				for _, l_elem in ipairs(l:GetData()) do
 					for _, r_elem in ipairs(r:GetData()) do
@@ -672,17 +693,28 @@ local function BinaryWithUnion(
 						if not res then
 							self:Error(err)
 						else
+							-- the type of any is not one, it is what it is compared to when it is that
+							local any_type = not l_elem:IsLiteral() and value_of_lua_type(r_elem)
+
+							if any_type then says_something = true end
+
 							if res:IsTruthy() then
-								for _, t in ipairs(type_checked:GetData()) do
-									if t:GetLuaType() == l_elem:GetData() then
+								for _, t in ipairs(checked) do
+									if t.Type == "any" then
+										if not l_elem:IsLiteral() then truthy_union:AddType(any_type or t) end
+									elseif t:GetLuaType() == l_elem:GetData() then
 										truthy_union:AddType(t)
 									end
 								end
 							end
 
 							if res:IsFalsy() then
-								for _, t in ipairs(type_checked:GetData()) do
-									if t:GetLuaType() == l_elem:GetData() then falsy_union:AddType(t) end
+								for _, t in ipairs(checked) do
+									if t.Type == "any" then
+										if not l_elem:IsLiteral() then falsy_union:AddType(t) end
+									elseif t:GetLuaType() == l_elem:GetData() then
+										falsy_union:AddType(t)
+									end
 								end
 							end
 
@@ -691,10 +723,12 @@ local function BinaryWithUnion(
 					end
 				end
 
-				self.narrowing_store:TrackTableIndexUnion(type_checked, truthy_union, falsy_union, nil, self)
+				if says_something then
+					self.narrowing_store:TrackTableIndexUnion(type_checked, truthy_union, falsy_union, nil, self)
 
-				if type_checked:GetUpvalue() then
-					self.narrowing_store:TrackUpvalueUnion(type_checked, truthy_union, falsy_union, nil, self)
+					if type_checked:GetUpvalue() then
+						self.narrowing_store:TrackUpvalueUnion(type_checked, truthy_union, falsy_union, nil, self)
+					end
 				end
 			else
 				self.type_checked = false -- this could happen with something like print(type("foo")) so clear it in case
