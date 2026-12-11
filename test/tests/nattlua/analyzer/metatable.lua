@@ -2961,6 +2961,16 @@ analyze[[
     f(setmetatable({Type = "a"}, A))
 ]]
 analyze[[
+    -- a class type (the self argument of its methods) is what values of it are, a write to it can't add to it
+    local t = {Type = "foo"}
+    § env.runtime.t:SetSelfArgument(env.runtime.t)
+    attest.expect_diagnostic<|"error", "has no key"|>
+    t.Other = 1
+    attest.expect_diagnostic<|"error", "is not a subset of"|>
+    t.Type = "bar"
+    § assert(not env.runtime.t:FindKeyValExact(require("nattlua.types.string").ConstString("Other")))
+]]
+analyze[[
     -- an instance of a class type is not the class, it is the self argument of its methods
     local t = {Type = "foo"}
     § env.runtime.t:SetSelfArgument(env.runtime.t)
