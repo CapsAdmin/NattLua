@@ -497,8 +497,9 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 
 	local union = Union()
 
+	-- the values up to the minimum length are always there
 	for i = 1, self:GetMinimumLength() do
-		union:AddType(self:GetWithNumber(i))
+		union:AddType(assert(self:GetWithNumber(i)))
 	end
 
 	return union
