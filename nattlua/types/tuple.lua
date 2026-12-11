@@ -27,7 +27,7 @@ META.Type = "tuple"
 --[[#type TTuple.Type = "tuple"]]
 META:GetSet("Data", nil--[[# as List<|any|>]])
 META:GetSet("Unpackable", false--[[# as boolean]])
---[[#type TTuple.Remainder = TBaseType | false]]
+--[[#type TTuple.Remainder = TTuple | false]]
 META.Repeat = false
 --[[#type TTuple.Repeat = number | false]]
 
@@ -93,20 +93,6 @@ function META:Merge(tup--[[#: TTuple]])--[[#: TTuple]]
 	return self
 end
 
-local function copy_val(
-	val--[[#: TBaseType | false]],
-	map--[[#: Map<|any, any|>]],
-	copy_tables--[[#: boolean | nil]]
-)
-	if not val then return val end
-
-	-- if it's already copied
-	if map[val] then return assert(map[val]) end
-
-	map[val] = val:Copy(map, copy_tables)
-	return assert(map[val])
-end
-
 function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: TTuple]]
 	map = map or {}
 	local existing = map[self]
@@ -132,7 +118,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	end
 
 	copy.Repeat = self.Repeat
-	copy.Remainder = copy_val(self.Remainder, map, copy_tables) or false
+	copy.Remainder = self.Remainder and self.Remainder:Copy(map, copy_tables) or false
 	copy.Unpackable = self.Unpackable
 	copy:CopyInternalsFrom(self)
 	return copy
@@ -654,7 +640,7 @@ function META:GetSafeLength(arguments--[[#: TTuple | nil]])--[[#: number]]
 	return len
 end
 
-function META:AddRemainder(obj--[[#: TBaseType]])--[[#: TTuple]]
+function META:AddRemainder(obj--[[#: TTuple]])--[[#: TTuple]]
 	self.Remainder = obj
 	return self
 end
