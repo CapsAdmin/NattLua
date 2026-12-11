@@ -24,7 +24,8 @@ end
 
 local function analyze_arguments(self--[[#: Analyzer]], node--[[#: Node]], func--[[#: any]])
 	local args = {}
-	-- the self of a method of a class or of something with a contract is typed by that
+	-- the self of a method of a class or of something with a contract is typed by that, otherwise it is any or the
+	-- table it is defined on. This is the self of a method that is never called, a call gives it the receiver
 	local typed_self = false
 
 	if
@@ -270,7 +271,7 @@ return {
 
 		-- a function that takes nothing, or nothing but a self that is typed, has all that it takes typed.
 		-- Without a type for what it returns it is analyzed for every call, as what it returns can be
-		-- more precise for the object it is called on
+		-- more precise for the object it is called on, and that object is not checked against the typed self
 		obj:SetExplicitInputSignature(
 			has_explicit_arguments(node) or
 			(

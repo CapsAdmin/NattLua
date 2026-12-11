@@ -89,6 +89,7 @@ System specific notes live in `agent-docs/`. Read the relevant file before worki
 - [agent-docs/language.md](agent-docs/language.md): the runtime and typesystem environments, the three kinds of functions, `§` analyzer statements, gotchas
 - [agent-docs/testing.md](agent-docs/testing.md): how tests are written (`analyze`, `attest`, `.nlua` test files) and where they go
 - [agent-docs/types.md](agent-docs/types.md): type syntax, the comment syntax of `.lua` files, how to type a project with few annotations
+- [agent-docs/metatables.md](agent-docs/metatables.md): setmetatable, what `self` is in methods, `@SelfArgument`, inheritance
 - [agent-docs/analyzer.md](agent-docs/analyzer.md): how paths are explored and cut off, mutations tracked per scope, flow versus lexical uncertainty, narrowing pitfalls, telling analyzer bugs from expected diagnostics
 - [agent-docs/ffi.md](agent-docs/ffi.md): how cdata and ctypes are modelled, what is decided and what is not
 - [agent-docs/language-server.md](agent-docs/language-server.md): the server process, its environment variables, e2e tests, memory, the formatter

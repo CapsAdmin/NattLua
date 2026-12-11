@@ -45,7 +45,8 @@ META:GetSet("SelfArgument", nil--[[# as any]])
 function META:SetSelfArgument(self_argument--[[#: any]])
 	self.SelfArgument = self_argument
 
-	-- (it can have another class as its metatable if it was made from that class's self argument)
+	-- a self argument made with & from another class's starts with that class as its metatable, and one that is
+	-- shared by two classes belongs to the last that set it
 	if self_argument and self_argument ~= self and self_argument.Type == "table" then
 		self_argument:SetMetaTable(self)
 	end

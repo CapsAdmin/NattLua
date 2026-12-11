@@ -27,7 +27,7 @@ Every statement and expression is analyzed in one of two environments, `runtime`
 - Table arguments are copies: inside `function f(t: T)`, `t` is seen through `T` only, and what `f` writes to it does not reach the caller.
 - A function does not promise to leave what it is given alone, so after any call `f(t)` to a parameter with a table type that is not `ref`, every field of `t` that `T` covers is what the caller's contract (or else `T`) allows: `t.a = 1; f(t)` makes `t.a` `nil | number` for `T = {a = nil | number}`, whether `f` writes or not. Fields `T` does not have keep what was known of them.
 - `t: ref T` passes the table itself: the function is analyzed for each call, its writes reach the caller and nothing is widened. `ref` works in function types too (`function=(ref T)>()`).
-- Not widened: the table a method is called on (`a:b()`), the arguments of analyzer functions (they say what they do), and calls the analyzer makes itself (metamethods).
+- Not widened: the table a method is called on (`a:b()`, except for the keys a typed method writes, see [metatables.md](metatables.md)), the arguments of analyzer functions (they say what they do), and calls the analyzer makes itself (metamethods).
 - `{readonly Type = string}` marks a field that is set when the table is made and not written to after: a call never widens it and writing it is an error. Use it for tags that say what kind an object is, or every call that takes the object loses which kind it is.
 
 ## Three kinds of functions
@@ -52,6 +52,7 @@ Every statement and expression is analyzed in one of two environments, `runtime`
 - `pairs`/`ipairs` in the typesystem iterate the type table data directly; at runtime they go through the index operators.
 - `rawget`/`rawset` in the typesystem call `Get`/`Set` on the table directly.
 - Typesystem reads (`print<|t.i|>`) see the raw table data, not the writes tracked per scope. To see what the runtime sees, probe with `local v = t.i`.
+- `typeof x` of a value that has a contract (a typed local or parameter) is the contract, not what `x` was narrowed or assigned to: after `x = x or 0` on `x: number | nil` it prints `nil | number` while the runtime knows `number`. Check what the runtime knows by using the value, `need_number(x)` or `attest.equal(x, _ as number)`.
 - `if false--[[# as true]] then ... end` makes the analyzer run code that never runs (type level code next to runtime code). The one in `nattlua/other/class.lua` (`AddInitializer`) is required; do not add new ones to hide code from the checker.
 - `x as T` overrides the type: for a table that exists already, the result is a new value of type `T` and `x` keeps its own type (writes to the result do not reach `x`). `{} as T` is a new table, so it gets `T` as its contract. A cast function keeps its body, analyzed with the types of the cast. To see an existing table through another type and keep it the same table, use `local b: T = a`.
 - Unions compared in the typesystem are not literal: `assert<|x == "foo"|>` fails when `x` is `"foo" | "bar"`, use `"foo" subsetof x`.

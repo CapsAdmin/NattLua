@@ -30,6 +30,8 @@ type meta.@SelfArgument = {
 -- self in function meta:close() is @SelfArgument
 ```
 
+When `self` is checked against it and what it is otherwise: [metatables.md](metatables.md).
+
 ## Comment syntax in .lua files
 
 ```lua
@@ -46,3 +48,5 @@ When the analyzer cannot converge or reports noise on untyped code, add the fewe
 - Annotate variables only when the analyzer cannot narrow them from use.
 - Types shared between files go in `.nlua` files loaded with `--[[#local type X = import("./x.nlua")]]`.
 - ffi types are built from `ffi.cdef`, `ffi.typeof` and friends; they need no extra annotations.
+- What a method returns does not narrow anything: after `if x:IsLiteral() then` the type of `x:GetData()` is unchanged, and a second `obj:GetMetaTable()` is not the first one. Check the value itself (`local data = x:GetData() if data then`), keep the result in a local, or write a helper that returns the narrowed value or `false` (`local num = as_numeric(x)`).
+- A function that returns a value or `false` and why is typed `(T, nil) | (false, Reason)`, so that `if not ok then use(err)` knows `err` is there. Two separate types (`T | false, Reason | nil`) say nothing of each other.
