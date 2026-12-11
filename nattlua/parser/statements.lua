@@ -116,10 +116,21 @@ return function(META--[[#: ref any]])
 			return node
 		end
 
+		-- function a.b:c<|T|> is a type function, which is known after the name
+		local function is_type_function_statement(self--[[#: any]])--[[#: boolean]]
+			local offset = 2
+
+			while self:IsTokenOffset(".", offset) or self:IsTokenOffset(":", offset) do
+				offset = offset + 2
+			end
+
+			return self:IsTokenOffset("<|", offset)
+		end
+
 		function META:ParseFunctionStatement()--[[#: Node | false]]
 			if not self:IsToken("function") then return false end
 
-			local node = self:StartNode("statement_function")
+			local node = self:StartNode(is_type_function_statement(self) and "statement_type_function" or "statement_function")
 			node.tokens["function"] = self:ExpectToken("function")
 			node.expression = self:ParseFunctionNameIndex()
 
@@ -128,7 +139,6 @@ return function(META--[[#: ref any]])
 			end
 
 			if self:IsToken("<|") then
-				node.Type = "statement_type_function"
 				self:ParseTypeFunctionBody(node)
 			else
 				self:ParseFunctionBody(node)
