@@ -48,3 +48,17 @@ analyze[[
     process(obj_b)
     process(obj_c)
 ]]
+analyze[[
+    -- a copy of a union with a deferred type in it has the members of what that is, which narrow by their fields
+    local type T = deferred
+    local type U = false | T
+    type T = {Type = "a", a = number} | {Type = "b", b = string}
+
+    local function f(x: {field = U})
+        local v = x.field
+
+        if v and v.Type == "a" then
+            attest.equal(v.Type, "a")
+        end
+    end
+]]
