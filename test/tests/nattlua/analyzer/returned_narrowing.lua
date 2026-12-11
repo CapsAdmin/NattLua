@@ -161,3 +161,23 @@ analyze[[
         attest.equal(g(t), _ as string | false)
     end
 ]]
+analyze[[
+    -- the right side of an and knows what the call on the left side says, also in a function it calls
+    local META = {}
+    META.__index = META
+    type META.@SelfArgument = {Data = string | false}
+
+    function META:IsLiteral()
+        return self.Data ~= false
+    end
+
+    function META:GetData()
+        return self.Data
+    end
+
+    local function f(s: META.@SelfArgument)
+        if s:IsLiteral() and s.Data:sub(1, 1) == "@" then end
+
+        if s:IsLiteral() and s:GetData():sub(1, 1) == "@" then end
+    end
+]]

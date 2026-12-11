@@ -23,6 +23,7 @@ META.__index = META
 	not_negatable = boolean,
 	partly_unknown = boolean,
 	track_count = number,
+	capture_parent = any,
 	@MetaTable = META,
 }]]
 --[[#local type NarrowingStore = META.@SelfArgument]]
@@ -42,6 +43,8 @@ function META.new()
 			partly_unknown = false--[[# as boolean]],
 			-- how many times something was tracked, an expression that does not change it says nothing of what it is in
 			track_count = 0--[[# as number]],
+			-- the lists a return capture replaced, which what it analyzes still reads (see StartReturnCapture)
+			capture_parent = false,
 		},
 		META
 	)
@@ -476,12 +479,25 @@ do
 		end
 	end
 
+	-- what is tracked of it, also what was before a return capture
+	local function find_tracked(store--[[#: NarrowingStore]], obj--[[#: any]])--[[#: any]]
+		local data = store.tracked_objects_done[obj]
+		local parent = store.capture_parent
+
+		while not data and parent do
+			data = parent[2][obj]
+			parent = parent[5]
+		end
+
+		return data
+	end
+
 	function META:GetTrackedUpvalue(obj--[[#: TypeObject]])
 		local upvalue = obj:GetUpvalue()
 
 		if not upvalue then return end
 
-		local stack = self.tracked_objects_done[upvalue]
+		local stack = find_tracked(self, upvalue)
 
 		if not stack then return end
 
@@ -499,7 +515,7 @@ do
 
 		if not hash then return end
 
-		local data = self.tracked_objects_done[tbl]
+		local data = find_tracked(self, tbl)
 
 		if not data or not data.stack then return end
 
@@ -604,7 +620,14 @@ end
 -- tables of the caller: if x:IsLiteral() then is if x.Data ~= false then. What the returned expression tracks is
 -- collected on lists of its own, and kept by the function for the arguments it was given (see call_body)
 function META:StartReturnCapture()--[[#: any]]
-	local saved = {self.tracked_objects, self.tracked_objects_done, self.not_negatable, self.partly_unknown}
+	local saved = {
+		self.tracked_objects,
+		self.tracked_objects_done,
+		self.not_negatable,
+		self.partly_unknown,
+		self.capture_parent,
+	}
+	self.capture_parent = saved
 	self.tracked_objects = {}
 	self.tracked_objects_done = {}
 	self.not_negatable = false--[[# as boolean]]
@@ -622,6 +645,7 @@ function META:StopReturnCapture(saved--[[#: any]])--[[#: any]]
 	-- an and in it is not something its falsy side can be said of, the caller's condition needs to know that
 	local captured = {tables = tables, not_negatable = self.not_negatable, partly_unknown = self.partly_unknown}
 	self.tracked_objects, self.tracked_objects_done = saved[1], saved[2]
+	self.capture_parent = saved[5]
 	self.not_negatable = saved[3] or self.not_negatable
 	self.partly_unknown = saved[4] or self.partly_unknown
 	return captured
@@ -641,15 +665,8 @@ do
 	end
 
 	-- predicate is what a call of the function recorded, the indexes of the tables in it are of the arguments
+	-- like a condition it is tracked where it is, what reads it knows if it is in the true or false part of one
 	function META:ApplyReturnedNarrowing(predicate--[[#: any]], arguments--[[#: List<|TypeObject|>]], analyzer--[[#: Analyzer]])
-		if
-			not self:IsTruthyExpressionContext() and
-			not self:IsFalsyExpressionContext() and
-			self.inverted_depth == 0
-		then
-			return
-		end
-
 		for _, item in ipairs(predicate.tables) do
 			local tbl = arguments[item.index]
 
