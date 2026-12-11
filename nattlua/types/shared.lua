@@ -496,7 +496,7 @@ function is_subset_of(
 			return true, "all is equal"
 		elseif b.Type == "union" then
 			for _, obj in ipairs(b.Data) do
-				local ok, err = a:IsSubsetOf(obj)
+				local ok, err = shared.IsSubsetOf(a, obj, visited)
 
 				if ok then return true, "a is subset of one in the union" end
 			end
