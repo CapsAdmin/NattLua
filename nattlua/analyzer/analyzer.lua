@@ -118,6 +118,9 @@ do
 
 	function META:AnalyzeStatement(node--[[#: Node]])--[[#: nil]]
 		self.statement_count = self.statement_count + 1
+
+		if self.analyzed_statements then self.analyzed_statements[node] = true end
+
 		self:CheckTimeout()
 		self:PushCurrentStatement(node)
 		self:PushAnalyzerEnvironment(node.environment or "runtime")
@@ -558,6 +561,7 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			context_ref = {},
 			ReferenceTypes = {},
 			statement_count = 0,
+			analyzed_statements = config.count_statements and {} or false,
 			functions_with_error = {},
 			suppressed_error_count = 0,
 			uncalled_functions = {},

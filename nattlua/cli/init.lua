@@ -145,6 +145,10 @@ config.commands["check"] = {
 		{name = "profile", description = "Run with profiler"},
 		{name = "error-only", description = "Only print errors, not warnings"},
 		{name = "show-severity", description = "Show severity level for warnings"},
+		{
+			name = "statements",
+			description = "Show how many of the statements of each file were analyzed, the least analyzed last",
+		},
 	},
 	cb = function(args--[[#: List<|string|>]], options--[[#: AnyTable]], config--[[#: AnyTable]], cli--[[#: AnyTable]])
 		local prof
@@ -161,6 +165,8 @@ config.commands["check"] = {
 		local entry_point = nil
 
 		if options["show-severity"] then config.analyzer.show_severity = true end
+
+		if options.statements then config.analyzer.count_statements = true end
 
 		if #args == 1 and args[1] == "-" then
 			cmp[1] = Compiler.New(assert(io.read("*all")), "stdin-", config)
@@ -220,6 +226,85 @@ config.commands["check"] = {
 		end
 
 		if options.profile then (prof--[[# as any]]):Stop() end
+
+		if options.statements then
+			-- what AnalyzeStatement is given, the statements of a file are anywhere under its root, also in the
+			-- functions of expressions, which the nodes only have as fields
+			local function is_counted(node--[[#: Node]])--[[#: boolean]]
+				return node.Type:sub(1, #"statement_") == "statement_" and node.Type ~= "statement_root"
+			end
+
+			local function count(value--[[#: any]], code--[[#: any]], seen--[[#: Map<|any, true|>]])--[[#: number]]
+				if seen[value] then return 0 end
+
+				seen[value] = true
+				local n = 0
+
+				-- a node of another file is one that it imports
+				if value.Type and value.Code then
+					if value.Code ~= code then return 0 end
+
+					if is_counted(value) then n = 1 end
+				end
+
+				for key, child in pairs(value) do
+					if type(child) == "table" and key ~= "parent" and key ~= "Code" and key ~= "tokens" then
+						n = n + count(child, code, seen)
+					end
+				end
+
+				return n
+			end
+
+			local files = {}--[[# as Map<|Node, {analyzed = number, root = Node}|>]]
+
+			for _, cmp in ipairs(cmp) do
+				local analyzed_statements = cmp.analyzer and cmp.analyzer.analyzed_statements
+
+				if analyzed_statements then
+					for node in pairs(analyzed_statements) do
+						if not is_counted(node) then goto continue end
+
+						local root = node
+
+						while root.parent do
+							root = root.parent
+						end
+
+						local file = files[root] or {analyzed = 0, root = root}
+						files[root] = file
+						file.analyzed = file.analyzed + 1
+
+						::continue::
+					end
+				end
+			end
+
+			local list = {}
+
+			for root, file in pairs(files) do
+				local total = math.max(count(root, root.Code, {}), file.analyzed)
+				table.insert(
+					list,
+					{
+						path = root.Code:GetName():gsub("^@", ""),
+						analyzed = file.analyzed,
+						total = total,
+						ratio = file.analyzed / total,
+					}
+				)
+			end
+
+			table.sort(list, function(a, b)
+				return a.ratio > b.ratio
+			end)
+
+			for _, file in ipairs(list) do
+				io.write(
+					string.format("%3d%% %6d/%-6d %s\n", math.floor(file.ratio * 100), file.analyzed, file.total, file.path)
+				)
+			end
+		end
 
 		-- the errors are printed as they are found, a check that found any does not succeed
 		if had_errors then os.exit(1) end
