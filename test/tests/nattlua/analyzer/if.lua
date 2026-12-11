@@ -1850,3 +1850,19 @@ analyze[[
         if x == "b" then print(2) end
     end
 ]]
+-- a table that was not made in the code (here by an analyzer function) had what it has before a write in a branch
+analyze[[
+    analyzer function make()
+        local t = types.Table()
+        t:Set(types.ConstString("flag"), types.False())
+        return t
+    end
+
+    local s = make()
+
+    if math.random() > 0.5 then
+        s.flag = true
+    end
+
+    attest.equal(s.flag, _ as boolean)
+]]

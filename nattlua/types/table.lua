@@ -1322,11 +1322,14 @@ do
 					val = Union({val, Nil()})
 				end
 
-				if
-					self:GetCreationScope() and
-					not scope:IsFlowCertainFromScope(self:GetCreationScope())
-				then
-					scope = self:GetCreationScope()
+				if self:GetCreationScope() then
+					if not scope:IsFlowCertainFromScope(self:GetCreationScope()) then
+						scope = self:GetCreationScope()
+					end
+				else
+					-- a table that was not made here (a copy of a type, what a function with a return type gives)
+					-- had what it has before anything here wrote to it
+					scope = scope:GetRoot()
 				end
 
 				-- initial says that it is what the table has, and not something that was written to it
