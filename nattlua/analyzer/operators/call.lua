@@ -419,11 +419,17 @@ local function any_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], inpu
 					analyzer:Warning(error_messages.argument_contract_mutation(arg, contract))
 				end
 			else
-				-- if we pass a table without a contract to an any call, we add any to its key values
+				-- a table without a contract that is given to an any call may have anything after it: what
+				-- it had may be any value, and any key may be in it
+				local has_any_key = false
+
 				for _, keyval in ipairs(arg:GetData()) do
-					keyval.key = Union{Any(), keyval.key}
 					keyval.val = Union{Any(), keyval.val}
+
+					if keyval.key.Type == "any" then has_any_key = true end
 				end
+
+				if not has_any_key then arg:AddKey(nil, Any(), Any()) end
 			end
 		end
 	end

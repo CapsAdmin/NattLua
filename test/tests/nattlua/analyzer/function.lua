@@ -1106,6 +1106,17 @@ analyze[[
 
     unknown(PANEL)
 ]]
+analyze[[
+    -- a key that a table did not have can be anything after an unknown call, also a method
+    local unknown = _ as any
+    local META = {}
+    META.__index = META
+    function META:Foo() return 1 end
+    local obj = setmetatable({Type = "foo"}, META)
+    unknown(obj)
+    attest.equal(obj.Foo, _ as any)
+    obj:Foo()
+]]
 
 -- a ref argument is what it is given, which it is a subset of, also when it is a table that has a key that is a string and keys that are not
 analyze[[
