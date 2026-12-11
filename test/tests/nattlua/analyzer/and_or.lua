@@ -77,3 +77,21 @@ analyze[[
         local b = maybe2 or maybe
         attest.equal(b, _ as 1337 | false | true)
     ]]
+-- an arithmetic expression in the left side of or does not narrow what it is made of on the right side
+analyze[[
+    local function T(s: string, o: number): boolean return math.random() > 0.5 end
+    local function F(offset: number | nil)
+        offset = offset or 0
+        return (T("{", offset + 0) and T("x", offset + 1)) or (T("y", offset + 0) and T(",", offset + 1))
+    end
+    F()
+    F(1)
+]]
+analyze[[
+    local function need(n: number) end
+    local function F(offset: number | nil)
+        offset = offset or 0
+        need(offset)
+    end
+    F()
+]]

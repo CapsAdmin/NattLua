@@ -10,7 +10,7 @@ local assert = _G.assert
 local tostring = _G.tostring
 return function(META--[[#: ref any]])
 	do -- destructure statement
-		function META:IsDestructureStatement(offset--[[#: number]])--[[#: boolean]]
+		function META:IsDestructureStatement(offset--[[#: number | nil]])--[[#: boolean]]
 			offset = offset or 0
 			return (
 					self:IsTokenOffset("{", offset + 0) and

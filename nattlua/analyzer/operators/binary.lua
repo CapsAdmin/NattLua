@@ -786,11 +786,12 @@ local function BinaryWithUnion(
 					end
 
 					self.constraint_store:TagCorrelatedResult(new_union, tag_info, source_map)
-					self.narrowing_store:TrackTableIndexUnion(l, truthy_union, falsy_union, nil, self)
-					self.narrowing_store:TrackUpvalueUnion(l, truthy_union, falsy_union, nil, self)
-					self.narrowing_store:TrackUpvalueUnion(r, truthy_union, falsy_union, nil, self)
 					return new_union:Simplify()
 				end
+
+				-- whether a + b is truthy says nothing about a or b, only a lookup tells which of them have the key.
+				-- Tracked anyway they would be narrowed by a condition that a + b is only part of, f(a + 1) or ...
+				if op ~= "." and op ~= ":" then return new_union end
 
 				self.narrowing_store:TrackTableIndexUnion(l, truthy_union, falsy_union, nil, self)
 
