@@ -597,3 +597,14 @@ analyze[[
         attest.equal(a, _ as 1)
     end
 ]]
+analyze[[
+    -- a field that is one of several tables is narrowed by a field of it
+    local type A = {Type = "a", a = number}
+    local type B = {Type = "b", b = string}
+
+    local function f(t: {x = A | B})
+        if t.x.Type == "a" then
+            attest.equal(t.x.a, _ as number)
+        end
+    end
+]]

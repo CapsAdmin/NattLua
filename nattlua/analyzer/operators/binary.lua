@@ -764,6 +764,12 @@ local function BinaryWithUnion(
 					end
 
 					self.narrowing_store:TrackUpvalueUnion(union, truthy_union_lr, falsy_union_lr, nil, self)
+
+					-- t.x.Type == "a" narrows the field it is of
+					if union:GetParentTable() then
+						self.narrowing_store:TrackTableIndexUnion(union, truthy_union_lr, falsy_union_lr, nil, self)
+					end
+
 					return new_union
 				end
 
@@ -816,7 +822,8 @@ local function BinaryWithUnion(
 				-- Tracked anyway they would be narrowed by a condition that a + b is only part of, f(a + 1) or ...
 				if op ~= "." and op ~= ":" then return new_union end
 
-				self.narrowing_store:TrackTableIndexUnion(l, truthy_union, falsy_union, nil, self)
+				-- which of them have the key is less than what a comparison of the value says, which replaces it
+				self.narrowing_store:TrackTableIndexUnion(l, truthy_union, falsy_union, true, self)
 
 				local parent = node.parent
 
