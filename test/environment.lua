@@ -168,11 +168,11 @@ do
 end
 
 do
-	-- analyzes the code and returns what was reported. text is the highlighted source code and
-	-- line/column is where it starts, so tests can check that the right token is pointed at
-	function _G.diagnose(code)
+	-- analyzes the code and returns what was reported, and the compiler. text is the highlighted source code
+	-- and line/column is where it starts, so tests can check that the right token is pointed at
+	function _G.diagnose(code, config)
 		_G.TEST = true
-		local compiler = nl.Compiler(code, nil, nil, 3)
+		local compiler = nl.Compiler(code, nil, config, 3)
 		compiler:Lex()
 		compiler:Parse()
 		compiler:SetEnvironments(Table({}), _G.TEST_TYPESYSTEM_ENV)
@@ -200,7 +200,7 @@ do
 			)
 		end
 
-		return out
+		return out, compiler
 	end
 end
 

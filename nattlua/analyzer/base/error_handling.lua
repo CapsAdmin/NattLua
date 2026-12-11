@@ -16,6 +16,31 @@ local error_messages = require("nattlua.error_messages")
 local callstack = require("nattlua.other.callstack")
 local math_abs = math.abs
 local assert = _G.assert
+local function_kinds = {
+	expression_function = true,
+	expression_short_function = true,
+	expression_analyzer_function = true,
+	expression_type_function = true,
+	statement_function = true,
+	statement_local_function = true,
+	statement_analyzer_function = true,
+	statement_local_analyzer_function = true,
+	statement_type_function = true,
+	statement_local_type_function = true,
+}
+
+local function enclosing_function(node--[[#: Node]])--[[#: Node | nil]]
+	local parent = node.parent
+
+	while parent do
+		if function_kinds[parent.Type] then return parent end
+
+		parent = parent.parent
+	end
+
+	return nil
+end
+
 return function(META--[[#: ref any]])
 	--[[#type META.diagnostics = {
 		[1 .. inf] = {
@@ -174,6 +199,20 @@ return function(META--[[#: ref any]])
 			if self.diagnostics_map[key] then return end
 
 			self.diagnostics_map[key] = true
+		end
+
+		-- the errors after the first in a function body are mostly caused by it, so they are counted and not reported
+		if severity == "error" and node and self.config.first_error_per_function then
+			local func = enclosing_function(node)
+
+			if func then
+				if self.functions_with_error[func] then
+					self.suppressed_error_count = self.suppressed_error_count + 1
+					return
+				end
+
+				self.functions_with_error[func] = true
+			end
 		end
 
 		if self.OnDiagnostic and not self:IsTypeProtectedCall() then

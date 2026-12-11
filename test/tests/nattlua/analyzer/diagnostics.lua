@@ -1208,3 +1208,19 @@ test("what the branches of an if return or assign leaves one value after it", fu
 	]=]
 	equal(d.text, "obj + 1")
 end)
+
+test("only the first error of a function body is reported when the config asks for it", function()
+	local diagnostics, compiler = diagnose(
+		[[
+		local function f(x: number)
+			local a: string = x
+			local b: string = x
+		end
+		local c: string = 1
+		local d: string = 2
+	]],
+		{analyzer = {first_error_per_function = true}}
+	)
+	equal(#diagnostics, 3)
+	equal(compiler.analyzer.suppressed_error_count, 1)
+end)

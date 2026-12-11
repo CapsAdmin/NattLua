@@ -25,6 +25,8 @@ config.entry_point_config = {
 		max_time_seconds = 300,
 		-- the project prints a lot as a program, which is not what checking it is for
 		disable_print = true,
+		-- one wrong type in a function makes most of what comes after it wrong too
+		first_error_per_function = true,
 	},
 }
 config.commands = {}
@@ -326,6 +328,9 @@ do -- custom commands specific for nattlua
 				"Files checked (visited via imports from entry points): " .. files_checked_via_imports .. "\n"
 			)
 			io.write("Total statements crawled: " .. total_statement_count .. "\n")
+			io.write(
+				"Errors not reported, as they are after the first in a function: " .. analyzer.suppressed_error_count .. "\n"
+			)
 			io.write("Files left unchecked (not in dependency graph): " .. #unchecked_list .. "\n")
 
 			if #unchecked_list > 0 then

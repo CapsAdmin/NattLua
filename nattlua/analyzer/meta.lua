@@ -54,6 +54,9 @@ local META = class.CreateTemplate("analyzer")
 	LEFT_SIDE_OR = any,
 	ReferenceTypes = Map<|any, any|>,
 	statement_count = number,
+	-- the function bodies an error was reported in, as the errors after the first in one are mostly caused by it
+	functions_with_error = Map<|any, true|>,
+	suppressed_error_count = number,
 	constraint_store = any,
 	narrowing_store = any,
 	timeout = any,
