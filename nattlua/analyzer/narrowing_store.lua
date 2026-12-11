@@ -16,8 +16,8 @@ META.__index = META
 	tracked_objects = any,
 	tracked_objects_done = any,
 	track_stash = any,
-	truthy_depth = number,
-	falsy_depth = number,
+	contexts = List<|{kind = "truthy" | "falsy", id = number}|>,
+	context_count = number,
 	inherited_context = any,
 	inverted_depth = number,
 	not_negatable = boolean,
@@ -34,8 +34,10 @@ function META.new()
 			tracked_objects = {},
 			tracked_objects_done = {},
 			track_stash = {},
-			truthy_depth = 0--[[# as number]],
-			falsy_depth = 0--[[# as number]],
+			-- the parts of conditions that are analyzed, the innermost last, see context_of
+			contexts = {}--[[# as List<|{kind = "truthy" | "falsy", id = number}|>]],
+			-- how many parts were entered, which a tracked value knows the parts that came after it by
+			context_count = 0--[[# as number]],
 			-- the context a function is called in, "truthy" or "falsy", for its body to fall back on
 			inherited_context = false,
 			inverted_depth = 0--[[# as number]],
@@ -51,33 +53,39 @@ function META.new()
 end
 
 function META:PushTruthyExpressionContext()
-	self.truthy_depth = self.truthy_depth + 1
+	self.context_count = self.context_count + 1
+	table.insert(self.contexts, {kind = "truthy", id = self.context_count})
 end
 
 function META:PopTruthyExpressionContext()
-	self.truthy_depth = self.truthy_depth - 1
+	table.remove(self.contexts)
 end
 
 -- the context of the body of a function is its own, what it is called in is only used for
 -- upvalues it shares with the caller, as in x and check_x()
 function META:IsTruthyExpressionContext()
-	if self.truthy_depth > 0 then return true end
+	local context = self.contexts[#self.contexts]
 
-	return self.falsy_depth == 0 and self.inherited_context == "truthy"
+	if context then return context.kind == "truthy" end
+
+	return self.inherited_context == "truthy"
 end
 
 function META:PushFalsyExpressionContext()
-	self.falsy_depth = self.falsy_depth + 1
+	self.context_count = self.context_count + 1
+	table.insert(self.contexts, {kind = "falsy", id = self.context_count})
 end
 
 function META:PopFalsyExpressionContext()
-	self.falsy_depth = self.falsy_depth - 1
+	table.remove(self.contexts)
 end
 
 function META:IsFalsyExpressionContext()
-	if self.truthy_depth > 0 then return false end
+	local context = self.contexts[#self.contexts]
 
-	return self.falsy_depth > 0 or self.inherited_context == "falsy"
+	if context then return context.kind == "falsy" end
+
+	return self.inherited_context == "falsy"
 end
 
 -- what is known when a condition with an and is true can't be turned around to what is known when it
@@ -143,6 +151,7 @@ function META:JoinConjunction(before--[[#: Map<|any, number|>]], middle--[[#: Ma
 					falsy = falsy,
 					inverted = top.inverted,
 					scope = top.scope,
+					seq = top.seq,
 					sibling = top.sibling,
 				}
 			end
@@ -151,9 +160,10 @@ function META:JoinConjunction(before--[[#: Map<|any, number|>]], middle--[[#: Ma
 end
 
 -- an or is true when one of its sides is, so what one side says of a variable the other side does not say
--- anything of is not what it is when the or is true: if x == 1 or y == 2 then x can be anything. What it is
--- when the or is false is still what that side says when it is false
-function META:JoinDisjunction(before--[[#: Map<|any, number|>]], middle--[[#: Map<|any, number|>]])
+-- anything of is not what it is when the or is true: if x == 1 or y == 2 then x can be anything, unless the other
+-- side is never true. What it is when the or is false is still what that side says when it is false. When both
+-- sides say something of it, it is what either says when the or is true, and what the right side says when false
+function META:JoinDisjunction(before--[[#: Map<|any, number|>]], middle--[[#: Map<|any, number|>]], right_never_true--[[#: boolean]])
 	for _, data in ipairs(self.tracked_objects) do
 		if data.kind == "upvalue" then
 			local stack = data.stack
@@ -162,7 +172,27 @@ function META:JoinDisjunction(before--[[#: Map<|any, number|>]], middle--[[#: Ma
 			local on_left = mid >= from
 			local on_right = #stack > mid
 
-			if on_left ~= on_right then
+			if on_left and on_right then
+				local left, right = stack[mid], stack[#stack]
+				local truthy = Union()
+
+				if left.truthy then truthy:AddType(left.truthy) end
+
+				if right.truthy then truthy:AddType(right.truthy) end
+
+				for i = #stack, from, -1 do
+					stack[i] = nil
+				end
+
+				stack[from] = {
+					truthy = truthy,
+					falsy = right.falsy,
+					inverted = right.inverted,
+					scope = right.scope,
+					seq = left.seq,
+					sibling = right.sibling,
+				}
+			elseif on_left ~= on_right and not (on_left and right_never_true) then
 				local top = stack[#stack]
 				local truthy = Union()
 
@@ -179,6 +209,7 @@ function META:JoinDisjunction(before--[[#: Map<|any, number|>]], middle--[[#: Ma
 					falsy = top.falsy,
 					inverted = top.inverted,
 					scope = top.scope,
+					seq = top.seq,
 					sibling = top.sibling,
 				}
 			end
@@ -218,15 +249,14 @@ end
 -- it, like the field of an object in an or after a check of the object. Returns what to give to
 -- ResumeExpressionContext
 function META:SuspendExpressionContext()
-	local saved = {self.truthy_depth, self.falsy_depth, self.inherited_context}
-	self.truthy_depth = 0--[[# as number]]
-	self.falsy_depth = 0--[[# as number]]
+	local saved = {self.contexts, self.inherited_context}
+	self.contexts = {}
 	self.inherited_context = false
 	return saved
 end
 
 function META:ResumeExpressionContext(saved--[[#: any]])
-	self.truthy_depth, self.falsy_depth, self.inherited_context = saved[1], saved[2], saved[3]
+	self.contexts, self.inherited_context = saved[1], saved[2]
 end
 
 function META:PushInvertedExpressionContext()
@@ -265,6 +295,7 @@ function META:TrackUpvalueUnion(obj--[[#: TypeObject]], truthy_union--[[#: TypeO
 			falsy = swap_if_inverted(self, falsy_union, truthy_union),
 			inverted = inverted,
 			scope = scope,
+			seq = self.context_count,
 		}
 	)
 	self.track_count = self.track_count + 1
@@ -323,6 +354,7 @@ function META:TrackTableIndexUnion(obj--[[#: TypeObject]], truthy_union--[[#: Ty
 			inverted = false,
 			truthy_falsy = truthy_falsy,
 			scope = scope,
+			seq = self.context_count,
 		}
 	)
 	self.track_count = self.track_count + 1
@@ -453,16 +485,33 @@ do
 end
 
 do
+	-- what is known of a tracked value is said by the part of a condition that was entered after it was tracked,
+	-- the outermost of them: in a and (b or c), a is true in c and b is false in it. When none was, it is the part
+	-- it was tracked in, as an or enters its left part before it analyzes it. A function body has its own parts, and
+	-- what its caller was in when there are none
+	local function context_of(store--[[#: NarrowingStore]], seq--[[#: number]])--[[#: "truthy" | "falsy" | false]]
+		local contexts = store.contexts
+
+		if not contexts[1] then return store.inherited_context end
+
+		for _, context in ipairs(contexts) do
+			if context.id > seq then return context.kind end
+		end
+
+		return contexts[#contexts].kind
+	end
+
 	local function resolve_tracked_value(store--[[#: NarrowingStore]], stack--[[#: any]], set_upvalue_fn--[[#: any]], upvalue--[[#: TUpvalue | nil]])
 		local top = stack[#stack]
+		local context = context_of(store, top.seq or 0)
 
-		if store:IsTruthyExpressionContext() then
+		if context == "truthy" then
 			local val = top.truthy
 
 			if set_upvalue_fn then set_upvalue_fn(val, upvalue) end
 
 			return val
-		elseif store:IsFalsyExpressionContext() then
+		elseif context == "falsy" then
 			local union = top.falsy
 
 			if union.Type == "union" and union:GetCardinality() == 0 then
@@ -574,8 +623,7 @@ function META:StashTrackedChanges()
 	stash[#stash + 1] = {
 		self.tracked_objects,
 		self.tracked_objects_done,
-		self.truthy_depth,
-		self.falsy_depth,
+		self.contexts,
 		self.inherited_context,
 		self.inverted_depth,
 		#self.tracked_objects,
@@ -587,8 +635,7 @@ function META:StashTrackedChanges()
 		self.inherited_context = "falsy"
 	end
 
-	self.truthy_depth = 0--[[# as number]]
-	self.falsy_depth = 0--[[# as number]]
+	self.contexts = {}
 	-- not f() inverts what f returns, not the conditions in the body of f
 	self.inverted_depth = 0--[[# as number]]
 end
@@ -599,12 +646,12 @@ function META:PopStashedTrackedChanges()
 	local t = stash[#stash]--[[# as any]]
 	stash[#stash] = nil--[[# as any]]
 	self.tracked_objects, self.tracked_objects_done = t[1], t[2]
-	self.truthy_depth, self.falsy_depth, self.inherited_context, self.inverted_depth = t[3], t[4], t[5], t[6]
+	self.contexts, self.inherited_context, self.inverted_depth = t[3], t[4], t[5]
 	-- what was tracked while it was stashed was added to these lists, and is not what the caller knows when it is back
 	-- (the body clears its own lists when it is done with a statement, that are these as long as it did not)
 	local list = self.tracked_objects--[[# as List<|any|>]]
 
-	for i = #list, t[7] + 1, -1 do
+	for i = #list, t[6] + 1, -1 do
 		local data = list[i]
 		list[i] = nil
 

@@ -576,3 +576,24 @@ analyze[[
         end
     end
 ]]
+analyze[[
+    -- in a and (b or c), a is true in c and b is false in it
+    local type A = {Type = "a", x = number}
+    local type B = {Type = "b", y = string}
+
+    local function f(raw: boolean, key: A | B)
+        if not raw and (key.Type ~= "a" or attest.equal(key, _ as A)) then end
+    end
+
+    local function g(path: string | nil, key: A | B)
+        if path and (key.Type ~= "a" or attest.equal(path, _ as string)) then end
+    end
+]]
+analyze[[
+    -- a side of an or that is never true can't be what made it true
+    local a: nil | 1
+
+    if a or false then
+        attest.equal(a, _ as 1)
+    end
+]]

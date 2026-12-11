@@ -1105,7 +1105,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (Type
 				self.narrowing_store:TrackUpvalueUnion(r, r:GetTruthy(), r:GetFalsy(), nil, self)
 			end
 
-			self.narrowing_store:JoinDisjunction(heights_before, heights_middle)
+			self.narrowing_store:JoinDisjunction(heights_before, heights_middle, r:IsCertainlyFalse())
 
 			-- Merge: union domains from both branches of the or-expression
 			-- Main store has left-branch state; forked store has right-branch state
