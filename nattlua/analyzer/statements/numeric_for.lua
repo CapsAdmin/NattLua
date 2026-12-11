@@ -72,7 +72,7 @@ return {
 
 		if literal_init and literal_max then
 			-- also check step
-			condition:AddType(BinaryCustom(self, statement, init, max, "<="))
+			condition:AddType(self:Assert(BinaryCustom(self, statement, init, max, "<=")))
 		else
 			condition:AddType(True())
 			condition:AddType(False())

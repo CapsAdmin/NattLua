@@ -361,7 +361,7 @@ end
 
 function META.New(
 	lua_code--[[#: string]],
-	name--[[#: string]],
+	name--[[#: string | nil]],
 	config--[[#: CompilerConfig | nil]],
 	level--[[#: number | nil]]
 )

@@ -495,7 +495,8 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 		for _, v in ipairs(key:GetData()) do
 			if v.Type == "number" then
 				local val = self:Get(v)
-				union:AddType(val)
+
+				if val then union:AddType(val) end
 			end
 		end
 

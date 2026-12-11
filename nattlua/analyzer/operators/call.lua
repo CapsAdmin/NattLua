@@ -20,8 +20,8 @@ local function needs_input_copy(obj--[[#: TypeObject]])--[[#: boolean]]
 	if obj.Type == "function" then return obj:GetFunctionBodyNode() ~= nil end
 
 	if obj.Type == "tuple" then
-		obj = obj:GetFirstValue()
-		return obj and needs_input_copy(obj) or false
+		local first = obj:GetFirstValue()
+		return first and needs_input_copy(first) or false
 	end
 
 	if obj.Type == "union" then

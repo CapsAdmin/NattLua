@@ -2221,7 +2221,7 @@ end
 
 -- Remove specific types from a domain (union or range)
 -- Returns a new domain with the specified types removed, or nil if no change
-function META:RemoveTypesFromDomain(domain--[[#: TypeObject]], types_to_remove--[[#: List<|TypeObject|>]])--[[#: TypeObject]]
+function META:RemoveTypesFromDomain(domain--[[#: TypeObject]], types_to_remove--[[#: List<|TypeObject|>]])--[[#: TypeObject | nil]]
 	if not domain then return nil end
 
 	if domain.Type == "union" then

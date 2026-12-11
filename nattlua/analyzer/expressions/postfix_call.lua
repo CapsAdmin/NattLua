@@ -173,7 +173,8 @@ return {
 
 		-- TUPLE UNPACK MESS
 		if node.tokens["("] and node.tokens[")"] and returned_tuple.Type == "tuple" then
-			returned_tuple = (returned_tuple--[[# as TTuple]]):GetWithNumber(1)
+			-- (f()) is the first value, or nil when there is none
+			returned_tuple = (returned_tuple--[[# as TTuple]]):GetWithNumber(1) or Nil()
 		end
 
 		if self:IsTypesystem() then
@@ -182,7 +183,7 @@ return {
 				returned_tuple.Type == "tuple" and
 				returned_tuple:HasOneValue()
 			then
-				returned_tuple = (returned_tuple--[[# as TTuple]]):GetWithNumber(1)
+				returned_tuple = assert((returned_tuple--[[# as TTuple]]):GetWithNumber(1))
 			end
 		end
 
