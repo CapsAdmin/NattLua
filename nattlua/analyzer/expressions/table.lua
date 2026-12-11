@@ -156,7 +156,7 @@ return {
 
 							if obj.Remainder then
 								local max = obj.Remainder:GetElementCount()
-								self:NewIndexOperator(tbl, LNumberRange(numerical_index + 1, max), obj.Remainder:GetWithNumber(1))
+								self:NewIndexOperator(tbl, LNumberRange(numerical_index + 1, max), obj.Remainder:GetWithNumber(1) or Nil())
 								numerical_index = max + 1
 							end
 						end
