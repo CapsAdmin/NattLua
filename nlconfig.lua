@@ -271,7 +271,6 @@ do -- custom commands specific for nattlua
 						if not options["error-only"] or (severity == "error" or severity == "fatal") then
 							local t = table.pack{original_OnDiagnostic(self, code, msg, severity, ...)}
 							local max = tonumber(options["max-errors"])
-							os.exit(1)
 
 							if max and count >= max then
 								print("too many errors (> " .. max .. "), exiting")
