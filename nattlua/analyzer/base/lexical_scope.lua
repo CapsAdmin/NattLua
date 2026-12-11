@@ -31,6 +31,10 @@ local META = class.CreateTemplate("lexical_scope")
 	missing_types = boolean,
 	lua_silent_error = boolean,
 	certain_return = boolean,
+	-- the loop that a break in this scope, or in one that always runs it, left
+	broke_out_of = any,
+	-- that a return in this scope, or in one that always runs it, left the function
+	left_by_return = boolean,
 	receivers = List<|any|>,
 	receiver_snapshots = List<|any|>,
 	-- what is known of two values together after an and that returned, see RegisterImplications
@@ -639,6 +643,8 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		missing_types = false,
 		lua_silent_error = false,
 		certain_return = false,
+		broke_out_of = false,
+		left_by_return = false,
 		receivers = {},
 		receiver_snapshots = {},
 		implications = false,

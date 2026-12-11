@@ -608,3 +608,31 @@ analyze[[
         end
     end
 ]]
+analyze[[
+    -- what a branch that returned wrote is not what comes after it in the function
+    local function f(c: boolean)
+        local d: number | nil = 1
+
+        if c then
+            d = nil
+            return
+        end
+
+        attest.equal(d, _ as number)
+    end
+]]
+analyze[[
+    -- what a branch that broke out of a loop wrote is not what comes after it in the loop
+    local function f(list: List<|number|>)
+        for _, v in ipairs(list) do
+            local d: number | nil = 1
+
+            if v > 1 then
+                d = nil
+                break
+            end
+
+            attest.equal(d, _ as number)
+        end
+    end
+]]

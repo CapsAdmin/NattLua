@@ -113,6 +113,24 @@ do
 		return false
 	end
 
+	-- a write in a branch that returned, or that broke out of a loop, is not on the way to what is read after the branch in
+	-- the function or the loop that it left
+	local function ended_before(mutation_scope--[[#: LexicalScope]], scope--[[#: LexicalScope]])--[[#: boolean]]
+		for _, ended in ipairs(mutation_scope.ParentList--[[# as List<|LexicalScope|>]]) do
+			if ended:Contains(scope) then return false end
+
+			if ended.left_by_return then
+				local function_scope = ended:GetNearestFunctionScope()
+
+				if function_scope and function_scope:Contains(scope) then return true end
+			end
+
+			if ended.broke_out_of and ended.broke_out_of:Contains(scope) then return true end
+		end
+
+		return false
+	end
+
 	local function is_part_of_sibling_scope(mut--[[#: Mutation]], scope--[[#: LexicalScope]])--[[#: boolean | nil]]
 		if scope == mut.scope then return false end
 
@@ -120,6 +138,8 @@ do
 
 		-- the mutation is in a scope in the branch of an if, and the read is in another branch of it
 		if in_sibling_branch(mut.scope, scope) then return true end
+
+		if ended_before(mut.scope, scope) then return true end
 
 		return mut.from_tracking and not narrowing_reaches(mut.scope, scope)
 	end

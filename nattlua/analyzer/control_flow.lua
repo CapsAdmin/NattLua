@@ -178,6 +178,16 @@ return function(META--[[#: ref any]])
 				is_uncertain = scope:IsUncertain(),
 			}
 			push_break_state(self, break_state)
+
+			-- the scopes that always break, up to the branch that does, are left for after the loop
+			for _, left in ipairs(scope.ParentList) do
+				if left == loop_scope then break end
+
+				left.broke_out_of = loop_scope
+
+				if left:IsUncertain() then break end
+			end
+
 			self:PushScope(loop_scope)
 			self.narrowing_store:ApplyMutationsAfterStatement(scope, true, scope:GetTrackedNarrowings(), self)
 			self:PopScope()
@@ -528,6 +538,15 @@ return function(META--[[#: ref any]])
 	function META:Return(node--[[#: Node]], types--[[#: List<|TypeObject|>]])
 		local scope = self:GetScope()
 		local function_scope = scope:GetNearestFunctionScope()
+
+		-- the scopes that always return, up to the branch that does, are left for the rest of the function
+		for _, left in ipairs(scope.ParentList) do
+			if left == function_scope then break end
+
+			left.left_by_return = true
+
+			if left:IsUncertain() then break end
+		end
 
 		if scope == function_scope then
 			-- the root scope of the function when being called is definetly certain
