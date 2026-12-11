@@ -20,6 +20,12 @@ Every statement and expression is analyzed in one of two environments, `runtime`
 - The operator sets differ, see `nattlua/syntax/runtime.lua` and `nattlua/syntax/typesystem.lua`. Typesystem only: `|` union, `~` exclusion, `&` intersection, `..` ranges, `typeof`, `$"pattern"`, `extends`, `subsetof`, `supersetof`, `unique`, `ref`, `literal`. Runtime only: `||`, `&&`, `??`, `!=`, compound assignment, short function syntax.
 - Type function arguments keep their exact identity (passed by reference). Use `ref` for that in runtime functions.
 
+## Contracts and arguments
+
+- A declared type is a contract. A value assigned to a local or a field with a contract is checked against it and widened to it: after `local x: number = 10; x = 5` (or `t.a = 5` on `t: {a = number}`), the value is `number`, not `5`. It stays literal only where the contract is literal (`"a" | "b"`). Narrowing from conditions still applies.
+- Table arguments are copies: inside `function f(t: T)`, `t` is seen through `T` only, and what `f` writes to it does not reach the caller's fields. Write `t: ref T` to pass the table itself, so writes reach the caller and `t` keeps what the caller knew.
+- After a function writes to its copy, what the caller narrowed of the table beyond its contract is lost (`if t.a then set(t) end` makes `t.a` `nil | number` again).
+
 ## Three kinds of functions
 
 | Kind | Syntax | Analyzed | Emitted |
