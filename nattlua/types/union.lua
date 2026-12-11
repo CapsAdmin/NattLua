@@ -29,7 +29,7 @@ local META = require("nattlua.types.base")()
 --[[#type TUnion.Type = "union"]]
 --[[#type TUnion.literal_data_cache = Map<|string, TBaseType|>]]
 --[[#type TUnion.left_right_source = {left = TBaseType, right = TBaseType} | false]]
---[[#type TUnion.parent_table = {table = TBaseType, key = string} | false]]
+--[[#type TUnion.parent_table = {table = TBaseType, key = TBaseType} | false]]
 --[[#type TUnion.stored_truthy_falsy = any]]
 --[[#type TUnion.tuple_source_union = {union = TUnion, index = number} | false]]
 META.Type = "union"
@@ -619,7 +619,7 @@ function META:SetParentTable(tbl--[[#: TBaseType]], key--[[#: TBaseType]])
 	self.parent_table = {table = tbl, key = key}
 end
 
-function META:GetParentTable()
+function META:GetParentTable()--[[#: {table = TBaseType, key = TBaseType} | false]]
 	return self.parent_table
 end
 
