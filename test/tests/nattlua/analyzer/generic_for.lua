@@ -134,3 +134,12 @@ analyze[[
 
     for x, y in it do end
 ]]
+-- a field that was narrowed is iterated as the table it is, not as what the field could be
+analyze[[
+    local function d(config: {messages = nil | List<|string|>})
+        if config.messages then
+            for i, msg in ipairs(config.messages) do attest.equal(msg, _ as string) end
+        end
+    end
+    d({messages = {"x"}})
+]]

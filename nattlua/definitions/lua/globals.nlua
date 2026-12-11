@@ -115,7 +115,10 @@ analyzer function next(t: Map<|any, any|>, k: any)
 	for _, t in ipairs(t) do
 		if not t:GetData() then return types.Any(), types.Any() end
 
-		for i, kv in ipairs(t:GetContract() and t:GetContract():GetData() or t:GetData()) do
+		-- the contract of a narrowed field is what the field can be, nil | {...}, and not the keys of the table
+		local contract = t:GetContract()
+
+		for i, kv in ipairs(contract and contract.Type == "table" and contract:GetData() or t:GetData()) do
 			if kv.Type then
 				k:AddType(types.Number())
 				v:AddType(kv)
