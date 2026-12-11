@@ -1162,6 +1162,9 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 end
 
 function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TTable]]
+	-- what a call gives of a class type is a value of it, and not a copy of all the types the class is made of
+	if self.SelfArgument == self then return self:NewInstance() end
+
 	map = map or {}
 	local existing = map[self]
 
