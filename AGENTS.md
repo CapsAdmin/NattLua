@@ -16,7 +16,7 @@ Use the luajit installed on the system. `nattlua.lua` is the CLI entry point; pr
 - Run tests whose path matches a filter: `luajit nattlua.lua test analyzer/union`
 - Run the whole test suite: `luajit nattlua.lua test` (about 12s). `NATTLUA_TEST_SERIAL=1` runs everything in one process.
 - Profile the tests: `luajit nattlua.lua profile [filter]`
-- Check the whole project with itself: `luajit nattlua.lua self-check` (`--error-only`)
+- Check the whole project with itself: `luajit nattlua.lua self-check` (`--error-only`). Self-checking (bootstrapping) is a work in progress: it reports errors and can take minutes.
 - Build the single file bundle: `luajit nattlua.lua build fast` (writes `build_output.lua`)
 
 - If you need to write a temporary script to run, write it in `./tmp/` (git-ignored, and ignored by the checker).
@@ -27,7 +27,7 @@ Use the luajit installed on the system. `nattlua.lua` is the CLI entry point; pr
 - When developing a complex feature, do not revert code back to a working state as a means to give up. Stop and state the problem instead; the user decides whether it is reverted.
 - When asked to commit: no git identity is configured, use `git -c user.name=CapsAdmin -c user.email=eliashogstvedt@gmail.com commit`. To split mixed files, stage hunks with `git diff -U0` and `git apply --cached --unidiff-zero`, and `luajit -bl` each staged file first.
 - Commit as several single-purpose, independent commits, never one commit for everything. Each commit covers one concern (a fix, a feature, a test change) with the tests that go with it, and must stand on its own: no commit may rely on a hunk from a later one. Order them so dependencies come first. Afterwards check that the working tree is clean, that it equals the final state from before the split, and that the suite still passes. Write a short lowercase imperative message per commit and no attribution lines.
-- Before each commit run the whole test suite and `luajit nattlua.lua self-check --error-only`. A commit must not fail tests or add self-check errors.
+- Before each commit run the whole test suite. A commit must not fail tests. The self-check does not have to pass while it is a work in progress.
 - By default, verify changes: run the relevant tests. Report failures with their output and say what was skipped.
 - If told not to test, still make sure the changed files compile (`luajit -bl file.lua`).
 
