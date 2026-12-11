@@ -856,8 +856,11 @@ local function BinaryWithUnion(
 				-- Tracked anyway they would be narrowed by a condition that a + b is only part of, f(a + 1) or ...
 				if op ~= "." and op ~= ":" then return new_union end
 
+				-- a method is called, the ones that do not have it are not what it is whatever the call gives, and not
+				-- the call says it is not one of them
+				local when_false = op == ":" and truthy_union or falsy_union
 				-- which of them have the key is less than what a comparison of the value says, which replaces it
-				self.narrowing_store:TrackTableIndexUnion(l, truthy_union, falsy_union, true, self)
+				self.narrowing_store:TrackTableIndexUnion(l, truthy_union, when_false, true, self)
 
 				local parent = node.parent
 
@@ -880,7 +883,7 @@ local function BinaryWithUnion(
 							)
 						)
 					then
-						self.narrowing_store:TrackUpvalueUnion(l, truthy_union, falsy_union, nil, self)
+						self.narrowing_store:TrackUpvalueUnion(l, truthy_union, when_false, nil, self)
 					end
 				end
 

@@ -671,3 +671,14 @@ analyze[[
         end
     end
 ]]
+analyze[[
+    -- a method that all of them have is called, not what it gives does not say which of them it is
+    local type A = {Type = "a", IsNil = function=(self: any)>(boolean)}
+    local type B = {Type = "b", IsNil = function=(self: any)>(boolean)}
+
+    local function f(kv: {val = A | B})
+        if not kv.val:IsNil() then
+            attest.equal(kv.val.Type, _ as "a" | "b")
+        end
+    end
+]]
