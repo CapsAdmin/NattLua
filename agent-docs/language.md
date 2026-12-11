@@ -43,4 +43,5 @@ Every statement and expression is analyzed in one of two environments, `runtime`
 - `rawget`/`rawset` in the typesystem call `Get`/`Set` on the table directly.
 - Typesystem reads (`print<|t.i|>`) see the raw table data, not the writes tracked per scope. To see what the runtime sees, probe with `local v = t.i`.
 - `if false--[[# as true]] then ... end` makes the analyzer run code that never runs (type level code next to runtime code). The one in `nattlua/other/class.lua` (`AddInitializer`) is required; do not add new ones to hide code from the checker.
+- `x as T` on a table sets T as the contract of the table itself, not of the expression (unlike TypeScript). Every name that refers to the table sees T afterwards, so casting an existing table to a looser type in one place weakens it everywhere. Cast where the table is made (`{}--[[# as T]]`), not to view it differently.
 - Unions compared in the typesystem are not literal: `assert<|x == "foo"|>` fails when `x` is `"foo" | "bar"`, use `"foo" subsetof x`.
