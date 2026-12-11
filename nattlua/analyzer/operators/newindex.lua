@@ -103,6 +103,9 @@ return {
 								analyzer:MutateTable(obj, key, val)
 								return true
 							end
+
+							-- what is written is widened to the contract, as it is for a local with a contract
+							val = val:CopyLiteralness(existing)
 						else
 							if existing.Type == "symbol" and existing:IsNil() then
 								local contract_keyval = contract:FindKeyValWide(key)

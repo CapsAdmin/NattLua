@@ -64,3 +64,12 @@ analyze[[
     -- but no kind!
     }
 ]]
+-- what is written to a field is widened to the contract, as it is for a local with a contract
+analyze[[
+    local t: {a = nil | number} = {}
+    t.a = 1
+    attest.equal(t.a, _ as number)
+    local t2: {k = "a" | "b"} = {k = "a"}
+    t2.k = "b"
+    attest.equal(t2.k, "b")
+]]

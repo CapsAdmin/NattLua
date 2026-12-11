@@ -459,7 +459,7 @@ analyze[[
     local function test(ent: Foo & Bar)
         attest.equal(ent.field, _ as nil | number)
         ent.field = 1
-        attest.equal(ent.field, _ as 1)
+        attest.equal(ent.field, _ as number)
         ent.field = nil
         attest.equal(ent.field, _ as nil)
     end
@@ -475,7 +475,7 @@ analyze[[
     local function test(ent: Foo & Bar)
         attest.equal(ent.field, _ as nil | number)
         ent.field = 1
-        attest.equal(ent.field, _ as 1)
+        attest.equal(ent.field, _ as number)
         ent.field = nil
         attest.equal(ent.field, _ as nil)
     end
