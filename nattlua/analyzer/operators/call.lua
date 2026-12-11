@@ -224,7 +224,7 @@ do
 		if (obj--[[# as TFunction]]):GetAnalyzerFunction() then
 			return call_analyzer(self, obj, input)
 		elseif (obj--[[# as TFunction]]):GetFunctionBodyNode() then
-			return call_body(self, obj, input)
+			return call_body.Call(self, obj, input)
 		end
 
 		local ok, err = call_function_signature(self, obj, input)
@@ -342,6 +342,8 @@ do
 			and
 			self:IsExplicitInputSignature()
 		then
+			call_body.CheckInput(analyzer, self, input)
+
 			if self.scope and self.scope.throws then analyzer:EndFlow() end
 
 			return (self:GetOutputSignature()--[[# as TTuple]]):CopyForReturn()

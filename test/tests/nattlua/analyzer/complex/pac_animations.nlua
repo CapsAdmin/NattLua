@@ -705,7 +705,7 @@ function animations.ResetEntityBoneMatrix(ent)
 	end
 end
 
-function animations.ResetEntityAnimation(ent: Entity, name: string, fDieTime: number, fPower: number, fTimeScale: number)
+function animations.ResetEntityAnimation(ent: Entity, name: string, fDieTime: nil | number, fPower: nil | number, fTimeScale: nil | number)
 	local animtable = animations.registered[name]
 
 	if animtable then

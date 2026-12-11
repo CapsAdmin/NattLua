@@ -1,3 +1,4 @@
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --[[#local type { TTable, TUnion, TFunction } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
@@ -147,7 +148,27 @@ local function output_signature_of(obj--[[#: TypeObject]])--[[#: TTuple]]
 	return (obj--[[# as TFunction]]):GetOutputSignature()--[[# as TTuple]]
 end
 
-return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])
+-- a function that was analyzed before is not analyzed again for every call, but what it is given is still
+-- checked against what it takes
+local function check_input(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])
+	local input_signature = input_signature_of(obj)
+
+	for i = 1, input_signature:GetSafeLength(input) do
+		local contract = input_signature:GetWithNumber(i)--[[# as TypeObject]]
+
+		if contract.Type == "union" then
+			local shrunk = shrink_union_to_function_signature(contract)
+
+			if shrunk then contract = shrunk end
+		end
+
+		local ok, reason = check_argument_against_contract(self, input:GetWithNumber(i), contract, i)
+
+		if not ok then self:Error(reason, self:GetArgumentNode(i)) end
+	end
+end
+
+local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])--[[#: (TTuple, nil) | (false, Reason)]]
 	local function_node = (obj--[[# as TFunction]]):GetFunctionBodyNode()--[[# as Node]]
 	local is_generic_function = function_node.identifiers_typesystem
 	local is_type_function = function_node.Type == "statement_local_type_function" or
@@ -779,3 +800,8 @@ return function(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTupl
 
 	return contract
 end
+
+return {
+	Call = call_body,
+	CheckInput = check_input,
+}

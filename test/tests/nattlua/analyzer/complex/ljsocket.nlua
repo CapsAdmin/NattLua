@@ -1683,6 +1683,8 @@ do
 
 		if timeout_messages[num] then return nil, "timeout", num end
 
+		if not fd then return nil, err, num end
+
 		if not is_invalid_socket(fd) then
 			local client = setmetatable(
 				{

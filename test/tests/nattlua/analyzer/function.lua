@@ -1125,3 +1125,16 @@ analyze[[
     f(t)
     f(t)
 ]]
+-- a function that was analyzed already still checks what it is given
+analyze[[
+    local function G(n: number) end
+    G(1)
+    attest.expect_diagnostic("error", "is not a subset of number")
+    G("bad")
+]]
+analyze[[
+    local function F(o: {foo = number}) end
+    F({foo = 1})
+    attest.expect_diagnostic("error", "is not a subset of")
+    F({foo = "bad"})
+]]
