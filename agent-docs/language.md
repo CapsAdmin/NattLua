@@ -23,8 +23,11 @@ Every statement and expression is analyzed in one of two environments, `runtime`
 ## Contracts and arguments
 
 - A declared type is a contract. A value assigned to a local or a field with a contract is checked against it and widened to it: after `local x: number = 10; x = 5` (or `t.a = 5` on `t: {a = number}`), the value is `number`, not `5`. It stays literal only where the contract is literal (`"a" | "b"`). Narrowing from conditions still applies.
-- Table arguments are copies: inside `function f(t: T)`, `t` is seen through `T` only, and what `f` writes to it does not reach the caller's fields. Write `t: ref T` to pass the table itself, so writes reach the caller and `t` keeps what the caller knew.
-- After a function writes to its copy, what the caller narrowed of the table beyond its contract is lost (`if t.a then set(t) end` makes `t.a` `nil | number` again).
+- Table arguments are copies: inside `function f(t: T)`, `t` is seen through `T` only, and what `f` writes to it does not reach the caller.
+- A function does not promise to leave what it is given alone, so after any call `f(t)` to a parameter with a table type that is not `ref`, every field of `t` that `T` covers is what the caller's contract (or else `T`) allows: `t.a = 1; f(t)` makes `t.a` `nil | number` for `T = {a = nil | number}`, whether `f` writes or not. Fields `T` does not have keep what was known of them.
+- `t: ref T` passes the table itself: the function is analyzed for each call, its writes reach the caller and nothing is widened. `ref` works in function types too (`function=(ref T)>()`).
+- Not widened: the table a method is called on (`a:b()`), the arguments of analyzer functions (they say what they do), and calls the analyzer makes itself (metamethods).
+- `{readonly Type = string}` marks a field that is set when the table is made and not written to after: a call never widens it and writing it is an error. Use it for tags that say what kind an object is, or every call that takes the object loses which kind it is.
 
 ## Three kinds of functions
 
