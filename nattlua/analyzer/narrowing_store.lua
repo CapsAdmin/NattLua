@@ -600,6 +600,80 @@ function META:PopStashedTrackedChanges()
 	end
 end
 
+-- a function that returns a condition says what that condition says of the tables it was given, as they are the
+-- tables of the caller: if x:IsLiteral() then is if x.Data ~= false then. What the returned expression tracks is
+-- collected on lists of its own, and kept by the function for the arguments it was given (see call_body)
+function META:StartReturnCapture()--[[#: any]]
+	local saved = {self.tracked_objects, self.tracked_objects_done, self.not_negatable, self.partly_unknown}
+	self.tracked_objects = {}
+	self.tracked_objects_done = {}
+	self.not_negatable = false--[[# as boolean]]
+	self.partly_unknown = false--[[# as boolean]]
+	return saved
+end
+
+function META:StopReturnCapture(saved--[[#: any]])--[[#: any]]
+	local tables = {}
+
+	for _, data in ipairs(self.tracked_objects) do
+		if data.kind == "table" and data.stack then table.insert(tables, data) end
+	end
+
+	-- an and in it is not something its falsy side can be said of, the caller's condition needs to know that
+	local captured = {tables = tables, not_negatable = self.not_negatable, partly_unknown = self.partly_unknown}
+	self.tracked_objects, self.tracked_objects_done = saved[1], saved[2]
+	self.not_negatable = saved[3] or self.not_negatable
+	self.partly_unknown = saved[4] or self.partly_unknown
+	return captured
+end
+
+do
+	-- what the field is where it is called that the returned condition allows, which keeps what the caller knows
+	-- of it that the function does not
+	local function filter(current--[[#: TypeObject]], allowed--[[#: TypeObject]])--[[#: TypeObject]]
+		local out = Union()
+
+		for _, member in ipairs(current.Type == "union" and current:GetData() or {current}) do
+			if shared.IsSubsetOf(member, allowed) then out:AddType(member) end
+		end
+
+		return out
+	end
+
+	-- predicate is what a call of the function recorded, the indexes of the tables in it are of the arguments
+	function META:ApplyReturnedNarrowing(predicate--[[#: any]], arguments--[[#: List<|TypeObject|>]], analyzer--[[#: Analyzer]])
+		if
+			not self:IsTruthyExpressionContext() and
+			not self:IsFalsyExpressionContext() and
+			self.inverted_depth == 0
+		then
+			return
+		end
+
+		for _, item in ipairs(predicate.tables) do
+			local tbl = arguments[item.index]
+
+			if tbl and tbl.Type == "table" then
+				for _, stack in ipairs(item.stacki) do
+					local top = stack[#stack]
+					local current = analyzer:GetMutatedTableValue(tbl, top.key)
+
+					if current then
+						local truthy = filter(current, top.truthy)
+						local falsy = filter(current, top.falsy)
+						truthy:SetParentTable(tbl, top.key)
+						self:TrackTableIndexUnion(truthy, truthy, falsy, nil, analyzer)
+					end
+				end
+			end
+		end
+
+		if predicate.not_negatable then self:MarkNotNegatable() end
+
+		if predicate.partly_unknown then self:MarkPartlyUnknown() end
+	end
+end
+
 -- what was narrowed by ApplyMutationsInIfElse for a scope that is over is not needed any more
 function META:RemoveNarrowingOfScope(blocks--[[#: any]], scope--[[#: LexicalScope]])
 	for _, block in ipairs(blocks) do

@@ -44,6 +44,8 @@ local META = class.CreateTemplate("lexical_scope")
 	UncalledFunctionScope = boolean,
 	-- a loop scope that is analyzed once for any number of times it is run
 	AnyNumberOfTimes = boolean,
+	-- what the condition a function returns tracked of tables, see StartReturnCapture
+	returned_narrowing = any,
 	ParentMap = Map<|any, any|>,
 	Root = any,
 	dependencies = Map<|any, any|>,
@@ -643,6 +645,7 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		IfExecution = false,
 		UncalledFunctionScope = false,
 		AnyNumberOfTimes = false,
+		returned_narrowing = false,
 		ParentMap = {},
 		Root = false,
 		dependencies = {},

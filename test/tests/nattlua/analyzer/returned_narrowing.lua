@@ -1,0 +1,126 @@
+-- a function that returns a condition says what that condition says of the tables it is given:
+-- if x:IsLiteral() then is if x.Data ~= false then
+analyze[[
+    local META = {}
+    META.__index = META
+    type META.@SelfArgument = {Data = string | false}
+
+    function META:IsLiteral()
+        return self.Data ~= false
+    end
+
+    local function f(s: META.@SelfArgument)
+        if s:IsLiteral() then
+            attest.equal(s.Data, _ as string)
+        else
+            attest.equal(s.Data, false)
+        end
+    end
+]]
+analyze[[
+    -- not inverts it
+    local META = {}
+    META.__index = META
+    type META.@SelfArgument = {Data = string | false}
+
+    function META:IsLiteral()
+        return self.Data ~= false
+    end
+
+    local function f(s: META.@SelfArgument)
+        if not s:IsLiteral() then
+            attest.equal(s.Data, false)
+        else
+            attest.equal(s.Data, _ as string)
+        end
+    end
+]]
+analyze[[
+    -- when an and is false, either side can be, so nothing is known of them
+    local META = {}
+    META.__index = META
+    type META.@SelfArgument = {Data = string | false, Other = number | nil}
+
+    function META:IsBoth()
+        return self.Data ~= false and self.Other ~= nil
+    end
+
+    local function f(s: META.@SelfArgument)
+        if s:IsBoth() then
+            attest.equal(s.Data, _ as string)
+            attest.equal(s.Other, _ as number)
+        else
+            attest.equal(s.Data, _ as string | false)
+            attest.equal(s.Other, _ as number | nil)
+        end
+    end
+]]
+analyze[[
+    -- a function that can return something else first is not what its last return says
+    local META = {}
+    META.__index = META
+    type META.@SelfArgument = {Data = string | false, Other = number | nil}
+
+    function META:EarlyOut()
+        if self.Other then return false end
+        return self.Data ~= false
+    end
+
+    local function f(s: META.@SelfArgument)
+        if s:EarlyOut() then
+            attest.equal(s.Data, _ as string | false)
+        end
+    end
+]]
+analyze[[
+    -- a call that is not a condition narrows nothing
+    local META = {}
+    META.__index = META
+    type META.@SelfArgument = {Data = string | false}
+
+    function META:IsLiteral()
+        return self.Data ~= false
+    end
+
+    local function f(s: META.@SelfArgument)
+        local x = s:IsLiteral()
+        attest.equal(s.Data, _ as string | false)
+    end
+]]
+analyze[[
+    -- a function with a declared signature is analyzed once, the calls after it narrow too, and what the
+    -- caller knows of the field is kept
+    local type T = {Data = string | false}
+
+    local function is_literal(t: T)
+        return t.Data ~= false
+    end
+
+    local function f(s: T)
+        local x = is_literal(s)
+
+        if is_literal(s) then
+            attest.equal(s.Data, _ as string)
+        end
+    end
+
+    local function g(s: {Data = "a" | "b" | false})
+        if is_literal(s) then
+            attest.equal(s.Data, _ as "a" | "b")
+        end
+    end
+]]
+analyze[[
+    -- returning the field is the field being true
+    local type T = {Data = string | false}
+
+    local function get_data(t: T)
+        return t.Data
+    end
+
+    local function f(s: T)
+        if get_data(s) then
+            attest.equal(s.Data, _ as string)
+        end
+    end
+]]

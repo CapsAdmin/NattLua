@@ -25,6 +25,8 @@ local META = require("nattlua.types.base")()
 --[[#type TFunction.Type = "function"]]
 -- set when the body of the function is analyzed
 --[[#type TFunction.scope = any | nil]]
+-- what the condition it returns says of the tables it is given, see ApplyReturnedNarrowing
+--[[#type TFunction.ReturnedNarrowing = any | false]]
 --[[#type TFunction.InputModifiers = Map<|number, Map<|string, any|>|> | false]]
 --[[#type TFunction.OutputModifiers = Map<|number, Map<|string, any|>|> | false]]
 META.Type = "function"
@@ -166,6 +168,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	copy.FunctionBodyNode = self.FunctionBodyNode
 	copy.InputIdentifiers = self.InputIdentifiers
 	copy.Called = self.Called
+	copy.ReturnedNarrowing = self.ReturnedNarrowing
 	copy.ExplicitInputSignature = self.ExplicitInputSignature
 	copy.ExplicitOutputSignature = self.ExplicitOutputSignature
 	copy.ArgumentsInferred = self.ArgumentsInferred
@@ -352,6 +355,7 @@ function META.New(input--[[#: TTuple | nil]], output--[[#: TTuple | nil]])
 		InputArgumentsInferred = false,
 		InputModifiers = false,
 		OutputModifiers = false,
+		ReturnedNarrowing = false,
 		Data = false,
 	}
 end

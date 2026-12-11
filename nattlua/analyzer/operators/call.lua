@@ -344,6 +344,10 @@ do
 		then
 			call_body.CheckInput(analyzer, self, input)
 
+			if self.ReturnedNarrowing then
+				analyzer.narrowing_store:ApplyReturnedNarrowing(self.ReturnedNarrowing, input:GetData(), analyzer)
+			end
+
 			if self.scope and self.scope.throws then analyzer:EndFlow() end
 
 			return (self:GetOutputSignature()--[[# as TTuple]]):CopyForReturn()

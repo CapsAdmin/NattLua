@@ -240,6 +240,8 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	local input_signature = input_signature_of(obj)
 	local input_signature_length = input_signature:GetSafeLength(input)
 	local signature_override = {}
+	-- what the caller gave, the arguments are replaced by what the function sees of them below
+	local given = tablex.copy(input:GetData())
 
 	-- before we call the function we have to compute the new input signature
 	if (obj--[[# as TFunction]]):IsExplicitInputSignature() then
@@ -633,6 +635,35 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	self.narrowing_store:ClearScopedTrackedObjects(scope)
 	self.narrowing_store:RemovePersistentNarrowing(scope)
 	self.narrowing_store:PopStashedTrackedChanges()
+
+	-- what the condition the function returns says of the tables it was given, for the calls of it that do not
+	-- analyze it again
+	if scope.returned_narrowing then
+		local tables = {}
+
+		for _, data in ipairs(scope.returned_narrowing.tables) do
+			for i, arg in ipairs(input:GetData()) do
+				if arg == data.tbl then
+					table.insert(tables, {index = i, stacki = data.stacki})
+
+					break
+				end
+			end
+		end
+
+		obj.ReturnedNarrowing = tables[1] and
+			{
+				tables = tables,
+				not_negatable = scope.returned_narrowing.not_negatable,
+				partly_unknown = scope.returned_narrowing.partly_unknown,
+			} or
+			false
+
+		if obj.ReturnedNarrowing then
+			self.narrowing_store:ApplyReturnedNarrowing(obj.ReturnedNarrowing, given, self)
+		end
+	end
+
 	pop_receiver_contracts(self)
 
 	-- if the function is untyped we warn about untyped arguments
