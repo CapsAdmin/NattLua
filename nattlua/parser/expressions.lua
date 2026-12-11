@@ -470,7 +470,7 @@ return function(META--[[#: ref any]])
 						not self:IsToken("}")
 					then
 						self:ErrorExpected(formating.QuoteTokens({",", ";", "}"}))
-						tree.tokens["separators"][i] = self:NewToken(",")
+						tree.tokens["separators"][i] = self:NewToken("symbol", ",")
 					else
 						if not self:IsToken("}") then
 							tree.tokens["separators"][i] = self:ParseToken()
@@ -865,7 +865,7 @@ return function(META--[[#: ref any]])
 						not self:IsToken("}")
 					then
 						self:ErrorExpected(formating.QuoteTokens({",", ";", "}"}))
-						tree.tokens["separators"][i] = self:NewToken(",")
+						tree.tokens["separators"][i] = self:NewToken("symbol", ",")
 					else
 						if not self:IsToken("}") then
 							tree.tokens["separators"][i] = self:ParseToken()

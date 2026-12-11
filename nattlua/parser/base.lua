@@ -453,7 +453,7 @@ return function()
 		)--[[#: Token]]
 			if not self:IsTokenValue(str) then
 				error_expect(self, str, "value", error_start, error_stop)
-				return self:NewToken("value", str)
+				return self:NewToken("letter", str)
 			end
 
 			local tk = self:ParseToken()--[[# as Token]]
