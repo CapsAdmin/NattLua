@@ -23,7 +23,7 @@ local META = class.CreateTemplate("node")
 	parent = false | self,
 	code_start = number,
 	code_stop = number,
-	first_node = false | self,
+	first_node = nil | false | self,
 	lua_code = any,
 	--
 	scope = any,
@@ -32,10 +32,10 @@ local META = class.CreateTemplate("node")
 	identifier = any,
 	environments = any,
 	identifiers_typesystem = any,
-	is_identifier = boolean,
-	is_left_assignment = boolean,
-	is_expression = boolean,
-	is_statement = boolean,
+	is_identifier = nil | boolean,
+	is_left_assignment = nil | boolean,
+	is_expression = nil | boolean,
+	is_statement = nil | boolean,
 	-- which of these a node has is told by its Type, the tokens and children are whatever the kind
 	-- of node has, a function has statements and a value does not
 	tokens = any,
@@ -427,12 +427,12 @@ local all_nodes = {
 			parent = false,
 			Code = false,
 			is_expression = true,
-			left = false,
-			expression = false,
-			is_left_assignment = false,
+			left = false--[[# as Node]],
+			expression = false--[[# as Node]],
+			is_left_assignment = false--[[# as boolean]],
 			tokens = {
-				["]"] = false,
-				["["] = false,
+				["]"] = false--[[# as Token]],
+				["["] = false--[[# as Token]],
 				["table"] = false,
 			},
 		}
@@ -478,19 +478,19 @@ local all_nodes = {
 			parent = false,
 			Code = false,
 			is_expression = true,
-			modifiers = false,
-			standalone_letter = false,
-			attribute = false,
-			is_identifier = false,
-			type_expression = false,
-			value = false,
-			self_call = false,
-			is_left_assignment = false,
-			force_upvalue = false,
+			modifiers = false--[[# as false | nil | {[number | string] = Token}]],
+			standalone_letter = false--[[# as boolean | Node]],
+			attribute = false--[[# as false | Token]],
+			is_identifier = false--[[# as boolean]],
+			type_expression = false--[[# as false | Node]],
+			value = false--[[# as Token]],
+			self_call = false--[[# as boolean]],
+			is_left_assignment = false--[[# as boolean]],
+			force_upvalue = false--[[# as boolean]],
 			tokens = {
-				[">"] = false,
-				["<"] = false,
-				[":"] = false,
+				[">"] = false--[[# as false | Token]],
+				["<"] = false--[[# as false | Token]],
+				[":"] = false--[[# as false | Token]],
 				["table"] = false,
 			},
 		}
@@ -540,10 +540,10 @@ local all_nodes = {
 			parent = false,
 			Code = false,
 			is_expression = true,
-			is_left_assignment = false,
-			value = false,
-			left = false,
-			right = false,
+			is_left_assignment = false--[[# as boolean]],
+			value = false--[[# as Token]],
+			left = false--[[# as Node]],
+			right = false--[[# as Node]],
 			tokens = {
 				["table"] = false,
 			},
@@ -831,12 +831,13 @@ local all_nodes = {
 			parent = false,
 			Code = false,
 			is_statement = true,
-			left = false,
-			right = false,
+			left = false--[[# as List<|Node|>]],
+			right = false--[[# as false | List<|Node|>]],
+			is_compound_assignment = false--[[# as boolean]],
 			tokens = {
-				["type"] = false,
+				["type"] = false--[[# as false | Token]],
 				["table"] = false,
-				["="] = false,
+				["="] = false--[[# as false | Token]],
 			},
 		}
 	end,
@@ -849,12 +850,13 @@ local all_nodes = {
 			parent = false,
 			Code = false,
 			is_statement = true,
-			left = false,
-			right = false,
+			left = false--[[# as List<|Node|>]],
+			right = false--[[# as false | List<|Node|>]],
 			tokens = {
-				["="] = false,
-				["type"] = false,
-				["local"] = false,
+				["="] = false--[[# as false | Token]],
+				["type"] = false--[[# as false | Token]],
+				["local"] = false--[[# as false | Token]],
+				["const"] = false--[[# as false | Token]],
 				["table"] = false,
 			},
 		}
@@ -1329,6 +1331,51 @@ local all_nodes = {
 	end,
 }
 --[[#type NodeKind = keysof<|all_nodes|>]]
+-- the fields every kind of node has, which the constructors of the kinds have without their types
+--[[#local type BaseNode = {
+	Code = Code,
+	environment = "typesystem" | "runtime",
+	parent = false | Node,
+	code_start = number,
+	code_stop = number,
+	inferred_types = nil | List<|any|>,
+	inferred_types_done = nil | Map<|any, any|>,
+	scope = any,
+}]]
+-- a kind of node is what its constructor makes with the fields every node has, and its kind as its Type. This is
+-- what the analyzer knows of a node once it is parsed, a field that the parser sets after it is made is typed by
+-- what it is set to
+--[[#analyzer function KindsOf(constructors: Table, base: Table, meta: Table): Table
+	local out = types.Table()
+
+	-- a field that is not typed yet is what it was before nodes had kinds
+	local function untyped_as_any(tbl)
+		for _, field in ipairs(tbl:GetData()) do
+			if field.val.Type == "symbol" and field.val:GetData() == false then
+				field.val = types.Any()
+			elseif field.val.Type == "table" then
+				untyped_as_any(field.val)
+			end
+		end
+	end
+
+	for _, keyval in ipairs(constructors:GetData()) do
+		local made = analyzer:GetFirstValue(analyzer:Assert(analyzer:Call(keyval.val, types.Tuple())))
+		made = made:Copy()
+		untyped_as_any(made)
+
+		for _, base_keyval in ipairs(base:GetData()) do
+			made:Set(base_keyval.key, base_keyval.val)
+		end
+
+		made:Set(types.ConstString("Type"), keyval.key)
+		made:SetMetaTable(meta)
+		out:Set(keyval.key, made)
+	end
+
+	return out
+end]]
+--[[#type Nodes = KindsOf<|all_nodes, BaseNode, META|>]]
 --[[#type ExpressionKind = NodeKind]]
 --[[#type StatementKind = NodeKind]]
 --[[#type expression = Map<|string, Node|>]]
@@ -1341,7 +1388,7 @@ function META.New(
 	code_start--[[#: number]],
 	code_stop--[[#: number]],
 	parent--[[#: any]]
-)
+)--[[#: Nodes[type] ]]
 	if not all_nodes[type] then error(type .. " is not a valid node", 2) end
 
 	-- the fields every node has are in the literal of its kind too, so they are set in a table that has room for them
@@ -1352,7 +1399,8 @@ function META.New(
 	init.code_stop = code_stop
 	init.parent = parent
 	init.Code = code
-	return META.NewObject(init--[[# as META.@SelfArgument]])
+	-- what the constructor of the kind made, the fields of which are typed as what the parser sets them to
+	return META.NewObject(init)--[[# as Nodes[type] ]]
 end
 
 function META:__tostring()
@@ -1598,7 +1646,7 @@ end
 --[[#type META.ExpressionKind = ExpressionKind]]
 --[[#type META.StatementKind = StatementKind]]
 --[[#type META.Node = Node]]
---[[#type META.Nodes = Map<|NodeKind, Node|>]]
+--[[#type META.Nodes = Nodes]]
 --[[#type META.expression = Map<|string, Node|>]]
 --[[#type META.statement = Map<|string, Node|>]]
 return META

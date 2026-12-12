@@ -142,9 +142,8 @@ return function()
 		end
 	end
 
-	-- the node that is made is given the fields of what it is, which would be the same as changing the
-	-- type of every node as they all are the same table to the analyzer
-	function META:StartNode(node_type--[[#: ref NodeKind]], start_node--[[#: nil | Node]])--[[#: ref any]]
+	-- the node is of the kind it is made as, the fields of which the parser fills in (see all_nodes in node.lua)
+	function META:StartNode(node_type--[[#: ref NodeKind]], start_node--[[#: nil | Node]])--[[#: Nodes[node_type] ]]
 		local code_start = start_node and start_node.code_start or assert(self:GetToken()).start
 		local node = NewNode(
 			node_type,
