@@ -371,7 +371,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 									local tup = Tuple()
 
 									for _, func in ipairs(contract:GetData()) do
-										tup:Merge(func:GetInputSignature())
+										if func.Type == "function" then tup:Merge(func:GetInputSignature()) end
 									end
 
 									;(func--[[# as TFunction]]):SetInputSignature(tup)
@@ -405,7 +405,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 									local tup = Tuple()
 
 									for _, func in ipairs(contract:GetData()) do
-										tup:Merge(func:GetOutputSignature())
+										if func.Type == "function" then tup:Merge(func:GetOutputSignature()) end
 									end
 
 									;(func--[[# as TFunction]]):SetOutputSignature(tup)
