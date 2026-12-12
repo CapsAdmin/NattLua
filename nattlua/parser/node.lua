@@ -1412,22 +1412,30 @@ local all_nodes = {
 -- what it is set to
 --[[#analyzer function KindsOf(constructors: Table, base: Table, meta: Table): Table
 	local out = types.Table()
+	local scope = analyzer:GetScope()
 
-	-- a field that is not typed yet is what it was before nodes had kinds
-	local function untyped_as_any(tbl)
+	-- what the constructor wrote is in the history of writes of its table, which a read sees over what is set on it, so
+	-- the kind is a new table of what was written. A field that is not typed yet is what it was before nodes had kinds
+	local function flatten(tbl)
+		local flat = types.Table()
+
 		for _, field in ipairs(tbl:GetData()) do
-			if field.val.Type == "symbol" and field.val:GetData() == false then
-				field.val = types.Any()
-			elseif field.val.Type == "table" then
-				untyped_as_any(field.val)
+			local val = tbl:GetMutatedValue(field.key, scope) or field.val
+
+			if val.Type == "symbol" and val:GetData() == false then
+				val = types.Any()
+			elseif val.Type == "table" and not val:GetMetaTable() and not val:GetContract() then
+				val = flatten(val)
 			end
+
+			flat:Set(field.key, val)
 		end
+
+		return flat
 	end
 
 	for _, keyval in ipairs(constructors:GetData()) do
-		local made = analyzer:GetFirstValue(analyzer:Assert(analyzer:Call(keyval.val, types.Tuple())))
-		made = made:Copy()
-		untyped_as_any(made)
+		local made = flatten(analyzer:GetFirstValue(analyzer:Assert(analyzer:Call(keyval.val, types.Tuple()))))
 
 		for _, base_keyval in ipairs(base:GetData()) do
 			made:Set(base_keyval.key, base_keyval.val)
