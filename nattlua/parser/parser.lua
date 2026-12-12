@@ -261,8 +261,7 @@ function META:ParseTypeFunctionBody(
 		self:PopParserEnvironment()
 	end
 
-	-- only a parser of teal has these
-	if (node.identifiers_typesystem--[[# as any]]) then
+	if node.identifiers_typesystem then
 		node.environment = "runtime"
 		self:PushParserEnvironment("runtime")
 	else

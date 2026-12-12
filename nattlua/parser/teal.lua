@@ -1,4 +1,4 @@
---[[#local type { Node, statement } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes, statement } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type { Token, TokenType } = import("~/nattlua/lexer/token.lua")]]
 
@@ -28,7 +28,7 @@ return function(META--[[#: ref any]])
 
 			local identifier = self:ParseToken()
 			local token = self:ExpectToken(":")
-			local exp = self:ParseTealExpression(0)--[[# as any]]
+			local exp = self:ExpectTealExpression(0)
 			exp.tokens[":"] = token
 			exp.identifier = identifier
 			return exp
@@ -349,7 +349,7 @@ return function(META--[[#: ref any]])
 		self--[[#: META.@SelfArgument]],
 		assignment--[[#: any]]
 	)--[[#: any]]
-		local func = nil--[[# as any]]
+		local func--[[#: false | Nodes["statement_local_type_function"] ]] = false
 
 		if self:IsToken("<") then
 			func = self:StartNode("statement_local_type_function")
@@ -406,7 +406,7 @@ return function(META--[[#: ref any]])
 		self:PopParserEnvironment()
 
 		if func then
-			table_insert(func.statements--[[# as any]], assignment)
+			table_insert(func.statements, assignment)
 			table_insert(func.statements, block)
 			table_insert(func.statements, parse_constant(self, "return " .. name).statements[1])
 			func.tokens["end"] = self:NewToken("letter", "end")
