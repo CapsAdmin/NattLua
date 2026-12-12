@@ -644,3 +644,15 @@ test("applied, a value that is nil | any and known to be the any of a tuple is t
 		end
 	]]
 end)
+
+test("applied, a comparison with a call that gives what it is given is a comparison with what it is given", function()
+	applied[[
+		local function f(x: false | 1)
+			if attest.equal(x, _ as false | 1) == false then
+				attest.equal(x, false)
+			else
+				attest.equal(x, 1)
+			end
+		end
+	]]
+end)

@@ -58,6 +58,7 @@ local UNREACHABLE = {name = "unreachable"}--[[# as any]]
 local WORLDS = {name = "worlds"}--[[# as any]]
 -- the most refinements that are kept as the ones a refinement is one of
 local MAX_WORLDS = 16
+local given_argument
 
 function M.IsUnreachable(refinement--[[#: Refinement]])--[[#: boolean]]
 	return refinement[UNREACHABLE] ~= nil
@@ -779,8 +780,29 @@ local function type_call_path(analyzer--[[#: any]], ctx--[[#: Context]], node--[
 	return M.PathOf(analyzer, argument, ctx.bindings, ctx.value)
 end
 
+-- the argument that a call gives, like attest.equal(x, T) gives x, when the analysis gave it as the value of the call
+function given_argument(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]])--[[#: Node | nil]]
+	local value_of = ctx.value
+
+	if node.Type ~= "expression_postfix_call" or not value_of or ctx.bindings then return nil end
+
+	local value = value_of(node)
+
+	if value and value.Type == "tuple" then value = value:GetWithNumber(1) end
+
+	if not value then return nil end
+
+	for _, arg in ipairs(node.expressions) do
+		if value_of(arg) == value and M.PathOf(analyzer, arg, nil, value_of) then return arg end
+	end
+
+	return nil
+end
+
 local function comparison(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]])--[[#: (Refinement, Refinement) | nil]]
 	local left, right = node.left, node.right
+	left = given_argument(analyzer, ctx, left) or left
+	right = given_argument(analyzer, ctx, right) or right
 	local type_path = type_call_path(analyzer, ctx, left)
 	local other = right
 
@@ -1095,21 +1117,9 @@ function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], 
 		if t and f then return t, f end
 
 		-- a call that gives what it is given (attest.equal(x, T)) is true when what it is given is
-		local value_of = ctx.value
+		local given = given_argument(analyzer, ctx, node)
 
-		if value_of and not ctx.bindings then
-			local value = value_of(node)
-
-			if value and value.Type == "tuple" then value = value:GetWithNumber(1) end
-
-			if value then
-				for _, arg in ipairs(node.expressions) do
-					if value_of(arg) == value and M.PathOf(analyzer, arg, nil, value_of) then
-						return M.Refine(analyzer, ctx, arg, env)
-					end
-				end
-			end
-		end
+		if given then return M.Refine(analyzer, ctx, given, env) end
 	end
 
 	local path = M.PathOf(analyzer, node, ctx.bindings, ctx.value)
