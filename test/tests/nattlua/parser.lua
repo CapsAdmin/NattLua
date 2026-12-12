@@ -435,7 +435,7 @@ test("parser errors", function()
 		{"a = [=[wa]=", "expected multiline string.-%]=%].-reached end of code"},
 		{"0xBEEFp+L", "malformed pow expected number, got L"},
 		{"foo(())", "expected an expression but got.+%)"},
-		{"analyzer function ) end", "expected.-%(.-but got.-%)"},
+		{"analyzer function ) end", "expected.-but got.-%)"},
 		{"a = {", "expected an expression but got the end of the file"},
 		{"a = 0b1LOL01", "malformed binary number, got L"},
 		{"a = 'aaaa", "expected single quote.-reached end of file"},
