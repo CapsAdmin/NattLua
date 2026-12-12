@@ -164,12 +164,12 @@ local function shrink_union_to_function_signature(obj--[[#: TUnion]])
 	return Function(arg, ret)
 end
 
-local function check_argument_against_contract(self--[[#: Analyzer]], arg--[[#: TypeObject | nil]], contract--[[#: TypeObject]], i--[[#: number]])
+local function check_argument_against_contract(self--[[#: Analyzer]], arg--[[#: TypeObject | false]], contract--[[#: TypeObject]], i--[[#: number]])
 	local ok, reason
 
 	-- f(1, ...) passes whatever ... holds, the value of this parameter is the first of those
 	if arg and arg.Type == "tuple" and contract.Type ~= "tuple" then
-		arg = (arg--[[# as TTuple]]):GetWithNumber(1) or nil
+		arg = (arg--[[# as TTuple]]):GetWithNumber(1)
 	end
 
 	if not arg and contract:CanBeNil() then
