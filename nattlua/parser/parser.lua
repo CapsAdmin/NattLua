@@ -189,7 +189,7 @@ function META:ParseReturnTypeWithPotentialModifier()--[[#: Node | nil]]
 end
 
 function META:ParseFunctionBody(
-	node--[[#: Node]]
+	node--[[#: Nodes["expression_function"] | Nodes["statement_function"] | Nodes["statement_type_function"] | Nodes["statement_local_function"] ]]
 )
 	if self.TealCompat then
 		if self:IsToken("<") then
@@ -219,7 +219,7 @@ function META:ParseFunctionBody(
 end
 
 function META:ParseTypeFunctionBody(
-	node--[[#: Node]]
+	node--[[#: Nodes["expression_type_function"] | Nodes["statement_type_function"] | Nodes["statement_function"] | Nodes["statement_local_type_function"] ]]
 )
 	if self:IsToken("!") then
 		node.tokens["!"] = self:ExpectToken("!")
@@ -295,7 +295,7 @@ function META:ParseTypeFunctionArgument(expect_type--[[#: nil | boolean]])--[[#:
 end
 
 function META:ParseAnalyzerFunctionBody(
-	node--[[#: Node]],
+	node--[[#: Nodes["expression_analyzer_function"] | Nodes["statement_analyzer_function"] | Nodes["statement_local_analyzer_function"] ]],
 	type_args--[[#: boolean | nil]]
 )
 	self:PushParserEnvironment("runtime")
