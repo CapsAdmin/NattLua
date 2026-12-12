@@ -529,14 +529,15 @@ do
 		return contexts[#contexts].kind
 	end
 
-	local function resolve_tracked_value(store--[[#: NarrowingStore]], stack--[[#: any]], set_upvalue_fn--[[#: any]], upvalue--[[#: TUpvalue | nil]])
+	-- the value of a variable is given the variable, upvalue, as what it was read from
+	local function resolve_tracked_value(store--[[#: NarrowingStore]], stack--[[#: any]], upvalue--[[#: TUpvalue | nil]])
 		local top = stack[#stack]
 		local context = context_of(store, top.seq or 0)
 
 		if context == "truthy" then
 			local val = top.truthy
 
-			if set_upvalue_fn then set_upvalue_fn(val, upvalue) end
+			if upvalue then val:SetUpvalue(upvalue) end
 
 			return val
 		elseif context == "falsy" then
@@ -550,7 +551,7 @@ do
 				end
 			end
 
-			if set_upvalue_fn then set_upvalue_fn(union, upvalue) end
+			if upvalue then union:SetUpvalue(upvalue) end
 
 			return union
 		end
@@ -582,9 +583,7 @@ do
 
 		if not stack then return end
 
-		return resolve_tracked_value(self, stack, function(val--[[#: TypeObject]], uv--[[#: TUpvalue]])
-			val:SetUpvalue(uv)
-		end, upvalue)
+		return resolve_tracked_value(self, stack, upvalue)
 	end
 
 	function META:GetTrackedTableWithKey(tbl--[[#: TypeObject]], key--[[#: TypeObject]])
