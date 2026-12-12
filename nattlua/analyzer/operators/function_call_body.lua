@@ -126,7 +126,8 @@ local function get_argument_value(self--[[#: Analyzer]], arg--[[#: TypeObject]],
 		return new_view(arg--[[# as TTable]], contract)
 	end
 
-	local first = contract:GetFirstValue()
+	-- a contract is never an empty tuple
+	local first = assert(contract:GetFirstValue())
 
 	-- a value of the type, which does not copy all of what it is made of (the kinds of types are made of each
 	-- other, a copy of a class type is a copy of all of them)
