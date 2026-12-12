@@ -110,7 +110,7 @@ local function can_wrap_table_argument(contract--[[#: TypeObject]])
 	return true
 end
 
-local function get_argument_value(self--[[#: Analyzer]], arg--[[#: TypeObject]], contract--[[#: TypeObject]])
+local function get_argument_value(self--[[#: Analyzer]], arg--[[#: TypeObject | false]], contract--[[#: TypeObject]])
 	if
 		arg and
 		arg.Type == "table" and
