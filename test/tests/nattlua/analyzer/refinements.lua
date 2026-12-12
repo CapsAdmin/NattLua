@@ -168,3 +168,30 @@ test("applied, type(x) narrows any to that type", function()
 		end
 	]]
 end)
+
+test("a value that has no fields is not what a field of it is compared with", function()
+	local r = refine[[
+		local function f(x: nil | {k = "a" | "b"})
+			if x.k == "a" then
+			end
+		end
+	]]
+	assert(not r["then x"].new:find("nil", 1, true), r["then x"].new)
+end)
+
+test("applied, a method of a table found in the __index of its metatable is a field it has", function()
+	applied[[
+		local META = {}
+		META.__index = META
+
+		function META:Foo()
+			return 1
+		end
+
+		local type T = {@MetaTable = META, x = number}
+
+		local function f(o: T)
+			if o.Foo then attest.equal(o.x, _ as number) end
+		end
+	]]
+end)

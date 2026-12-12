@@ -583,9 +583,12 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			refinement_shadow = (
 					config.refinement_shadow or
 					config.apply_refinements or
-					os.getenv("NATTLUA_REFINEMENTS")
+					os.getenv("NATTLUA_REFINEMENTS") or
+					os.getenv("NATTLUA_REFINEMENT_SHADOW")
 				) and
-				require("nattlua.analyzer.refinement_shadow").New() or
+				require("nattlua.analyzer.refinement_shadow").New(
+					(config.refinement_shadow or os.getenv("NATTLUA_REFINEMENT_SHADOW")) and true or false
+				) or
 				false,
 			apply_refinements = config.apply_refinements or os.getenv("NATTLUA_REFINEMENTS") ~= nil,
 			functions_with_error = {},

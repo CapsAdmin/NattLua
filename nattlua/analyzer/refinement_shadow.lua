@@ -10,6 +10,9 @@ local next = _G.next
 local tostring = _G.tostring
 local table_insert = _G.table.insert
 local table_remove = _G.table.remove
+local pcall = _G.pcall
+local setmetatable = _G.setmetatable
+local rawset = _G.rawset
 local refinement = require("nattlua.analyzer.refinement")
 local shared = require("nattlua.types.shared")
 local ConstString = require("nattlua.types.string").ConstString
@@ -35,6 +38,7 @@ META.__index = META
 }]]
 --[[#local type Counts = Map<|string, Map<|string, number|>|>]]
 --[[#type META.@SelfArgument = {
+	compare = boolean,
 	diffs = List<|any|>,
 	all = false | List<|any|>,
 	stack = List<|IfState|>,
@@ -48,39 +52,75 @@ local function read_variable(upvalue--[[#: any]], scope--[[#: any]])--[[#: TypeO
 	return upvalue.mutator:Resolve(scope, upvalue) or upvalue:GetValue() or nil
 end
 
--- what a field of a table is to the analyzer where it is read, as the index operator finds it without what it records
 local read_field
 
-function read_field(analyzer--[[#: any]], tbl--[[#: any]], key--[[#: TypeObject]], scope--[[#: any]])--[[#: TypeObject | nil]]
-	local tracked = analyzer.narrowing_store:GetTrackedTableWithKey(tbl, key)
+do
+	-- what is tracked of a value or a table, copied so that what a read records is not added to it
+	local function copy_tracked(data--[[#: any]])--[[#: any]]
+		local copy = {}
 
-	if tracked then return tracked end
+		for k, v in pairs(data) do
+			copy[k] = v
+		end
 
-	local val = tbl:GetMutatedValue(key, scope)
+		if data.kind == "upvalue" then
+			copy.stack = {table.unpack(data.stack)}
+		elseif data.stack then
+			local lists = {}
+			copy.stack = {}
 
-	if val then return val end
+			for hash, list in pairs(data.stack) do
+				local list_copy = {table.unpack(list)}
+				copy.stack[hash] = list_copy
+				lists[list] = list_copy
+			end
 
-	val = tbl:Get(key)
+			copy.stacki = {}
 
-	if val then return val end
+			for i, list in ipairs(data.stacki or {}) do
+				copy.stacki[i] = lists[list] or list
+			end
+		end
 
-	local contract = tbl:GetContract()
-
-	if contract and contract.Type == "table" then
-		val = contract:Get(key)
-
-		if val then return val end
+		return copy
 	end
 
-	-- a key the table does not have is looked up in the __index of its metatable, like a method
-	local meta = tbl:GetMetaTable()
-	local index = meta and meta:Get(ConstString("__index"))
+	local proxy_meta = {
+		__index = function(self, key)
+			local data = self.__original[key]
 
-	if index and index.Type == "table" and index ~= tbl then
-		return read_field(analyzer, index, key, scope)
+			if not data then return nil end
+
+			local copy = copy_tracked(data)
+			rawset(self, key, copy)
+			return copy
+		end,
+	}
+
+	-- what a field of a table is to the analyzer where it is read, as the index operator finds it, without what it
+	-- records or reports. An __index function is not called, that would analyze a call
+	function read_field(analyzer--[[#: any]], tbl--[[#: any]], key--[[#: TypeObject]])--[[#: TypeObject | nil]]
+		local meta = tbl:GetMetaTable()
+		local index = meta and meta:Get(ConstString("__index"))
+
+		if index and index.Type == "function" and not tbl:Get(key) then return nil end
+
+		local store = analyzer.narrowing_store
+		local objects, done, count = store.tracked_objects, store.tracked_objects_done, store.track_count
+		store.tracked_objects = {}
+		store.tracked_objects_done = setmetatable({__original = done}, proxy_meta)
+		local saved = store:SuspendExpressionContext()
+		local suppress = analyzer.SuppressDiagnostics
+		analyzer.SuppressDiagnostics = true
+		local ok, val = pcall(analyzer.IndexOperator, analyzer, tbl, key)
+		analyzer.SuppressDiagnostics = suppress
+		store:ResumeExpressionContext(saved)
+		store.tracked_objects, store.tracked_objects_done, store.track_count = objects, done, count
+
+		if ok and val then return val end
+
+		return nil
 	end
-
-	return nil
 end
 
 local function context_at(analyzer--[[#: any]], scope--[[#: any]])
@@ -109,7 +149,7 @@ local function context_at(analyzer--[[#: any]], scope--[[#: any]])
 			local val = by_key[hash]
 
 			if val == nil then
-				val = read_field(analyzer, tbl, key, scope) or false
+				val = read_field(analyzer, tbl, key) or false
 				by_key[hash] = val
 			end
 
@@ -119,8 +159,21 @@ local function context_at(analyzer--[[#: any]], scope--[[#: any]])
 	}
 end
 
+-- a union that has no values, also when its members are unions that have none
+local function is_empty(obj--[[#: TypeObject]])--[[#: boolean]]
+	if obj.Type ~= "union" then return false end
+
+	for _, member in ipairs(obj:GetData()) do
+		if not is_empty(member) then return false end
+	end
+
+	return true
+end
+
 local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil]])--[[#: string]]
 	if not old or not new then return "unknown" end
+
+	if is_empty(old) and is_empty(new) then return "same" end
 
 	local new_in_old = shared.IsSubsetOf(new, old)
 	local old_in_new = shared.IsSubsetOf(old, new)
@@ -134,9 +187,11 @@ local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil
 	return "different"
 end
 
-function META.New()
+function META.New(compare--[[#: boolean]])
 	return setmetatable(
 		{
+			-- whether what the refinements say is compared with the narrowing, and not only applied
+			compare = compare,
 			diffs = {},
 			-- every comparison, also the ones that are the same, when it is set (for tests)
 			all = false--[[# as false | List<|any|>]],
@@ -268,7 +323,7 @@ end
 function META:CompareBranch(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"] ]], block--[[#: any]])
 	local state = self:GetState(statement)
 
-	if not state then return end
+	if not state or not self.compare then return end
 
 	local i = branch_index(statement, block)
 	local branch = assert(state.branches[i])
@@ -345,6 +400,8 @@ function META:AfterIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 		table_remove(self.stack, i)
 	end
 
+	if not self.compare then return end
+
 	local env, skip, modeled = self:AfterEnv(state)
 
 	if not env then return end
@@ -362,6 +419,10 @@ local function apply(analyzer--[[#: any]], state--[[#: IfState]], env--[[#: Map<
 	-- what can't be run is not given values, the analyzer decides on its own whether it runs it
 	if refinement.IsUnreachable(env) then return end
 
+	for _, obj in pairs(env) do
+		if is_empty(obj) then return end
+	end
+
 	local paths = {}
 	local old_ctx = context_at(analyzer, analyzer:GetScope())
 
@@ -375,8 +436,10 @@ local function apply(analyzer--[[#: any]], state--[[#: IfState]], env--[[#: Map<
 		end
 
 		-- what the narrowing already says is not written again, which would end what it knows of the path with others
+		-- after the if only variables are written, a field of a table that others have is what it is to them too
 		if
 			not skip[root.name] and
+			not (after and path.parent) and
 			relation(refinement.TypeOf(old_ctx, {}, path), obj) ~= "same"
 		then
 			table_insert(paths, {path = path, depth = depth, obj = obj})
@@ -407,9 +470,11 @@ local function apply(analyzer--[[#: any]], state--[[#: IfState]], env--[[#: Map<
 			local scope = analyzer:GetScope()
 
 			for _, member in ipairs(parent and (parent.Type == "union" and parent:GetData() or {parent}) or {}) do
-				-- a field that is found in the __index of the metatable, like a method, is not one of the table
+				-- a field that is found in the __index of the metatable, like a method, is not one of the table, and a type
+				-- is what all of its values are, which what one condition says of one of them is not
 				if
 					member.Type == "table" and
+					member:GetAnalyzerEnvironment() == "runtime" and
 					(
 						member:GetMutatedValue(path.key, scope) or
 						member:Get(path.key)

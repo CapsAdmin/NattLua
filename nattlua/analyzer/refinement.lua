@@ -237,9 +237,15 @@ local function narrow(ctx--[[#: Context]], refinement--[[#: Refinement]], path--
 		local kept = {}
 
 		for _, member in ipairs(members(parent_obj)) do
-			local field = member.Type == "table" and (ctx.field(member, path.key--[[# as TypeObject]]) or Nil())
-
-			if not field or overlaps(field, obj) then table.insert(kept, member) end
+			if member.Type == "table" then
+				if overlaps(ctx.field(member, path.key--[[# as TypeObject]]) or Nil(), obj) then
+					table.insert(kept, member)
+				end
+			elseif member.Type == "any" or member.Type == "string" or member.Type == "tuple" or member.Type == "deferred" then
+				-- a string has the fields of its metatable, what the others have is not known. nil, booleans, numbers
+				-- and functions have no fields, a value that has the field is not one of them
+				table.insert(kept, member)
+			end
 		end
 
 		obj = union_of(kept)
