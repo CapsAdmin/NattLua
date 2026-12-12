@@ -41,6 +41,7 @@ local META = class.CreateTemplate("lexer")
 	Config = LexerConfig | nil,
 }]]
 --[[#local type Lexer = META.@SelfArgument]]
+--[[#type META.Lexer = Lexer]]
 
 function META:GetLength()--[[#: number]]
 	return self.Code:GetByteSize()
@@ -173,11 +174,7 @@ end
 function META:ReadSimple()--[[#: (TokenType, boolean, number, number, string | nil)]]
 	local start = self.Position
 	local type, is_whitespace, content = self:Read()
-	return type--[[# as TokenType]],
-	is_whitespace--[[# as boolean]],
-	start,
-	self.Position - 1,
-	content
+	return type, is_whitespace, start, self.Position - 1, content
 end
 
 local read_letter
@@ -233,11 +230,11 @@ function META:GetTokens()--[[#: List<|Token|>]]
 			local tk = Token(type, self, start, stop, whitespace_start)
 			whitespace_start = nil
 
-			if type == "symbol" then
-				tk.value = content--[[# as string]]
-				tk.sub_type = content--[[# as string]]
+			if type == "symbol" and content then
+				tk.value = content
+				tk.sub_type = content
 			elseif type == "letter" then
-				local sub_type = read_letter(tk--[[# as any]])
+				local sub_type = read_letter(tk)
 
 				if sub_type then
 					tk.value = sub_type
@@ -432,7 +429,7 @@ function META:ReadNumberPowExponent(what--[[#: string]])
 	if not IsNumber(self:PeekByte()) then
 		self:Error(
 			"malformed " .. what .. " expected number, got " .. string.char(self:PeekByte()),
-			(self:GetPosition()--[[# as number]]) - 2
+			self:GetPosition() - 2
 		)
 		return false
 	end
@@ -815,8 +812,8 @@ do
 
 	local read_symbol = string_reader(symbols, true)
 
-	function META:ReadSymbol()--[[#: "symbol" | false]]
-		local str = read_symbol(self--[[# as any]])
+	function META:ReadSymbol()--[[#: ("symbol", string) | (false, nil)]]
+		local str = read_symbol(self)
 
 		if str then
 			self:Advance(#str)
@@ -842,8 +839,10 @@ function META.ReadCommentEscape(self--[[#: Lexer]])--[[#: TokenReturnType]]
 end
 
 function META.ReadRemainingCommentEscape(self--[[#: Lexer]])--[[#: TokenReturnType]]
-	if self.comment_escape and self:IsString(self.comment_escape--[[# as string]]) then
-		self:Advance(#(self.comment_escape--[[# as string]]))
+	local comment_escape = self.comment_escape
+
+	if comment_escape and self:IsString(comment_escape) then
+		self:Advance(#comment_escape)
 		self.comment_escape = false
 		return "comment_escape"
 	end
@@ -852,7 +851,7 @@ function META.ReadRemainingCommentEscape(self--[[#: Lexer]])--[[#: TokenReturnTy
 end
 
 -- bytes where only a single reader can match, lets Read() skip the long chain of readers
-local fast_path = {}
+local fast_path = {}--[[# as Map<|number, "letter" | "space" | "symbol"|>]]
 
 for i = 0, 126 do
 	if IsLetter(i) then
@@ -866,17 +865,21 @@ for c in ("(){},;=:+*%^<>~&|?!$`\\"):gmatch(".") do
 	fast_path[B(c)] = "symbol"
 end
 
-function META:Read()--[[#: (TokenType, boolean, string | nil) | (nil, nil)]]
+function META:Read()--[[#: TokenType, boolean, string | nil]]
 	if self:ReadShebang() then return "shebang", false end
 
 	if self:ReadRemainingCommentEscape() then return "comment_escape", true end
 
-	local kind = fast_path[self:PeekByte()]--[[# as any]]
+	local kind = fast_path[self:PeekByte()]
 
 	if kind == "letter" then
-		return self:ReadLetter(), false
+		local name = self:ReadLetter()
+
+		if name then return name, false end
 	elseif kind == "space" then
-		return self:ReadSpace(), true
+		local name = self:ReadSpace()
+
+		if name then return name, true end
 	elseif kind == "symbol" then
 		local name, content = self:ReadSymbol()
 

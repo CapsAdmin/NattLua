@@ -14,24 +14,47 @@ local assert = _G.assert
 --[[#type META.TokenWhitespaceType = "line_comment" | "multiline_comment" | "comment_escape" | "space"]]
 -- fake is the type of tokens that the language server makes for the parts of a string it shows as code
 --[[#type META.TokenType = "analyzer_debug_code" | "parser_debug_code" | "letter" | "string" | "number" | "symbol" | "end_of_file" | "shebang" | "unknown" | "fake" | META.TokenWhitespaceType]]
---[[#type META.@SelfArgument = {
-	@Name = "Token",
+--[[#local type Token = deferred]]
+-- what a token reads of the lexer it is from. The lexer imports the token, which can't import it back
+--[[#local type TokenLexer = {
+	Code = Code,
+	SetPosition = function=(self, number)>(),
+	IsString = function=(self, string)>(boolean),
+	ReadSimple = function=(self)>(META.TokenType, boolean, number, number, string | nil),
+}]]
+-- what the parser and the analyzer tell of a token later, and what the ffi definitions' c parser tells of it
+--[[#local type TokenFields = {
 	type = META.TokenType,
 	sub_type = false | string,
-	lexer = any,
 	start = number,
 	stop = number,
-	whitespace_start = false | number,
-	value = false | string,
-	string_value = false | string,
-	inferred_types = false | List<|any|>,
-	parent = false | any,
-	whitespace = false | List<|CurrentType<|"table", 1|>|>,
-	c_keyword = false | true,
-	is_token = true,
-	unexpanded_form = any, -- for c preprocessor macros
+	string_value = nil | string,
+	whitespace = nil | List<|Token|>,
+	-- the node, which can't be imported as it imports the token
+	parent = nil | any,
+	inferred_types = nil | List<|any|>,
+	c_keyword = nil | true,
+	unexpanded_form = nil | Token,
 }]]
---[[#type META.Token = META.@SelfArgument]]
+-- a token that is read by a lexer, which its value is read from when it is asked for
+--[[#type META.ReadToken = TokenFields & {
+	@Name = "Token",
+	@MetaTable = META,
+	value = false | string,
+	lexer = TokenLexer,
+	whitespace_start = nil | number,
+}]]
+-- a token that is made with its value, like the ones the parser adds
+--[[#type META.VirtualToken = TokenFields & {
+	@Name = "VirtualToken",
+	@MetaTable = META,
+	value = string,
+	lexer = nil,
+	whitespace_start = nil,
+}]]
+--[[#type META.@SelfArgument = META.ReadToken | META.VirtualToken]]
+--[[#type Token = META.@SelfArgument]]
+--[[#type META.Token = Token]]
 
 function META:GetRoot()
 	if self.parent then return self.parent:GetRoot() end
@@ -39,17 +62,21 @@ function META:GetRoot()
 	return self
 end
 
--- the copy is made like the token it is of, so it has the type of it and writing to it would write to that
 function META:Copy()--[[#: META.@SelfArgument]]
-	local copy = META.New(self.type, self.lexer, self.start, self.stop, self.whitespace_start)--[[# as any]]
+	local copy
 
-	if self.value then copy.value = self.value end
+	if self.lexer then
+		copy = META.New(self.type, self.lexer, self.start, self.stop, self.whitespace_start)
+		copy.value = self.value
+	else
+		copy = META.NewVirtualToken(self.type, self.value, self.start, self.stop)
+	end
 
-	-- which fields a token has is not the same for all of them
-	local string_value = self.string_value--[[# as false | string]]
-	local inferred_types = self.inferred_types--[[# as false | List<|any|>]]
-
-	if string_value then copy.string_value = string_value end
+	copy.sub_type = self.sub_type
+	copy.string_value = self.string_value
+	copy.parent = self.parent
+	copy.unexpanded_form = self.unexpanded_form
+	local inferred_types = self.inferred_types
 
 	if inferred_types then
 		copy.inferred_types = {}
@@ -59,19 +86,15 @@ function META:Copy()--[[#: META.@SelfArgument]]
 		end
 	end
 
-	if self.whitespace then
+	local whitespace = self.whitespace
+
+	if whitespace then
 		copy.whitespace = {}
 
-		for i, v in ipairs(self.whitespace) do
-			copy.whitespace[i] = (v--[[# as META.@SelfArgument]]):Copy()
+		for i, v in ipairs(whitespace) do
+			copy.whitespace[i] = v:Copy()
 		end
 	end
-
-	if self.parent then copy.parent = self.parent end
-
-	if self.unexpanded_form then copy.unexpanded_form = self.unexpanded_form end
-
-	if self.sub_type then copy.sub_type = self.sub_type end
 
 	return copy
 end
@@ -195,8 +218,6 @@ function META:GetByte(offset--[[#: number]])
 	return self.lexer.Code:GetByte(self.start + offset)
 end
 
---[[#type get_line = print]]
-
 function META:ValueEquals(str--[[#: string]])
 	if self.value then return self.value == str end
 
@@ -216,11 +237,11 @@ end
 
 function META.New(
 	type--[[#: META.TokenType]],
-	lexer--[[#: any]],
+	lexer--[[#: TokenLexer]],
 	start--[[#: number]],
 	stop--[[#: number]],
 	whitespace_start--[[#: nil | number]]
-)--[[#: META.@SelfArgument]]
+)--[[#: META.ReadToken]]
 	return META.NewObject{
 		type = type,
 		lexer = lexer,
@@ -229,7 +250,7 @@ function META.New(
 		start = start,
 		stop = stop,
 		whitespace_start = whitespace_start,
-	}--[[# as META.@SelfArgument]]
+	}
 end
 
 function META.NewVirtualToken(
@@ -237,14 +258,14 @@ function META.NewVirtualToken(
 	value--[[#: string]],
 	start--[[#: number]],
 	stop--[[#: number]]
-)--[[#: META.@SelfArgument]]
+)--[[#: META.VirtualToken]]
 	return META.NewObject{
 		type = type,
 		sub_type = value,
 		value = value,
 		start = start,
 		stop = stop,
-	}--[[# as META.@SelfArgument]]
+	}
 end
 
 return META
