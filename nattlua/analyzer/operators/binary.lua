@@ -891,6 +891,8 @@ local function BinaryWithUnion(
 					-- t.x.Type == "a" narrows the field it is of
 					if union:GetParentTable() then
 						self.narrowing_store:TrackTableIndexUnion(union, truthy_union_lr, falsy_union_lr, nil, self)
+					else
+						self.narrowing_store:TrackFieldOfUnionIndex(union, truthy_union_lr, falsy_union_lr, self)
 					end
 
 					return new_union

@@ -366,6 +366,48 @@ function META:TrackTableIndexUnion(obj--[[#: TypeObject]], truthy_union--[[#: Ty
 end
 
 do
+	local function members_in(narrowed--[[#: TUnion]], field--[[#: TypeObject]])--[[#: TUnion]]
+		local out = Union()
+
+		for _, v in ipairs(field.Type == "union" and field:GetData() or {field}) do
+			if shared.IsSubsetOf(v, narrowed) then out:AddType(v) end
+		end
+
+		return out
+	end
+
+	-- t.x where t is a union of tables is made of the x of each of them, which a narrowing of t.x narrows
+	function META:TrackFieldOfUnionIndex(obj--[[#: TUnion]], truthy_union--[[#: TUnion]], falsy_union--[[#: TUnion]], analyzer--[[#: Analyzer]])
+		local lr = obj:GetLeftRightSource()
+
+		if not lr or lr.op ~= "." then return end
+
+		local tables = lr.left
+
+		if tables.Type ~= "union" then return end
+
+		local key = lr.right.Type == "union" and lr.right:Simplify() or lr.right
+
+		for _, tbl in ipairs(tables:GetData()) do
+			if tbl.Type == "table" then
+				local saved = self:SuspendExpressionContext()
+				local field = analyzer:IndexOperator(tbl, key)
+				self:ResumeExpressionContext(saved)
+
+				if field and field:GetParentTable() then
+					local truthy = members_in(truthy_union, field)
+					local falsy = members_in(falsy_union, field)
+
+					if not truthy:IsEmpty() or not falsy:IsEmpty() then
+						self:TrackTableIndexUnion(field, truthy, falsy, nil, analyzer)
+					end
+				end
+			end
+		end
+	end
+end
+
+do
 	local function collect(branch--[[#: List<|TTuple|>]], idx--[[#: number]])
 		local vals = {}
 

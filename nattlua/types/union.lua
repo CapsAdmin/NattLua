@@ -28,7 +28,7 @@ local META = require("nattlua.types.base")()
 --[[#local type TUnion = META.@SelfArgument]]
 --[[#type TUnion.Type = "union"]]
 --[[#type TUnion.literal_data_cache = Map<|string, TBaseType|>]]
---[[#type TUnion.left_right_source = {left = TBaseType, right = TBaseType} | false]]
+--[[#type TUnion.left_right_source = {left = TBaseType, right = TBaseType, op = string} | false]]
 --[[#type TUnion.parent_table = {table = TBaseType, key = TBaseType} | false]]
 --[[#type TUnion.stored_truthy_falsy = any]]
 --[[#type TUnion.tuple_source_union = {union = TUnion, index = number} | false]]

@@ -621,6 +621,23 @@ analyze[[
     end
 ]]
 analyze[[
+    -- the same when the table is one of several tables, each of which has the field
+    local type A = {Type = "a", a = number}
+    local type B = {Type = "b", b = string}
+    local type C = {Type = "c", x = A | B}
+    local type D = {Type = "d", x = false | A | B}
+
+    local function f(t: C | D)
+        if t.x and t.x.Type == "a" then
+            attest.equal(t.x.a, _ as number)
+        end
+
+        if t.x and t.x.Type ~= "a" then
+            attest.equal(t.x.b, _ as string)
+        end
+    end
+]]
+analyze[[
     -- what a branch that returned wrote is not what comes after it in the function
     local function f(c: boolean)
         local d: number | nil = 1
