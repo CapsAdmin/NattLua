@@ -162,7 +162,9 @@ return function(META--[[#: ref any]])
 	)
 		local scope = self:GetScope()
 
-		if self:IsInUncertainLoop(scope) and upvalue:GetScope() then
+		-- what is assigned in a loop that runs any number of times is what it is for all of the times, narrowing is not
+		-- an assignment and says what the value is there
+		if self:IsInUncertainLoop(scope) and upvalue:GetScope() and not from_tracking and not narrowing then
 			-- a value of a tuple is still one of it when it is copied or widened
 			local source = val.Type == "union" and val:GetTupleSourceUnion()
 

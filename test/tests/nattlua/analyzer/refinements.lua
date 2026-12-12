@@ -713,3 +713,13 @@ test("applied, a union with a type that is declared before what it is is narrowe
 		end
 	]]
 end)
+
+test("applied, what a condition says in a loop that runs any number of times is not widened", function()
+	applied[[
+		local function f(list: {[number] = string})
+			for _, v in ipairs(list) do
+				if v == ".." then attest.equal(v, "..") end
+			end
+		end
+	]]
+end)
