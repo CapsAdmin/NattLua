@@ -55,3 +55,5 @@ What the refinements say is applied by default (`apply_refinements`, off with `a
 The left side of an `and` or an `or` is refined too, and written for the right side of it (kinds `and` and `or` in the comparison). What is written there is read over what the narrowing store tracks of the path (`NarrowingStore.refined`), and read without being tracked again. Only what is narrower than what is tracked is written. An `or` inside a condition has no scope of its own for the right side, and is left to the narrowing store.
 
 The condition of a `while` is refined too: what it says when true is written in the loop scope for the body (kind `while`), and when false after the loop when the body has no `break` (kind `after while`). The paths of a condition are read when it starts, before the narrowing after it is applied.
+
+A local that is given a condition (`local ok = x ~= nil`) keeps what the condition says (`RefinementShadow:StoreAlias`); a condition of the local adds it, narrowed to what the paths are where it is read. An assignment to the local or to a variable it is about, or to a field with a key it is about, ends it.

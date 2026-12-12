@@ -147,6 +147,8 @@ return function(META--[[#: ref any]])
 		end
 
 		self:AssertWarning(tbl:Mutate(key, val, scope, from_tracking))
+
+		if not from_tracking then self.refinement_shadow:ForgetAliasKey(key) end
 	end
 
 	function META:GetMutatedUpvalue(upvalue)
@@ -183,6 +185,7 @@ return function(META--[[#: ref any]])
 		if not from_tracking and not narrowing then
 			upvalue:InvalidateKeyUsers(val, scope)
 			self.narrowing_store:ForgetEqualities(upvalue)
+			self.refinement_shadow:ForgetAlias(upvalue)
 		end
 
 		-- Trigger arithmetic dependency recomputation

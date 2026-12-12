@@ -49,6 +49,9 @@ META.__index = META
 	diffs = List<|any|>,
 	reasons = Map<|string, number|>,
 	values = Map<|any, TypeObject | false|>,
+	aliases = Map<|any, {when_true = Refinement, when_false = Refinement}|>,
+	alias_roots = Map<|any, List<|any|>|>,
+	alias_keys = Map<|any, List<|any|>|>,
 	all = false | List<|any|>,
 	stack = List<|IfState|>,
 	counts = {modeled = Counts, unmodeled = Counts},
@@ -267,6 +270,11 @@ function META.New(compare--[[#: boolean]])
 			reasons = {},
 			-- the expressions in conditions whose values the analysis gives, false until it has (see AnalyzeExpression)
 			values = setmetatable({}, {__mode = "k"}),
+			-- what the conditions that variables were given say, by the variable (see StoreAlias)
+			aliases = setmetatable({}, {__mode = "k"}),
+			-- the variables whose conditions are about a variable or a key of a field, which an assignment to it ends
+			alias_roots = setmetatable({}, {__mode = "k"}),
+			alias_keys = {},
 			-- every comparison, also the ones that are the same, when it is set (for tests)
 			all = false--[[# as false | List<|any|>]],
 			stack = {},
@@ -322,6 +330,7 @@ function META:BeginIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 
 	if self.compare then ctx.reasons = self.reasons end
 
+	ctx.aliases = self.aliases
 	local values = self.values
 
 	for _, exp in ipairs(statement.expressions) do
@@ -674,6 +683,7 @@ function META:BeginExpression(analyzer--[[#: any]], node--[[#: Node]])--[[#: nil
 		refinement.TypeOf(ctx, {}, path)
 	end
 
+	ctx.aliases = self.aliases
 	local values = self.values
 	refinement.CollectValueNodes(analyzer, node, values)
 	ctx.value = function(node)
@@ -752,6 +762,76 @@ function META:ApplyCondition(
 	if analyzer.apply_refinements then apply(analyzer, state--[[# as any]], env, after, {}) end
 
 	if self.compare then self:Compare(analyzer, state, kind, env, ctx.modeled, state.node, nil) end
+end
+
+-- a variable is given a condition (local ok = x ~= nil), what it says when the variable is true and when it is false is
+-- what an if of the variable says too, until the variable or what it is about is given another value
+function META:StoreAlias(analyzer--[[#: any]], state--[[#: ExpressionState]], upvalue--[[#: any]])
+	local ctx = state.ctx
+	ctx.modeled = true
+	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, {})
+
+	if not next(when_true) and not next(when_false) then return end
+
+	self.aliases[upvalue] = {when_true = when_true, when_false = when_false}
+
+	for _, refined in ipairs({when_true, when_false}) do
+		for path in pairs(refined) do
+			if path ~= refinement.UNREACHABLE then
+				local root = path
+
+				while root.parent do
+					local hash = root.key and root.key:GetHashForMutationTracking()
+
+					if hash ~= nil then
+						local list = self.alias_keys[hash] or {}
+						self.alias_keys[hash] = list
+						table_insert(list, upvalue)
+					end
+
+					root = root.parent
+				end
+
+				local list = self.alias_roots[root.upvalue] or {}
+				self.alias_roots[root.upvalue] = list
+				table_insert(list, upvalue)
+			end
+		end
+	end
+end
+
+-- the variable is given a value, what it was given and what was known of it with other variables are not so anymore
+function META:ForgetAlias(upvalue--[[#: any]])
+	local aliases = self.aliases
+
+	if not next(aliases) then return end
+
+	aliases[upvalue] = nil
+	local list = self.alias_roots[upvalue]
+
+	if not list then return end
+
+	for _, alias in ipairs(list) do
+		aliases[alias] = nil
+	end
+
+	self.alias_roots[upvalue] = nil
+end
+
+-- a field with the key is given a value, what was known of a field with that key is not so anymore
+function META:ForgetAliasKey(key--[[#: TypeObject]])
+	if not next(self.alias_keys) then return end
+
+	local hash = key:GetHashForMutationTracking()
+	local list = hash ~= nil and self.alias_keys[hash]
+
+	if not list then return end
+
+	for _, alias in ipairs(list) do
+		self.aliases[alias] = nil
+	end
+
+	self.alias_keys[hash] = nil
 end
 
 -- the number of comparisons of each kind and how they compare, and the ones that differ

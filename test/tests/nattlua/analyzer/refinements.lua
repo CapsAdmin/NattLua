@@ -355,3 +355,31 @@ test("applied, a field of a value that is its declared type is narrowed in the b
 		end
 	]]
 end)
+
+test("applied, a local that was given a condition says what the condition says", function()
+	applied[[
+		local function f(x: number | nil, t: {y = string | nil})
+			local ok = x ~= nil and t.y ~= nil
+
+			if ok then
+				attest.equal(x, _ as number)
+				attest.equal(t.y, _ as string)
+			end
+
+			if not ok then return end
+
+			attest.equal(x, _ as number)
+		end
+	]]
+end)
+
+test("applied, a local that was given a condition says nothing when what it is about is given another value", function()
+	applied[[
+		local function f(x: number | nil, y: number | nil)
+			local ok = x ~= nil
+			x = y
+
+			if ok then attest.equal(x, _ as number | nil) end
+		end
+	]]
+end)

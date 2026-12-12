@@ -60,6 +60,7 @@ return {
 		local right = {}--[[# as List<|TypeObject | false|>]]
 		-- a, b = f() assigns a and b from the same tuple, which is told to where branches that assign them are joined
 		local tuple_sources = {}--[[# as List<|TupleSource | nil|>]]
+		local alias_states = {}--[[# as List<|any|>]]
 
 		-- first we evaluate the left hand side
 		for left_pos, exp_key in ipairs(statement.left) do
@@ -82,6 +83,10 @@ return {
 				-- when "self" is looked up in the typesystem in analyzer:AnalyzeExpression, we refer left[right_pos]
 				-- use context?
 				self.left_assigned = left[right_pos] or false
+				-- local ok = x ~= nil, what the condition says is what ok says, see StoreAlias
+				alias_states[right_pos] = statement.Type == "statement_local_assignment" and
+					self.refinement_shadow:BeginExpression(self, exp_val) or
+					false
 				local obj = self:AnalyzeExpression(exp_val)
 				self.narrowing_store:ClearTracked()
 
@@ -366,6 +371,10 @@ return {
 
 				if exp_key.type_expression then
 					result_upvalue:SetDeclaredContract(val:GetContract() or false)
+				end
+
+				if alias_states[left_pos] then
+					self.refinement_shadow:StoreAlias(self, alias_states[left_pos], result_upvalue)
 				end
 				-- Track arithmetic dependencies for narrowing propagation
 				local exp_val = statement.right and statement.right[1]

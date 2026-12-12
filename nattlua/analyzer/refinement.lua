@@ -43,6 +43,8 @@ local Boolean = require("nattlua.types.union").Boolean
 	-- what the names in the body of a function a call is refined with are, see call
 	bindings = nil | Map<|string, any|>,
 	depth = nil | number,
+	-- what a variable that was given a condition says when it is true and when it is false (local ok = x ~= nil)
+	aliases = nil | Map<|any, {when_true = any, when_false = any}|>,
 }]]
 local M = {}
 --[[#type M.Path = Path]]
@@ -54,6 +56,8 @@ local UNREACHABLE = {name = "unreachable"}--[[# as any]]
 function M.IsUnreachable(refinement--[[#: Refinement]])--[[#: boolean]]
 	return refinement[UNREACHABLE] ~= nil
 end
+
+M.UNREACHABLE = UNREACHABLE
 
 do
 	local roots = setmetatable({}, {__mode = "k"})
@@ -687,6 +691,41 @@ local function call(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes[
 	return t, f
 end
 
+-- the values of current that can be one of the values of known, as the narrower of the two
+local function intersect(current--[[#: TypeObject]], known--[[#: TypeObject]])--[[#: TypeObject]]
+	local out = {}
+
+	for _, member in ipairs(members(current)) do
+		for _, value in ipairs(members(known)) do
+			if member == value or member.Type == "any" or shared.IsSubsetOf(member, value) then
+				table.insert(out, member.Type == "any" and value or member)
+
+				break
+			elseif value.Type == "any" or shared.IsSubsetOf(value, member) then
+				table.insert(out, value.Type == "any" and member or value)
+
+				break
+			end
+		end
+	end
+
+	return union_of(out)
+end
+
+-- what a condition that a variable was given says is added to what the variable says, the paths in it narrowed to it
+local function with_alias(ctx--[[#: Context]], refinement--[[#: Refinement]], alias--[[#: Refinement]])
+	if alias[UNREACHABLE] then
+		refinement[UNREACHABLE] = Union()
+		return
+	end
+
+	for path, known in pairs(alias) do
+		local current = M.TypeOf(ctx, refinement, path)
+
+		if current then narrow(ctx, refinement, path, intersect(current, known)) end
+	end
+end
+
 -- why a part of a condition says nothing, counted when the context asks for it (ctx.reasons)
 local function unmodeled_reason(analyzer--[[#: any]], node--[[#: Node]])--[[#: string]]
 	if node.type_expression then return "cast" end
@@ -801,6 +840,13 @@ function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], 
 			local t, f = copy(env), copy(env)
 			narrow(ctx, t, path, union:GetTruthy():Simplify())
 			narrow(ctx, f, path, union:GetFalsy():Simplify())
+			local alias = not path.parent and not ctx.bindings and ctx.aliases and ctx.aliases[path.upvalue]
+
+			if alias then
+				with_alias(ctx, t, alias.when_true)
+				with_alias(ctx, f, alias.when_false)
+			end
+
 			return t, f
 		end
 	end
