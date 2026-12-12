@@ -723,3 +723,17 @@ test("applied, what a condition says in a loop that runs any number of times is 
 		end
 	]]
 end)
+
+test("applied, a global the program sets is narrowed like a variable", function()
+	applied[[
+		SOME_GLOBAL = _ as nil | {inner = nil | {x = number}}
+
+		local function f()
+			if SOME_GLOBAL and SOME_GLOBAL.inner then attest.equal(SOME_GLOBAL.inner.x, _ as number) end
+
+			if not SOME_GLOBAL then return end
+
+			attest.equal(SOME_GLOBAL, _ as {inner = nil | {x = number}})
+		end
+	]]
+end)

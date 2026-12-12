@@ -24,12 +24,14 @@ local Number = require("nattlua.types.number").Number
 local String = require("nattlua.types.string").String
 local Boolean = require("nattlua.types.union").Boolean
 -- a variable, or a field of what a path is with a constant key
+-- the root of a path is a variable, or the table of the environment for a global (global)
 --[[#local type Path = {
-	upvalue = TUpvalue,
+	upvalue = TUpvalue | TypeObject,
 	parent = any,
 	key = TypeObject | false,
 	children = Map<|any, any|>,
 	name = string,
+	global = nil | true,
 }]]
 -- what the paths are, over an environment, and the keys that say something of all of it: UNREACHABLE, which says it
 -- can't be, and WORLDS, the refinements it is one of
@@ -94,6 +96,25 @@ do
 		return path
 	end
 
+	-- a global is a field of the table that is the environment, which is the root of its path
+	function M.GlobalRootPath(env--[[#: TypeObject]])--[[#: Path]]
+		local path = roots[env]
+
+		if not path then
+			path = {
+				upvalue = env,
+				parent = false,
+				key = false,
+				children = {},
+				name = "",
+				global = true,
+			}
+			roots[env] = path
+		end
+
+		return path
+	end
+
 	function M.FieldPath(parent--[[#: Path]], key--[[#: TypeObject]])--[[#: Path]]
 		local hash = key:GetHashForMutationTracking()
 		local path = parent.children[hash]
@@ -106,6 +127,8 @@ do
 				key = key,
 				children = {},
 				name = parent.name .. (
+						parent.global and
+						tostring(data) or
 						not data and
 						"[" .. tostring(assert(key:GetUpvalue()):GetKey()) .. "]" or
 						key.Type == "string" and
@@ -144,11 +167,32 @@ function M.PathOf(
 			return nil
 		end
 
-		local upvalue = analyzer:FindLocalUpvalue(ConstString(tk:GetValueString()))
+		local key = ConstString(tk:GetValueString())
+		local upvalue = analyzer:FindLocalUpvalue(key)
 
-		if not upvalue then return nil end
+		if upvalue then return M.RootPath(upvalue) end
 
-		return M.RootPath(upvalue)
+		-- true, false and nil are what they are, and not globals
+		if M.LiteralOf(node) then return nil end
+
+		-- a global the program sets is a field of the environment, one that only the typesystem declares is not
+		local env = analyzer:GetGlobalEnvironment(analyzer:GetCurrentAnalyzerEnvironment())
+
+		local written = env and env.mutator:Get()
+
+		if
+			not env or
+			analyzer:IsTypesystem() or
+			not (
+				env:Get(key) or
+				written and
+				written[key:GetHashForMutationTracking()]
+			)
+		then
+			return nil
+		end
+
+		return M.FieldPath(M.GlobalRootPath(env), key)
 	elseif node.Type == "expression_binary_operator" then
 		if node.value.sub_type ~= "." then return nil end
 

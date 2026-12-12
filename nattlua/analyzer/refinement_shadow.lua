@@ -140,6 +140,9 @@ local function context_at(analyzer--[[#: any]], scope--[[#: any]])--[[#: Context
 	local fields = {}
 	return {
 		variable = function(upvalue--[[#: any]])
+			-- the root of the path of a global is the table of the environment
+			if upvalue.Type == "table" then return upvalue end
+
 			local val = variables[upvalue]
 
 			if val == nil then
@@ -638,8 +641,21 @@ local function apply(
 		local old_obj = refinement.TypeOf(old_ctx, {}, path)
 		local rel = relation(old_obj, obj)
 
+		-- a global that a branch assigns is what the path is from the environment
+		local skip_name = root.name
+
+		if root.global and path ~= root then
+			local first = path
+
+			while first.parent ~= root do
+				first = first.parent
+			end
+
+			skip_name = first.name
+		end
+
 		if
-			not skip[root.name] and
+			not skip[skip_name] and
 			not is_empty(obj) and
 			rel ~= "same" and
 			not (expression and rel == "old narrower")
@@ -717,7 +733,7 @@ local function apply(
 						kept = kept:Simplify()
 					end
 
-					if after and member:GetAnalyzerEnvironment() ~= "runtime" then
+					if after and member:GetAnalyzerEnvironment() ~= "runtime" and not path.parent.global then
 						if path.parent.parent then goto next_member end
 
 						copies = copies or {}
