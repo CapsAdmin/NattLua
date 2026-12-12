@@ -539,9 +539,9 @@ return function(META--[[#: ref any]])
 				node.expressions[1].value.type == "string"
 			then
 				if primary_node.value.sub_type == "import" then
-					self:HandleImportExpression(node, primary_node.value, node.expressions[1].value--[[# as Token]], start--[[# as Token]])
+					self:HandleImportExpression(node, primary_node.value, node.expressions[1].value--[[# as Token]], start)
 				elseif primary_node.value.sub_type == "import_data" then
-					self:HandleImportDataExpression(node, node.expressions[1].value--[[# as Token]], start--[[# as Token]])
+					self:HandleImportDataExpression(node, node.expressions[1].value--[[# as Token]], start)
 				end
 			end
 
@@ -954,9 +954,9 @@ return function(META--[[#: ref any]])
 				)
 			then
 				if primary_node.value.sub_type == "import_data" then
-					self:HandleImportDataExpression(node, node.expressions[1].value--[[# as Token]], start--[[# as Token]])
+					self:HandleImportDataExpression(node, node.expressions[1].value--[[# as Token]], start)
 				else
-					self:HandleImportExpression(node, primary_node.value, node.expressions[1].value--[[# as Token]], start--[[# as Token]])
+					self:HandleImportExpression(node, primary_node.value, node.expressions[1].value--[[# as Token]], start)
 				end
 			end
 		end
@@ -1149,7 +1149,7 @@ return function(META--[[#: ref any]])
 		)
 			assert(tk_path.type == "string", "expected string token for import path")
 
-			if (self.config.skip_import--[[# as boolean | nil]]) and not self.config.import_validation_only then
+			if self.config.skip_import and not self.config.import_validation_only then
 				return
 			end
 
@@ -1203,7 +1203,7 @@ return function(META--[[#: ref any]])
 				key = key:sub(3)
 			end
 
-			if (self.config.import_validation_only--[[# as boolean | nil]]) then
+			if self.config.import_validation_only then
 				imported[key] = false
 				node.RootStatement = false
 				validate_import_path(self, str, path, start)
@@ -1263,7 +1263,7 @@ return function(META--[[#: ref any]])
 		function META:HandleImportDataExpression(node--[[#: Node]], tk_path--[[#: Token]], start--[[#: Token]])
 			assert(tk_path.type == "string", "expected string token for import path")
 
-			if (self.config.skip_import--[[# as boolean | nil]]) and not self.config.import_validation_only then
+			if self.config.skip_import and not self.config.import_validation_only then
 				return
 			end
 
@@ -1289,7 +1289,7 @@ return function(META--[[#: ref any]])
 
 			if key:sub(1, 2) == "./" then key = key:sub(3) end
 
-			if (self.config.import_validation_only--[[# as boolean | nil]]) then
+			if self.config.import_validation_only then
 				validate_import_path(self, path, node.path, start)
 				node.data = node.data or ""
 			elseif imported[key] == nil then

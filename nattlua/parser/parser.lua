@@ -227,7 +227,7 @@ function META:ParseTypeFunctionBody(
 		node.identifiers = self:ParseMultipleValues(self.ParseIdentifier, true)
 
 		if self:IsToken("...") then
-			table_insert(node.identifiers, self:ParseValueExpressionToken("...")--[[# as Node]])
+			table_insert(node.identifiers, self:ParseValueExpressionToken("..."))
 		end
 
 		node.tokens["arguments)"] = self:ExpectToken(")")
@@ -236,7 +236,7 @@ function META:ParseTypeFunctionBody(
 		node.identifiers = self:ParseMultipleValues(self.ParseIdentifier, true, true)
 
 		if self:IsToken("...") then
-			table_insert(node.identifiers, self:ParseValueExpressionToken("...")--[[# as Node]])
+			table_insert(node.identifiers, self:ParseValueExpressionToken("..."))
 		end
 
 		node.tokens["arguments)"] = self:ExpectToken("|>", node.tokens["arguments("])

@@ -392,7 +392,7 @@ return function()
 	end
 
 	function META:AddTokens(tokens--[[#: {[1 .. inf] = Token}]])--[[#: nil]]
-		local eof = table.remove(self.tokens)--[[# as Token]]
+		local eof = table.remove(self.tokens)
 
 		for i, token in ipairs(tokens) do
 			if token.type == "end_of_file" then break end
@@ -433,7 +433,7 @@ return function()
 				return self:NewToken("letter", str)
 			end
 
-			return self:ParseToken()--[[# as Token]]
+			return self:ParseToken()
 		end
 
 		function META:ExpectToken(str--[[#: string]], error_start--[[#: Token | nil]], error_stop--[[#: Token | nil]])--[[#: Token]]
@@ -442,7 +442,7 @@ return function()
 				return self:NewToken("letter", str)
 			end
 
-			return self:ParseToken()--[[# as Token]]
+			return self:ParseToken()
 		end
 
 		function META:ExpectValueTranslate(
@@ -456,7 +456,7 @@ return function()
 				return self:NewToken("letter", str)
 			end
 
-			local tk = self:ParseToken()--[[# as Token]]
+			local tk = self:ParseToken()
 			tk:ReplaceValue(new_str)
 			return tk
 		end
@@ -471,7 +471,7 @@ return function()
 				return self:NewToken(str, "")
 			end
 
-			return self:ParseToken()--[[# as Token]]
+			return self:ParseToken()
 		end
 
 		function META:NewToken(type--[[#: TokenType]], value--[[#: string]])--[[#: Token]]
