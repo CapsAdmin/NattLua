@@ -31,6 +31,7 @@ META.__index = META
 	equalities = Map<|TUpvalue, List<|Equality|>|>,
 	comparisons = Map<|any, Comparison|>,
 	propagating_equality = boolean,
+	refined = Map<|any, any|>,
 	@MetaTable = META,
 }]]
 -- a variable, or a field of it when key is given
@@ -66,6 +67,9 @@ function META.new()
 			-- the comparisons of two variables that conditions are, by their node, see NoteComparison
 			comparisons = setmetatable({}, {__mode = "k"}),
 			propagating_equality = false--[[# as boolean]],
+			-- the variables and fields of tables that the refinements say what they are of in the right side of an and or
+			-- an or, which what is tracked of them does not say over (see refinement_shadow.lua ApplyExpression)
+			refined = setmetatable({}, {__mode = "k"}),
 		},
 		META
 	)
@@ -804,7 +808,7 @@ do
 	function META:GetTrackedUpvalue(obj--[[#: TypeObject]])
 		local upvalue = obj:GetUpvalue()
 
-		if not upvalue then return end
+		if not upvalue or self.refined[upvalue] then return end
 
 		local stack = find_tracked(self, upvalue)
 
@@ -821,6 +825,10 @@ do
 		local hash = key:GetHashForMutationTracking()
 
 		if not hash then return end
+
+		local refined = self.refined[tbl]
+
+		if refined and refined[hash] then return end
 
 		local data = find_tracked(self, tbl)
 

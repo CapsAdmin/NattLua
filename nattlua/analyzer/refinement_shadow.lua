@@ -200,6 +200,30 @@ local function falsy_members(obj--[[#: TypeObject]])--[[#: number]]
 	return count
 end
 
+-- tables that refer to themselves can be subsets of each other by their structure, which of them a value is is what
+-- tells them apart: the values of new are some of the tables of old
+local function fewer_tables(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#: boolean]]
+	local old_tables = {}
+	local old_count = 0
+
+	for _, member in ipairs(old.Type == "union" and old:GetData() or {old}) do
+		if member.Type ~= "table" then return false end
+
+		old_tables[member] = true
+		old_count = old_count + 1
+	end
+
+	local new_count = 0
+
+	for _, member in ipairs(new.Type == "union" and new:GetData() or {new}) do
+		if not old_tables[member] then return false end
+
+		new_count = new_count + 1
+	end
+
+	return new_count < old_count
+end
+
 local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil]])--[[#: string]]
 	if not old or not new then return "unknown" end
 
@@ -476,7 +500,8 @@ local function apply(
 	state--[[#: IfState]],
 	env--[[#: Map<|any, TypeObject|>]],
 	after--[[#: boolean]],
-	skip--[[#: Map<|string, true|>]]
+	skip--[[#: Map<|string, true|>]],
+	written--[[#: nil | List<|{obj = any, hash = any}|>]]
 )
 	-- what can't be run is not given values, the analyzer decides on its own whether it runs it
 	if refinement.IsUnreachable(env) then return end
@@ -496,12 +521,21 @@ local function apply(
 
 		-- what the narrowing already says is not written again, which would end what it knows of the path with others
 		-- after the if only variables are written, a field of a table that others have is what it is to them too
-		-- a path that can't be anything is not written, the analyzer decides on its own whether the code is run
+		-- a path that can't be anything is not written, the analyzer decides on its own whether the code is run. In an
+		-- expression what is tracked of a path is not read when it is written, so a wider type is not written over it
+		local old_obj = refinement.TypeOf(old_ctx, {}, path)
+		local rel = relation(old_obj, obj)
+
+		-- in an expression what the narrowing tracks is not read when the path is written, so it is written when it is
+		-- fewer of the tables, which their structure can make look the same
+		if written and rel == "same" and old_obj and fewer_tables(old_obj, obj) then rel = "new narrower" end
+
 		if
 			not skip[root.name] and
 			not (after and path.parent) and
 			not is_empty(obj) and
-			relation(refinement.TypeOf(old_ctx, {}, path), obj) ~= "same"
+			rel ~= "same" and
+			not (written and rel == "old narrower")
 		then
 			table_insert(paths, {path = path, depth = depth, obj = obj})
 		end
@@ -524,6 +558,8 @@ local function apply(
 				table_insert(function_scope.persistent_narrowing, {obj = path.upvalue, scope = analyzer:GetScope()})
 			else
 				analyzer:MutateUpvalue(path.upvalue, obj, true)
+
+				if written then table_insert(written, {obj = path.upvalue, hash = false}) end
 			end
 		else
 			local parent = refinement.TypeOf(state.ctx, env, path.parent)
@@ -551,6 +587,10 @@ local function apply(
 					end
 
 					analyzer:MutateTable(member, path.key, kept:Simplify(), true)
+
+					if written then
+						table_insert(written, {obj = member, hash = path.key:GetHashForMutationTracking()})
+					end
 				end
 			end
 		end
@@ -597,17 +637,54 @@ function META:BeginExpression(analyzer--[[#: any]], node--[[#: Node]])--[[#: nil
 end
 
 -- the right side is analyzed when the left side is true (and) or false (or), in the scope the right side is analyzed in.
--- What the narrowing store tracks of a path is read over what is written here, it says what it knows of the expression
+-- What the narrowing store tracks of a path that is written is not read over it while the right side is analyzed
 function META:ApplyExpression(analyzer--[[#: any]], state--[[#: ExpressionState]], truthy--[[#: boolean]])
 	local ctx = state.ctx
 	ctx.modeled = true
 	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, {})
 	local env = truthy and when_true or when_false
 
-	if analyzer.apply_refinements then apply(analyzer, state--[[# as any]], env, false, {}) end
+	local written = {}
+
+	if analyzer.apply_refinements then
+		apply(analyzer, state--[[# as any]], env, false, {}, written)
+		local refined = analyzer.narrowing_store.refined
+
+		for _, entry in ipairs(written) do
+			if entry.hash then
+				local keys = refined[entry.obj] or {}
+				refined[entry.obj] = keys
+				keys[entry.hash] = (keys[entry.hash] or 0) + 1
+			else
+				refined[entry.obj] = (refined[entry.obj] or 0) + 1
+			end
+		end
+	end
 
 	if self.compare then
 		self:Compare(analyzer, state, truthy and "and" or "or", env, ctx.modeled, state.node, nil)
+	end
+
+	return written
+end
+
+-- the right side is analyzed, what was written for it is tracked again
+function META:EndExpression(analyzer--[[#: any]], written--[[#: List<|{obj = any, hash = any}|>]])
+	local refined = analyzer.narrowing_store.refined
+
+	for _, entry in ipairs(written) do
+		if entry.hash then
+			local keys = refined[entry.obj]
+			keys[entry.hash] = keys[entry.hash] - 1
+
+			if keys[entry.hash] == 0 then keys[entry.hash] = nil end
+
+			if not next(keys) then refined[entry.obj] = nil end
+		else
+			refined[entry.obj] = refined[entry.obj] - 1
+
+			if refined[entry.obj] == 0 then refined[entry.obj] = nil end
+		end
 	end
 end
 

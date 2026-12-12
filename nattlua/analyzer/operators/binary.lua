@@ -1128,12 +1128,13 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 			-- Apply relational narrowing so the right side sees narrowed values
 			self.constraint_store:ApplyRelationalNarrowing(self:GetScope())
 
-			if refined then self.refinement_shadow:ApplyExpression(self, refined, true) end
-
+			local written = refined and self.refinement_shadow:ApplyExpression(self, refined, true)
 			track_count = self.narrowing_store.track_count
 			self.narrowing_store:PushTruthyExpressionContext()
 			r = self:AnalyzeExpression(node.right)
 			self.narrowing_store:PopTruthyExpressionContext()
+
+			if written then self.refinement_shadow:EndExpression(self, written) end
 
 			-- if the right side can be false, so can the and with the left side true
 			if r:IsFalsy() then self.narrowing_store:MarkNotNegatable() end
@@ -1260,13 +1261,14 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 
 			-- what the left side says when it is false is written in the scope of the right side, which a condition does not
 			-- have, the narrowing store says it there
-			if refined and scope then self.refinement_shadow:ApplyExpression(self, refined, false) end
-
+			local written = refined and scope and self.refinement_shadow:ApplyExpression(self, refined, false)
 			self.LEFT_SIDE_OR = l
 			self.narrowing_store:PushFalsyExpressionContext()
 			r = self:AnalyzeExpression(node.right)
 			self.narrowing_store:PopFalsyExpressionContext()
 			self.LEFT_SIDE_OR = false
+
+			if written then self.refinement_shadow:EndExpression(self, written) end
 
 			if r.Type == "union" then
 				self.narrowing_store:TrackUpvalueUnion(r, r:GetTruthy(), r:GetFalsy(), nil, self)
