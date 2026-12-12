@@ -581,3 +581,17 @@ test("applied, after an if whose branch returns a variable of a type is a copy o
 		end
 	]]
 end)
+
+test("applied, a cdata is true also when it is NULL, and its lua type is cdata", function()
+	applied[[
+		local ffi = require("ffi")
+
+		local function f(x: nil | ffi.new<|"struct {int x;} *"|>, y: number | ffi.new<|"int[1]"|>)
+			if not x then return end
+
+			attest.equal(x, _ as ffi.new<|"struct {int x;} *"|>)
+
+			if type(y) == "cdata" then attest.equal(y, _ as ffi.new<|"int[1]"|>) end
+		end
+	]]
+end)

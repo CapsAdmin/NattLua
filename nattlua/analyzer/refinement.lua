@@ -722,7 +722,7 @@ local any_of_lua_type = {
 local function lua_type_is(ctx--[[#: Context]], env--[[#: Refinement]], path--[[#: Path]], name--[[#: string]])--[[#: (Refinement, Refinement) | nil]]
 	local obj = M.TypeOf(ctx, env, path)
 
-	if not obj or has_cdata(obj) then return nil end
+	if not obj then return nil end
 
 	local when_true, when_false = {}, {}
 
@@ -1083,7 +1083,8 @@ function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], 
 	if path then
 		local obj = M.TypeOf(ctx, env, path)
 
-		if obj and not has_cdata(obj) then
+		-- cdata is true, also when it is a NULL pointer
+		if obj then
 			local union = Union(members(obj))
 			local t, f = copy(env), copy(env)
 			narrow(ctx, t, path, union:GetTruthy():Simplify())
