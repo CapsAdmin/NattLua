@@ -349,9 +349,12 @@ function META:Compare(analyzer--[[#: any]], state--[[#: any]], kind--[[#: string
 			local new = refinement.TypeOf(state.ctx, env, path)
 			local old = refinement.TypeOf(old_ctx, {}, path)
 			local rel = relation(old, new)
+
+			-- the refinements say the code can't be run, which the analyzer runs anyway
+			if rel ~= "same" and new and is_empty(new) then rel = "new unreachable" end
 			counts[kind][rel] = (counts[kind][rel] or 0) + 1
 
-			if rel ~= "same" or self.all then
+			if rel ~= "same" and rel ~= "new unreachable" or self.all then
 				local entry = {
 					kind = kind,
 					modeled = modeled,
@@ -362,7 +365,7 @@ function META:Compare(analyzer--[[#: any]], state--[[#: any]], kind--[[#: string
 					node = node,
 				}
 
-				if rel ~= "same" then table_insert(self.diffs, entry) end
+				if rel ~= "same" and rel ~= "new unreachable" then table_insert(self.diffs, entry) end
 
 				if self.all then table_insert(self.all, entry) end
 			end
@@ -568,7 +571,7 @@ function META:Print(write--[[#: function=(string)>()]], max--[[#: number]], filt
 			if counts and next(counts) then
 				local line = "  " .. kind .. ":"
 
-				for _, rel in ipairs({"same", "new narrower", "old narrower", "different", "unknown"}) do
+				for _, rel in ipairs({"same", "new narrower", "old narrower", "different", "unknown", "new unreachable"}) do
 					if counts[rel] then line = line .. " " .. rel .. "=" .. counts[rel] end
 				end
 
