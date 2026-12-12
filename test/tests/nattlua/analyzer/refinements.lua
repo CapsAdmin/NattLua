@@ -511,3 +511,19 @@ test("applied, after an if whose branch returns a field is what the condition sa
 		end
 	]]
 end)
+
+test("applied, the worlds of both sides of an and are what is true together", function()
+	applied[[
+		local x: 1 | 2
+		local y: 1 | 2
+		local z: 1 | 2
+		local w: 1 | 2
+		local a = x + y
+		local b = z + w
+
+		if x == y and z == w then
+			attest.equal(a, _ as 2 | 4)
+			attest.equal(b, _ as 2 | 4)
+		end
+	]]
+end)

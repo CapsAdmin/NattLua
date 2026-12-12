@@ -471,9 +471,24 @@ function M.Restrict(world--[[#: Refinement]], refinement--[[#: Refinement]], ski
 	return out
 end
 
--- the refinement is narrowed to the worlds that what it says of their paths can be, see Join
+-- whether what the worlds say of the paths they both say something of can be so together
+local function agree(a--[[#: Refinement]], b--[[#: Refinement]])--[[#: boolean]]
+	for path, value in pairs(a) do
+		if path.children then
+			local other = b[path]
+
+			if other and not overlaps(other, value) then return false end
+		end
+	end
+
+	return true
+end
+
+-- the refinement is narrowed to the worlds that what it says of their paths can be, and that one of the worlds it is
+-- one of can be, see Join
 function M.Correlate(ctx--[[#: Context]], refinement--[[#: Refinement]], worlds--[[#: List<|Refinement|>]])
 	local compatible = {}
+	local own = refinement[WORLDS]
 
 	for _, world in ipairs(worlds) do
 		if not world[UNREACHABLE] then
@@ -485,6 +500,18 @@ function M.Correlate(ctx--[[#: Context]], refinement--[[#: Refinement]], worlds-
 
 					if current and not overlaps(current, value) then
 						fits = false
+
+						break
+					end
+				end
+			end
+
+			if fits and own then
+				fits = false
+
+				for _, other in ipairs(own) do
+					if not other[UNREACHABLE] and agree(world, other) then
+						fits = true
 
 						break
 					end
@@ -600,6 +627,38 @@ local function constants(obj--[[#: TypeObject]])--[[#: List<|TypeObject|> | nil]
 end
 
 -- path == path: each is one of the values the other can be when it is true, nothing is known when it is false
+-- the worlds that are in both of the lists of worlds, each what the two say together, nil when there are too many
+local function within(own--[[#: List<|Refinement|> | nil]], worlds--[[#: List<|Refinement|>]])--[[#: List<|Refinement|> | nil]]
+	if not own then return #worlds <= MAX_WORLDS and worlds or nil end
+
+	local out = {}
+
+	for _, a in ipairs(own) do
+		for _, b in ipairs(worlds) do
+			if not a[UNREACHABLE] and not b[UNREACHABLE] and agree(a, b) then
+				local world = {}--[[# as Refinement]]
+
+				for path, value in pairs(b) do
+					if path.children then world[path] = value end
+				end
+
+				for path, value in pairs(a) do
+					if path.children then
+						local other = world[path]
+						world[path] = other and intersect(other, value) or value
+					end
+				end
+
+				table.insert(out, world)
+
+				if #out > MAX_WORLDS then return nil end
+			end
+		end
+	end
+
+	return out
+end
+
 local function equal_paths(ctx--[[#: Context]], env--[[#: Refinement]], a--[[#: Path]], b--[[#: Path]])--[[#: (Refinement, Refinement) | nil]]
 	local a_obj, b_obj = M.TypeOf(ctx, env, a), M.TypeOf(ctx, env, b)
 
@@ -631,9 +690,9 @@ local function equal_paths(ctx--[[#: Context]], env--[[#: Refinement]], a--[[#: 
 			end
 		end
 
-		if same[1] and #same <= MAX_WORLDS then t[WORLDS] = same end
+		if same[1] then t[WORLDS] = within(env[WORLDS], same) end
 
-		if different[1] and #different <= MAX_WORLDS then f[WORLDS] = different end
+		if different[1] then f[WORLDS] = within(env[WORLDS], different) end
 	end
 
 	return t, f
