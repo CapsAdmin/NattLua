@@ -152,11 +152,14 @@ function jit_options.SetOptimized()
 			maxsnap = 1000, -- default: 500 | Max number of snapshots for a trace
 			-- side trace limits
 			minstitch = 0, -- default: 0 | Min number of IR instructions for a stitched trace. depends on maxrecord
-			maxside = 10, -- default: 100 | Max number of side traces of a root trace
+			maxside = 100, -- default: 100 | Max number of side traces of a root trace
 			-- hotness thresholds
-			hotloop = 10000, -- default: 56 | loop iterations to start a trace (functions need hotloop*2 calls)
-			hotexit = 0, -- default: 10 | times a trace exit must be taken to start a side trace. depends on maxside
-			tryside = 0, -- default: 4 | number of attempts to compile a side trace
+			-- side traces only for exits that are taken often, one attempt each: with none (tryside 0) the code after every
+			-- exit runs interpreted, which is much of a long analysis, with the defaults short runs (tests, the language
+			-- server) spend their time compiling side traces they do not run long enough to use
+			hotloop = 56, -- default: 56 | loop iterations to start a trace (functions need hotloop*2 calls)
+			hotexit = 200, -- default: 10 | times a trace exit must be taken to start a side trace. depends on maxside
+			tryside = 1, -- default: 4 | number of attempts to compile a side trace
 			-- unroll heuristics
 			instunroll = 0, -- default: 4 | max unroll attempts for loops with instable types.
 			loopunroll = 1000, -- default: 15 | max unroll for loop ops in side traces.
