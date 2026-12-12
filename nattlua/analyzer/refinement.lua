@@ -1018,6 +1018,9 @@ local function with_alias(ctx--[[#: Context]], refinement--[[#: Refinement]], al
 
 		if current then narrow(ctx, refinement, path, intersect(current, known)) end
 	end
+
+	-- what the condition says of the variables together, x == y of constants
+	if alias[WORLDS] then refinement[WORLDS] = within(refinement[WORLDS], alias[WORLDS]) end
 end
 
 -- why a part of a condition says nothing, counted when the context asks for it (ctx.reasons)

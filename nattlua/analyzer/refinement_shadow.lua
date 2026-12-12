@@ -70,6 +70,7 @@ META.__index = META
 	facts = Map<|any, List<|Fact|>|>,
 	scope_facts = Map<|any, List<|Fact|>|>,
 	fact_keys = Map<|any, List<|Fact|>|>,
+	world_values = Map<|any, {fact = Fact, values = List<|TypeObject|>}|>,
 	observed = Map<|any, Map<|any, TypeObject|>|>,
 	all = false | List<|any|>,
 	stack = List<|IfState|>,
@@ -350,6 +351,8 @@ function META.New(compare--[[#: boolean]])
 			scope_facts = setmetatable({}, {__mode = "k"}),
 			-- the facts of fields by the key, which a field with the key being given a value ends
 			fact_keys = {},
+			-- what the result of an operation of values that are known together is in each world, see CorrelatedPairs
+			world_values = setmetatable({}, {__mode = "k"}),
 			-- what __index functions of the typesystem gave of fields, by the table and the key, see ObserveField
 			observed = setmetatable({}, {__mode = "k"}),
 			-- every comparison, also the ones that are the same, when it is set (for tests)
@@ -1483,6 +1486,82 @@ function arithmetic(analyzer--[[#: any]], ctx--[[#: Context]], env--[[#: Refinem
 	end
 
 	return out:Simplify()
+end
+
+do
+	-- what the operand is in each world of the fact, a variable it says something of or what an operation of them gave
+	local function per_world(self--[[#: any]], obj--[[#: TypeObject]], fact--[[#: Fact]])--[[#: List<|TypeObject|> | nil]]
+		local tag = self.world_values[obj]
+
+		if tag and tag.fact == fact then return tag.values end
+
+		local upvalue = obj:GetUpvalue()
+		local path = upvalue and refinement.RootPath(upvalue)
+
+		if not path or not fact.worlds[1][path] then return nil end
+
+		local values = {}
+
+		for i, world in ipairs(fact.worlds) do
+			values[i] = world[path]
+		end
+
+		return values
+	end
+
+	local function find_fact(self--[[#: any]], analyzer--[[#: any]], obj--[[#: TypeObject]])--[[#: List<|Fact|>]]
+		local tag = self.world_values[obj]
+
+		if tag then return {tag.fact} end
+
+		local upvalue = obj:GetUpvalue()
+		return upvalue and self.facts[upvalue] or {}
+	end
+
+	-- the values of l and r that can be together in each world, when what is known of them together says which, like
+	-- x + y in a branch of x ~= y
+	function META:CorrelatedPairs(analyzer--[[#: any]], l--[[#: TypeObject]], r--[[#: TypeObject]])--[[#: List<|{TypeObject, TypeObject, number}|> | nil, Fact | nil]]
+		if l:GetUpvalue() and l:GetUpvalue() == r:GetUpvalue() then return nil end
+
+		local scope = analyzer:GetScope()
+
+		for _, fact in ipairs(find_fact(self, analyzer, l)) do
+			if
+				fact.worlds[1] and
+				not fact.dead and
+				(
+					fact.scope == scope or
+					fact.scope:Contains(scope)
+				)
+			then
+				local a, b = per_world(self, l, fact), per_world(self, r, fact)
+
+				if a and b then
+					local paired = {}
+
+					-- the values of a world that the operands are not anymore, narrowed after the fact, are not paired
+					for i in ipairs(fact.worlds) do
+						for _, x in ipairs(a[i].Type == "union" and a[i]:GetData() or {a[i]}) do
+							if shared.IsSubsetOf(x, l) then
+								for _, y in ipairs(b[i].Type == "union" and b[i]:GetData() or {b[i]}) do
+									if shared.IsSubsetOf(y, r) then table_insert(paired, {x, y, i}) end
+								end
+							end
+						end
+					end
+
+					return paired, fact
+				end
+			end
+		end
+
+		return nil
+	end
+
+	-- what an operation of values that CorrelatedPairs paired gave in each world, for the operations it is part of
+	function META:TagWorldValues(obj--[[#: TypeObject]], fact--[[#: Fact]], values--[[#: List<|TypeObject|>]])
+		self.world_values[obj] = {fact = fact, values = values}
+	end
 end
 
 -- what is known of the variables of the refinement together with others narrows it

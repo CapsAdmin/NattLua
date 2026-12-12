@@ -938,27 +938,34 @@ local function BinaryWithUnion(
 				return new_union
 			else
 				-- General handling for other operators with unions
-				local tag_info = self.constraint_store:QueryCorrelatedComputation(op, l, r)
+				-- x + y where what is known of x and y together says which of them are together
+				local paired, fact = self.refinement_shadow:CorrelatedPairs(self, l, r)
 
-				if tag_info then
+				if paired then
 					local new_union = Union()
-					local source_map = {}
+					local by_world = {}
 
-					for _, pair in ipairs(tag_info.pairs) do
-						local l_elem, r_elem = pair[1], pair[2]
-						local res, err = Binary(self, node, l_elem, r_elem, op)
+					for _, pair in ipairs(paired) do
+						local res, err = Binary(self, node, pair[1], pair[2], op)
 
 						if res then
 							new_union:AddType(res)
-
-							if tag_info.track_sources then source_map[res] = l_elem end
+							local world = by_world[pair[3]] or Union()
+							world:AddType(res)
+							by_world[pair[3]] = world
 						else
 							self:Error(err)
 						end
 					end
 
-					self.constraint_store:TagCorrelatedResult(new_union, tag_info, source_map)
-					return new_union:Simplify()
+					local result = new_union:Simplify()
+
+					for i, world in pairs(by_world) do
+						by_world[i] = world:Simplify()
+					end
+
+					self.refinement_shadow:TagWorldValues(result, fact, by_world)
+					return result
 				end
 
 				-- whether a + b is truthy says nothing about a or b, only a lookup tells which of them have the key.

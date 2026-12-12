@@ -736,12 +736,12 @@ analyze([[
     attest.equal(r, _ as 2 | 3 | 4)
 ]])
 analyze([[
-    -- Equality correlation with bitwise-style pattern (chained expression not fully narrowed)
+    -- Equality correlation with a chained expression, which is 4x as x is y
     local x: 1 | 2
     local y: 1 | 2
 
     if x == y then
-        attest.equal(x + y + x + y, _ as 4 | 5 | 7 | 8)
+        attest.equal(x + y + x + y, _ as 4 | 8)
     end
 ]])
 analyze([[
@@ -865,8 +865,8 @@ analyze([[
     local w: 1 | 2
 
     if x == y and y == z and z == w then
-        -- Inline expression doesn't use constraint store correlation fully
-        attest.equal(x + y + z + w, _ as 4 | 5 | 7 | 8)
+        -- all four are the same, which is 4x
+        attest.equal(x + y + z + w, _ as 4 | 8)
     end
 ]])
 analyze([[
