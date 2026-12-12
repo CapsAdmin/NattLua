@@ -51,7 +51,8 @@ end
 return {
 	AnalyzeAssignment = function(self--[[#: Analyzer]], statement--[[#: Node]])
 		local left = {}
-		local right = {}--[[# as List<|TypeObject|>]]
+		-- a value that is missing, like the values after the end of a tuple, is false
+		local right = {}--[[# as List<|TypeObject | false|>]]
 
 		-- first we evaluate the left hand side
 		for left_pos, exp_key in ipairs(statement.left) do
@@ -129,7 +130,7 @@ return {
 								val:SetTupleSourceUnion(obj, index)
 							end
 
-							right[index] = val
+							right[index] = val or false
 						end
 					end
 				else
