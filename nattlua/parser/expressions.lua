@@ -1,6 +1,6 @@
 --[[#local type { Token, TokenType } = import("~/nattlua/lexer/token.lua")]]
 
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type ParserConfig = import("~/nattlua/parser/config.nlua")]]
 local table_insert = _G.table.insert
@@ -95,7 +95,7 @@ return function(META--[[#: ref any]])
 
 	-- the analyzer takes a short function for a function: what it takes is the parameters, and what an
 	-- expression gives is what it returns
-	local function make_function_of(node--[[#: Node]])
+	local function make_function_of(node--[[#: Nodes["expression_short_function"] ]])
 		node.identifiers = node.parameters
 
 		if node.body_type == "expression" then
