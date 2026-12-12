@@ -166,18 +166,21 @@ local function shrink_union_to_function_signature(obj--[[#: TUnion]])
 end
 
 local function check_argument_against_contract(self--[[#: Analyzer]], arg--[[#: TypeObject | false]], contract--[[#: TypeObject]], i--[[#: number]])
-	local ok, reason
-
 	-- f(1, ...) passes whatever ... holds, the value of this parameter is the first of those
 	if arg and arg.Type == "tuple" and contract.Type ~= "tuple" then
 		arg = (arg--[[# as TTuple]]):GetWithNumber(1)
 	end
 
-	if not arg and contract:CanBeNil() then
-		ok = true
-	elseif not arg then
-		ok, reason = false, error_messages.subset("*missing argument #" .. i .. "* ", contract)
-	elseif arg.Type == "table" and contract.Type == "table" then
+	if not arg then
+		if contract:CanBeNil() then return true end
+
+		return false,
+		error_messages.argument(i, error_messages.subset("*missing argument #" .. i .. "* ", contract))
+	end
+
+	local ok, reason
+
+	if arg.Type == "table" and contract.Type == "table" then
 		ok, reason = (arg--[[# as TTable]]):FollowsContract(contract--[[# as TTable]])
 	elseif arg.Type == "function" and contract.Type == "function" then
 		ok, reason = (arg--[[# as TFunction]]):IsCallbackSubsetOf(contract)
