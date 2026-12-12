@@ -1375,14 +1375,14 @@ analyze[[
 analyze[[
     local cache = {}
     local function get(key: string)
-        attest.equal(cache[key] == nil, _ as any)
+        attest.equal(cache[key] == nil, _ as boolean)
         cache[key] = 1
     end
 ]]
 analyze[[
     local cache = {}
     local function get(key: "a" | "b")
-        attest.equal(cache[key] == nil, _ as any)
+        attest.equal(cache[key] == nil, _ as boolean)
         cache[key] = false
     end
 ]]

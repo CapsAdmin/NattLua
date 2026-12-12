@@ -399,7 +399,12 @@ function Binary(
 	r--[[#: TypeObject]],
 	op--[[#: string]]
 )--[[#: (TypeObject, nil) | (false, Reason | string)]]
-	if l.Type == "any" or r.Type == "any" then return Any() end
+	if l.Type == "any" or r.Type == "any" then
+		-- an equality is a boolean, also when __eq is called
+		if op == "==" or op == "~=" or op == "!=" then return Boolean() end
+
+		return Any()
+	end
 
 	if op == "and" then
 		-- boolean and boolean
@@ -588,7 +593,11 @@ local function BinaryWithUnion(
 	r--[[#: TypeObject]],
 	op--[[#: string]]
 )--[[#: (TypeObject, nil) | (false, Reason | string)]]
-	if l.Type == "any" or r.Type == "any" then return Any() end
+	if l.Type == "any" or r.Type == "any" then
+		if self:IsRuntime() and (op == "==" or op == "~=" or op == "!=") then return Boolean() end
+
+		return Any()
+	end
 
 	if l.Type == "deferred" then l = l:Unwrap() end
 

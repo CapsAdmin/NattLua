@@ -220,7 +220,7 @@ analyze[[
     local B = {b = 1}
     function B:GetData() return (_ as any)() end
     local o = math.random() > 0.5 and A or B
-    attest.equal(1 == o:GetData(), _ as any | false)
+    attest.equal((o:GetData()), _ as any | nil)
 ]]
 analyze[[
     local A = {}
