@@ -93,6 +93,11 @@ return function(META--[[#: ref any]])
 	function META:ParseTealTable()--[[#: Node | nil]]
 		if not self:IsToken("{") then return nil end
 
+		return self:ReadTealTable()
+	end
+
+	-- the table type that starts at the { the parser is at
+	function META:ReadTealTable()--[[#: Node]]
 		local node = self:StartNode("expression_type_table")
 		node.tokens["{"] = self:ExpectToken("{")
 		node.tokens["separators"] = {}
@@ -111,11 +116,11 @@ return function(META--[[#: ref any]])
 
 			if self:IsToken("(") then
 				kv.tokens["["] = self:ExpectValueTranslate("(", "[")
-				kv.key_expression = self:ParseTealExpression(0)
+				kv.key_expression = self:ExpectTealExpression(0)
 				kv.tokens["]"] = self:ExpectValueTranslate(")", "]")
 			elseif self:IsToken("{") then
 				kv.tokens["["] = self:NewToken("symbol", "[")
-				kv.key_expression = self:ParseTealTable()
+				kv.key_expression = self:ReadTealTable()
 
 				if self:IsToken("}") then
 					kv = self:EndNode(kv)
@@ -134,7 +139,7 @@ return function(META--[[#: ref any]])
 			end
 
 			kv.tokens["="] = self:ExpectValueTranslate(":", "=")
-			kv.value_expression = self:ParseTealExpression(0)
+			kv.value_expression = self:ExpectTealExpression(0)
 			kv = self:EndNode(kv)
 			node.children = {kv}
 		else
@@ -150,7 +155,7 @@ return function(META--[[#: ref any]])
 				kv.key_expression = key
 				kv.tokens["]"] = self:NewToken("symbol", "]")
 				kv.tokens["="] = self:NewToken("symbol", "=")
-				kv.value_expression = self:ParseTealExpression(0)
+				kv.value_expression = self:ExpectTealExpression(0)
 				kv = self:EndNode(kv)
 				table_insert(node.children, kv)
 
@@ -217,6 +222,17 @@ return function(META--[[#: ref any]])
 		return node
 	end
 
+	function META:ExpectTealExpression(priority--[[#: number | nil]])--[[#: Node]]
+		local node = self:ParseTealExpression(priority)
+
+		if not node then
+			self:ErrorExpected("a type")
+			return self:ErrorExpression()
+		end
+
+		return node
+	end
+
 	function META:ParseTealExpression(priority--[[#: number | nil]])--[[#: Node | nil]]
 		priority = priority or 0
 		self:PushParserEnvironment("typesystem")
@@ -257,7 +273,7 @@ return function(META--[[#: ref any]])
 			node = self:StartNode("expression_binary_operator")
 			node.value = self:ParseToken()
 			node.left = left_node
-			node.right = self:ParseTealExpression(info.right_priority)
+			node.right = self:ExpectTealExpression(info.right_priority)
 			node = self:EndNode(node)
 		end
 
@@ -274,7 +290,7 @@ return function(META--[[#: ref any]])
 		kv.tokens["type"] = self:ExpectToken("type")
 		kv.left = {self:ParseValueExpressionToken()}
 		kv.tokens["="] = self:ExpectToken("=")
-		kv.right = {self:ParseTealExpression(0)}
+		kv.right = {self:ExpectTealExpression(0)}
 		kv = self:EndNode(kv)
 		return kv
 	end
@@ -288,7 +304,7 @@ return function(META--[[#: ref any]])
 		kv.tokens["type"] = self:NewToken("letter", "type")
 		kv.left = {self:ParseValueExpressionToken()}
 		kv.tokens["="] = self:ExpectValueTranslate(":", "=")
-		kv.right = {self:ParseTealExpression(0)}
+		kv.right = {self:ExpectTealExpression(0)}
 		return kv
 	end
 
@@ -299,7 +315,7 @@ return function(META--[[#: ref any]])
 		kv.tokens["type"] = self:ExpectValueTranslate("{", "type")
 		kv.left = {parse_constant(self, "_G[number] = 1").statements[1].left[1]}
 		kv.tokens["="] = self:NewToken("symbol", "=")
-		kv.right = {self:ParseTealExpression(0)}
+		kv.right = {self:ExpectTealExpression(0)}
 		self:Advance(1) -- }
 		kv = self:EndNode(kv)
 		return kv
@@ -319,7 +335,7 @@ return function(META--[[#: ref any]])
 		kv.tokens["type"] = self:ExpectValueTranslate("metamethod", "type")
 		kv.left = {self:ParseValueExpressionToken()}
 		kv.tokens["="] = self:ExpectValueTranslate(":", "=")
-		kv.right = {self:ParseTealExpression(0)}
+		kv.right = {self:ExpectTealExpression(0)}
 		return kv
 	end
 

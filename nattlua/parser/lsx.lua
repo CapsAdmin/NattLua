@@ -40,7 +40,14 @@ return function(META--[[#: ref any]])
 					local keyval = self:StartNode("sub_statement_table_key_value")
 					keyval.tokens["identifier"] = self:ExpectTokenType("letter")
 					keyval.tokens["="] = self:ExpectToken("=")
-					keyval.value_expression = self:ParseKeywordValueTypeExpression()
+					local value = self:ParseKeywordValueTypeExpression()
+
+					if not value then
+						self:ErrorExpected("a value")
+						value = self:ErrorExpression()
+					end
+
+					keyval.value_expression = value
 					keyval = self:EndNode(keyval)
 					table_insert(node.props, keyval)
 				else

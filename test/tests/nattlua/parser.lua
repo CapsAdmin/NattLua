@@ -407,6 +407,10 @@ test("parser errors", function()
 
 	check{
 		{"local a = ", "expected an expression but got the end of the file"},
+		{"local type T = {[] = number}", "expected a type but got.-%]"},
+		{"local type T = {[number] = }", "expected a type but got.-}"},
+		{"local type T = {a = }", "expected a type but got.-}"},
+		{"local type T = - }", "expected a type but got.-}"},
 		{"local a = 1, ", "expected an expression but got the end of the file"},
 		{"a,b", "expected an assignment or a call after"},
 		{"local foo[123] = true", "expected an expression but got.-%["},

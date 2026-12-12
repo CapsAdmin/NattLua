@@ -308,7 +308,7 @@ return function(META--[[#: ref any]])
 				self:PushParserEnvironment("runtime")
 			end
 
-			node.right = self:ParseTypeExpression(math_huge)
+			node.right = self:ExpectTypeExpression(math_huge)
 
 			if node.value.sub_type == "expand" then self:PopParserEnvironment() end
 
@@ -404,10 +404,10 @@ return function(META--[[#: ref any]])
 				if self:IsToken("[") then
 					local node = self:StartNode("sub_statement_table_expression_value")
 					node.tokens["["] = self:ExpectToken("[")
-					node.key_expression = self:ParseTypeExpression(0)
+					node.key_expression = self:ExpectTypeExpression(0)
 					node.tokens["]"] = self:ExpectToken("]")
 					node.tokens["="] = self:ExpectToken("=")
-					node.value_expression = self:ParseTypeExpression(0)
+					node.value_expression = self:ExpectTypeExpression(0)
 					node = self:EndNode(node)
 					return node
 				elseif
@@ -426,7 +426,7 @@ return function(META--[[#: ref any]])
 
 					node.tokens["identifier"] = self:ExpectName()
 					node.tokens["="] = self:ExpectToken("=")
-					node.value_expression = self:ParseTypeExpression(0)
+					node.value_expression = self:ExpectTypeExpression(0)
 					node = self:EndNode(node)
 					return node
 				end
@@ -438,7 +438,7 @@ return function(META--[[#: ref any]])
 					node.spread = spread
 				else
 					node.key = i
-					node.value_expression = self:ParseTypeExpression(0)
+					node.value_expression = self:ExpectTypeExpression(0)
 				end
 
 				node = self:EndNode(node)
