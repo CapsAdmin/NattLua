@@ -715,9 +715,9 @@ analyze[[
     -- a string that is not "x" is still a string
     local function f(s: false | string)
         if s == "x" then
-            attest.equal(s, _ as string)
+            attest.equal(s, _ as "x")
         elseif s == "y" then
-            attest.equal(s, _ as string)
+            attest.equal(s, _ as "y")
         else
             attest.equal(s, _ as false | string)
         end

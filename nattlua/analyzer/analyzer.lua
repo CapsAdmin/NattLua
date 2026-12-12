@@ -580,17 +580,10 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			statement_count = 0,
 			analyzed_statements = config.count_statements and {} or false,
 			type_report = config.type_report and require("nattlua.analyzer.type_report").New() or false,
-			refinement_shadow = (
-					config.refinement_shadow or
-					config.apply_refinements or
-					os.getenv("NATTLUA_REFINEMENTS") or
-					os.getenv("NATTLUA_REFINEMENT_SHADOW")
-				) and
-				require("nattlua.analyzer.refinement_shadow").New(
-					(config.refinement_shadow or os.getenv("NATTLUA_REFINEMENT_SHADOW")) and true or false
-				) or
-				false,
-			apply_refinements = config.apply_refinements or os.getenv("NATTLUA_REFINEMENTS") ~= nil,
+			refinement_shadow = require("nattlua.analyzer.refinement_shadow").New(
+				(config.refinement_shadow or os.getenv("NATTLUA_REFINEMENT_SHADOW")) and true or false
+			),
+			apply_refinements = config.apply_refinements ~= false and os.getenv("NATTLUA_REFINEMENTS") ~= "0",
 			functions_with_error = {},
 			suppressed_error_count = 0,
 			uncalled_functions = {},

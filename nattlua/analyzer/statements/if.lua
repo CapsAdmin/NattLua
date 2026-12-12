@@ -23,7 +23,7 @@ return {
 		local blocks = {}--[[# as List<|Block|>]]
 		-- the scopes of this time the if is run, see LexicalScope:IsSameIfExecution
 		local execution = {}
-		local shadow = self.refinement_shadow
+		local shadow = (self.apply_refinements or self.refinement_shadow.compare) and self.refinement_shadow
 
 		if shadow then shadow:BeginIf(self, statement) end
 		local og_statement = statement

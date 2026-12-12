@@ -380,6 +380,10 @@ do -- custom commands specific for nattlua
 		options = {
 			{name = "max", description = "how many of the differences to list (default 200)", arg = "number"},
 			{name = "filter", description = "only list the differences whose line has the text", arg = "string"},
+			{
+				name = "applied",
+				description = "compare with the refinements applied, which shows where writing them did not take",
+			},
 		},
 		cb = function(args, options, config, cli)
 			local analyzer
@@ -393,6 +397,7 @@ do -- custom commands specific for nattlua
 				end
 
 				analyzer_config.refinement_shadow = true
+				analyzer_config.apply_refinements = options.applied and true or false
 				analyzer = require("nattlua.analyzer.analyzer").New(analyzer_config)
 
 				for _, path in ipairs(args) do
@@ -403,7 +408,7 @@ do -- custom commands specific for nattlua
 			else
 				analyzer = analyze_self_check(config, cli, function(compiler)
 					compiler.OnDiagnostic = function() end
-				end, {refinement_shadow = true})
+				end, {refinement_shadow = true, apply_refinements = options.applied and true or false})
 			end
 
 			analyzer.refinement_shadow:Print(io.write, tonumber(options.max) or 200, options.filter)

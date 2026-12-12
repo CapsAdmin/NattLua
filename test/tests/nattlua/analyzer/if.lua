@@ -1044,8 +1044,8 @@ analyze[[
     if x == 1 then return end
     attest.equal(x, _ as 2 | 3)
     if x ~= 3 then return end
-    attest.equal(x, _ as 2)
-    if x == 2 then return end
+    attest.equal(x, _ as 3)
+    if x == 3 then return end
     error("dead code")
 ]]
 analyze[[
