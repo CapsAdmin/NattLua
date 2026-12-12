@@ -86,10 +86,10 @@ return function(META--[[#: ref any]])
 	end
 
 	function META:ErrorIfFalse(
-		ok--[[#: TypeObject | false | nil]],
+		ok--[[#: TypeObject | boolean | nil]],
 		err--[[#: Reason | string | nil]],
 		...--[[#: ...any]]
-	)--[[#: TypeObject | false | nil, ...any]]
+	)--[[#: TypeObject | boolean | nil, ...any]]
 		if not ok then self:Error(assert(err)) end
 
 		return ok, err, ...
