@@ -310,7 +310,7 @@ return {
 					self.constraint_store:TrackArithmeticDependencies(self, result_upvalue, exp_val)
 				end
 			elseif statement.Type == "statement_assignment" then
-				local key = left[left_pos]
+				local key = assert(left[left_pos])
 
 				-- TODO: LLM SLOP!!
 				-- compound assignment with dotted LHS: x.y.z.field += b
