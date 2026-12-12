@@ -17,6 +17,8 @@ To profile the self-check, start `jit.log` with `profile = true` in a script tha
 - Every sample aborts the trace being recorded. Use `interval = 10` or more; with a short interval the `R` state (samples in the trace compiler) and the interpreter share are mostly the profiler's own.
 - `traces = true, profile = false` gives the aborts, side traces and exits without that distortion. Small loops in hot functions (walking `ParentList`) give "root trace hit compiled inner loop" aborts in their callers, which then run interpreted.
 - To find what a change costs, profile with and without it and compare samples per function, not percentages.
+- `profile = true, interval = 1000, alloc_count = 2000` samples allocations with their stacks; the reader lists them by line. Scratch tables made at the start of a hot function (a visited set, a list of reasons) for the rare case that needs them were most of what the collector did; make them when they are first needed.
+- The side trace options in `jit_options.SetOptimized` trade compile time in short runs (tests, the language server) against interpreted exits in long ones (the self-check); measure both when changing them.
 
 ## Known costs
 
