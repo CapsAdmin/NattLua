@@ -711,3 +711,15 @@ analyze[[
         end
     end
 ]]
+analyze[[
+    -- a string that is not "x" is still a string
+    local function f(s: false | string)
+        if s == "x" then
+            attest.equal(s, _ as string)
+        elseif s == "y" then
+            attest.equal(s, _ as string)
+        else
+            attest.equal(s, _ as false | string)
+        end
+    end
+]]

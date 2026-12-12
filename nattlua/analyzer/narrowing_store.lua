@@ -898,6 +898,26 @@ do
 		end
 	end
 
+	-- what a condition was true for is not what the value is when it was not, but one that it can also be false for
+	-- is, like string after s == "x"
+	local function remove_truthy(union--[[#: TUnion]], entry--[[#: any]])
+		local falsy = entry.falsy
+
+		for _, member in ipairs(entry.truthy.Type == "union" and entry.truthy:GetData() or {entry.truthy}) do
+			local also_falsy = false
+
+			for _, v in ipairs(falsy and (falsy.Type == "union" and falsy:GetData() or {falsy}) or {}) do
+				if v == member or shared.Equal(v, member) then
+					also_falsy = true
+
+					break
+				end
+			end
+
+			if not also_falsy then union:RemoveType(member) end
+		end
+	end
+
 	function META:ApplyMutationsInIfElse(blocks--[[#: any]], analyzer--[[#: Analyzer]])
 		for _, block in ipairs(blocks) do
 			if not block.tracked_objects or block.negatable == false then
@@ -912,7 +932,7 @@ do
 
 					if union and union.Type == "union" then
 						for _, v in ipairs(data.stack) do
-							union:RemoveType(v.truthy)
+							remove_truthy(union, v)
 						end
 
 						union:SetUpvalue(data.upvalue)
@@ -943,7 +963,7 @@ do
 					if union then
 						if union.Type == "union" then
 							for _, v in ipairs(data.stack) do
-								union:RemoveType(v.truthy)
+								remove_truthy(union, v)
 							end
 						end
 
