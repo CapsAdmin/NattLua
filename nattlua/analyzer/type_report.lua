@@ -147,7 +147,8 @@ function M.Record(analyzer--[[#: any]], node--[[#: Node]], before--[[#: TypeObje
 	if node.tokens["as"] and node.type_expression then
 		local counts = report.casts[node] or {}
 		report.casts[node] = counts
-		local kind = cast_kind(before, obj)
+		-- {} as List<|T|> says what the table will have, the table that was made is given the type
+		local kind = node.Type == "expression_table" and not node.children[1] and "widening" or cast_kind(before, obj)
 		counts[kind] = (counts[kind] or 0) + 1
 	end
 
