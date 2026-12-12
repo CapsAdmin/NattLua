@@ -12,6 +12,7 @@ local lua_type = _G.type
 local math_huge = math.huge
 local Union = require("nattlua.types.union").Union
 local Any = require("nattlua.types.any").Any
+local relational_ops = require("nattlua.analyzer.relational")
 local Nil = require("nattlua.types.symbol").Nil
 local ConstString = require("nattlua.types.string").ConstString
 local LString = require("nattlua.types.string").LString
@@ -868,20 +869,19 @@ local function compare(a--[[#: number]], b--[[#: number]], op--[[#: string]])--[
 	return a >= b
 end
 
--- x < 5, 5 < x and x < y narrow numbers and ranges, the narrowing of them is the one the constraint store has
+-- x < 5, 5 < x and x < y narrow numbers and ranges, see relational.lua
 local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]], op--[[#: string]])--[[#: (Refinement, Refinement) | nil]]
-	local store = analyzer.constraint_store
 	local left_path, right_path = M.PathOf(analyzer, node.left, ctx.bindings, ctx.value), M.PathOf(analyzer, node.right, ctx.bindings, ctx.value)
 	local t, f = copy(env), copy(env)
-	local negated = store:NegateRelationalOp(op)
+	local negated = relational_ops.NegateRelationalOp(op)
 
 	if left_path and right_path then
 		local a, b = M.TypeOf(ctx, env, left_path), M.TypeOf(ctx, env, right_path)
 
 		if not a or not b or has_cdata(a) or has_cdata(b) then return nil end
 
-		local ta, tb = store:NarrowByRelational(a, b, op)
-		local fa, fb = store:NarrowByRelational(a, b, negated)
+		local ta, tb = relational_ops.NarrowByRelational(a, b, op)
+		local fa, fb = relational_ops.NarrowByRelational(a, b, negated)
 
 		if ta then narrow(ctx, t, left_path, ta) end
 
@@ -898,7 +898,7 @@ local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 
 	if not path then
 		path, literal = right_path, constant_of(ctx, node.left)
-		op, negated = store:InvertRelationalOp(op), store:InvertRelationalOp(negated)
+		op, negated = relational_ops.InvertRelationalOp(op), relational_ops.InvertRelationalOp(negated)
 	end
 
 	if not path or not literal then return nil end
@@ -921,7 +921,7 @@ local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 				-- a constant is or is not what the comparison says
 				if compare(value, bound, entry[2]) then table.insert(out, member) end
 			else
-				local narrowed, empty = store:NarrowDomainByLiteral(member, literal, entry[2])
+				local narrowed, empty = relational_ops.NarrowDomainByLiteral(member, literal, entry[2])
 
 				if narrowed then
 					table.insert(out, narrowed)
