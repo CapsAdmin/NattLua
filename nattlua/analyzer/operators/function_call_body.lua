@@ -541,12 +541,11 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				-- if the meta table has @SelfArgument, also create a typesystem self
 				-- so that --[[#type]] blocks see the contract type instead of the concrete value
 				if not is_type_function and arg.Type == "table" then
-					local self_arg_contract
+					local self_arg_contract = arg:GetSelfArgument()
+					local meta = arg:GetMetaTable()
 
-					if arg:GetSelfArgument() then
-						self_arg_contract = arg:GetSelfArgument()
-					elseif arg:GetMetaTable() and arg:GetMetaTable().Type == "table" then
-						self_arg_contract = arg:GetMetaTable():GetSelfArgument()
+					if not self_arg_contract and meta and meta.Type == "table" then
+						self_arg_contract = meta:GetSelfArgument()
 					end
 
 					if self_arg_contract then
