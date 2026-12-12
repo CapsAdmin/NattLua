@@ -2,10 +2,9 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Refinement, Path, Context } = import("~/nattlua/analyzer/refinement.lua")]]
 --[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
--- Compares what the refinements of refinement.lua say of the paths in the conditions of ifs with what the narrowing
--- of the analyzer gives, when the config asks for it (refinement_shadow). The refinements are worked out from what
--- the paths were before the if, the analyzer is read where it applied its narrowing: at the start of each branch,
--- and after the if when a branch returned. Reads do not record anything, so the analysis is the same with it.
+-- The narrowing of the analyzer: what the refinements of refinement.lua say of the paths in conditions is written as
+-- mutations where it holds, see agent-docs/analyzer.md. When the config asks for it (refinement_shadow) it is also
+-- compared with what the paths are there, which shows where a write did not take.
 local ipairs = _G.ipairs
 local pairs = _G.pairs
 local next = _G.next
@@ -272,7 +271,7 @@ local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil
 	return "different"
 end
 
--- how what the refinements say of a path compares with what the narrowing says, see Compare
+-- how what the refinements say of a path compares with what the path is, see Compare
 META.Relation = relation
 
 function META.New(compare--[[#: boolean]])
@@ -605,7 +604,7 @@ local function by_depth(a--[[#: {depth = number, path = any, obj = TypeObject}]]
 	return a.depth < b.depth
 end
 
--- what the refinement says of the paths it has is written over what the narrowing gave. A field is written to each
+-- what the refinement says of the paths it has is written over what they are. A field is written to each
 -- of the tables that the path it is of can be, as the values of it that the field of that table can be
 local function apply(
 	analyzer--[[#: any]],
@@ -633,9 +632,9 @@ local function apply(
 			root = root.parent
 		end
 
-		-- what the narrowing already says is not written again, which would end what it knows of the path with others
+		-- what the path already is is not written again
 		-- a path that can't be anything is not written, the analyzer decides on its own whether the code is run. In an
-		-- expression what is tracked of a path is not read when it is written, so a wider type is not written over it
+		-- expression a wider type is not written over what the path is
 		local old_obj = refinement.TypeOf(old_ctx, {}, path)
 		local rel = relation(old_obj, obj)
 
@@ -899,8 +898,7 @@ function META:BeginExpression(analyzer--[[#: any]], node--[[#: Node]])--[[#: nil
 	return {node = node, paths = paths, ctx = ctx}
 end
 
--- the right side is analyzed when the left side is true (and) or false (or), in the scope the right side is analyzed in.
--- What the narrowing store tracks of a path that is written is not read over it while the right side is analyzed
+-- the right side is analyzed when the left side is true (and) or false (or), in the scope the right side is analyzed in
 function META:ApplyExpression(analyzer--[[#: any]], state--[[#: ExpressionState]], truthy--[[#: boolean]])
 	local ctx = state.ctx
 	ctx.modeled = true

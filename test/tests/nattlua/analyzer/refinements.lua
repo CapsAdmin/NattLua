@@ -299,7 +299,7 @@ test("the right side of an and is refined by the left side being true, of an or 
 	assert(r["or x"].new:find("foo", 1, true) and not r["or x"].new:find("nil", 1, true), r["or x"].new)
 end)
 
-test("applied, the right side of an and sees what the refinements say over what the narrowing tracks", function()
+test("applied, the right side of an and sees what the refinements say of the left side", function()
 	applied[[
 		local function f(s: false | string)
 			local _ = s == "a" and attest.equal(s, _ as "a")

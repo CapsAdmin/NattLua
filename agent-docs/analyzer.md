@@ -6,7 +6,7 @@ The analyzer simulates execution along every path instead of solving constraints
 - Recursion is cut after `max_recursion_unrolls` (25, `control_flow.lua`), also when the same function object is called from different sites.
 - A whole analysis stops after `max_iterations` (200000) or `max_time_seconds` (20), set in the analyzer config (`nlconfig.lua` raises them for checking the whole project).
 
-Writes to tables and upvalues are not applied to the object directly; they are recorded as mutations on the scope where they happen (`nattlua/analyzer/mutator.lua`, `mutator_helpers.lua`), and a read solves which writes are visible from the reading scope. Narrowing from conditions is kept in the analyzer's `narrowing_store`. Scope state lives in `nattlua/analyzer/base/lexical_scope.lua`.
+Writes to tables and upvalues are not applied to the object directly; they are recorded as mutations on the scope where they happen (`nattlua/analyzer/mutator.lua`, `mutator_helpers.lua`), and a read solves which writes are visible from the reading scope. Narrowing from conditions is worked out by the refinements and written as mutations too (see below). Scope state lives in `nattlua/analyzer/base/lexical_scope.lua`.
 
 ## Scope relations
 
@@ -17,7 +17,7 @@ Writes to tables and upvalues are not applied to the object directly; they are r
 
 ## Type objects are also values
 
-A table type object is at once a type (a contract, a declared or return type), the storage of a table the program has (`Data`, the `mutator` history of writes, `MetaTable`, `ReferenceId`) and the place where a read records where it came from (`Upvalue`, `ParentTable`, and on unions `parent_table`, `LeftRightSource`, `TupleSourceUnion`), which narrowing uses. A read returns the stored object, so what one read records is seen by every holder of the same object. Copies keep them apart, but `TTable:Copy` is deep and makes new storage: writes to a copy do not reach the original, and a copy of a type copies every table it refers to. `NewLens` is the exception, a second object that shares the storage and has its own contract. A value of a declared type (`NewInstance`) is not a copy either: it shares the entries of the type until it is written to, and a nested table of it is made, as a new value of the field's type, when the field is first read.
+A table type object is at once a type (a contract, a declared or return type), the storage of a table the program has (`Data`, the `mutator` history of writes, `MetaTable`, `ReferenceId`) and the place where a read records where it came from (`Upvalue`, and on unions `TupleSourceUnion`, which `return a, b` uses to give back the tuples `a` and `b` came from). A read returns the stored object, so what one read records is seen by every holder of the same object. Copies keep them apart, but `TTable:Copy` is deep and makes new storage: writes to a copy do not reach the original, and a copy of a type copies every table it refers to. `NewLens` is the exception, a second object that shares the storage and has its own contract. A value of a declared type (`NewInstance`) is not a copy either: it shares the entries of the type until it is written to, and a nested table of it is made, as a new value of the field's type, when the field is first read.
 
 ## Pitfalls
 
@@ -25,9 +25,9 @@ A table type object is at once a type (a contract, a declared or return type), t
 - Treating "same statement and iteration" as siblings breaks recursion (some tests then time out). Siblings are linked conditional scopes.
 - Storing `value | nil` for writes with a range key breaks assignability to `List` and makes every element read maybe-nil.
 - A function analyzed with its declared signature is analyzed once; called copies inherit `Called`. Warnings about constant conditions inside it come from that single pass.
-- Early-return narrowing persists for variables in the scope of the `if`, but for fields only inside it, which is deliberately conservative.
-- `x == y` of two variables, or of a field of each (`a.Type ~= b.Type`), is only remembered when it is the whole condition of an `if`: in the branch where it holds, the branches after a `~=`, and after the `if` when the `~=` branch returns. Each narrowing of one is then recorded for the other too (`NarrowingStore:AddEquality`); an assignment to either forgets it.
-- A function body analyzed for a call inherits the truthy/falsy context it is called in (`x and check_x()`), but only for narrowing recorded before the call. What the body records itself (an index of a union records which members have the key) is read with the body's own contexts; reading it with the caller's falsy context gives empty unions.
+- Narrowing after an `if` whose branch returns is written in the scope of the `if` and removed when the function is done (`RemovePersistentNarrowing`). A field of a value of a declared type is not written to the type, which other values of it share: the variable is narrowed to a shallow copy of the type with the field narrowed.
+- Narrowing is a mutation that is only seen inside the scope it is written in (`from_tracking`), and it is not widened in a loop that runs any number of times, unlike an assignment.
+- `print<|x.f|>` evaluates in the typesystem and does not show what a field is narrowed to at runtime; use `attest.equal` or `§` code to look at it.
 
 ## Is it an analyzer bug?
 
@@ -40,22 +40,24 @@ Not bugs: type errors in the analyzed code, warnings from missing type informati
 
 Hitting the iteration or time limit is a bug when the same code analyzed fine before, or when the recursion cut clearly missed a pattern. It is not one when untyped code simply has too many paths; then typing the code (see `types.md`) is the fix.
 
-Errors that only appear in the self-check come from what the callers pass, which a snippet does not have. `luajit nattlua.lua probe path:line[:column] --locals` shows what each expression on the line is every time it is analyzed and the calls it is analyzed for; when a value is wrong there, hook the analyzer around the step that makes it (the narrowing store, `SolveMutations`, an operator) and print where it changes.
+Errors that only appear in the self-check come from what the callers pass, which a snippet does not have. `luajit nattlua.lua probe path:line[:column] --locals` shows what each expression on the line is every time it is analyzed and the calls it is analyzed for; when a value is wrong there, hook the analyzer around the step that makes it (the refinements, `SolveMutations`, an operator) and print where it changes.
 
 Reproduce with a snippet on stdin: `echo 'local x = 1' | luajit nattlua.lua check -`. Tail calls hide frames in tracebacks, so follow the real call chain rather than only the top frame.
 
-## Refinements (replacing the narrowing, in progress)
+## Narrowing (refinements)
 
-`refinement.lua` is the model that is meant to replace the narrowing store, the equality and relational parts of the constraint store and the provenance kept on values. A variable or a constant field of one is a path (`a`, `a.Type`), found from the code and the variable it names. A condition gives two refinements, what each path is when it is true and when it is false, over an environment; `not` swaps them, `and` and `or` combine them, a part it does not model says nothing.
+`refinement.lua` is the model. A variable, a constant field of one or `t[k]` of a variable `k` is a path (`a`, `a.Type`, `t[k]`), found from the code. A condition gives two refinements, what each path is when it is true and when it is false; `not` swaps them, `and` and `or` combine them. A part it does not model says what the value the analysis gave of it says (a number is never false), or nothing. Calls of functions whose body is a single `return` of a condition are refined with that condition, and a call that gives back what it is given (`attest.equal(x, T)`) is that argument.
 
-`refinement_shadow.lua` works out the refinements of the conditions of every if next to the existing narrowing and compares them where the analyzer has applied its narrowing: at the start of each branch, and after the if when a branch returned. `luajit nattlua.lua refinements [path ...]` (the self-check without paths) prints how many comparisons are the same, narrower in one or the other, different or unknown, and lists the differences (`--filter=text`, `--max=n`). "new narrower" and "old narrower" are where one model knows more; read the code before deciding which is right, the old narrowing is unsound in places (what one part of an `or` says leaks into the branch).
+`refinement_shadow.lua` applies them as mutations: in each branch of an `if` (`ApplyBranch`), while an `elseif` condition is analyzed (`ApplyElseCondition`), after an `if` whose branches end (a `return`, `break`, `continue`, an error or a call that always throws, see `LexicalScope:End`), on the right side of `and`, `or` and `??` and the sides of a ternary, in the body of a `while` and after it, after a `repeat`, and after `assert(x)`. A branch records what its condition says on its scope (`SetRefinedValues`), which the mutator uses when it joins the branches.
 
-What the refinements say is applied by default (`apply_refinements`, off with `apply_refinements = false` or `NATTLUA_REFINEMENTS=0`): for the paths where it differs from what the narrowing gave, in each branch, and for variables after an if whose branch returned. Fields are not written after the if, to type objects, or when a refinement says a path is empty in a branch the analyzer analyzes. The narrowing still runs for what the refinements do not model (calls, relational operators, cdata, the correlations of implications and tuples). `refinements` compares with applying turned off; `--applied` compares with it on, which shows where writing did not take. `NATTLUA_REFINEMENT_SHADOW=1` turns the comparison on for any command.
+What is known of variables together is kept as facts (`StoreFacts`), lists of worlds (up to 16), each what the variables are together:
 
-The left side of an `and` or an `or` is refined too, and written for the right side of it (kinds `and` and `or` in the comparison). What is written there is read over what the narrowing store tracks of the path (`NarrowingStore.refined`), and read without being tracked again. Only what is narrower than what is tracked is written. An `or` inside a condition has no scope of its own for the right side, and is left to the narrowing store.
+- the tuples of `local a, b = f()` when `f` gives one of several,
+- what the branches of an `if` that do not return leave (`JoinFacts`),
+- a local given arithmetic of constants (`z = x + y`), or of ranges (a derived fact, worked out of what the operands are narrowed to),
+- `x == y` of constants,
+- a variable or field given a variable with facts (`t.sum = z`).
 
-The condition of a `while` is refined too: what it says when true is written in the loop scope for the body (kind `while`), and when false after the loop when the body has no `break` (kind `after while`). The paths of a condition are read when it starts, before the narrowing after it is applied.
+A refinement of one of the variables keeps the worlds that fit and narrows the others to them (`Correlate`, which follows facts through the variables it narrows), and `x + y` of variables a fact covers combines only the values of the same world (`CorrelatedPairs`). A local given a condition (`local ok = x ~= nil`) keeps what it says (`StoreAlias`). An assignment to a variable ends its facts and conditions, an assignment to a field with a key the ones about that key.
 
-A local that is given a condition (`local ok = x ~= nil`) keeps what the condition says (`RefinementShadow:StoreAlias`); a condition of the local adds it, narrowed to what the paths are where it is read. An assignment to the local or to a variable it is about, or to a field with a key it is about, ends it.
-
-A join of refinements (the false side of an `and`, the true side of an `or`, the branches after an if) keeps the refinements it is of (`WORLDS`, up to 8), as a join loses what they say of variables together. After an if they are stored as a fact of their variables (`RefinementShadow:StoreFacts`), and a later refinement of one of the variables keeps only the worlds that fit and narrows the others to them (`Refinement.Correlate`). Facts end like stored conditions do.
+`luajit nattlua.lua refinements [path ...]` (the self-check without paths) compares what the refinements say with what the paths are, by kind (`then`, `after`, `and`, ...), and lists the differences (`--filter=text`, `--max=n`); with `--applied` the refinements are applied first, so a difference there is where a write did not take. `NATTLUA_REFINEMENTS=0` turns the narrowing off, `NATTLUA_REFINEMENT_SHADOW=1` the comparison on for any command.

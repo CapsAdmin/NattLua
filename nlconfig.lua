@@ -375,7 +375,7 @@ do -- custom commands specific for nattlua
 		end,
 	}
 	config.commands["refinements"] = {
-		description = "Compare what the refinements of the conditions of ifs say with what the narrowing of the analyzer gives (see nattlua/analyzer/refinement_shadow.lua), for the given files or the self-check",
+		description = "Compare what the refinements of conditions say with what the paths are (see nattlua/analyzer/refinement_shadow.lua), for the given files or the self-check",
 		usage = "nattlua refinements [path ...] [--max=n] [--filter=text]",
 		options = {
 			{name = "max", description = "how many of the differences to list (default 200)", arg = "number"},
