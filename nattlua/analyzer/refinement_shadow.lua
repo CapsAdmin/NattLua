@@ -1,5 +1,6 @@
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { Refinement, Path, Context } = import("~/nattlua/analyzer/refinement.lua")]]
 -- Compares what the refinements of refinement.lua say of the paths in the conditions of ifs with what the narrowing
 -- of the analyzer gives, when the config asks for it (refinement_shadow). The refinements are worked out from what
 -- the paths were before the if, the analyzer is read where it applied its narrowing: at the start of each branch,
@@ -22,7 +23,7 @@ META.__index = META
 --[[#type META.@Name = "RefinementShadow"]]
 -- a branch of an if, and the else that is not written when it has none (implicit)
 --[[#local type Branch = {
-	env = Map<|any, TypeObject|>,
+	env = Refinement,
 	modeled = boolean,
 	implicit = nil | true,
 	analyzed = nil | true,
@@ -32,15 +33,16 @@ META.__index = META
 -- an if that is being analyzed, what its conditions say is worked out when it starts
 --[[#local type IfState = {
 	statement = Nodes["statement_if"],
-	paths = List<|any|>,
-	ctx = any,
-	branches = List<|Branch|>,
+	paths = List<|Path|>,
+	ctx = Context,
+	branches = false | List<|Branch|>,
 }]]
 --[[#local type Counts = Map<|string, Map<|string, number|>|>]]
 --[[#type META.@SelfArgument = {
 	compare = boolean,
 	diffs = List<|any|>,
 	reasons = Map<|string, number|>,
+	values = Map<|any, TypeObject | false|>,
 	all = false | List<|any|>,
 	stack = List<|IfState|>,
 	counts = {modeled = Counts, unmodeled = Counts},
@@ -124,11 +126,11 @@ do
 	end
 end
 
-local function context_at(analyzer--[[#: any]], scope--[[#: any]])
+local function context_at(analyzer--[[#: any]], scope--[[#: any]])--[[#: Context]]
 	local variables = {}
 	local fields = {}
 	return {
-		variable = function(upvalue)
+		variable = function(upvalue--[[#: any]])
 			local val = variables[upvalue]
 
 			if val == nil then
@@ -138,7 +140,7 @@ local function context_at(analyzer--[[#: any]], scope--[[#: any]])
 
 			return val or nil
 		end,
-		field = function(tbl, key)
+		field = function(tbl--[[#: TypeObject]], key--[[#: TypeObject]])
 			local by_key = fields[tbl]
 
 			if not by_key then
@@ -150,7 +152,10 @@ local function context_at(analyzer--[[#: any]], scope--[[#: any]])
 			local val = by_key[hash]
 
 			if val == nil then
+				-- the field is read where the context is of, which can be before the if when it is read in a branch
+				analyzer:PushScope(scope)
 				val = read_field(analyzer, tbl, key) or false
+				analyzer:PopScope()
 				by_key[hash] = val
 			end
 
@@ -196,6 +201,8 @@ function META.New(compare--[[#: boolean]])
 			diffs = {},
 			-- why the parts of conditions that say nothing do not, by how many there are
 			reasons = {},
+			-- the expressions in conditions whose values the analysis gives, false until it has (see AnalyzeExpression)
+			values = setmetatable({}, {__mode = "k"}),
 			-- every comparison, also the ones that are the same, when it is set (for tests)
 			all = false--[[# as false | List<|any|>]],
 			stack = {},
@@ -247,8 +254,38 @@ function META:BeginIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 
 	if self.compare then ctx.reasons = self.reasons end
 
-	local branches = {}
-	local env = {}
+	local values = self.values
+
+	for _, exp in ipairs(statement.expressions) do
+		refinement.CollectValueNodes(analyzer, exp, values)
+	end
+
+	ctx.value = function(node)
+		return values[node] or nil
+	end
+
+	table_insert(
+		self.stack,
+		{
+			statement = statement,
+			paths = paths,
+			ctx = ctx,
+			branches = false,
+		}
+	)
+end
+
+-- what the conditions say, worked out when the first branch is entered, as the values of what is compared in them are
+-- known when they are analyzed
+local function branches_of(state--[[#: IfState]], analyzer--[[#: any]])--[[#: List<|Branch|>]]
+	local branches = state.branches
+
+	if branches then return branches end
+
+	branches = {}--[[# as List<|Branch|>]]
+	local ctx = state.ctx
+	local statement = state.statement
+	local env = {}--[[# as Refinement]]
 	local else_modeled = true
 
 	for i, exp in ipairs(statement.expressions) do
@@ -260,16 +297,8 @@ function META:BeginIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 	end
 
 	branches[#statement.expressions + 1] = {env = env, modeled = else_modeled, implicit = true}
-	table_insert(
-		self.stack,
-		{
-			statement = statement,
-			paths = paths,
-			ctx = ctx,
-			branches = branches,
-			assigned = {},
-		}
-	)
+	state.branches = branches
+	return branches
 end
 
 function META:GetState(statement--[[#: Nodes["statement_if"] ]])
@@ -332,7 +361,7 @@ function META:CompareBranch(analyzer--[[#: any]], statement--[[#: Nodes["stateme
 	if not state or not self.compare then return end
 
 	local i = branch_index(statement, block)
-	local branch = assert(state.branches[i])
+	local branch = assert(branches_of(state, analyzer)[i])
 	local kind = branch.implicit and "else" or i == 1 and "then" or "elseif"
 	self:Compare(analyzer, state, kind, branch.env, branch.modeled, statement.expressions[i] or statement, nil)
 end
@@ -342,7 +371,7 @@ function META:EndBranch(statement--[[#: Nodes["statement_if"] ]], block--[[#: an
 
 	if not state then return end
 
-	local branch = assert(state.branches[branch_index(statement, block)])
+	local branch = assert(state.branches and state.branches[branch_index(statement, block)])
 	branch.analyzed = true
 	branch.returned = scope.left_by_return
 	branch.assigned = {}
@@ -357,7 +386,7 @@ function META:AfterEnv(state--[[#: IfState]])--[[#: Map<|any, TypeObject|> | nil
 	local skip = {}
 	local modeled = true
 
-	for _, branch in ipairs(state.branches) do
+	for _, branch in ipairs(state.branches or {}) do
 		if branch.analyzed and branch.returned then
 			returned = true
 		elseif branch.analyzed or branch.implicit then
@@ -375,22 +404,7 @@ function META:AfterEnv(state--[[#: IfState]])--[[#: Map<|any, TypeObject|> | nil
 	local env = through[1].env
 
 	for i = 2, #through do
-		local joined = {}
-
-		for _, refinement_map in ipairs({env, through[i].env}) do
-			for path in pairs(refinement_map) do
-				if not joined[path] then
-					local a = refinement.TypeOf(state.ctx, env, path)
-					local b = refinement.TypeOf(state.ctx, through[i].env, path)
-
-					if a and b then
-						joined[path] = Union({a, b}):Simplify()
-					end
-				end
-			end
-		end
-
-		env = joined
+		env = refinement.Join(state.ctx, env, through[i].env)
 	end
 
 	return env, skip, modeled
@@ -512,7 +526,7 @@ function META:ApplyBranch(analyzer--[[#: any]], statement--[[#: Nodes["statement
 
 	if not state then return end
 
-	local branch = assert(state.branches[branch_index(statement, block)])
+	local branch = assert(branches_of(state, analyzer)[branch_index(statement, block)])
 	apply(analyzer, state, branch.env, false, {})
 end
 

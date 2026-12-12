@@ -386,6 +386,11 @@ do
 
 		if self.type_report and self:IsRuntime() then type_report.Record(self, node, before, obj) end
 
+		-- what a comparison in the condition of an if is compared with, for its refinements (see refinement_shadow.lua)
+		local values = self.refinement_shadow.values
+
+		if values[node] ~= nil then values[node] = obj end
+
 		return obj
 	end
 

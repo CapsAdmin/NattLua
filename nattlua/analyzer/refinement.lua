@@ -38,8 +38,13 @@ local Boolean = require("nattlua.types.union").Boolean
 	field = function=(TypeObject, TypeObject)>(TypeObject | nil),
 	modeled = boolean,
 	reasons = nil | Map<|string, number|>,
+	-- what the analysis gave of an expression in the condition that is not a path or a constant
+	value = nil | function=(Node)>(TypeObject | nil),
 }]]
 local M = {}
+--[[#type M.Path = Path]]
+--[[#type M.Refinement = Refinement]]
+--[[#type M.Context = Context]]
 -- the key of a refinement that says it can't be, like the true of a condition that is false
 local UNREACHABLE = {name = "unreachable"}--[[# as any]]
 
@@ -142,6 +147,30 @@ function M.LiteralOf(node--[[#: Node]])--[[#: TypeObject | nil]]
 		return True()
 	elseif tk.sub_type == "false" then
 		return False()
+	end
+
+	return nil
+end
+
+-- the constant an expression is, or the one the analysis gave of it
+local function constant_of(ctx--[[#: Context]], node--[[#: Node]])--[[#: TypeObject | nil]]
+	local literal = M.LiteralOf(node)
+
+	if literal then return literal end
+
+	local value = ctx.value and ctx.value(node)
+
+	if
+		value and
+		(
+			value.Type == "string" or
+			value.Type == "number" or
+			value.Type == "symbol"
+		)
+		and
+		value:IsLiteral()
+	then
+		return value
 	end
 
 	return nil
@@ -296,7 +325,7 @@ local function whole_numbers(obj--[[#: TypeObject]])--[[#: TypeObject]]
 end
 
 -- what is true in one or the other, for each path what it is in either
-local function join(ctx--[[#: Context]], a--[[#: Refinement]], b--[[#: Refinement]])--[[#: Refinement]]
+function M.Join(ctx--[[#: Context]], a--[[#: Refinement]], b--[[#: Refinement]])--[[#: Refinement]]
 	if a[UNREACHABLE] then return copy(b) end
 
 	if b[UNREACHABLE] then return copy(a) end
@@ -450,14 +479,28 @@ local function comparison(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 
 	if left_path and right_path then return equal_paths(ctx, env, left_path, right_path) end
 
-	local literal = M.LiteralOf(right)
-	local path = left_path
+	local path, other = left_path, right
 
-	if not left_path then path, literal = right_path, M.LiteralOf(left) end
+	if not left_path then path, other = right_path, left end
 
-	if path and literal then return equal_literal(ctx, env, path, literal) end
+	if not path then return nil end
 
-	return nil
+	local literal = constant_of(ctx, other)
+
+	if literal then return equal_literal(ctx, env, path, literal) end
+
+	-- the path is one of the values that the other side can be, which can be several
+	local value = ctx.value and ctx.value(other)
+
+	if not value then return nil end
+
+	local narrowed = overlapping(ctx, env, path, value)
+
+	if not narrowed then return nil end
+
+	local t = copy(env)
+	narrow(ctx, t, path, narrowed)
+	return t, copy(env)
 end
 
 local function compare(a--[[#: number]], b--[[#: number]], op--[[#: string]])--[[#: boolean]]
@@ -496,10 +539,10 @@ local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 		return t, f
 	end
 
-	local path, literal = left_path, M.LiteralOf(node.right)
+	local path, literal = left_path, constant_of(ctx, node.right)
 
 	if not path then
-		path, literal = right_path, M.LiteralOf(node.left)
+		path, literal = right_path, constant_of(ctx, node.left)
 		op, negated = store:InvertRelationalOp(op), store:InvertRelationalOp(negated)
 	end
 
@@ -600,11 +643,11 @@ function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], 
 		if op == "and" then
 			local a_true, a_false = M.Refine(analyzer, ctx, node.left, env)
 			local b_true, b_false = M.Refine(analyzer, ctx, node.right, a_true)
-			return b_true, join(ctx, a_false, b_false)
+			return b_true, M.Join(ctx, a_false, b_false)
 		elseif op == "or" then
 			local a_true, a_false = M.Refine(analyzer, ctx, node.left, env)
 			local b_true, b_false = M.Refine(analyzer, ctx, node.right, a_false)
-			return join(ctx, a_true, b_true), b_false
+			return M.Join(ctx, a_true, b_true), b_false
 		elseif op == "==" or op == "~=" or op == "!=" then
 			local t, f = comparison(analyzer, ctx, node, env)
 
@@ -653,6 +696,34 @@ function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], 
 
 	unmodeled(analyzer, ctx, node)
 	return copy(env), copy(env)
+end
+
+-- the sides of comparisons in the expression that are not paths or constants, whose values the analysis gives
+function M.CollectValueNodes(analyzer--[[#: any]], node--[[#: any]], out--[[#: Map<|any, any|>]])
+	if lua_type(node) ~= "table" or not node.Type then return end
+
+	if node.Type == "expression_binary_operator" then
+		local op = node.value.sub_type
+
+		if
+			op == "==" or
+			op == "~=" or
+			op == "!=" or
+			op == "<" or
+			op == ">" or
+			op == "<=" or
+			op == ">="
+		then
+			for _, side in ipairs({node.left, node.right}) do
+				if not M.PathOf(analyzer, side) and not M.LiteralOf(side) then out[side] = false end
+			end
+		end
+
+		M.CollectValueNodes(analyzer, node.left, out)
+		M.CollectValueNodes(analyzer, node.right, out)
+	elseif node.Type == "expression_prefix_operator" then
+		M.CollectValueNodes(analyzer, node.right, out)
+	end
 end
 
 -- the paths in the expression, which are what a refinement of it can be about

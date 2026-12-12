@@ -219,3 +219,17 @@ test("applied, a constant is or is not what a comparison with < says", function(
 		end
 	]]
 end)
+
+test("a comparison with what the analysis gave of a call narrows like one with the constant it is", function()
+	applied[[
+		local function get() return "b" end
+		local function f(k: "a" | "b" | "c", l: "a" | "b")
+			if k == get() then
+				attest.equal(k, _ as "b")
+			end
+			if k == l then
+				attest.equal(k, _ as "a" | "b")
+			end
+		end
+	]]
+end)
