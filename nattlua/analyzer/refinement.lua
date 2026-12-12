@@ -434,6 +434,13 @@ local function intersect(current--[[#: TypeObject]], known--[[#: TypeObject]])--
 	return union_of(out)
 end
 
+-- the path is narrowed to what it is and what it is known to be
+function M.Narrow(ctx--[[#: Context]], refinement--[[#: Refinement]], path--[[#: Path]], known--[[#: TypeObject]])
+	local current = M.TypeOf(ctx, refinement, path)
+
+	if current then narrow(ctx, refinement, path, intersect(current, known)) end
+end
+
 -- what is true in one or the other, for each path what it is in either
 function M.Join(ctx--[[#: Context]], a--[[#: Refinement]], b--[[#: Refinement]])--[[#: Refinement]]
 	if a[UNREACHABLE] then return copy(b) end

@@ -7,6 +7,7 @@ local ipairs = ipairs
 local tostring = tostring
 local table = _G.table
 local ConstString = require("nattlua.types.string").ConstString
+local refinement = require("nattlua.analyzer.refinement")
 local Union = require("nattlua.types.union").Union
 local Tuple = require("nattlua.types.tuple").Tuple
 local Nil = require("nattlua.types.symbol").Nil
@@ -388,6 +389,8 @@ return {
 
 				if arithmetic and arithmetic.Type == "expression_binary_operator" then
 					self.refinement_shadow:StoreArithmeticFact(self, result_upvalue, arithmetic)
+				elseif arithmetic then
+					self.refinement_shadow:StoreCopyFact(self, refinement.RootPath(result_upvalue), arithmetic)
 				end
 
 				-- Track arithmetic dependencies for narrowing propagation
@@ -616,6 +619,10 @@ return {
 					if val and val.Type == "upvalue" and tuple_sources[left_pos] then
 						table.insert(tuple_members, {upvalue = val, source = tuple_sources[left_pos]})
 					end
+
+					if val and val.Type == "upvalue" and statement.right and statement.right[left_pos] then
+						self.refinement_shadow:StoreCopyFact(self, refinement.RootPath(val), statement.right[left_pos])
+					end
 					self:MapTypeToNode(val, exp_key)
 
 					if false and val then
@@ -636,6 +643,11 @@ return {
 
 					self:PushCurrentExpression(exp_key)
 					self:NewIndexOperator(obj, key, val)
+					local target = statement.right and statement.right[left_pos] and refinement.PathOf(self, exp_key)
+
+					if target then
+						self.refinement_shadow:StoreCopyFact(self, target, statement.right[left_pos])
+					end
 
 					-- Track table field dependency for narrowing propagation
 					if self.constraint_store and statement.right and statement.right[1] then

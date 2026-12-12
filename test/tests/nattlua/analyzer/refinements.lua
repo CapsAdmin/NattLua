@@ -665,3 +665,33 @@ test("what is not modeled of a condition is what the value the analysis gave of 
 	]]
 	equal(r["or level"].new, "2")
 end)
+
+test("applied, a field or a variable given a value that facts are known of is that value in them", function()
+	applied[[
+		local function f(x: 1 | 2, y: 1 | 2)
+			local z = x + y
+			local t = {sum = z, inner = {sum = z}}
+			local w = z
+
+			if x == 1 then
+				attest.equal(t.sum, _ as 2 | 3)
+				attest.equal(t.inner.sum, _ as 2 | 3)
+				attest.equal(w, _ as 2 | 3)
+			end
+		end
+	]]
+end)
+
+test("applied, arithmetic of ranges is worked out of what they are narrowed to", function()
+	applied[[
+		local function f(x: 0 .. 10, y: 0 .. 10)
+			local z = x + y
+			local b = z + 1
+
+			if x == 5 then
+				attest.equal(z, _ as 5 .. 15)
+				attest.equal(b, _ as 6 .. 16)
+			end
+		end
+	]]
+end)

@@ -22,6 +22,7 @@ local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
 local LNumber = require("nattlua.types.number").LNumber
 local tablex = require("nattlua.other.tablex")
+local BinaryInner = require("nattlua.analyzer.operators.binary").BinaryInner
 local META = {}
 META.__index = META
 --[[#type META.@Name = "RefinementShadow"]]
@@ -50,8 +51,13 @@ META.__index = META
 	paths = List<|Path|>,
 	ctx = Context,
 }]]
--- the refinements that variables are one of together, from where the scope starts
---[[#local type Fact = {worlds = List<|Refinement|>, scope = any, dead = boolean}]]
+-- the refinements that variables are one of together, or what a variable is of others it was worked out of (derived)
+--[[#local type Fact = {
+	worlds = List<|Refinement|>,
+	derived = nil | {node = Node, result = Path, left = Path | TypeObject, right = Path | TypeObject},
+	scope = any,
+	dead = boolean,
+}]]
 --[[#local type Counts = Map<|string, Map<|string, number|>|>]]
 --[[#type META.@SelfArgument = {
 	compare = boolean,
@@ -63,6 +69,7 @@ META.__index = META
 	alias_keys = Map<|any, List<|any|>|>,
 	facts = Map<|any, List<|Fact|>|>,
 	scope_facts = Map<|any, List<|Fact|>|>,
+	fact_keys = Map<|any, List<|Fact|>|>,
 	observed = Map<|any, Map<|any, TypeObject|>|>,
 	all = false | List<|any|>,
 	stack = List<|IfState|>,
@@ -84,6 +91,7 @@ local function read_variable(analyzer--[[#: any]], upvalue--[[#: any]], scope--[
 end
 
 local read_field
+local arithmetic
 
 -- the fields of the table are what an __index function of the typesystem gives (cdata), a field that is written is
 -- what is written to it, see index_table
@@ -340,6 +348,8 @@ function META.New(compare--[[#: boolean]])
 			facts = setmetatable({}, {__mode = "k"}),
 			-- the facts by the scope they are of, which the end of a branch joins after the if, see JoinFacts
 			scope_facts = setmetatable({}, {__mode = "k"}),
+			-- the facts of fields by the key, which a field with the key being given a value ends
+			fact_keys = {},
 			-- what __index functions of the typesystem gave of fields, by the table and the key, see ObserveField
 			observed = setmetatable({}, {__mode = "k"}),
 			-- every comparison, also the ones that are the same, when it is set (for tests)
@@ -1058,9 +1068,119 @@ function META:StoreFacts(analyzer--[[#: any]], env--[[#: Refinement]])
 		self.facts[upvalue] = list
 		table_insert(list, fact)
 	end
+
+	-- a field with the key is given a value, see ForgetAliasKey
+	for path in pairs(worlds[1] or {}) do
+		local hash = refinement.IsPath(path) and path.key and path.key:GetHashForMutationTracking()
+
+		if hash ~= nil and hash ~= false then
+			local list = self.fact_keys[hash] or {}
+			self.fact_keys[hash] = list
+			table_insert(list, fact)
+		end
+	end
 end
 
--- local a, b = f() where f gives one of several tuples, a and b are what one of the tuples has, see StoreFacts
+-- the path is what the operator gives of what the others are, which a variable of them being given a value ends
+function META:StoreDerivedFact(
+	analyzer--[[#: any]],
+	derived--[[#: {node = Node, result = Path, left = Path | TypeObject, right = Path | TypeObject}]]
+)
+	local fact = {worlds = {}, derived = derived, scope = analyzer:GetScope(), dead = false}
+
+	for _, path in ipairs({derived.result, derived.left, derived.right}) do
+		if refinement.IsPath(path) then
+			local list = self.facts[path.upvalue] or {}
+			self.facts[path.upvalue] = list
+			table_insert(list, fact)
+			local hash = path.key and path.key:GetHashForMutationTracking()
+
+			if hash ~= nil and hash ~= false then
+				local keys = self.fact_keys[hash] or {}
+				self.fact_keys[hash] = keys
+				table_insert(keys, fact)
+			end
+		end
+	end
+end
+
+-- target = source where what is known of source with other variables is known of target too, as it is the same value
+function META:StoreCopyFact(analyzer--[[#: any]], target--[[#: Path]], source_node--[[#: Node]])
+	if not analyzer.apply_refinements then return end
+
+	-- {sum = z}, the field is z in what is known of z with others, also in a table in it
+	if source_node.Type == "expression_table" then
+		for _, entry in ipairs(source_node.children) do
+			if entry.Type == "sub_statement_table_key_value" and entry.value_expression then
+				self:StoreCopyFact(
+					analyzer,
+					refinement.FieldPath(target, ConstString(entry.tokens["identifier"]:GetValueString())),
+					entry.value_expression
+				)
+			end
+		end
+
+		return
+	end
+
+	local source = refinement.PathOf(analyzer, source_node)
+
+	if not source or source == target then return end
+
+	local facts = self.facts[source.upvalue]
+
+	if not facts then return end
+
+	local scope = analyzer:GetScope()
+
+	-- the facts that are stored here are of the source too, they are not copied again
+	for i = 1, #facts do
+		local fact = facts[i]
+
+		if
+			not fact.dead and
+			(
+				fact.scope == scope or
+				fact.scope:Contains(scope)
+			)
+			and
+			fact.derived and
+			fact.derived.result == source
+		then
+			self:StoreDerivedFact(
+				analyzer,
+				{node = fact.derived.node, result = target, left = fact.derived.left, right = fact.derived.right}
+			)
+		elseif
+			not fact.dead and
+			(
+				fact.scope == scope or
+				fact.scope:Contains(scope)
+			)
+			and
+			fact.worlds[1] and
+			fact.worlds[1][source]
+		then
+			local worlds = {}--[[# as List<|Refinement|>]]
+
+			for i, world in ipairs(fact.worlds) do
+				local copy = {}--[[# as Refinement]]
+
+				for path, value in pairs(world) do
+					copy[path] = value
+				end
+
+				copy[target] = world[source]
+				worlds[i] = copy
+			end
+
+			local env = {}--[[# as Refinement]]
+			env[refinement.WORLDS] = worlds
+			self:StoreFacts(analyzer, env)
+		end
+	end
+end
+
 -- the value an __index function of the typesystem gave of a field where the index operator read it
 function META:ObserveField(tbl--[[#: any]], key--[[#: TypeObject]], val--[[#: TypeObject]])
 	local hash = key:GetHashForMutationTracking()
@@ -1077,6 +1197,7 @@ function META:ObserveField(tbl--[[#: any]], key--[[#: TypeObject]], val--[[#: Ty
 	by_key[hash] = val
 end
 
+-- local a, b = f() where f gives one of several tuples, a and b are what one of the tuples has, see StoreFacts
 function META:StoreTupleFact(analyzer--[[#: any]], members--[[#: List<|{upvalue = any, source = TupleSource}|>]])
 	local by_source = {}--[[# as Map<|any, List<|{upvalue = any, index = number}|>|>]]
 
@@ -1259,6 +1380,9 @@ do
 		["*"] = function(a--[[#: number]], b--[[#: number]])
 			return a * b
 		end,
+		["/"] = function(a--[[#: number]], b--[[#: number]])
+			return a / b
+		end,
 	}
 
 	-- the constants a side of the arithmetic can be, with the path it is of
@@ -1292,17 +1416,32 @@ do
 
 		local right, right_path = operand(analyzer, node.right)
 
-		if not right or not left_path and not right_path or #left * #right > refinement.MAX_WORLDS then return end
+		if not right or not left_path and not right_path then return end
+
+		local result = refinement.RootPath(upvalue)
+		local constant = #left * #right <= refinement.MAX_WORLDS
+
+		for _, list in ipairs({left, right}) do
+			for _, obj in ipairs(list) do
+				if obj.Type ~= "number" or not obj:IsLiteral() then constant = false end
+			end
+		end
+
+		-- what it is of ranges or of many constants is worked out of what they are narrowed to, see Correlate
+		if not constant then
+			self:StoreDerivedFact(
+				analyzer,
+				{node = node, result = result, left = left_path or left[1], right = right_path or right[1]}
+			)
+			return
+		end
 
 		local worlds = {}--[[# as List<|Refinement|>]]
-		local result = refinement.RootPath(upvalue)
 
 		for _, a in ipairs(left) do
 			for _, b in ipairs(right) do
-				local x = a.Type == "number" and a:IsLiteral() and a:GetData()
-				local y = b.Type == "number" and b:IsLiteral() and b:GetData()
-
-				if not x or not y then return end
+				local x = a:GetData()
+				local y = b:GetData()
 
 				-- x + x is the same value on both sides
 				if left_path ~= right_path or x == y then
@@ -1324,6 +1463,28 @@ do
 	end
 end
 
+-- what z = x + y is of what x and y are in the refinement, nil when the operator can't tell
+function arithmetic(analyzer--[[#: any]], ctx--[[#: Context]], env--[[#: Refinement]], derived--[[#: any]])--[[#: TypeObject | nil]]
+	local a = refinement.IsPath(derived.left) and refinement.TypeOf(ctx, env, derived.left) or derived.left
+	local b = refinement.IsPath(derived.right) and refinement.TypeOf(ctx, env, derived.right) or derived.right
+
+	if not a or not b then return nil end
+
+	local out = Union()
+
+	for _, l in ipairs(a.Type == "union" and a:GetData() or {a}) do
+		for _, r in ipairs(b.Type == "union" and b:GetData() or {b}) do
+			local value = BinaryInner(analyzer, derived.node, l, r, derived.node.value.sub_type)
+
+			if not value then return nil end
+
+			out:AddType(value)
+		end
+	end
+
+	return out:Simplify()
+end
+
 -- what is known of the variables of the refinement together with others narrows it
 function META:Correlate(analyzer--[[#: any]], ctx--[[#: Context]], env--[[#: Refinement]])
 	local facts = self.facts
@@ -1332,21 +1493,48 @@ function META:Correlate(analyzer--[[#: any]], ctx--[[#: Context]], env--[[#: Ref
 
 	local scope = analyzer:GetScope()
 	local done = {}
+	local seen = {}
+	local pending = roots_of(env[refinement.WORLDS] or {}, roots_of({env}, {}))
 
-	for upvalue in pairs(roots_of({env}, {})) do
-		for _, fact in ipairs(facts[upvalue] or {}) do
-			if
-				not done[fact] and
-				not fact.dead and
-				(
-					fact.scope == scope or
-					fact.scope:Contains(scope)
-				)
-			then
-				done[fact] = true
-				refinement.Correlate(ctx, env, fact.worlds)
+	-- what a fact narrows of a variable narrows what other facts of it say (b = a + 1 after a = x + y)
+	while next(pending) do
+		local narrowed = {}
+
+		for upvalue in pairs(pending) do
+			seen[upvalue] = true
+
+			for _, fact in ipairs(facts[upvalue] or {}) do
+				if
+					not done[fact] and
+					not fact.dead and
+					(
+						fact.scope == scope or
+						fact.scope:Contains(scope)
+					)
+				then
+					done[fact] = true
+					local derived = fact.derived
+
+					if derived then
+						local value = arithmetic(analyzer, ctx, env, derived)
+
+						if value then
+							refinement.Narrow(ctx, env, derived.result, value)
+							narrowed[derived.result.upvalue] = true
+						end
+					else
+						refinement.Correlate(ctx, env, fact.worlds)
+						roots_of(fact.worlds, narrowed)
+					end
+				end
 			end
 		end
+
+		for upvalue in pairs(narrowed) do
+			if seen[upvalue] then narrowed[upvalue] = nil end
+		end
+
+		pending = narrowed
 	end
 end
 
@@ -1380,9 +1568,18 @@ end
 
 -- a field with the key is given a value, what was known of a field with that key is not so anymore
 function META:ForgetAliasKey(key--[[#: TypeObject]])
-	if not next(self.alias_keys) then return end
-
 	local hash = key:GetHashForMutationTracking()
+	local facts = hash ~= nil and self.fact_keys[hash]
+
+	if facts then
+		for _, fact in ipairs(facts) do
+			fact.dead = true
+		end
+
+		self.fact_keys[hash] = nil
+	end
+
+	if not next(self.alias_keys) then return end
 	local list = hash ~= nil and self.alias_keys[hash]
 
 	if not list then return end
