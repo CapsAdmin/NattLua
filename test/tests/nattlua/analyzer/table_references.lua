@@ -87,3 +87,39 @@ analyze[[
 		attest.equal(r.inner.b, _ as number | nil)
 	end
 ]]
+-- and, or and ?? give the table itself and not a copy of it
+analyze[[
+	local x = {}
+	local y = x or {}
+	y.a = 1
+	attest.equal(x.a, 1)
+	local z = x and x
+	z.b = 2
+	attest.equal(x.b, 2)
+	local w = x ?? {}
+	w.c = 3
+	attest.equal(x.c, 3)
+]]
+analyze[[
+	local type Animations = {[string] = {Frame = number} | nil}
+	local type Entity = {anims = Animations | nil, other = Animations | nil}
+
+	local function reset(ent: Entity, name: string)
+		ent.anims = ent.anims or {}
+		ent.anims[name] = {Frame = 1}
+		attest.equal(ent.anims[name], _ as {Frame = 1})
+		attest.equal(ent.other, _ as Animations | nil)
+	end
+]]
+analyze[[
+	local function maybe(): {a = number | nil} | nil
+		return nil
+	end
+
+	local m = maybe()
+	local n = m or {}
+
+	if n.a then attest.equal(n.a, _ as number) end
+
+	attest.equal(m, _ as {a = number | nil} | nil)
+]]

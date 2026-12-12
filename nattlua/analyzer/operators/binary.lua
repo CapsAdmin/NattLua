@@ -392,6 +392,14 @@ local function track_cdata_narrowing(
 	end
 end
 
+-- what an and, or or ?? gives is one of its sides, a table is the same table and not a copy of it, which would also
+-- copy every table it refers to
+local function operand(obj--[[#: TypeObject]])--[[#: TypeObject]]
+	if obj.Type == "table" then return obj end
+
+	return obj:Copy()
+end
+
 function Binary(
 	self--[[#: Analyzer]],
 	node--[[#: Node]],
@@ -414,33 +422,33 @@ function Binary(
 		if l:IsUncertain() or r:IsUncertain() then return Union({l, r}) end
 
 		-- true and false
-		if l:IsTruthy() and r:IsFalsy() then return r:Copy() end
+		if l:IsTruthy() and r:IsFalsy() then return operand(r) end
 
 		-- false and true
-		if l:IsFalsy() and r:IsTruthy() then return l:Copy() end
+		if l:IsFalsy() and r:IsTruthy() then return operand(l) end
 
 		-- true and true
-		if l:IsTruthy() and r:IsTruthy() then return r:Copy() end
+		if l:IsTruthy() and r:IsTruthy() then return operand(r) end
 
 		-- false and false
-		return l:Copy()
+		return operand(l)
 	elseif op == "or" then
 		-- boolean or boolean
 		if l:IsUncertain() or r:IsUncertain() then return Union({l, r}) end
 
 		-- true or boolean
-		if l:IsTruthy() then return l:Copy() end
+		if l:IsTruthy() then return operand(l) end
 
 		-- false or true
-		if r:IsTruthy() then return r:Copy() end
+		if r:IsTruthy() then return operand(r) end
 
-		return r:Copy()
+		return operand(r)
 	elseif op == "??" then
 		if l.Type == "any" or r.Type == "any" then return Any() end
 
-		if l:IsCertainlyNil() then return r:Copy() end
+		if l:IsCertainlyNil() then return operand(r) end
 
-		if l:IsCertainlyNotNil() then return l:Copy() end
+		if l:IsCertainlyNotNil() then return operand(l) end
 
 		return Union({l, r}):Simplify()
 	elseif op == "==" or op == "!=" or op == "~=" then
