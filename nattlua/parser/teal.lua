@@ -197,7 +197,7 @@ return function(META--[[#: ref any]])
 	function META:ParseTealSubExpression(node--[[#: Node]])--[[#: Node | nil]]
 		for _ = self:GetPosition(), self:GetLength() do
 			local left_node = node
-			local found--[[#: any]] = self:ParseIndexSubExpression(nil) or
+			local found--[[#: any]] = self:ParseIndexSubExpression(left_node) or
 				--self:ParseSelfCallSubExpression() or
 				--self:ParsePostfixTypeOperatorSubExpression() or
 				self:ParseTealCallSubExpression() --or
