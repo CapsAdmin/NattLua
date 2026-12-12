@@ -526,7 +526,7 @@ analyze([[
     test(2, nil)
 ]])
 analyze([[
-    -- Arithmetic dependency with ternary (ternary interferes with narrowing)
+    -- Arithmetic dependency with ternary, what the and/or says of y is not known after it
     local x: 1 | 2
     local y: 1 | 2
     local z = x + y
@@ -534,7 +534,7 @@ analyze([[
     local result = x == 1 and (y == 1 and 1 or 2) or 3
 
     if x == 1 then
-        attest.equal(z, 2)
+        attest.equal(z, _ as 2 | 3)
     end
 ]])
 analyze([[
@@ -651,7 +651,7 @@ analyze([[
     end
 ]])
 analyze([[
-    -- Arithmetic dependency with early exit (narrowing after early exit not supported)
+    -- Arithmetic dependency with early exit
     local x: 1 | 2
     local y: 1 | 2
     local z = x + y
@@ -660,7 +660,7 @@ analyze([[
         return
     end
 
-    attest.equal(z, _ as 2 | 3 | 4)
+    attest.equal(z, _ as 2 | 3)
 ]])
 analyze([[
     -- Equality correlation with nil guard
@@ -1154,8 +1154,8 @@ analyze([[
     local sum = a + b
 
     if a == 10 or b == 2 then
-        -- Over-approximation: a and b retain original domains
-        attest.equal(sum, _ as 11 | 12 | 21 | 22)
+        -- a is 10, or a is 20 and b is 2
+        attest.equal(sum, _ as 11 | 12 | 22)
     end
 ]])
 -- ============================================================

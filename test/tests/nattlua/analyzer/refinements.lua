@@ -512,6 +512,20 @@ test("applied, after an if whose branch returns a field is what the condition sa
 	]]
 end)
 
+test("applied, a local given arithmetic of constants is what it is of the constants they are narrowed to", function()
+	applied[[
+		local function f(x: 1 | 2, y: 1 | 2)
+			local z = x + y
+
+			if x == 1 then attest.equal(z, _ as 2 | 3) end
+
+			if x ~= 1 then return end
+
+			attest.equal(z, _ as 2 | 3)
+		end
+	]]
+end)
+
 test("applied, the worlds of both sides of an and are what is true together", function()
 	applied[[
 		local x: 1 | 2

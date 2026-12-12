@@ -20,6 +20,7 @@ local shared = require("nattlua.types.shared")
 local ConstString = require("nattlua.types.string").ConstString
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
+local LNumber = require("nattlua.types.number").LNumber
 local tablex = require("nattlua.other.tablex")
 local META = {}
 META.__index = META
@@ -1094,6 +1095,82 @@ function META:JoinFacts(analyzer--[[#: any]], state--[[#: IfState]])
 	local env = {}--[[# as Refinement]]
 	env[refinement.WORLDS] = joined
 	self:StoreFacts(analyzer, env)
+end
+
+do
+	local ops = {
+		["+"] = function(a--[[#: number]], b--[[#: number]])
+			return a + b
+		end,
+		["-"] = function(a--[[#: number]], b--[[#: number]])
+			return a - b
+		end,
+		["*"] = function(a--[[#: number]], b--[[#: number]])
+			return a * b
+		end,
+	}
+
+	-- the constants a side of the arithmetic can be, with the path it is of
+	local function operand(analyzer--[[#: any]], node--[[#: Node]])--[[#: (List<|TypeObject|>, Path | false) | (nil, nil)]]
+		local literal = refinement.LiteralOf(node)
+
+		if literal then return {literal}, false end
+
+		local path = refinement.PathOf(analyzer, node)
+
+		if not path or path.parent then return nil, nil end
+
+		local val = read_variable(analyzer, path.upvalue, analyzer:GetScope(), true)
+
+		if not val then return nil, nil end
+
+		return val.Type == "union" and val:GetData() or {val}, path
+	end
+
+	-- local z = x + y where x and y are constants, z is what it is of the constants x and y are, one world for each
+	function META:StoreArithmeticFact(analyzer--[[#: any]], upvalue--[[#: any]], node--[[#: Nodes["expression_binary_operator"] ]])
+		if not analyzer.apply_refinements then return end
+
+		local op = ops[node.value.sub_type]
+
+		if not op then return end
+
+		local left, left_path = operand(analyzer, node.left)
+
+		if not left then return end
+
+		local right, right_path = operand(analyzer, node.right)
+
+		if not right or not left_path and not right_path or #left * #right > refinement.MAX_WORLDS then return end
+
+		local worlds = {}--[[# as List<|Refinement|>]]
+		local result = refinement.RootPath(upvalue)
+
+		for _, a in ipairs(left) do
+			for _, b in ipairs(right) do
+				local x = a.Type == "number" and a:IsLiteral() and a:GetData()
+				local y = b.Type == "number" and b:IsLiteral() and b:GetData()
+
+				if not x or not y then return end
+
+				-- x + x is the same value on both sides
+				if left_path ~= right_path or x == y then
+					local world = {}--[[# as Refinement]]
+
+					if left_path then world[left_path] = a end
+
+					if right_path then world[right_path] = b end
+
+					world[result] = LNumber(op(x, y))
+					table_insert(worlds, world)
+				end
+			end
+		end
+
+		local env = {}--[[# as Refinement]]
+		env[refinement.WORLDS] = worlds
+		self:StoreFacts(analyzer, env)
+	end
 end
 
 -- what is known of the variables of the refinement together with others narrows it

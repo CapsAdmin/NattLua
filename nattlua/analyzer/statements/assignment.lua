@@ -384,6 +384,12 @@ return {
 				if source then
 					table.insert(tuple_members, {upvalue = result_upvalue, source = source})
 				end
+				local arithmetic = statement.right and statement.right[left_pos]
+
+				if arithmetic and arithmetic.Type == "expression_binary_operator" then
+					self.refinement_shadow:StoreArithmeticFact(self, result_upvalue, arithmetic)
+				end
+
 				-- Track arithmetic dependencies for narrowing propagation
 				local exp_val = statement.right and statement.right[1]
 
