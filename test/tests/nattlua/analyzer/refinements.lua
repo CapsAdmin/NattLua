@@ -383,3 +383,21 @@ test("applied, a local that was given a condition says nothing when what it is a
 		end
 	]]
 end)
+
+test("the refinements that a join is of are kept, and after an if what its condition says of the variables together", function()
+	local _, shadow = refine[[
+		local function f(a: nil | number, b: nil | number)
+			if a and not b then return nil end
+
+			if a then
+			end
+		end
+	]]
+	local last
+
+	for _, entry in ipairs(shadow.all) do
+		if entry.kind == "then" and entry.path == "b" then last = entry end
+	end
+
+	equal(last.new, "number")
+end)

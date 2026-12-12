@@ -43,6 +43,8 @@ META.__index = META
 	paths = List<|Path|>,
 	ctx = Context,
 }]]
+-- the refinements that variables are one of together, from where the scope starts
+--[[#local type Fact = {worlds = List<|Refinement|>, scope = any, dead = boolean}]]
 --[[#local type Counts = Map<|string, Map<|string, number|>|>]]
 --[[#type META.@SelfArgument = {
 	compare = boolean,
@@ -52,6 +54,7 @@ META.__index = META
 	aliases = Map<|any, {when_true = Refinement, when_false = Refinement}|>,
 	alias_roots = Map<|any, List<|any|>|>,
 	alias_keys = Map<|any, List<|any|>|>,
+	facts = Map<|any, List<|Fact|>|>,
 	all = false | List<|any|>,
 	stack = List<|IfState|>,
 	counts = {modeled = Counts, unmodeled = Counts},
@@ -275,6 +278,8 @@ function META.New(compare--[[#: boolean]])
 			-- the variables whose conditions are about a variable or a key of a field, which an assignment to it ends
 			alias_roots = setmetatable({}, {__mode = "k"}),
 			alias_keys = {},
+			-- what is known of variables together after an if, as the refinements they are one of, see StoreFacts
+			facts = setmetatable({}, {__mode = "k"}),
 			-- every comparison, also the ones that are the same, when it is set (for tests)
 			all = false--[[# as false | List<|any|>]],
 			stack = {},
@@ -354,7 +359,7 @@ end
 
 -- what the conditions say, worked out when the first branch is entered, as the values of what is compared in them are
 -- known when they are analyzed
-local function branches_of(state--[[#: IfState]], analyzer--[[#: any]])--[[#: List<|Branch|>]]
+local function branches_of(self--[[#: any]], state--[[#: IfState]], analyzer--[[#: any]])--[[#: List<|Branch|>]]
 	local branches = state.branches
 
 	if branches then return branches end
@@ -374,6 +379,11 @@ local function branches_of(state--[[#: IfState]], analyzer--[[#: any]])--[[#: Li
 	end
 
 	branches[#statement.expressions + 1] = {env = env, modeled = else_modeled, implicit = true}
+
+	for _, branch in ipairs(branches) do
+		self:Correlate(analyzer, ctx, branch.env)
+	end
+
 	state.branches = branches
 	return branches
 end
@@ -399,7 +409,23 @@ function META:Compare(analyzer--[[#: any]], state--[[#: any]], kind--[[#: string
 	local counts = modeled and self.counts.modeled or self.counts.unmodeled
 	counts[kind] = counts[kind] or {}
 
+	-- the paths of the condition, and the ones that what is known of them together narrows
+	local paths = {}
+	local seen = {}
+
 	for _, path in ipairs(state.paths) do
+		seen[path] = true
+		table_insert(paths, path)
+	end
+
+	for path in pairs(env) do
+		if refinement.IsPath(path) and not seen[path] then
+			seen[path] = true
+			table_insert(paths, path)
+		end
+	end
+
+	for _, path in ipairs(paths) do
 		local root = path
 
 		while root.parent do
@@ -441,7 +467,7 @@ function META:CompareBranch(analyzer--[[#: any]], statement--[[#: Nodes["stateme
 	if not state or not self.compare then return end
 
 	local i = branch_index(statement, block)
-	local branch = assert(branches_of(state, analyzer)[i])
+	local branch = assert(branches_of(self, state, analyzer)[i])
 	local kind = branch.implicit and "else" or i == 1 and "then" or "elseif"
 	self:Compare(analyzer, state, kind, branch.env, branch.modeled, statement.expressions[i] or statement, nil)
 end
@@ -460,7 +486,7 @@ end
 
 -- what the paths are after the if when a branch returned: what the branches that do not return say, joined, without
 -- the variables that they assign
-function META:AfterEnv(state--[[#: IfState]])--[[#: Map<|any, TypeObject|> | nil, Map<|string, true|>, boolean]]
+function META:AfterEnv(analyzer--[[#: any]], state--[[#: IfState]])--[[#: Map<|any, TypeObject|> | nil, Map<|string, true|>, boolean]]
 	local returned = false
 	local through = {}
 	local skip = {}
@@ -487,6 +513,7 @@ function META:AfterEnv(state--[[#: IfState]])--[[#: Map<|any, TypeObject|> | nil
 		env = refinement.Join(state.ctx, env, through[i].env)
 	end
 
+	self:Correlate(analyzer, state.ctx, env)
 	return env, skip, modeled
 end
 
@@ -500,13 +527,13 @@ function META:AfterIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 		table_remove(self.stack, i)
 	end
 
-	if not self.compare then return end
-
-	local env, skip, modeled = self:AfterEnv(state)
+	local env, skip, modeled = self:AfterEnv(analyzer, state)
 
 	if not env then return end
 
-	self:Compare(analyzer, state, "after", env, modeled, statement, skip)
+	if analyzer.apply_refinements then self:StoreFacts(analyzer, env) end
+
+	if self.compare then self:Compare(analyzer, state, "after", env, modeled, statement, skip) end
 end
 
 local function by_count(a--[[#: {reason = string, count = number}]], b--[[#: {reason = string, count = number}]])
@@ -535,6 +562,8 @@ local function apply(
 	local old_ctx = context_at(analyzer, analyzer:GetScope(), true)
 
 	for path, obj in pairs(env) do
+		if not refinement.IsPath(path) then goto next_path end
+
 		local depth = 0
 		local root = path
 
@@ -563,6 +592,8 @@ local function apply(
 		then
 			table_insert(paths, {path = path, depth = depth, obj = obj})
 		end
+
+		::next_path::
 	end
 
 	-- a table is narrowed before its fields, which are written to the tables it is narrowed to
@@ -652,7 +683,7 @@ function META:ApplyBranch(analyzer--[[#: any]], statement--[[#: Nodes["statement
 
 	if not state then return end
 
-	local branch = assert(branches_of(state, analyzer)[branch_index(statement, block)])
+	local branch = assert(branches_of(self, state, analyzer)[branch_index(statement, block)])
 	apply(analyzer, state, branch.env, false, {})
 end
 
@@ -662,7 +693,7 @@ function META:ApplyAfter(analyzer--[[#: any]], statement--[[#: Nodes["statement_
 
 	if not state then return end
 
-	local env, skip = self:AfterEnv(state)
+	local env, skip = self:AfterEnv(analyzer, state)
 
 	if env then apply(analyzer, state, env, true, skip) end
 end
@@ -699,6 +730,7 @@ function META:ApplyExpression(analyzer--[[#: any]], state--[[#: ExpressionState]
 	ctx.modeled = true
 	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, {})
 	local env = truthy and when_true or when_false
+	self:Correlate(analyzer, ctx, env)
 
 	local written = {}
 
@@ -758,6 +790,7 @@ function META:ApplyCondition(
 	ctx.modeled = true
 	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, {})
 	local env = truthy and when_true or when_false
+	self:Correlate(analyzer, ctx, env)
 
 	if analyzer.apply_refinements then apply(analyzer, state--[[# as any]], env, after, {}) end
 
@@ -777,7 +810,7 @@ function META:StoreAlias(analyzer--[[#: any]], state--[[#: ExpressionState]], up
 
 	for _, refined in ipairs({when_true, when_false}) do
 		for path in pairs(refined) do
-			if path ~= refinement.UNREACHABLE then
+			if refinement.IsPath(path) then
 				local root = path
 
 				while root.parent do
@@ -800,8 +833,79 @@ function META:StoreAlias(analyzer--[[#: any]], state--[[#: ExpressionState]], up
 	end
 end
 
+-- the root of each path of the refinements
+local function roots_of(refinements--[[#: List<|Refinement|>]], out--[[#: Map<|any, true|>]])
+	for _, refined in ipairs(refinements) do
+		for path in pairs(refined) do
+			if refinement.IsPath(path) then
+				local root = path
+
+				while root.parent do
+					root = root.parent
+				end
+
+				out[root.upvalue] = true
+			end
+		end
+	end
+
+	return out
+end
+
+-- after an if, what its conditions say together (F of a and b is that a is false, or that a is true and b is false) is
+-- known of the variables, until one of them is given another value
+function META:StoreFacts(analyzer--[[#: any]], env--[[#: Refinement]])
+	local worlds = env[refinement.WORLDS]
+
+	if not worlds then return end
+
+	local fact = {worlds = worlds, scope = analyzer:GetScope(), dead = false}
+
+	for upvalue in pairs(roots_of(worlds, {})) do
+		local list = self.facts[upvalue] or {}
+		self.facts[upvalue] = list
+		table_insert(list, fact)
+	end
+end
+
+-- what is known of the variables of the refinement together with others narrows it
+function META:Correlate(analyzer--[[#: any]], ctx--[[#: Context]], env--[[#: Refinement]])
+	local facts = self.facts
+
+	if not next(facts) then return end
+
+	local scope = analyzer:GetScope()
+	local done = {}
+
+	for upvalue in pairs(roots_of({env}, {})) do
+		for _, fact in ipairs(facts[upvalue] or {}) do
+			if
+				not done[fact] and
+				not fact.dead and
+				(
+					fact.scope == scope or
+					fact.scope:Contains(scope)
+				)
+			then
+				done[fact] = true
+				refinement.Correlate(ctx, env, fact.worlds)
+			end
+		end
+	end
+end
+
 -- the variable is given a value, what it was given and what was known of it with other variables are not so anymore
 function META:ForgetAlias(upvalue--[[#: any]])
+	local facts = self.facts[upvalue]
+
+	if facts then
+		for _, fact in ipairs(facts) do
+			fact.dead = true
+		end
+
+		self.facts[upvalue] = nil
+	end
+
 	local aliases = self.aliases
 
 	if not next(aliases) then return end

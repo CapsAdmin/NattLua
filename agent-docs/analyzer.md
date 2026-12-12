@@ -57,3 +57,5 @@ The left side of an `and` or an `or` is refined too, and written for the right s
 The condition of a `while` is refined too: what it says when true is written in the loop scope for the body (kind `while`), and when false after the loop when the body has no `break` (kind `after while`). The paths of a condition are read when it starts, before the narrowing after it is applied.
 
 A local that is given a condition (`local ok = x ~= nil`) keeps what the condition says (`RefinementShadow:StoreAlias`); a condition of the local adds it, narrowed to what the paths are where it is read. An assignment to the local or to a variable it is about, or to a field with a key it is about, ends it.
+
+A join of refinements (the false side of an `and`, the true side of an `or`, the branches after an if) keeps the refinements it is of (`WORLDS`, up to 8), as a join loses what they say of variables together. After an if they are stored as a fact of their variables (`RefinementShadow:StoreFacts`), and a later refinement of one of the variables keeps only the worlds that fit and narrows the others to them (`Refinement.Correlate`). Facts end like stored conditions do.

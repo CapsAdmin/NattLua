@@ -30,8 +30,9 @@ local Boolean = require("nattlua.types.union").Boolean
 	children = Map<|any, any|>,
 	name = string,
 }]]
--- what the paths are, over an environment
---[[#local type Refinement = Map<|Path, TypeObject|>]]
+-- what the paths are, over an environment, and the keys that say something of all of it: UNREACHABLE, which says it
+-- can't be, and WORLDS, the refinements it is one of
+--[[#local type Refinement = Map<|any, any|>]]
 -- where a refinement gets what a variable is when it has no path for it, and what a field of a table is
 --[[#local type Context = {
 	variable = function=(TUpvalue)>(TypeObject | nil),
@@ -52,12 +53,23 @@ local M = {}
 --[[#type M.Context = Context]]
 -- the key of a refinement that says it can't be, like the true of a condition that is false
 local UNREACHABLE = {name = "unreachable"}--[[# as any]]
+-- the key of the refinements that a refinement is one of, when it is what they say together (a join): F of a and b is
+-- that a is false, or that a is true and b is false, which the join of them says nothing of
+local WORLDS = {name = "worlds"}--[[# as any]]
+-- the most refinements that are kept as the ones a refinement is one of
+local MAX_WORLDS = 8
 
 function M.IsUnreachable(refinement--[[#: Refinement]])--[[#: boolean]]
 	return refinement[UNREACHABLE] ~= nil
 end
 
 M.UNREACHABLE = UNREACHABLE
+M.WORLDS = WORLDS
+
+-- a key of a refinement that is a path, and not one of the keys that say something of all of it
+function M.IsPath(key--[[#: any]])--[[#: boolean]]
+	return key.children ~= nil
+end
 
 do
 	local roots = setmetatable({}, {__mode = "k"})
@@ -364,6 +376,28 @@ local function whole_numbers(obj--[[#: TypeObject]])--[[#: TypeObject]]
 	return obj
 end
 
+-- the values of current that can be one of the values of known, as the narrower of the two
+local function intersect(current--[[#: TypeObject]], known--[[#: TypeObject]])--[[#: TypeObject]]
+	local out = {}
+
+	for _, member in ipairs(members(current)) do
+		for _, value in ipairs(members(known)) do
+			-- any is what it is, the values it is said to be can't say which of them it is
+			if member == value or member.Type == "any" or value.Type == "any" or shared.IsSubsetOf(member, value) then
+				table.insert(out, member)
+
+				break
+			elseif shared.IsSubsetOf(value, member) then
+				table.insert(out, value)
+
+				break
+			end
+		end
+	end
+
+	return union_of(out)
+end
+
 -- what is true in one or the other, for each path what it is in either
 function M.Join(ctx--[[#: Context]], a--[[#: Refinement]], b--[[#: Refinement]])--[[#: Refinement]]
 	if a[UNREACHABLE] then return copy(b) end
@@ -374,7 +408,7 @@ function M.Join(ctx--[[#: Context]], a--[[#: Refinement]], b--[[#: Refinement]])
 
 	for _, refinement in ipairs({a, b}) do
 		for path in pairs(refinement) do
-			if not out[path] then
+			if path.children and not out[path] then
 				local x = M.TypeOf(ctx, a, path)
 				local y = M.TypeOf(ctx, b, path)
 
@@ -383,7 +417,77 @@ function M.Join(ctx--[[#: Context]], a--[[#: Refinement]], b--[[#: Refinement]])
 		end
 	end
 
+	-- what the joined refinements say together is kept as the ones it is one of
+	local worlds = {}
+
+	for _, refinement in ipairs({a, b}) do
+		for _, world in ipairs(refinement[WORLDS] or {refinement}) do
+			table.insert(worlds, world)
+		end
+	end
+
+	if #worlds <= MAX_WORLDS then out[WORLDS] = worlds end
+
 	return out
+end
+
+-- the refinement is narrowed to the worlds that what it says of their paths can be, see Join
+function M.Correlate(ctx--[[#: Context]], refinement--[[#: Refinement]], worlds--[[#: List<|Refinement|>]])
+	local compatible = {}
+
+	for _, world in ipairs(worlds) do
+		if not world[UNREACHABLE] then
+			local fits = true
+
+			for path, value in pairs(world) do
+				if path.children then
+					local current = M.TypeOf(ctx, refinement, path)
+
+					if current and not overlaps(current, value) then
+						fits = false
+
+						break
+					end
+				end
+			end
+
+			if fits then table.insert(compatible, world) end
+		end
+	end
+
+	if not compatible[1] then
+		refinement[UNREACHABLE] = Union()
+		return
+	end
+
+	local seen = {}
+
+	for _, world in ipairs(compatible) do
+		for path in pairs(world) do
+			if path.children and not seen[path] then
+				seen[path] = true
+				local values = {}
+
+				for _, other in ipairs(compatible) do
+					local value = M.TypeOf(ctx, other, path)
+
+					if not value then
+						values = nil
+
+						break
+					end
+
+					table.insert(values, value)
+				end
+
+				local current = M.TypeOf(ctx, refinement, path)
+
+				if values and current then
+					narrow(ctx, refinement, path, intersect(current, union_of(values)))
+				end
+			end
+		end
+	end
 end
 
 -- path == literal: the values that can be it, the ones that are not a constant become it
@@ -691,27 +795,6 @@ local function call(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes[
 	return t, f
 end
 
--- the values of current that can be one of the values of known, as the narrower of the two
-local function intersect(current--[[#: TypeObject]], known--[[#: TypeObject]])--[[#: TypeObject]]
-	local out = {}
-
-	for _, member in ipairs(members(current)) do
-		for _, value in ipairs(members(known)) do
-			if member == value or member.Type == "any" or shared.IsSubsetOf(member, value) then
-				table.insert(out, member.Type == "any" and value or member)
-
-				break
-			elseif value.Type == "any" or shared.IsSubsetOf(value, member) then
-				table.insert(out, value.Type == "any" and member or value)
-
-				break
-			end
-		end
-	end
-
-	return union_of(out)
-end
-
 -- what a condition that a variable was given says is added to what the variable says, the paths in it narrowed to it
 local function with_alias(ctx--[[#: Context]], refinement--[[#: Refinement]], alias--[[#: Refinement]])
 	if alias[UNREACHABLE] then
@@ -720,7 +803,7 @@ local function with_alias(ctx--[[#: Context]], refinement--[[#: Refinement]], al
 	end
 
 	for path, known in pairs(alias) do
-		local current = M.TypeOf(ctx, refinement, path)
+		local current = path.children and M.TypeOf(ctx, refinement, path)
 
 		if current then narrow(ctx, refinement, path, intersect(current, known)) end
 	end
