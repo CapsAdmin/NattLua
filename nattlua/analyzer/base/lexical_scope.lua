@@ -1,4 +1,5 @@
 local ipairs = ipairs
+local pairs = _G.pairs
 local error = error
 local tostring = tostring
 local assert = assert
@@ -282,67 +283,30 @@ function META:Copy()
 	return copy
 end
 
-META:GetSet("TrackedNarrowings", false--[[# as any]])
--- what is known when the condition of the scope is true can't be turned around to what is known
--- when it is false if the condition has an and in it, as only one of its parts has to be false
-META:GetSet("NarrowingsNegatable", true--[[# as boolean]])
--- a part of the condition is not tracked, see NarrowingStore:MarkPartlyUnknown
-META:GetSet("NarrowingsPartlyUnknown", false--[[# as boolean]])
+-- what the condition of the branch says the variables and the fields of tables are in it, see ApplyBranch
+META:GetSet("RefinedValues", false--[[# as false | Map<|any, any|>]])
 
-function META:FindTrackedUpvalue(upvalue--[[#: any]])
-	local objects = self:GetTrackedNarrowings()
-
-	if not objects then return false end
-
-	for _, data in ipairs(objects) do
-		if data.kind == "upvalue" and data.upvalue == upvalue then return data end
-	end
+function META:GetRefinedUpvalue(upvalue--[[#: any]])--[[#: any]]
+	local values = self:GetRefinedValues()
+	return values and values[upvalue] or false
 end
 
-function META:FindTrackedTable(tbl--[[#: any]], key--[[#: any]])
-	local objects = self:GetTrackedNarrowings()
-
-	if not objects then return false end
-
+function META:GetRefinedField(tbl--[[#: any]], key--[[#: any]])--[[#: any]]
+	local values = self:GetRefinedValues()
 	local hash = key:GetHashForMutationTracking()
-
-	if hash == nil then return false end
-
-	for _, data in ipairs(objects) do
-		if
-			data.kind == "table" and
-			data.obj == tbl and
-			data.key and
-			data.key:GetHashForMutationTracking() == hash
-		then
-			return data
-		end
-	end
+	local fields = values and hash ~= nil and values[tbl]
+	return fields and fields[hash] or false
 end
 
-function META:TracksSameAs(scope--[[#: any]], obj--[[#: any]])
-	local objects_a = self:GetTrackedNarrowings()
-	local objects_b = scope:GetTrackedNarrowings()
+-- the conditions of both branches say a variable is the same in them, like two ifs of the same variable
+function META:RefinesSameAs(scope--[[#: any]])--[[#: boolean]]
+	local a = self:GetRefinedValues()
+	local b = scope:GetRefinedValues()
 
-	if not objects_a or not objects_b then return false end
+	if not a or not b then return false end
 
-	for i, data_a in ipairs(objects_a) do
-		for i, data_b in ipairs(objects_b) do
-			if data_a.kind == "upvalue" and data_b.kind == "upvalue" then
-				if data_a.upvalue == data_b.upvalue then
-					if data_a.stack and data_b.stack then
-						local a = data_a.stack[#data_a.stack].truthy
-						local b = data_b.stack[#data_b.stack].truthy
-
-						if shared.Equal(a, b) then return true end
-					else
-						return true
-					end
-				end
-			elseif data_a.kind == "table" and data_b.kind == "table" then
-				if data_a.obj == data_b.obj and data_a.obj == obj then return true end
-			end
-		end
+	for key, value in pairs(a) do
+		if key.Type == "upvalue" and b[key] and shared.Equal(value, b[key]) then return true end
 	end
 
 	return false

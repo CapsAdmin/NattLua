@@ -4,11 +4,9 @@
 local ipairs = _G.ipairs
 local LNumber = require("nattlua.types.number").LNumber
 local LNumberRange = require("nattlua.types.range").LNumberRange
-local ConstraintStore = require("nattlua.analyzer.constraint_store")
 local NarrowingStore = require("nattlua.analyzer.narrowing_store")
 return function(META--[[#: ref any]])
 	META:AddInitializer(function(self)
-		self.constraint_store = ConstraintStore.new()
 		self.narrowing_store = NarrowingStore.new()
 	end)
 
@@ -187,8 +185,5 @@ return function(META--[[#: ref any]])
 			self.narrowing_store:ForgetEqualities(upvalue)
 			self.refinement_shadow:ForgetAlias(upvalue)
 		end
-
-		-- Trigger arithmetic dependency recomputation
-		self.constraint_store:RecomputeArithmeticFor(upvalue)
 	end
 end

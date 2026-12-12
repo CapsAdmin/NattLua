@@ -589,7 +589,6 @@ function META.New(config--[[#: {[string] = any} | nil]])
 				(config.refinement_shadow or os.getenv("NATTLUA_REFINEMENT_SHADOW")) and true or false
 			),
 			apply_refinements = config.apply_refinements ~= false and os.getenv("NATTLUA_REFINEMENTS") ~= "0",
-			legacy_narrowing = config.legacy_narrowing ~= false and os.getenv("NATTLUA_LEGACY_NARROWING") ~= "0",
 			functions_with_error = {},
 			suppressed_error_count = 0,
 			uncalled_functions = {},

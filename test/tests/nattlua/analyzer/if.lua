@@ -1609,16 +1609,6 @@ analyze[[
         attest.equal(B, false)
         attest.equal(C, true)
     end
-
-§assert(shared.Equal(env.runtime.A:GetUpvalue().mutator:Get()[1].value, types.Boolean()))
-
-§assert(shared.Equal(env.runtime.A:GetUpvalue().mutator:Get()[2].value, types.True()))
-
-§assert(shared.Equal(env.runtime.A:GetUpvalue().mutator:Get()[3].value, types.False()))
-
-§assert(shared.Equal(env.runtime.A:GetUpvalue().mutator:Get()[4].value, types.False()))
-
-§assert(env.runtime.A:GetUpvalue().mutator:Get()[5] == nil)
 ]]
 analyze[[
 local value

@@ -30,12 +30,6 @@ local M = {}
 	limit = number | nil,
 	tuple_source = nil | TupleSource,
 }]]
--- what a condition says about a variable or field when it is true and when it is false
---[[#local type TrackedEntry = {
-	truthy = TypeObject | nil,
-	falsy = TypeObject | nil,
-	inverted = boolean | nil,
-}]]
 
 -- is made further down, where what it needs is
 local at_call_site--[[#: function=(LexicalScope)>(LexicalScope)]]
@@ -164,7 +158,7 @@ do
 		return test_scope_b ~= nil and
 			test_scope_b ~= test_scope_a and
 			obj.Type ~= "table" and
-			test_scope_a:TracksSameAs(test_scope_b, obj)
+			test_scope_a:RefinesSameAs(test_scope_b)
 	end
 
 	-- Filter out mutations that are contained in other mutations' scopes
@@ -387,13 +381,6 @@ do
 		end
 	end
 
-	-- Get narrowed value from conditional tracking data
-	local function get_conditional_value(stack_entry--[[#: TrackedEntry]], is_else--[[#: boolean]])--[[#: TypeObject | nil]]
-		if is_else then return stack_entry.falsy end
-
-		return stack_entry.truthy
-	end
-
 	-- if the value is given in the scope by one of the mutations
 	local function gives_value_in(mutations--[[#: List<|Mutation|>]], branch--[[#: LexicalScope]])--[[#: boolean]]
 		for _, mut in ipairs(mutations) do
@@ -477,11 +464,7 @@ do
 
 		if not if_is_certain_from(mut, scope, mutations) then return end
 
-		local data = mut.scope:FindTrackedUpvalue(obj)
-
-		if not data or not data.stack then return end
-
-		local val = get_conditional_value(data.stack[#data.stack], mut.scope:IsElseConditionalScope())
+		local val = mut.scope:GetRefinedUpvalue(obj)
 
 		if val and (val.Type ~= "union" or not (val--[[# as TUnion]]):IsEmpty()) then
 			union:RemoveType(val)
@@ -496,24 +479,7 @@ do
 
 		if not if_is_certain_from(mut, scope, mutations) then return false end
 
-		local data = mut.scope:FindTrackedTable(obj, mut.key)
-
-		if not data or not data.stack then return false end
-
-		local entry = data.stack[#data.stack]
-		local is_else = mut.scope:IsElseConditionalScope()
-		local val = is_else and
-			(
-				entry.inverted and
-				entry.truthy or
-				entry.falsy
-			)
-			or
-			(
-				entry.inverted and
-				entry.falsy or
-				entry.truthy
-			)
+		local val = mut.scope:GetRefinedField(obj, mut.key)
 
 		if val and (val.Type ~= "union" or not (val--[[# as TUnion]]):IsEmpty()) then
 			union:RemoveType(val)

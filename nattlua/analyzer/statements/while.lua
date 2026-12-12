@@ -28,7 +28,6 @@ local function analyze_next_times(self--[[#: Analyzer]], statement--[[#: Node]],
 	scope:SetLoopScope(true)
 	scope.AnyNumberOfTimes = true
 	self:PushUncertainLoop(scope)
-	self.constraint_store:ResetForLoopIteration()
 	clear_unreachable(statement.statements)
 	self:AnalyzeStatements(statement.statements)
 	self:PopUncertainLoop()
@@ -88,9 +87,6 @@ return {
 		for i = 1, max_iterations do
 			count = count + 1
 			local return_count = #returns
-
-			-- Reset constraint store to prevent narrowing from compounding across iterations
-			self.constraint_store:ResetForLoopIteration()
 
 			clear_unreachable(statement.statements)
 			self:AnalyzeStatements(statement.statements)

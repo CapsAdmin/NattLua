@@ -103,13 +103,7 @@ local function test_mutation_solver()
 		upvalue:SetScope(root)
 		local truthy = Union{LString("truthy1"), LString("truthy2")}
 		local falsy = Union{LString("falsy1"), LString("falsy2")}
-		scope1:SetTrackedNarrowings{
-			{
-				kind = "upvalue",
-				upvalue = upvalue,
-				stack = {{truthy = truthy, falsy = falsy}},
-			},
-		}
+		scope1:SetRefinedValues{[upvalue] = truthy}
 		local mutations = {
 			{scope = scope1, value = value1},
 			{scope = scope2, value = value2},
@@ -129,20 +123,8 @@ local function test_mutation_solver()
 		scope2:SetStatement({kind = "if"})
 		-- Setup tracking for same conditions
 		local test_obj = LString("test")
-		scope1:SetTrackedNarrowings{
-			{
-				kind = "upvalue",
-				upvalue = test_obj,
-				stack = {{truthy = test_obj, falsy = test_obj}},
-			},
-		}
-		scope2:SetTrackedNarrowings{
-			{
-				kind = "upvalue",
-				upvalue = test_obj,
-				stack = {{truthy = test_obj, falsy = test_obj}},
-			},
-		}
+		scope1:SetRefinedValues{[test_obj] = test_obj}
+		scope2:SetRefinedValues{[test_obj] = test_obj}
 		local value1 = LString("value1")
 		local value2 = LString("value2")
 		local upvalue = Upvalue(value1)
@@ -203,15 +185,8 @@ local function test_mutation_solver()
 		local value = LString("test")
 		local upvalue = Upvalue(value)
 		upvalue:SetScope(root)
-		-- Set up a tracking stack with empty union
 		local empty_union = Union()
-		scope:SetTrackedNarrowings{
-			{
-				kind = "upvalue",
-				upvalue = upvalue,
-				stack = {{truthy = value, falsy = empty_union}},
-			},
-		}
+		scope:SetRefinedValues{[upvalue] = value}
 		local mutations = {
 			{scope = scope, value = value},
 			{scope = else_scope, value = LString("else")},
@@ -392,17 +367,8 @@ local function test_mutation_solver()
 		local value3 = LString("value3")
 		local upvalue = Upvalue(value1)
 		upvalue:SetScope(root)
-		-- Set up stack with multiple truthy/falsy values
-		if_scope:SetTrackedNarrowings{
-			{
-				kind = "upvalue",
-				upvalue = upvalue,
-				stack = {
-					{truthy = value1, falsy = value2},
-					{truthy = value2, falsy = value3},
-				},
-			},
-		}
+		-- what the condition of the branch says the variable is in it
+		if_scope:SetRefinedValues{[upvalue] = value2}
 		local mutations = {
 			{scope = if_scope, value = value1},
 			{scope = else_scope, value = value3},
@@ -496,14 +462,7 @@ local function test_mutation_solver()
 		local empty_union = Union()
 		local upvalue = Upvalue(value1)
 		upvalue:SetScope(root)
-		-- Set up empty union in the tracking stack
-		scope1:SetTrackedNarrowings{
-			{
-				kind = "upvalue",
-				upvalue = upvalue,
-				stack = {{truthy = value1, falsy = empty_union}},
-			},
-		}
+		scope1:SetRefinedValues{[upvalue] = value1}
 		local mutations = {
 			{scope = scope1, value = value1},
 			{scope = scope2, value = value2},
@@ -529,17 +488,7 @@ local function test_mutation_solver()
 		local empty_union = Union()
 		local upvalue = Upvalue(value1)
 		upvalue:SetScope(root)
-		-- Add multiple empty stacks
-		if_scope:SetTrackedNarrowings{
-			{
-				kind = "upvalue",
-				upvalue = upvalue,
-				stack = {
-					{truthy = empty_union, falsy = empty_union},
-					{truthy = empty_union, falsy = value2},
-				},
-			},
-		}
+		if_scope:SetRefinedValues{[upvalue] = empty_union}
 		local mutations = {
 			{scope = if_scope, value = value1},
 			{scope = else_scope, value = value2},

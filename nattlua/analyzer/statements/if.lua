@@ -5,13 +5,9 @@
 -- what is known of a branch of an if, the conditions are analyzed before any of the branches
 --[[#local type Block = {
 	statements = any,
-	tracked_objects = any,
 	obj = TypeObject,
-	negatable = boolean,
 	is_else = boolean | nil,
 	scope = LexicalScope | nil,
-	-- the condition when it is x == y or x ~= y of two variables, see NarrowingStore:NoteComparison
-	comparison = any,
 }]]
 local ipairs = _G.ipairs
 local Union = require("nattlua.types.union").Union
@@ -39,33 +35,20 @@ return {
 					else_scope = self:PushConditionalScope(statement, true, true)
 					else_scope:SetConditionScope(true)
 					else_scope.IfExecution = execution
-					self.narrowing_store:ApplyMutationsInIfElse(blocks, self)
 
 					if shadow and self.apply_refinements then shadow:ApplyElseCondition(self, statement, i) end
 				end
 
-				self.narrowing_store:TakeNotNegatable()
-				self.narrowing_store:TakePartlyUnknown()
 				local obj = self:AnalyzeConditionalExpression(exp)
-				local negatable = not self.narrowing_store:TakeNotNegatable()
-				local partly_unknown = self.narrowing_store:TakePartlyUnknown()
-				local comparison = self.narrowing_store:TakeComparison(exp) or false
 
-				if else_scope then
-					self:PopConditionalScope()
-					self.narrowing_store:RemoveNarrowingOfScope(blocks, else_scope)
-				end
+				if else_scope then self:PopConditionalScope() end
 
 				if obj:IsTruthy() then
 					table_insert(
 						blocks,
 						{
 							statements = statements,
-							tracked_objects = self.narrowing_store:GetTrackedObjects(nil, nil, self),
 							obj = obj,
-							negatable = negatable,
-							partly_unknown = partly_unknown,
-							comparison = comparison,
 						}
 					)
 					self.narrowing_store:ClearTracked()
@@ -74,11 +57,7 @@ return {
 						blocks,
 						{
 							statements = statements,
-							tracked_objects = self.narrowing_store:GetTrackedObjects(nil, nil, self),
 							obj = obj,
-							negatable = negatable,
-							partly_unknown = partly_unknown,
-							comparison = comparison,
 						}
 					)
 				end
@@ -177,10 +156,7 @@ return {
 						blocks,
 						{
 							statements = statements,
-							tracked_objects = blocks[#blocks] and blocks[#blocks].tracked_objects,
 							obj = prev_obj,
-							negatable = blocks[#blocks] and blocks[#blocks].negatable,
-							partly_unknown = blocks[#blocks] and blocks[#blocks].partly_unknown,
 							is_else = true,
 						}
 					)
@@ -191,61 +167,11 @@ return {
 		end
 
 		local last_scope
-		-- Save original upvalue values before any branch narrowing (for else complement & early return)
-		local original_upvalue_values
-		-- when a condition with "and" is false it is only known that one of its parts is
-		local has_and_condition = false
-
-		for _, exp in ipairs(statement.expressions) do
-			if self.constraint_store:ContainsAndCondition(exp) then
-				has_and_condition = true
-
-				break
-			end
-		end
-
-		original_upvalue_values = self.constraint_store:SnapshotOriginalValues()
 
 		for i, block in ipairs(blocks) do
 			block.scope = self:GetScope()
 			local scope = self:PushConditionalScope(statement, block.obj:IsTruthy(), block.obj:IsFalsy())
 			scope.IfExecution = execution
-
-			if block.negatable == false then scope:SetNarrowingsNegatable(false) end
-
-			-- x == y is so in its branch, and x ~= y in the branches after it and after the if when its branch returns
-			if block.comparison then
-				if block.comparison.op == "==" then
-					self.narrowing_store:AddEquality(scope, block.comparison)
-				else
-					scope.equality_when_not_taken = block.comparison
-				end
-			end
-
-			for j, before in ipairs(blocks) do
-				if j >= i then break end
-
-				if before.comparison and before.comparison.op ~= "==" then
-					self.narrowing_store:AddEquality(scope, before.comparison)
-				end
-			end
-
-			if block.partly_unknown then scope:SetNarrowingsPartlyUnknown(true) end
-
-			-- Snapshot constraint store for this branch (isolation)
-			self.constraint_store:PushScope()
-			-- Apply narrowing for this branch
-			-- Skip for or-conditions: the or handler manages fork/merge semantics
-			-- via the constraint store, and applying narrowing here would
-			-- incorrectly treat constraints from both branches as simultaneously true
-			local cond = statement.expressions[i]
-			local branchScope = self:GetScope()
-
-			if block.is_else and not self.constraint_store:IsOrCondition(cond) then
-				self.constraint_store:ApplyElseBranchNarrowing(branchScope, original_upvalue_values, has_and_condition)
-			elseif block.obj:IsTruthy() and not self.constraint_store:IsOrCondition(cond) then
-				self.constraint_store:ApplyBranchNarrowing(branchScope)
-			end
 
 			if last_scope then
 				last_scope:SetNextConditionalSibling(scope)
@@ -253,32 +179,8 @@ return {
 			end
 
 			last_scope = scope
-			scope:SetTrackedNarrowings(block.tracked_objects or false)
 
 			if block.is_else then scope:SetElseConditionalScope(true) end
-
-			if not self.legacy_narrowing then
-				-- the refinements are what the paths are in the branch, see ApplyBranch
-			elseif block.is_else then
-				self.narrowing_store:ApplyMutationsInIfElse(blocks, self)
-			else
-				if blocks[i - 1] then
-					local prev = {}
-
-					for j = 1, i do
-						table_insert(prev, blocks[j])
-					end
-
-					self.narrowing_store:ApplyMutationsInIfElse(prev, self)
-				end
-
-				self.narrowing_store:ApplyMutationsInIf(block.tracked_objects, self)
-			end
-
-			-- Recompute arithmetic and table field narrowing after mutations are applied
-			if block.obj:IsTruthy() then
-				self.constraint_store:RecomputeAfterMutations(self:GetScope(), self)
-			end
 
 			if shadow then
 				if self.apply_refinements then shadow:ApplyBranch(self, statement, block) end
@@ -290,21 +192,10 @@ return {
 
 			if shadow then shadow:EndBranch(statement, block, scope) end
 
-			-- Restore constraint store to before this branch
-			if self.constraint_store then self.constraint_store:PopScope() end
-
 			self:PopConditionalScope()
 		end
 
 		self.narrowing_store:ClearTracked()
-
-		-- Apply post-if narrowing (early return narrowing for code after the if)
-		if self.legacy_narrowing then
-			self.constraint_store:ApplyPostIfNarrowing(self:GetScope(), self, original_upvalue_values, has_and_condition)
-		end
-
-		-- Clear equality constraints to prevent leaking across ifs
-		self.constraint_store:ClearEqualityConstraints()
 
 		if shadow then
 			if self.apply_refinements then shadow:ApplyAfter(self, statement) end

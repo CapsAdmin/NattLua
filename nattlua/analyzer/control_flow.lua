@@ -189,10 +189,6 @@ return function(META--[[#: ref any]])
 
 				if left:IsUncertain() then break end
 			end
-
-			self:PushScope(loop_scope)
-			self.narrowing_store:ApplyMutationsAfterStatement(scope, true, scope:GetTrackedNarrowings(), self)
-			self:PopScope()
 		end
 
 		-- the code after a continue in a branch, or a goto to the end of the loop, runs when the branch was not taken
@@ -203,13 +199,6 @@ return function(META--[[#: ref any]])
 			if not loop_scope then return end
 
 			scope:End(loop_scope)
-
-			if scope ~= loop_scope then
-				self:PushScope(loop_scope)
-				self.narrowing_store:ApplyMutationsAfterStatement(scope, true, scope:GetTrackedNarrowings(), self)
-				self:PopScope()
-			end
-
 			self._continue_ = {loop_scope = loop_scope}
 		end
 
@@ -460,50 +449,8 @@ return function(META--[[#: ref any]])
 				end
 			end
 
-			if assert_expression and assert_expression:IsTruthy() then
-				-- track the assertion expression
-				local tracked_objects
-				local tracked_from_scope = self.narrowing_store:GetTrackedObjects(nil, frame.scope, self)
-
-				if tracked_from_scope[1] then
-					local current_tracked = self.narrowing_store:GetTrackedObjects(nil, nil, self)
-					tracked_objects = {}
-
-					for _, a in ipairs(tracked_from_scope) do
-						for _, b in ipairs(current_tracked) do
-							if
-								(
-									a.kind == "upvalue" and
-									b.kind == "upvalue" and
-									a.upvalue == b.upvalue
-								)
-								or
-								(
-									a.kind == "table" and
-									b.kind == "table" and
-									a.obj == b.obj
-								)
-							then
-								table_insert(tracked_objects, a)
-							end
-						end
-					end
-				end
-
-				self:PushScope(function_scope)
-				self.narrowing_store:ApplyMutationsAfterStatement(frame.scope, false, tracked_objects, self)
-				self:PopScope()
-				return
-			end
-
-			-- the code after the call in that scope is only reached if the condition of it is not true, when the
-			-- error is certain. If the error might not be thrown it tells nothing of the condition
-			if self:GetScope():IsCertainFromScope(frame.scope) then
-				-- it is known after the if that it is in, which is in the scope that the branch of it is in, and not in the whole function
-				self:PushScope(frame.scope:GetParent() or function_scope)
-				self.narrowing_store:ApplyMutationsAfterStatement(frame.scope, true, frame.scope:GetTrackedNarrowings(), self)
-				self:PopScope()
-			end
+			-- an assertion that can be true is what the code after it can be run with, see NarrowByAssertion
+			if assert_expression and assert_expression:IsTruthy() then return end
 		end
 	end
 
@@ -523,11 +470,6 @@ return function(META--[[#: ref any]])
 	end
 
 	function META:AssertError(obj, msg--[[#: Reason | string]], level--[[#: number]], no_report--[[#: boolean | nil]])
-		-- track "if x then" which has no binary or prefix operators
-		if obj.Type == "union" then
-			self.narrowing_store:TrackUpvalueUnion(obj, obj:GetTruthy(), obj:GetFalsy(), nil, self)
-		end
-
 		self.lua_assert_error_thrown = {
 			msg = msg,
 			obj = obj,
@@ -538,18 +480,6 @@ return function(META--[[#: ref any]])
 		else
 			self:GetScope():CertainReturn()
 		end
-
-		local old = {}
-
-		for i, upvalue in ipairs(self:GetScope().upvalues.runtime.list) do
-			old[i] = upvalue
-		end
-
-		local scope = self:GetScope()
-		local tracked = self.narrowing_store:GetTrackedObjects(old, nil, self)
-		self:PushScope(self:GetScope():GetNearestFunctionScope())
-		self.narrowing_store:ApplyMutationsAfterStatement(scope, false, tracked, self)
-		self:PopScope()
 
 		if not no_report then
 			self:PushCurrentExpression(self:GetCallFrame(level).call_node)
@@ -623,33 +553,6 @@ return function(META--[[#: ref any]])
 		else
 			-- this is certain for the scopes that always run it
 			scope:CertainReturn()
-		end
-
-		-- what is known when the return is not run is known after the if that the return is in, where it
-		-- is not known is the code after the scope that has that if
-		local if_scope = scope:GetStatementType() == "statement_if" and scope:GetParent()
-
-		-- the refinements say what is known after the if, see ApplyAfter
-		if if_scope and not self.legacy_narrowing then return end
-
-		if if_scope and if_scope ~= function_scope and function_scope:Contains(if_scope) then
-			self:PushScope(if_scope)
-			self.narrowing_store:ApplyMutationsAfterStatement(scope, true, scope:GetTrackedNarrowings(), self, true)
-			self:PopScope()
-
-			if scope.equality_when_not_taken then
-				self.narrowing_store:AddEquality(if_scope, scope.equality_when_not_taken)
-			end
-
-			return
-		end
-
-		self:PushScope(function_scope)
-		self.narrowing_store:ApplyMutationsAfterStatement(scope, true, scope:GetTrackedNarrowings(), self)
-		self:PopScope()
-
-		if if_scope and scope.equality_when_not_taken then
-			self.narrowing_store:AddEquality(function_scope, scope.equality_when_not_taken)
 		end
 	end
 
