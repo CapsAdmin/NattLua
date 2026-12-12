@@ -525,18 +525,19 @@ end
 -- repeats that they differ, so a reason is only kept when the table has a wider key to explain.
 local MAX_REASONS = 3
 
-local function is_informative_reason(key--[[#: TBaseType]], table_key--[[#: TBaseType]], reasons--[[#: List<|Reason | string|>]])
-	if #reasons >= MAX_REASONS then return false end
+-- the list of reasons is made when the first one is kept, as most lookups find the key or keep none
+local function is_informative_reason(key--[[#: TBaseType]], table_key--[[#: TBaseType]], reasons--[[#: List<|Reason | string|> | false]])
+	if reasons and #reasons >= MAX_REASONS then return false end
 
 	return not (key:IsLiteral() and table_key:IsLiteral())
 end
 
-local function table_index_error(self--[[#: TTable]], key--[[#: TBaseType]], reasons--[[#: List<|Reason | string|>]], is_empty--[[#: boolean | nil]])
+local function table_index_error(self--[[#: TTable]], key--[[#: TBaseType]], reasons--[[#: List<|Reason | string|> | false]], is_empty--[[#: boolean | nil]])
 	local err = error_messages.table_index(self, key)
 
 	if is_empty then return error_messages.because(err, {"the table is empty"}) end
 
-	if reasons[1] then return error_messages.because(err, reasons) end
+	if reasons then return error_messages.because(err, reasons) end
 
 	return err
 end
@@ -748,7 +749,7 @@ function META:FindKeyValExact(key--[[#: TBaseType]])--[[#: ({key = TBaseType, va
 
 	if keyval then return keyval end
 
-	local reasons = {}--[[# as List<|Reason | string|>]]
+	local reasons = false--[[# as List<|Reason | string|> | false]]
 
 	for i, keyval in ipairs(self.Data--[[# as any]]) do
 		if keyval then
@@ -757,6 +758,7 @@ function META:FindKeyValExact(key--[[#: TBaseType]])--[[#: ({key = TBaseType, va
 			if ok then return keyval end
 
 			if reason and is_informative_reason(key, keyval.key, reasons) then
+				reasons = reasons or {}
 				table.insert(reasons, reason)
 			end
 		end
@@ -772,7 +774,7 @@ function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]
 
 	if keyval then return keyval end
 
-	local reasons = {}--[[# as List<|Reason | string|>]]
+	local reasons = false--[[# as List<|Reason | string|> | false]]
 	local data = self.Data
 	local len = #data
 	local skip_literals = is_literal_key(key)
@@ -802,6 +804,7 @@ function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]
 			if ok then return keyval end
 
 			if i <= 20 and is_informative_reason(key, keyval.key, reasons) then
+				reasons = reasons or {}
 				table.insert(reasons, reason)
 			end
 		end
