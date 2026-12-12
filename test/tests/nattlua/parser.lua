@@ -837,3 +837,17 @@ test("a short function can have a block as its body", function()
 	equal(short.body_type, "block")
 	equal(#short.statements, 1)
 end)
+
+test("the left of a postfix expression has it as its parent", function()
+	local root = parse("local x = a.b:c()[1] ~= 1").SyntaxTree
+	local compare = root.statements[1].right[1]
+	local index = compare.left
+	equal(index.Type, "expression_postfix_expression_index")
+	local call = index.left
+	equal(call.parent, index)
+	local method = call.left
+	equal(method.parent, call)
+	local field = method.left
+	equal(field.parent, method)
+	equal(field.left.parent, field)
+end)

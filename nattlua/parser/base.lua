@@ -155,6 +155,9 @@ return function()
 			code_start,
 			self:GetParentNode()
 		)
+		-- the node it starts at was parsed before it and is its first child, a.b of a.b.c
+		if start_node then start_node.parent = node end
+
 		self:OnPreCreateNode(node)
 		self:PushParentNode(node)
 		return node
