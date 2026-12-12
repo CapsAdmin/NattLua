@@ -149,15 +149,15 @@ local type FrameData = {
 }
 local type Gesture = {
 	@Name = "Gesture",
-	StartFrame = number,
+	StartFrame = number | nil,
 	Frame = number,
 	FrameDelta = number,
 	FrameData = {
 		[number] = FrameData,
 	},
-	FrameRate = number,
+	FrameRate = number | nil,
 	Offset = number,
-	Paused = boolean,
+	Paused = boolean | nil,
 	RestartFrame = number,
 	TimeScale = number,
 	Interpolation = string,
@@ -167,7 +167,7 @@ local type Gesture = {
 	Power = number,
 	Group = string,
 	UseReferencePose = boolean,
-	PreCallback = function=(any, string, self, number, FrameData, number)>(boolean),
+	PreCallback = nil | function=(any, string, self, number, FrameData, number)>(boolean),
 	ShouldPlay = function=(
 		any--[[Entity TODO, pac_animations depend on Gesture type]]
 		,
@@ -180,8 +180,8 @@ local type Gesture = {
 	)>(boolean),
 }
 local type Animations = {
-	[string] = Gesture,
-} | {}
+	[string] = Gesture | nil,
+}
 local type Entity = Entity & {pac_animations = Animations | nil, pac_animations_insequence = boolean | nil}
 ---
 local animations = {}
@@ -499,7 +499,7 @@ local function AdvanceFrame(tGestureTable: Gesture, tFrameData: FrameData)
 	return false
 end
 
-local function CosineInterpolation(y1: TVector, y2: TVector, mu: number)
+local function CosineInterpolation(y1: ref (TVector | TAngle), y2: ref (TVector | TAngle), mu: number)
 	local mu2 = (1 - math.cos(mu * math.pi)) / 2
 	return y1 * (1 - mu2) + y2 * mu2
 end
@@ -886,7 +886,7 @@ function animations.ResetEntityAnimationProperties(ent: Entity)
 end
 
 -- Time is optional, sets the die time to CurTime() + time
-function animations.StopEntityAnimation(ent: Entity, name: string, time: number)
+function animations.StopEntityAnimation(ent: Entity, name: string, time: number | nil)
 	local anims = ent.pac_animations
 
 	if anims and anims[name] then
