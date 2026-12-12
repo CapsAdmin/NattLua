@@ -42,6 +42,8 @@ local META = class.CreateTemplate("lexical_scope")
 	ParentList = List<|any|>,
 	-- the scope that the function of this scope was called from, see IsUncertainFromScope
 	CallerScope = any,
+	-- GetNextFlowScope, false when there is none and nil before it is asked for
+	next_flow_scope = any,
 	-- the same for the scopes of one time an if is run, see IsSameIfExecution
 	IfExecution = any,
 	-- the scope a function that is not called is analyzed in, at the end (CrawlFunctionWithoutOrigin)
@@ -132,12 +134,24 @@ end
 -- The scopes that are run for this one to run are the parents of it up to the function it is in, and then the ones of
 -- the place the function was called from, as the parents of a function scope are where the function was made.
 -- This is the scope that the function this scope is in was called from, the next of them
+-- The parents of a scope and their CallerScope (set when a function scope is made) do not change, so it is found once.
 function META:GetNextFlowScope()--[[#: any]]
+	local next = self.next_flow_scope
+
+	if next ~= nil then return next end
+
+	next = false
+
 	for _, scope in ipairs(self.ParentList) do
-		if scope.CallerScope then return scope.CallerScope end
+		if scope.CallerScope then
+			next = scope.CallerScope
+
+			break
+		end
 	end
 
-	return false
+	self.next_flow_scope = next
+	return next
 end
 
 -- like Contains, but through the calls of functions, see GetNextFlowScope
