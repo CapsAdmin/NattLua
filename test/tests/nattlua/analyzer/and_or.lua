@@ -132,3 +132,15 @@ analyze[[
     end
     f(_ as A | B, _ as A | B)
 ]]
+analyze[[
+    -- an and gives the left side only when it is nil or false, so any and x is nil, false or x
+    local a = _ as any
+    local v = _ as {x = number}
+    attest.equal(a and v, _ as nil | false | {x = number})
+    attest.equal(a and 1, _ as nil | false | 1)
+    attest.equal(a and a.b, _ as any)
+    attest.equal(a or v, _ as any)
+    local r = a and v
+
+    if r then attest.equal(r, _ as {x = number}) end
+]]

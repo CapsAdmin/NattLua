@@ -403,6 +403,9 @@ function Binary(
 		-- an equality is a boolean, also when __eq is called
 		if op == "==" or op == "~=" or op == "!=" then return Boolean() end
 
+		-- an and gives the left side only when it is nil or false
+		if op == "and" and r.Type ~= "any" then return Union({Nil(), False(), r}) end
+
 		return Any()
 	end
 
@@ -594,7 +597,11 @@ local function BinaryWithUnion(
 	op--[[#: string]]
 )--[[#: (TypeObject, nil) | (false, Reason | string)]]
 	if l.Type == "any" or r.Type == "any" then
-		if self:IsRuntime() and (op == "==" or op == "~=" or op == "!=") then return Boolean() end
+		if self:IsRuntime() then
+			if op == "==" or op == "~=" or op == "!=" then return Boolean() end
+
+			if op == "and" and r.Type ~= "any" then return Union({Nil(), False(), r}) end
+		end
 
 		return Any()
 	end
