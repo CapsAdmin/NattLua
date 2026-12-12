@@ -34,7 +34,7 @@ return {
 		end
 
 		-- a __newindex function gives what it returns
-		local function newindex_table(analyzer--[[#: Analyzer]], obj--[[#: TTable]], key--[[#: TypeObject]], val--[[#: TypeObject]], raw--[[#: boolean | nil]], allow_nil_set--[[#: boolean | nil]])--[[#: (true | TypeObject, nil) | (false, Reason)]]
+		local function newindex_table(analyzer--[[#: Analyzer]], obj--[[#: TTable]], key--[[#: TypeObject]], val--[[#: TypeObject]], raw--[[#: boolean | nil]], allow_nil_set--[[#: boolean | nil]])--[[#: (true | TypeObject, nil) | (false, Reason | string)]]
 			local meta = not raw and obj:GetMetaTable()
 			local key_name = key.Type == "string" and key:GetData()
 
