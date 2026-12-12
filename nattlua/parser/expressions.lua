@@ -1149,7 +1149,7 @@ return function(META--[[#: ref any]])
 		end
 
 		function META:HandleImportExpression(
-			node--[[#: Node]],
+			node--[[#: Nodes["expression_postfix_call"] ]],
 			tkname--[[#: Token]],
 			tk_path--[[#: Token]],
 			start--[[#: Token]]
@@ -1268,7 +1268,7 @@ return function(META--[[#: ref any]])
 			table_insert(root.imports, node)
 		end
 
-		function META:HandleImportDataExpression(node--[[#: Node]], tk_path--[[#: Token]], start--[[#: Token]])
+		function META:HandleImportDataExpression(node--[[#: Nodes["expression_postfix_call"] ]], tk_path--[[#: Token]], start--[[#: Token]])
 			assert(tk_path.type == "string", "expected string token for import path")
 
 			if self.config.skip_import and not self.config.import_validation_only then
