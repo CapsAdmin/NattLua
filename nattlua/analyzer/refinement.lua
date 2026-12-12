@@ -1060,6 +1060,25 @@ local function unmodeled(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: N
 	end
 end
 
+-- what is not modeled of an expression says what the value the analysis gave of it says, a number is never false
+local function by_value(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]])--[[#: Refinement, Refinement]]
+	local value = ctx.value and not ctx.bindings and ctx.value(node)
+
+	if value and value.Type == "tuple" then value = value:GetWithNumber(1) end
+
+	if value and (value:IsCertainlyTrue() or value:IsCertainlyFalse()) then
+		local unreachable = copy(env)
+		unreachable[UNREACHABLE] = Union()
+
+		if value:IsCertainlyTrue() then return copy(env), unreachable end
+
+		return unreachable, copy(env)
+	end
+
+	unmodeled(analyzer, ctx, node)
+	return copy(env), copy(env)
+end
+
 -- what the condition says when it is true and when it is false, as refinements over env. What is not known of a part
 -- of it says nothing, and ctx.modeled is false after it
 function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]])--[[#: Refinement, Refinement]]
@@ -1088,15 +1107,13 @@ function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], 
 				return f, t
 			end
 
-			unmodeled(analyzer, ctx, node)
-			return copy(env), copy(env)
+			return by_value(analyzer, ctx, node, env)
 		elseif op == "<" or op == ">" or op == "<=" or op == ">=" then
 			local t, f = relational(analyzer, ctx, node, env, op)
 
 			if t and f then return t, f end
 
-			unmodeled(analyzer, ctx, node)
-			return copy(env), copy(env)
+			return by_value(analyzer, ctx, node, env)
 		end
 	end
 
@@ -1144,8 +1161,7 @@ function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], 
 		end
 	end
 
-	unmodeled(analyzer, ctx, node)
-	return copy(env), copy(env)
+	return by_value(analyzer, ctx, node, env)
 end
 
 -- the sides of comparisons in the expression that are not paths or constants, whose values the analysis gives
@@ -1168,6 +1184,9 @@ function M.CollectValueNodes(analyzer--[[#: any]], node--[[#: any]], out--[[#: M
 				if not M.PathOf(analyzer, side) and not M.LiteralOf(side) then out[side] = false end
 			end
 		end
+
+		-- what is not modeled of it is what its value says, see by_value
+		if op ~= "and" and op ~= "or" then out[node] = false end
 
 		M.CollectValueNodes(analyzer, node.left, out)
 		M.CollectValueNodes(analyzer, node.right, out)

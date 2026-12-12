@@ -6,7 +6,8 @@ analyze[[
 ]]
 analyze[[
     local x = _ as false | 1
-    local y = not x and attest.equal(x, false) or attest.equal(x, 1)
+    -- the middle of a and b or c is true, or c is also run when a is true
+    local y = not x and attest.equal(x, false) == false or attest.equal(x, 1)
 ]]
 analyze[[
     local x = _ as 1 | 2

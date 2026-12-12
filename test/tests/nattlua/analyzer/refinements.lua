@@ -656,3 +656,12 @@ test("applied, a comparison with a call that gives what it is given is a compari
 		end
 	]]
 end)
+
+test("what is not modeled of a condition is what the value the analysis gave of it says", function()
+	local r = refine[[
+		local function f(level: 1 | 2)
+			local info = level == 1 and (level + 10) or level
+		end
+	]]
+	equal(r["or level"].new, "2")
+end)
