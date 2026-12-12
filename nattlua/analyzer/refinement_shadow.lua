@@ -260,6 +260,9 @@ local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil
 
 		if has_any(old) and not has_any(new) then return "new narrower" end
 
+		-- some of the tables, which their structure can make look like all of them ({} and {a = nil | number})
+		if fewer_tables(old, new) then return "new narrower" end
+
 		return "same"
 	end
 
@@ -269,6 +272,9 @@ local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil
 
 	return "different"
 end
+
+-- how what the refinements say of a path compares with what the narrowing says, see Compare
+META.Relation = relation
 
 function META.New(compare--[[#: boolean]])
 	return setmetatable(
@@ -628,10 +634,6 @@ local function apply(
 		-- expression what is tracked of a path is not read when it is written, so a wider type is not written over it
 		local old_obj = refinement.TypeOf(old_ctx, {}, path)
 		local rel = relation(old_obj, obj)
-
-		-- in an expression what the narrowing tracks is not read when the path is written, so it is written when it is
-		-- fewer of the tables, which their structure can make look the same
-		if written and rel == "same" and old_obj and fewer_tables(old_obj, obj) then rel = "new narrower" end
 
 		if
 			not skip[root.name] and

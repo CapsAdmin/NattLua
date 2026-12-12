@@ -448,3 +448,14 @@ test("what the branches of an if that do not return know of variables together i
 	equal(last.err, "string")
 	equal(last.b, "string")
 end)
+
+test("some of the tables of a union are narrower than all of them, also when their structure makes them subsets of each other", function()
+	local LString = require("nattlua.types.string").LString
+	local analyzer = analyze[[
+		local all = _ as {a = number | nil} | {}
+	]]
+	local all = analyzer:GetLocalOrGlobalValue(LString("all"))
+	local relation = require("nattlua.analyzer.refinement_shadow").Relation
+	equal(relation(all, all:GetData()[1]), "new narrower")
+	equal(relation(all, all), "same")
+end)
