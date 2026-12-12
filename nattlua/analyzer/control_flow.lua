@@ -219,6 +219,16 @@ return function(META--[[#: ref any]])
 			return break_state and break_state.is_uncertain or false
 		end
 
+		-- a loop in a loop that may have broken out is analyzed as if it runs any number of times, but not a loop of a
+		-- function that is called there, the break is of the loop of the caller
+		function META:DidUncertainBreakAround(loop_scope--[[#: LexicalScope]])--[[#: boolean]]
+			local break_state = get_break_state(self)
+
+			if not break_state or not break_state.is_uncertain then return false end
+
+			return break_state.loop_scope == loop_scope or break_state.loop_scope:Contains(loop_scope)
+		end
+
 		-- Get the current break scope (for debugging/inspection)
 		function META:GetBreakScope()
 			local break_state = get_break_state(self)
@@ -265,7 +275,7 @@ return function(META--[[#: ref any]])
 			loop_scope:SetLoopScope(true)
 			-- Use existing uncertain loop context management but enhance it
 			local has_uncertain_condition = condition_obj and condition_obj:IsTruthy() and condition_obj:IsFalsy()
-			local has_uncertain_break = self:DidUncertainBreak()
+			local has_uncertain_break = self:DidUncertainBreakAround(loop_scope)
 
 			if has_uncertain_condition or has_uncertain_break then
 				loop_scope.AnyNumberOfTimes = true
@@ -297,7 +307,7 @@ return function(META--[[#: ref any]])
 			if
 				self:IsInBreakUncertainty(loop_scope) or
 				self:IsInUncertainLoop(loop_scope) or
-				self:DidUncertainBreak()
+				self:DidUncertainBreakAround(loop_scope)
 			then
 				return obj:Widen()
 			end

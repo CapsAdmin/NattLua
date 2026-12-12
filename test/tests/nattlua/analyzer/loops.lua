@@ -266,3 +266,20 @@ analyze[[
     end
     f({1, "a"})
 ]]
+analyze[[
+	-- a loop that may have broken out does not make the loops of a function called in it uncertain
+	local function f(s: string) end
+	local function build()
+		local list = {"a", "b", "c"}
+
+		for i = 1, #list do
+			f(list[i])
+		end
+	end
+
+	for k = 1, 10 do
+		if _ as boolean then break end
+
+		build()
+	end
+]]

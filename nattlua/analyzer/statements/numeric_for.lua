@@ -87,7 +87,7 @@ return {
 				-- Use context-based uncertainty checking
 				local is_uncertain = self:IsInBreakUncertainty(loop_scope) or
 					self:IsInUncertainLoop(loop_scope) or
-					self:DidUncertainBreak()
+					self:DidUncertainBreakAround(loop_scope)
 
 				if is_uncertain then
 					self:PushUncertainLoop(loop_scope)
