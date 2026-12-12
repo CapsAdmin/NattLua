@@ -217,7 +217,7 @@ do -- custom commands specific for nattlua
 	}
 	-- the analysis the self-check makes, from the entry points of the project with what is wanted for that.
 	-- on_compiler is given each compiler before it analyzes, the analyzer and the config are returned
-	local function analyze_self_check(config, cli, on_compiler)
+	local function analyze_self_check(config, cli, on_compiler, analyzer_overrides)
 		config = cli.copy_and_deep_merge(config, config.entry_point_config or {})
 		local Compiler = require("nattlua.compiler")
 		local entry_points = {
@@ -229,6 +229,10 @@ do -- custom commands specific for nattlua
 		local analyzer_config = {}
 
 		for k, v in pairs(config.analyzer or {}) do
+			analyzer_config[k] = v
+		end
+
+		for k, v in pairs(analyzer_overrides or {}) do
 			analyzer_config[k] = v
 		end
 
@@ -280,6 +284,10 @@ do -- custom commands specific for nattlua
 				arg = "number",
 			},
 			{name = "profile", description = "run with the profiler, which makes it a few times slower"},
+			{
+				name = "report",
+				description = "show the casts and what they do, and how much of the code is any and where that comes from",
+			},
 		},
 		cb = function(args, options, config, cli)
 			local prof = options.profile and
@@ -303,7 +311,7 @@ do -- custom commands specific for nattlua
 						return table.unpack(t)
 					end
 				end
-			end)
+			end, {type_report = options.report or nil})
 			local all_files = {}
 
 			for _, path in ipairs(cli.get_files{
@@ -359,6 +367,11 @@ do -- custom commands specific for nattlua
 			end
 
 			if prof then prof:Stop() end
+
+			if analyzer.type_report then
+				io.write("\n")
+				require("nattlua.analyzer.type_report").Print(analyzer.type_report, io.write, 25)
+			end
 		end,
 	}
 	config.commands["probe"] = {

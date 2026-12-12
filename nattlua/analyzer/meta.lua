@@ -56,6 +56,8 @@ local META = class.CreateTemplate("analyzer")
 	statement_count = number,
 	-- the statements that were analyzed, when the config asks for them (count_statements)
 	analyzed_statements = false | Map<|any, true|>,
+	-- the casts and the expressions that are any, when the config asks for them (type_report)
+	type_report = any,
 	-- the function bodies an error was reported in, as the errors after the first in one are mostly caused by it
 	functions_with_error = Map<|any, true|>,
 	suppressed_error_count = number,

@@ -234,6 +234,7 @@ do
 	local AnalyzeAtomicValue = require("nattlua.analyzer.expressions.atomic_value").AnalyzeAtomicValue
 	local LookupValue = require("nattlua.analyzer.expressions.atomic_value").LookupValue
 	local AnalyzeLSX = require("nattlua.analyzer.expressions.lsx").AnalyzeLSX
+	local type_report = require("nattlua.analyzer.type_report")
 	local AnalyzeTernary = require("nattlua.analyzer.expressions.ternary").AnalyzeTernary
 	local Union = require("nattlua.types.union").Union
 	local Tuple = require("nattlua.types.tuple").Tuple
@@ -359,6 +360,7 @@ do
 		end
 
 		self:PopCurrentExpression()
+		local before = obj
 
 		if node.type_expression then
 			self:PushCurrentExpression(node.type_expression)
@@ -383,6 +385,9 @@ do
 
 		node:AssociateType(obj)
 		node.scope = self:GetScope()
+
+		if self.type_report and self:IsRuntime() then type_report.Record(self, node, before, obj) end
+
 		return obj
 	end
 
@@ -576,6 +581,7 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			ReferenceTypes = {},
 			statement_count = 0,
 			analyzed_statements = config.count_statements and {} or false,
+			type_report = config.type_report and require("nattlua.analyzer.type_report").New() or false,
 			functions_with_error = {},
 			suppressed_error_count = 0,
 			uncalled_functions = {},

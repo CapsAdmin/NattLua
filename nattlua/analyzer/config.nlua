@@ -21,5 +21,7 @@ local type AnalyzerConfig = {
 	first_error_per_function = boolean,
 	-- which statements were analyzed is kept in analyzer.analyzed_statements
 	count_statements = boolean,
+	-- the casts and the expressions that are any are kept in analyzer.type_report, see type_report.lua
+	type_report = boolean,
 }
 return Partial<|AnalyzerConfig|>
