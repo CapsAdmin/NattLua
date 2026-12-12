@@ -555,3 +555,29 @@ test("applied, a pointer that is == nil is NULL, and one that is ~= nil is not",
 		end
 	]]
 end)
+
+test("applied, after an if whose branch returns a variable of a type is a copy of it with the field narrowed", function()
+	applied[[
+		local type Info = {addr = nil | number}
+
+		local function find(host: nil | string | Info)
+			if type(host) == "table" then
+				if not host.addr then return nil, "freed" end
+
+				return host
+			end
+
+			return nil, "x"
+		end
+
+		local function connect(host: nil | string | Info, other: Info)
+			local res, err = find(host)
+
+			if not res then return res, err end
+
+			attest.equal(res.addr, _ as number)
+			-- the type is not narrowed, only the variable
+			attest.equal(other.addr, _ as nil | number)
+		end
+	]]
+end)

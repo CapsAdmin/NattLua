@@ -1231,6 +1231,21 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	return copy
 end
 
+-- a copy whose keys and values are the ones of this table, and not copies of them
+function META:ShallowCopy()--[[#: TTable]]
+	local map = {}
+
+	for _, keyval in ipairs(self.Data) do
+		if keyval.key ~= self then map[keyval.key] = keyval.key end
+
+		if keyval.val ~= self then map[keyval.val] = keyval.val end
+	end
+
+	if self.SelfArgument then map[self.SelfArgument] = self.SelfArgument end
+
+	return self:Copy(map)
+end
+
 function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TTable]]
 	-- what a call gives of a class type is a value of it, and not a copy of all the types the class is made of
 	if self:IsClassType() then return self:NewInstance() end

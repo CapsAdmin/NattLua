@@ -977,6 +977,23 @@ do -- table
 		end
 	end
 
+	-- the key has the value from the start, what was written to it before is not, like on a copy of a table whose field
+	-- is narrowed
+	function HashedMutator:Restart(hash--[[#: any]], entry--[[#: Mutation]])
+		self:Init()
+		local bucket = {entry}
+
+		if self.mutations[hash] then
+			for i, list in ipairs(self.mutations_list) do
+				if list == self.mutations[hash] then self.mutations_list[i] = bucket end
+			end
+		else
+			table_insert(self.mutations_list, bucket)
+		end
+
+		self.mutations[hash] = bucket
+	end
+
 	function HashedMutator:GetList()
 		return self.mutations_list
 	end

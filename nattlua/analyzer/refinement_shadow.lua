@@ -663,6 +663,10 @@ local function apply(
 
 	-- a table is narrowed before its fields, which are written to the tables it is narrowed to
 	table.sort(paths, by_depth)
+	-- after the if, a field of a table that is a type (a parameter of a declared type) is narrowed on a copy of it,
+	-- which the variable is narrowed to: the type is what other values of it are too
+	local copies = false--[[# as false | Map<|any, any|>]]
+	local copied_roots = false--[[# as false | List<|Path|>]]
 
 	for _, entry in ipairs(paths) do
 		local path = entry.path
@@ -687,14 +691,9 @@ local function apply(
 			local scope = analyzer:GetScope()
 
 			for _, member in ipairs(parent and (parent.Type == "union" and parent:GetData() or {parent}) or {}) do
-				-- a field that is found in the __index of the metatable, like a method, is not one of the table. A value can be
-				-- the type it is of, what is written to it in a branch is only seen there
+				-- a field that is found in the __index of the metatable, like a method, is not one of the table
 				if
 					member.Type == "table" and
-					(
-						not after or
-						member:GetAnalyzerEnvironment() == "runtime"
-					) and
 					(
 						member:GetMutatedValue(path.key, scope) or
 						member:Get(path.key)
@@ -729,7 +728,34 @@ local function apply(
 						kept = kept:Simplify()
 					end
 
-					analyzer:MutateTable(member, path.key, kept, true)
+					if after and member:GetAnalyzerEnvironment() ~= "runtime" then
+						if path.parent.parent then goto next_member end
+
+						copies = copies or {}
+						copied_roots = copied_roots or {}
+						local copy = copies[member]
+
+						if not copy then
+							copy = member:ShallowCopy()
+							copies[member] = copy
+							table_insert(copied_roots, path.parent)
+						end
+
+						-- the field is what it is narrowed to from the start, what was written to it before is what it is
+						-- narrowed from. Its type is still the one of the table, which what is written to it is checked with
+						copy.mutator:Restart(
+							path.key:GetHashForMutationTracking(),
+							{
+								scope = analyzer:GetScope():GetRoot(),
+								value = kept,
+								key = path.key,
+								contract = copy:GetContract(),
+								initial = true,
+							}
+						)
+					else
+						analyzer:MutateTable(member, path.key, kept, true)
+					end
 
 					if written then
 						table_insert(written, {obj = member, hash = path.key:GetHashForMutationTracking()})
@@ -737,6 +763,30 @@ local function apply(
 				end
 
 				::next_member::
+			end
+		end
+	end
+
+	if copied_roots then
+		local done = {}
+
+		for _, root in ipairs(copied_roots) do
+			if not done[root] then
+				done[root] = true
+				local obj = refinement.TypeOf(state.ctx, env, root)
+
+				if obj then
+					local narrowed = Union()
+
+					for _, member in ipairs(obj.Type == "union" and obj:GetData() or {obj}) do
+						narrowed:AddType(copies and copies[member] or member)
+					end
+
+					analyzer:MutateUpvalue(root.upvalue, narrowed:Simplify(), false, true)
+					local function_scope = analyzer:GetScope():GetNearestFunctionScope()
+					function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
+					table_insert(function_scope.persistent_narrowing, {obj = root.upvalue, scope = analyzer:GetScope()})
+				end
 			end
 		end
 	end
