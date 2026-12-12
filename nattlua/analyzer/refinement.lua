@@ -395,15 +395,34 @@ end
 -- the values of current that can be one of the values of known, as the narrower of the two
 local function intersect(current--[[#: TypeObject]], known--[[#: TypeObject]])--[[#: TypeObject]]
 	local out = {}
+	-- nil | any that is known to be any is the any, the nil is not
+	local both_any = false
+
+	for _, member in ipairs(members(current)) do
+		if member.Type == "any" then
+			for _, value in ipairs(members(known)) do
+				if value.Type == "any" then both_any = true end
+			end
+		end
+	end
 
 	for _, member in ipairs(members(current)) do
 		for _, value in ipairs(members(known)) do
 			-- any is what it is, the values it is said to be can't say which of them it is
-			if member == value or member.Type == "any" or value.Type == "any" or shared.IsSubsetOf(member, value) then
+			local any_value = value.Type == "any"
+
+			if
+				member == value or
+				member.Type == "any" or
+				any_value and
+				not both_any or
+				not any_value and
+				shared.IsSubsetOf(member, value)
+			then
 				table.insert(out, member)
 
 				break
-			elseif shared.IsSubsetOf(value, member) then
+			elseif not any_value and shared.IsSubsetOf(value, member) then
 				table.insert(out, value)
 
 				break

@@ -630,3 +630,17 @@ test("applied, a call that gives what it is given is true when what it is given 
 		end
 	]]
 end)
+
+test("applied, a value that is nil | any and known to be the any of a tuple is the any", function()
+	applied[[
+		local function get(): (string, any) | (nil, nil) return _ as any end
+
+		local function f()
+			local key, val = get()
+
+			if not key then return end
+
+			attest.equal(val, _ as any)
+		end
+	]]
+end)
