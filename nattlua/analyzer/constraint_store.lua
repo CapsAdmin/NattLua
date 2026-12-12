@@ -1943,6 +1943,11 @@ do
 		end
 	end
 
+	-- a single literal number can't be narrowed
+	local function is_single_literal(domain--[[#: TypeObject]])
+		return domain and domain.Type == "number" and domain.IsLiteral and domain:IsLiteral()
+	end
+
 	-- Track relational correlation from a binary comparison
 	-- op: "<", ">", "<=", ">="
 	-- l_upvalue: left operand upvalue (or nil if literal)
@@ -1955,10 +1960,7 @@ do
 		local l_upvalue, r_upvalue = l:GetUpvalue(), r:GetUpvalue()
 
 		-- Track relational constraint between upvalues
-		-- Skip if either side's current value is a single literal number (can't be narrowed)
-		local function is_single_literal(domain--[[#: TypeObject]])
-			return domain and domain.Type == "number" and domain.IsLiteral and domain:IsLiteral()
-		end
+		-- Skip if either side's current value is a single literal number
 
 		if l_upvalue and r_upvalue and l_upvalue ~= r_upvalue then
 			local l_domain = self:GetDomain(l_upvalue) or l_upvalue:GetValue()
