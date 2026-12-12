@@ -37,6 +37,12 @@ META.__index = META
 	ctx = Context,
 	branches = false | List<|Branch|>,
 }]]
+-- the left side of an and or an or, see BeginExpression
+--[[#local type ExpressionState = {
+	node = Node,
+	paths = List<|Path|>,
+	ctx = Context,
+}]]
 --[[#local type Counts = Map<|string, Map<|string, number|>|>]]
 --[[#type META.@SelfArgument = {
 	compare = boolean,
@@ -49,10 +55,17 @@ META.__index = META
 	@MetaTable = META,
 }]]
 
--- what the variable is to the analyzer where it is read
-local function read_variable(upvalue--[[#: any]], scope--[[#: any]])--[[#: TypeObject | nil]]
+-- what the variable is to the analyzer where it is read, and with what the narrowing of the expression it is read in
+-- says when it is read live
+local function read_variable(analyzer--[[#: any]], upvalue--[[#: any]], scope--[[#: any]], live--[[#: boolean]])--[[#: TypeObject | nil]]
 	upvalue.mutator:Init()
-	return upvalue.mutator:Resolve(scope, upvalue) or upvalue:GetValue() or nil
+	local val = upvalue.mutator:Resolve(scope, upvalue) or upvalue:GetValue() or nil
+
+	if live and val and val:GetUpvalue() == upvalue then
+		return analyzer.narrowing_store:GetTrackedUpvalue(val) or val
+	end
+
+	return val
 end
 
 local read_field
@@ -102,7 +115,7 @@ do
 
 	-- what a field of a table is to the analyzer where it is read, as the index operator finds it, without what it
 	-- records or reports. An __index function is not called, that would analyze a call
-	function read_field(analyzer--[[#: any]], tbl--[[#: any]], key--[[#: TypeObject]])--[[#: TypeObject | nil]]
+	function read_field(analyzer--[[#: any]], tbl--[[#: any]], key--[[#: TypeObject]], live--[[#: boolean]])--[[#: TypeObject | nil]]
 		local meta = tbl:GetMetaTable()
 		local index = meta and meta:Get(ConstString("__index"))
 
@@ -112,12 +125,12 @@ do
 		local objects, done, count = store.tracked_objects, store.tracked_objects_done, store.track_count
 		store.tracked_objects = {}
 		store.tracked_objects_done = setmetatable({__original = done}, proxy_meta)
-		local saved = store:SuspendExpressionContext()
+		local saved = not live and store:SuspendExpressionContext()
 		local suppress = analyzer.SuppressDiagnostics
 		analyzer.SuppressDiagnostics = true
 		local ok, val = pcall(analyzer.IndexOperator, analyzer, tbl, key)
 		analyzer.SuppressDiagnostics = suppress
-		store:ResumeExpressionContext(saved)
+		if saved then store:ResumeExpressionContext(saved) end
 		store.tracked_objects, store.tracked_objects_done, store.track_count = objects, done, count
 
 		if ok and val then return val end
@@ -126,7 +139,7 @@ do
 	end
 end
 
-local function context_at(analyzer--[[#: any]], scope--[[#: any]])--[[#: Context]]
+local function context_at(analyzer--[[#: any]], scope--[[#: any]], live--[[#: boolean]])--[[#: Context]]
 	local variables = {}
 	local fields = {}
 	return {
@@ -134,7 +147,7 @@ local function context_at(analyzer--[[#: any]], scope--[[#: any]])--[[#: Context
 			local val = variables[upvalue]
 
 			if val == nil then
-				val = read_variable(upvalue, scope) or false
+				val = read_variable(analyzer, upvalue, scope, live) or false
 				variables[upvalue] = val
 			end
 
@@ -154,7 +167,7 @@ local function context_at(analyzer--[[#: any]], scope--[[#: any]])--[[#: Context
 			if val == nil then
 				-- the field is read where the context is of, which can be before the if when it is read in a branch
 				analyzer:PushScope(scope)
-				val = read_field(analyzer, tbl, key) or false
+				val = read_field(analyzer, tbl, key, live) or false
 				analyzer:PopScope()
 				by_key[hash] = val
 			end
@@ -266,7 +279,7 @@ function META:BeginIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 		refinement.CollectPaths(analyzer, exp, paths, seen)
 	end
 
-	local ctx = context_at(analyzer, scope)
+	local ctx = context_at(analyzer, scope, false)
 
 	if self.compare then ctx.reasons = self.reasons end
 
@@ -334,7 +347,7 @@ local function branch_index(statement--[[#: Nodes["statement_if"] ]], block--[[#
 end
 
 function META:Compare(analyzer--[[#: any]], state--[[#: any]], kind--[[#: string]], env--[[#: any]], modeled--[[#: boolean]], node--[[#: Node]], skip--[[#: nil | Map<|string, true|>]])
-	local old_ctx = context_at(analyzer, analyzer:GetScope())
+	local old_ctx = context_at(analyzer, analyzer:GetScope(), true)
 	local counts = modeled and self.counts.modeled or self.counts.unmodeled
 	counts[kind] = counts[kind] or {}
 
@@ -458,16 +471,19 @@ end
 
 -- what the refinement says of the paths it has is written over what the narrowing gave. A field is written to each
 -- of the tables that the path it is of can be, as the values of it that the field of that table can be
-local function apply(analyzer--[[#: any]], state--[[#: IfState]], env--[[#: Map<|any, TypeObject|>]], after--[[#: boolean]], skip--[[#: Map<|string, true|>]])
+local function apply(
+	analyzer--[[#: any]],
+	state--[[#: IfState]],
+	env--[[#: Map<|any, TypeObject|>]],
+	after--[[#: boolean]],
+	skip--[[#: Map<|string, true|>]]
+)
 	-- what can't be run is not given values, the analyzer decides on its own whether it runs it
 	if refinement.IsUnreachable(env) then return end
 
-	for _, obj in pairs(env) do
-		if is_empty(obj) then return end
-	end
 
 	local paths = {}
-	local old_ctx = context_at(analyzer, analyzer:GetScope())
+	local old_ctx = context_at(analyzer, analyzer:GetScope(), true)
 
 	for path, obj in pairs(env) do
 		local depth = 0
@@ -480,9 +496,11 @@ local function apply(analyzer--[[#: any]], state--[[#: IfState]], env--[[#: Map<
 
 		-- what the narrowing already says is not written again, which would end what it knows of the path with others
 		-- after the if only variables are written, a field of a table that others have is what it is to them too
+		-- a path that can't be anything is not written, the analyzer decides on its own whether the code is run
 		if
 			not skip[root.name] and
 			not (after and path.parent) and
+			not is_empty(obj) and
 			relation(refinement.TypeOf(old_ctx, {}, path), obj) ~= "same"
 		then
 			table_insert(paths, {path = path, depth = depth, obj = obj})
@@ -560,12 +578,45 @@ function META:ApplyAfter(analyzer--[[#: any]], statement--[[#: Nodes["statement_
 	if env then apply(analyzer, state, env, true, skip) end
 end
 
+-- the left side of an and or an or is analyzed, what it says when it is true or false is what the right side sees
+function META:BeginExpression(analyzer--[[#: any]], node--[[#: Node]])--[[#: nil | ExpressionState]]
+	if not analyzer.apply_refinements and not self.compare then return nil end
+
+	local paths, seen = {}, {}
+	refinement.CollectPaths(analyzer, node, paths, seen)
+
+	if not paths[1] then return nil end
+
+	local ctx = context_at(analyzer, analyzer:GetScope(), false)
+	local values = self.values
+	refinement.CollectValueNodes(analyzer, node, values)
+	ctx.value = function(node)
+		return values[node] or nil
+	end
+	return {node = node, paths = paths, ctx = ctx}
+end
+
+-- the right side is analyzed when the left side is true (and) or false (or), in the scope the right side is analyzed in.
+-- What the narrowing store tracks of a path is read over what is written here, it says what it knows of the expression
+function META:ApplyExpression(analyzer--[[#: any]], state--[[#: ExpressionState]], truthy--[[#: boolean]])
+	local ctx = state.ctx
+	ctx.modeled = true
+	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, {})
+	local env = truthy and when_true or when_false
+
+	if analyzer.apply_refinements then apply(analyzer, state--[[# as any]], env, false, {}) end
+
+	if self.compare then
+		self:Compare(analyzer, state, truthy and "and" or "or", env, ctx.modeled, state.node, nil)
+	end
+end
+
 -- the number of comparisons of each kind and how they compare, and the ones that differ
 function META:Print(write--[[#: function=(string)>()]], max--[[#: number]], filter--[[#: nil | string]])
 	for _, which in ipairs({"modeled", "unmodeled"}) do
 		write(which .. " conditions:\n")
 
-		for _, kind in ipairs({"then", "elseif", "else", "after"}) do
+		for _, kind in ipairs({"then", "elseif", "else", "after", "and", "or"}) do
 			local counts = self.counts[which][kind]
 
 			if counts and next(counts) then

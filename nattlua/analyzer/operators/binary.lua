@@ -1081,6 +1081,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 	if op == "and" then
 		local track_count = self.narrowing_store.track_count
 		local heights_before = self.narrowing_store:GetStackHeights()
+		local refined = self.refinement_shadow:BeginExpression(self, node.left)
 		l = self:AnalyzeExpression(node.left)
 
 		if l.Type == "union" then
@@ -1126,6 +1127,8 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 
 			-- Apply relational narrowing so the right side sees narrowed values
 			self.constraint_store:ApplyRelationalNarrowing(self:GetScope())
+
+			if refined then self.refinement_shadow:ApplyExpression(self, refined, true) end
 
 			track_count = self.narrowing_store.track_count
 			self.narrowing_store:PushTruthyExpressionContext()
@@ -1204,6 +1207,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 		end
 	elseif op == "or" then
 		local heights_before = self.narrowing_store:GetStackHeights()
+		local refined = self.refinement_shadow:BeginExpression(self, node.left)
 		self.narrowing_store:PushFalsyExpressionContext()
 		l = self:AnalyzeExpression(node.left)
 		self.narrowing_store:PopFalsyExpressionContext()
@@ -1253,6 +1257,10 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 			end
 
 			forked_store:PropagateUntilFixedPoint(self:GetScope())
+
+			-- what the left side says when it is false is written in the scope of the right side, which a condition does not
+			-- have, the narrowing store says it there
+			if refined and scope then self.refinement_shadow:ApplyExpression(self, refined, false) end
 
 			self.LEFT_SIDE_OR = l
 			self.narrowing_store:PushFalsyExpressionContext()

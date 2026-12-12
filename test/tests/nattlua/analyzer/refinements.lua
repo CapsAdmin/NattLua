@@ -284,3 +284,14 @@ test("applied, t[k] is a path when the analysis gives k one value", function()
 
 	]]
 end)
+
+test("the right side of an and is refined by the left side being true, of an or by it being false", function()
+	local r = refine[[
+		local function f(s: false | string, x: nil | {foo = number})
+			local a = s == "a" and s
+			local b = not x or x.foo
+		end
+	]]
+	equal(r["and s"].new, "\"a\"")
+	assert(r["or x"].new:find("foo", 1, true) and not r["or x"].new:find("nil", 1, true), r["or x"].new)
+end)
