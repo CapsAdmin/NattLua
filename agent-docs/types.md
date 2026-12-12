@@ -51,6 +51,12 @@ When the analyzer cannot converge or reports noise on untyped code, add the fewe
 - A method that returns a condition on the fields of what it is given narrows them (`if x:IsLiteral() then x:GetData()` sees the field narrowed when `IsLiteral` returns a check of it); a method that returns anything else narrows nothing, and a second `obj:GetMetaTable()` is not the first one. Check the value itself (`local data = x:GetData() if data then`), keep the result in a local, or write a helper that returns the narrowed value or `false` (`local num = as_numeric(x)`).
 - A function that returns a value or `false` and why is typed `(T, nil) | (false, Reason)`, so that `if not ok then use(err)` knows `err` is there. Two separate types (`T | false, Reason | nil`) say nothing of each other.
 
+## Semantics that are easy to get wrong
+
+- `{[number] = T}` says every key has a `T`: indexing it gives `T`, and an empty table is not one. A list that can be empty is `List<|T|>` (`{[1 .. inf] = T | nil}`).
+- A table returned from a function that declares its return type has that type as its contract, like `local x: T = ...`: writes to it are checked against it.
+- An assignment to a variable is checked against what the variable is declared as (`local x: T`, a typed parameter), not against the class of the value it held before; a variable without a type can be given anything.
+
 ## Parser nodes
 
 Each kind of node is typed by its constructor in `all_nodes` in `nattlua/parser/node.lua`: every field is in the constructor's table with the type of what the parser sets it to (`left = false--[[# as Node]]`, `["then"] = false--[[# as false | Token]]` for a token that is not always there). `Nodes[kind]` is derived from them, `StartNode(kind)` returns it, so a write the kind does not declare is an error; a new field or token is added to the constructor. `Node` is still the loose type of a node of any kind that the rest of the code uses.

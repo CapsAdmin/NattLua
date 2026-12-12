@@ -15,6 +15,10 @@ Writes to tables and upvalues are not applied to the object directly; they are r
 - Scopes of one run of an `if` share `IfExecution`, so branches of the same run exclude each other while the same `if` in another loop iteration does not (`IsSameIfExecution`).
 - `AnyNumberOfTimes` marks loop scopes that were analyzed once for any iteration count. `while`/`repeat` get a widened extra pass when the first pass was not one; array lengths seen from outside widen to `n..inf` there.
 
+## Type objects are also values
+
+A table type object is at once a type (a contract, a declared or return type), the storage of a table the program has (`Data`, the `mutator` history of writes, `MetaTable`, `ReferenceId`) and the place where a read records where it came from (`Upvalue`, `ParentTable`, and on unions `parent_table`, `LeftRightSource`, `TupleSourceUnion`), which narrowing uses. A read returns the stored object, so what one read records is seen by every holder of the same object. Copies keep them apart, but `TTable:Copy` is deep and makes new storage: writes to a copy do not reach the original, and a copy of a type copies every table it refers to. `NewLens` is the exception, a second object that shares the storage and has its own contract.
+
 ## Pitfalls
 
 - Storing remapped scopes for call site writes breaks reads across modules; the remapping happens only while filtering mutations.
@@ -34,5 +38,7 @@ Bugs, in order of priority:
 Not bugs: type errors in the analyzed code, warnings from missing type information, runtime errors in the emitted code.
 
 Hitting the iteration or time limit is a bug when the same code analyzed fine before, or when the recursion cut clearly missed a pattern. It is not one when untyped code simply has too many paths; then typing the code (see `types.md`) is the fix.
+
+Errors that only appear in the self-check come from what the callers pass, which a snippet does not have. `luajit nattlua.lua probe path:line[:column] --locals` shows what each expression on the line is every time it is analyzed and the calls it is analyzed for; when a value is wrong there, hook the analyzer around the step that makes it (the narrowing store, `SolveMutations`, an operator) and print where it changes.
 
 Reproduce with a snippet on stdin: `echo 'local x = 1' | luajit nattlua.lua check -`. Tail calls hide frames in tracebacks, so follow the real call chain rather than only the top frame.
