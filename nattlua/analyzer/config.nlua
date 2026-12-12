@@ -23,5 +23,7 @@ local type AnalyzerConfig = {
 	count_statements = boolean,
 	-- the casts and the expressions that are any are kept in analyzer.type_report, see type_report.lua
 	type_report = boolean,
+	-- what the refinements of the conditions of ifs say is compared with what the narrowing gives, see refinement_shadow.lua
+	refinement_shadow = boolean,
 }
 return Partial<|AnalyzerConfig|>

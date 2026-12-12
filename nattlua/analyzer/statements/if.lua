@@ -23,6 +23,9 @@ return {
 		local blocks = {}--[[# as List<|Block|>]]
 		-- the scopes of this time the if is run, see LexicalScope:IsSameIfExecution
 		local execution = {}
+		local shadow = self.refinement_shadow
+
+		if shadow then shadow:BeginIf(self, statement) end
 		local og_statement = statement
 
 		for i, statements in ipairs(statement.statements) do
@@ -272,7 +275,11 @@ return {
 				self.constraint_store:RecomputeAfterMutations(self:GetScope(), self)
 			end
 
+			if shadow then shadow:CompareBranch(self, statement, block) end
+
 			self:AnalyzeStatements(block.statements)
+
+			if shadow then shadow:EndBranch(statement, block, scope) end
 
 			-- Restore constraint store to before this branch
 			if self.constraint_store then self.constraint_store:PopScope() end
@@ -287,5 +294,7 @@ return {
 
 		-- Clear equality constraints to prevent leaking across ifs
 		self.constraint_store:ClearEqualityConstraints()
+
+		if shadow then shadow:AfterIf(self, statement) end
 	end,
 }

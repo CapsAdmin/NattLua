@@ -43,3 +43,9 @@ Hitting the iteration or time limit is a bug when the same code analyzed fine be
 Errors that only appear in the self-check come from what the callers pass, which a snippet does not have. `luajit nattlua.lua probe path:line[:column] --locals` shows what each expression on the line is every time it is analyzed and the calls it is analyzed for; when a value is wrong there, hook the analyzer around the step that makes it (the narrowing store, `SolveMutations`, an operator) and print where it changes.
 
 Reproduce with a snippet on stdin: `echo 'local x = 1' | luajit nattlua.lua check -`. Tail calls hide frames in tracebacks, so follow the real call chain rather than only the top frame.
+
+## Refinements (replacing the narrowing, in progress)
+
+`refinement.lua` is the model that is meant to replace the narrowing store, the equality and relational parts of the constraint store and the provenance kept on values. A variable or a constant field of one is a path (`a`, `a.Type`), found from the code and the variable it names. A condition gives two refinements, what each path is when it is true and when it is false, over an environment; `not` swaps them, `and` and `or` combine them, a part it does not model says nothing.
+
+`refinement_shadow.lua` works out the refinements of the conditions of every if next to the existing narrowing and compares them where the analyzer has applied its narrowing: at the start of each branch, and after the if when a branch returned. `luajit nattlua.lua refinements [path ...]` (the self-check without paths) prints how many comparisons are the same, narrower in one or the other, different or unknown, and lists the differences (`--filter=text`, `--max=n`). "new narrower" and "old narrower" are where one model knows more; read the code before deciding which is right, the old narrowing is unsound in places (what one part of an `or` says leaks into the branch).

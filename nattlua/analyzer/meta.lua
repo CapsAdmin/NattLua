@@ -58,6 +58,8 @@ local META = class.CreateTemplate("analyzer")
 	analyzed_statements = false | Map<|any, true|>,
 	-- the casts and the expressions that are any, when the config asks for them (type_report)
 	type_report = any,
+	-- the comparison of the refinements with the narrowing, when the config asks for it (refinement_shadow)
+	refinement_shadow = any,
 	-- the function bodies an error was reported in, as the errors after the first in one are mostly caused by it
 	functions_with_error = Map<|any, true|>,
 	suppressed_error_count = number,

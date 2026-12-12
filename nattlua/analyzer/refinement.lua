@@ -1,0 +1,473 @@
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
+-- What a condition says of the variables and fields in it, as what each of them is when it is true and when it is
+-- false. A variable or a field of one is a path, which is found from the code and the variable it names, so nothing is
+-- recorded on the types themselves. A refinement is a map of paths to what they are, over an environment: what it does
+-- not have a path for is what the environment says.
+local ipairs = _G.ipairs
+local pairs = _G.pairs
+local tostring = _G.tostring
+local lua_type = _G.type
+local Union = require("nattlua.types.union").Union
+local Any = require("nattlua.types.any").Any
+local Nil = require("nattlua.types.symbol").Nil
+local ConstString = require("nattlua.types.string").ConstString
+local LString = require("nattlua.types.string").LString
+local LNumberFromString = require("nattlua.types.number").LNumberFromString
+local True = require("nattlua.types.symbol").True
+local False = require("nattlua.types.symbol").False
+local shared = require("nattlua.types.shared")
+-- a variable, or a field of what a path is with a constant key
+--[[#local type Path = {
+	upvalue = TUpvalue,
+	parent = any,
+	key = TypeObject | false,
+	children = Map<|any, any|>,
+	name = string,
+}]]
+-- what the paths are, over an environment
+--[[#local type Refinement = Map<|Path, TypeObject|>]]
+-- where a refinement gets what a variable is when it has no path for it, and what a field of a table is
+--[[#local type Context = {
+	variable = function=(TUpvalue)>(TypeObject | nil),
+	field = function=(TypeObject, TypeObject)>(TypeObject | nil),
+	modeled = boolean,
+}]]
+local M = {}
+
+do
+	local roots = setmetatable({}, {__mode = "k"})
+
+	function M.RootPath(upvalue--[[#: TUpvalue]])--[[#: Path]]
+		local path = roots[upvalue]
+
+		if not path then
+			path = {
+				upvalue = upvalue,
+				parent = false,
+				key = false,
+				children = {},
+				name = tostring(upvalue:GetKey()),
+			}
+			roots[upvalue] = path
+		end
+
+		return path
+	end
+
+	function M.FieldPath(parent--[[#: Path]], key--[[#: TypeObject]])--[[#: Path]]
+		local hash = key:GetHashForMutationTracking()
+		local path = parent.children[hash]
+
+		if not path then
+			local data = key:GetData()
+			path = {
+				upvalue = parent.upvalue,
+				parent = parent,
+				key = key,
+				children = {},
+				name = parent.name .. (
+						key.Type == "string" and
+						("." .. tostring(data)) or
+						"[" .. tostring(data) .. "]"
+					),
+			}
+			parent.children[hash] = path
+		end
+
+		return path
+	end
+end
+
+-- the path an expression is, when it is a variable or a constant field of one
+function M.PathOf(analyzer--[[#: any]], node--[[#: Node]])--[[#: Path | nil]]
+	-- x as T is what the cast says, not what x is
+	if node.type_expression then return nil end
+
+	if node.Type == "expression_value" then
+		local tk = node.value
+
+		if tk.type ~= "letter" then return nil end
+
+		local upvalue = analyzer:FindLocalUpvalue(ConstString(tk:GetValueString()))
+
+		if not upvalue then return nil end
+
+		return M.RootPath(upvalue)
+	elseif node.Type == "expression_binary_operator" then
+		if node.value.sub_type ~= "." then return nil end
+
+		local parent = M.PathOf(analyzer, node.left)
+
+		if not parent or node.right.Type ~= "expression_value" then return nil end
+
+		return M.FieldPath(parent, ConstString(node.right.value:GetValueString()))
+	elseif node.Type == "expression_postfix_expression_index" then
+		local parent = M.PathOf(analyzer, node.left)
+		local key = parent and M.LiteralOf(node.expression)
+
+		if not key or key.Type ~= "string" and key.Type ~= "number" then return nil end
+
+		return M.FieldPath(parent--[[# as Path]], key)
+	end
+
+	return nil
+end
+
+-- the constant an expression is, nil when it is not one
+function M.LiteralOf(node--[[#: Node]])--[[#: TypeObject | nil]]
+	if node.Type ~= "expression_value" then return nil end
+
+	local tk = node.value
+
+	if tk.type == "string" then
+		return LString(tk:GetStringValue())
+	elseif tk.type == "number" then
+		return LNumberFromString(tk:GetValueString())
+	elseif tk.sub_type == "nil" then
+		return Nil()
+	elseif tk.sub_type == "true" then
+		return True()
+	elseif tk.sub_type == "false" then
+		return False()
+	end
+
+	return nil
+end
+
+local function members(obj--[[#: TypeObject]])--[[#: List<|TypeObject|>]]
+	if obj.Type == "deferred" then obj = obj:Unwrap() end
+
+	if obj.Type == "union" then return obj:GetData() end
+
+	return {obj}
+end
+
+local function union_of(list--[[#: List<|TypeObject|>]])--[[#: TypeObject]]
+	return Union(list):Simplify()
+end
+
+-- what a field of each of the values is, nil when it is not known of one of them
+local function field_of(ctx--[[#: Context]], obj--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: TypeObject | nil]]
+	local out = {}
+
+	for _, member in ipairs(members(obj)) do
+		if member.Type == "table" then
+			table.insert(out, ctx.field(member, key) or Nil())
+		elseif member.Type == "any" then
+			table.insert(out, Any())
+		else
+			return nil
+		end
+	end
+
+	return union_of(out)
+end
+
+-- what the path is in the refinement, or in the environment it is over
+function M.TypeOf(ctx--[[#: Context]], refinement--[[#: Refinement]], path--[[#: Path]])--[[#: TypeObject | nil]]
+	local obj = refinement[path]
+
+	if obj then return obj end
+
+	if path.parent then
+		local parent = M.TypeOf(ctx, refinement, path.parent)
+		return parent and field_of(ctx, parent, path.key--[[# as TypeObject]])
+	end
+
+	return ctx.variable(path.upvalue)
+end
+
+local function overlaps(a--[[#: TypeObject]], b--[[#: TypeObject]])--[[#: boolean]]
+	for _, x in ipairs(members(a)) do
+		for _, y in ipairs(members(b)) do
+			if x.Type == "any" or y.Type == "any" or shared.IsSubsetOf(x, y) or shared.IsSubsetOf(y, x) then
+				return true
+			end
+		end
+	end
+
+	return false
+end
+
+local function copy(refinement--[[#: Refinement]])--[[#: Refinement]]
+	local out = {}
+
+	for path, obj in pairs(refinement) do
+		out[path] = obj
+	end
+
+	return out
+end
+
+-- the path is narrowed to what is given, and the values it is a field of to those whose field can be that
+local function narrow(ctx--[[#: Context]], refinement--[[#: Refinement]], path--[[#: Path]], obj--[[#: TypeObject]])
+	refinement[path] = obj
+	local parent = path.parent
+
+	while parent do
+		local parent_obj = M.TypeOf(ctx, refinement, parent)
+
+		if not parent_obj then return end
+
+		local kept = {}
+
+		for _, member in ipairs(members(parent_obj)) do
+			local field = member.Type == "table" and (ctx.field(member, path.key--[[# as TypeObject]]) or Nil())
+
+			if not field or overlaps(field, obj) then table.insert(kept, member) end
+		end
+
+		obj = union_of(kept)
+		refinement[parent] = obj
+		path = parent
+		parent = parent.parent
+	end
+end
+
+-- what is true in one or the other, for each path what it is in either
+local function join(ctx--[[#: Context]], a--[[#: Refinement]], b--[[#: Refinement]])--[[#: Refinement]]
+	local out = {}
+
+	for _, refinement in ipairs({a, b}) do
+		for path in pairs(refinement) do
+			if not out[path] then
+				local x = M.TypeOf(ctx, a, path)
+				local y = M.TypeOf(ctx, b, path)
+
+				if x and y then out[path] = union_of({x, y}) end
+			end
+		end
+	end
+
+	return out
+end
+
+local function keep(ctx--[[#: Context]], env--[[#: Refinement]], path--[[#: Path]], predicate--[[#: function=(TypeObject, string)>(boolean)]], name--[[#: string]])--[[#: TypeObject | nil]]
+	local obj = M.TypeOf(ctx, env, path)
+
+	if not obj then return nil end
+
+	local out = {}
+
+	for _, member in ipairs(members(obj)) do
+		if predicate(member, name) then table.insert(out, member) end
+	end
+
+	return union_of(out)
+end
+
+-- path == literal: the values that can be it, the ones that are not a constant become it
+local function equal_literal(ctx--[[#: Context]], env--[[#: Refinement]], path--[[#: Path]], literal--[[#: TypeObject]])--[[#: (Refinement, Refinement) | nil]]
+	local obj = M.TypeOf(ctx, env, path)
+
+	if not obj then return nil end
+
+	local when_true, when_false = {}, {}
+
+	for _, member in ipairs(members(obj)) do
+		if member.Type == "any" then
+			table.insert(when_true, member)
+			table.insert(when_false, member)
+		elseif member:IsLiteral() then
+			if shared.Equal(member, literal) then
+				table.insert(when_true, member)
+			else
+				table.insert(when_false, member)
+			end
+		else
+			if shared.IsSubsetOf(literal, member) then table.insert(when_true, literal) end
+
+			table.insert(when_false, member)
+		end
+	end
+
+	local t, f = copy(env), copy(env)
+	narrow(ctx, t, path, union_of(when_true))
+	narrow(ctx, f, path, union_of(when_false))
+	return t, f
+end
+
+-- the values of the path that can be one of the values of other
+local function overlapping(ctx--[[#: Context]], env--[[#: Refinement]], path--[[#: Path]], other--[[#: TypeObject]])--[[#: TypeObject | nil]]
+	local obj = M.TypeOf(ctx, env, path)
+
+	if not obj then return nil end
+
+	local out = {}
+
+	for _, member in ipairs(members(obj)) do
+		if overlaps(member, other) then table.insert(out, member) end
+	end
+
+	return union_of(out)
+end
+
+-- path == path: each is one of the values the other can be when it is true, nothing is known when it is false
+local function equal_paths(ctx--[[#: Context]], env--[[#: Refinement]], a--[[#: Path]], b--[[#: Path]])--[[#: (Refinement, Refinement) | nil]]
+	local a_obj, b_obj = M.TypeOf(ctx, env, a), M.TypeOf(ctx, env, b)
+
+	if not a_obj or not b_obj then return nil end
+
+	local a_narrowed = overlapping(ctx, env, a, b_obj)
+	local b_narrowed = overlapping(ctx, env, b, a_obj)
+
+	if not a_narrowed or not b_narrowed then return nil end
+
+	local t = copy(env)
+	narrow(ctx, t, a, a_narrowed)
+	narrow(ctx, t, b, b_narrowed)
+	return t, copy(env)
+end
+
+local function is_lua_type(member--[[#: TypeObject]], name--[[#: string]])
+	return member.Type == "any" or member:GetLuaType() == name
+end
+
+local function is_not_lua_type(member--[[#: TypeObject]], name--[[#: string]])
+	return member.Type == "any" or member:GetLuaType() ~= name
+end
+
+-- type(path) == "name"
+local function lua_type_is(ctx--[[#: Context]], env--[[#: Refinement]], path--[[#: Path]], name--[[#: string]])--[[#: (Refinement, Refinement) | nil]]
+	local when_true = keep(ctx, env, path, is_lua_type, name)
+	local when_false = keep(ctx, env, path, is_not_lua_type, name)
+
+	if not when_true or not when_false then return nil end
+
+	local t, f = copy(env), copy(env)
+	narrow(ctx, t, path, when_true)
+	narrow(ctx, f, path, when_false)
+	return t, f
+end
+
+local function type_call_path(analyzer--[[#: any]], node--[[#: Node]])--[[#: Path | nil]]
+	if node.Type ~= "expression_postfix_call" then return nil end
+
+	local callee = node.left
+	local argument = node.expressions[1]
+
+	if
+		not argument or
+		node.expressions[2] or
+		callee.Type ~= "expression_value" or
+		callee.value:GetValueString() ~= "type"
+	then
+		return nil
+	end
+
+	return M.PathOf(analyzer, argument)
+end
+
+local function comparison(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]])--[[#: (Refinement, Refinement) | nil]]
+	local left, right = node.left, node.right
+	local type_path = type_call_path(analyzer, left)
+	local name = M.LiteralOf(right)
+
+	if not type_path then
+		type_path = type_call_path(analyzer, right)
+		name = M.LiteralOf(left)
+	end
+
+	if type_path and name and name.Type == "string" then
+		return lua_type_is(ctx, env, type_path, name:GetData()--[[# as string]])
+	end
+
+	local left_path, right_path = M.PathOf(analyzer, left), M.PathOf(analyzer, right)
+
+	if left_path and right_path then return equal_paths(ctx, env, left_path, right_path) end
+
+	local literal = M.LiteralOf(right)
+	local path = left_path
+
+	if not left_path then path, literal = right_path, M.LiteralOf(left) end
+
+	if path and literal then return equal_literal(ctx, env, path, literal) end
+
+	return nil
+end
+
+-- what the condition says when it is true and when it is false, as refinements over env. What is not known of a part
+-- of it says nothing, and ctx.modeled is false after it
+function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]])--[[#: Refinement, Refinement]]
+	if node.Type == "expression_prefix_operator" and node.value.sub_type == "not" then
+		local t, f = M.Refine(analyzer, ctx, node.right, env)
+		return f, t
+	end
+
+	if node.Type == "expression_binary_operator" then
+		local op = node.value.sub_type
+
+		if op == "and" then
+			local a_true, a_false = M.Refine(analyzer, ctx, node.left, env)
+			local b_true, b_false = M.Refine(analyzer, ctx, node.right, a_true)
+			return b_true, join(ctx, a_false, b_false)
+		elseif op == "or" then
+			local a_true, a_false = M.Refine(analyzer, ctx, node.left, env)
+			local b_true, b_false = M.Refine(analyzer, ctx, node.right, a_false)
+			return join(ctx, a_true, b_true), b_false
+		elseif op == "==" or op == "~=" or op == "!=" then
+			local t, f = comparison(analyzer, ctx, node, env)
+
+			if t and f then
+				if op == "==" then return t, f end
+
+				return f, t
+			end
+
+			ctx.modeled = false
+			return copy(env), copy(env)
+		end
+	end
+
+	local path = M.PathOf(analyzer, node)
+
+	if path then
+		local obj = M.TypeOf(ctx, env, path)
+
+		if obj then
+			local union = Union(members(obj))
+			local t, f = copy(env), copy(env)
+			narrow(ctx, t, path, union:GetTruthy():Simplify())
+			narrow(ctx, f, path, union:GetFalsy():Simplify())
+			return t, f
+		end
+	end
+
+	ctx.modeled = false
+	return copy(env), copy(env)
+end
+
+-- the paths in the expression, which are what a refinement of it can be about
+function M.CollectPaths(analyzer--[[#: any]], node--[[#: any]], out--[[#: List<|Path|>]], seen--[[#: Map<|Path, true|>]])
+	if lua_type(node) ~= "table" or not node.Type then return end
+
+	local path = M.PathOf(analyzer, node)
+
+	if path then
+		while path and not seen[path] do
+			seen[path] = true
+			table.insert(out, path)
+			path = path.parent
+		end
+	end
+
+	if node.Type == "expression_function" or node.Type == "expression_short_function" then
+		return
+	end
+
+	for _, key in ipairs({"left", "right", "expression"}) do
+		local child = node[key]
+
+		if lua_type(child) == "table" and child.Type then M.CollectPaths(analyzer, child, out, seen) end
+	end
+
+	if lua_type(node.expressions) == "table" then
+		for _, child in ipairs(node.expressions) do
+			M.CollectPaths(analyzer, child, out, seen)
+		end
+	end
+end
+
+return M
