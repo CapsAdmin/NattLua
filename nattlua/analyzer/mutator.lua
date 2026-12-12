@@ -153,7 +153,7 @@ do
 		if mut.scope == scope then return false end
 
 		local test_scope_b = mut.scope:FindFirstConditionalScope()
-		return test_scope_b and
+		return test_scope_b ~= nil and
 			test_scope_b ~= test_scope_a and
 			obj.Type ~= "table" and
 			test_scope_a:TracksSameAs(test_scope_b, obj)
