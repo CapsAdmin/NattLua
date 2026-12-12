@@ -491,8 +491,8 @@ function META:ParseRootNode()--[[#: Node]]
 	return node
 end
 
-function META:ParseStatement()--[[#: Node | nil]]
-	if self:IsTokenType("end_of_file") then return end
+function META:ParseStatement()--[[#: Node | false]]
+	if self:IsTokenType("end_of_file") then return false end
 
 	local node = self:ParseDebugCodeStatement() or
 		self:ParseReturnStatement() or
