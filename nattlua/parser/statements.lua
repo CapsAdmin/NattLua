@@ -127,14 +127,26 @@ return function(META--[[#: ref any]])
 			return self:IsTokenOffset("<|", offset)
 		end
 
+		-- a function statement has a name, which is an empty one where it is missing
+		local function expect_function_name(self--[[#: any]])--[[#: Node]]
+			local name = self:ParseFunctionNameIndex()
+
+			if name then return name end
+
+			self:ErrorExpected("a name")
+			local node = self:StartNode("expression_value")
+			node.value = self:NewToken("letter", "")
+			return self:EndNode(node)
+		end
+
 		function META:ParseFunctionStatement()--[[#: Node | false]]
 			if not self:IsToken("function") then return false end
 
 			local node = self:StartNode(is_type_function_statement(self) and "statement_type_function" or "statement_function")
 			node.tokens["function"] = self:ExpectToken("function")
-			node.expression = self:ParseFunctionNameIndex()
+			node.expression = expect_function_name(self)
 
-			if node.expression and node.expression.Type == "expression_binary_operator" then
+			if node.expression.Type == "expression_binary_operator" then
 				node.self_call = node.expression.right.self_call or false
 			end
 
@@ -168,21 +180,18 @@ return function(META--[[#: ref any]])
 				node.tokens["^"] = self:ParseToken()
 			end
 
-			node.expression = self:ParseFunctionNameIndex()
+			node.expression = expect_function_name(self)
 
-			-- without a name the body says what is expected
-			if node.expression then
-				do -- hacky
-					if node.expression.Type == "expression_binary_operator" and node.expression.left then
-						node.expression.left.standalone_letter = node
-						node.expression.left.force_upvalue = force_upvalue
-					else
-						node.expression.standalone_letter = node
-						node.expression.force_upvalue = force_upvalue
-					end
-
-					if node.expression.value.sub_type == ":" then node.self_call = true end
+			do -- hacky
+				if node.expression.Type == "expression_binary_operator" and node.expression.left then
+					node.expression.left.standalone_letter = node
+					node.expression.left.force_upvalue = force_upvalue
+				else
+					node.expression.standalone_letter = node
+					node.expression.force_upvalue = force_upvalue
 				end
+
+				if node.expression.value.sub_type == ":" then node.self_call = true end
 			end
 
 			self:ParseAnalyzerFunctionBody(node, true)
