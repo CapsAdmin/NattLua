@@ -466,7 +466,7 @@ function META:ParseRootNode()--[[#: Node]]
 		end
 
 		if imported_index and imported_index ~= true then
-			local root = self.RootStatement--[[# as Node]]
+			local root = assert(self.RootStatement, "parsed outside of a root")
 			root.imports = root.imports or {}
 
 			for _, import in ipairs(imported_index.imports) do

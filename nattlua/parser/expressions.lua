@@ -1190,11 +1190,12 @@ return function(META--[[#: ref any]])
 			node.import_expression = not node.require_expression
 			node.cache_imports_like_require = node.import_expression and self.config.cache_imports_like_require or false
 			node.path = path
-			local root_node = (
-					self.config.root_statement_override_data or
+			local root_node = assert(
+				self.config.root_statement_override_data or
 					self.config.root_statement_override or
-					self.RootStatement
-				)--[[# as Node]]
+					self.RootStatement,
+				"parsed outside of a root"
+			)
 			root_node.imported = root_node.imported or {}
 			local imported = root_node.imported
 			node.key = tkname.sub_type == "require" and
@@ -1262,7 +1263,7 @@ return function(META--[[#: ref any]])
 				return
 			end
 
-			local root = self.RootStatement--[[# as Node]]
+			local root = assert(self.RootStatement, "parsed outside of a root")
 			root.imports = root.imports or {}
 			table_insert(root.imports, node)
 		end
@@ -1286,7 +1287,7 @@ return function(META--[[#: ref any]])
 			self.imported = self.imported or {}
 			local key = "DATA_" .. node.path
 			node.key = key
-			local root_node = (self.config.root_statement_override or self.RootStatement)--[[# as Node]]
+			local root_node = assert(self.config.root_statement_override or self.RootStatement, "parsed outside of a root")
 			root_node.imported = root_node.imported or {}
 			local imported = root_node.imported
 			root_node.data_import = true
@@ -1365,7 +1366,7 @@ return function(META--[[#: ref any]])
 
 			if (_G.dont_hoist_import--[[# as number | nil]]) and (_G.dont_hoist_import--[[# as number]]) > 0 then return end
 
-			local root = self.RootStatement--[[# as Node]]
+			local root = assert(self.RootStatement, "parsed outside of a root")
 			root.imports = root.imports or {}
 			table_insert(root.imports, node)
 			return node
