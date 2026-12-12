@@ -223,6 +223,24 @@ local function check_input(self--[[#: Analyzer]], obj--[[#: TypeObject]], input-
 	end
 end
 
+-- what a function that says what it returns gives, a table of the type it says is checked when it is written to
+-- like the value of a local that is declared with a type
+local function values_of_return_type(obj--[[#: TFunction]], output_signature--[[#: TTuple]])--[[#: TTuple]]
+	local values = output_signature:CopyForReturn()
+
+	if not obj:IsExplicitOutputSignature() then return values end
+
+	for i, v in ipairs(values:GetData()) do
+		local declared = output_signature:GetData()[i]
+
+		if v.Type == "table" and declared and declared.Type == "table" and not v:GetContract() then
+			v:SetContract(declared)
+		end
+	end
+
+	return values
+end
+
 local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])--[[#: (TTuple, nil) | (false, Reason)]]
 	local function_node = (obj--[[# as TFunction]]):GetFunctionBodyNode()--[[# as Node]]
 	local is_generic_function = function_node.identifiers_typesystem
@@ -898,7 +916,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 	if function_node.environment == "typesystem" then return output end
 
-	local contract = output_signature:CopyForReturn()
+	local contract = values_of_return_type(obj--[[# as TFunction]], output_signature)
 
 	-- if a return type is marked with ref, it will pass the ref value back to the caller
 	-- a bit like generics
@@ -914,4 +932,5 @@ end
 return {
 	Call = call_body,
 	CheckInput = check_input,
+	ValuesOfReturnType = values_of_return_type,
 }

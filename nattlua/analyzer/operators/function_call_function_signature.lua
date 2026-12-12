@@ -6,6 +6,7 @@
 local ipairs = ipairs
 local error_messages = require("nattlua.error_messages")
 local table_unpack = _G.table.unpack or _G.unpack
+local values_of_return_type = require("nattlua.analyzer.operators.function_call_body").ValuesOfReturnType
 return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])--[[#: (TTuple, nil) | (false, Reason)]]
 	do
 		local new_tup, errors = input:SubsetOrFallbackWithTuple((obj--[[# as TFunction]]):GetInputSignature())
@@ -26,6 +27,5 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 		end
 	end
 
-	local ret = ((obj--[[# as TFunction]]):GetOutputSignature()):CopyForReturn()
-	return ret
+	return values_of_return_type(obj--[[# as TFunction]], (obj--[[# as TFunction]]):GetOutputSignature())
 end

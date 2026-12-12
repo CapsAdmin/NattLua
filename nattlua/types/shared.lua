@@ -67,21 +67,17 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 			local contract = a:GetContract()
 
 			if contract and contract.Type == "table" and (contract--[[# as TTable]]).Name then
+				-- a value of a named type is equal to the type itself, which has the name and no contract
 				local b_contract = (b--[[# as TTable]]):GetContract()
+				local b_name = b_contract and (b_contract--[[# as TTable]]).Name or (b--[[# as TTable]]).Name
 
-				if not b_contract or not (b_contract--[[# as TTable]]).Name then
-					return false, "contract name mismatch"
-				end
+				if not b_name then return false, "contract name mismatch" end
 
 				return (
 						(
 							contract
 						--[[# as TTable]]).Name
-					--[[# as TBaseType]]):GetData() == (
-						(
-							b_contract
-						--[[# as TTable]]).Name
-					--[[# as TBaseType]]):GetData(),
+					--[[# as TBaseType]]):GetData() == (b_name--[[# as TBaseType]]):GetData(),
 				"contract names match"
 			end
 		end

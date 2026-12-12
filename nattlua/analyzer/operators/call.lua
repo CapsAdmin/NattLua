@@ -350,7 +350,7 @@ do
 
 			if self.scope and self.scope.throws then analyzer:EndFlow() end
 
-			return (self:GetOutputSignature()):CopyForReturn()
+			return call_body.ValuesOfReturnType(self, self:GetOutputSignature())
 		end
 
 		if
@@ -382,7 +382,7 @@ do
 
 			if self.scope and self.scope.throws then analyzer:EndFlow() end
 
-			return (self:GetOutputSignature()):CopyForReturn()
+			return call_body.ValuesOfReturnType(self, self:GetOutputSignature())
 		end
 
 		local recursively_called = analyzer:PushCallFrame(self, call_node, not_recursive_call)

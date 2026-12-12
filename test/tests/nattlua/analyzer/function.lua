@@ -1157,3 +1157,45 @@ analyze[[
     attest.expect_diagnostic("error", "is not a subset of")
     F({foo = "bad"})
 ]]
+-- what a function that declares what it returns gives is of that type, what is written to it is checked
+analyze(
+	[[
+    local function new(): {x = number}
+        return {x = 1}
+    end
+    local t = new()
+    t.x = "hello"
+]],
+	"\"hello\" is not a subset of number"
+)
+analyze(
+	[[
+    local function new(): {x = number}
+        return {x = 1}
+    end
+    local t = new()
+    t.y = true
+]],
+	"y"
+)
+analyze[[
+    -- a function that does not say what it returns gives what it returns, which can be added to
+    local function make()
+        return {x = 1}
+    end
+    local u = make()
+    u.y = true
+    attest.equal(u.y, true)
+]]
+analyze(
+	[[
+    -- a function with typed arguments is analyzed once, what the calls after the first give is of the type too
+    local function new(a: number): {x = number}
+        return {x = a}
+    end
+    local t1 = new(1)
+    local t2 = new(2)
+    t2.x = "hello"
+]],
+	"\"hello\" is not a subset of number"
+)
