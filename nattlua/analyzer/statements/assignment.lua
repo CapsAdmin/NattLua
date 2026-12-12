@@ -54,7 +54,7 @@ local function check_type_against_contract(val--[[#: TypeObject]], contract--[[#
 end
 
 return {
-	AnalyzeAssignment = function(self--[[#: Analyzer]], statement--[[#: Node]])
+	AnalyzeAssignment = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_assignment"] | Nodes["statement_local_assignment"] ]])
 		local left = {}
 		-- a value that is missing, like the values after the end of a tuple, is false
 		local right = {}--[[# as List<|TypeObject | false|>]]

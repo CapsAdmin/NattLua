@@ -1,5 +1,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
+-- the kinds of nodes that make a function
+--[[#local type FunctionNode = Nodes["expression_function"] | Nodes["expression_short_function"] | Nodes["expression_analyzer_function"] | Nodes["expression_type_function"] | Nodes["expression_function_signature"] | Nodes["statement_local_function"] | Nodes["statement_local_analyzer_function"] | Nodes["statement_local_type_function"] | Nodes["statement_function"] | Nodes["statement_analyzer_function"] | Nodes["statement_type_function"] ]]
 local tostring = tostring
 local Union = require("nattlua.types.union").Union
 local Table = require("nattlua.types.table").Table
@@ -22,7 +24,7 @@ local function collect_modifiers(modifiers--[[#: any]])
 	return out
 end
 
-local function analyze_arguments(self--[[#: Analyzer]], node--[[#: Node]], func--[[#: any]])
+local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]], func--[[#: any]])
 	local args = {}
 	-- the self of a method of a class or of something with a contract is typed by that, otherwise it is any or the
 	-- table it is defined on. This is the self of a method that is never called, a call gives it the receiver
@@ -178,7 +180,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: Node]], func-
 	return Tuple(args), typed_self
 end
 
-local function analyze_return_types(self--[[#: Analyzer]], node--[[#: Node]], func--[[#: any]])
+local function analyze_return_types(self--[[#: Analyzer]], node--[[#: FunctionNode]], func--[[#: any]])
 	local ret = {}--[[# as List<|TypeObject|>]]
 
 	if node.return_types then
@@ -206,7 +208,7 @@ local function analyze_return_types(self--[[#: Analyzer]], node--[[#: Node]], fu
 	return Tuple(ret)
 end
 
-local function has_explicit_arguments(node--[[#: Node]])
+local function has_explicit_arguments(node--[[#: FunctionNode]])
 	if
 		node.Type == "expression_analyzer_function" or
 		node.Type == "statement_analyzer_function" or
@@ -235,14 +237,14 @@ local function has_explicit_arguments(node--[[#: Node]])
 	return false
 end
 
-local function has_explicit_return_type(node--[[#: Node]])
+local function has_explicit_return_type(node--[[#: FunctionNode]])
 	if node.return_types then return true end
 
 	return false
 end
 
 return {
-	AnalyzeFunction = function(self--[[#: Analyzer]], node--[[#: Node]])
+	AnalyzeFunction = function(self--[[#: Analyzer]], node--[[#: FunctionNode]])
 		local obj = Function()
 		obj:SetUpvaluePosition(self:IncrementUpvaluePosition())
 		obj:SetScope(self:GetScope())

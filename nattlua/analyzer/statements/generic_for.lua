@@ -1,5 +1,5 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local table = _G.table
 local ipairs = ipairs
@@ -10,7 +10,7 @@ local Any = require("nattlua.types.any").Any
 local error_messages = require("nattlua.error_messages")
 local math_huge = math.huge
 return {
-	AnalyzeGenericFor = function(self--[[#: Analyzer]], statement--[[#: Node]])
+	AnalyzeGenericFor = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_generic_for"] ]])
 		local args = self:AnalyzeExpressions(statement.expressions)
 		local callable_iterator = table.remove(args, 1)--[[# as TypeObject | nil]]
 

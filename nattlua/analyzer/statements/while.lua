@@ -1,5 +1,5 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 local error_messages = require("nattlua.error_messages")
 local ipairs = _G.ipairs
 
@@ -40,7 +40,7 @@ end
 
 return {
 	AnalyzeNextTimes = analyze_next_times,
-	AnalyzeWhile = function(self--[[#: Analyzer]], statement--[[#: Node]])
+	AnalyzeWhile = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_while"] ]])
 		local obj = self:AnalyzeConditionalExpression(statement.expression)
 
 		if obj:IsCertainlyFalse() then

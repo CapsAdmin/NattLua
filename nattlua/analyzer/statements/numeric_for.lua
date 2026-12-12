@@ -1,5 +1,5 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TNumber } = import("~/nattlua/types/kinds.lua")]]
 local ipairs = ipairs
@@ -57,7 +57,7 @@ local function get_largest_number(obj--[[#: TypeObject]])--[[#: number | nil]]
 end
 
 return {
-	AnalyzeNumericFor = function(self--[[#: Analyzer]], statement--[[#: Node]])
+	AnalyzeNumericFor = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_numeric_for"] ]])
 		-- a loop that has a value that is not a number goes on as if the value was a number that is not known,
 		-- or as if there was no step, as that can't be counted with
 		local init = analyze_number(self, statement.expressions[1], "initial value") or Number()

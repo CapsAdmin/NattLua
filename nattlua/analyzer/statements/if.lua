@@ -1,5 +1,5 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 -- what is known of a branch of an if, the conditions are analyzed before any of the branches
@@ -16,7 +16,7 @@ local Union = require("nattlua.types.union").Union
 local error_messages = require("nattlua.error_messages")
 local table_insert = _G.table.insert
 return {
-	AnalyzeIf = function(self--[[#: Analyzer]], statement--[[#: Node]])
+	AnalyzeIf = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_if"] ]])
 		local prev_obj = nil--[[# as TypeObject | nil]]
 		local blocks = {}--[[# as List<|Block|>]]
 		-- the scopes of this time the if is run, see LexicalScope:IsSameIfExecution

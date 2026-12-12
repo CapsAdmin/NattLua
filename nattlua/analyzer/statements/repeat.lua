@@ -1,11 +1,11 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 -- Enhanced repeat loop implementation using context management
 local error_messages = require("nattlua.error_messages")
 local True = require("nattlua.types.symbol").True
 local analyze_next_times = require("nattlua.analyzer.statements.while").AnalyzeNextTimes
 return {
-	AnalyzeRepeat = function(self--[[#: Analyzer]], statement--[[#: Node]])
+	AnalyzeRepeat = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_repeat"] ]])
 		-- Analyze the until condition first to understand what we're dealing with
 		local condition_obj = self:AnalyzeConditionalExpression(statement.expression)
 		-- the body is run at least once, what the until condition is only says if it is run again
