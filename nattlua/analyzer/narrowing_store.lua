@@ -20,6 +20,9 @@ META.__index = META
 	contexts = List<|{kind = "truthy" | "falsy", id = number}|>,
 	context_count = number,
 	inherited_context = any,
+	-- the entries that are recorded from this on are of the body of the function, which the context it is called in is
+	-- not the context of
+	inherited_from = number,
 	inverted_depth = number,
 	not_negatable = boolean,
 	partly_unknown = boolean,
@@ -41,6 +44,7 @@ function META.new()
 			context_count = 0--[[# as number]],
 			-- the context a function is called in, "truthy" or "falsy", for its body to fall back on
 			inherited_context = false,
+			inherited_from = 0,
 			inverted_depth = 0--[[# as number]],
 			not_negatable = false--[[# as boolean]],
 			partly_unknown = false--[[# as boolean]],
@@ -512,7 +516,11 @@ do
 	local function context_of(store--[[#: NarrowingStore]], seq--[[#: number]])--[[#: "truthy" | "falsy" | false]]
 		local contexts = store.contexts
 
-		if not contexts[1] then return store.inherited_context end
+		if not contexts[1] then
+			if seq >= store.inherited_from then return false end
+
+			return store.inherited_context
+		end
 
 		for _, context in ipairs(contexts) do
 			if context.id > seq then return context.kind end
@@ -647,6 +655,7 @@ function META:StashTrackedChanges()
 		self.inherited_context,
 		self.inverted_depth,
 		#self.tracked_objects,
+		self.inherited_from,
 	}
 
 	if (self:IsTruthyExpressionContext()--[[# as boolean]]) then
@@ -656,6 +665,9 @@ function META:StashTrackedChanges()
 	end
 
 	self.contexts = {}
+	-- what is recorded after this is of the body, what was recorded before is what the caller knows
+	self.context_count = self.context_count + 1
+	self.inherited_from = self.context_count
 	-- not f() inverts what f returns, not the conditions in the body of f
 	self.inverted_depth = 0--[[# as number]]
 end
@@ -667,6 +679,7 @@ function META:PopStashedTrackedChanges()
 	stash[#stash] = nil--[[# as any]]
 	self.tracked_objects, self.tracked_objects_done = t[1], t[2]
 	self.contexts, self.inherited_context, self.inverted_depth = t[3], t[4], t[5]
+	self.inherited_from = t[7]
 	-- what was tracked while it was stashed was added to these lists, and is not what the caller knows when it is back
 	-- (the body clears its own lists when it is done with a statement, that are these as long as it did not)
 	local list = self.tracked_objects--[[# as List<|any|>]]
