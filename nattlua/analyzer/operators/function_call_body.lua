@@ -617,7 +617,12 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				end
 
 				-- this will error down the line if something is wrong with the input signature
-				self:CreateLocalValue(identifier.value:GetValueString(), val):SetParameterNode(identifier)
+				local upvalue = self:CreateLocalValue(identifier.value:GetValueString(), val)
+				upvalue:SetParameterNode(identifier)
+
+				if identifier.type_expression then
+					upvalue:SetDeclaredContract(val:GetContract() or false)
+				end
 			end
 		end
 

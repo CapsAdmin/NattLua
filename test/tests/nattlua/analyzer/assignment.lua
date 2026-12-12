@@ -191,3 +191,36 @@ analyze(
 ]],
 	"cannot be called"
 )
+analyze[[
+    -- a variable without a type is not declared as the class of the instance it was given
+    local META = {}
+    META.__index = META
+    local type A = {@Name = "A", @MetaTable = META, kind = "a"}
+    local type B = {@Name = "B", @MetaTable = META, kind = "b"}
+    type META.@SelfArgument = A | B
+    function META.NewA(): A return setmetatable({kind = "a"}, META) end
+    function META.NewB(): B return setmetatable({kind = "b"}, META) end
+    function META:Method() end
+
+    local x = META.NewA()
+    x:Method()
+    x = META.NewB()
+    local y
+
+    if math.random() > 0.5 then y = META.NewA() else y = META.NewB() end
+]]
+analyze(
+	[[
+    local x: number = 1
+    x = "a"
+]],
+	"string is not a subset of number"
+)
+analyze(
+	[[
+    local function f(p: number)
+        p = "b"
+    end
+]],
+	"string is not a subset of number"
+)

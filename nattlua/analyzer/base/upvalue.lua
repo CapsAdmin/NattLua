@@ -31,6 +31,9 @@ META:GetSet("Identifier", false--[[# as any]])
 -- variable that is made for every call is another than the one of the parameter in its signature
 META:GetSet("ParameterNode", false--[[# as any]])
 META:IsSet("FromForLoop", false--[[# as boolean]])
+-- the type the variable is declared with, local x: T or a parameter x: T, which what is assigned to it is checked
+-- against. The type of what it was last given is not, an instance of a class is not declared as the class
+META:GetSet("DeclaredContract", false--[[# as any]])
 
 function META:SetTruthyFalsyUnion(t--[[#: any]], f--[[#: any]])
 	self.truthy_falsy_union = {truthy = t, falsy = f}
@@ -133,6 +136,7 @@ function META.New(obj--[[#: any]])
 		Value = false,
 		Key = false,
 		FromForLoop = false,
+		DeclaredContract = false,
 		Immutable = false,
 		Shadow = false,
 		Position = false,

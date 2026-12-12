@@ -363,6 +363,10 @@ return {
 
 				-- local assignment: local a = 1
 				local result_upvalue = self:CreateLocalValue(exp_key.value:GetValueString(), val, immutable, exp_key, tuple_sources[left_pos])
+
+				if exp_key.type_expression then
+					result_upvalue:SetDeclaredContract(val:GetContract() or false)
+				end
 				-- Track arithmetic dependencies for narrowing propagation
 				local exp_val = statement.right and statement.right[1]
 
@@ -518,8 +522,14 @@ return {
 					if self:IsRuntime() then -- check for any previous upvalues
 						-- what the variable was declared with says what it can be, not what it is narrowed to here
 						local upvalue = self:FindLocalUpvalue(key)
-						local existing_value = upvalue and upvalue:GetValue() or self:GetLocalOrGlobalValue(key)
-						local contract = existing_value and existing_value:GetContract()
+						local contract
+
+						if upvalue then
+							contract = upvalue:GetDeclaredContract()
+						else
+							local existing_value = self:GetLocalOrGlobalValue(key)
+							contract = existing_value and existing_value:GetContract()
+						end
 
 						-- nothing, from code that is not reached with any value, is not checked against it
 						if contract and not (val.Type == "union" and val:IsEmpty()) then
