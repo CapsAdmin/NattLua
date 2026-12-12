@@ -629,7 +629,6 @@ local function apply(
 		end
 
 		-- what the narrowing already says is not written again, which would end what it knows of the path with others
-		-- after the if only variables are written, a field of a table that others have is what it is to them too
 		-- a path that can't be anything is not written, the analyzer decides on its own whether the code is run. In an
 		-- expression what is tracked of a path is not read when it is written, so a wider type is not written over it
 		local old_obj = refinement.TypeOf(old_ctx, {}, path)
@@ -637,7 +636,6 @@ local function apply(
 
 		if
 			not skip[root.name] and
-			not (after and path.parent) and
 			not is_empty(obj) and
 			rel ~= "same" and
 			not (written and rel == "old narrower")

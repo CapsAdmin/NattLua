@@ -501,3 +501,13 @@ test("type(x) compared with a variable that is a constant narrows x like the con
 	]]
 	equal(r["then x"].new, "\"1\"")
 end)
+
+test("applied, after an if whose branch returns a field is what the condition says when it is false", function()
+	applied[[
+		local function f(t: {foo = nil | number})
+			if not t.foo then return end
+
+			attest.equal(t.foo, _ as number)
+		end
+	]]
+end)
