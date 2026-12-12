@@ -541,3 +541,17 @@ test("applied, the worlds of both sides of an and are what is true together", fu
 		end
 	]]
 end)
+
+test("applied, a pointer that is == nil is NULL, and one that is ~= nil is not", function()
+	applied[[
+		local ffi = require("ffi")
+		local p = ffi.new<|"struct {int x;} *"|>
+
+		if p == nil then
+			attest.expect_diagnostic<|"error", "attempt to index null cdata"|>
+			local x = p.x
+		else
+			local x = p.x
+		end
+	]]
+end)

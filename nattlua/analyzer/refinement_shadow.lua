@@ -246,6 +246,17 @@ local function fewer_tables(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#
 	return new_count < old_count
 end
 
+-- the number of values that are known to be or not to be a NULL pointer
+local function null_pointers(obj--[[#: TypeObject]])--[[#: number]]
+	local count = 0
+
+	for _, member in ipairs(obj.Type == "union" and obj:GetData() or {obj}) do
+		if member.Type == "table" and member:GetNullPointer() ~= nil then count = count + 1 end
+	end
+
+	return count
+end
+
 local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil]])--[[#: string]]
 	if not old or not new then return "unknown" end
 
@@ -263,6 +274,9 @@ local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil
 
 		-- some of the tables, which their structure can make look like all of them ({} and {a = nil | number})
 		if fewer_tables(old, new) then return "new narrower" end
+
+		-- a pointer that is known to be NULL or not to be is the pointer that could be either
+		if null_pointers(old) < null_pointers(new) then return "new narrower" end
 
 		return "same"
 	end

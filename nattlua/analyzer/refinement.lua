@@ -561,12 +561,24 @@ end
 local function equal_literal(ctx--[[#: Context]], env--[[#: Refinement]], path--[[#: Path]], literal--[[#: TypeObject]])--[[#: (Refinement, Refinement) | nil]]
 	local obj = M.TypeOf(ctx, env, path)
 
-	if not obj or has_cdata(obj) then return nil end
+	if not obj then return nil end
+
+	local cdata = has_cdata(obj)
+
+	-- a pointer is == nil when it is NULL, which is a flag of the cdata and not a value it can be
+	if cdata and not (literal.Type == "symbol" and literal:IsNil()) then return nil end
 
 	local when_true, when_false = {}, {}
 
 	for _, member in ipairs(members(obj)) do
-		if member.Type == "any" then
+		if cdata and member.Type == "table" and (member:GetLuaType() == "cdata" or member.TypeOverride == "cdata") then
+			local null = member:Copy()
+			null:SetNullPointer(true)
+			table.insert(when_true, null)
+			local not_null = member:Copy()
+			not_null:SetNullPointer(false)
+			table.insert(when_false, not_null)
+		elseif member.Type == "any" then
 			table.insert(when_true, member)
 			table.insert(when_false, member)
 		elseif member:IsLiteral() then
