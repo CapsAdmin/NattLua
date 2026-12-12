@@ -1259,9 +1259,10 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 
 			forked_store:PropagateUntilFixedPoint(self:GetScope())
 
-			-- what the left side says when it is false is written in the scope of the right side, which a condition does not
-			-- have, the narrowing store says it there
-			local written = refined and scope and self.refinement_shadow:ApplyExpression(self, refined, false)
+			-- what the left side says when it is false is written in the scope of the right side, which is only run when
+			-- it is false. In a condition it is a scope of its own
+			local refined_scope = refined and not scope and self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
+			local written = refined and self.refinement_shadow:ApplyExpression(self, refined, false)
 			self.LEFT_SIDE_OR = l
 			self.narrowing_store:PushFalsyExpressionContext()
 			r = self:AnalyzeExpression(node.right)
@@ -1269,6 +1270,8 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 			self.LEFT_SIDE_OR = false
 
 			if written then self.refinement_shadow:EndExpression(self, written) end
+
+			if refined_scope then self:PopConditionalScope() end
 
 			if r.Type == "union" then
 				self.narrowing_store:TrackUpvalueUnion(r, r:GetTruthy(), r:GetFalsy(), nil, self)
