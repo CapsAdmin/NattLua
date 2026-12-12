@@ -1074,6 +1074,23 @@ function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], 
 		local t, f = call(analyzer, ctx, node, env)
 
 		if t and f then return t, f end
+
+		-- a call that gives what it is given (attest.equal(x, T)) is true when what it is given is
+		local value_of = ctx.value
+
+		if value_of and not ctx.bindings then
+			local value = value_of(node)
+
+			if value and value.Type == "tuple" then value = value:GetWithNumber(1) end
+
+			if value then
+				for _, arg in ipairs(node.expressions) do
+					if value_of(arg) == value and M.PathOf(analyzer, arg, nil, value_of) then
+						return M.Refine(analyzer, ctx, arg, env)
+					end
+				end
+			end
+		end
 	end
 
 	local path = M.PathOf(analyzer, node, ctx.bindings, ctx.value)
@@ -1129,6 +1146,8 @@ function M.CollectValueNodes(analyzer--[[#: any]], node--[[#: any]], out--[[#: M
 		M.CollectValueNodes(analyzer, node.right, out)
 	elseif node.Type == "expression_postfix_call" then
 		out[node.left] = false
+		-- what it gives, which can be what it is given, see Refine
+		out[node] = false
 
 		for _, arg in ipairs(node.expressions) do
 			out[arg] = false

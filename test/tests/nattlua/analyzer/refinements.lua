@@ -620,3 +620,13 @@ test("applied, type(t[k]) narrows t[k] where k is a variable", function()
 		end
 	]]
 end)
+
+test("applied, a call that gives what it is given is true when what it is given is", function()
+	applied[[
+		local tbl = {} as {foo = nil | {bar = 1337 | false}}
+
+		if tbl.foo and attest.equal(tbl.foo.bar, _ as 1337 | false) then
+			attest.equal(tbl.foo.bar, 1337)
+		end
+	]]
+end)
