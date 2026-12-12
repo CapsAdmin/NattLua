@@ -1,7 +1,7 @@
 --[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
 --[[#local type { TTable } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local ipairs = ipairs
 local tostring = tostring
@@ -510,7 +510,7 @@ return {
 						left = statement.left[1],
 						right = statement.right[1],
 						parent = statement,
-					}--[[# as Node]] -- what the binary operation reads of a node is what is set here
+					}--[[# as Nodes["expression_binary_operator"] ]] -- what the binary operation reads of a node is what is set here
 					-- Analyze the binary operation to get the result type
 					local result = self:AssertWithNode(bop, Binary(self, bop))
 					-- Assign the result back to the variable

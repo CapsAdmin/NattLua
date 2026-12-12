@@ -1,5 +1,5 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
@@ -105,7 +105,7 @@ end
 
 return {
 	LookupValue = lookup_value,
-	AnalyzeAtomicValue = function(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeObject]]
+	AnalyzeAtomicValue = function(self--[[#: Analyzer]], node--[[#: Nodes["expression_value"] ]])--[[#: TypeObject]]
 		local tk = node.value
 
 		if tk.sub_type == "nil" then

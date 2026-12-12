@@ -1,5 +1,5 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TNumber, TRange, TString, TUnion, TTable } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
@@ -1044,7 +1044,7 @@ local function first_values(obj--[[#: TypeObject]])--[[#: TypeObject]]
 	return obj
 end
 
-local function binary_node(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (TypeObject, nil) | (false, Reason | string)]]
+local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_binary_operator"] ]])--[[#: (TypeObject, nil) | (false, Reason | string)]]
 	local op = node.value:GetValueString()
 	local l = nil--[[# as TypeObject | nil]]
 	local r = nil--[[# as TypeObject | nil]]
@@ -1293,7 +1293,7 @@ return {
 	AsNumeric = as_numeric,
 	BinaryCustom = BinaryWithUnion,
 	BinaryInner = Binary,
-	Binary = function(self--[[#: Analyzer]], node--[[#: Node]])--[[#: (TypeObject, nil) | (false, Reason | string)]]
+	Binary = function(self--[[#: Analyzer]], node--[[#: Nodes["expression_binary_operator"] ]])--[[#: (TypeObject, nil) | (false, Reason | string)]]
 		local op = node.value:GetValueString()
 
 		if op == "and" or op == "or" then

@@ -1,4 +1,4 @@
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTuple, TTable } = import("~/nattlua/types/kinds.lua")]]
@@ -36,7 +36,7 @@ local function metatable_function(analyzer--[[#: Analyzer]], meta_method--[[#: s
 	end
 end
 
-local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Node]], r--[[#: TypeObject]])--[[#: (TypeObject, nil) | (false, Reason)]]
+local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Nodes["expression_prefix_operator"] ]], r--[[#: TypeObject]])--[[#: (TypeObject, nil) | (false, Reason)]]
 	local op = node.value:GetValueString()
 
 	if r.Type == "tuple" then r = r:GetWithNumber(1) or Nil() end
@@ -133,7 +133,7 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Node]], r--[[#: Type
 end
 
 return {
-	Prefix = function(analyzer--[[#: any]], node--[[#: Node]])
+	Prefix = function(analyzer--[[#: any]], node--[[#: Nodes["expression_prefix_operator"] ]])
 		if analyzer:IsTypesystem() then
 			if node.value.sub_type == "typeof" then
 				analyzer:PushAnalyzerEnvironment("runtime")

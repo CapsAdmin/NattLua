@@ -1,4 +1,4 @@
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local class = require("nattlua.other.class")
@@ -78,7 +78,7 @@ do
 
 	-- goto continue with ::continue:: as the last statement of a loop it is in is a continue, of that loop or out of
 	-- the loops in it, the code after it in the loop it is in runs when it is not taken either way
-	local function jumps_to_end_of_loop(node--[[#: Node]])--[[#: boolean]]
+	local function jumps_to_end_of_loop(node--[[#: Nodes["statement_goto"] ]])--[[#: boolean]]
 		local name = node.tokens["identifier"]:GetValueString()
 		local current = node
 
