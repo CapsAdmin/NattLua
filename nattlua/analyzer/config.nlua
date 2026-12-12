@@ -25,5 +25,8 @@ local type AnalyzerConfig = {
 	type_report = boolean,
 	-- what the refinements of the conditions of ifs say is compared with what the narrowing gives, see refinement_shadow.lua
 	refinement_shadow = boolean,
+	-- what the refinements of the conditions of ifs say of the paths in them is what they are in the branches and after
+	-- the if, over what the narrowing gives (NATTLUA_REFINEMENTS=1 sets it for every analysis), see refinement.lua
+	apply_refinements = boolean,
 }
 return Partial<|AnalyzerConfig|>

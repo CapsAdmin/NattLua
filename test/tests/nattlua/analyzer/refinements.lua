@@ -110,3 +110,61 @@ test("a condition with a call in it is not modeled", function()
 	]]
 	equal(shadow.counts.modeled["then"], nil)
 end)
+
+-- the code is analyzed with what the refinements say applied, and is to report nothing
+local function applied(code)
+	local compiler = nl.Compiler(code, "refinements")
+	local analyzer = require("nattlua.analyzer.analyzer").New({apply_refinements = true})
+	local ok, err = compiler:Analyze(analyzer)
+
+	if not ok then error(err, 2) end
+end
+
+test("applied, a comparison with a constant narrows to the constant", function()
+	applied[[
+		local function f(s: false | string)
+			if s == "x" then
+				attest.equal(s, _ as "x")
+			end
+		end
+	]]
+end)
+
+test("applied, after a branch of x ~= y returns x is y", function()
+	applied[[
+		local x = _ as 1 | 2 | 3
+		if x == 1 then return end
+		attest.equal(x, _ as 2 | 3)
+		if x ~= 3 then return end
+		attest.equal(x, _ as 3)
+	]]
+end)
+
+test("applied, what one part of an or says does not hold in the branch", function()
+	applied[[
+		local function f(a: "x" | "y", c: boolean)
+			if a == "x" or c then
+				attest.equal(a, _ as "x" | "y")
+			end
+		end
+	]]
+end)
+
+test("applied, a constant in a condition says the other part is what is true", function()
+	applied[[
+		local a = _ as 1 | nil
+		if a or true and a or false then
+			attest.equal(a, _ as 1)
+		end
+	]]
+end)
+
+test("applied, type(x) narrows any to that type", function()
+	applied[[
+		local function f(x: any)
+			if type(x) == "boolean" then
+				attest.equal(x, _ as boolean)
+			end
+		end
+	]]
+end)

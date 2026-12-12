@@ -275,7 +275,11 @@ return {
 				self.constraint_store:RecomputeAfterMutations(self:GetScope(), self)
 			end
 
-			if shadow then shadow:CompareBranch(self, statement, block) end
+			if shadow then
+				if self.apply_refinements then shadow:ApplyBranch(self, statement, block) end
+
+				shadow:CompareBranch(self, statement, block)
+			end
 
 			self:AnalyzeStatements(block.statements)
 
@@ -295,6 +299,10 @@ return {
 		-- Clear equality constraints to prevent leaking across ifs
 		self.constraint_store:ClearEqualityConstraints()
 
-		if shadow then shadow:AfterIf(self, statement) end
+		if shadow then
+			if self.apply_refinements then shadow:ApplyAfter(self, statement) end
+
+			shadow:AfterIf(self, statement)
+		end
 	end,
 }

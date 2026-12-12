@@ -288,16 +288,9 @@ function META:EndBranch(statement--[[#: Nodes["statement_if"] ]], block--[[#: an
 	collect_assigned(block.statements, branch.assigned)
 end
 
--- after the if, where what the branches that returned did not say holds
-function META:AfterIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"] ]])
-	local state, index = self:GetState(statement)
-
-	if not state then return end
-
-	for i = #self.stack, index, -1 do
-		table_remove(self.stack, i)
-	end
-
+-- what the paths are after the if when a branch returned: what the branches that do not return say, joined, without
+-- the variables that they assign
+function META:AfterEnv(state--[[#: IfState]])--[[#: Map<|any, TypeObject|> | nil, Map<|string, true|>, boolean]]
 	local returned = false
 	local through = {}
 	local skip = {}
@@ -316,7 +309,7 @@ function META:AfterIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 		end
 	end
 
-	if not returned or not through[1] then return end
+	if not returned or not through[1] then return nil end
 
 	local env = through[1].env
 
@@ -339,7 +332,124 @@ function META:AfterIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 		env = joined
 	end
 
+	return env, skip, modeled
+end
+
+-- after the if, where what the branches that returned did not say holds
+function META:AfterIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"] ]])
+	local state, index = self:GetState(statement)
+
+	if not state then return end
+
+	for i = #self.stack, index, -1 do
+		table_remove(self.stack, i)
+	end
+
+	local env, skip, modeled = self:AfterEnv(state)
+
+	if not env then return end
+
 	self:Compare(analyzer, state, "after", env, modeled, statement, skip)
+end
+
+local function by_depth(a--[[#: {depth = number, path = any, obj = TypeObject}]], b--[[#: {depth = number, path = any, obj = TypeObject}]])
+	return a.depth < b.depth
+end
+
+-- what the refinement says of the paths it has is written over what the narrowing gave. A field is written to each
+-- of the tables that the path it is of can be, as the values of it that the field of that table can be
+local function apply(analyzer--[[#: any]], state--[[#: IfState]], env--[[#: Map<|any, TypeObject|>]], after--[[#: boolean]], skip--[[#: Map<|string, true|>]])
+	-- what can't be run is not given values, the analyzer decides on its own whether it runs it
+	if refinement.IsUnreachable(env) then return end
+
+	local paths = {}
+	local old_ctx = context_at(analyzer, analyzer:GetScope())
+
+	for path, obj in pairs(env) do
+		local depth = 0
+		local root = path
+
+		while root.parent do
+			depth = depth + 1
+			root = root.parent
+		end
+
+		-- what the narrowing already says is not written again, which would end what it knows of the path with others
+		if
+			not skip[root.name] and
+			relation(refinement.TypeOf(old_ctx, {}, path), obj) ~= "same"
+		then
+			table_insert(paths, {path = path, depth = depth, obj = obj})
+		end
+	end
+
+	-- a table is narrowed before its fields, which are written to the tables it is narrowed to
+	table.sort(paths, by_depth)
+
+	for _, entry in ipairs(paths) do
+		local path = entry.path
+		local obj = entry.obj
+
+		if not path.parent then
+			if obj.Type == "union" then obj = obj:Copy() end
+
+			if after then
+				analyzer:MutateUpvalue(path.upvalue, obj, false, true)
+				local function_scope = analyzer:GetScope():GetNearestFunctionScope()
+				function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
+				table_insert(function_scope.persistent_narrowing, {obj = path.upvalue, scope = analyzer:GetScope()})
+			else
+				analyzer:MutateUpvalue(path.upvalue, obj, true)
+			end
+		else
+			local parent = refinement.TypeOf(state.ctx, env, path.parent)
+
+			local scope = analyzer:GetScope()
+
+			for _, member in ipairs(parent and (parent.Type == "union" and parent:GetData() or {parent}) or {}) do
+				-- a field that is found in the __index of the metatable, like a method, is not one of the table
+				if
+					member.Type == "table" and
+					(
+						member:GetMutatedValue(path.key, scope) or
+						member:Get(path.key)
+					)
+				then
+					local field = state.ctx.field(member, path.key)
+					local kept = Union()
+
+					for _, value in ipairs(obj.Type == "union" and obj:GetData() or {obj}) do
+						if not field or shared.IsSubsetOf(value, field) or shared.IsSubsetOf(field, value) then
+							kept:AddType(value)
+						end
+					end
+
+					analyzer:MutateTable(member, path.key, kept:Simplify(), true)
+				end
+			end
+		end
+	end
+end
+
+-- the branch is entered, what its condition and the ones before it say is what the paths are in it
+function META:ApplyBranch(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"] ]], block--[[#: any]])
+	local state = self:GetState(statement)
+
+	if not state then return end
+
+	local branch = assert(state.branches[branch_index(statement, block)])
+	apply(analyzer, state, branch.env, false, {})
+end
+
+-- after the if, when a branch returned, what the branches that did not return say is what the paths are
+function META:ApplyAfter(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"] ]])
+	local state = self:GetState(statement)
+
+	if not state then return end
+
+	local env, skip = self:AfterEnv(state)
+
+	if env then apply(analyzer, state, env, true, skip) end
 end
 
 -- the number of comparisons of each kind and how they compare, and the ones that differ

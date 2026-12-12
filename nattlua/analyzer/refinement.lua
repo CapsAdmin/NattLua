@@ -18,6 +18,9 @@ local LNumberFromString = require("nattlua.types.number").LNumberFromString
 local True = require("nattlua.types.symbol").True
 local False = require("nattlua.types.symbol").False
 local shared = require("nattlua.types.shared")
+local Number = require("nattlua.types.number").Number
+local String = require("nattlua.types.string").String
+local Boolean = require("nattlua.types.union").Boolean
 -- a variable, or a field of what a path is with a constant key
 --[[#local type Path = {
 	upvalue = TUpvalue,
@@ -35,6 +38,12 @@ local shared = require("nattlua.types.shared")
 	modeled = boolean,
 }]]
 local M = {}
+-- the key of a refinement that says it can't be, like the true of a condition that is false
+local UNREACHABLE = {name = "unreachable"}--[[# as any]]
+
+function M.IsUnreachable(refinement--[[#: Refinement]])--[[#: boolean]]
+	return refinement[UNREACHABLE] ~= nil
+end
 
 do
 	local roots = setmetatable({}, {__mode = "k"})
@@ -148,8 +157,22 @@ local function union_of(list--[[#: List<|TypeObject|>]])--[[#: TypeObject]]
 	return Union(list):Simplify()
 end
 
--- what a field of each of the values is, nil when it is not known of one of them
+-- what is known of cdata, like whether a pointer is null, is not modeled yet
+local function has_cdata(obj--[[#: TypeObject]])--[[#: boolean]]
+	for _, member in ipairs(members(obj)) do
+		if member.Type == "table" and (member:GetLuaType() == "cdata" or member.TypeOverride == "cdata") then
+			return true
+		end
+	end
+
+	return false
+end
+
+-- what a field of each of the values is. A value that is not a table has no fields, reading one of it is an error
+-- and not a value the field can be
 local function field_of(ctx--[[#: Context]], obj--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: TypeObject | nil]]
+	if has_cdata(obj) then return nil end
+
 	local out = {}
 
 	for _, member in ipairs(members(obj)) do
@@ -157,8 +180,6 @@ local function field_of(ctx--[[#: Context]], obj--[[#: TypeObject]], key--[[#: T
 			table.insert(out, ctx.field(member, key) or Nil())
 		elseif member.Type == "any" then
 			table.insert(out, Any())
-		else
-			return nil
 		end
 	end
 
@@ -167,6 +188,8 @@ end
 
 -- what the path is in the refinement, or in the environment it is over
 function M.TypeOf(ctx--[[#: Context]], refinement--[[#: Refinement]], path--[[#: Path]])--[[#: TypeObject | nil]]
+	if refinement[UNREACHABLE] then return Union() end
+
 	local obj = refinement[path]
 
 	if obj then return obj end
@@ -228,6 +251,10 @@ end
 
 -- what is true in one or the other, for each path what it is in either
 local function join(ctx--[[#: Context]], a--[[#: Refinement]], b--[[#: Refinement]])--[[#: Refinement]]
+	if a[UNREACHABLE] then return copy(b) end
+
+	if b[UNREACHABLE] then return copy(a) end
+
 	local out = {}
 
 	for _, refinement in ipairs({a, b}) do
@@ -244,25 +271,11 @@ local function join(ctx--[[#: Context]], a--[[#: Refinement]], b--[[#: Refinemen
 	return out
 end
 
-local function keep(ctx--[[#: Context]], env--[[#: Refinement]], path--[[#: Path]], predicate--[[#: function=(TypeObject, string)>(boolean)]], name--[[#: string]])--[[#: TypeObject | nil]]
-	local obj = M.TypeOf(ctx, env, path)
-
-	if not obj then return nil end
-
-	local out = {}
-
-	for _, member in ipairs(members(obj)) do
-		if predicate(member, name) then table.insert(out, member) end
-	end
-
-	return union_of(out)
-end
-
 -- path == literal: the values that can be it, the ones that are not a constant become it
 local function equal_literal(ctx--[[#: Context]], env--[[#: Refinement]], path--[[#: Path]], literal--[[#: TypeObject]])--[[#: (Refinement, Refinement) | nil]]
 	local obj = M.TypeOf(ctx, env, path)
 
-	if not obj then return nil end
+	if not obj or has_cdata(obj) then return nil end
 
 	local when_true, when_false = {}, {}
 
@@ -321,24 +334,37 @@ local function equal_paths(ctx--[[#: Context]], env--[[#: Refinement]], a--[[#: 
 	return t, copy(env)
 end
 
-local function is_lua_type(member--[[#: TypeObject]], name--[[#: string]])
-	return member.Type == "any" or member:GetLuaType() == name
-end
-
-local function is_not_lua_type(member--[[#: TypeObject]], name--[[#: string]])
-	return member.Type == "any" or member:GetLuaType() ~= name
-end
+-- what any is when type(x) says it is a value of that lua type
+local any_of_lua_type = {
+	number = Number,
+	string = String,
+	boolean = Boolean,
+	["nil"] = Nil,
+}
 
 -- type(path) == "name"
 local function lua_type_is(ctx--[[#: Context]], env--[[#: Refinement]], path--[[#: Path]], name--[[#: string]])--[[#: (Refinement, Refinement) | nil]]
-	local when_true = keep(ctx, env, path, is_lua_type, name)
-	local when_false = keep(ctx, env, path, is_not_lua_type, name)
+	local obj = M.TypeOf(ctx, env, path)
 
-	if not when_true or not when_false then return nil end
+	if not obj or has_cdata(obj) then return nil end
+
+	local when_true, when_false = {}, {}
+
+	for _, member in ipairs(members(obj)) do
+		if member.Type == "any" then
+			local make = any_of_lua_type[name]
+			table.insert(when_true, make and make() or member)
+			table.insert(when_false, member)
+		elseif member:GetLuaType() == name then
+			table.insert(when_true, member)
+		else
+			table.insert(when_false, member)
+		end
+	end
 
 	local t, f = copy(env), copy(env)
-	narrow(ctx, t, path, when_true)
-	narrow(ctx, f, path, when_false)
+	narrow(ctx, t, path, union_of(when_true))
+	narrow(ctx, f, path, union_of(when_false))
 	return t, f
 end
 
@@ -421,12 +447,23 @@ function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], 
 		end
 	end
 
+	local literal = M.LiteralOf(node)
+
+	if literal then
+		local unreachable = copy(env)
+		unreachable[UNREACHABLE] = Union()
+
+		if literal:IsTruthy() then return copy(env), unreachable end
+
+		return unreachable, copy(env)
+	end
+
 	local path = M.PathOf(analyzer, node)
 
 	if path then
 		local obj = M.TypeOf(ctx, env, path)
 
-		if obj then
+		if obj and not has_cdata(obj) then
 			local union = Union(members(obj))
 			local t, f = copy(env), copy(env)
 			narrow(ctx, t, path, union:GetTruthy():Simplify())
