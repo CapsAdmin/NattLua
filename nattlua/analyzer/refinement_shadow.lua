@@ -63,6 +63,7 @@ META.__index = META
 	alias_keys = Map<|any, List<|any|>|>,
 	facts = Map<|any, List<|Fact|>|>,
 	scope_facts = Map<|any, List<|Fact|>|>,
+	observed = Map<|any, Map<|any, TypeObject|>|>,
 	all = false | List<|any|>,
 	stack = List<|IfState|>,
 	counts = {modeled = Counts, unmodeled = Counts},
@@ -83,6 +84,15 @@ local function read_variable(analyzer--[[#: any]], upvalue--[[#: any]], scope--[
 end
 
 local read_field
+
+-- the fields of the table are what an __index function of the typesystem gives (cdata), a field that is written is
+-- what is written to it, see index_table
+local function typed_index(tbl--[[#: any]])--[[#: boolean]]
+	local meta = tbl:GetMetaTable()
+	local index = meta and meta.Type == "table" and meta:Get(ConstString("__index"))
+	local node = index and index.Type == "function" and index:GetFunctionBodyNode()
+	return node and node.environment == "typesystem" or false
+end
 
 do
 	-- what is tracked of a value or a table, copied so that what a read records is not added to it
@@ -128,12 +138,31 @@ do
 	}
 
 	-- what a field of a table is to the analyzer where it is read, as the index operator finds it, without what it
-	-- records or reports. An __index function is not called, that would analyze a call
+	-- records or reports. An __index function of the runtime is not called, that would analyze a call, one of the
+	-- typesystem says what the field is, like the one of cdata
 	function read_field(analyzer--[[#: any]], tbl--[[#: any]], key--[[#: TypeObject]], live--[[#: boolean]])--[[#: TypeObject | nil]]
 		local meta = tbl:GetMetaTable()
 		local index = meta and meta:Get(ConstString("__index"))
 
-		if index and index.Type == "function" and not tbl:Get(key) then return nil end
+		if index and index.Type == "function" and not tbl:Get(key) then
+			if not typed_index(tbl) then return nil end
+
+			-- a key that was written to is what was written, the others are what __index gave where the field was read
+			local hash = key:GetHashForMutationTracking()
+
+			if hash == nil then return nil end
+
+			local buckets = tbl.mutator:Get()
+
+			if buckets and buckets[hash] then
+				local mutated = tbl:GetMutatedValue(key, analyzer:GetScope())
+
+				if mutated and mutated.Type ~= "symbol" then return mutated end
+			end
+
+			local observed = analyzer.refinement_shadow.observed[tbl]
+			return observed and observed[hash] or nil
+		end
 
 		local store = analyzer.narrowing_store
 		local objects, done, count = store.tracked_objects, store.tracked_objects_done, store.track_count
@@ -181,8 +210,9 @@ local function context_at(analyzer--[[#: any]], scope--[[#: any]], live--[[#: bo
 			if val == nil then
 				-- the field is read where the context is of, which can be before the if when it is read in a branch
 				analyzer:PushScope(scope)
-				val = read_field(analyzer, tbl, key, live) or false
+				val = read_field(analyzer, tbl, key, live)
 				analyzer:PopScope()
+				-- a field that is not known yet can be when the condition has read it, see ObserveField
 				by_key[hash] = val
 			end
 
@@ -310,6 +340,8 @@ function META.New(compare--[[#: boolean]])
 			facts = setmetatable({}, {__mode = "k"}),
 			-- the facts by the scope they are of, which the end of a branch joins after the if, see JoinFacts
 			scope_facts = setmetatable({}, {__mode = "k"}),
+			-- what __index functions of the typesystem gave of fields, by the table and the key, see ObserveField
+			observed = setmetatable({}, {__mode = "k"}),
 			-- every comparison, also the ones that are the same, when it is set (for tests)
 			all = false--[[# as false | List<|any|>]],
 			stack = {},
@@ -696,7 +728,8 @@ local function apply(
 					member.Type == "table" and
 					(
 						member:GetMutatedValue(path.key, scope) or
-						member:Get(path.key)
+						member:Get(path.key) or
+						typed_index(member)
 					)
 				then
 					local field = state.ctx.field(member, path.key)
@@ -990,6 +1023,22 @@ function META:StoreFacts(analyzer--[[#: any]], env--[[#: Refinement]])
 end
 
 -- local a, b = f() where f gives one of several tuples, a and b are what one of the tuples has, see StoreFacts
+-- the value an __index function of the typesystem gave of a field where the index operator read it
+function META:ObserveField(tbl--[[#: any]], key--[[#: TypeObject]], val--[[#: TypeObject]])
+	local hash = key:GetHashForMutationTracking()
+
+	if hash == nil then return end
+
+	local by_key = self.observed[tbl]
+
+	if not by_key then
+		by_key = {}
+		self.observed[tbl] = by_key
+	end
+
+	by_key[hash] = val
+end
+
 function META:StoreTupleFact(analyzer--[[#: any]], members--[[#: List<|{upvalue = any, source = TupleSource}|>]])
 	local by_source = {}--[[# as Map<|any, List<|{upvalue = any, index = number}|>|>]]
 

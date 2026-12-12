@@ -272,8 +272,6 @@ end
 -- what a field of each of the values is. A value that is not a table has no fields, reading one of it is an error
 -- and not a value the field can be
 local function field_of(ctx--[[#: Context]], obj--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: TypeObject | nil]]
-	if has_cdata(obj) then return nil end
-
 	local out = {}
 
 	for _, member in ipairs(members(obj)) do

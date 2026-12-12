@@ -595,3 +595,15 @@ test("applied, a cdata is true also when it is NULL, and its lua type is cdata",
 		end
 	]]
 end)
+
+test("applied, a field of a cdata is narrowed as the condition read it, which reads it through __index", function()
+	applied[[
+		local ffi = require("ffi")
+		local str_v = ffi.new("const char *[?]", 1)
+
+		if str_v[0] ~= nil then
+			local x = str_v[0]
+			§ assert(env.runtime.x:GetNullPointer() == false)
+		end
+	]]
+end)

@@ -172,6 +172,9 @@ local function index_table(
 						index:GetFunctionBodyNode().environment == "runtime"
 					then
 						if val.Type == "union" and val:IsNil() then val:RemoveType(Nil()) end
+					else
+						-- what the refinements read of the field, which do not call __index (see read_field)
+						analyzer.refinement_shadow:ObserveField(self, key, val)
 					end
 
 					return track_index(analyzer, self, key, val)
