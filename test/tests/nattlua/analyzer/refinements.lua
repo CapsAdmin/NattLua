@@ -459,3 +459,29 @@ test("some of the tables of a union are narrower than all of them, also when the
 	equal(relation(all, all:GetData()[1]), "new narrower")
 	equal(relation(all, all), "same")
 end)
+
+test("t[k] where k is a variable is a path, the field of the key k has until it is given another value", function()
+	local r = refine[[
+		local t = {} as {[string] = number | nil}
+
+		local function f(k: string, j: string)
+			if t[k] then
+			end
+		end
+	]]
+	equal(r["then t[k]"].new, "number")
+end)
+
+test("applied, t[k] where k is a variable is narrowed, and not when k is given another value", function()
+	applied[[
+		local t = {} as {[string] = number | nil}
+
+		local function f(k: string, j: string)
+			if t[k] then
+				attest.equal(t[k], _ as number)
+				k = j
+				attest.equal(t[k], _ as number | nil)
+			end
+		end
+	]]
+end)

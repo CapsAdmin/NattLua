@@ -104,6 +104,8 @@ do
 				key = key,
 				children = {},
 				name = parent.name .. (
+						not data and
+						"[" .. tostring(assert(key:GetUpvalue()):GetKey()) .. "]" or
 						key.Type == "string" and
 						("." .. tostring(data)) or
 						"[" .. tostring(data) .. "]"
@@ -157,11 +159,26 @@ function M.PathOf(
 		local parent = M.PathOf(analyzer, node.left, bindings, value)
 		local key = parent and M.LiteralOf(node.expression)
 
-		-- t[i] where the analysis gave i one value, like the index of a loop that is unrolled
+		-- t[i] where the analysis gave i one value, like the index of a loop that is unrolled, or t[k] where k is a
+		-- variable, whose value is the key of the field until k is given another
 		if parent and not key and value and not bindings then
 			local obj = value(node.expression)
 
-			if obj and (obj.Type == "string" or obj.Type == "number") and obj:IsLiteral() then key = obj end
+			if
+				obj and
+				(
+					obj.Type == "string" or
+					obj.Type == "number"
+				)
+				and
+				(
+					obj:IsLiteral() or
+					node.expression.Type == "expression_value" and
+					obj:GetUpvalue()
+				)
+			then
+				key = obj
+			end
 		end
 
 		if not key or key.Type ~= "string" and key.Type ~= "number" then return nil end
