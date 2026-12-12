@@ -112,7 +112,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 					)
 				elseif generic_type.type_expression then
 					self:MapTypeToNode(
-						self:CreateLocalValue(generic_type.value:GetValueString(), Any(), i),
+						self:CreateLocalValue(generic_type.value:GetValueString(), Any()),
 						generic_type
 					)
 				end
@@ -142,7 +142,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 			elseif key.Type == "expression_vararg" then
 				args[i] = self:AnalyzeExpression(key)
 			elseif key.type_expression then
-				self:MapTypeToNode(self:CreateLocalValue(key.value:GetValueString(), Any(), i), key)
+				self:MapTypeToNode(self:CreateLocalValue(key.value:GetValueString(), Any()), key)
 				args[i] = self:AnalyzeExpression(key.type_expression)
 			elseif key.Type == "expression_value" then
 				if node.Type == "expression_function_signature" then
