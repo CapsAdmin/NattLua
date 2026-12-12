@@ -67,6 +67,20 @@ local function is_string_key(key--[[#: TypeObject]])
 	return true
 end
 
+-- what is read of a field is of the type the field is declared as, but a table is not of a union of tables the field is
+-- declared as, which would say that it has what each of them has
+local function set_field_contract(val--[[#: TypeObject]], contract--[[#: TypeObject]])
+	if val:GetContract() then return end
+
+	if val.Type == "table" then
+		local resolved = contract.Type == "deferred" and contract:IsResolved() and contract:Unwrap() or contract
+
+		if resolved.Type ~= "table" then return end
+	end
+
+	val:SetContract(contract)
+end
+
 local function index_table(
 	analyzer--[[#: Analyzer]],
 	self--[[#: TTable]],
@@ -226,8 +240,7 @@ local function index_table(
 				-- what a lens reads is what the table has, as its own contract says
 				if self.LensOf then val = val:CopyLiteralness(contract_val) end
 
-				if not val:GetContract() then val:SetContract(contract_val) end
-
+				set_field_contract(val, contract_val)
 				return track_index(analyzer, self, key, val)
 			end
 		end
@@ -240,8 +253,7 @@ local function index_table(
 
 			if tracked then
 				val = tracked
-
-				if not val:GetContract() then val:SetContract(contract_val) end
+				set_field_contract(val, contract_val)
 			end
 		end
 
