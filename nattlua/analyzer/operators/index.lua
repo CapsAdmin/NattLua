@@ -25,19 +25,6 @@ local function resolve_deferred(val--[[#: TypeObject]])--[[#: TypeObject]]
 	return val
 end
 
--- what is read of a table knows the table and key it is of, which narrowing it says where it is
-local function track_index(
-	analyzer--[[#: Analyzer]],
-	tbl--[[#: TTable]],
-	key--[[#: TypeObject]],
-	val--[[#: TypeObject]]
-)--[[#: TypeObject]]
-	val = resolve_deferred(val)
-
-	val:SetParentTable(tbl, key)
-	return val
-end
-
 -- a table that was made outside of the function, like a cache the function fills in, is not
 -- what it was when it was made when the function is called, so a key it does not have is not known to be nil
 local function is_made_outside_function(analyzer--[[#: Analyzer]], tbl--[[#: TTable]])
@@ -172,7 +159,7 @@ local function index_table(
 						analyzer.refinement_shadow:ObserveField(self, key, val)
 					end
 
-					return track_index(analyzer, self, key, val)
+					return resolve_deferred(val)
 				end
 			end
 		end
@@ -235,7 +222,7 @@ local function index_table(
 				if self.LensOf then val = val:CopyLiteralness(contract_val) end
 
 				set_field_contract(val, contract_val)
-				return track_index(analyzer, self, key, val)
+				return resolve_deferred(val)
 			end
 		end
 
@@ -251,7 +238,7 @@ local function index_table(
 			end
 		end
 
-		return track_index(analyzer, self, key, val)
+		return resolve_deferred(val)
 	end
 
 	local val = self:GetMutatedValue(key, analyzer:GetScope())
@@ -299,15 +286,12 @@ local function index_table(
 	end
 
 	if val then
-		return track_index(analyzer, self, key, val)
+		return resolve_deferred(val)
 	end
 
 	val = self:Get(key)
 
-	if val then
-		val = resolve_deferred(val)
-		val:SetParentTable(self, key)
-	end
+	if val then val = resolve_deferred(val) end
 
 	return val or Nil()
 end

@@ -147,12 +147,6 @@ function META:IsReadOnlyKey(key--[[#: TBaseType]])--[[#: boolean]]
 		self.ReadOnlyKeys[key:GetData()] == true
 end
 
-META:GetSet("ParentTable", false--[[# as false | {table = TBaseType, key = TBaseType}]])
-
-function META:SetParentTable(tbl--[[#: TBaseType]], key--[[#: TBaseType]])
-	self.ParentTable = {table = tbl, key = key}
-end
-
 do -- comes from tbl.@Name = "my name"
 	META:GetSet("Name", false--[[# as false | TBaseType]])
 
@@ -1222,7 +1216,6 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	copy.ReferenceId = self.ReferenceId
 	copy.MutationLimit = self.MutationLimit
 	copy.NullPointer = self.NullPointer
-	copy.ParentTable = self.ParentTable
 
 	if self:GetSelfArgument() then
 		copy.SelfArgument = self.SelfArgument:Copy(map, copy_tables)
@@ -1713,7 +1706,6 @@ function META.New()--[[#: TTable]]
 		Type = "table",
 		TruthyFalsy = "truthy",
 		Data = {},
-		ParentTable = false,
 		CreationScope = false,
 		AnalyzerEnvironment = false,
 		Upvalue = false,

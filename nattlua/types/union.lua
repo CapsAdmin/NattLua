@@ -28,9 +28,6 @@ local META = require("nattlua.types.base")()
 --[[#local type TUnion = META.@SelfArgument]]
 --[[#type TUnion.Type = "union"]]
 --[[#type TUnion.literal_data_cache = Map<|string, TBaseType|>]]
---[[#type TUnion.left_right_source = {left = TBaseType, right = TBaseType, op = string} | false]]
---[[#type TUnion.parent_table = {table = TBaseType, key = TBaseType} | false]]
---[[#type TUnion.stored_truthy_falsy = any]]
 --[[#type TUnion.tuple_source_union = {union = TUnion, index = number} | false]]
 META.Type = "union"
 META:GetSet("Data", false--[[# as List<|TBaseType|>]])
@@ -613,22 +610,6 @@ function META:IsLiteral()
 	return true
 end
 
-function META:SetLeftRightSource(l--[[#: TBaseType]], r--[[#: TBaseType]], op--[[#: string]])
-	self.left_right_source = {left = l, right = r, op = op}
-end
-
-function META:GetLeftRightSource()
-	return self.left_right_source
-end
-
-function META:SetParentTable(tbl--[[#: TBaseType]], key--[[#: TBaseType]])
-	self.parent_table = {table = tbl, key = key}
-end
-
-function META:GetParentTable()--[[#: {table = TBaseType, key = TBaseType} | false]]
-	return self.parent_table
-end
-
 function META:SetTupleSourceUnion(source_union--[[#: TUnion]], index--[[#: number]])
 	self.tuple_source_union = {union = source_union, index = index}
 end
@@ -637,23 +618,12 @@ function META:GetTupleSourceUnion()
 	return self.tuple_source_union
 end
 
-function META:SetStoredTruthyFalsy(truthy--[[#: TBaseType]], falsy--[[#: TBaseType]])
-	self.stored_truthy_falsy = {truthy = truthy, falsy = falsy}
-end
-
-function META:GetStoredTruthyFalsy()
-	return self.stored_truthy_falsy
-end
-
 function META.New(data--[[#: nil | List<|TBaseType|>]])--[[#: TUnion]]
 	local self = META.NewObject{
 		Type = "union",
 		Data = {},
 		literal_data_cache = {},
 		suppress = false--[[# as boolean]],
-		left_right_source = false,
-		parent_table = false,
-		stored_truthy_falsy = false,
 		tuple_source_union = false,
 		TruthyFalsy = "unknown",
 		Upvalue = false,

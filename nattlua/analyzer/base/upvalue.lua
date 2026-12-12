@@ -10,7 +10,6 @@ local META = class.CreateTemplate("upvalue")
 --[[#type META.@Name = "TUpvalue"]]
 --[[#type META.@SelfArgument = {
 	Type = "upvalue",
-	truthy_falsy_union = {truthy = any, falsy = any} | false,
 	mutator = any,
 	statement = any,
 	key_users = any,
@@ -34,14 +33,6 @@ META:IsSet("FromForLoop", false--[[# as boolean]])
 -- the type the variable is declared with, local x: T or a parameter x: T, which what is assigned to it is checked
 -- against. The type of what it was last given is not, an instance of a class is not declared as the class
 META:GetSet("DeclaredContract", false--[[# as any]])
-
-function META:SetTruthyFalsyUnion(t--[[#: any]], f--[[#: any]])
-	self.truthy_falsy_union = {truthy = t, falsy = f}
-end
-
-function META:GetTruthyFalsyUnion()
-	return self.truthy_falsy_union
-end
 
 function META:__tostring()
 	return "[" .. tostring(self.Scope) .. ":" .. tostring(self.Position) .. ":" .. (
@@ -132,7 +123,6 @@ local id = 0
 function META.New(obj--[[#: any]])
 	local self = META.NewObject{
 		Type = "upvalue",
-		truthy_falsy_union = false,
 		Value = false,
 		Key = false,
 		FromForLoop = false,

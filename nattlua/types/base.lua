@@ -129,16 +129,6 @@ return function()
 		return false
 	end
 
-	-- the table and key that a union or table was read from, which a condition on it narrows the field of.
-	-- A value of another kind is narrowed as it is
-	function META:GetParentTable()--[[#: false | {table = TypeObject, key = TypeObject}]]
-		return false
-	end
-
-	function META:SetParentTable(tbl--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: nil]]
-		return nil
-	end
-
 	-- only a table and a string (through the string library) have a metatable
 	function META:GetMetaTable()--[[#: TypeObject | false]]
 		return false
