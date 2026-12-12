@@ -52,3 +52,38 @@ analyze[[
 	p.inner.b = 2
 	attest.equal(q.inner.b, _ as number | nil)
 ]]
+-- a value of a declared type has its own nested tables, writes to them reach neither the type nor other values
+analyze[[
+	local type T = {a = number | nil, inner = {b = number | nil}}
+
+	local function new(): T
+		return {inner = {}}
+	end
+
+	local p = new()
+	local q = new()
+	p.a = 1
+	p.inner.b = 2
+	attest.equal(q.a, _ as number | nil)
+	attest.equal(q.inner.b, _ as number | nil)
+	local r: T = {inner = {}}
+	attest.equal(r.inner.b, _ as number | nil)
+
+	local function get(x: T)
+		return x.inner.b
+	end
+
+	attest.equal(get(r), _ as number | nil)
+]]
+analyze[[
+	local type T = {inner = {b = number | nil}}
+
+	local function f(p: T, q: T)
+		p.inner.b = 2
+		attest.equal(q.inner.b, _ as number | nil)
+	end
+
+	local function g(r: T)
+		attest.equal(r.inner.b, _ as number | nil)
+	end
+]]

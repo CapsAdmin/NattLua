@@ -57,7 +57,7 @@ end
 
 -- what a function sees of a table argument: the contract, and it is the table that was given. A union of
 -- tables is a view of each of them, which what the function checks of it tells apart
-local function new_view(arg--[[#: TTable]], contract--[[#: TypeObject]])--[[#: TypeObject]]
+local function new_view(self--[[#: Analyzer]], arg--[[#: TTable]], contract--[[#: TypeObject]])--[[#: TypeObject]]
 	if contract.Type == "union" then
 		local union = Union()
 		local members = contract:GetData()
@@ -82,7 +82,7 @@ local function new_view(arg--[[#: TTable]], contract--[[#: TypeObject]])--[[#: T
 					end
 				end
 
-				if not included then union:AddType(new_view(arg, member)) end
+				if not included then union:AddType(new_view(self, arg, member)) end
 			end
 		end
 
@@ -91,7 +91,8 @@ local function new_view(arg--[[#: TTable]], contract--[[#: TypeObject]])--[[#: T
 
 	local view = contract.Type == "table" and contract:NewInstance() or Table()
 	view:SetContract(contract)
-	view:SetAnalyzerEnvironment(arg:GetAnalyzerEnvironment())
+	-- the argument of a function that is not called is the type, what the body sees of it is a value
+	view:SetAnalyzerEnvironment(self:GetCurrentAnalyzerEnvironment())
 	view.ViewOf = arg
 	return view
 end
@@ -123,7 +124,7 @@ local function get_argument_value(self--[[#: Analyzer]], arg--[[#: TypeObject | 
 		and
 		not (arg--[[# as TTable]]):IsUnique()
 	then
-		return new_view(arg--[[# as TTable]], contract)
+		return new_view(self, arg--[[# as TTable]], contract)
 	end
 
 	-- a contract is never an empty tuple
@@ -503,7 +504,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				if i == 1 and function_node.self_call then
 					push_receiver_contract(self, arg--[[# as TTable]], contract)
 				else
-					input:Set(i, new_view(arg--[[# as TTable]], contract))
+					input:Set(i, new_view(self, arg--[[# as TTable]], contract))
 				end
 			elseif not (obj--[[# as TFunction]]):IsInputModifier(identifier_index, "ref") then
 				local doit = true

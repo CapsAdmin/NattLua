@@ -30,6 +30,8 @@ local META = require("nattlua.types.base")()
 --[[#type TTable.potential_self = TBaseType | false]]
 --[[#type TTable.size = number | false]]
 --[[#type TTable.disabled_unique_id = number | false]]
+-- Data and literal_data_cache are those of the contract, see NewInstance
+--[[#type TTable.shared_data = boolean]]
 -- the mutations of the fields, see mutator.lua
 --[[#type TTable.mutator = any]]
 --[[#type META.@Name = "TTable"]]
@@ -62,9 +64,30 @@ META:GetSet("ViewOf", false--[[# as false | TTable]])
 -- the table that this one is a lens of, local b: T = a: the same table seen through another contract, see NewLens
 META:GetSet("LensOf", false--[[# as false | TTable]])
 
+-- the entries of an instance are those of its type until it is written to, see NewInstance
+local function own_data(self--[[#: TTable]])
+	if not self.shared_data then return end
+
+	local data = {}
+	local literal_data_cache = {}
+
+	for i, keyval in ipairs(self.Data) do
+		local entry = {key = keyval.key, val = keyval.val}
+		data[i] = entry
+
+		if keyval.key.Hash then literal_data_cache[keyval.key.Hash] = entry end
+	end
+
+	self.Data = data
+	self.literal_data_cache = literal_data_cache
+	self.shared_data = false
+end
+
 -- what a lens has is what the table has, only the contract is its own
 function META:NewLens(contract--[[#: TBaseType]])--[[#: TTable]]
 	local root = self.LensOf or self
+	-- a lens shares the entries of its table, which can then not be those of the table's type
+	own_data(root)
 	local lens = META.New()
 	lens.Data = root.Data
 	lens.literal_data_cache = root.literal_data_cache
@@ -85,15 +108,27 @@ function META:IsClassType()--[[#: boolean]]
 	return self.SelfArgument == self
 end
 
+-- what it has is its own, written to its mutations, and a field it has not been given is a new value of the
+-- type of the field once it is read (see initialize_table_mutation_bucket)
 function META:NewInstance()--[[#: TTable]]
-	local instance = self:Copy()
-	instance.mutator:Clear()
+	local instance = META.New()
 	instance:SetContract(self)
-
-	-- an instance of a class is not the class (the copy would be its own self argument), the class is what its
-	-- methods are analyzed with as self
-	if instance:IsClassType() then instance.SelfArgument = self end
-
+	-- what is not written to it is what the type has, which whole table operations (equality, printing) see
+	instance.Data = self.Data
+	instance.literal_data_cache = self.literal_data_cache
+	instance.shared_data = true
+	instance.MetaTable = self.MetaTable
+	instance.ReadOnlyKeys = self.ReadOnlyKeys
+	instance.AnalyzerEnvironment = self.AnalyzerEnvironment
+	instance.CreationScope = self.CreationScope
+	instance.UniqueID = self.UniqueID
+	instance.Name = self.Name
+	instance.TypeOverride = self.TypeOverride
+	instance.ReferenceId = self.ReferenceId
+	instance.MutationLimit = self.MutationLimit
+	instance.NullPointer = self.NullPointer
+	-- an instance of a class is not the class, the class is what its methods are analyzed with as self
+	instance.SelfArgument = self.SelfArgument
 	return instance
 end
 
@@ -525,6 +560,22 @@ function META:AddKey(
 	key--[[#: TBaseType]],
 	val--[[#: TBaseType]]
 )
+	if self.shared_data then
+		local key = keyval and keyval.key
+		own_data(self)
+		keyval = nil
+
+		if key then
+			for _, entry in ipairs(self.Data) do
+				if entry.key == key then
+					keyval = entry
+
+					break
+				end
+			end
+		end
+	end
+
 	if not keyval then
 		local keyval = {key = key, val = val}
 		table.insert(self.Data, keyval)
@@ -539,6 +590,8 @@ function META:AddKey(
 end
 
 function META:RemoveRedundantNilValues()
+	own_data(self)
+
 	for i = #self.Data, 1, -1 do
 		local keyval = assert(self.Data[i])
 
@@ -556,6 +609,8 @@ function META:RemoveRedundantNilValues()
 end
 
 function META:Delete(key--[[#: TBaseType]])--[[#: true]]
+	own_data(self)
+
 	for i = #self.Data, 1, -1 do
 		local keyval = self.Data[i]
 
@@ -612,6 +667,7 @@ do
 
 	function META:Remove(index--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason)]]
 		local index_num = index:GetData()
+		own_data(self)
 		local removed_val--[[#: TBaseType | nil]] = nil
 		local found_index--[[#: number | nil]] = nil
 
@@ -1364,6 +1420,51 @@ function META.Union(a--[[#: TTable]], b--[[#: TTable]])--[[#: TTable]]
 end
 
 do
+	-- a table of the program in a contract, like a table that a contract was inferred from, is that table
+	local function is_type(obj--[[#: TBaseType]])
+		return obj.Type == "table" and obj:GetAnalyzerEnvironment() ~= "runtime"
+	end
+
+	local function new_value(tbl--[[#: TTable]])--[[#: TTable]]
+		-- a table that has a type of its own, {foo = "foo"} as Object, gives values of that type
+		local contract = tbl:GetContract()
+
+		if contract and contract ~= tbl and contract.Type == "table" then
+			return (contract--[[# as TTable]]):NewInstance()
+		end
+
+		-- and one that a class made, setmetatable({...}, META), values of what self is in the methods of the class
+		local meta = tbl:GetMetaTable()
+
+		if meta and meta.Type == "table" then
+			local self_argument = (meta--[[# as TTable]]):GetSelfArgument()
+
+			if self_argument and self_argument.Type == "table" then return self_argument:NewInstance() end
+		end
+
+		return tbl:NewInstance()
+	end
+
+	local function value_of_type(obj--[[#: TBaseType]])--[[#: TBaseType]]
+		if is_type(obj) then return new_value(obj--[[# as TTable]]) end
+
+		if obj.Type == "union" then
+			for _, member in ipairs(obj:GetData()) do
+				if is_type(member) then
+					local union = Union()
+
+					for _, member in ipairs(obj:GetData()) do
+						union:AddType(is_type(member) and new_value(member--[[# as TTable]]) or member)
+					end
+
+					return union
+				end
+			end
+		end
+
+		return obj
+	end
+
 	local function initialize_table_mutation_bucket(self--[[#: TTable]], scope--[[#: any]], key--[[#: TBaseType]], hash--[[#: any]])
 		local bucket = self.mutator:InitBucket(hash, scope, key)
 
@@ -1379,7 +1480,13 @@ do
 
 				if self.LensOf then owner = self.LensOf--[[# as TTable]] end
 
-				local val = (((owner:GetContract() or owner)--[[# as TTable]]):Get(key) or Nil())--[[# as any]]
+				local contract = owner:GetContract()
+				local val = (((contract or owner)--[[# as TTable]]):Get(key) or Nil())--[[# as any]]
+
+				-- a field of a value of a type is a value of the field's type, which is this table's own
+				if contract and contract ~= owner and self:GetAnalyzerEnvironment() == "runtime" then
+					val = value_of_type(val)
+				end
 
 				-- a table that has no contract has the entry of a wide key, [string] = 1, if it
 				-- was set for some key, a variable that is a string might not be that key
@@ -1612,6 +1719,7 @@ function META.New()--[[#: TTable]]
 		LensOf = false,
 		ReadOnlyKeys = false,
 		MutationLimit = 100,
+		shared_data = false,
 	}
 end
 

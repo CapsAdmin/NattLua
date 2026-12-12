@@ -683,7 +683,7 @@ analyze(
     }
     t.foo["test"] = true
 ]],
-	"true is not a subset of nil"
+	"has no key \"test\""
 )
 analyze(
 	[[
@@ -1037,7 +1037,7 @@ local IRList = _ as InstructionList
 local loopStart = _ as -inf .. inf
 local i = 0
 local curIR = assert(IRList[loopStart + i])[1]
-attest.equal(curIR, _ as nil | number)
+attest.equal(curIR, _ as number)
 
 ]]
 analyze[[
