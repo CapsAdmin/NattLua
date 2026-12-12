@@ -1424,3 +1424,9 @@ analyze[[
     t.x = 3
     attest.equal(c.x, 2)
 ]]
+analyze[[
+    -- a table that is given where a table type is expected does not need the keys that can be nil, like one of any
+    local function take(n: {a = number, b = any, c = nil | string}) end
+    local t: {a = number} = {a = 1}
+    take(t)
+]]
