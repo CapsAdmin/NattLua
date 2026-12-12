@@ -808,7 +808,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 			if first_val then
 				if first_val.Type == "union" and first_val:HasType("tuple") then
-					output = output:GetWithNumber(1)
+					output = first_val
 				elseif first_val.Type == "tuple" then
 					output = first_val
 				end
