@@ -630,3 +630,11 @@ if jit and false then
         char e[VAR.K_55];
     ]]
 end
+
+do -- a typedef without a declaration is parsed without one
+	local code = Code("typedef;", "test.c")
+	local parser = Parser(Lexer(code):GetTokens(), code)
+	local ast = parser:ParseRootNode()
+	assert(ast.statements[1].Type == "expression_typedef")
+	assert(#ast.statements[1].decls == 0)
+end
