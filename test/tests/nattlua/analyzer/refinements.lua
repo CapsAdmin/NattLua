@@ -303,3 +303,29 @@ test("applied, the right side of an and sees what the refinements say over what 
 		end
 	]]
 end)
+
+test("applied, the body of a while loop is run when its condition is true, after it when it is false", function()
+	applied[[
+		local function f(x: nil | {next = any})
+			while x do
+				attest.equal(x, _ as {next = any})
+				x = x.next
+			end
+
+			attest.equal(x, nil)
+		end
+	]]
+end)
+
+test("applied, after a while loop with a break nothing is known of its condition", function()
+	applied[[
+		local function f(x: nil | {next = any}, c: boolean)
+			while x do
+				if c then break end
+				x = x.next
+			end
+
+			attest.equal(x, _ as nil | {next = any})
+		end
+	]]
+end)

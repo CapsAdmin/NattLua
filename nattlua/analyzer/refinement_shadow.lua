@@ -305,6 +305,10 @@ function META:BeginIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 
 	local ctx = context_at(analyzer, scope, false)
 
+	for _, path in ipairs(paths) do
+		refinement.TypeOf(ctx, {}, path)
+	end
+
 	if self.compare then ctx.reasons = self.reasons end
 
 	local values = self.values
@@ -628,6 +632,12 @@ function META:BeginExpression(analyzer--[[#: any]], node--[[#: Node]])--[[#: nil
 	if not paths[1] then return nil end
 
 	local ctx = context_at(analyzer, analyzer:GetScope(), false)
+
+	-- what the paths are before the condition is analyzed, which narrowing applied after it can't change
+	for _, path in ipairs(paths) do
+		refinement.TypeOf(ctx, {}, path)
+	end
+
 	local values = self.values
 	refinement.CollectValueNodes(analyzer, node, values)
 	ctx.value = function(node)
@@ -688,12 +698,25 @@ function META:EndExpression(analyzer--[[#: any]], written--[[#: List<|{obj = any
 	end
 end
 
+-- the body of a loop is run when its condition is true (kind "while"), and what is after it when it is false (kind
+-- "after while"), which is only so when the loop can't be left by a break
+function META:ApplyCondition(analyzer--[[#: any]], state--[[#: ExpressionState]], kind--[[#: string]], truthy--[[#: boolean]])
+	local ctx = state.ctx
+	ctx.modeled = true
+	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, {})
+	local env = truthy and when_true or when_false
+
+	if analyzer.apply_refinements then apply(analyzer, state--[[# as any]], env, not truthy, {}) end
+
+	if self.compare then self:Compare(analyzer, state, kind, env, ctx.modeled, state.node, nil) end
+end
+
 -- the number of comparisons of each kind and how they compare, and the ones that differ
 function META:Print(write--[[#: function=(string)>()]], max--[[#: number]], filter--[[#: nil | string]])
 	for _, which in ipairs({"modeled", "unmodeled"}) do
 		write(which .. " conditions:\n")
 
-		for _, kind in ipairs({"then", "elseif", "else", "after", "and", "or"}) do
+		for _, kind in ipairs({"then", "elseif", "else", "after", "and", "or", "while", "after while"}) do
 			local counts = self.counts[which][kind]
 
 			if counts and next(counts) then
