@@ -227,9 +227,22 @@ end
 -- what a function that says what it returns gives, a table of the type it says is checked when it is written to
 -- like the value of a local that is declared with a type
 local function values_of_return_type(obj--[[#: TFunction]], output_signature--[[#: TTuple]])--[[#: TTuple]]
-	local values = output_signature:CopyForReturn()
+	if not obj:IsExplicitOutputSignature() then return output_signature:CopyForReturn() end
 
-	if not obj:IsExplicitOutputSignature() then return values end
+	-- a declared table is a new value of it and not a copy of all the tables it refers to
+	local map = {}
+
+	for _, declared in ipairs(output_signature:GetData()) do
+		if declared.Type == "table" then
+			map[declared] = declared:NewInstance()
+		elseif declared.Type == "union" then
+			for _, member in ipairs(declared:GetData()) do
+				if member.Type == "table" then map[member] = member:NewInstance() end
+			end
+		end
+	end
+
+	local values = output_signature:CopyForReturn(map)
 
 	for i, v in ipairs(values:GetData()) do
 		local declared = output_signature:GetData()[i]
