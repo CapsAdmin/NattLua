@@ -2,13 +2,19 @@
 -- the kinds of types require this, so it can't import kinds.lua (it would see the kinds that are not done yet as any)
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { TUnion } = require("nattlua.types.union")]]
+--[[#local type { TTuple } = require("nattlua.types.tuple")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = _G.ipairs
+local setmetatable = _G.setmetatable
+local table_concat = _G.table.concat
 local table_insert = _G.table.insert
 local table_remove = _G.table.remove
 local error_messages = require("nattlua.error_messages")
 local shared = require("nattlua.types.shared")
 local M = {}
+-- the assignment of several values from one tuple a value is from, and which of them it is
+--[[#local type TupleSource = {source = {tuples = List<|TTuple|>, id = number}, index = number}]]
+--[[#type M.TupleSource = TupleSource]]
 -- a value something was given in a scope, which of the scopes it is told by the scope
 --[[#local type Mutation = {
 	scope = LexicalScope,
@@ -21,6 +27,7 @@ local M = {}
 	-- only on what is given to Track, what a bucket stores does not have them
 	hash = any,
 	limit = number | nil,
+	tuple_source = nil | TupleSource,
 }]]
 -- what a condition says about a variable or field when it is true and when it is false
 --[[#local type TrackedEntry = {
@@ -515,6 +522,53 @@ do
 		return false
 	end
 
+	-- a, b = f() in one branch and a, b = g() in another are from the tuples of both, that a and b still tell apart
+	-- after the branches are joined. Both are given the same union of them, which is how they are told to be siblings
+	local merged_tuple_sources = setmetatable({}, {__mode = "v"})
+	local is_merged_tuple_source = setmetatable({}, {__mode = "k"})
+
+	-- the siblings of a value from a merged source are the values the variables have where they are read, and not what
+	-- they were last given
+	function M.IsMergedTupleSource(union--[[#: TUnion]])--[[#: boolean]]
+		return is_merged_tuple_source[union] == true
+	end
+
+	local function merged_tuple_source(mutations--[[#: List<|Mutation|>]])--[[#: TUnion | false, number | nil]]
+		local index
+		local ids = {}
+		local sources = {}
+
+		for i, mut in ipairs(mutations) do
+			local tuple_source = mut.tuple_source
+
+			if not tuple_source then return false end
+
+			if index and index ~= tuple_source.index then return false end
+
+			index = tuple_source.index
+			ids[i] = tuple_source.source.id
+			sources[i] = tuple_source.source
+		end
+
+		local key = table_concat(ids, ",")
+		local merged = merged_tuple_sources[key]
+
+		if not merged then
+			merged = Union()
+
+			for _, source in ipairs(sources) do
+				for _, tuple in ipairs(source.tuples) do
+					merged:AddType(tuple)
+				end
+			end
+
+			merged_tuple_sources[key] = merged
+			is_merged_tuple_source[merged] = true
+		end
+
+		return merged, index
+	end
+
 	function M.SolveMutations(mutations--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]], obj--[[#: TypeObject]])--[[#: TypeObject | nil]]
 		local last = mutations[#mutations]
 
@@ -526,7 +580,15 @@ do
 			if obj.Type == "upvalue" then union:SetUpvalue(obj) end
 
 			narrow_number_ranges(union, first)
-			return union:Simplify()
+			local result = union:Simplify()
+			-- what one assignment of several values gave is still a value of that tuple
+			local source = first.Type == "union" and first:GetTupleSourceUnion()
+
+			if source and result.Type == "union" then
+				result:SetTupleSourceUnion(source.union, source.index)
+			end
+
+			return result
 		end
 
 		local mutations = remove_redundant_mutations(mutations, scope, obj)
@@ -570,7 +632,21 @@ do
 		if obj.Type == "upvalue" then union:SetUpvalue(obj) end
 
 		widen_number_ranges(union, first)
-		return union:Simplify()
+		local result = union:Simplify()
+
+		if obj.Type == "upvalue" and result.Type == "union" then
+			local source = #mutations == 1 and first.Type == "union" and first:GetTupleSourceUnion()
+
+			if source then
+				result:SetTupleSourceUnion(source.union, source.index)
+			else
+				local merged, index = merged_tuple_source(mutations)
+
+				if merged then result:SetTupleSourceUnion(merged, index) end
+			end
+		end
+
+		return result
 	end
 end
 

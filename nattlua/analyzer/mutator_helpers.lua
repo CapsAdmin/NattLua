@@ -1,3 +1,4 @@
+--[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
 --[[#local type { TNumber } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local ipairs = _G.ipairs
@@ -152,18 +153,31 @@ return function(META--[[#: ref any]])
 		return upvalue:GetMutatedValue(self:GetScope())
 	end
 
-	function META:MutateUpvalue(upvalue, val--[[#: TypeObject]], from_tracking--[[#: boolean | nil]], narrowing--[[#: boolean | nil]])
+	function META:MutateUpvalue(
+		upvalue,
+		val--[[#: TypeObject]],
+		from_tracking--[[#: boolean | nil]],
+		narrowing--[[#: boolean | nil]],
+		tuple_source--[[#: TupleSource | nil]]
+	)
 		local scope = self:GetScope()
 
 		if self:IsInUncertainLoop(scope) and upvalue:GetScope() then
+			-- a value of a tuple is still one of it when it is copied or widened
+			local source = val.Type == "union" and val:GetTupleSourceUnion()
+
 			if (val.Type == "number" and (val--[[# as TNumber]]):IsDontWiden()) or scope:Contains(upvalue:GetScope()) then
 				val = val:Copy()
 			else
 				val = val:Widen()
 			end
+
+			if source and val.Type == "union" then
+				val:SetTupleSourceUnion(source.union, source.index)
+			end
 		end
 
-		self:AssertWarning(upvalue:Mutate(val, scope, from_tracking))
+		self:AssertWarning(upvalue:Mutate(val, scope, from_tracking, tuple_source))
 
 		-- narrowing refines the value of the variable, only a real assignment makes it another key
 		if not from_tracking and not narrowing then upvalue:InvalidateKeyUsers(val, scope) end

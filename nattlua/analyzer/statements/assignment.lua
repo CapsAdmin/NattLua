@@ -1,3 +1,4 @@
+--[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
 --[[#local type { TTable } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
@@ -7,6 +8,7 @@ local tostring = tostring
 local table = _G.table
 local ConstString = require("nattlua.types.string").ConstString
 local Union = require("nattlua.types.union").Union
+local Tuple = require("nattlua.types.tuple").Tuple
 local Nil = require("nattlua.types.symbol").Nil
 local Deferred = require("nattlua.types.deferred").Deferred
 local shared = require("nattlua.types.shared")
@@ -14,6 +16,9 @@ local binary_ops = require("nattlua.analyzer.operators.binary")
 local Binary = binary_ops.Binary
 local BinaryWithUnion = binary_ops.BinaryCustom
 local error_messages = require("nattlua.error_messages")
+
+-- which assignment of several values a value is from, see SolveMutations
+local tuple_source_id = 0
 
 local function check_type_against_contract(val--[[#: TypeObject]], contract--[[#: TypeObject]])
 	-- if the contract is unique / nominal, ie
@@ -53,6 +58,8 @@ return {
 		local left = {}
 		-- a value that is missing, like the values after the end of a tuple, is false
 		local right = {}--[[# as List<|TypeObject | false|>]]
+		-- a, b = f() assigns a and b from the same tuple, which is told to where branches that assign them are joined
+		local tuple_sources = {}--[[# as List<|TupleSource | nil|>]]
 
 		-- first we evaluate the left hand side
 		for left_pos, exp_key in ipairs(statement.left) do
@@ -88,10 +95,19 @@ return {
 
 				if obj.Type == "tuple" then
 					if self:IsRuntime() then
+						local source = false
+
+						if #statement.left > 1 then
+							tuple_source_id = tuple_source_id + 1
+							source = {tuples = {obj}, id = tuple_source_id}
+						end
+
 						-- at runtime unpack the tuple
 						for i = 1, #statement.left do
 							local index = right_pos + i - 1
 							right[index] = obj:GetWithNumber(i)
+
+							if source then tuple_sources[index] = {source = source, index = i} end
 						end
 					end
 
@@ -120,6 +136,17 @@ return {
 					if obj:IsEmpty() or not obj:HasTuples() then
 						right[right_pos] = obj
 					else
+						local source = false
+
+						if self:IsRuntime() and #statement.left > 1 then
+							tuple_source_id = tuple_source_id + 1
+							source = {tuples = {}, id = tuple_source_id}
+
+							for _, member in ipairs(obj:GetData()) do
+								table.insert(source.tuples, member.Type == "tuple" and member or Tuple({member}))
+							end
+						end
+
 						for i = 1, #statement.left do
 							-- unpack unions with tuples
 							-- ⦗false, string, 2⦘ | ⦗true, 1⦘ at first index would be true | false
@@ -131,10 +158,27 @@ return {
 							end
 
 							right[index] = val or false
+
+							if source then tuple_sources[index] = {source = source, index = index} end
 						end
 					end
 				else
 					right[right_pos] = obj
+				end
+
+				-- a, b = f() where f gives one value, b is nil from the same call
+				if
+					self:IsRuntime() and
+					#statement.right == 1 and
+					#statement.left > 1 and
+					not tuple_sources[1]
+				then
+					tuple_source_id = tuple_source_id + 1
+					local source = {tuples = {Tuple({obj})}, id = tuple_source_id}
+
+					for i = 1, #statement.left do
+						tuple_sources[i] = {source = source, index = i}
+					end
 				end
 
 				self.left_assigned = false
@@ -302,7 +346,7 @@ return {
 				end
 
 				-- local assignment: local a = 1
-				local result_upvalue = self:CreateLocalValue(exp_key.value:GetValueString(), val, immutable, exp_key)
+				local result_upvalue = self:CreateLocalValue(exp_key.value:GetValueString(), val, immutable, exp_key, tuple_sources[left_pos])
 				-- Track arithmetic dependencies for narrowing propagation
 				local exp_val = statement.right and statement.right[1]
 
@@ -518,7 +562,7 @@ return {
 						end
 					end
 
-					local val = self:SetLocalOrGlobalValue(key, val, nil, exp_key)
+					local val = self:SetLocalOrGlobalValue(key, val, nil, exp_key, tuple_sources[left_pos])
 					self:MapTypeToNode(val, exp_key)
 
 					if false and val then

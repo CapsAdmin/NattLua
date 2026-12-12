@@ -97,17 +97,26 @@ do
 		return self.mutator:Resolve(scope, self)
 	end
 
-	function META:Mutate(val--[[#: any]], scope--[[#: any]], from_tracking--[[#: boolean | nil]])--[[#: (true, nil) | (false, Reason)]]
+	-- the tuples of the source are TTuple, which can't be imported here as the types import this
+	function META:Mutate(
+		val--[[#: any]],
+		scope--[[#: any]],
+		from_tracking--[[#: boolean | nil]],
+		tuple_source--[[#: nil | {source = {tuples = List<|any|>, id = number}, index = number}]]
+	)--[[#: (true, nil) | (false, Reason)]]
 		local other = val:GetUpvalue()
 
 		-- a value that is of another variable, like the any of a tuple that two are given, is one of its own for this one,
 		-- what the other is narrowed to is not what this is. A table or a function is the same one for both
 		if other and other ~= self and val.Type ~= "table" and val.Type ~= "function" and val.Type ~= "tuple" then
+			local source = val.Type == "union" and val:GetTupleSourceUnion()
 			val = val:Copy()
+
+			if source then val:SetTupleSourceUnion(source.union, source.index) end
 		end
 
 		val:SetUpvalue(self)
-		local ok, err = self.mutator:Track{scope = scope, value = val, from_tracking = from_tracking}
+		local ok, err = self.mutator:Track{scope = scope, value = val, from_tracking = from_tracking, tuple_source = tuple_source}
 
 		if from_tracking then scope:AddTrackedObject(self) end
 

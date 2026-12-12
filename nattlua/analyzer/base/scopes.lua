@@ -1,3 +1,4 @@
+--[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
@@ -96,7 +97,8 @@ return function(META--[[#: ref any]])
 		key--[[#: TypeObject | string]],
 		obj--[[#: TypeObject]],
 		const--[[#: boolean | nil]],
-		node--[[#: Node | nil]]
+		node--[[#: Node | nil]],
+		tuple_source--[[#: TupleSource | nil]]
 	)--[[#: TUpvalue]]
 		-- check for re-declaration of const variable (const keyword cannot be re-declared)
 		local existing = self:FindLocalUpvalue(key)
@@ -114,7 +116,7 @@ return function(META--[[#: ref any]])
 		upvalue.statement = self:GetCurrentStatement()
 		upvalue:SetPosition(self:IncrementUpvaluePosition())
 		upvalue:SetIdentifier(node)
-		self:MutateUpvalue(upvalue, obj)
+		self:MutateUpvalue(upvalue, obj, nil, nil, tuple_source)
 		upvalue:SetImmutable(const or false)
 
 		if node then self:MapTypeToNode(upvalue, node) end
@@ -164,7 +166,8 @@ local TEST_GARBAGE = _G.TEST_GARBAGE--[[# as any]]
 		key--[[#: TypeObject]],
 		val--[[#: TypeObject]],
 		scope--[[#: LexicalScope | nil]],
-		node--[[#: Node | nil]]
+		node--[[#: Node | nil]],
+		tuple_source--[[#: TupleSource | nil]]
 	)--[[#: TypeObject | TUpvalue | nil]]
 		local upvalue = self:FindLocalUpvalue(key, scope)
 
@@ -173,7 +176,7 @@ local TEST_GARBAGE = _G.TEST_GARBAGE--[[# as any]]
 				return self:Error(error_messages.const_assignment(key))
 			end
 
-			self:MutateUpvalue(upvalue, val)
+			self:MutateUpvalue(upvalue, val, nil, nil, tuple_source)
 			upvalue:SetValue(val)
 			return upvalue
 		end

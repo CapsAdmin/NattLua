@@ -72,3 +72,70 @@ analyze[[
         attest.equal(err, _ as string)
     end
 ]]
+analyze[[
+    -- values assigned together in branches still tell each other apart after the branches are joined
+    local function f(): (true, nil) | (false, string) return _ as any end
+    local function g(): true return true end
+    local function h(x: boolean)
+        local ok, err
+
+        if x then
+            ok, err = f()
+        else
+            ok, err = g()
+        end
+
+        if not ok then
+            attest.equal(err, _ as string)
+        else
+            attest.equal(err, nil)
+        end
+    end
+]]
+analyze[[
+    -- what they were before the branch that assigned them is not from the tuple
+    local function f(): (true, nil) | (false, string) return _ as any end
+    local function h(x: boolean)
+        local a, b
+
+        if x then a, b = f() end
+
+        if not a then attest.equal(b, _ as string | nil) end
+    end
+]]
+analyze[[
+    -- values that are not from one tuple in each branch say nothing of each other
+    local function k(): (number, nil) | (nil, string) return _ as any end
+    local function h(x: boolean)
+        local n, err
+
+        if x then
+            n, err = k()
+        else
+            n, err = 1, nil
+        end
+
+        if not n then attest.equal(err, _ as string | nil) end
+    end
+]]
+analyze[[
+    -- a local that a branch assigns again from another tuple
+    local function find(k: string): ({k = string}, nil) | (false, string) return _ as any end
+    local function f(x: boolean): ({k = string}, nil) | (false, string)
+        local res, err = find("a")
+
+        if not res and x then res, err = find("b") end
+
+        if not res then return res, err end
+
+        return res
+    end
+    local function g(x: boolean)
+        local res, err = find("a")
+
+        if x then res = false end
+
+        -- res was changed alone, err is not what res says
+        if not res then attest.equal(err, _ as string | nil) end
+    end
+]]

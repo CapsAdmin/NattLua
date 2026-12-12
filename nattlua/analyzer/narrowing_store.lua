@@ -8,6 +8,7 @@ local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
 local shallow_copy = require("nattlua.other.tablex").copy
 local shared = require("nattlua.types.shared")
+local mutator = require("nattlua.analyzer.mutator")
 local META = {}
 META.__index = META
 --[[#type META.@Name = "NarrowingStore"]]
@@ -394,10 +395,13 @@ do
 		end
 
 		local scope = analyzer:GetScope()
+		local merged = mutator.IsMergedTupleSource(source_union)
 
 		for _, upv in ipairs(scope:GetAllUpvaluesInScope()) do
 			if upv ~= checked_upvalue then
 				local sib_val = upv:GetValue()
+
+				if merged then sib_val = upv:GetMutatedValue(scope) end
 
 				if sib_val and sib_val.Type == "union" then
 					local sib_source = sib_val:GetTupleSourceUnion()
@@ -469,8 +473,8 @@ do
 			)
 		end
 
-		if val.Type == "union" and val:GetTupleSourceUnion() then
-			track_tuple_sibling_narrowing(self, upvalue, val, analyzer)
+		if obj.Type == "union" and obj:GetTupleSourceUnion() then
+			track_tuple_sibling_narrowing(self, upvalue, obj, analyzer)
 		end
 
 		if val.Type == "union" then
