@@ -126,7 +126,16 @@ return {
 							if not obj.LensOf then val = val:CopyLiteralness(existing) end
 						else
 							if existing.Type == "symbol" and existing:IsNil() then
-								local contract_keyval = contract:FindKeyValWide(key)
+								-- a contract like T | nil, of a table that is given to a variable declared as it
+								local contract_keyval
+
+								for _, member in ipairs(contract.Type == "union" and contract:GetData() or {contract}) do
+									if member.Type == "table" then
+										contract_keyval = member:FindKeyValWide(key)
+
+										if contract_keyval then break end
+									end
+								end
 
 								if contract_keyval then
 									local ok, reason = shared.IsSubsetOf(val, contract_keyval.val)
