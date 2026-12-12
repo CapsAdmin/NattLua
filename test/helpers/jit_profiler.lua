@@ -177,19 +177,20 @@ local Profiler = {}
 Profiler.__index = Profiler
 --[[#type TEvent = {
 		type = "sample",
-		time = number | nil,
+		time = number,
 		stack = string,
 		sample_count = number,
 		vm_state = string,
 		section_path = string,
 	} | {
 		type = "section_start" | "section_end",
-		time = number | nil,
+		time = number,
 		name = string,
 		section_path = string,
 	} | {
 		type = "trace_start",
-		time = number | nil,
+		generation = number,
+		time = number,
 		id = number,
 		parent_id = number | nil,
 		exit_id = number | nil,
@@ -197,7 +198,8 @@ Profiler.__index = Profiler
 		func_info = string,
 	} | {
 		type = "trace_stop",
-		time = number | nil,
+		generation = number,
+		time = number,
 		id = number,
 		func_info = string,
 		linktype = string | nil,
@@ -209,7 +211,8 @@ Profiler.__index = Profiler
 		mcode_size = number | nil,
 	} | {
 		type = "trace_abort",
-		time = number | nil,
+		generation = number,
+		time = number,
 		id = number,
 		abort_code = number | nil,
 		abort_reason = string,
@@ -217,7 +220,7 @@ Profiler.__index = Profiler
 		func_info = string,
 	} | {
 		type = "trace_flush",
-		time = number | nil,
+		time = number,
 	}]]
 --[[#-- --- Type Definitions ---
 type Profiler.@SelfArgument = {
@@ -271,7 +274,6 @@ type Profiler.@SelfArgument = {
 
 -- --- Event accumulation ---
 function Profiler:EmitEvent(event--[[#: TEvent]])
-	event.time = self.get_time()
 	local idx = self.event_count + 1
 	self.events[idx] = event
 	self.event_count = idx
@@ -289,7 +291,7 @@ function Profiler:StartSection(name--[[#: string]])
 	-- Event section tracking
 	table_insert(self.section_stack, name)
 	self.section_path = table_concat(self.section_stack, " > ")
-	self:EmitEvent{type = "section_start", name = name, section_path = self.section_path}
+	self:EmitEvent{time = self.get_time(), type = "section_start", name = name, section_path = self.section_path}
 end
 
 function Profiler:StopSection()
@@ -302,7 +304,7 @@ function Profiler:StopSection()
 		self.section_path = table_concat(self.section_stack, " > ")
 	end
 
-	self:EmitEvent{type = "section_end", name = name, section_path = self.section_path}
+	self:EmitEvent{time = self.get_time(), type = "section_end", name = name, section_path = self.section_path}
 end
 
 do
@@ -331,6 +333,7 @@ do
 		}
 		self.trace_count = self.trace_count + 1
 		self:EmitEvent{
+			time = self.get_time(),
 			type = "trace_start",
 			id = id,
 			generation = self.trace_generation,
@@ -380,6 +383,7 @@ do
 		end
 
 		self:EmitEvent{
+			time = self.get_time(),
 			type = "trace_stop",
 			id = id,
 			generation = self.trace_generation,
@@ -415,6 +419,7 @@ do
 		;(self.traces--[[# as Map<|number, any|>]])[id] = nil
 		self.trace_count = self.trace_count - 1
 		self:EmitEvent{
+			time = self.get_time(),
 			type = "trace_abort",
 			id = id,
 			generation = self.trace_generation,
@@ -455,7 +460,7 @@ do
 		self.traces = {}
 		self.aborted = {}
 		self.trace_count = 0
-		self:EmitEvent({type = "trace_flush"})
+		self:EmitEvent({time = self.get_time(), type = "trace_flush"})
 		self.trace_generation = self.trace_generation + 1
 	end
 
@@ -571,6 +576,7 @@ do
 
 			jprofile.start((self.profile_mode == "line" and "l" or "f") .. "i" .. self.sampling_rate, function(thread--[[#: any]], sample_count--[[#: number]], vmstate--[[#: string]])
 				self:EmitEvent{
+					time = self.get_time(),
 					type = "sample",
 					stack = dumpstack(thread, "pl\n", depth),
 					sample_count = sample_count,
