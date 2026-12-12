@@ -1,6 +1,7 @@
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Refinement, Path, Context } = import("~/nattlua/analyzer/refinement.lua")]]
+--[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
 -- Compares what the refinements of refinement.lua say of the paths in the conditions of ifs with what the narrowing
 -- of the analyzer gives, when the config asks for it (refinement_shadow). The refinements are worked out from what
 -- the paths were before the if, the analyzer is read where it applied its narrowing: at the start of each branch,
@@ -18,6 +19,7 @@ local refinement = require("nattlua.analyzer.refinement")
 local shared = require("nattlua.types.shared")
 local ConstString = require("nattlua.types.string").ConstString
 local Union = require("nattlua.types.union").Union
+local Nil = require("nattlua.types.symbol").Nil
 local META = {}
 META.__index = META
 --[[#type META.@Name = "RefinementShadow"]]
@@ -867,6 +869,37 @@ function META:StoreFacts(analyzer--[[#: any]], env--[[#: Refinement]])
 		local list = self.facts[upvalue] or {}
 		self.facts[upvalue] = list
 		table_insert(list, fact)
+	end
+end
+
+-- local a, b = f() where f gives one of several tuples, a and b are what one of the tuples has, see StoreFacts
+function META:StoreTupleFact(analyzer--[[#: any]], members--[[#: List<|{upvalue = any, source = TupleSource}|>]])
+	local by_source = {}--[[# as Map<|any, List<|{upvalue = any, index = number}|>|>]]
+
+	for _, member in ipairs(members) do
+		local list = by_source[member.source.source] or {}
+		by_source[member.source.source] = list
+		table_insert(list, {upvalue = member.upvalue, index = member.source.index})
+	end
+
+	for source, list in pairs(by_source) do
+		if list[2] and source.tuples[2] then
+			local worlds = {}--[[# as List<|Refinement|>]]
+
+			for _, tuple in ipairs(source.tuples) do
+				local world = {}--[[# as Refinement]]
+
+				for _, member in ipairs(list) do
+					world[refinement.RootPath(member.upvalue)] = tuple:GetWithNumber(member.index) or Nil()
+				end
+
+				table_insert(worlds, world)
+			end
+
+			local env = {}--[[# as Refinement]]
+			env[refinement.WORLDS] = worlds
+			self:StoreFacts(analyzer, env)
+		end
 	end
 end
 

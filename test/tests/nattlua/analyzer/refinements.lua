@@ -401,3 +401,17 @@ test("the refinements that a join is of are kept, and after an if what its condi
 
 	equal(last.new, "number")
 end)
+
+test("the variables given what a call gives, when it is one of several tuples, are what one of the tuples has", function()
+	local r = refine[[
+		local function foo(): (number, string) | (nil, nil) return _ as any end
+
+		local function f()
+			local a, b = foo()
+
+			if a then
+			end
+		end
+	]]
+	equal(r["then b"].new, "string")
+end)

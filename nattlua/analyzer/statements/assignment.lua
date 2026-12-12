@@ -224,6 +224,8 @@ return {
 			end
 		end
 
+		local tuple_members = {}--[[# as List<|{upvalue = any, source = TupleSource}|>]]
+
 		-- here we check the types
 		for left_pos, exp_key in ipairs(statement.left) do
 			local val = right[left_pos]
@@ -375,6 +377,12 @@ return {
 
 				if alias_states[left_pos] then
 					self.refinement_shadow:StoreAlias(self, alias_states[left_pos], result_upvalue)
+				end
+
+				local source = tuple_sources[left_pos]
+
+				if source then
+					table.insert(tuple_members, {upvalue = result_upvalue, source = source})
 				end
 				-- Track arithmetic dependencies for narrowing propagation
 				local exp_val = statement.right and statement.right[1]
@@ -644,6 +652,10 @@ return {
 					self:PopCurrentExpression()
 				end
 			end
+		end
+
+		if tuple_members[2] then
+			self.refinement_shadow:StoreTupleFact(self, tuple_members)
 		end
 	end,
 }
