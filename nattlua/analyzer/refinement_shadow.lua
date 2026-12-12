@@ -20,6 +20,7 @@ local shared = require("nattlua.types.shared")
 local ConstString = require("nattlua.types.string").ConstString
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
+local tablex = require("nattlua.other.tablex")
 local META = {}
 META.__index = META
 --[[#type META.@Name = "RefinementShadow"]]
@@ -31,6 +32,8 @@ META.__index = META
 	analyzed = nil | true,
 	returned = nil | boolean,
 	assigned = nil | Map<|string, true|>,
+	scope = nil | any,
+	facts = nil | List<|Fact|>,
 }]]
 -- an if that is being analyzed, what its conditions say is worked out when it starts
 --[[#local type IfState = {
@@ -38,6 +41,7 @@ META.__index = META
 	paths = List<|Path|>,
 	ctx = Context,
 	branches = false | List<|Branch|>,
+	assigned = false | Map<|string, {upvalue = any, value = TypeObject | false, facts = false | List<|Fact|>}|>,
 }]]
 -- the left side of an and or an or, see BeginExpression
 --[[#local type ExpressionState = {
@@ -57,6 +61,7 @@ META.__index = META
 	alias_roots = Map<|any, List<|any|>|>,
 	alias_keys = Map<|any, List<|any|>|>,
 	facts = Map<|any, List<|Fact|>|>,
+	scope_facts = Map<|any, List<|Fact|>|>,
 	all = false | List<|any|>,
 	stack = List<|IfState|>,
 	counts = {modeled = Counts, unmodeled = Counts},
@@ -282,6 +287,8 @@ function META.New(compare--[[#: boolean]])
 			alias_keys = {},
 			-- what is known of variables together after an if, as the refinements they are one of, see StoreFacts
 			facts = setmetatable({}, {__mode = "k"}),
+			-- the facts by the scope they are of, which the end of a branch joins after the if, see JoinFacts
+			scope_facts = setmetatable({}, {__mode = "k"}),
 			-- every comparison, also the ones that are the same, when it is set (for tests)
 			all = false--[[# as false | List<|any|>]],
 			stack = {},
@@ -348,6 +355,33 @@ function META:BeginIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 		return values[node] or nil
 	end
 
+	local assigned = false
+
+	-- the variables the branches assign, and what was known of them together before the if, see JoinFacts
+	if analyzer.apply_refinements then
+		local names = {}
+
+		for _, block in ipairs(statement.statements) do
+			collect_assigned(block, names)
+		end
+
+		if next(names) then
+			assigned = {}
+
+			for name in pairs(names) do
+				local upvalue = analyzer:FindLocalUpvalue(ConstString(name), scope)
+
+				if upvalue then
+					assigned[name] = {
+						upvalue = upvalue,
+						value = read_variable(analyzer, upvalue, scope, false) or false,
+						facts = self.facts[upvalue] and tablex.copy(self.facts[upvalue]) or false,
+					}
+				end
+			end
+		end
+	end
+
 	table_insert(
 		self.stack,
 		{
@@ -355,6 +389,7 @@ function META:BeginIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 			paths = paths,
 			ctx = ctx,
 			branches = false,
+			assigned = assigned,
 		}
 	)
 end
@@ -482,6 +517,15 @@ function META:EndBranch(statement--[[#: Nodes["statement_if"] ]], block--[[#: an
 	local branch = assert(state.branches and state.branches[branch_index(statement, block)])
 	branch.analyzed = true
 	branch.returned = scope.left_by_return
+	branch.scope = scope
+	-- the facts of the branch as they are at its end, an assignment in the next branch ends them
+	local facts = {}
+
+	for _, fact in ipairs(self.scope_facts[scope] or {}) do
+		if not fact.dead then table_insert(facts, fact) end
+	end
+
+	branch.facts = facts
 	branch.assigned = {}
 	collect_assigned(block.statements, branch.assigned)
 end
@@ -531,11 +575,15 @@ function META:AfterIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 
 	local env, skip, modeled = self:AfterEnv(analyzer, state)
 
-	if not env then return end
+	if analyzer.apply_refinements then
+		self:JoinFacts(analyzer, state)
 
-	if analyzer.apply_refinements then self:StoreFacts(analyzer, env) end
+		if env then self:StoreFacts(analyzer, env) end
+	end
 
-	if self.compare then self:Compare(analyzer, state, "after", env, modeled, statement, skip) end
+	if env and self.compare then
+		self:Compare(analyzer, state, "after", env, modeled, statement, skip)
+	end
 end
 
 local function by_count(a--[[#: {reason = string, count = number}]], b--[[#: {reason = string, count = number}]])
@@ -863,7 +911,11 @@ function META:StoreFacts(analyzer--[[#: any]], env--[[#: Refinement]])
 
 	if not worlds then return end
 
-	local fact = {worlds = worlds, scope = analyzer:GetScope(), dead = false}
+	local scope = analyzer:GetScope()
+	local fact = {worlds = worlds, scope = scope, dead = false}
+	local by_scope = self.scope_facts[scope] or {}
+	self.scope_facts[scope] = by_scope
+	table_insert(by_scope, fact)
 
 	for upvalue in pairs(roots_of(worlds, {})) do
 		local list = self.facts[upvalue] or {}
@@ -901,6 +953,147 @@ function META:StoreTupleFact(analyzer--[[#: any]], members--[[#: List<|{upvalue 
 			self:StoreFacts(analyzer, env)
 		end
 	end
+end
+
+-- what is known of variables together at the end of each branch of an if that does not return (a, b = f() in one,
+-- a, b = g() in another, or what was known before the if and what the condition says without an else) is after it
+-- what one of them has
+function META:JoinFacts(analyzer--[[#: any]], state--[[#: IfState]])
+	local assigned = state.assigned
+
+	if not assigned then return end
+
+	local scope = analyzer:GetScope()
+	local roots = {}
+	local outer = {}--[[# as List<|Fact|>]]
+	local seen = {}
+	local any_facts = false
+
+	for _, info in pairs(assigned) do
+		roots[info.upvalue] = info
+
+		for _, fact in ipairs(info.facts or {}) do
+			if
+				not seen[fact] and
+				(
+					fact.scope == scope or
+					fact.scope:Contains(scope)
+				)
+			then
+				seen[fact] = true
+				table_insert(outer, fact)
+				any_facts = true
+			end
+		end
+	end
+
+	local through = {}
+
+	for _, branch in ipairs(state.branches or {}) do
+		if
+			(
+				branch.analyzed and
+				not branch.returned or
+				branch.implicit and
+				not branch.analyzed
+			)
+			and
+			not refinement.IsUnreachable(branch.env)
+		then
+			local facts = {}
+			local changed = {}
+
+			for name in pairs(branch.assigned or {}) do
+				local info = assigned[name]
+
+				if info then changed[info.upvalue] = true end
+			end
+
+			for _, fact in ipairs(branch.facts or {}) do
+				table_insert(facts, fact)
+				any_facts = true
+			end
+
+			-- what was known before the if is so at the end of the branch when it assigns none of its variables
+			for _, fact in ipairs(outer) do
+				local kept = true
+
+				for upvalue in pairs(roots_of(fact.worlds, {})) do
+					if changed[upvalue] then kept = false end
+				end
+
+				if kept then table_insert(facts, fact) end
+			end
+
+			table_insert(through, {branch = branch, facts = facts, changed = changed})
+		end
+	end
+
+	if not any_facts or not through[2] then return end
+
+	local joined = {}--[[# as List<|Refinement|>]]
+
+	for _, entry in ipairs(through) do
+		local branch = entry.branch
+		local changed = entry.changed
+		local worlds = {{}}--[[# as List<|Refinement|>]]
+
+		for _, fact in ipairs(entry.facts) do
+			local product = {}--[[# as List<|Refinement|>]]
+
+			for _, world in ipairs(worlds) do
+				for _, other in ipairs(fact.worlds) do
+					local both = {}--[[# as Refinement]]
+
+					for k, v in pairs(world) do
+						both[k] = v
+					end
+
+					for k, v in pairs(other) do
+						if refinement.IsPath(k) and roots[k.upvalue] then both[k] = v end
+					end
+
+					-- what the condition of the branch says of what it does not assign holds at its end
+					local restricted = refinement.Restrict(both, branch.env, changed)
+
+					if restricted then table_insert(product, restricted) end
+				end
+			end
+
+			worlds = product
+
+			if #worlds > refinement.MAX_WORLDS then return end
+		end
+
+		for upvalue, info in pairs(roots) do
+			local path = refinement.RootPath(upvalue)
+			local val
+
+			if branch.analyzed then
+				val = read_variable(analyzer, upvalue, branch.scope, false)
+			else
+				val = branch.env[path] or info.value
+			end
+
+			for _, world in ipairs(worlds) do
+				if not world[path] then
+					if not val then return end
+
+					world[path] = val
+				end
+			end
+		end
+
+		for _, world in ipairs(worlds) do
+			table_insert(joined, world)
+		end
+
+		if #joined > refinement.MAX_WORLDS then return end
+	end
+
+	local env = {}--[[# as Refinement]]
+	env[refinement.WORLDS] = joined
+	self:StoreFacts(analyzer, env)
 end
 
 -- what is known of the variables of the refinement together with others narrows it

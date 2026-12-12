@@ -606,6 +606,10 @@ return {
 					end
 
 					local val = self:SetLocalOrGlobalValue(key, val, nil, exp_key, tuple_sources[left_pos])
+
+					if val and val.Type == "upvalue" and tuple_sources[left_pos] then
+						table.insert(tuple_members, {upvalue = val, source = tuple_sources[left_pos]})
+					end
 					self:MapTypeToNode(val, exp_key)
 
 					if false and val then

@@ -65,6 +65,7 @@ end
 
 M.UNREACHABLE = UNREACHABLE
 M.WORLDS = WORLDS
+M.MAX_WORLDS = MAX_WORLDS
 
 -- a key of a refinement that is a path, and not one of the keys that say something of all of it
 function M.IsPath(key--[[#: any]])--[[#: boolean]]
@@ -427,6 +428,28 @@ function M.Join(ctx--[[#: Context]], a--[[#: Refinement]], b--[[#: Refinement]])
 	end
 
 	if #worlds <= MAX_WORLDS then out[WORLDS] = worlds end
+
+	return out
+end
+
+-- the world as the refinement narrows the paths that both say something of, but of the variables that are skipped, nil
+-- when it can't be with it
+function M.Restrict(world--[[#: Refinement]], refinement--[[#: Refinement]], skip--[[#: Map<|any, true|>]])--[[#: Refinement | nil]]
+	local out = {}--[[# as Refinement]]
+
+	for path, value in pairs(world) do
+		if path.children then
+			local current = refinement[path]
+
+			if current and not skip[path.upvalue] then
+				if not overlaps(current, value) then return nil end
+
+				value = intersect(current, value)
+			end
+
+			out[path] = value
+		end
+	end
 
 	return out
 end

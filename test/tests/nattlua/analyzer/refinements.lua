@@ -415,3 +415,36 @@ test("the variables given what a call gives, when it is one of several tuples, a
 	]]
 	equal(r["then b"].new, "string")
 end)
+
+test("what the branches of an if that do not return know of variables together is what one of them has after it", function()
+	local _, shadow = refine[[
+		local function f(): (true, nil) | (false, string) return _ as any end
+
+		local function g(): true return true end
+
+		local function h(x: boolean, y: boolean)
+			local ok, err
+
+			if x then ok, err = f() else ok, err = g() end
+
+			if not ok then
+			end
+
+			local a, b = f()
+
+			-- without an else, what was known before the if and what the condition says
+			if y and a then a, b = g() end
+
+			if not a then
+			end
+		end
+	]]
+	local last = {}
+
+	for _, entry in ipairs(shadow.all) do
+		if entry.kind == "then" then last[entry.path] = entry.new end
+	end
+
+	equal(last.err, "string")
+	equal(last.b, "string")
+end)
