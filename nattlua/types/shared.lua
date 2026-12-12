@@ -89,11 +89,12 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 			"names match"
 		end
 
-		visited = visited or {}
+		if visited then
+			if visited[a] then return true, "circular reference detected" end
 
-		if visited[a] then return true, "circular reference detected" end
+			visited[a] = true
+		end
 
-		visited[a] = true
 		local adata = a:GetData()
 		local bdata = (b--[[# as TTable]]):GetData()
 
@@ -107,6 +108,9 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 
 			if hash and not b_literal[hash] then return false, "table key-value mismatch" end
 		end
+
+		-- most comparisons end above, the set of the tables that are being compared is only made for the values
+		visited = visited or {[a] = true}
 		local matched = false--[[# as false | {[number] = boolean | nil}]]
 
 		for i = 1, #adata do
