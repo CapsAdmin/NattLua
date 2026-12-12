@@ -201,6 +201,22 @@ return {
 					table.remove(right, #right)
 				end
 			end
+
+			-- a, b = x, y gives them together as much as a, b = f() does
+			if self:IsRuntime() and #statement.right > 1 and #statement.left > 1 then
+				local values = {}
+
+				for i = 1, #statement.left do
+					values[i] = right[i] or Nil()
+				end
+
+				tuple_source_id = tuple_source_id + 1
+				local source = {tuples = {Tuple(values)}, id = tuple_source_id}
+
+				for i = 1, #statement.left do
+					tuple_sources[i] = {source = source, index = i}
+				end
+			end
 		end
 
 		-- here we check the types

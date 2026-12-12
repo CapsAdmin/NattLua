@@ -104,7 +104,7 @@ analyze[[
     end
 ]]
 analyze[[
-    -- values that are not from one tuple in each branch say nothing of each other
+    -- a, b = x, y is a tuple of its own
     local function k(): (number, nil) | (nil, string) return _ as any end
     local function h(x: boolean)
         local n, err
@@ -114,6 +114,17 @@ analyze[[
         else
             n, err = 1, nil
         end
+
+        if not n then attest.equal(err, _ as string) end
+    end
+]]
+analyze[[
+    -- a variable that a branch does not assign is not known together with one that it does
+    local function k(): (number, nil) | (nil, string) return _ as any end
+    local function h(x: boolean)
+        local n, err = k()
+
+        if x then n = 1 end
 
         if not n then attest.equal(err, _ as string | nil) end
     end
@@ -137,6 +148,15 @@ analyze[[
 
         -- res was changed alone, err is not what res says
         if not res then attest.equal(err, _ as string | nil) end
+    end
+]]
+analyze[[
+    -- a, b = x, y with each of them one of several values says nothing of them together, and what was known of a
+    -- before a condition on b is still known
+    local function f(l: {u = {} | false}, r: {u = {} | false})
+        local a, b = l.u, r.u
+
+        if a and not b then attest.equal(a, _ as {}) end
     end
 ]]
 analyze[[
