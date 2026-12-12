@@ -176,6 +176,17 @@ local function is_empty(obj--[[#: TypeObject]])--[[#: boolean]]
 	return true
 end
 
+-- how many of the values are false or nil
+local function falsy_members(obj--[[#: TypeObject]])--[[#: number]]
+	local count = 0
+
+	for _, member in ipairs(obj.Type == "union" and obj:GetData() or {obj}) do
+		if member.Type == "symbol" and member:IsFalsy() then count = count + 1 end
+	end
+
+	return count
+end
+
 local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil]])--[[#: string]]
 	if not old or not new then return "unknown" end
 
@@ -184,7 +195,12 @@ local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil
 	local new_in_old = shared.IsSubsetOf(new, old)
 	local old_in_new = shared.IsSubsetOf(old, new)
 
-	if new_in_old and old_in_new then return "same" end
+	if new_in_old and old_in_new then
+		-- any is a subset of everything and everything of it, but false | any is not any when it is known not to be false
+		if falsy_members(old) > falsy_members(new) then return "new narrower" end
+
+		return "same"
+	end
 
 	if new_in_old then return "new narrower" end
 

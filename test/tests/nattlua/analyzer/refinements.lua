@@ -262,3 +262,13 @@ test("applied, a call of a function that returns a condition says what the condi
 		end
 	]]
 end)
+
+test("applied, what is not false is any without false, which is not the same as false | any", function()
+	applied[[
+		local function f(x: false | any)
+			if not x then return end
+
+			attest.equal(x, _ as any)
+		end
+	]]
+end)
