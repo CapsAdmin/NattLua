@@ -132,3 +132,11 @@ analyze[[
     end
     f(1, get(), 2, 3)
 ]]
+-- a call that returns a tuple union and is the last of several arguments gives its values to the parameters from there
+analyze[[
+    local function get(): (number, nil) | (false, string)
+        return _ as any
+    end
+    local function f(s: string, ok: number | false, err: string | nil) end
+    f("a", get())
+]]

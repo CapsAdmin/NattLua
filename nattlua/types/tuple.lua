@@ -426,6 +426,10 @@ end
 function META:GetWithNumber(i--[[#: number]])--[[#: (TBaseType, nil) | (false, Reason)]]
 	local val = self.Data[i]
 
+	-- f(a, g()) where g gives one of several tuples, what is at the place of g is the first value of them. A tuple of
+	-- only such a union, like a signature that returns one of several tuples, is that union
+	if val and i > 1 and i == #self.Data and val.Type == "union" and val:HasTuples() then val = nil end
+
 	if not val and self.Repeat and i <= (#self.Data * self.Repeat) then
 		return self.Data[((i - 1) % #self.Data) + 1]
 	end
@@ -459,6 +463,8 @@ function META:GetWithNumber(i--[[#: number]])--[[#: (TBaseType, nil) | (false, R
 
 							if obj then found:AddType(obj) end
 						end
+					elseif i == 1 then
+						found:AddType(v)
 					end
 				end
 
