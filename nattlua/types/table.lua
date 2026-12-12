@@ -1338,6 +1338,11 @@ function META.Extend(a--[[#: TTable]], b--[[#: TTable]])--[[#: (TTable, nil) | (
 		if not ok then return ok, reason end
 	end
 
+	-- what the @ fields of the extension say of the table is said of what it makes, A & {@Name = "B"} is named B
+	if b.MetaTable then a.MetaTable = b.MetaTable end
+
+	if b.Name then a.Name = b.Name end
+
 	if own_contract then a.Contract = a end
 
 	return a

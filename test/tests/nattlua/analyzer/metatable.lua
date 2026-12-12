@@ -2985,3 +2985,14 @@ analyze[[
     attest.equal(t.x, 1)
     § assert(env.runtime.t:FindKeyValExact(require("nattlua.types.string").ConstString("x")).val:CanBeNil())
 ]]
+analyze[[
+    -- what the @ fields of an extension say is said of what it makes
+    local META = {}
+    META.__index = META
+    function META:Get(): number return 1 end
+    local type Base = {start = number}
+    local type T = Base & {@Name = "T", @MetaTable = META, value = string}
+    local x = _ as T
+    attest.equal(x:Get(), _ as number)
+    attest.equal(x.start, _ as number)
+]]
