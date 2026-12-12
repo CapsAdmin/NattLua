@@ -607,6 +607,9 @@ return function(META--[[#: ref any]])
 		-- is not known is the code after the scope that has that if
 		local if_scope = scope:GetStatementType() == "statement_if" and scope:GetParent()
 
+		-- the refinements say what is known after the if, see ApplyAfter
+		if if_scope and not self.legacy_narrowing then return end
+
 		if if_scope and if_scope ~= function_scope and function_scope:Contains(if_scope) then
 			self:PushScope(if_scope)
 			self.narrowing_store:ApplyMutationsAfterStatement(scope, true, scope:GetTrackedNarrowings(), self, true)

@@ -28,5 +28,8 @@ local type AnalyzerConfig = {
 	-- what the refinements of the conditions of ifs say of the paths in them is what they are in the branches and after
 	-- the if, over what the narrowing gives. On unless it is false (or NATTLUA_REFINEMENTS=0), see refinement.lua
 	apply_refinements = boolean,
+	-- the narrowing of the branches of ifs and after the ones whose branches return that the refinements are to replace.
+	-- On unless it is false (or NATTLUA_LEGACY_NARROWING=0)
+	legacy_narrowing = boolean,
 }
 return Partial<|AnalyzerConfig|>

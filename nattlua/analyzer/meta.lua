@@ -62,6 +62,8 @@ local META = class.CreateTemplate("analyzer")
 	refinement_shadow = any,
 	-- what the refinements say is applied, see AnalyzerConfig.apply_refinements
 	apply_refinements = boolean,
+	-- see AnalyzerConfig.legacy_narrowing
+	legacy_narrowing = boolean,
 	-- the function bodies an error was reported in, as the errors after the first in one are mostly caused by it
 	functions_with_error = Map<|any, true|>,
 	suppressed_error_count = number,

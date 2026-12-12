@@ -253,8 +253,11 @@ return {
 			last_scope = scope
 			scope:SetTrackedNarrowings(block.tracked_objects or false)
 
-			if block.is_else then
-				scope:SetElseConditionalScope(true)
+			if block.is_else then scope:SetElseConditionalScope(true) end
+
+			if not self.legacy_narrowing then
+				-- the refinements are what the paths are in the branch, see ApplyBranch
+			elseif block.is_else then
 				self.narrowing_store:ApplyMutationsInIfElse(blocks, self)
 			else
 				if blocks[i - 1] then
@@ -294,7 +297,9 @@ return {
 		self.narrowing_store:ClearTracked()
 
 		-- Apply post-if narrowing (early return narrowing for code after the if)
-		self.constraint_store:ApplyPostIfNarrowing(self:GetScope(), self, original_upvalue_values, has_and_condition)
+		if self.legacy_narrowing then
+			self.constraint_store:ApplyPostIfNarrowing(self:GetScope(), self, original_upvalue_values, has_and_condition)
+		end
 
 		-- Clear equality constraints to prevent leaking across ifs
 		self.constraint_store:ClearEqualityConstraints()

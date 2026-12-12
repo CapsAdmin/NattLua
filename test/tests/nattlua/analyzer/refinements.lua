@@ -110,11 +110,15 @@ test("a condition with a call of a function whose body is not known is not model
 	equal(shadow.counts.modeled["then"], nil)
 end)
 
--- the code is analyzed with what the refinements say applied, and is to report nothing
+-- the code is analyzed with what the refinements say applied and without the narrowing they replace, and is to report
+-- nothing
 local function applied(code)
 	local compiler = nl.Compiler(code, "refinements")
-	local analyzer = require("nattlua.analyzer.analyzer").New({apply_refinements = true})
+	local analyzer = require("nattlua.analyzer.analyzer").New({apply_refinements = true, legacy_narrowing = false})
+	-- an error is what Analyze fails with in tests
+	_G.TEST = true
 	local ok, err = compiler:Analyze(analyzer)
+	_G.TEST = false
 
 	if not ok then error(err, 2) end
 end
