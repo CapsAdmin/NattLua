@@ -723,3 +723,15 @@ analyze[[
         end
     end
 ]]
+analyze[[
+    -- what x or y says of x is not what a later value that x is part of says of it
+    local function f(v: string | number | false, c: boolean)
+        local val = v
+        val = val or true
+        local lens = c and val
+
+        if not lens then
+            attest.equal(val, _ as string | number | true)
+        end
+    end
+]]

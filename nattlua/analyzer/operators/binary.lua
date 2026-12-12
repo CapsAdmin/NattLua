@@ -741,7 +741,21 @@ local function BinaryWithUnion(
 			local right_falsy_union = Union():SetUpvalue(right_upvalue)
 			local checked_type = false--[[# as boolean]]
 
-			if upvalue then upvalue:SetTruthyFalsyUnion(truthy_union, falsy_union) end
+			-- what a comparison of the variable says of it, for a value that is made of the comparison (local ok = x == y)
+			if
+				upvalue and
+				(
+					op == "==" or
+					op == "~=" or
+					op == "!=" or
+					op == "<" or
+					op == ">" or
+					op == "<=" or
+					op == ">="
+				)
+			then
+				upvalue:SetTruthyFalsyUnion(truthy_union, falsy_union)
+			end
 
 			-- Store truthy/falsy on the left value for table field narrowing
 			-- through stored checks (e.g., local check = t.x ~= nil; if check then)
