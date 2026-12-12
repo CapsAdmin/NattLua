@@ -26,6 +26,7 @@ A table type object is at once a type (a contract, a declared or return type), t
 - Storing `value | nil` for writes with a range key breaks assignability to `List` and makes every element read maybe-nil.
 - A function analyzed with its declared signature is analyzed once; called copies inherit `Called`. Warnings about constant conditions inside it come from that single pass.
 - Early-return narrowing persists for variables in the scope of the `if`, but for fields only inside it, which is deliberately conservative.
+- `x == y` of two variables, or of a field of each (`a.Type ~= b.Type`), is only remembered when it is the whole condition of an `if`: in the branch where it holds, the branches after a `~=`, and after the `if` when the `~=` branch returns. Each narrowing of one is then recorded for the other too (`NarrowingStore:AddEquality`); an assignment to either forgets it.
 - A function body analyzed for a call inherits the truthy/falsy context it is called in (`x and check_x()`), but only for narrowing recorded before the call. What the body records itself (an index of a union records which members have the key) is read with the body's own contexts; reading it with the caller's falsy context gives empty unions.
 
 ## Is it an analyzer bug?

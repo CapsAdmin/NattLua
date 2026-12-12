@@ -54,6 +54,8 @@ local META = class.CreateTemplate("lexical_scope")
 	AnyNumberOfTimes = boolean,
 	-- what the condition a function returns tracked of tables, see StartReturnCapture
 	returned_narrowing = any,
+	-- x ~= y of two variables that is the condition of this branch of an if, which is x == y after the if when it returns
+	equality_when_not_taken = any,
 	ParentMap = Map<|any, any|>,
 	Root = any,
 	dependencies = Map<|any, any|>,
@@ -669,6 +671,7 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		AnalyzedPerCall = false,
 		AnyNumberOfTimes = false,
 		returned_narrowing = false,
+		equality_when_not_taken = false,
 		ParentMap = {},
 		Root = false,
 		dependencies = {},

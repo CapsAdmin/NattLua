@@ -28,8 +28,17 @@ META.__index = META
 	partly_unknown = boolean,
 	track_count = number,
 	capture_parent = any,
+	equalities = Map<|TUpvalue, List<|Equality|>|>,
+	comparisons = Map<|any, Comparison|>,
+	propagating_equality = boolean,
 	@MetaTable = META,
 }]]
+-- a variable, or a field of it when key is given
+--[[#local type Side = {upvalue = TUpvalue, key = TypeObject | false}]]
+-- two sides of x == y or x ~= y, which a condition can be
+--[[#local type Comparison = {a = Side, b = Side, op = string}]]
+-- that two sides are the same from where the scope starts, which is where it was known
+--[[#local type Equality = {a = Side, b = Side, scope = LexicalScope, dead = boolean}]]
 --[[#local type NarrowingStore = META.@SelfArgument]]
 
 function META.new()
@@ -52,6 +61,11 @@ function META.new()
 			track_count = 0--[[# as number]],
 			-- the lists a return capture replaced, which what it analyzes still reads (see StartReturnCapture)
 			capture_parent = false,
+			-- the variables that are known to be the same as another, or a field of them, see AddEquality
+			equalities = setmetatable({}, {__mode = "k"}),
+			-- the comparisons of two variables that conditions are, by their node, see NoteComparison
+			comparisons = setmetatable({}, {__mode = "k"}),
+			propagating_equality = false--[[# as boolean]],
 		},
 		META
 	)
@@ -304,7 +318,182 @@ function META:TrackUpvalueUnion(obj--[[#: TypeObject]], truthy_union--[[#: TypeO
 		}
 	)
 	self.track_count = self.track_count + 1
+
+	local equalities = self.equalities[upvalue]
+
+	if equalities and not self.propagating_equality then
+		self:TrackEqualUpvalues(equalities, upvalue, truthy_union, falsy_union, inverted, analyzer)
+	end
+
 	return true
+end
+
+do
+	local function members(obj--[[#: TypeObject]])--[[#: List<|TypeObject|>]]
+		return obj.Type == "union" and obj:GetData() or {obj}
+	end
+
+	-- what the side is of one of the values a variable can be, false when it is not known
+	local function side_of(member--[[#: TypeObject]], key--[[#: TypeObject | false]])--[[#: TypeObject | false]]
+		if not key then return member end
+
+		if member.Type ~= "table" then return false end
+
+		return member:Get(key) or false
+	end
+
+	local function can_be_equal(a--[[#: TypeObject]], b--[[#: TypeObject]])
+		return shared.IsSubsetOf(a, b) or shared.IsSubsetOf(b, a)
+	end
+
+	-- the values of the variable whose side can be the same as the side of one of the narrowed values of the other
+	local function matching(narrowed--[[#: TypeObject]], from--[[#: Side]], current--[[#: TypeObject]], to--[[#: Side]])--[[#: TUnion]]
+		local sides = {}
+
+		for _, member in ipairs(members(narrowed)) do
+			local side = side_of(member, from.key)
+
+			if not side then return Union(members(current)) end
+
+			table.insert(sides, side)
+		end
+
+		local out = Union()
+
+		for _, member in ipairs(members(current)) do
+			local side = side_of(member, to.key)
+
+			if side then
+				for _, other in ipairs(sides) do
+					if can_be_equal(side, other) then
+						out:AddType(member)
+
+						break
+					end
+				end
+			else
+				out:AddType(member)
+			end
+		end
+
+		return out
+	end
+
+	-- a variable that is the same as another is narrowed with it, by the same condition
+	function META:TrackEqualUpvalues(equalities--[[#: List<|Equality|>]], upvalue--[[#: TUpvalue]], truthy_union--[[#: TypeObject]], falsy_union--[[#: TypeObject]], inverted--[[#: boolean | nil]], analyzer--[[#: Analyzer]])
+		local scope = analyzer:GetScope()
+		self.propagating_equality = true
+
+		for _, equality in ipairs(equalities) do
+			if
+				not equality.dead and
+				(
+					equality.scope == scope or
+					equality.scope:Contains(scope)
+				)
+			then
+				local from, to = equality.a, equality.b
+
+				if from.upvalue ~= upvalue then from, to = to, from end
+
+				local current = analyzer:GetMutatedUpvalue(to.upvalue)
+
+				if current and current.Type == "union" then
+					self:TrackUpvalueUnion(
+						current,
+						matching(truthy_union, from, current, to),
+						matching(falsy_union, from, current, to),
+						inverted,
+						analyzer,
+						to.upvalue
+					)
+				end
+			end
+		end
+
+		self.propagating_equality = false
+	end
+end
+
+-- two sides are the same in the scope and the scopes in it, until one of the variables is given another value
+function META:AddEquality(scope--[[#: LexicalScope]], comparison--[[#: Comparison]])
+	local equality = {a = comparison.a, b = comparison.b, scope = scope, dead = false}
+
+	for _, side in ipairs({comparison.a, comparison.b}) do
+		local list = self.equalities[side.upvalue]
+
+		if not list then
+			list = {}
+			self.equalities[side.upvalue] = list
+		end
+
+		table.insert(list, equality)
+	end
+end
+
+-- the variable is given a value, what was known to be the same as it is not anymore
+function META:ForgetEqualities(upvalue--[[#: TUpvalue]])
+	local list = self.equalities[upvalue]
+
+	if not list then return end
+
+	for _, equality in ipairs(list) do
+		equality.dead = true
+	end
+
+	self.equalities[upvalue] = nil
+end
+
+do
+	-- a variable, or a field of a variable read with a constant key
+	local function side_of_value(obj--[[#: TypeObject]])--[[#: Side | false]]
+		local lr = obj.Type == "union" and obj:GetLeftRightSource()
+
+		if lr then
+			if lr.op ~= "." then return false end
+
+			local key = lr.right.Type == "union" and lr.right:Simplify() or lr.right
+			local upvalue = lr.left:GetUpvalue()
+
+			if upvalue and key:IsLiteral() then return {upvalue = upvalue, key = key} end
+
+			return false
+		end
+
+		local parent = obj:GetParentTable()
+
+		if parent then
+			local upvalue = parent.table:GetUpvalue()
+
+			if upvalue and parent.key:IsLiteral() then
+				return {upvalue = upvalue, key = parent.key}
+			end
+
+			return false
+		end
+
+		local upvalue = obj:GetUpvalue()
+
+		if upvalue then return {upvalue = upvalue, key = false} end
+
+		return false
+	end
+
+	-- x == y that is the condition of an if, which knows where it is true
+	function META:NoteComparison(node--[[#: any]], l--[[#: TypeObject]], r--[[#: TypeObject]], op--[[#: string]])
+		local a = side_of_value(l)
+		local b = a and side_of_value(r)
+
+		if not a or not b or a.upvalue == b.upvalue then return end
+
+		self.comparisons[node] = {a = a, b = b, op = op}
+	end
+
+	function META:TakeComparison(node--[[#: any]])--[[#: Comparison | nil]]
+		local comparison = self.comparisons[node]
+		self.comparisons[node] = nil
+		return comparison
+	end
 end
 
 function META:TrackTableIndex(tbl--[[#: TypeObject]], key--[[#: TypeObject]], val--[[#: TypeObject]], analyzer--[[#: Analyzer]])

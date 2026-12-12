@@ -611,12 +611,21 @@ return function(META--[[#: ref any]])
 			self:PushScope(if_scope)
 			self.narrowing_store:ApplyMutationsAfterStatement(scope, true, scope:GetTrackedNarrowings(), self, true)
 			self:PopScope()
+
+			if scope.equality_when_not_taken then
+				self.narrowing_store:AddEquality(if_scope, scope.equality_when_not_taken)
+			end
+
 			return
 		end
 
 		self:PushScope(function_scope)
 		self.narrowing_store:ApplyMutationsAfterStatement(scope, true, scope:GetTrackedNarrowings(), self)
 		self:PopScope()
+
+		if if_scope and scope.equality_when_not_taken then
+			self.narrowing_store:AddEquality(function_scope, scope.equality_when_not_taken)
+		end
 	end
 
 	do

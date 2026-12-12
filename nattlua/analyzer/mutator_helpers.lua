@@ -180,7 +180,10 @@ return function(META--[[#: ref any]])
 		self:AssertWarning(upvalue:Mutate(val, scope, from_tracking, tuple_source))
 
 		-- narrowing refines the value of the variable, only a real assignment makes it another key
-		if not from_tracking and not narrowing then upvalue:InvalidateKeyUsers(val, scope) end
+		if not from_tracking and not narrowing then
+			upvalue:InvalidateKeyUsers(val, scope)
+			self.narrowing_store:ForgetEqualities(upvalue)
+		end
 
 		-- Trigger arithmetic dependency recomputation
 		self.constraint_store:RecomputeArithmeticFor(upvalue)

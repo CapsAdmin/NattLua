@@ -858,6 +858,10 @@ local function BinaryWithUnion(
 			if op == "and" or op == "or" or op == "??" then
 				return new_union
 			elseif op == "==" or op == "!=" or op == "~=" then
+				if node.parent and node.parent.Type == "statement_if" then
+					self.narrowing_store:NoteComparison(node, original_l, original_r, op)
+				end
+
 				self.narrowing_store:TrackTableIndexUnion(l, truthy_union, falsy_union, nil, self)
 				local left_right = l:GetLeftRightSource()
 

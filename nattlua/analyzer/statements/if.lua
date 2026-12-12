@@ -10,6 +10,8 @@
 	negatable = boolean,
 	is_else = boolean | nil,
 	scope = LexicalScope | nil,
+	-- the condition when it is x == y or x ~= y of two variables, see NarrowingStore:NoteComparison
+	comparison = any,
 }]]
 local ipairs = _G.ipairs
 local Union = require("nattlua.types.union").Union
@@ -42,6 +44,7 @@ return {
 				local obj = self:AnalyzeConditionalExpression(exp)
 				local negatable = not self.narrowing_store:TakeNotNegatable()
 				local partly_unknown = self.narrowing_store:TakePartlyUnknown()
+				local comparison = self.narrowing_store:TakeComparison(exp) or false
 
 				if else_scope then
 					self:PopConditionalScope()
@@ -57,6 +60,7 @@ return {
 							obj = obj,
 							negatable = negatable,
 							partly_unknown = partly_unknown,
+							comparison = comparison,
 						}
 					)
 					self.narrowing_store:ClearTracked()
@@ -69,6 +73,7 @@ return {
 							obj = obj,
 							negatable = negatable,
 							partly_unknown = partly_unknown,
+							comparison = comparison,
 						}
 					)
 				end
@@ -202,6 +207,23 @@ return {
 			scope.IfExecution = execution
 
 			if block.negatable == false then scope:SetNarrowingsNegatable(false) end
+
+			-- x == y is so in its branch, and x ~= y in the branches after it and after the if when its branch returns
+			if block.comparison then
+				if block.comparison.op == "==" then
+					self.narrowing_store:AddEquality(scope, block.comparison)
+				else
+					scope.equality_when_not_taken = block.comparison
+				end
+			end
+
+			for j, before in ipairs(blocks) do
+				if j >= i then break end
+
+				if before.comparison and before.comparison.op ~= "==" then
+					self.narrowing_store:AddEquality(scope, before.comparison)
+				end
+			end
 
 			if block.partly_unknown then scope:SetNarrowingsPartlyUnknown(true) end
 
