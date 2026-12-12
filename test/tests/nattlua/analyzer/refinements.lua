@@ -100,10 +100,9 @@ test("a variable that a branch that does not return assigns is not compared afte
 	equal(r["after x"].new, "string")
 end)
 
-test("a condition with a call in it is not modeled", function()
+test("a condition with a call of a function whose body is not known is not modeled", function()
 	local _, shadow = refine[[
-		local function g() return true end
-		local function f(x: string | nil)
+		local function f(x: string | nil, g: function=()>(boolean))
 			if g() then
 			end
 		end
@@ -229,6 +228,36 @@ test("a comparison with what the analysis gave of a call narrows like one with t
 			end
 			if k == l then
 				attest.equal(k, _ as "a" | "b")
+			end
+		end
+	]]
+end)
+
+test("applied, a call of a function that returns a condition says what the condition says of what it is given", function()
+	applied[[
+		local META = {}
+		META.__index = META
+		type META.@SelfArgument = {Data = string | false}
+
+		function META:IsLiteral()
+			return self.Data ~= false
+		end
+
+		local function is_string(x: any)
+			return type(x) == "string"
+		end
+
+		local function f(s: META.@SelfArgument, v: string | number)
+			if s:IsLiteral() then
+				attest.equal(s.Data, _ as string)
+			else
+				attest.equal(s.Data, false)
+			end
+
+			if is_string(v) then
+				attest.equal(v, _ as string)
+			else
+				attest.equal(v, _ as number)
 			end
 		end
 	]]

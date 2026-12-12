@@ -40,6 +40,9 @@ local Boolean = require("nattlua.types.union").Boolean
 	reasons = nil | Map<|string, number|>,
 	-- what the analysis gave of an expression in the condition that is not a path or a constant
 	value = nil | function=(Node)>(TypeObject | nil),
+	-- what the names in the body of a function a call is refined with are, see call
+	bindings = nil | Map<|string, any|>,
+	depth = nil | number,
 }]]
 local M = {}
 --[[#type M.Path = Path]]
@@ -96,8 +99,9 @@ do
 	end
 end
 
--- the path an expression is, when it is a variable or a constant field of one
-function M.PathOf(analyzer--[[#: any]], node--[[#: Node]])--[[#: Path | nil]]
+-- the path an expression is, when it is a variable or a constant field of one. In the body of a function that a call
+-- is refined with, the names are its parameters, which are the paths of what the call gives them (bindings)
+function M.PathOf(analyzer--[[#: any]], node--[[#: Node]], bindings--[[#: nil | Map<|string, Path | TypeObject|>]])--[[#: Path | nil]]
 	-- x as T is what the cast says, not what x is
 	if node.type_expression then return nil end
 
@@ -105,6 +109,14 @@ function M.PathOf(analyzer--[[#: any]], node--[[#: Node]])--[[#: Path | nil]]
 		local tk = node.value
 
 		if tk.type ~= "letter" then return nil end
+
+		if bindings then
+			local bound = bindings[tk:GetValueString()]
+
+			if bound and bound.children then return bound--[[# as Path]] end
+
+			return nil
+		end
 
 		local upvalue = analyzer:FindLocalUpvalue(ConstString(tk:GetValueString()))
 
@@ -114,13 +126,13 @@ function M.PathOf(analyzer--[[#: any]], node--[[#: Node]])--[[#: Path | nil]]
 	elseif node.Type == "expression_binary_operator" then
 		if node.value.sub_type ~= "." then return nil end
 
-		local parent = M.PathOf(analyzer, node.left)
+		local parent = M.PathOf(analyzer, node.left, bindings)
 
 		if not parent or node.right.Type ~= "expression_value" then return nil end
 
 		return M.FieldPath(parent, ConstString(node.right.value:GetValueString()))
 	elseif node.Type == "expression_postfix_expression_index" then
-		local parent = M.PathOf(analyzer, node.left)
+		local parent = M.PathOf(analyzer, node.left, bindings)
 		local key = parent and M.LiteralOf(node.expression)
 
 		if not key or key.Type ~= "string" and key.Type ~= "number" then return nil end
@@ -157,6 +169,18 @@ local function constant_of(ctx--[[#: Context]], node--[[#: Node]])--[[#: TypeObj
 	local literal = M.LiteralOf(node)
 
 	if literal then return literal end
+
+	local bindings = ctx.bindings
+
+	if bindings then
+		if node.Type ~= "expression_value" or node.value.type ~= "letter" then return nil end
+
+		local bound = bindings[node.value:GetValueString()]
+
+		if bound and not bound.children then return bound end
+
+		return nil
+	end
 
 	local value = ctx.value and ctx.value(node)
 
@@ -443,7 +467,7 @@ local function lua_type_is(ctx--[[#: Context]], env--[[#: Refinement]], path--[[
 	return t, f
 end
 
-local function type_call_path(analyzer--[[#: any]], node--[[#: Node]])--[[#: Path | nil]]
+local function type_call_path(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]])--[[#: Path | nil]]
 	if node.Type ~= "expression_postfix_call" then return nil end
 
 	local callee = node.left
@@ -458,16 +482,16 @@ local function type_call_path(analyzer--[[#: any]], node--[[#: Node]])--[[#: Pat
 		return nil
 	end
 
-	return M.PathOf(analyzer, argument)
+	return M.PathOf(analyzer, argument, ctx.bindings)
 end
 
 local function comparison(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]])--[[#: (Refinement, Refinement) | nil]]
 	local left, right = node.left, node.right
-	local type_path = type_call_path(analyzer, left)
+	local type_path = type_call_path(analyzer, ctx, left)
 	local name = M.LiteralOf(right)
 
 	if not type_path then
-		type_path = type_call_path(analyzer, right)
+		type_path = type_call_path(analyzer, ctx, right)
 		name = M.LiteralOf(left)
 	end
 
@@ -475,7 +499,7 @@ local function comparison(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 		return lua_type_is(ctx, env, type_path, name:GetData()--[[# as string]])
 	end
 
-	local left_path, right_path = M.PathOf(analyzer, left), M.PathOf(analyzer, right)
+	local left_path, right_path = M.PathOf(analyzer, left, ctx.bindings), M.PathOf(analyzer, right, ctx.bindings)
 
 	if left_path and right_path then return equal_paths(ctx, env, left_path, right_path) end
 
@@ -516,7 +540,7 @@ end
 -- x < 5, 5 < x and x < y narrow numbers and ranges, the narrowing of them is the one the constraint store has
 local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]], op--[[#: string]])--[[#: (Refinement, Refinement) | nil]]
 	local store = analyzer.constraint_store
-	local left_path, right_path = M.PathOf(analyzer, node.left), M.PathOf(analyzer, node.right)
+	local left_path, right_path = M.PathOf(analyzer, node.left, ctx.bindings), M.PathOf(analyzer, node.right, ctx.bindings)
 	local t, f = copy(env), copy(env)
 	local negated = store:NegateRelationalOp(op)
 
@@ -579,6 +603,75 @@ local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 		narrow(ctx, entry[1], path, union_of(out))
 	end
 
+	return t, f
+end
+
+-- a call of a function whose body is return <condition> says what the condition says of what the call gives it
+local function call(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes["expression_postfix_call"] ]], env--[[#: Refinement]])--[[#: (Refinement, Refinement) | nil]]
+	if (ctx.depth or 0) > 8 then return nil end
+
+	local callee = node.left
+	local func = ctx.value and ctx.value(callee)
+
+	if not func or func.Type ~= "function" then return nil end
+
+	local body = func:GetFunctionBodyNode()
+
+	if
+		not body or
+		(
+			body.Type ~= "expression_function" and
+			body.Type ~= "statement_function" and
+			body.Type ~= "statement_local_function"
+		)
+	then
+		return nil
+	end
+
+	local statement = body.statements[1]
+
+	if not statement or body.statements[2] or statement.Type ~= "statement_return" then return nil end
+
+	local returned = statement.expressions[1]
+
+	if not returned or statement.expressions[2] then return nil end
+
+	local arguments = {}
+
+	if body.self_call then
+		-- a method, self is what it is called on, which is the first argument of a.b(a)
+		if callee.Type == "expression_binary_operator" and callee.value.sub_type == ":" then
+			table.insert(arguments, callee.left)
+		end
+	end
+
+	for _, argument in ipairs(node.expressions) do
+		table.insert(arguments, argument)
+	end
+
+	local bindings = {}
+	local names = {}
+
+	if body.self_call then table.insert(names, "self") end
+
+	for _, identifier in ipairs(body.identifiers) do
+		table.insert(names, identifier.value:GetValueString())
+	end
+
+	for i, name in ipairs(names) do
+		local argument = arguments[i]
+
+		if argument then
+			local bound = M.PathOf(analyzer, argument, ctx.bindings) or constant_of(ctx, argument)
+
+			if bound then bindings[name] = bound end
+		end
+	end
+
+	local saved_bindings, saved_depth = ctx.bindings, ctx.depth
+	ctx.bindings, ctx.depth = bindings, (ctx.depth or 0) + 1
+	local t, f = M.Refine(analyzer, ctx, returned, env)
+	ctx.bindings, ctx.depth = saved_bindings, saved_depth
 	return t, f
 end
 
@@ -680,7 +773,13 @@ function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], 
 		return unreachable, copy(env)
 	end
 
-	local path = M.PathOf(analyzer, node)
+	if node.Type == "expression_postfix_call" then
+		local t, f = call(analyzer, ctx, node, env)
+
+		if t and f then return t, f end
+	end
+
+	local path = M.PathOf(analyzer, node, ctx.bindings)
 
 	if path then
 		local obj = M.TypeOf(ctx, env, path)
@@ -723,6 +822,8 @@ function M.CollectValueNodes(analyzer--[[#: any]], node--[[#: any]], out--[[#: M
 		M.CollectValueNodes(analyzer, node.right, out)
 	elseif node.Type == "expression_prefix_operator" then
 		M.CollectValueNodes(analyzer, node.right, out)
+	elseif node.Type == "expression_postfix_call" then
+		out[node.left] = false
 	end
 end
 
