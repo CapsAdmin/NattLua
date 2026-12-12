@@ -607,3 +607,16 @@ test("applied, a field of a cdata is narrowed as the condition read it, which re
 		end
 	]]
 end)
+
+test("applied, type(t[k]) narrows t[k] where k is a variable", function()
+	applied[[
+		local args: List<|string | List<|string|>|>
+		local x = _ as number
+
+		if type(args[x]) == "string" then
+			attest.equal(args[x], _ as string)
+		else
+			attest.equal(args[x], _ as nil | {[number] = nil | string})
+		end
+	]]
+end)

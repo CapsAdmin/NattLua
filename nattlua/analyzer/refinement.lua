@@ -1129,6 +1129,11 @@ function M.CollectValueNodes(analyzer--[[#: any]], node--[[#: any]], out--[[#: M
 		M.CollectValueNodes(analyzer, node.right, out)
 	elseif node.Type == "expression_postfix_call" then
 		out[node.left] = false
+
+		for _, arg in ipairs(node.expressions) do
+			out[arg] = false
+			M.CollectValueNodes(analyzer, arg, out)
+		end
 	end
 
 	-- the key of t[k], which is a path when the analysis gives it one value
