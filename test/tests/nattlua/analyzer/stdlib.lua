@@ -15,4 +15,6 @@ analyze[[
     c[1] = 5
     attest.equal(t[1], 1)
     attest.equal(copy(_ as {[number] = string}), _ as {[number] = string})
+    attest.equal(copy(_ as any), _ as any)
+    attest.equal(copy(_ as {1} | {2}), _ as {1} | {2})
 ]]

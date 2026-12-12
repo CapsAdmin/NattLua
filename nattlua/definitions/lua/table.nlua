@@ -3,13 +3,29 @@ type Modules["table.new"] = function=(number, number)>({[number] = any})
 type Modules["table.clear"] = function=(Table)>()
 -- the copy is a table of its own with what the table has
 type Modules["table.copy"] = analyzer function(tbl: Table): Table
-	local copy = types.Table()
+	local function copy(tbl)
+		if tbl.Type ~= "table" then return tbl end
 
-	for _, keyval in ipairs(tbl:GetData()) do
-		copy:Set(keyval.key, keyval.val)
+		local out = types.Table()
+
+		for _, keyval in ipairs(tbl:GetData()) do
+			out:Set(keyval.key, keyval.val)
+		end
+
+		return out
 	end
 
-	return copy
+	if tbl.Type == "union" then
+		local out = types.Union()
+
+		for _, obj in ipairs(tbl:GetData()) do
+			out:AddType(copy(obj))
+		end
+
+		return out
+	end
+
+	return copy(tbl)
 end
 
 do -- Basic table manipulation functions
