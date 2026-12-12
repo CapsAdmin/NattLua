@@ -1579,7 +1579,7 @@ function META:GetStartStop()--[[#: number, number]]
 	return self.code_start, self.code_stop
 end
 
-function META:GetStatement()--[[#: Node]]
+function META.GetStatement(self--[[#: Node]])--[[#: Node]]
 	if self.is_statement then return self end
 
 	local parent = self.parent
@@ -1589,7 +1589,7 @@ function META:GetStatement()--[[#: Node]]
 	return self
 end
 
-function META:GetRoot()--[[#: Node]]
+function META.GetRoot(self--[[#: Node]])--[[#: Node]]
 	local parent = self.parent
 
 	if parent then return parent:GetRoot() end
@@ -1597,7 +1597,7 @@ function META:GetRoot()--[[#: Node]]
 	return self
 end
 
-function META:GetRootExpression()--[[#: Node]]
+function META.GetRootExpression(self--[[#: Node]])--[[#: Node]]
 	local parent = self.parent
 
 	if parent and parent.is_expression then return parent:GetRootExpression() end
