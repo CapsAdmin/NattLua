@@ -20,6 +20,7 @@ local shared = require("nattlua.types.shared")
 local ConstString = require("nattlua.types.string").ConstString
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
+local members = refinement.Members
 local LNumber = require("nattlua.types.number").LNumber
 local tablex = require("nattlua.other.tablex")
 local BinaryInner = require("nattlua.analyzer.operators.binary").BinaryInner
@@ -243,7 +244,7 @@ local function is_empty(obj--[[#: TypeObject]])--[[#: boolean]]
 end
 
 local function has_any(obj--[[#: TypeObject]])--[[#: boolean]]
-	for _, member in ipairs(obj.Type == "union" and obj:GetData() or {obj}) do
+	for _, member in ipairs(members(obj)) do
 		if member.Type == "any" then return true end
 	end
 
@@ -254,7 +255,7 @@ end
 local function falsy_members(obj--[[#: TypeObject]])--[[#: number]]
 	local count = 0
 
-	for _, member in ipairs(obj.Type == "union" and obj:GetData() or {obj}) do
+	for _, member in ipairs(members(obj)) do
 		if member.Type == "symbol" and member:IsFalsy() then count = count + 1 end
 	end
 
@@ -267,7 +268,7 @@ local function fewer_tables(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#
 	local old_tables = {}
 	local old_count = 0
 
-	for _, member in ipairs(old.Type == "union" and old:GetData() or {old}) do
+	for _, member in ipairs(members(old)) do
 		if member.Type ~= "table" then return false end
 
 		old_tables[member] = true
@@ -276,7 +277,7 @@ local function fewer_tables(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#
 
 	local new_count = 0
 
-	for _, member in ipairs(new.Type == "union" and new:GetData() or {new}) do
+	for _, member in ipairs(members(new)) do
 		if not old_tables[member] then return false end
 
 		new_count = new_count + 1
@@ -289,7 +290,7 @@ end
 local function null_pointers(obj--[[#: TypeObject]])--[[#: number]]
 	local count = 0
 
-	for _, member in ipairs(obj.Type == "union" and obj:GetData() or {obj}) do
+	for _, member in ipairs(members(obj)) do
 		if member.Type == "table" and member:GetNullPointer() ~= nil then count = count + 1 end
 	end
 
@@ -735,7 +736,7 @@ local function apply(
 
 			local scope = analyzer:GetScope()
 
-			for _, member in ipairs(parent and (parent.Type == "union" and parent:GetData() or {parent}) or {}) do
+			for _, member in ipairs(parent and (members(parent)) or {}) do
 				-- a field that is found in the __index of the metatable, like a method, is not one of the table
 				if
 					member.Type == "table" and
@@ -756,8 +757,8 @@ local function apply(
 					local kept = Union()
 
 					do
-						for _, own in ipairs(field.Type == "union" and field:GetData() or {field}) do
-							for _, value in ipairs(obj.Type == "union" and obj:GetData() or {obj}) do
+						for _, own in ipairs(members(field)) do
+							for _, value in ipairs(members(obj)) do
 								if own == value or shared.IsSubsetOf(own, value) then
 									kept:AddType(own)
 
@@ -824,7 +825,7 @@ local function apply(
 				if obj then
 					local narrowed = Union()
 
-					for _, member in ipairs(obj.Type == "union" and obj:GetData() or {obj}) do
+					for _, member in ipairs(members(obj)) do
 						narrowed:AddType(copies and copies[member] or member)
 					end
 
@@ -857,7 +858,7 @@ function META:ApplyBranch(analyzer--[[#: any]], statement--[[#: Nodes["statement
 					local parent = refinement.TypeOf(state.ctx, branch.env, path.parent)
 					local hash = path.key:GetHashForMutationTracking()
 
-					for _, member in ipairs(parent and (parent.Type == "union" and parent:GetData() or {parent}) or {}) do
+					for _, member in ipairs(parent and (members(parent)) or {}) do
 						if member.Type == "table" and hash ~= nil then
 							local fields = values[member] or {}
 							values[member] = fields
@@ -1427,7 +1428,7 @@ do
 
 		if not val then return nil, nil end
 
-		return val.Type == "union" and val:GetData() or {val}, path
+		return members(val), path
 	end
 
 	-- local z = x + y where x and y are constants, z is what it is of the constants x and y are, one world for each
@@ -1500,8 +1501,8 @@ function arithmetic(analyzer--[[#: any]], ctx--[[#: Context]], env--[[#: Refinem
 
 	local out = Union()
 
-	for _, l in ipairs(a.Type == "union" and a:GetData() or {a}) do
-		for _, r in ipairs(b.Type == "union" and b:GetData() or {b}) do
+	for _, l in ipairs(members(a)) do
+		for _, r in ipairs(members(b)) do
 			local value = BinaryInner(analyzer, derived.node, l, r, derived.node.value.sub_type)
 
 			if not value then return nil end

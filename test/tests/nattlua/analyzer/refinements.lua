@@ -694,3 +694,22 @@ test("applied, arithmetic of ranges is worked out of what they are narrowed to",
 		end
 	]]
 end)
+
+test("applied, a union with a type that is declared before what it is is narrowed by the members of what it is", function()
+	applied[[
+		local type T = deferred
+		-- made before what T is, it has T and not the members of it
+		local type MaybeT = T | nil
+		local A = {}
+		A.__index = A
+		type A.@SelfArgument = {Type = "a", data = number}
+		local B = {}
+		B.__index = B
+		type B.@SelfArgument = {Type = "b", list = {[number] = string}}
+		type T = A.@SelfArgument | B.@SelfArgument
+
+		local function f(obj: MaybeT)
+			if obj and obj.Type == "b" then attest.equal(obj.list, _ as {[number] = string}) end
+		end
+	]]
+end)

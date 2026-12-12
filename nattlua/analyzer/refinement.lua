@@ -251,10 +251,27 @@ end
 local function members(obj--[[#: TypeObject]])--[[#: List<|TypeObject|>]]
 	if obj.Type == "deferred" then obj = obj:Unwrap() end
 
-	if obj.Type == "union" then return obj:GetData() end
+	if obj.Type ~= "union" then return {obj} end
 
-	return {obj}
+	-- a type that is declared before what it is, like TypeObject, is the members of what it is
+	for _, member in ipairs(obj:GetData()) do
+		if member.Type == "deferred" or member.Type == "union" then
+			local out = {}
+
+			for _, member in ipairs(obj:GetData()) do
+				for _, inner in ipairs(members(member)) do
+					table.insert(out, inner)
+				end
+			end
+
+			return out
+		end
+	end
+
+	return obj:GetData()
 end
+
+M.Members = members
 
 local function union_of(list--[[#: List<|TypeObject|>]])--[[#: TypeObject]]
 	return Union(list):Simplify()
