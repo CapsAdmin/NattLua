@@ -67,7 +67,6 @@ local META = class.CreateTemplate("analyzer")
 	suppressed_error_count = number,
 	-- the functions that are analyzed without being called (AnalyzeUnreachableCode), the last is the one that is
 	uncalled_functions = List<|any|>,
-	narrowing_store = any,
 	timeout = any,
 	start_time = any,
 	default_environment = any,

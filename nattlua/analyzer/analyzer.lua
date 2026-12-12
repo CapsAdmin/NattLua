@@ -136,19 +136,7 @@ do
 		elseif node.Type == "statement_repeat" then
 			AnalyzeRepeat(self, node)
 		elseif node.Type == "statement_return" then
-			local scope = self:GetScope()
-			local function_scope = scope:GetNearestFunctionScope()
-			-- a call in a condition is what the expression it returns is, when that is the only thing it returns
-			local capture = scope == function_scope and
-				not function_scope.returns[1] and
-				self.narrowing_store:StartReturnCapture()
-			local ret = rejoin_tuple_siblings(self:AnalyzeExpressions(node.expressions))
-
-			if capture then
-				function_scope.returned_narrowing = self.narrowing_store:StopReturnCapture(capture)
-			end
-
-			self:Return(node, ret)
+			self:Return(node, rejoin_tuple_siblings(self:AnalyzeExpressions(node.expressions)))
 		elseif node.Type == "statement_break" then
 			self:Break()
 		elseif node.Type == "statement_call_expression" then
@@ -405,29 +393,7 @@ do
 
 	function META:AnalyzeConditionalExpression(exp--[[#: Node]])--[[#: TypeObject]]
 		self:PushCurrentExpression(exp)
-		local no_operator_expression = exp.Type ~= "expression_binary_operator" and
-			exp.Type ~= "expression_prefix_operator" or
-			(
-				exp.Type == "expression_binary_operator" and
-				exp.value.sub_type == "."
-			)
-
-		if no_operator_expression then
-			self.narrowing_store:PushTruthyExpressionContext()
-		end
-
 		local obj = self:AnalyzeExpression(exp)
-		self.narrowing_store:TrackDependentUpvalues(obj, nil, self)
-
-		if no_operator_expression then
-			self.narrowing_store:PopTruthyExpressionContext()
-		end
-
-		-- Union tracking
-		if no_operator_expression and obj.Type == "union" then
-			self.narrowing_store:TrackUpvalueUnion(obj, obj:GetTruthy(), obj:GetFalsy(), nil, self)
-		end
-
 		self:PopCurrentExpression()
 		return obj
 	end

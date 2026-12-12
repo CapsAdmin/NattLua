@@ -79,17 +79,10 @@ META.__index = META
 	@MetaTable = META,
 }]]
 
--- what the variable is to the analyzer where it is read, and with what the narrowing of the expression it is read in
--- says when it is read live
-local function read_variable(analyzer--[[#: any]], upvalue--[[#: any]], scope--[[#: any]], live--[[#: boolean]])--[[#: TypeObject | nil]]
+-- what the variable is to the analyzer where it is read
+local function read_variable(upvalue--[[#: any]], scope--[[#: any]])--[[#: TypeObject | nil]]
 	upvalue.mutator:Init()
-	local val = upvalue.mutator:Resolve(scope, upvalue) or upvalue:GetValue() or nil
-
-	if live and val and val:GetUpvalue() == upvalue then
-		return analyzer.narrowing_store:GetTrackedUpvalue(val) or val
-	end
-
-	return val
+	return upvalue.mutator:Resolve(scope, upvalue) or upvalue:GetValue() or nil
 end
 
 local read_field
@@ -105,52 +98,10 @@ local function typed_index(tbl--[[#: any]])--[[#: boolean]]
 end
 
 do
-	-- what is tracked of a value or a table, copied so that what a read records is not added to it
-	local function copy_tracked(data--[[#: any]])--[[#: any]]
-		local copy = {}
-
-		for k, v in pairs(data) do
-			copy[k] = v
-		end
-
-		if data.kind == "upvalue" then
-			copy.stack = {table.unpack(data.stack)}
-		elseif data.stack then
-			local lists = {}
-			copy.stack = {}
-
-			for hash, list in pairs(data.stack) do
-				local list_copy = {table.unpack(list)}
-				copy.stack[hash] = list_copy
-				lists[list] = list_copy
-			end
-
-			copy.stacki = {}
-
-			for i, list in ipairs(data.stacki or {}) do
-				copy.stacki[i] = lists[list] or list
-			end
-		end
-
-		return copy
-	end
-
-	local proxy_meta = {
-		__index = function(self, key)
-			local data = self.__original[key]
-
-			if not data then return nil end
-
-			local copy = copy_tracked(data)
-			rawset(self, key, copy)
-			return copy
-		end,
-	}
-
 	-- what a field of a table is to the analyzer where it is read, as the index operator finds it, without what it
 	-- records or reports. An __index function of the runtime is not called, that would analyze a call, one of the
 	-- typesystem says what the field is, like the one of cdata
-	function read_field(analyzer--[[#: any]], tbl--[[#: any]], key--[[#: TypeObject]], live--[[#: boolean]])--[[#: TypeObject | nil]]
+	function read_field(analyzer--[[#: any]], tbl--[[#: any]], key--[[#: TypeObject]])--[[#: TypeObject | nil]]
 		local meta = tbl:GetMetaTable()
 		local index = meta and meta:Get(ConstString("__index"))
 
@@ -174,17 +125,10 @@ do
 			return observed and observed[hash] or nil
 		end
 
-		local store = analyzer.narrowing_store
-		local objects, done, count = store.tracked_objects, store.tracked_objects_done, store.track_count
-		store.tracked_objects = {}
-		store.tracked_objects_done = setmetatable({__original = done}, proxy_meta)
-		local saved = not live and store:SuspendExpressionContext()
 		local suppress = analyzer.SuppressDiagnostics
 		analyzer.SuppressDiagnostics = true
 		local ok, val = pcall(analyzer.IndexOperator, analyzer, tbl, key)
 		analyzer.SuppressDiagnostics = suppress
-		if saved then store:ResumeExpressionContext(saved) end
-		store.tracked_objects, store.tracked_objects_done, store.track_count = objects, done, count
 
 		if ok and val then return val end
 
@@ -192,7 +136,7 @@ do
 	end
 end
 
-local function context_at(analyzer--[[#: any]], scope--[[#: any]], live--[[#: boolean]])--[[#: Context]]
+local function context_at(analyzer--[[#: any]], scope--[[#: any]])--[[#: Context]]
 	local variables = {}
 	local fields = {}
 	return {
@@ -200,7 +144,7 @@ local function context_at(analyzer--[[#: any]], scope--[[#: any]], live--[[#: bo
 			local val = variables[upvalue]
 
 			if val == nil then
-				val = read_variable(analyzer, upvalue, scope, live) or false
+				val = read_variable(upvalue, scope) or false
 				variables[upvalue] = val
 			end
 
@@ -220,7 +164,7 @@ local function context_at(analyzer--[[#: any]], scope--[[#: any]], live--[[#: bo
 			if val == nil then
 				-- the field is read where the context is of, which can be before the if when it is read in a branch
 				analyzer:PushScope(scope)
-				val = read_field(analyzer, tbl, key, live)
+				val = read_field(analyzer, tbl, key)
 				analyzer:PopScope()
 				-- a field that is not known yet can be when the condition has read it, see ObserveField
 				by_key[hash] = val
@@ -403,7 +347,7 @@ function META:BeginIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 		refinement.CollectPaths(analyzer, exp, paths, seen)
 	end
 
-	local ctx = context_at(analyzer, scope, false)
+	local ctx = context_at(analyzer, scope)
 
 	for _, path in ipairs(paths) do
 		refinement.TypeOf(ctx, {}, path)
@@ -441,7 +385,7 @@ function META:BeginIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 				if upvalue then
 					assigned[name] = {
 						upvalue = upvalue,
-						value = read_variable(analyzer, upvalue, scope, false) or false,
+						value = read_variable(upvalue, scope) or false,
 						facts = self.facts[upvalue] and tablex.copy(self.facts[upvalue]) or false,
 					}
 				end
@@ -509,7 +453,7 @@ local function branch_index(statement--[[#: Nodes["statement_if"] ]], block--[[#
 end
 
 function META:Compare(analyzer--[[#: any]], state--[[#: any]], kind--[[#: string]], env--[[#: any]], modeled--[[#: boolean]], node--[[#: Node]], skip--[[#: nil | Map<|string, true|>]])
-	local old_ctx = context_at(analyzer, analyzer:GetScope(), true)
+	local old_ctx = context_at(analyzer, analyzer:GetScope())
 	local counts = modeled and self.counts.modeled or self.counts.unmodeled
 	counts[kind] = counts[kind] or {}
 
@@ -669,14 +613,14 @@ local function apply(
 	env--[[#: Map<|any, TypeObject|>]],
 	after--[[#: boolean]],
 	skip--[[#: Map<|string, true|>]],
-	written--[[#: nil | List<|{obj = any, hash = any}|>]]
+	expression--[[#: nil | boolean]]
 )
 	-- what can't be run is not given values, the analyzer decides on its own whether it runs it
 	if refinement.IsUnreachable(env) then return end
 
 
 	local paths = {}
-	local old_ctx = context_at(analyzer, analyzer:GetScope(), true)
+	local old_ctx = context_at(analyzer, analyzer:GetScope())
 
 	for path, obj in pairs(env) do
 		if not refinement.IsPath(path) then goto next_path end
@@ -699,7 +643,7 @@ local function apply(
 			not skip[root.name] and
 			not is_empty(obj) and
 			rel ~= "same" and
-			not (written and rel == "old narrower")
+			not (expression and rel == "old narrower")
 		then
 			table_insert(paths, {path = path, depth = depth, obj = obj})
 		end
@@ -729,7 +673,6 @@ local function apply(
 			else
 				analyzer:MutateUpvalue(path.upvalue, obj, true)
 
-				if written then table_insert(written, {obj = path.upvalue, hash = false}) end
 			end
 		else
 			local parent = refinement.TypeOf(state.ctx, env, path.parent)
@@ -804,9 +747,6 @@ local function apply(
 						analyzer:MutateTable(member, path.key, kept, true)
 					end
 
-					if written then
-						table_insert(written, {obj = member, hash = path.key:GetHashForMutationTracking()})
-					end
 				end
 
 				::next_member::
@@ -916,13 +856,22 @@ do
 	function META:ApplyAssertion(analyzer--[[#: any]], node--[[#: Node]])
 		if not analyzer.apply_refinements then return end
 
-		local ctx = context_at(analyzer, analyzer:GetScope(), false)
+		local ctx = context_at(analyzer, analyzer:GetScope())
 		ctx.aliases = self.aliases
 		ctx.value = last_value
 		local when_true = refinement.Refine(analyzer, ctx, node, {})
 		self:Correlate(analyzer, ctx, when_true)
 		apply(analyzer, {ctx = ctx}, when_true, true, {})
 	end
+end
+
+-- what was said after an if in the function is not known of what it shares when the function is done, see apply
+function META:RemovePersistentNarrowing(function_scope--[[#: any]])
+	for _, entry in ipairs(function_scope.persistent_narrowing or {}) do
+		entry.obj.mutator:RemoveScope(entry.scope)
+	end
+
+	function_scope.persistent_narrowing = nil
 end
 
 -- the left side of an and or an or is analyzed, what it says when it is true or false is what the right side sees
@@ -934,7 +883,7 @@ function META:BeginExpression(analyzer--[[#: any]], node--[[#: Node]])--[[#: nil
 
 	if not paths[1] then return nil end
 
-	local ctx = context_at(analyzer, analyzer:GetScope(), false)
+	local ctx = context_at(analyzer, analyzer:GetScope())
 
 	-- what the paths are before the condition is analyzed, which narrowing applied after it can't change
 	for _, path in ipairs(paths) do
@@ -959,47 +908,10 @@ function META:ApplyExpression(analyzer--[[#: any]], state--[[#: ExpressionState]
 	local env = truthy and when_true or when_false
 	self:Correlate(analyzer, ctx, env)
 
-	local written = {}
-
-	if analyzer.apply_refinements then
-		apply(analyzer, state--[[# as any]], env, false, {}, written)
-		local refined = analyzer.narrowing_store.refined
-
-		for _, entry in ipairs(written) do
-			if entry.hash then
-				local keys = refined[entry.obj] or {}
-				refined[entry.obj] = keys
-				keys[entry.hash] = (keys[entry.hash] or 0) + 1
-			else
-				refined[entry.obj] = (refined[entry.obj] or 0) + 1
-			end
-		end
-	end
+	if analyzer.apply_refinements then apply(analyzer, state--[[# as any]], env, false, {}, true) end
 
 	if self.compare then
 		self:Compare(analyzer, state, truthy and "and" or "or", env, ctx.modeled, state.node, nil)
-	end
-
-	return written
-end
-
--- the right side is analyzed, what was written for it is tracked again
-function META:EndExpression(analyzer--[[#: any]], written--[[#: List<|{obj = any, hash = any}|>]])
-	local refined = analyzer.narrowing_store.refined
-
-	for _, entry in ipairs(written) do
-		if entry.hash then
-			local keys = refined[entry.obj]
-			keys[entry.hash] = keys[entry.hash] - 1
-
-			if keys[entry.hash] == 0 then keys[entry.hash] = nil end
-
-			if not next(keys) then refined[entry.obj] = nil end
-		else
-			refined[entry.obj] = refined[entry.obj] - 1
-
-			if refined[entry.obj] == 0 then refined[entry.obj] = nil end
-		end
 	end
 end
 
@@ -1372,7 +1284,7 @@ function META:JoinFacts(analyzer--[[#: any]], state--[[#: IfState]])
 			local val
 
 			if branch.analyzed then
-				val = read_variable(analyzer, upvalue, branch.scope, false)
+				val = read_variable(upvalue, branch.scope)
 			else
 				val = branch.env[path] or info.value
 			end
@@ -1424,7 +1336,7 @@ do
 
 		if not path or path.parent then return nil, nil end
 
-		local val = read_variable(analyzer, path.upvalue, analyzer:GetScope(), true)
+		local val = read_variable(path.upvalue, analyzer:GetScope())
 
 		if not val then return nil, nil end
 

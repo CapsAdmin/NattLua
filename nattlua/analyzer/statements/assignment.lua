@@ -89,7 +89,6 @@ return {
 					self.refinement_shadow:BeginExpression(self, exp_val) or
 					false
 				local obj = self:AnalyzeExpression(exp_val)
-				self.narrowing_store:ClearTracked()
 
 				if obj.Type == "union" and obj:GetCardinality() == 1 then
 					obj = obj:GetData()[1] or obj
@@ -413,7 +412,6 @@ return {
 					local field_name = exp_key.right.value:GetValueString()
 					-- Analyze the object once
 					local obj = self:AnalyzeExpression(obj_expr)
-					self.narrowing_store:ClearTracked()
 					-- Get the current value at obj[field_name]
 					local field_val = self:Assert(self:IndexOperator(obj, ConstString(field_name)))
 					-- Analyze the right side
@@ -448,7 +446,6 @@ return {
 						obj_expr = exp_key.left
 						-- Analyze the object once
 						local obj = self:AnalyzeExpression(obj_expr)
-						self.narrowing_store:ClearTracked()
 
 						if self:IsRuntime() then idx_key = self:GetFirstValue(idx_key) or Nil() end
 
@@ -606,7 +603,6 @@ return {
 					-- TODO: refactor out to mutation assignment?
 					-- index assignment: foo[a] = 1
 					local obj = self:AnalyzeExpression(exp_key.left)
-					self.narrowing_store:ClearTracked()
 
 					if self:IsRuntime() then key = self:GetFirstValue(key) or Nil() end
 

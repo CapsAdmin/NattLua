@@ -51,7 +51,6 @@ return {
 							obj = obj,
 						}
 					)
-					self.narrowing_store:ClearTracked()
 				elseif self.config.remove_unused and obj:IsFalsy() then
 					table_insert(
 						blocks,
@@ -195,7 +194,6 @@ return {
 			self:PopConditionalScope()
 		end
 
-		self.narrowing_store:ClearTracked()
 
 		if shadow then
 			if self.apply_refinements then shadow:ApplyAfter(self, statement) end

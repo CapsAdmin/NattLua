@@ -132,7 +132,6 @@ return {
 		-- never ends, so what is after it is not run
 		if not ended_by_break and final_condition:IsCertainlyFalse() then self:EndFlow() end
 
-		self.narrowing_store:ClearTracked()
 
 		-- the loop is left when its condition is true, when there is no break in it
 		if refined and not has_break(statement.statements) then

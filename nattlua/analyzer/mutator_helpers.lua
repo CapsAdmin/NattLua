@@ -4,12 +4,7 @@
 local ipairs = _G.ipairs
 local LNumber = require("nattlua.types.number").LNumber
 local LNumberRange = require("nattlua.types.range").LNumberRange
-local NarrowingStore = require("nattlua.analyzer.narrowing_store")
 return function(META--[[#: ref any]])
-	META:AddInitializer(function(self)
-		self.narrowing_store = NarrowingStore.new()
-	end)
-
 	local get_array_length--[[#: function=(any, any)>(any)]]
 
 	-- In a loop that runs a number of times that is not known, what is added to a table that is made outside of it
@@ -184,7 +179,6 @@ return function(META--[[#: ref any]])
 		-- narrowing refines the value of the variable, only a real assignment makes it another key
 		if not from_tracking and not narrowing then
 			upvalue:InvalidateKeyUsers(val, scope)
-			self.narrowing_store:ForgetEqualities(upvalue)
 			self.refinement_shadow:ForgetAlias(upvalue)
 		end
 	end

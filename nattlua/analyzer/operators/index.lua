@@ -34,12 +34,7 @@ local function track_index(
 )--[[#: TypeObject]]
 	val = resolve_deferred(val)
 
-	if val.Type == "union" then
-		analyzer.narrowing_store:TrackTableIndex(tbl, key, val, analyzer)
-	else
-		val:SetParentTable(tbl, key)
-	end
-
+	val:SetParentTable(tbl, key)
 	return val
 end
 
@@ -219,24 +214,6 @@ local function index_table(
 		end
 
 		return union
-	end
-
-	local tracked = analyzer.narrowing_store:GetTrackedTableWithKey(self, key)
-
-	if tracked then return tracked end
-
-	-- what the refinements wrote for the right side of an and or an or is read like what is tracked, without being
-	-- tracked again, which would say what it is when it is false from what it is when it is true
-	local refined = analyzer.narrowing_store.refined[self]
-
-	if refined then
-		local hash = key:GetHashForMutationTracking()
-
-		if hash ~= nil and refined[hash] then
-			local val = self:GetMutatedValue(key, analyzer:GetScope())
-
-			if val then return val end
-		end
 	end
 
 	local contract = self:GetContract()

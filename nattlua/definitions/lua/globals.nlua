@@ -390,10 +390,6 @@ analyzer function assert(...: ...any)
 
 	local potential_msg = select(2, ...)
 
-	if obj.Type == "union" then
-		analyzer.narrowing_store:TrackUpvalueUnion(obj, obj:GetTruthy(), obj:GetFalsy(), nil, analyzer)
-	end
-
 	analyzer:ThrowSilentError(obj)
 	-- the code after it is run when what it is given is true
 	analyzer:NarrowByAssertion()

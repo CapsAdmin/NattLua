@@ -22,8 +22,6 @@ local Nil = require("nattlua.types.symbol").Nil
 local LNumber = require("nattlua.types.number").LNumber
 local Number = require("nattlua.types.number").Number
 local LNumberRange = require("nattlua.types.range").LNumberRange
-local math_max = math.max
-local math_min = math.min
 local math_huge = math.huge
 local shared = require("nattlua.types.shared")
 local error_messages = require("nattlua.error_messages")
@@ -149,71 +147,6 @@ local function get_range_bounds(t--[[#: TNumber | TRange]])--[[#: number | false
 	return t:GetData(), t:GetData()
 end
 
-local function merge_ranges(
-	min1--[[#: number]],
-	max1--[[#: number]],
-	min2--[[#: number]],
-	max2--[[#: number]]
-)--[[#: number | nil, number | nil]]
-	if max1 < min1 and max2 < min2 then return nil, nil end
-
-	if max1 < min1 then return min2, max2 end
-
-	if max2 < min2 then return min1, max1 end
-
-	return math_min(min1, min2), math_max(max1, max2)
-end
-
-local function build_number_type(min--[[#: number | nil]], max--[[#: number | nil]])--[[#: TypeObject | nil]]
-	if not min or not max then return nil end
-
-	return min == max and LNumber(min) or LNumberRange(min, max)
-end
-
-local function extract_bounds(t--[[#: TNumber | TRange]])--[[#: number, number]]
-	if t.Type == "range" then return t:GetMin(), t:GetMax() end
-
-	local data = t:GetData()
-
-	if data then return data, data end
-
-	return -math_huge, math_huge
-end
-
-local function intersect_comparison(l--[[#: TNumber | TRange]], r--[[#: TNumber | TRange]], op--[[#: string]])--[[#: TypeObject | nil, TypeObject | nil, TypeObject | nil, TypeObject | nil]]
-	if l:IsNan() or r:IsNan() then return l, r end
-
-	local a_min, a_max = extract_bounds(l)
-	local b_min, b_max = extract_bounds(r)
-	local at, am, af, afm, bf, bfm
-
-	if a_max < b_min or b_max < a_min then
-		-- A == B is impossible (non-overlapping ranges)
-		at, am, af, afm, bf, bfm = nil, nil, a_min, a_max, b_min, b_max
-	elseif a_min == a_max and b_min == b_max and a_min == b_min then
-		-- A == B is always true (both are the same single value)
-		at, am, af, afm, bf, bfm = a_min, a_max, nil, nil, nil, nil
-	else
-		-- TRUE branch (A == B): intersection of the two ranges
-		at, am = math_max(a_min, b_min), math_min(a_max, b_max)
-		-- FALSE branch (A != B): values outside the overlap, merged via helper
-		af, afm = merge_ranges(a_min, math_min(a_max, b_min - 1), math_max(a_min, b_max + 1), a_max)
-		bf, bfm = merge_ranges(b_min, math_min(b_max, a_min - 1), math_max(b_min, a_max + 1), b_max)
-	end
-
-	local a_true = build_number_type(at, am)
-	local a_false = build_number_type(af, afm)
-	local b_true = build_number_type(bf, bfm)
-	local b_false = build_number_type(bf, bfm)
-
-	if op == "~=" then
-		-- ~= is the inverse of ==: swap true/false branches
-		return a_false, a_true, b_false, b_true
-	end
-
-	return a_true, a_false, b_true, b_false
-end
-
 local function number_comparison(self--[[#: Analyzer]], l--[[#: TNumber | TRange]], r--[[#: TNumber | TRange]], op--[[#: string]])--[[#: (TypeObject, nil) | (false, Reason)]]
 	if REL_CMP[op] then
 		-- Literal constant folding
@@ -240,26 +173,28 @@ local function number_comparison(self--[[#: Analyzer]], l--[[#: TNumber | TRange
 	end
 
 	-- Equality operators: == and ~=
-	local nl, nr, nl2, nr2 = intersect_comparison(l, r, op)
-
-	if nl and nr then
-		self.narrowing_store:TrackUpvalueUnion(l, nl, nr, nil, self)
-	end
-
-	if nl2 and nr2 then
-		self.narrowing_store:TrackUpvalueUnion(r, nl2, nr2, nil, self)
-	end
-
 	-- NaN handling: NaN == NaN is false, NaN ~= NaN is true
-	if nl and nr and (nl:IsNan() or nr:IsNan()) then
+	if l:IsNan() or r:IsNan() then
 		return logical_cmp_cast(op == "~=")
 	end
 
-	if nl and nr then return logical_cmp_cast(nil) end
+	local a_min, a_max = get_range_bounds(l)
+	local b_min, b_max = get_range_bounds(r)
+	a_min, a_max = a_min or -math_huge, a_max or math_huge
+	b_min, b_max = b_min or -math_huge, b_max or math_huge
+	local equal = nil--[[# as boolean | nil]]
 
-	if nl then return logical_cmp_cast(true) end
+	if a_max < b_min or b_max < a_min then
+		equal = false
+	elseif a_min == a_max and b_min == b_max and a_min == b_min then
+		equal = true
+	end
 
-	return logical_cmp_cast(false)
+	if equal == nil then return logical_cmp_cast(nil) end
+
+	if op ~= "==" then return logical_cmp_cast(not equal) end
+
+	return logical_cmp_cast(equal)
 end
 
 local Binary
@@ -299,23 +234,6 @@ local function coerce_number(l--[[#: TypeObject]], r--[[#: TypeObject]])--[[#: T
 	return l, r
 end
 
--- what type(x) == "number" says x is when x is any
-local function value_of_lua_type(name--[[#: TypeObject]])--[[#: TypeObject | false]]
-	if name.Type ~= "string" or not name:IsLiteral() then return false end
-
-	local str = name:GetData()
-
-	if str == "number" then return Number() end
-
-	if str == "string" then return String() end
-
-	if str == "boolean" then return Boolean() end
-
-	if str == "nil" then return Nil() end
-
-	return false
-end
-
 -- Helper to detect cdata types (checks both LuaType and TypeOverride), a pointer that can be null is a table
 local function as_cdata(t--[[#: TypeObject]])--[[#: TTable | false]]
 	if t.Type ~= "table" then return false end
@@ -337,56 +255,6 @@ local function is_cdata_or_cdata_union(t--[[#: TypeObject]])--[[#: boolean]]
 	return false
 end
 
-local function map_cdata_nullability(t--[[#: TypeObject]], null_value--[[#: boolean | nil]])--[[#: TypeObject]]
-	-- Map cdata members with new nullability value
-	if t.Type == "union" then
-		local new_members = {}
-
-		for _, member in ipairs(t:GetData()) do
-			local cdata = as_cdata(member)
-
-			if cdata then
-				local copy = cdata:Copy()
-				copy:SetNullPointer(null_value)
-				table.insert(new_members, copy)
-			else
-				table.insert(new_members, member)
-			end
-		end
-
-		local result = Union(new_members)
-		local parent = t:GetParentTable()
-
-		if parent then result:SetParentTable(parent.table, parent.key) end
-
-		return result
-	end
-
-	local cdata = as_cdata(t)
-
-	if not cdata then return t end
-
-	local copy = cdata:Copy()
-	copy:SetNullPointer(null_value)
-	return copy
-end
-
-local function track_cdata_narrowing(
-	analyzer--[[#: Analyzer]],
-	cdata_type--[[#: TypeObject]],
-	non_null--[[#: TypeObject]],
-	nullable--[[#: TypeObject]],
-	is_not_equal--[[#: boolean]]
-)--[[#: nil]]
-	-- Swap truthy/falsy based on operator (~= nil vs == nil)
-	local truthy, falsy = is_not_equal and non_null or nullable, is_not_equal and nullable or non_null
-
-	if cdata_type:GetParentTable() then
-		analyzer.narrowing_store:TrackTableIndexUnion(cdata_type, truthy, falsy, nil, analyzer)
-	elseif cdata_type:GetUpvalue() then
-		analyzer.narrowing_store:TrackUpvalueUnion(cdata_type, truthy, falsy, nil, analyzer)
-	end
-end
 
 -- what an and, or or ?? gives is one of its sides, a table is the same table and not a copy of it, which would also
 -- copy every table it refers to
@@ -479,18 +347,7 @@ function Binary(
 				l:IsNil()
 			)
 		then
-			-- Track narrowing for direct (non-union) cdata comparisons
-			-- For union comparisons, the outer loop handles nullability via copies
-			local cdata_type = is_cdata_or_cdata_union(l) and l or r
-
-			if cdata_type and cdata_type.Type ~= "union" then
-				-- Direct cdata comparison (not from union iteration)
-				-- a cdata that == nil is NULL
-				local non_null = map_cdata_nullability(cdata_type, false)
-				local null = map_cdata_nullability(cdata_type, true)
-				track_cdata_narrowing(self, cdata_type, non_null, null, is_not_equal)
-			end
-
+			-- a pointer that == nil is NULL, which the refinements say of the condition it is in
 			return Boolean()
 		end
 
@@ -634,13 +491,6 @@ local function add_other(
 	end
 end
 
-local function add_from(union--[[#: TUnion]], obj--[[#: TypeObject]], member--[[#: TypeObject]], seen--[[#: Map<|TypeObject, true|>]], others--[[#: List<|TypeObject|>]])
-	if obj == member and obj.Type == "table" then return add_member(union, obj, seen, others) end
-
-	add_other(union, obj, others)
-	return false
-end
-
 local function BinaryWithUnion(
 	self--[[#: Analyzer]],
 	node--[[#: Node]],
@@ -727,210 +577,18 @@ local function BinaryWithUnion(
 		end
 
 		if l.Type == "union" and r.Type == "union" then
-			local new_union = Union()
-			new_union:SetLeftRightSource(l, r, op)
-			local truthy_union = Union():SetUpvalue(upvalue)
-			local falsy_union = Union():SetUpvalue(upvalue)
-			-- the right side is not narrowed to what the left side can be, it can be something else
-			local right_upvalue = original_r:GetUpvalue()
-			local right_truthy_union = Union():SetUpvalue(right_upvalue)
-			local right_falsy_union = Union():SetUpvalue(right_upvalue)
-			local checked_type = false--[[# as boolean]]
-
-			-- what a comparison of the variable says of it, for a value that is made of the comparison (local ok = x == y)
+			-- x + y where what is known of x and y together says which of them are together
 			if
-				upvalue and
-				(
-					op == "==" or
-					op == "~=" or
-					op == "!=" or
-					op == "<" or
-					op == ">" or
-					op == "<=" or
-					op == ">="
-				)
+				op ~= "and" and
+				op ~= "or" and
+				op ~= "??" and
+				op ~= "." and
+				op ~= ":" and
+				not REL_CMP[op] and
+				op ~= "==" and
+				op ~= "~=" and
+				op ~= "!="
 			then
-				upvalue:SetTruthyFalsyUnion(truthy_union, falsy_union)
-			end
-
-			-- Store truthy/falsy on the left value for table field narrowing
-			-- through stored checks (e.g., local check = t.x ~= nil; if check then)
-			if l:GetParentTable() then
-				;(l--[[# as TUnion]]):SetStoredTruthyFalsy(truthy_union, falsy_union)
-			end
-
-			-- special case for type(x) ==/~=
-			if self.type_checked and (op == "==" or op == "!=" or op == "~=") then
-				local type_checked = self.type_checked
-				local checked = type_checked.Type == "union" and type_checked:GetData() or {type_checked}
-				checked_type = true
-				self.type_checked = false
-				-- any compared to a type that is not one of them says nothing of it
-				local says_something = type_checked.Type ~= "any"
-
-				for _, l_elem in ipairs(l:GetData()) do
-					for _, r_elem in ipairs(r:GetData()) do
-						local res, err = Binary(self, node, l_elem, r_elem, op)
-
-						if not res then
-							self:Error(err)
-						else
-							-- the type of any is not one, it is what it is compared to when it is that
-							local any_type = not l_elem:IsLiteral() and value_of_lua_type(r_elem)
-
-							if any_type then says_something = true end
-
-							if res:IsTruthy() then
-								for _, t in ipairs(checked) do
-									if t.Type == "any" then
-										if not l_elem:IsLiteral() then truthy_union:AddType(any_type or t) end
-									elseif t:GetLuaType() == l_elem:GetData() then
-										truthy_union:AddType(t)
-									end
-								end
-							end
-
-							if res:IsFalsy() then
-								for _, t in ipairs(checked) do
-									if t.Type == "any" then
-										if not l_elem:IsLiteral() then falsy_union:AddType(t) end
-									elseif t:GetLuaType() == l_elem:GetData() then
-										falsy_union:AddType(t)
-									end
-								end
-							end
-
-							new_union:AddType(res)
-						end
-					end
-				end
-
-				if says_something then
-					self.narrowing_store:TrackTableIndexUnion(type_checked, truthy_union, falsy_union, nil, self)
-
-					if type_checked:GetUpvalue() then
-						self.narrowing_store:TrackUpvalueUnion(type_checked, truthy_union, falsy_union, nil, self)
-					end
-				end
-			else
-				self.type_checked = false -- this could happen with something like print(type("foo")) so clear it in case
-				local seen_truthy, others_truthy = {}, {}
-				local seen_falsy, others_falsy = {}, {}
-				local seen_right_truthy, others_right_truthy = {}, {}
-				local seen_right_falsy, others_right_falsy = {}, {}
-				-- a table of the result that is from one side is compared to those from the other
-				local seen_l, seen_r, others_l, others_r = {}, {}, {}, {}
-
-				for _, l_elem in ipairs(l:GetData()) do
-					for _, r_elem in ipairs(r:GetData()) do
-						local res, err = Binary(self, node, l_elem, r_elem, op)
-
-						if not res then
-							self:Error(err)
-						else
-							-- For cdata-nil comparisons, create copies with modified nullability
-							local elem_for_tracking = l_elem
-
-							if as_cdata(l_elem) and r_elem:IsNil() then
-								if res:IsTruthy() then
-									elem_for_tracking = map_cdata_nullability(l_elem, false)
-								elseif res:IsFalsy() then
-									elem_for_tracking = map_cdata_nullability(l_elem, nil)
-								end
-							end
-
-							if res:IsTruthy() then
-								add_from(truthy_union, elem_for_tracking, l_elem, seen_truthy, others_truthy)
-								add_from(right_truthy_union, r_elem, r_elem, seen_right_truthy, others_right_truthy)
-							end
-
-							if res:IsFalsy() then
-								add_from(falsy_union, elem_for_tracking, l_elem, seen_falsy, others_falsy)
-								add_from(right_falsy_union, r_elem, r_elem, seen_right_falsy, others_right_falsy)
-							end
-
-							if res == l_elem and res.Type == "table" then
-								if add_member(new_union, res, seen_l, others_l) then
-									table.insert(others_r, res)
-								end
-							elseif res == r_elem and res.Type == "table" then
-								if add_member(new_union, res, seen_r, others_r) then
-									table.insert(others_l, res)
-								end
-							else
-								add_other(new_union, res, others_l, others_r)
-							end
-						end
-					end
-				end
-			end
-
-			if op == "and" or op == "or" or op == "??" then
-				return new_union
-			elseif op == "==" or op == "!=" or op == "~=" then
-				if node.parent and node.parent.Type == "statement_if" then
-					self.narrowing_store:NoteComparison(node, original_l, original_r, op)
-				end
-
-				self.narrowing_store:TrackTableIndexUnion(l, truthy_union, falsy_union, nil, self)
-				local left_right = l:GetLeftRightSource()
-
-				if left_right then
-					local key = left_right.right
-					key = key.Type == "union" and key:Simplify() or key
-					local union = left_right.left
-					local expected = original_r
-					local truthy_union_lr = Union():SetUpvalue(upvalue)
-					local falsy_union_lr = Union():SetUpvalue(upvalue)
-
-					for _, v in ipairs(union:GetResolvedData()) do
-						-- the value is looked up to be compared, whatever the condition it is in says is known
-						local saved = self.narrowing_store:SuspendExpressionContext()
-						local val, err = self:IndexOperator(v, key)
-						self.narrowing_store:ResumeExpressionContext(saved)
-
-						if val then
-							local l = val
-							local r = expected
-							local res = self:Assert(BinaryWithUnion(self, node, l, r, op))
-
-							if res:IsTruthy() then truthy_union_lr:AddType(v) end
-
-							if res:IsFalsy() then falsy_union_lr:AddType(v) end
-						end
-					end
-
-					self.narrowing_store:TrackUpvalueUnion(union, truthy_union_lr, falsy_union_lr, nil, self)
-
-					-- t.x.Type == "a" narrows the field it is of
-					if union:GetParentTable() then
-						self.narrowing_store:TrackTableIndexUnion(union, truthy_union_lr, falsy_union_lr, nil, self)
-					else
-						self.narrowing_store:TrackFieldOfUnionIndex(union, truthy_union_lr, falsy_union_lr, self)
-					end
-
-					return new_union
-				end
-
-				-- what type(x) is compared to was tracked for x above, and l has the upvalue of x, which it would be tracked for
-				-- again as the other way around for ~=
-				if not checked_type then
-					self.narrowing_store:TrackUpvalueUnion(l, truthy_union, falsy_union, op ~= "==", self)
-				end
-
-				if checked_type then
-					self.narrowing_store:TrackUpvalueUnion(r, truthy_union, falsy_union, op ~= "==", self)
-				else
-					self.narrowing_store:TrackUpvalueUnion(r, right_truthy_union, right_falsy_union, op ~= "==", self)
-				end
-
-				return new_union
-			elseif op == "<" or op == ">" or op == "<=" or op == ">=" then
-				-- what x < y says of x and y is refined of the condition it is in, see refinement.lua
-				return new_union
-			else
-				-- General handling for other operators with unions
-				-- x + y where what is known of x and y together says which of them are together
 				local paired, fact = self.refinement_shadow:CorrelatedPairs(self, l, r)
 
 				if paired then
@@ -959,51 +617,29 @@ local function BinaryWithUnion(
 					self.refinement_shadow:TagWorldValues(result, fact, by_world)
 					return result
 				end
+			end
 
-				-- whether a + b is truthy says nothing about a or b, only a lookup tells which of them have the key.
-				-- Tracked anyway they would be narrowed by a condition that a + b is only part of, f(a + 1) or ...
-				if op ~= "." and op ~= ":" then return new_union end
+			local new_union = Union()
+			-- a table of the result that is from one side is compared to those from the other
+			local seen_l, seen_r, others_l, others_r = {}, {}, {}, {}
 
-				local parent = node.parent
-				-- a method is called or x.a is indexed again (x.a.b), the ones that do not have it are not what it is whatever
-				-- the call or the condition gives, and not the condition says it is not one of them
-				local indexed_further = parent and
-					parent.Type == "expression_binary_operator" and
-					parent.left == node and
-					(
-						parent.value.sub_type == "." or
-						parent.value.sub_type == ":"
-					)
-				local when_false = (op == ":" or indexed_further) and truthy_union or falsy_union
-				-- which of them have the key is less than what a comparison of the value says, which replaces it
-				self.narrowing_store:TrackTableIndexUnion(l, truthy_union, when_false, true, self)
+			for _, l_elem in ipairs(l:GetData()) do
+				for _, r_elem in ipairs(r:GetData()) do
+					local res, err = Binary(self, node, l_elem, r_elem, op)
 
-				-- The method of a union is looked up on each of the types of it. Those that do not have it are not what it is when it
-				-- is called, but when all of them have it nothing is known from it, and the nothing that is left for when it does not
-				-- have it must not be what the value is after k:lower() == "a" or k
-				local all_have_it = (op == ":" or indexed_further) and falsy_union:IsEmpty() and truthy_union:GetCardinality() == l:GetCardinality()
-
-				if not all_have_it then
-					if
-						not parent or
-						parent.Type ~= "expression_binary_operator" or
-						(
-							parent.value.sub_type ~= (
-								"=="
-							)
-							and
-							parent.value.sub_type ~= (
-								"~="
-							)
-						)
-					then
-						self.narrowing_store:TrackUpvalueUnion(l, truthy_union, when_false, nil, self)
+					if not res then
+						self:Error(err)
+					elseif res == l_elem and res.Type == "table" then
+						if add_member(new_union, res, seen_l, others_l) then table.insert(others_r, res) end
+					elseif res == r_elem and res.Type == "table" then
+						if add_member(new_union, res, seen_r, others_r) then table.insert(others_l, res) end
+					else
+						add_other(new_union, res, others_l, others_r)
 					end
 				end
-
-				self.narrowing_store:TrackUpvalueUnion(r, truthy_union, falsy_union, nil, self)
-				return new_union
 			end
+
+			return new_union
 		end
 	end
 
@@ -1060,10 +696,8 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 		else
 			-- the right side is run when the left side is true, which is what it sees of it
 			self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
-			local written = refined and self.refinement_shadow:ApplyExpression(self, refined, true)
+			if refined then self.refinement_shadow:ApplyExpression(self, refined, true) end
 			r = self:AnalyzeExpression(node.right)
-
-			if written then self.refinement_shadow:EndExpression(self, written) end
 
 			self:PopConditionalScope()
 		end
@@ -1093,12 +727,10 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 			-- the right side is run when the left side is false, which is what it sees of it
 			local scope = self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
 			scope:SetElseConditionalScope(true)
-			local written = refined and self.refinement_shadow:ApplyExpression(self, refined, false)
+			if refined then self.refinement_shadow:ApplyExpression(self, refined, false) end
 			self.LEFT_SIDE_OR = l
 			r = self:AnalyzeExpression(node.right)
 			self.LEFT_SIDE_OR = false
-
-			if written then self.refinement_shadow:EndExpression(self, written) end
 
 			self:PopConditionalScope()
 		end
@@ -1138,16 +770,5 @@ return {
 	AsNumeric = as_numeric,
 	BinaryCustom = BinaryWithUnion,
 	BinaryInner = Binary,
-	Binary = function(self--[[#: Analyzer]], node--[[#: Nodes["expression_binary_operator"] ]])--[[#: (TypeObject, nil) | (false, Reason | string)]]
-		local op = node.value:GetValueString()
-
-		if op == "and" or op == "or" then
-			local depth, count, list = self.narrowing_store:ResetInversion()
-			local ok, err = binary_node(self, node)
-			self.narrowing_store:RestoreInversion(depth, count, list)
-			return ok, err
-		end
-
-		return binary_node(self, node)
-	end,
+	Binary = binary_node,
 }

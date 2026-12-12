@@ -145,16 +145,7 @@ return {
 			end
 		end
 
-		if node.value.sub_type == "not" then
-			analyzer.narrowing_store:PushInvertedExpressionContext()
-		end
-
 		local r = analyzer:AnalyzeExpression(node.right)
-
-		if node.value.sub_type == "not" then
-			analyzer.narrowing_store:TrackDependentUpvalues(r, nil, analyzer)
-			analyzer.narrowing_store:PopInvertedExpressionContext()
-		end
 
 		if node.value.sub_type == "ref" or node.value.sub_type == "|" then
 			return r
@@ -165,24 +156,13 @@ return {
 
 		if r.Type == "union" then
 			local new_union = Union()
-			local truthy_union = Union():SetUpvalue(r:GetUpvalue())
-			local falsy_union = Union():SetUpvalue(r:GetUpvalue())
 
 			for _, r in ipairs(r:GetData()) do
 				local res, err = Prefix(analyzer, node, r)
 
-				if not res then
-					analyzer:Error(err)
-				else
-					new_union:AddType(res)
-
-					if res:IsTruthy() then truthy_union:AddType(r) end
-
-					if res:IsFalsy() then falsy_union:AddType(r) end
-				end
+				if not res then analyzer:Error(err) else new_union:AddType(res) end
 			end
 
-			analyzer.narrowing_store:TrackUpvalueUnion(r, truthy_union, falsy_union, nil, analyzer)
 			return new_union
 		end
 

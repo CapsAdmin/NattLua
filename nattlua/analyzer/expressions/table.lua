@@ -157,7 +157,6 @@ return {
 				end
 			end
 
-			self.narrowing_store:ClearTracked()
 		end
 
 		if self:IsRuntime() then tbl:RemoveRedundantNilValues() end

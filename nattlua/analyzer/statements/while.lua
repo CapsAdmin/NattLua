@@ -72,9 +72,6 @@ return {
 			return
 		end
 
-		local tracked_objects = self.narrowing_store:GetTrackedObjects(nil, nil, self)
-		self.narrowing_store:ClearTracked()
-		self.narrowing_store:ApplyMutationsInIf(tracked_objects, self)
 		local max_iterations = self.max_loop_iterations or 32
 		local count = 0
 		local loop_scope = self:PushLoopContext(statement, obj)

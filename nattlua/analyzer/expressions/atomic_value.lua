@@ -70,8 +70,6 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 		end
 	end
 
-	local obj = self.narrowing_store:GetTrackedUpvalue(obj) or obj
-
 	if obj:GetUpvalue() then self:GetScope():AddDependency(obj:GetUpvalue()) end
 
 	return obj

@@ -344,10 +344,6 @@ do
 		then
 			call_body.CheckInput(analyzer, self, input)
 
-			if self.ReturnedNarrowing then
-				analyzer.narrowing_store:ApplyReturnedNarrowing(self.ReturnedNarrowing, input:GetData(), analyzer)
-			end
-
 			if self.scope and self.scope.throws then analyzer:EndFlow() end
 
 			return call_body.ValuesOfReturnType(self, self:GetOutputSignature())
@@ -374,10 +370,6 @@ do
 		then
 			if analyzer.config.should_crawl_untyped_functions and self:GetCallCount() == 50 then
 				analyzer:Warning(error_messages.function_call_limit(self:GetFunctionBodyNode()))
-			end
-
-			if self.ReturnedNarrowing then
-				analyzer.narrowing_store:ApplyReturnedNarrowing(self.ReturnedNarrowing, input:GetData(), analyzer)
 			end
 
 			if self.scope and self.scope.throws then analyzer:EndFlow() end

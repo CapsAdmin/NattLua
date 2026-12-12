@@ -562,7 +562,6 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	-- a function with a declared signature is analyzed once for all of its calls, unless it takes something by ref
 	scope.AnalyzedPerCall = not (obj--[[# as TFunction]]):IsExplicitInputSignature() or
 		(obj--[[# as TFunction]]):HasReferenceTypes()
-	self.narrowing_store:StashTrackedChanges()
 	function_node.scope = scope
 	obj.scope = scope
 	self:PushGlobalEnvironment(
@@ -677,37 +676,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 	self:PopGlobalEnvironment(self:GetCurrentAnalyzerEnvironment())
 	self:PopScope()
-	self.narrowing_store:ClearScopedTrackedObjects(scope)
-	self.narrowing_store:RemovePersistentNarrowing(scope)
-	self.narrowing_store:PopStashedTrackedChanges()
-
-	-- what the condition the function returns says of the tables it was given, for the calls of it that do not
-	-- analyze it again
-	if scope.returned_narrowing then
-		local tables = {}
-
-		for _, data in ipairs(scope.returned_narrowing.tables) do
-			for i, arg in ipairs(input:GetData()) do
-				if arg == data.tbl then
-					table.insert(tables, {index = i, stacki = data.stacki})
-
-					break
-				end
-			end
-		end
-
-		obj.ReturnedNarrowing = tables[1] and
-			{
-				tables = tables,
-				not_negatable = scope.returned_narrowing.not_negatable,
-				partly_unknown = scope.returned_narrowing.partly_unknown,
-			} or
-			false
-
-		if obj.ReturnedNarrowing then
-			self.narrowing_store:ApplyReturnedNarrowing(obj.ReturnedNarrowing, given, self)
-		end
-	end
+	self.refinement_shadow:RemovePersistentNarrowing(scope)
 
 	pop_receiver_contracts(self)
 
