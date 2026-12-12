@@ -28,6 +28,7 @@ local BuildBaseEnvironment = require("nattlua.base_environment").BuildBaseEnviro
 local runtime_env, typesystem_env, base_node_to_type = BuildBaseEnvironment()
 local path_util = require("nattlua.other.path")
 local positions = require("language_server.positions")
+local token_info = require("language_server.token_info")
 local Token = require("nattlua.lexer.token")
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
@@ -1714,7 +1715,7 @@ function META:GetFieldNames(token--[[#: Token]])--[[#: List<|{token = Token, pat
 
 	local target
 
-	for _, obj in ipairs((token:FindType())) do
+	for _, obj in ipairs((token_info.FindType(token))) do
 		if obj.Type ~= "upvalue" then
 			target = key_of(obj)
 
@@ -1731,7 +1732,7 @@ function META:GetFieldNames(token--[[#: Token]])--[[#: List<|{token = Token, pat
 	for path, data in pairs(self.LoadedFiles) do
 		for _, other in ipairs(data.tokens) do
 			if other.type == "letter" and other:GetValueString() == name and is_field_name(other) then
-				for _, obj in ipairs((other:FindType())) do
+				for _, obj in ipairs((token_info.FindType(other))) do
 					if obj.Type ~= "upvalue" and key_of(obj) == target then
 						table.insert(found, {token = other, path = path})
 
@@ -1751,7 +1752,7 @@ function META:GetRenameInstructions(path--[[#: string]], line--[[#: number]], ch
 	if not token then return end
 
 	local str = token:GetValueString()
-	local upvalue = token:FindUpvalue()
+	local upvalue = token_info.FindUpvalue(token)
 	local edits = {}
 
 	if not upvalue and is_field_name(token) then
@@ -1792,7 +1793,7 @@ function META:GetRenameInstructions(path--[[#: string]], line--[[#: number]], ch
 	local declaration = declaration_of(upvalue)
 
 	for i, v in ipairs((data--[[# as FileData]]).tokens) do
-		local u = v:FindUpvalue()
+		local u = token_info.FindUpvalue(v)
 
 		if u and v.type == "letter" and v:GetValueString() == str then
 			local other_declaration = declaration_of(u)
@@ -1842,7 +1843,7 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 	-- a variable is made where it is declared, which is told by the variable and not by the type that
 	-- it has, as the type of many variables is the same
 	if token.type == "letter" then
-		local declaration = declaration_of(token:FindUpvalue())
+		local declaration = declaration_of(token_info.FindUpvalue(token))
 
 		if declaration then
 			-- the name of a parameter is not its type
@@ -1856,7 +1857,7 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 		end
 	end
 
-	local all_types = token:FindType()
+	local all_types = token_info.FindType(token)
 
 	if not all_types[1] then return return_definition(nil) end
 
@@ -2045,7 +2046,7 @@ function META:GetUpvalueHighlightRanges(path--[[#: string]], line--[[#: number]]
 
 	if not token then return end
 
-	local upvalue = token:FindUpvalue()
+	local upvalue = token_info.FindUpvalue(token)
 	local ranges = {}
 
 	if not upvalue then
@@ -2066,7 +2067,7 @@ function META:GetUpvalueHighlightRanges(path--[[#: string]], line--[[#: number]]
 	for i, v in ipairs((data--[[# as FileData]]).tokens) do
 		-- the words of the name, and not the other words that are in the declaration of it
 		if v.type == "letter" and v:GetValueString() == token:GetValueString() then
-			local u = v:FindUpvalue()
+			local u = token_info.FindUpvalue(v)
 
 			if u == upvalue or (declaration and u and declaration_of(u) == declaration) then
 				local start, stop = v.start, v.stop
@@ -2083,7 +2084,7 @@ function META:GetHover(path--[[#: string]], line--[[#: number]], character--[[#:
 
 	if not token then return end
 
-	local types, found_parents, scope = token:FindType()
+	local types, found_parents, scope = token_info.FindType(token)
 	local obj
 
 	if #types > 0 then
@@ -2300,7 +2301,7 @@ do
 			local token = data.tokens[i]
 
 			if token.stop <= same then
-				local _, _, found = token:FindType()
+				local _, _, found = token_info.FindType(token)
 
 				if found then
 					scope = found
@@ -2374,7 +2375,7 @@ function META:GetReferences(
 
 	if not token then return {} end
 
-	local upvalue = token:FindUpvalue()
+	local upvalue = token_info.FindUpvalue(token)
 
 	if upvalue then
 		local references = {}--[[# as List<|Token|>]]
@@ -2388,7 +2389,7 @@ function META:GetReferences(
 		for path, data in pairs(self.LoadedFiles) do
 			for _, v in ipairs(data.tokens) do
 				if v.type == "letter" and v:GetValueString() == token:GetValueString() then
-					local other = v:FindUpvalue()
+					local other = token_info.FindUpvalue(v)
 
 					if
 						other == upvalue or
@@ -2419,7 +2420,7 @@ function META:GetReferences(
 	end
 
 	-- Fallback for non-upvalue (could be a type from node_to_type mapping)
-	local types = token:FindType()
+	local types = token_info.FindType(token)
 	local nodes = {}
 
 	for _, obj in ipairs(types) do
@@ -2665,29 +2666,29 @@ do
 			return types.comment
 		end
 
-		if token:IsKeywordValue() then return types.symbol end
+		if token_info.IsKeywordValue(token) then return types.symbol end
 
-		if token:IsKeyword() then return types.keyword end
+		if token_info.IsKeyword(token) then return types.keyword end
 
-		if token:IsUnreachable() then return types.any, {"deprecated"} end
+		if token_info.IsUnreachable(token) then return types.any, {"deprecated"} end
 
-		if token:IsOperator() then return types.operator end
+		if token_info.IsOperator(token) then return types.operator end
 
-		if token:IsString() then
+		if token_info.IsString(token) then
 			return types.string
-		elseif token:IsNumber() then
+		elseif token_info.IsNumber(token) then
 			return types.number
-		elseif token:IsTable() then
+		elseif token_info.IsTable(token) then
 			return types.table
-		elseif token:IsFunction() then
+		elseif token_info.IsFunction(token) then
 			return types.func
-		elseif token:IsSymbol() then
+		elseif token_info.IsSymbol(token) then
 			return types.symbol
-		elseif token:IsOtherType() then
+		elseif token_info.IsOtherType(token) then
 			return types.type
 		end
 
-		if token:IsAny() then return types.any end
+		if token_info.IsAny(token) then return types.any end
 
 		return types.variable
 	end
@@ -2814,7 +2815,7 @@ do
 			local prev2 = data.tokens[i - 2]
 			local prev_sub_type = prev and prev.sub_type
 			local prev2_sub_type = prev2 and prev2.sub_type
-			local types = token:FindType()
+			local types = token_info.FindType(token)
 			local first_type = types[1]
 
 			if

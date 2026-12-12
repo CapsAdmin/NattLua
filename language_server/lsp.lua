@@ -13,6 +13,7 @@ local formating = require("nattlua.other.formating")
 local path = require("nattlua.other.path")
 local table_print = require("nattlua.other.table_print").print
 local positions = require("language_server.positions")
+local token_info = require("language_server.token_info")
 local fs = require("nattlua.other.fs")
 local path_normalize = path.Normalize
 local coroutine_running = coroutine.running
@@ -1073,7 +1074,7 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 	end
 
 	do
-		local types, found_parents, scope = data.token:FindType()
+		local types, found_parents, scope = token_info.FindType(data.token)
 		local str = ""
 
 		for _, node in ipairs(found_parents) do
