@@ -22,6 +22,7 @@ Writes to tables and upvalues are not applied to the object directly; they are r
 - Storing `value | nil` for writes with a range key breaks assignability to `List` and makes every element read maybe-nil.
 - A function analyzed with its declared signature is analyzed once; called copies inherit `Called`. Warnings about constant conditions inside it come from that single pass.
 - Early-return narrowing persists for variables in the scope of the `if`, but for fields only inside it, which is deliberately conservative.
+- A function body analyzed for a call inherits the truthy/falsy context it is called in (`x and check_x()`), but only for narrowing recorded before the call. What the body records itself (an index of a union records which members have the key) is read with the body's own contexts; reading it with the caller's falsy context gives empty unions.
 
 ## Is it an analyzer bug?
 
