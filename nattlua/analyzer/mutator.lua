@@ -5,6 +5,7 @@
 --[[#local type { TTuple } = require("nattlua.types.tuple")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = _G.ipairs
+local pairs = _G.pairs
 local setmetatable = _G.setmetatable
 local table_concat = _G.table.concat
 local table_insert = _G.table.insert
@@ -789,10 +790,6 @@ do -- upvalues
 		return self.mutations
 	end
 
-	function LinearMutator:CopyRaw()
-		return self.mutations or false
-	end
-
 	M.Linear = LinearMutator.New
 end
 
@@ -984,8 +981,24 @@ do -- table
 		return self.mutations_list
 	end
 
-	function HashedMutator:CopyRaw()
-		return self.mutations or false
+	-- a copy of a table is another table, what is written to it is not written to the table it is a copy of. A table
+	-- that is the same table seen another way, a lens, has the mutator of it instead
+	function HashedMutator:CopyRaw()--[[#: false | Map<|any, List<|Mutation|>|>]]
+		if not self.mutations then return false end
+
+		local out = {}
+
+		for hash, bucket in pairs(self.mutations) do
+			local copy = {invalidations = bucket.invalidations}
+
+			for i = 1, #bucket do
+				copy[i] = bucket[i]
+			end
+
+			out[hash] = copy
+		end
+
+		return out
 	end
 
 	M.Hashed = HashedMutator.New

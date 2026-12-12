@@ -1410,3 +1410,17 @@ analyze[[
     attest.equal(#t, 1)
     attest.equal(t[1], _ as "a" | "b")
 ]]
+analyze[[
+    -- a copy of a table is another table, what is written to one of them is not written to the other
+    analyzer function copy_of(tbl: Table): Table
+        return tbl:Copy()
+    end
+
+    local t = {x = 1}
+    local c = copy_of(t)
+    c.x = 2
+    attest.equal(c.x, 2)
+    attest.equal(t.x, 1)
+    t.x = 3
+    attest.equal(c.x, 2)
+]]
