@@ -101,7 +101,12 @@ end
 
 -- the path an expression is, when it is a variable or a constant field of one. In the body of a function that a call
 -- is refined with, the names are its parameters, which are the paths of what the call gives them (bindings)
-function M.PathOf(analyzer--[[#: any]], node--[[#: Node]], bindings--[[#: nil | Map<|string, Path | TypeObject|>]])--[[#: Path | nil]]
+function M.PathOf(
+	analyzer--[[#: any]],
+	node--[[#: Node]],
+	bindings--[[#: nil | Map<|string, Path | TypeObject|>]],
+	value--[[#: nil | function=(Node)>(TypeObject | nil)]]
+)--[[#: Path | nil]]
 	-- x as T is what the cast says, not what x is
 	if node.type_expression then return nil end
 
@@ -126,14 +131,21 @@ function M.PathOf(analyzer--[[#: any]], node--[[#: Node]], bindings--[[#: nil | 
 	elseif node.Type == "expression_binary_operator" then
 		if node.value.sub_type ~= "." then return nil end
 
-		local parent = M.PathOf(analyzer, node.left, bindings)
+		local parent = M.PathOf(analyzer, node.left, bindings, value)
 
 		if not parent or node.right.Type ~= "expression_value" then return nil end
 
 		return M.FieldPath(parent, ConstString(node.right.value:GetValueString()))
 	elseif node.Type == "expression_postfix_expression_index" then
-		local parent = M.PathOf(analyzer, node.left, bindings)
+		local parent = M.PathOf(analyzer, node.left, bindings, value)
 		local key = parent and M.LiteralOf(node.expression)
+
+		-- t[i] where the analysis gave i one value, like the index of a loop that is unrolled
+		if parent and not key and value and not bindings then
+			local obj = value(node.expression)
+
+			if obj and (obj.Type == "string" or obj.Type == "number") and obj:IsLiteral() then key = obj end
+		end
 
 		if not key or key.Type ~= "string" and key.Type ~= "number" then return nil end
 
@@ -482,7 +494,7 @@ local function type_call_path(analyzer--[[#: any]], ctx--[[#: Context]], node--[
 		return nil
 	end
 
-	return M.PathOf(analyzer, argument, ctx.bindings)
+	return M.PathOf(analyzer, argument, ctx.bindings, ctx.value)
 end
 
 local function comparison(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]])--[[#: (Refinement, Refinement) | nil]]
@@ -499,7 +511,7 @@ local function comparison(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 		return lua_type_is(ctx, env, type_path, name:GetData()--[[# as string]])
 	end
 
-	local left_path, right_path = M.PathOf(analyzer, left, ctx.bindings), M.PathOf(analyzer, right, ctx.bindings)
+	local left_path, right_path = M.PathOf(analyzer, left, ctx.bindings, ctx.value), M.PathOf(analyzer, right, ctx.bindings, ctx.value)
 
 	if left_path and right_path then return equal_paths(ctx, env, left_path, right_path) end
 
@@ -540,7 +552,7 @@ end
 -- x < 5, 5 < x and x < y narrow numbers and ranges, the narrowing of them is the one the constraint store has
 local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]], op--[[#: string]])--[[#: (Refinement, Refinement) | nil]]
 	local store = analyzer.constraint_store
-	local left_path, right_path = M.PathOf(analyzer, node.left, ctx.bindings), M.PathOf(analyzer, node.right, ctx.bindings)
+	local left_path, right_path = M.PathOf(analyzer, node.left, ctx.bindings, ctx.value), M.PathOf(analyzer, node.right, ctx.bindings, ctx.value)
 	local t, f = copy(env), copy(env)
 	local negated = store:NegateRelationalOp(op)
 
@@ -662,7 +674,7 @@ local function call(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes[
 		local argument = arguments[i]
 
 		if argument then
-			local bound = M.PathOf(analyzer, argument, ctx.bindings) or constant_of(ctx, argument)
+			local bound = M.PathOf(analyzer, argument, ctx.bindings, ctx.value) or constant_of(ctx, argument)
 
 			if bound then bindings[name] = bound end
 		end
@@ -779,7 +791,7 @@ function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], 
 		if t and f then return t, f end
 	end
 
-	local path = M.PathOf(analyzer, node, ctx.bindings)
+	local path = M.PathOf(analyzer, node, ctx.bindings, ctx.value)
 
 	if path then
 		local obj = M.TypeOf(ctx, env, path)
@@ -824,6 +836,13 @@ function M.CollectValueNodes(analyzer--[[#: any]], node--[[#: any]], out--[[#: M
 		M.CollectValueNodes(analyzer, node.right, out)
 	elseif node.Type == "expression_postfix_call" then
 		out[node.left] = false
+	end
+
+	-- the key of t[k], which is a path when the analysis gives it one value
+	if node.Type == "expression_postfix_expression_index" then
+		if not M.LiteralOf(node.expression) then out[node.expression] = false end
+
+		M.CollectValueNodes(analyzer, node.left, out)
 	end
 end
 

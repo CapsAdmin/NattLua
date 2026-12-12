@@ -272,3 +272,15 @@ test("applied, what is not false is any without false, which is not the same as 
 		end
 	]]
 end)
+
+test("applied, t[k] is a path when the analysis gives k one value", function()
+	applied[[
+		local t = {} as {[1] = string | nil, [2] = number | nil}
+		local k = 1
+
+		if t[k] then
+			attest.equal(t[k], _ as string)
+		end
+
+	]]
+end)
