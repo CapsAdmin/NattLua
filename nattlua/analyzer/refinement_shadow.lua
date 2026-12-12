@@ -837,6 +837,25 @@ function META:ApplyBranch(analyzer--[[#: any]], statement--[[#: Nodes["statement
 	self:StoreFacts(analyzer, branch.env)
 end
 
+-- the condition of an elseif is analyzed where the conditions before it are false
+function META:ApplyElseCondition(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"] ]], index--[[#: number]])
+	local state = self:GetState(statement)
+
+	if not state then return end
+
+	local ctx = state.ctx
+	local env = {}--[[# as Refinement]]
+
+	for i = 1, index - 1 do
+		ctx.modeled = true
+		local _, when_false = refinement.Refine(analyzer, ctx, statement.expressions[i], env)
+		env = when_false
+	end
+
+	self:Correlate(analyzer, ctx, env)
+	apply(analyzer, state, env, false, {})
+end
+
 -- after the if, when a branch returned, what the branches that did not return say is what the paths are
 function META:ApplyAfter(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"] ]])
 	local state = self:GetState(statement)

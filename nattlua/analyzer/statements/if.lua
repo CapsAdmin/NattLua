@@ -40,6 +40,8 @@ return {
 					else_scope:SetConditionScope(true)
 					else_scope.IfExecution = execution
 					self.narrowing_store:ApplyMutationsInIfElse(blocks, self)
+
+					if shadow and self.apply_refinements then shadow:ApplyElseCondition(self, statement, i) end
 				end
 
 				self.narrowing_store:TakeNotNegatable()
