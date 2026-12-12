@@ -101,7 +101,8 @@ local META = class.CreateTemplate("node")
 	multi_values = any,
 }]]
 --[[#type META.@MetaTable = META]]
---[[#local type Node = META.@SelfArgument]]
+-- a node is one of the kinds of nodes, which are made from the constructors in all_nodes below
+--[[#local type Node = deferred]]
 -- the emitter can't be imported as a type, as it is made of nodes
 --[[#local type NodeEmitter = {
 	EmitExpression = function=(any, Node)>(nil),
@@ -1440,6 +1441,7 @@ local all_nodes = {
 	return out
 end]]
 --[[#type Nodes = KindsOf<|all_nodes, BaseNode, META|>]]
+--[[#type Node = Nodes[NodeKind] ]]
 --[[#type ExpressionKind = NodeKind]]
 --[[#type StatementKind = NodeKind]]
 --[[#type expression = Map<|string, Node|>]]
