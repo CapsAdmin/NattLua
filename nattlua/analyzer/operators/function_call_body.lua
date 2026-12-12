@@ -499,7 +499,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					input:Set(i, get_argument_value(self, arg, contract))
 				elseif i == 1 and function_node.self_call and arg == contract and arg.Type == "table" then
 					-- a method that is analyzed with its self type, and not a table of it, would write to the type
-					input:Set(i, contract:NewInstance())
+					input:Set(i, arg:NewInstance())
 				end
 			else
 				-- the missing arguments were added
