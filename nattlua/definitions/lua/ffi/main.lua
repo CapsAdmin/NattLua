@@ -361,18 +361,14 @@ local function field_decl(T, key)
 		return of.Type == "table" and of:Get(key) or nil
 	end
 
-	local decl = T:Get(key)
-
-	if decl then return decl end
-
-	-- an index that is outside of an array, or one that is not known, is of the type of the elements
+	-- the elements of an array or a pointer are of one type, luajit does not check the bounds of an index
 	if key.Type == "number" or key.Type == "range" then
 		local kv = T:GetData()[1]
 
 		if kv and (kv.key.Type == "number" or kv.key.Type == "range") then return kv.val end
 	end
 
-	return nil
+	return T:Get(key) or nil
 end
 
 -- what is stored in a field that is declared as decl when value is written to it, like luajit converts it

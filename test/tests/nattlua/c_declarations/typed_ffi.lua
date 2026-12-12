@@ -846,3 +846,11 @@ analyze[=[
 	takes(given)
 	takes(plain)
 ]=]
+
+-- the elements of an array are of one type, an index that can be outside of it is not checked by luajit
+analyze[=[
+	local buf = ffi.new("char[?]", 1024)
+	local i = _ as 0 .. inf
+	buf[i] = 1
+	attest.equal(buf[i], 1)
+]=]
