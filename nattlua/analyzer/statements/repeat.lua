@@ -6,16 +6,11 @@ local True = require("nattlua.types.symbol").True
 local analyze_next_times = require("nattlua.analyzer.statements.while").AnalyzeNextTimes
 return {
 	AnalyzeRepeat = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_repeat"] ]])
-		-- Analyze the until condition first to understand what we're dealing with
-		local condition_obj = self:AnalyzeConditionalExpression(statement.expression)
-		-- the body is run at least once, what the until condition is only says if it is run again
+		-- the body is run at least once, and the until condition after it, which sees the locals of the body and only says
+		-- whether it is run again
 		local loop_scope = self:PushLoopContext(statement, True())
 		local max_iterations = self.max_loop_iterations or 32
 		local count = 0
-		-- Track upvalues and tables for mutation analysis
-		local tracked_objects = self.narrowing_store:GetTrackedObjects(nil, nil, self)
-		self.narrowing_store:ClearTracked()
-		self.narrowing_store:ApplyMutationsInIf(tracked_objects, self)
 
 		local returns = loop_scope:GetNearestFunctionScope().returns
 		local ended_by_return = false
@@ -137,7 +132,8 @@ return {
 		-- a loop that is left when its condition is true, and it is always false, and is not left with a break
 		-- never ends, so what is after it is not run
 		if not ended_by_break and final_condition:IsCertainlyFalse() then self:EndFlow() end
-		-- Apply final mutations
+
 		self.narrowing_store:ClearTracked()
+
 	end,
 }

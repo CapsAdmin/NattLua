@@ -283,3 +283,13 @@ analyze[[
 		build()
 	end
 ]]
+analyze[[
+    -- the until condition of a repeat loop is after its body, it sees the locals of the body and says nothing of it
+    local function f(x: number | nil, g: function=()>(number | nil))
+        repeat
+            attest.equal(x, _ as number | nil)
+            x = g()
+            local y = g()
+        until y
+    end
+]]
