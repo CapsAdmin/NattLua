@@ -179,6 +179,8 @@ return function(META--[[#: ref any]])
 			}
 			push_break_state(self, break_state)
 
+			scope:End(loop_scope)
+
 			-- the scopes that always break, up to the branch that does, are left for after the loop
 			for _, left in ipairs(scope.ParentList) do
 				if left == loop_scope then break end
@@ -199,6 +201,8 @@ return function(META--[[#: ref any]])
 			local loop_scope = scope:GetNearestLoopScope()
 
 			if not loop_scope then return end
+
+			scope:End(loop_scope)
 
 			if scope ~= loop_scope then
 				self:PushScope(loop_scope)
@@ -415,6 +419,16 @@ return function(META--[[#: ref any]])
 	function META:ThrowSilentError(assert_expression)
 		if assert_expression and assert_expression:IsCertainlyTrue() then return end
 
+		-- an error that is thrown whenever this is run, not one of an assertion that can be true or of the left side of
+		-- an or
+		local certain = (not assert_expression or assert_expression:IsCertainlyFalse()) and
+			(
+				not self.LEFT_SIDE_OR or
+				self.LEFT_SIDE_OR:IsCertainlyTrue()
+			)
+
+		if certain then self:GetScope():End(self:GetScope():GetNearestFunctionScope()) end
+
 		local frames = self:GetCallStack()
 		-- the function that is called throws to the one that calls it if it throws whichever way it is
 		-- run, which it does not if it can return before this
@@ -435,6 +449,11 @@ return function(META--[[#: ref any]])
 					if i >= throws_from then
 						function_scope.lua_silent_error = function_scope.lua_silent_error or {}
 						table_insert(function_scope.lua_silent_error, self:GetScope())
+
+						-- the call always throws, what comes after it where it is called is not run
+						if certain and self:GetScope():IsCertainFromScope(frame.scope) then
+							frame.scope:End(function_scope)
+						end
 					end
 
 					frame.scope:UncertainReturn()
@@ -493,6 +512,7 @@ return function(META--[[#: ref any]])
 	-- throws does, and a loop that never ends
 	function META:EndFlow()
 		local scope = self:GetScope()
+		scope:End(scope:GetNearestFunctionScope())
 
 		-- the root scope of a function is certain, as it is for a return
 		if scope ~= scope:GetNearestFunctionScope() and scope:IsUncertain() then
@@ -548,6 +568,8 @@ return function(META--[[#: ref any]])
 	function META:Return(node--[[#: Node]], types--[[#: List<|TypeObject|>]])
 		local scope = self:GetScope()
 		local function_scope = scope:GetNearestFunctionScope()
+
+		scope:End(function_scope)
 
 		-- the scopes that always return, up to the branch that does, are left for the rest of the function
 		for _, left in ipairs(scope.ParentList) do

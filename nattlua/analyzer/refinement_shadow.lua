@@ -569,7 +569,7 @@ function META:EndBranch(statement--[[#: Nodes["statement_if"] ]], block--[[#: an
 
 	local branch = assert(state.branches and state.branches[branch_index(statement, block)])
 	branch.analyzed = true
-	branch.returned = scope.left_by_return
+	branch.returned = scope.ended
 	branch.scope = scope
 	-- the facts of the branch as they are at its end, an assignment in the next branch ends them
 	local facts = {}

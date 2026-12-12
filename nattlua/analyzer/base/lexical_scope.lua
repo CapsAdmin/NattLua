@@ -35,6 +35,9 @@ local META = class.CreateTemplate("lexical_scope")
 	broke_out_of = any,
 	-- that a return in this scope, or in one that always runs it, left the function
 	left_by_return = boolean,
+	-- that what comes after it in the scope is not run: a return, a break, a continue or an error in it, or in a scope
+	-- that always runs it
+	ended = boolean,
 	receivers = List<|any|>,
 	receiver_snapshots = List<|any|>,
 	-- what is known of two values together after an and that returned, see RegisterImplications
@@ -127,6 +130,17 @@ end
 
 function META:AddDependency(val--[[#: any]])
 	self.dependencies[val] = val
+end
+
+-- what comes after in this scope is not run, and in the scopes around it up to until that always run it
+function META:End(until_scope--[[#: any]])
+	for _, scope in ipairs(self.ParentList) do
+		if scope == until_scope then break end
+
+		scope.ended = true
+
+		if scope:IsUncertain() then break end
+	end
 end
 
 function META:Contains(scope--[[#: any]])
@@ -661,6 +675,7 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		certain_return = false,
 		broke_out_of = false,
 		left_by_return = false,
+		ended = false,
 		receivers = {},
 		receiver_snapshots = {},
 		implications = false,
