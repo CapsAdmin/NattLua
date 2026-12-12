@@ -848,6 +848,25 @@ function META:ApplyAfter(analyzer--[[#: any]], statement--[[#: Nodes["statement_
 	if env then apply(analyzer, state, env, true, skip) end
 end
 
+do
+	-- the value the analysis gave of an expression that was analyzed
+	local function last_value(node--[[#: Node]])--[[#: TypeObject | nil]]
+		return node:GetLastAssociatedType() or nil
+	end
+
+	-- assert(x): what x says when it is true is what the paths are after it, the code after it is not run when it is not
+	function META:ApplyAssertion(analyzer--[[#: any]], node--[[#: Node]])
+		if not analyzer.apply_refinements then return end
+
+		local ctx = context_at(analyzer, analyzer:GetScope(), false)
+		ctx.aliases = self.aliases
+		ctx.value = last_value
+		local when_true = refinement.Refine(analyzer, ctx, node, {})
+		self:Correlate(analyzer, ctx, when_true)
+		apply(analyzer, {ctx = ctx}, when_true, true, {})
+	end
+end
+
 -- the left side of an and or an or is analyzed, what it says when it is true or false is what the right side sees
 function META:BeginExpression(analyzer--[[#: any]], node--[[#: Node]])--[[#: nil | ExpressionState]]
 	if not analyzer.apply_refinements and not self.compare then return nil end

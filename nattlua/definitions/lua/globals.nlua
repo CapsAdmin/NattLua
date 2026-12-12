@@ -395,10 +395,10 @@ analyzer function assert(...: ...any)
 	end
 
 	analyzer:ThrowSilentError(obj)
+	-- the code after it is run when what it is given is true
+	analyzer:NarrowByAssertion()
 
 	if not analyzer:IsDefinetlyReachable() then
-		analyzer:NarrowByAssertion()
-
 		if obj.Type == "union" then return obj:RemoveCertainlyFalsy(), select(2, ...) end
 
 		return ...

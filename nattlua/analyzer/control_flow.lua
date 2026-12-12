@@ -408,12 +408,12 @@ return function(META--[[#: ref any]])
 	function META:NarrowByAssertion()
 		if self.LEFT_SIDE_OR and self.LEFT_SIDE_OR:IsUncertain() then return end
 
-		self.narrowing_store:ApplyMutationsAfterStatement(
-			self:GetScope(),
-			false,
-			self.narrowing_store:GetTrackedObjects(nil, nil, self),
-			self
-		)
+		-- a call the analyzer makes has no node of what it is given
+		local call_node = self:GetCallFrame(1).call_node
+
+		if call_node and call_node.expressions[1] then
+			self.refinement_shadow:ApplyAssertion(self, call_node.expressions[1])
+		end
 	end
 
 	function META:ThrowSilentError(assert_expression)
