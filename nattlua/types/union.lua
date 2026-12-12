@@ -168,6 +168,12 @@ function META:AddType(e--[[#: TBaseType]])
 	return self
 end
 
+-- what is known to not be Equal to any of the members, like a member of another union is to the other members of it
+function META:AddDistinctType(e--[[#: TBaseType]])
+	add(self, e)
+	return self
+end
+
 local function add_data(self, data--[[#: List<|TBaseType|>]])
 	local len = #data
 

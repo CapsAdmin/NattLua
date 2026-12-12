@@ -597,6 +597,54 @@ function Binary(
 	return false, error_messages.binary(op, l, r)
 end
 
+-- the members of a union are not Equal to each other, so a union that is given the members of one is only compared
+-- to the tables it got from elsewhere (others). Comparing every member to every other is what makes the result of
+-- an operator on a big union of tables slow
+local function add_member(union--[[#: TUnion]], obj--[[#: TypeObject]], seen--[[#: Map<|TypeObject, true|>]], others--[[#: List<|TypeObject|>]])
+	if seen[obj] then return false end
+
+	seen[obj] = true
+
+	for i = 1, #others do
+		if shared.Equal(others[i], obj) then return false end
+	end
+
+	union:AddDistinctType(obj)
+	return true
+end
+
+-- what is not a member of the union it came from is compared to everything, and the members are compared to it
+local function add_other(
+	union--[[#: TUnion]],
+	obj--[[#: TypeObject]],
+	others--[[#: List<|TypeObject|>]],
+	others2--[[#: List<|TypeObject|> | nil]]
+)
+	if obj.Type == "union" then
+		for _, member in ipairs(obj:GetData()) do
+			add_other(union, member, others, others2)
+		end
+
+		return
+	end
+
+	local len = #union:GetData()
+	union:AddType(obj)
+
+	if obj.Type == "table" and #union:GetData() > len then
+		table.insert(others, obj)
+
+		if others2 then table.insert(others2, obj) end
+	end
+end
+
+local function add_from(union--[[#: TUnion]], obj--[[#: TypeObject]], member--[[#: TypeObject]], seen--[[#: Map<|TypeObject, true|>]], others--[[#: List<|TypeObject|>]])
+	if obj == member and obj.Type == "table" then return add_member(union, obj, seen, others) end
+
+	add_other(union, obj, others)
+	return false
+end
+
 local function BinaryWithUnion(
 	self--[[#: Analyzer]],
 	node--[[#: Node]],
@@ -756,6 +804,13 @@ local function BinaryWithUnion(
 				end
 			else
 				self.type_checked = false -- this could happen with something like print(type("foo")) so clear it in case
+				local seen_truthy, others_truthy = {}, {}
+				local seen_falsy, others_falsy = {}, {}
+				local seen_right_truthy, others_right_truthy = {}, {}
+				local seen_right_falsy, others_right_falsy = {}, {}
+				-- a table of the result that is from one side is compared to those from the other
+				local seen_l, seen_r, others_l, others_r = {}, {}, {}, {}
+
 				for _, l_elem in ipairs(l:GetData()) do
 					for _, r_elem in ipairs(r:GetData()) do
 						local res, err = Binary(self, node, l_elem, r_elem, op)
@@ -775,16 +830,26 @@ local function BinaryWithUnion(
 							end
 
 							if res:IsTruthy() then
-								truthy_union:AddType(elem_for_tracking)
-								right_truthy_union:AddType(r_elem)
+								add_from(truthy_union, elem_for_tracking, l_elem, seen_truthy, others_truthy)
+								add_from(right_truthy_union, r_elem, r_elem, seen_right_truthy, others_right_truthy)
 							end
 
 							if res:IsFalsy() then
-								falsy_union:AddType(elem_for_tracking)
-								right_falsy_union:AddType(r_elem)
+								add_from(falsy_union, elem_for_tracking, l_elem, seen_falsy, others_falsy)
+								add_from(right_falsy_union, r_elem, r_elem, seen_right_falsy, others_right_falsy)
 							end
 
-							new_union:AddType(res)
+							if res == l_elem and res.Type == "table" then
+								if add_member(new_union, res, seen_l, others_l) then
+									table.insert(others_r, res)
+								end
+							elseif res == r_elem and res.Type == "table" then
+								if add_member(new_union, res, seen_r, others_r) then
+									table.insert(others_l, res)
+								end
+							else
+								add_other(new_union, res, others_l, others_r)
+							end
 						end
 					end
 				end

@@ -230,3 +230,14 @@ analyze[[
     local x = _ as boolean and A or B
     attest.equal(x:GetData(), _ as 1 | "b")
 ]]
+
+test("a table from one side of or that is the same as one from the other is not added twice", function()
+	local analyzer = analyze[[
+		local a = _ as {x = 1} | nil
+		local b = _ as {x = 1} | {z = 3}
+		local c = a or b
+		local d = b or a
+	]]
+	equal(2, analyzer:GetLocalOrGlobalValue(LString("c")):GetCardinality())
+	equal(2, analyzer:GetLocalOrGlobalValue(LString("d")):GetCardinality())
+end)
