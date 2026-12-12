@@ -6,3 +6,13 @@ analyze[[
     local name = debug.getlocal(0, 1)
     debug.setlocal(0, 1, 1)
 ]]
+analyze[[
+    -- table.copy makes a table of its own with what the table has
+    local copy = require("table.copy")
+    local t = {1, 2, "a"}
+    local c = copy(t)
+    attest.equal(c, _ as {1, 2, "a"})
+    c[1] = 5
+    attest.equal(t[1], 1)
+    attest.equal(copy(_ as {[number] = string}), _ as {[number] = string})
+]]
