@@ -57,7 +57,7 @@ local UNREACHABLE = {name = "unreachable"}--[[# as any]]
 -- that a is false, or that a is true and b is false, which the join of them says nothing of
 local WORLDS = {name = "worlds"}--[[# as any]]
 -- the most refinements that are kept as the ones a refinement is one of
-local MAX_WORLDS = 8
+local MAX_WORLDS = 16
 
 function M.IsUnreachable(refinement--[[#: Refinement]])--[[#: boolean]]
 	return refinement[UNREACHABLE] ~= nil
@@ -536,6 +536,29 @@ local function overlapping(ctx--[[#: Context]], env--[[#: Refinement]], path--[[
 	return union_of(out)
 end
 
+-- the values when each of them is a constant
+local function constants(obj--[[#: TypeObject]])--[[#: List<|TypeObject|> | nil]]
+	local out = {}
+
+	for _, member in ipairs(members(obj)) do
+		if
+			not (
+				member.Type == "string" or
+				member.Type == "number" or
+				member.Type == "symbol"
+			)
+			or
+			not member:IsLiteral()
+		then
+			return nil
+		end
+
+		table.insert(out, member)
+	end
+
+	return out
+end
+
 -- path == path: each is one of the values the other can be when it is true, nothing is known when it is false
 local function equal_paths(ctx--[[#: Context]], env--[[#: Refinement]], a--[[#: Path]], b--[[#: Path]])--[[#: (Refinement, Refinement) | nil]]
 	local a_obj, b_obj = M.TypeOf(ctx, env, a), M.TypeOf(ctx, env, b)
@@ -550,7 +573,30 @@ local function equal_paths(ctx--[[#: Context]], env--[[#: Refinement]], a--[[#: 
 	local t = copy(env)
 	narrow(ctx, t, a, a_narrowed)
 	narrow(ctx, t, b, b_narrowed)
-	return t, copy(env)
+	local f = copy(env)
+
+	-- constants that are compared are the ones that are the same when it is true, and the ones that are not when it
+	-- is false, as worlds of both of them
+	local a_values, b_values = constants(a_obj), constants(b_obj)
+
+	if a_values and b_values then
+		local same, different = {}, {}
+
+		for _, x in ipairs(a_values) do
+			for _, y in ipairs(b_values) do
+				local world = copy(env)
+				narrow(ctx, world, a, x)
+				narrow(ctx, world, b, y)
+				table.insert(shared.Equal(x, y) and same or different, world)
+			end
+		end
+
+		if same[1] and #same <= MAX_WORLDS then t[WORLDS] = same end
+
+		if different[1] and #different <= MAX_WORLDS then f[WORLDS] = different end
+	end
+
+	return t, f
 end
 
 -- what any is when type(x) says it is a value of that lua type

@@ -15,8 +15,8 @@ analyze[[
     end
 ]]
 analyze[[
-    -- also for a field of each, and not when one of them is given another value, after an if they are the same in,
-    -- or when the condition says more than that they are the same
+    -- also for a field of each, and after an or that returns when either part of it is true, and not when one of them
+    -- is given another value or after an if they are the same in
     local type AB = "a" | "b"
     local function reassigned(a: AB, b: AB, c: AB)
     	if a ~= b then return end
@@ -40,7 +40,7 @@ analyze[[
     end
     local function with_or(a: AB, b: AB, c: boolean)
     	if a ~= b or c then return end
-    	if a == "a" then attest.equal(b, _ as AB) end
+    	if a == "a" then attest.equal(b, _ as "a") end
     end
     local function nested_return(a: AB, b: AB, c: boolean)
     	if a ~= b then
