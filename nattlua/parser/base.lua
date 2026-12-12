@@ -55,6 +55,8 @@ return function()
 			...: ...any
 		)>(),
 	}]]
+	-- a statement of the language of the parser, which each parser that is made from this has
+	--[[#type META.ParseStatement = function=(META.@SelfArgument)>(Node | false)]]
 	--[[#type META.@Name = "Parser"]]
 	require("nattlua.other.context_mixin")(META)
 	--[[#local type Parser = META.@SelfArgument]]
@@ -499,7 +501,7 @@ return function()
 
 			if not tk or (condition and condition(tk)) then break end
 
-			local node = (self--[[# as any]]):ParseStatement()
+			local node = self:ParseStatement()
 
 			if not node then break end
 
@@ -514,7 +516,7 @@ return function()
 				elseif node.Type == "statement_return" then
 					-- the return can end with a ;
 					if self:IsToken(";") then
-						local semicolon = (self--[[# as any]]):ParseStatement()
+						local semicolon = self:ParseStatement()
 						i = i + 1
 						out[i] = semicolon
 					end
