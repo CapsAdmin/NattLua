@@ -69,13 +69,6 @@ do
 		return {joined}
 	end
 
-	local loop_statements = {
-		statement_numeric_for = true,
-		statement_generic_for = true,
-		statement_while = true,
-		statement_repeat = true,
-	}
-
 	-- goto continue with ::continue:: as the last statement of a loop it is in is a continue, of that loop or out of
 	-- the loops in it, the code after it in the loop it is in runs when it is not taken either way
 	local function jumps_to_end_of_loop(node--[[#: Nodes["statement_goto"] ]])--[[#: boolean]]
@@ -85,7 +78,12 @@ do
 		while current.parent do
 			local parent = current.parent
 
-			if loop_statements[parent.Type] then
+			if
+				parent.Type == "statement_numeric_for" or
+				parent.Type == "statement_generic_for" or
+				parent.Type == "statement_while" or
+				parent.Type == "statement_repeat"
+			then
 				local last = parent.statements[#parent.statements]
 
 				if
