@@ -539,12 +539,12 @@ analyze([[
 ]])
 analyze([[
     -- Equality with pattern guard
-    -- x >= 2 narrows x to 2|3, but y is not narrowed by equality correlation in and-chain
+    -- x >= 2 narrows x to 2|3, and x is y
     local x: 1 | 2 | 3
     local y: 1 | 2 | 3
 
     if x == y and x >= 2 then
-        attest.equal(x + y, _ as 2 | 4 | 6)
+        attest.equal(x + y, _ as 4 | 6)
     end
 ]])
 analyze([[

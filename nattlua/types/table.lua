@@ -1030,7 +1030,7 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 
 			if is_bounded and res and res.Type == "union" then
 				res = res:Copy()
-				;(res--[[# as any]]):RemoveOneType(Nil())
+				res:RemoveType(Nil())
 			elseif is_bounded and res and res.Type == "symbol" and res:GetData() == nil then
 				res = nil
 			end

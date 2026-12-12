@@ -9,6 +9,7 @@ local ipairs = _G.ipairs
 local pairs = _G.pairs
 local tostring = _G.tostring
 local lua_type = _G.type
+local math_huge = math.huge
 local Union = require("nattlua.types.union").Union
 local Any = require("nattlua.types.any").Any
 local Nil = require("nattlua.types.symbol").Nil
@@ -36,6 +37,7 @@ local Boolean = require("nattlua.types.union").Boolean
 	variable = function=(TUpvalue)>(TypeObject | nil),
 	field = function=(TypeObject, TypeObject)>(TypeObject | nil),
 	modeled = boolean,
+	reasons = nil | Map<|string, number|>,
 }]]
 local M = {}
 -- the key of a refinement that says it can't be, like the true of a condition that is false
@@ -255,6 +257,44 @@ local function narrow(ctx--[[#: Context]], refinement--[[#: Refinement]], path--
 	end
 end
 
+local function by_min(a--[[#: {[1] = number, [2] = number}]], b--[[#: {[1] = number, [2] = number}]])
+	return a[1] < b[1]
+end
+
+-- ranges of whole numbers that are all of them, like -inf..0 | 1..inf after x > 0 is true or false, are number
+local function whole_numbers(obj--[[#: TypeObject]])--[[#: TypeObject]]
+	if obj.Type ~= "union" then return obj end
+
+	local spans = {}
+
+	for _, member in ipairs(obj:GetData()) do
+		if member.Type == "range" then
+			table.insert(spans, {member:GetMin(), member:GetMax()})
+		elseif member.Type == "number" and member:IsLiteral() then
+			table.insert(spans, {member:GetData(), member:GetData()})
+		else
+			return obj
+		end
+	end
+
+	local first = spans[1]
+
+	if not first then return obj end
+
+	table.sort(spans, by_min)
+	local reached = -math_huge
+
+	for _, span in ipairs(spans) do
+		if span[1] > reached + 1 then return obj end
+
+		if span[2] > reached then reached = span[2] end
+	end
+
+	if (spans[1] or first)[1] == -math_huge and reached == math_huge then return Number() end
+
+	return obj
+end
+
 -- what is true in one or the other, for each path what it is in either
 local function join(ctx--[[#: Context]], a--[[#: Refinement]], b--[[#: Refinement]])--[[#: Refinement]]
 	if a[UNREACHABLE] then return copy(b) end
@@ -269,7 +309,7 @@ local function join(ctx--[[#: Context]], a--[[#: Refinement]], b--[[#: Refinemen
 				local x = M.TypeOf(ctx, a, path)
 				local y = M.TypeOf(ctx, b, path)
 
-				if x and y then out[path] = union_of({x, y}) end
+				if x and y then out[path] = whole_numbers(union_of({x, y})) end
 			end
 		end
 	end
@@ -420,6 +460,132 @@ local function comparison(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 	return nil
 end
 
+local function compare(a--[[#: number]], b--[[#: number]], op--[[#: string]])--[[#: boolean]]
+	if op == "<" then return a < b end
+
+	if op == ">" then return a > b end
+
+	if op == "<=" then return a <= b end
+
+	return a >= b
+end
+
+-- x < 5, 5 < x and x < y narrow numbers and ranges, the narrowing of them is the one the constraint store has
+local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]], op--[[#: string]])--[[#: (Refinement, Refinement) | nil]]
+	local store = analyzer.constraint_store
+	local left_path, right_path = M.PathOf(analyzer, node.left), M.PathOf(analyzer, node.right)
+	local t, f = copy(env), copy(env)
+	local negated = store:NegateRelationalOp(op)
+
+	if left_path and right_path then
+		local a, b = M.TypeOf(ctx, env, left_path), M.TypeOf(ctx, env, right_path)
+
+		if not a or not b or has_cdata(a) or has_cdata(b) then return nil end
+
+		local ta, tb = store:NarrowByRelational(a, b, op)
+		local fa, fb = store:NarrowByRelational(a, b, negated)
+
+		if ta then narrow(ctx, t, left_path, ta) end
+
+		if tb then narrow(ctx, t, right_path, tb) end
+
+		if fa then narrow(ctx, f, left_path, fa) end
+
+		if fb then narrow(ctx, f, right_path, fb) end
+
+		return t, f
+	end
+
+	local path, literal = left_path, M.LiteralOf(node.right)
+
+	if not path then
+		path, literal = right_path, M.LiteralOf(node.left)
+		op, negated = store:InvertRelationalOp(op), store:InvertRelationalOp(negated)
+	end
+
+	if not path or not literal then return nil end
+
+	local obj = M.TypeOf(ctx, env, path)
+
+	if not obj or has_cdata(obj) then return nil end
+
+	local bound = literal.Type == "number" and literal:GetData()
+
+	if not bound then return nil end
+
+	for _, entry in ipairs({{t, op}, {f, negated}}) do
+		local out = {}
+
+		for _, member in ipairs(members(obj)) do
+			local value = member.Type == "number" and member:IsLiteral() and member:GetData()
+
+			if value then
+				-- a constant is or is not what the comparison says
+				if compare(value, bound, entry[2]) then table.insert(out, member) end
+			else
+				local narrowed, empty = store:NarrowDomainByLiteral(member, literal, entry[2])
+
+				if narrowed then
+					table.insert(out, narrowed)
+				elseif not empty then
+					table.insert(out, member)
+				end
+			end
+		end
+
+		narrow(ctx, entry[1], path, union_of(out))
+	end
+
+	return t, f
+end
+
+-- why a part of a condition says nothing, counted when the context asks for it (ctx.reasons)
+local function unmodeled_reason(analyzer--[[#: any]], node--[[#: Node]])--[[#: string]]
+	if node.type_expression then return "cast" end
+
+	if node.Type == "expression_postfix_call" then
+		local callee = node.left
+
+		if callee.Type == "expression_binary_operator" and callee.value.sub_type == ":" then
+			return "method call"
+		end
+
+		return "call"
+	end
+
+	if node.Type == "expression_binary_operator" then
+		local op = node.value.sub_type
+
+		if op == "<" or op == ">" or op == "<=" or op == ">=" then return "relational" end
+
+		if op == "==" or op == "~=" or op == "!=" then
+			for _, side in ipairs({node.left, node.right}) do
+				if side.Type == "expression_postfix_call" then return "comparison with a call" end
+			end
+
+			return "comparison"
+		end
+
+		return "operator " .. tostring(op)
+	end
+
+	if node.Type == "expression_value" and node.value.type == "letter" then return "global" end
+
+	if M.PathOf(analyzer, node) then return "path of cdata or of what is not known" end
+
+	return node.Type
+end
+
+local function unmodeled(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]])
+	ctx.modeled = false
+	local reasons = ctx.reasons
+
+	if reasons then
+		local reason = unmodeled_reason(analyzer, node)
+		reasons[reason] = (reasons[reason] or 0) + 1
+	end
+end
+
 -- what the condition says when it is true and when it is false, as refinements over env. What is not known of a part
 -- of it says nothing, and ctx.modeled is false after it
 function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]])--[[#: Refinement, Refinement]]
@@ -448,7 +614,14 @@ function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], 
 				return f, t
 			end
 
-			ctx.modeled = false
+			unmodeled(analyzer, ctx, node)
+			return copy(env), copy(env)
+		elseif op == "<" or op == ">" or op == "<=" or op == ">=" then
+			local t, f = relational(analyzer, ctx, node, env, op)
+
+			if t and f then return t, f end
+
+			unmodeled(analyzer, ctx, node)
 			return copy(env), copy(env)
 		end
 	end
@@ -478,7 +651,7 @@ function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], 
 		end
 	end
 
-	ctx.modeled = false
+	unmodeled(analyzer, ctx, node)
 	return copy(env), copy(env)
 end
 

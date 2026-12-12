@@ -195,3 +195,27 @@ test("applied, a method of a table found in the __index of its metatable is a fi
 		end
 	]]
 end)
+
+test("a comparison with < > <= >= narrows numbers and ranges", function()
+	local r = refine[[
+		local function f(x: number, y: 1 | 2 | 3)
+			if x > 0 then
+			end
+			if 2 < y then
+			end
+		end
+	]]
+	equal(r["then x"].new, "1..inf")
+	equal(r["then y"].new, "3")
+end)
+
+test("applied, a constant is or is not what a comparison with < says", function()
+	applied[[
+		local t = {1, 2, 3}
+		for i = 1, #t do
+			if i > 1 then
+				attest.equal(t[i], i)
+			end
+		end
+	]]
+end)

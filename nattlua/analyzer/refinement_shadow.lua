@@ -40,6 +40,7 @@ META.__index = META
 --[[#type META.@SelfArgument = {
 	compare = boolean,
 	diffs = List<|any|>,
+	reasons = Map<|string, number|>,
 	all = false | List<|any|>,
 	stack = List<|IfState|>,
 	counts = {modeled = Counts, unmodeled = Counts},
@@ -193,6 +194,8 @@ function META.New(compare--[[#: boolean]])
 			-- whether what the refinements say is compared with the narrowing, and not only applied
 			compare = compare,
 			diffs = {},
+			-- why the parts of conditions that say nothing do not, by how many there are
+			reasons = {},
 			-- every comparison, also the ones that are the same, when it is set (for tests)
 			all = false--[[# as false | List<|any|>]],
 			stack = {},
@@ -241,6 +244,9 @@ function META:BeginIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 	end
 
 	local ctx = context_at(analyzer, scope)
+
+	if self.compare then ctx.reasons = self.reasons end
+
 	local branches = {}
 	local env = {}
 	local else_modeled = true
@@ -409,6 +415,10 @@ function META:AfterIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 	self:Compare(analyzer, state, "after", env, modeled, statement, skip)
 end
 
+local function by_count(a--[[#: {reason = string, count = number}]], b--[[#: {reason = string, count = number}]])
+	return a.count > b.count
+end
+
 local function by_depth(a--[[#: {depth = number, path = any, obj = TypeObject}]], b--[[#: {depth = number, path = any, obj = TypeObject}]])
 	return a.depth < b.depth
 end
@@ -535,6 +545,20 @@ function META:Print(write--[[#: function=(string)>()]], max--[[#: number]], filt
 				write(line .. "\n")
 			end
 		end
+	end
+
+	local reasons = {}--[[# as List<|{reason = string, count = number}|>]]
+
+	for reason, count in pairs(self.reasons) do
+		table_insert(reasons, {reason = reason, count = count})
+	end
+
+	table.sort(reasons, by_count)
+
+	write("parts of conditions that are not modeled:\n")
+
+	for _, entry in ipairs(reasons) do
+		write("  " .. entry.count .. " " .. entry.reason .. "\n")
 	end
 
 	local shown = 0
