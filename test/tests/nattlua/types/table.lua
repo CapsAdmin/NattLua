@@ -39,3 +39,15 @@ analyze[[
     -- a copy has the writes of the table it was copied from
     § local copy = env.runtime.t:Copy() assert(copy.mutator:HasWrites()) copy.mutator:ClearTracked()
 ]]
+
+test("a table misses a key of a contract that comes after a key that can be nil", function()
+	local Union = require("nattlua.types.union").Union
+	local Nil = require("nattlua.types.symbol").Nil
+	local contract = Table()
+	assert(contract:Set(LString("a"), Union({Nil(), Number()})))
+	assert(contract:Set(LString("b"), Number()))
+	equal(false, (Table():ContainsAllKeysIn(contract)))
+	local tbl = Table()
+	assert(tbl:Set(LString("b"), LNumber(1)))
+	equal(true, (tbl:ContainsAllKeysIn(contract)))
+end)
