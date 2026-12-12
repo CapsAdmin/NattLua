@@ -191,10 +191,10 @@ else
 		function META:IsStringSlice(start--[[#: number]], str--[[#: string]])
 			return self.Buffer:sub(start, start + #str) == str
 		end
+	end
 
-		function META:IsStringSlice2(start--[[#: number]], stop--[[#: number]], str--[[#: string]])
-			return self.Buffer:sub(start, stop) == str
-		end
+	function META:IsStringSlice2(start--[[#: number]], stop--[[#: number]], str--[[#: string]])
+		return self.Buffer:sub(start, stop) == str
 	end
 
 	local function remove_bom_header(str--[[#: string]])--[[#: string]]
