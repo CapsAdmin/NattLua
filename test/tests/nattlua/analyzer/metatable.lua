@@ -3010,13 +3010,17 @@ analyze[[
     -- writing to self in a method of a self type that is one of several tables does not change the type
     local META = {}
     META.__index = META
-    type META.@SelfArgument = {@MetaTable = META, kind = "a", cache = nil | {[number] = number}} | {@MetaTable = META, kind = "b", cache = nil | {[number] = number}}
+    type META.@SelfArgument = {@MetaTable = META, kind = "a", cache = nil | List<|number|>} | {@MetaTable = META, kind = "b", cache = nil | List<|number|>}
 
-    function META:Fill()
-        self.cache = {1, 2, 3}
+    -- the methods that are not called are analyzed from the last, this is after Fill
+    function META:Check()
+        attest.equal<|META.@SelfArgument.cache, nil | List<|number|>|>
     end
 
-    attest.equal<|META.@SelfArgument.cache, nil | {[number] = number}|>
+    function META:Fill()
+        self.cache = {}
+        self.cache[1] = 1
+    end
 ]]
 analyze[[
     -- what the @ fields of an extension say is said of what it makes

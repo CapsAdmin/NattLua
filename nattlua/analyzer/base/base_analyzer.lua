@@ -101,6 +101,20 @@ return function(META--[[#: ref any]])
 		function META:CrawlFunctionWithoutOrigin(obj)
 			-- use function's arguments in case they have been maniupulated (ie string.gsub)
 			local arguments = obj:GetInputSignature():Copy()
+
+			-- a copy of a union has the tables of it, which are copied as a table argument is, what the function
+			-- writes to them is not written to the types
+			for i, arg in ipairs(arguments:GetData()) do
+				if arg.Type == "union" and arg:HasType("table") then
+					local union = Union()
+
+					for _, member in ipairs(arg:GetData()) do
+						union:AddType(member.Type == "table" and member:Copy() or member)
+					end
+
+					arguments:Set(i, union)
+				end
+			end
 			-- it is not called from anywhere, what it does is not done where it is analyzed
 			local scope = self:CreateAndPushFunctionScope(obj)
 			scope.CallerScope = false
