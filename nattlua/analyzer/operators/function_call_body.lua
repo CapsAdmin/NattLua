@@ -500,9 +500,18 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					-- if it's not a ref argument we pass the incoming value
 					-- skip self parameter to avoid replacing the actual receiver with the contract type
 					input:Set(i, get_argument_value(self, arg, contract))
-				elseif i == 1 and function_node.self_call and arg == contract and arg.Type == "table" then
-					-- a method that is analyzed with its self type, and not a table of it, would write to the type
-					input:Set(i, arg:NewInstance())
+				elseif
+					i == 1 and
+					function_node.self_call and
+					arg == contract and
+					(
+						arg.Type == "table" or
+						arg.Type == "union"
+					)
+				then
+					-- a method that is analyzed with its self type, and not a table of it, would write to the type. A self
+					-- type that is one of several tables is a value of one of them
+					input:Set(i, self:NewValueOfType(arg))
 				end
 			else
 				-- the missing arguments were added
@@ -553,9 +562,12 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 					if self_arg_contract then
 						-- make @SelfArgument accessible from the contract itself
-						-- so that self.@SelfArgument works in typesystem blocks
-						if not self_arg_contract:GetSelfArgument() then
-							self_arg_contract:SetSelfArgument(self_arg_contract)
+						-- so that self.@SelfArgument works in typesystem blocks. A self argument that is one of
+						-- several tables is that for each of them
+						for _, contract in ipairs(self_arg_contract.Type == "union" and self_arg_contract:GetData() or {self_arg_contract}) do
+							if contract.Type == "table" and not contract:GetSelfArgument() then
+								contract:SetSelfArgument(contract)
+							end
 						end
 
 						self:PushAnalyzerEnvironment("typesystem")

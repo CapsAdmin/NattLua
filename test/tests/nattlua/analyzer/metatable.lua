@@ -2986,6 +2986,39 @@ analyze[[
     § assert(env.runtime.t:FindKeyValExact(require("nattlua.types.string").ConstString("x")).val:CanBeNil())
 ]]
 analyze[[
+    -- a self argument that is one of several tables, each of them with the methods
+    local META = {}
+    META.__index = META
+    type META.@SelfArgument = {@MetaTable = META, value = false | string, lexer = number} | {@MetaTable = META, value = string, lexer = nil}
+
+    function META:A(): string
+        return "a"
+    end
+
+    function META:B()
+        attest.equal(self:A(), _ as string)
+    end
+
+    function META:GetValue(): string
+        if self.value then return self.value end
+
+        attest.equal(self.lexer, _ as number)
+        return "read"
+    end
+]]
+analyze[[
+    -- writing to self in a method of a self type that is one of several tables does not change the type
+    local META = {}
+    META.__index = META
+    type META.@SelfArgument = {@MetaTable = META, kind = "a", cache = nil | {[number] = number}} | {@MetaTable = META, kind = "b", cache = nil | {[number] = number}}
+
+    function META:Fill()
+        self.cache = {1, 2, 3}
+    end
+
+    attest.equal<|META.@SelfArgument.cache, nil | {[number] = number}|>
+]]
+analyze[[
     -- what the @ fields of an extension say is said of what it makes
     local META = {}
     META.__index = META
