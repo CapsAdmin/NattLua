@@ -532,16 +532,18 @@ return function(META--[[#: ref any]])
 				node.tokens["call)"] = self:ExpectToken(")")
 			end
 
+			local first = node.expressions[1]
+
 			if
 				primary_node.Type == "expression_value" and
-				node.expressions[1] and
-				node.expressions[1].value and
-				node.expressions[1].value.type == "string"
+				first and
+				first.value and
+				first.value.type == "string"
 			then
 				if primary_node.value.sub_type == "import" then
-					self:HandleImportExpression(node, primary_node.value, node.expressions[1].value--[[# as Token]], start)
+					self:HandleImportExpression(node, primary_node.value, first.value, start)
 				elseif primary_node.value.sub_type == "import_data" then
-					self:HandleImportDataExpression(node, node.expressions[1].value--[[# as Token]], start)
+					self:HandleImportDataExpression(node, first.value, start)
 				end
 			end
 
@@ -939,12 +941,14 @@ return function(META--[[#: ref any]])
 				node.tokens["call)"] = self:ExpectToken(")")
 			end
 
+			local first = node.expressions[1]
+
 			if
 				primary_node.Type == "expression_value" and
-				node.expressions[1] and
-				node.expressions[1].Type == "expression_value" and
-				node.expressions[1].value and
-				node.expressions[1].value.type == "string" and
+				first and
+				first.Type == "expression_value" and
+				first.value and
+				first.value.type == "string" and
 				(
 					primary_node.value.sub_type == "import" or
 					primary_node.value.sub_type == "dofile" or
@@ -954,9 +958,9 @@ return function(META--[[#: ref any]])
 				)
 			then
 				if primary_node.value.sub_type == "import_data" then
-					self:HandleImportDataExpression(node, node.expressions[1].value--[[# as Token]], start)
+					self:HandleImportDataExpression(node, first.value, start)
 				else
-					self:HandleImportExpression(node, primary_node.value, node.expressions[1].value--[[# as Token]], start)
+					self:HandleImportExpression(node, primary_node.value, first.value, start)
 				end
 			end
 		end
