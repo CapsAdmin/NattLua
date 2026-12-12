@@ -13,10 +13,16 @@ Goluwa ships a LuaJIT fork with an event log for traces, aborts and allocations:
 
 To profile the self-check, start `jit.log` with `profile = true` in a script that runs the same analysis as `nlconfig.lua`'s self-check, and stop it after a fixed time from a wrapper of `Analyzer:CheckTimeout`, as a run that is too slow does not end on its own. Aggregate the samples by function and by direct caller with the log reader. Copying types shows up as `Copy`/`CopyForReturn` of tables and unions together with a large share of GC.
 
+- A harness must call `require("nattlua.other.jit_options").SetOptimized()` first, as `nattlua.lua` does. Without it the default `maxtrace` of 1000 flushes the trace cache hundreds of times in a self-check and the profile shows the trace compiler instead of the analyzer.
+- Every sample aborts the trace being recorded. Use `interval = 10` or more; with a short interval the `R` state (samples in the trace compiler) and the interpreter share are mostly the profiler's own.
+- `traces = true, profile = false` gives the aborts, side traces and exits without that distortion. Small loops in hot functions (walking `ParentList`) give "root trace hit compiled inner loop" aborts in their callers, which then run interpreted.
+- To find what a change costs, profile with and without it and compare samples per function, not percentages.
+
 ## Known costs
 
 - Building the base environment (parsing `nattlua/definitions`, emitting and loading analyzer functions) is paid by every process, including every LSP test server.
 - Hashing large unions for mutation tracking turns them into strings; making them untracked loses precision.
 - Diagnostic message text on untyped code adds up; keep messages bounded.
-- A value of a declared table type, and what `and`/`or` give, are deep copies of the type (see analyzer.md); a type that refers to a big union of tables makes every such copy copy all of them.
+- `Copy` of a table is deep. Values of declared types and what `and`/`or` give are not copies (see analyzer.md), but other copies of a type that refers to a big union of tables still copy all of them.
+- A union dedups its members with `shared.Equal`, so adding n tables one by one costs n²/2 structural comparisons. An operator on a union of 62 node kinds builds several result unions per use; `BinaryWithUnion` relies on the members of an operand union already being distinct.
 - A larger GC pause trades a few percent of time for hundreds of megabytes of peak memory.
