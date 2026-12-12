@@ -41,7 +41,8 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 		)
 		and
 		node.self_call and
-		node.expression
+		node.expression and
+		node.expression.Type == "expression_binary_operator"
 	then
 		self:PushAnalyzerEnvironment("runtime")
 		local val = self:GetFirstValue(self:AnalyzeExpression(node.expression.left))

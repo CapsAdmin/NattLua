@@ -104,7 +104,7 @@ function META:ParseModifiers()--[[#: {[number | string] = any} | nil]]
 	return modifiers
 end
 
-function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifiers--[[#: nil | boolean]])--[[#: Node | nil]]
+function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifiers--[[#: nil | boolean]])--[[#: Nodes["expression_value"] | nil]]
 	local modifiers = expect_modifiers ~= false and self:ParseModifiers()
 
 	if not self:IsTokenType("letter") and not self:IsToken("...") then return end
@@ -152,14 +152,14 @@ function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifier
 end
 
 -- a name that is given to something, like what is after a . or a :
-function META:ParseValueExpressionName()--[[#: Node]]
+function META:ParseValueExpressionName()--[[#: Nodes["expression_value"] ]]
 	local node = self:StartNode("expression_value")
 	node.value = self:ExpectName()
 	node = self:EndNode(node)
 	return node
 end
 
-function META:ParseValueExpressionToken(expect_value--[[#: nil | string]])--[[#: Node]]
+function META:ParseValueExpressionToken(expect_value--[[#: nil | string]])--[[#: Nodes["expression_value"] ]]
 	local node = self:StartNode("expression_value")
 	node.value = expect_value and self:ExpectToken(expect_value) or self:ParseToken()
 	node = self:EndNode(node)

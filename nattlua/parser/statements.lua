@@ -1,4 +1,4 @@
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 local runtime_syntax = require("nattlua.syntax.runtime")
 local typesystem_syntax = require("nattlua.syntax.typesystem")
@@ -87,7 +87,7 @@ return function(META--[[#: ref any]])
 	end
 
 	do
-		function META:ParseFunctionNameIndex()--[[#: Node | false]]
+		function META:ParseFunctionNameIndex()--[[#: Nodes["expression_value"] | Nodes["expression_binary_operator"] | false]]
 			if not runtime_syntax:IsValue(self:GetToken()) then
 				-- a keyword is where the name should be
 				if self:IsTokenType("letter") then return self:ParseValueExpressionName() end
@@ -128,7 +128,7 @@ return function(META--[[#: ref any]])
 		end
 
 		-- a function statement has a name, which is an empty one where it is missing
-		local function expect_function_name(self--[[#: any]])--[[#: Node]]
+		local function expect_function_name(self--[[#: any]])--[[#: Nodes["expression_value"] | Nodes["expression_binary_operator"] ]]
 			local name = self:ParseFunctionNameIndex()
 
 			if name then return name end
