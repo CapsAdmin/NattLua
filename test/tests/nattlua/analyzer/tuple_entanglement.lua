@@ -139,3 +139,14 @@ analyze[[
         if not res then attest.equal(err, _ as string | nil) end
     end
 ]]
+analyze[[
+    local function f(): (true, nil) | (false, string) return _ as any end
+    local function h(x: string | nil)
+        local ok, err = f()
+
+        if x and not ok then
+            attest.equal(err, _ as string)
+            attest.equal(x, _ as string)
+        end
+    end
+]]

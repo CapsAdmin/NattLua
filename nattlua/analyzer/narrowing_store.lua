@@ -372,12 +372,26 @@ do
 		return #vals > 0 and Union(vals) or Union({Nil()})
 	end
 
+	local function within(values--[[#: TUnion]], current--[[#: TypeObject]])--[[#: TUnion]]
+		local out = Union()
+
+		for _, v in ipairs(values:GetData()) do
+			if shared.IsSubsetOf(v, current) then out:AddType(v) end
+		end
+
+		return out
+	end
+
 	local function track_tuple_sibling_narrowing(self--[[#: NarrowingStore]], checked_upvalue--[[#: TUpvalue]], checked_val--[[#: TUnion]], analyzer--[[#: Analyzer]])
 		local source_info = checked_val:GetTupleSourceUnion()
 
 		if not source_info then return end
 
 		local source_union, checked_index = source_info.union, source_info.index
+
+		-- one tuple says nothing of which values go together
+		if not source_union:GetData()[2] then return end
+
 		local truthy_branches, falsy_branches = {}, {}
 
 		for _, obj in ipairs(source_union:GetData()) do
@@ -407,10 +421,12 @@ do
 					local sib_source = sib_val:GetTupleSourceUnion()
 
 					if sib_source and sib_source.union == source_union then
+						-- what a condition before this one narrowed the sibling to still holds
+						local current = upv:GetMutatedValue(scope)
 						self:TrackUpvalueUnion(
 							sib_val,
-							collect(truthy_branches, sib_source.index),
-							collect(falsy_branches, sib_source.index),
+							within(collect(truthy_branches, sib_source.index), current),
+							within(collect(falsy_branches, sib_source.index), current),
 							nil,
 							analyzer,
 							upv
