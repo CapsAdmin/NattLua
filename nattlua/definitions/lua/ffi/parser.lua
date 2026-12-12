@@ -198,9 +198,7 @@ function META:FindPotentialIdentifier(node)
 		return node.expression.tokens["potential_identifier"]
 	end
 
-	if node.tokens["potential_identifier"] then
-		return node.expression.tokens["potential_identifier"]
-	end
+	if node.tokens["potential_identifier"] then return node.tokens["potential_identifier"] end
 
 	if node.tokens["identifier"] then
 		return node.tokens["identifier"]
@@ -231,6 +229,8 @@ function META:FindPotentialIdentifier(node)
 			end
 		end
 	end
+
+	return false
 end
 
 function META:IsEndOfTypeQualifiersAndSpecifiers()
@@ -409,11 +409,10 @@ function META:ParseTypeDef()
 		table.insert(decls, typ)
 
 		if self:IsToken(",") then typ.tokens[","] = self:ExpectTokenValue(",") end
-
-		node.decls = decls
 	end
 
-	node.tokens["potential_identifier"] = node.decls[1].tokens["potential_identifier"]
+	node.decls = decls
+	node.tokens["potential_identifier"] = decls[1] and decls[1].tokens["potential_identifier"] or false
 	return self:EndNode(node)
 end
 
@@ -572,7 +571,7 @@ function META:ParseAttributeExtension()
 	local node = self:StartNode("expression_attribute_expression")
 	node.tokens["__attribute__"] = self:ExpectTokenType("letter")
 	node.tokens["("] = self:ExpectTokenValue("(")
-	node.expression = self:ParseRuntimeExpression()
+	node.expression = self:ExpectRuntimeExpression()
 	node.tokens[")"] = self:ExpectTokenValue(")")
 	return self:EndNode(node)
 end
