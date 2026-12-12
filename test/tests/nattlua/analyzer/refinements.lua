@@ -485,3 +485,15 @@ test("applied, t[k] where k is a variable is narrowed, and not when k is given a
 		end
 	]]
 end)
+
+test("type(x) compared with a variable that is a constant narrows x like the constant does", function()
+	local r = refine[[
+		local function f(x: 1 | "1")
+			local t = "number"
+
+			if type(x) ~= t then
+			end
+		end
+	]]
+	equal(r["then x"].new, "\"1\"")
+end)

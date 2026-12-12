@@ -694,15 +694,23 @@ end
 local function comparison(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]])--[[#: (Refinement, Refinement) | nil]]
 	local left, right = node.left, node.right
 	local type_path = type_call_path(analyzer, ctx, left)
-	local name = M.LiteralOf(right)
+	local other = right
 
 	if not type_path then
 		type_path = type_call_path(analyzer, ctx, right)
-		name = M.LiteralOf(left)
+		other = left
 	end
 
-	if type_path and name and name.Type == "string" then
-		return lua_type_is(ctx, env, type_path, name:GetData()--[[# as string]])
+	if type_path then
+		-- the name can be a variable that is a constant (local t = "number")
+		local name = constant_of(ctx, other)
+		local name_path = not name and M.PathOf(analyzer, other, ctx.bindings, ctx.value)
+
+		if name_path then name = M.TypeOf(ctx, env, name_path) end
+
+		if name and name.Type == "string" and name:IsLiteral() then
+			return lua_type_is(ctx, env, type_path, name:GetData()--[[# as string]])
+		end
 	end
 
 	local left_path, right_path = M.PathOf(analyzer, left, ctx.bindings, ctx.value), M.PathOf(analyzer, right, ctx.bindings, ctx.value)
