@@ -609,6 +609,18 @@ analyze[[
     end
 ]]
 analyze[[
+    -- a field of a field is compared, the value that has the field is still what it is when the comparison is false
+    local type A = {Type = "a"}
+    local type B = {Type = "b"}
+    local type T = {x = A | B}
+
+    local function f(t: T | false)
+        if not t or t.x.Type ~= "a" then return end
+
+        attest.equal(t, _ as T)
+    end
+]]
+analyze[[
     -- what a branch that returned wrote is not what comes after it in the function
     local function f(c: boolean)
         local d: number | nil = 1

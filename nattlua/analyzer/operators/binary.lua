@@ -945,18 +945,24 @@ local function BinaryWithUnion(
 				-- Tracked anyway they would be narrowed by a condition that a + b is only part of, f(a + 1) or ...
 				if op ~= "." and op ~= ":" then return new_union end
 
-				-- a method is called, the ones that do not have it are not what it is whatever the call gives, and not
-				-- the call says it is not one of them
-				local when_false = op == ":" and truthy_union or falsy_union
+				local parent = node.parent
+				-- a method is called or x.a is indexed again (x.a.b), the ones that do not have it are not what it is whatever
+				-- the call or the condition gives, and not the condition says it is not one of them
+				local indexed_further = parent and
+					parent.Type == "expression_binary_operator" and
+					parent.left == node and
+					(
+						parent.value.sub_type == "." or
+						parent.value.sub_type == ":"
+					)
+				local when_false = (op == ":" or indexed_further) and truthy_union or falsy_union
 				-- which of them have the key is less than what a comparison of the value says, which replaces it
 				self.narrowing_store:TrackTableIndexUnion(l, truthy_union, when_false, true, self)
-
-				local parent = node.parent
 
 				-- The method of a union is looked up on each of the types of it. Those that do not have it are not what it is when it
 				-- is called, but when all of them have it nothing is known from it, and the nothing that is left for when it does not
 				-- have it must not be what the value is after k:lower() == "a" or k
-				local all_have_it = op == ":" and falsy_union:IsEmpty() and truthy_union:GetCardinality() == l:GetCardinality()
+				local all_have_it = (op == ":" or indexed_further) and falsy_union:IsEmpty() and truthy_union:GetCardinality() == l:GetCardinality()
 
 				if not all_have_it then
 					if
