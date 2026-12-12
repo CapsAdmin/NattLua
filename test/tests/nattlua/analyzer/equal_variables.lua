@@ -33,7 +33,7 @@ analyze[[
     end
     local function in_else(a: AB, b: AB)
     	if a ~= b then
-    		if a == "a" then attest.equal(b, _ as AB) end
+    		if a == "a" then attest.equal(b, _ as "b") end
     	else
     		if a == "a" then attest.equal(b, _ as "a") else attest.equal(b, _ as "b") end
     	end

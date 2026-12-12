@@ -685,6 +685,8 @@ function META:ApplyBranch(analyzer--[[#: any]], statement--[[#: Nodes["statement
 
 	local branch = assert(branches_of(self, state, analyzer)[branch_index(statement, block)])
 	apply(analyzer, state, branch.env, false, {})
+	-- what the condition says of variables together holds in the branch, which is the scope the fact is of
+	self:StoreFacts(analyzer, branch.env)
 end
 
 -- after the if, when a branch returned, what the branches that did not return say is what the paths are
