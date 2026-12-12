@@ -272,11 +272,14 @@ return function(META--[[#: ref any]])
 			local pleft = self:ExpectToken("(")
 			local node = self:ParseTypeExpression(0)
 
+			-- (, a) has nothing before the comma, which is reported where the type should be
+			if not node and self:IsToken(",") then node = self:ExpectTypeExpression(0) end
+
 			if not node or self:IsToken(",") then
-				local first_expression = node--[[# as Node]]
+				local first_expression = node
 				local node = self:StartNode("expression_tuple", first_expression)
 
-				if self:IsToken(",") then
+				if first_expression and self:IsToken(",") then
 					first_expression.tokens[","] = self:ExpectToken(",")
 					node.expressions = {first_expression}
 					self:ParseMultipleValuesAppend(self.ParseTypeExpression, node.expressions, 0)
