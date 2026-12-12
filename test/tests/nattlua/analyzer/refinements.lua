@@ -329,3 +329,15 @@ test("applied, after a while loop with a break nothing is known of its condition
 		end
 	]]
 end)
+
+test("applied, after a repeat loop without a break its until condition is true", function()
+	applied[[
+		local function f(x: number | nil, g: function=()>(number | nil))
+			repeat
+				x = g()
+			until x
+
+			attest.equal(x, _ as number)
+		end
+	]]
+end)

@@ -57,6 +57,7 @@ end
 
 return {
 	AnalyzeNextTimes = analyze_next_times,
+	HasBreak = has_break,
 	AnalyzeWhile = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_while"] ]])
 		local refined = self.refinement_shadow:BeginExpression(self, statement.expression)
 		local obj = self:AnalyzeConditionalExpression(statement.expression)
@@ -79,7 +80,7 @@ return {
 		local count = 0
 		local loop_scope = self:PushLoopContext(statement, obj)
 
-		if refined then self.refinement_shadow:ApplyCondition(self, refined, "while", true) end
+		if refined then self.refinement_shadow:ApplyCondition(self, refined, "while", true, false) end
 
 		local returns = loop_scope:GetNearestFunctionScope().returns
 		local ended_by_break = false
@@ -174,7 +175,7 @@ return {
 
 		-- the loop is left when its condition is false, when there is no break in it
 		if refined and not has_break(statement.statements) then
-			self.refinement_shadow:ApplyCondition(self, refined, "after while", false)
+			self.refinement_shadow:ApplyCondition(self, refined, "after while", false, true)
 		end
 	end,
 }

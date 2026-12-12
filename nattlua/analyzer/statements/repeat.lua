@@ -4,6 +4,7 @@
 local error_messages = require("nattlua.error_messages")
 local True = require("nattlua.types.symbol").True
 local analyze_next_times = require("nattlua.analyzer.statements.while").AnalyzeNextTimes
+local has_break = require("nattlua.analyzer.statements.while").HasBreak
 return {
 	AnalyzeRepeat = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_repeat"] ]])
 		-- the body is run at least once, and the until condition after it, which sees the locals of the body and only says
@@ -109,6 +110,7 @@ return {
 		end
 
 		-- Ensure we analyze the until condition one final time for type tracking
+		local refined = self.refinement_shadow:BeginExpression(self, statement.expression)
 		self:PushCurrentExpression(statement.expression)
 		local final_condition = self:AnalyzeConditionalExpression(statement.expression)
 		self:PopCurrentExpression()
@@ -135,5 +137,9 @@ return {
 
 		self.narrowing_store:ClearTracked()
 
+		-- the loop is left when its condition is true, when there is no break in it
+		if refined and not has_break(statement.statements) then
+			self.refinement_shadow:ApplyCondition(self, refined, "after repeat", true, true)
+		end
 	end,
 }

@@ -698,15 +698,22 @@ function META:EndExpression(analyzer--[[#: any]], written--[[#: List<|{obj = any
 	end
 end
 
--- the body of a loop is run when its condition is true (kind "while"), and what is after it when it is false (kind
--- "after while"), which is only so when the loop can't be left by a break
-function META:ApplyCondition(analyzer--[[#: any]], state--[[#: ExpressionState]], kind--[[#: string]], truthy--[[#: boolean]])
+-- the body of a while loop is run when its condition is true (kind "while"), and what is after it when it is false,
+-- after a repeat loop when it is true (kinds "after while", "after repeat"), which is only so when the loop can't be left
+-- by a break
+function META:ApplyCondition(
+	analyzer--[[#: any]],
+	state--[[#: ExpressionState]],
+	kind--[[#: string]],
+	truthy--[[#: boolean]],
+	after--[[#: boolean]]
+)
 	local ctx = state.ctx
 	ctx.modeled = true
 	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, {})
 	local env = truthy and when_true or when_false
 
-	if analyzer.apply_refinements then apply(analyzer, state--[[# as any]], env, not truthy, {}) end
+	if analyzer.apply_refinements then apply(analyzer, state--[[# as any]], env, after, {}) end
 
 	if self.compare then self:Compare(analyzer, state, kind, env, ctx.modeled, state.node, nil) end
 end
@@ -716,7 +723,7 @@ function META:Print(write--[[#: function=(string)>()]], max--[[#: number]], filt
 	for _, which in ipairs({"modeled", "unmodeled"}) do
 		write(which .. " conditions:\n")
 
-		for _, kind in ipairs({"then", "elseif", "else", "after", "and", "or", "while", "after while"}) do
+		for _, kind in ipairs({"then", "elseif", "else", "after", "and", "or", "while", "after while", "after repeat"}) do
 			local counts = self.counts[which][kind]
 
 			if counts and next(counts) then
