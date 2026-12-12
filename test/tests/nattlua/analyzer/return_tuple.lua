@@ -122,3 +122,13 @@ analyze[[
     local a, b = outer(_ as number)
     if not a then attest.equal(b, _ as {[number] = string}) end
 ]]
+-- a call that returns a tuple union and is not the last argument passes its first value
+analyze[[
+    local function get(): (string, nil) | (false, number)
+        return _ as any
+    end
+    local function f(s: number, a: string | false, b: number, c: number)
+        attest.equal(a, _ as string | false)
+    end
+    f(1, get(), 2, 3)
+]]

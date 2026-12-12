@@ -44,6 +44,10 @@ local function normalize_tuples(self--[[#: Analyzer]], callable--[[#: any]], typ
 					temp_i = temp_i + 1
 				end
 			end
+		elseif v.Type == "union" and i ~= #types and v:HasTuples() then
+			-- a call that returns one of several tuples gives its first value when it is not the last argument
+			temp[temp_i] = v:GetAtTupleIndexUnion(1) or Nil()
+			temp_i = temp_i + 1
 		else
 			temp[temp_i] = v
 			temp_i = temp_i + 1
