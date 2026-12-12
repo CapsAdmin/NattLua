@@ -189,6 +189,14 @@ local function is_empty(obj--[[#: TypeObject]])--[[#: boolean]]
 	return true
 end
 
+local function has_any(obj--[[#: TypeObject]])--[[#: boolean]]
+	for _, member in ipairs(obj.Type == "union" and obj:GetData() or {obj}) do
+		if member.Type == "any" then return true end
+	end
+
+	return false
+end
+
 -- how many of the values are false or nil
 local function falsy_members(obj--[[#: TypeObject]])--[[#: number]]
 	local count = 0
@@ -233,8 +241,11 @@ local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil
 	local old_in_new = shared.IsSubsetOf(old, new)
 
 	if new_in_old and old_in_new then
-		-- any is a subset of everything and everything of it, but false | any is not any when it is known not to be false
+		-- any is a subset of everything and everything of it, but false | any is not any when it is known not to be false,
+		-- and any is not what it is known to be
 		if falsy_members(old) > falsy_members(new) then return "new narrower" end
+
+		if has_any(old) and not has_any(new) then return "new narrower" end
 
 		return "same"
 	end
@@ -571,31 +582,56 @@ local function apply(
 			local scope = analyzer:GetScope()
 
 			for _, member in ipairs(parent and (parent.Type == "union" and parent:GetData() or {parent}) or {}) do
-				-- a field that is found in the __index of the metatable, like a method, is not one of the table, and a type
-				-- is what all of its values are, which what one condition says of one of them is not
+				-- a field that is found in the __index of the metatable, like a method, is not one of the table. A value can be
+				-- the type it is of, what is written to it in a branch is only seen there
 				if
 					member.Type == "table" and
-					member:GetAnalyzerEnvironment() == "runtime" and
+					(
+						not after or
+						member:GetAnalyzerEnvironment() == "runtime"
+					) and
 					(
 						member:GetMutatedValue(path.key, scope) or
 						member:Get(path.key)
 					)
 				then
 					local field = state.ctx.field(member, path.key)
+
+					-- what is not known of this table or is any to it is not what the field is said to be of the others,
+					-- like the Type of a class that is read in its own file
+					if not field or has_any(field) then goto next_member end
+
+					-- the values the field of this table has that are what the path is narrowed to, a value of another table
+					-- that is like one of them is not one of its
 					local kept = Union()
 
-					for _, value in ipairs(obj.Type == "union" and obj:GetData() or {obj}) do
-						if not field or shared.IsSubsetOf(value, field) or shared.IsSubsetOf(field, value) then
-							kept:AddType(value)
+					do
+						for _, own in ipairs(field.Type == "union" and field:GetData() or {field}) do
+							for _, value in ipairs(obj.Type == "union" and obj:GetData() or {obj}) do
+								if own == value or shared.IsSubsetOf(own, value) then
+									kept:AddType(own)
+
+									break
+								elseif shared.IsSubsetOf(value, own) then
+									-- string narrowed to "a" is "a"
+									kept:AddType(value)
+
+									break
+								end
+							end
 						end
+
+						kept = kept:Simplify()
 					end
 
-					analyzer:MutateTable(member, path.key, kept:Simplify(), true)
+					analyzer:MutateTable(member, path.key, kept, true)
 
 					if written then
 						table_insert(written, {obj = member, hash = path.key:GetHashForMutationTracking()})
 					end
 				end
+
+				::next_member::
 			end
 		end
 	end

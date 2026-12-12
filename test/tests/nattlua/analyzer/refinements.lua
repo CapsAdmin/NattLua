@@ -341,3 +341,17 @@ test("applied, after a repeat loop without a break its until condition is true",
 		end
 	]]
 end)
+
+test("applied, a field of a value that is its declared type is narrowed in the branch, and any to what it is compared with", function()
+	applied[[
+		local function f(self: {a = number | nil}, x: any)
+			if self.a then
+				attest.equal(self.a, _ as number)
+			end
+
+			if type(x) == "boolean" then
+				attest.equal(x, _ as boolean)
+			end
+		end
+	]]
+end)
