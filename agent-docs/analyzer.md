@@ -42,7 +42,7 @@ Hitting the iteration or time limit is a bug when the same code analyzed fine be
 
 Errors that only appear in the self-check come from what the callers pass, which a snippet does not have. `luajit nattlua.lua probe path:line[:column] --locals` shows what each expression on the line is every time it is analyzed and the calls it is analyzed for; when a value is wrong there, hook the analyzer around the step that makes it (the refinements, `SolveMutations`, an operator) and print where it changes.
 
-Reproduce with a snippet on stdin: `echo 'local x = 1' | luajit nattlua.lua check -`. Tail calls hide frames in tracebacks, so follow the real call chain rather than only the top frame.
+Reproduce with a snippet on stdin: `echo 'local x = 1' | luajit nattlua.lua check -`. Run what may loop or grow under limits (`ulimit -v 4000000; timeout 120 luajit ...`): a narrowing bug can keep the analysis going without end or fill all memory. Tail calls hide frames in tracebacks, so follow the real call chain rather than only the top frame.
 
 ## Narrowing (refinements)
 

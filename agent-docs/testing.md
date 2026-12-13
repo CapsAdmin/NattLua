@@ -61,6 +61,7 @@ Every fixed analyzer bug gets a regression test that fails before the fix. A tes
 ## Where tests go
 
 - Analyzer behaviour: `test/tests/nattlua/analyzer/`, multi file scenarios in `test/tests/nattlua/analyzer/complex/`
+- Narrowing: `test/tests/nattlua/analyzer/refinements.lua`. Its `applied` helper analyzes the code with the refinements applied and fails on any error; `refine` returns what the refinements say of each path where they are compared (`r["then x"].new`), for what the analysis alone does not show.
 - Type objects: `test/tests/nattlua/types/`
 - Lexer, parser, emitter: the files of that name in `test/tests/nattlua/`
 - Language server: `test/tests/language_server/`
