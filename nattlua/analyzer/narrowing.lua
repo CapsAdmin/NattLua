@@ -208,23 +208,27 @@ local function falsy_members(obj--[[#: TypeObject]])--[[#: number]]
 	return count
 end
 
--- tables that refer to themselves can be subsets of each other by their structure, which of them a value is is what
--- tells them apart: the values of new are some of the tables of old
+-- tables that refer to themselves can be subsets of each other by their structure, and any is a subset of all of them,
+-- which of them a value is is what tells them apart: the values of new are some of the members of old
 local function fewer_tables(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#: boolean]]
 	local old_tables = {}
 	local old_count = 0
 
-	for _, member in ipairs(members(old)) do
-		if member.Type ~= "table" then return false end
+	local old_has_any = false
 
+	for _, member in ipairs(members(old)) do
 		old_tables[member] = true
 		old_count = old_count + 1
+
+		if member.Type == "any" then old_has_any = true end
 	end
 
 	local new_count = 0
 
 	for _, member in ipairs(members(new)) do
-		if not old_tables[member] then return false end
+		if not old_tables[member] and not (member.Type == "any" and old_has_any) then
+			return false
+		end
 
 		new_count = new_count + 1
 	end

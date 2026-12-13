@@ -364,11 +364,15 @@ function M.TypeOf(ctx--[[#: Context]], refinement--[[#: Refinement]], path--[[#:
 	return ctx.variable(path.upvalue)
 end
 
-local function overlaps(a--[[#: TypeObject]], b--[[#: TypeObject]])--[[#: boolean]]
+local function overlaps(a--[[#: TypeObject]], b--[[#: TypeObject]], b_any_is_unknown--[[#: nil | boolean]])--[[#: boolean]]
 	for _, x in ipairs(members(a)) do
 		for _, y in ipairs(members(b)) do
-			if x.Type == "any" or y.Type == "any" or shared.IsSubsetOf(x, y) or shared.IsSubsetOf(y, x) then
-				return true
+			if x.Type == "any" then return true end
+
+			if y.Type ~= "any" or not b_any_is_unknown then
+				if y.Type == "any" or shared.IsSubsetOf(x, y) or shared.IsSubsetOf(y, x) then
+					return true
+				end
 			end
 		end
 	end
@@ -397,10 +401,17 @@ local function narrow(ctx--[[#: Context]], refinement--[[#: Refinement]], path--
 		if not parent_obj then return end
 
 		local kept = {}
+		-- the any of what a field is narrowed to comes from a value whose field is any, it does not make the fields of
+		-- the others overlap it
+		local only_any = true
+
+		for _, member in ipairs(members(obj)) do
+			if member.Type ~= "any" then only_any = false end
+		end
 
 		for _, member in ipairs(members(parent_obj)) do
 			if member.Type == "table" then
-				if overlaps(ctx.field(member, path.key--[[# as TypeObject]]) or Nil(), obj) then
+				if overlaps(ctx.field(member, path.key--[[# as TypeObject]]) or Nil(), obj, not only_any) then
 					table.insert(kept, member)
 				end
 			elseif member.Type == "any" or member.Type == "string" or member.Type == "tuple" or member.Type == "deferred" then

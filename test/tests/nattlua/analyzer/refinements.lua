@@ -749,3 +749,14 @@ analyze[[
 		end
 	end
 ]]
+
+-- a union with any in it is narrowed by the Type of its tables, and any stays
+analyze[[
+	local type A = {Type = "a", fa = number}
+	local type B = {Type = "b", fb = number}
+	local function f(x: A | B | any)
+		if x.Type == "a" then
+			attest.equal(x, _ as A | any)
+		end
+	end
+]]
