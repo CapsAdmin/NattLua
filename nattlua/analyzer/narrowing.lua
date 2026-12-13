@@ -708,13 +708,16 @@ local function apply(
 
 					-- what is not known of this table or is any to it is not what the field is said to be of the others,
 					-- like the Type of a class that is read in its own file
-					if not field or has_any(field) then goto next_member end
+					if not field or field.Type == "any" then goto next_member end
 
 					-- the values the field of this table has that are what the path is narrowed to, a value of another table
 					-- that is like one of them is not one of its
 					local kept = Union()
 
-					do
+					-- a field that is any among others, like nil | any, is what it is narrowed to
+					if has_any(field) then
+						kept = obj
+					else
 						for _, own in ipairs(members(field)) do
 							for _, value in ipairs(members(obj)) do
 								if own == value or shared.IsSubsetOf(own, value) then

@@ -739,3 +739,13 @@ test("applied, a global the program sets is narrowed like a variable", function(
 		end
 	]]
 end)
+
+-- a field that is nil or any is narrowed by a condition like any other field
+analyze[[
+	local type T = {parent = nil | any}
+	local function f(t: T)
+		if t.parent and t.parent.is_statement then
+			attest.equal(t.parent, _ as any)
+		end
+	end
+]]
