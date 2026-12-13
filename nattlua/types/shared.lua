@@ -457,9 +457,10 @@ function is_subset_of(
 				-- Skip __may_be_null for all tables (cdata nullability is handled separately)
 				if bkeyval.key:GetData() == "__may_be_null" then goto continue_field end
 
-				local akeyval, reason = a:FindKeyValWide(bkeyval.key, true)
-
+				-- a key that can be nil does not have to be there, so it is not looked for
 				if not bkeyval.val:CanBeNil() then
+					local akeyval, reason = a:FindKeyValWide(bkeyval.key, true)
+
 					if not akeyval then
 						return false, error_messages.because(error_messages.subset(a, b), reason)
 					end

@@ -784,16 +784,9 @@ function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]
 	for i = 1, len do
 		local keyval = data[i]
 
-		-- a literal key that missed the cache can't equal or be a subset of another literal key,
-		-- only the first 20 entries are needed for the error message
-		if
-			keyval and
-			not (
-				i > 20 and
-				skip_literals and
-				is_other_literal_key(key, keyval.key)
-			)
-		then
+		-- a literal key that missed the cache can't equal or be a subset of another literal key, and comparing them gives
+		-- no reason worth keeping (see is_informative_reason)
+		if keyval and not (skip_literals and is_other_literal_key(key, keyval.key)) then
 
 			local ok, reason
 
