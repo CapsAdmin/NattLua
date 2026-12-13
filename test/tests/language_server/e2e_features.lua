@@ -89,6 +89,27 @@ test("a type error is a diagnostic on the code that is wrong, and fixing it remo
 	end)
 end)
 
+test("a diagnostic message has no compiler stack trace unless it is asked for", function()
+	session(function(client)
+		local document = open(client, "main.nlua", "local b: string = 1\n")
+		assert(#document.diagnostics > 0)
+
+		for _, diagnostic in ipairs(document.diagnostics) do
+			assert(not diagnostic.message:find("stack traceback", 1, true), json_of(diagnostic))
+		end
+	end)
+	session(function(client)
+		local document = open(client, "main.nlua", "local b: string = 1\n")
+		local found = false
+
+		for _, diagnostic in ipairs(document.diagnostics) do
+			if diagnostic.message:find("stack traceback", 1, true) then found = true end
+		end
+
+		assert(found, "the stack trace is not in the messages: " .. json_of(document.diagnostics))
+	end, {env = {NATTLUA_LSP_DIAGNOSTIC_TRACE = "1"}})
+end)
+
 test("an error that is still there after the text is changed is never reported as gone", function()
 	session(function(client)
 		local document = open(client, "main.nlua", "local b: string = 1\n")

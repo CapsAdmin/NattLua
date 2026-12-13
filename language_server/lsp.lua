@@ -384,6 +384,9 @@ function editor_helper:OnDiagnostics(path--[[#: string]], data--[[#: List<|Diagn
 		hint = 4,
 	}
 	local diagnostics = {}
+	-- where in the compiler a diagnostic came from is for debugging the compiler, not for the person reading it
+	local with_trace = os.getenv("NATTLUA_LSP_DIAGNOSTIC_TRACE") or
+		(editor_helper.workspace_config and editor_helper.workspace_config.diagnosticTraces)
 
 	for i, v in ipairs(data) do
 		-- what was reported without a place in the code is shown at the start of the file
@@ -397,7 +400,7 @@ function editor_helper:OnDiagnostics(path--[[#: string]], data--[[#: List<|Diagn
 		diagnostics[i] = {
 			severity = DiagnosticSeverity[v.severity],
 			range = range,
-			message = v.message .. "\n" .. (v.trace or "no trace??"),
+			message = with_trace and (v.message .. "\n" .. (v.trace or "no trace")) or v.message,
 			tags = tags,
 		}
 	end

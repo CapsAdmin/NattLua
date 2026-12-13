@@ -100,6 +100,11 @@
           },
           "description": "Optional base arguments for formatting. When empty, the formatter derives them from nattlua.arguments by replacing the trailing 'lsp' command with 'fmt'."
         },
+        "nattlua.diagnosticTraces": {
+          "type": "boolean",
+          "default": false,
+          "description": "Append the compiler stack trace of where each diagnostic was reported to its message. For debugging NattLua itself."
+        },
         "nattlua.removeUnusedOnSave": {
           "type": "boolean",
           "default": false,
