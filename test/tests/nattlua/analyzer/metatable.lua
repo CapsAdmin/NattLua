@@ -3033,3 +3033,21 @@ analyze[[
     attest.equal(x:Get(), _ as number)
     attest.equal(x.start, _ as number)
 ]]
+
+-- a __tostring that is not a literal string must not leave the table suppressed, which makes it a subset of anything
+do
+	local analyzer = analyze[[
+		local META = {}
+		META.__index = META
+
+		function META.__tostring(self)
+			return self.name
+		end
+
+		local obj = setmetatable({name = _ as string}, META)
+		local text = tostring(obj)
+	]]
+	local obj = analyzer:GetLocalOrGlobalValue(LString("obj"))
+	local _ = tostring(obj)
+	equal(false, obj:IsSuppressed())
+end

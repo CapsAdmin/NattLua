@@ -230,8 +230,12 @@ function META:__tostring()--[[#: string]]
 					return tostring(str:GetData())
 				end
 
+				self:PopSuppress()
+
 				return "DEBUG: __tostring returned: " .. tostring(str)
 			end
+
+			self:PopSuppress()
 
 			return "DEBUG: no analyzer in context to call __tostring"
 		end
