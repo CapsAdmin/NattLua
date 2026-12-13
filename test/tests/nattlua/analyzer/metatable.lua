@@ -314,7 +314,7 @@ analyze(
     
     obj:Test()
 ]],
-	"foo.- is not a subset of"
+	"foo.- {mismatch}"
 )
 analyze([[
     local meta = {}
@@ -378,7 +378,7 @@ analyze(
 
     attest.equal(new_vector, _ as {x = number, y = number, z = number})
 ]],
-	"4.-is not a subset of"
+	"4{any}{mismatch}"
 )
 analyze[[
     local type code_ptr = {
@@ -494,7 +494,7 @@ analyze(
         self.foo[self.i] = {"bad type"}
     end
 ]],
-	"bad type.-is not a subset of string"
+	"bad type{any}{mismatch} string"
 )
 analyze[[
     local function GetSet(tbl: ref any, name: ref string, default: ref any)
@@ -2157,7 +2157,7 @@ pending[[
 
     do
         local test = list.new<|number|>()
-        attest.expect_diagnostic<|"error", "subset"|>
+        attest.expect_diagnostic<|"error", "{mismatch}"|>
         test:insert("a")
         do return end
         local val = test[1]
@@ -2672,7 +2672,7 @@ pending[[
         attest.equal<|arr:at(1), string|>
         attest.equal<|arr:at(-9), nil | string|>
         attest.equal<|arr:at(3), nil | string|>
-        attest.expect_diagnostic<|"error", "not a subset of"|>
+        attest.expect_diagnostic<|"error", "{mismatch}"|>
         arr:at(-20)
         attest.equal<|arr:concat(" "), string|>
     end
@@ -2964,9 +2964,9 @@ analyze[[
     -- a class type (the self argument of its methods) is what values of it are, a write to it can't add to it
     local t = {Type = "foo"}
     § env.runtime.t:SetSelfArgument(env.runtime.t)
-    attest.expect_diagnostic<|"error", "has no key"|>
+    attest.expect_diagnostic<|"error", "{no_key}"|>
     t.Other = 1
-    attest.expect_diagnostic<|"error", "is not a subset of"|>
+    attest.expect_diagnostic<|"error", "{mismatch}"|>
     t.Type = "bar"
     § assert(not env.runtime.t:FindKeyValExact(require("nattlua.types.string").ConstString("Other")))
 ]]

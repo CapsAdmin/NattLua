@@ -151,9 +151,9 @@ return function(META--[[#: ref any]])
 			not _G.TEST and
 			severity == "error" and
 			(
-				msg_str:find("does not exist", nil, true) or
-				msg_str:find("has no key", nil, true) or
-				msg_str:find("is not defined", nil, true)
+				msg_str:find(error_messages.phrases.does_not_exist, nil, true) or
+				msg_str:find(error_messages.phrases.no_key, nil, true) or
+				msg_str:find(error_messages.phrases.not_defined, nil, true)
 			)
 		then
 			severity = "warning"

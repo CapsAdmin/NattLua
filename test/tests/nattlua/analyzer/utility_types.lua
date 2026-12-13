@@ -51,7 +51,7 @@ analyze(
     tbl.bar = 444
 
 ]],
-	"444 is not a subset of 666"
+	"444 {mismatch} 666"
 )
 analyze[[
 

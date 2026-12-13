@@ -18,7 +18,7 @@ analyze(
         return nil, 1
     end
 ]],
-	"nil.-is not a subset of.-number"
+	"nil{any}{mismatch}{any}number"
 )
 analyze[[
     local type Json = string | number | boolean | nil | {[string] = CurrentType<|"union", 2|>} | {[number] = CurrentType<|"union", 1|>}
@@ -50,7 +50,7 @@ analyze(
         }
     }
 ]],
-	"2.-is not a subset of.-string"
+	"2{any}{mismatch}{any}string"
 )
 analyze[[
     local type VirtualNode = string | {string, {[string] = any}, [3 .. inf] = CurrentType<|"union"|>}
@@ -71,5 +71,5 @@ pending(
         {"div", {1,id = "second-child"}, "I'm the second child"},
     }
 ]],
-	"1.-is not a subset of.-string"
+	"1{any}{mismatch}{any}string"
 )

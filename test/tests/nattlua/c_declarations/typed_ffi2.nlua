@@ -7,7 +7,7 @@ attest.equal<|tonumber(ffi.new<|"struct {int i;}*"|>[14].i), number|>
 attest.equal<|tonumber(ffi.new<|"int"|>), number|>
 
 do
-	attest.expect_diagnostic<|"error", "subset"|>
+	attest.expect_diagnostic<|"error", "{mismatch}"|>
 	attest.equal<|tonumber(ffi.typeof<|"int"|>), number | nil|>
 end
 

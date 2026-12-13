@@ -2,7 +2,7 @@
 --
 -- Bug: When src[i] returns T | nil (because array indexing with a non-literal
 -- index returns T | nil), assigning it to dst[#dst + 1] where dst has a
--- contract type {[number] = T} fails with "T is not a subset of nil".
+-- contract type {[number] = T} fails with "T {mismatch} nil".
 --
 -- The error is on the LEFT side (the index #dst + 1), not the value.
 -- The analyzer appears to type the target slot as nil instead of using
@@ -68,7 +68,7 @@ end)
 
 -- ============================================================
 -- FIXED: src[i] in loop no longer returns T | nil when bounded by #src
--- These previously failed with "is not a subset of nil"
+-- These previously failed with "{mismatch} nil"
 -- Fixed by tag-based tracking: #arr tags its result with the source table,
 -- the tag carries through for-loop range creation, and table:Get() omits
 -- Nil() when the range key is tagged with the same table.

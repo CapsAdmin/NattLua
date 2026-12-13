@@ -111,18 +111,18 @@ analyze(
     local shapes = _ as {[number] = 1} | {[number] = 2} | {[number] = 3}| false
     local x = shapes[0]
 ]],
-	"cannot index false with 0"
+	"{cannot_index} false with 0"
 )
 analyze([[
     local a: nil | {}
     a.foo = true
-]], "cannot index nil with \"foo\"")
+]], "{cannot_index} nil with \"foo\"")
 analyze(
 	[[
     local b: nil | {foo = true}
     local c = b.foo
 ]],
-	"cannot index nil with \"foo\""
+	"{cannot_index} nil with \"foo\""
 )
 analyze([[
     local analyzer function test(a: any, b: any)
@@ -162,7 +162,7 @@ analyze[[
     
     local type t = | 
     
-    attest.expect_diagnostic("error", "nil is not a subset of string")
+    attest.expect_diagnostic("error", "nil {mismatch} string")
     test(t)
 ]]
 analyze[[
@@ -211,7 +211,7 @@ analyze(
     local type A = 1 | "1"
     local x: A = "2"
 ]],
-	"is not a subset"
+	"{mismatch}"
 )
 analyze[[
     -- a method of a union of tables can give nothing or any number of values, an expression is the first of each

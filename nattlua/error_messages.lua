@@ -23,6 +23,44 @@ error_messages.quiet = false--[[# as boolean]]
 local QUIET = {"(the reason was not kept)"}--[[# as Reason]]
 error_messages.QUIET = QUIET
 
+-- the wording that messages share, so tests can name it ({mismatch}) instead of repeating it. A function takes the
+-- number that follows the name in the test ({argument 2})
+local phrases = {
+	mismatch = "is not a subset of",
+	because = "because",
+	no_key = "has no key",
+	key_not_allowed = "is not allowed by",
+	the_key = "the key",
+	the_value = "the value",
+	cannot_index = "cannot index",
+	cannot_be_called = "cannot be called",
+	does_not_exist = "does not exist",
+	not_defined = "is not defined",
+	argument = function(i--[[#: number]]) return "argument #" .. i .. ":" end,
+	["return"] = function(i--[[#: number]]) return "return #" .. i .. ":" end,
+}
+error_messages.phrases = phrases
+
+-- expands {name} in the text a test expects to the phrase. With escape (the default) the phrase is escaped to match
+-- literally in a Lua pattern, without it the text is for a plain comparison. {any} is any text, for a pattern
+function error_messages.ExpandPhrases(text--[[#: string]], escape--[[#: boolean | nil]])--[[#: string]]
+	return (
+		text:gsub("{([%l_]+) ?(%d*)}", function(name, number)
+			if name == "any" and escape ~= false then return ".-" end
+
+			local phrase = phrases[name]
+
+			if not phrase then error("unknown phrase {" .. name .. "}", 2) end
+
+			if type(phrase) == "function" then phrase = phrase(tonumber(number)) end
+
+			if escape == false then return phrase end
+
+			return (phrase:gsub("%p", "%%%0"))
+		end)
+	)
+end
+
 local function type_to_string(obj--[[#: any]])--[[#: string]]
 	local prev = error_messages.type_string_limit
 	error_messages.type_string_limit = MAX_TYPE_LENGTH + 1
@@ -85,33 +123,33 @@ function error_messages.because(msg--[[#: Reason]], reason--[[#: Reason | string
 		if same then return msg end
 	end
 
-	table_insert(msg, "because")
+	table_insert(msg, phrases.because)
 	table_insert(msg, reason)
 	return msg
 end
 
 function error_messages.argument(i--[[#: number]], reason--[[#: Reason | string]])
-	return {"argument #" .. i .. ":", reason}
+	return {phrases.argument(i), reason}
 end
 
 function error_messages.return_(i--[[#: number]], reason--[[#: Reason | string]])
-	return {"return #" .. i .. ":", reason}
+	return {phrases["return"](i), reason}
 end
 
 function error_messages.table_key(reason--[[#: Reason | string]])
 	if error_messages.quiet then return QUIET end
 
-	return {"the key", reason}
+	return {phrases.the_key, reason}
 end
 
 function error_messages.unknown_special_field(key--[[#: any]])--[[#: Reason]]
-	return {"the special field", key, "does not exist"}
+	return {"the special field", key, phrases.does_not_exist}
 end
 
 function error_messages.table_value(reason--[[#: Reason | string]])
 	if error_messages.quiet then return QUIET end
 
-	return {"the value", reason}
+	return {phrases.the_value, reason}
 end
 
 do -- string pattern
@@ -181,29 +219,29 @@ do -- index errors
 	-- what is indexed is a nil, a boolean or a number, which has no keys at all, and that is the same for
 	-- reading and for assigning
 	function error_messages.undefined_set(self--[[#: any]], key--[[#: any]])--[[#: Reason]]
-		return {"cannot index", self, "with", key}
+		return {phrases.cannot_index, self, "with", key}
 	end
 
 	function error_messages.undefined_get(self--[[#: any]], key--[[#: any]])--[[#: Reason]]
-		return {"cannot index", self, "with", key}
+		return {phrases.cannot_index, self, "with", key}
 	end
 
 	function error_messages.table_index(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
-		return {a, "has no key", b}
+		return {a, phrases.no_key, b}
 	end
 
 	function error_messages.undefined_identifier(name--[[#: string]], is_type--[[#: boolean]])--[[#: Reason]]
-		if is_type then return {"type", "\"" .. name .. "\"", "is not defined"} end
+		if is_type then return {"type", "\"" .. name .. "\"", phrases.not_defined} end
 
-		return {"global", "\"" .. name .. "\"", "is not defined"}
+		return {"global", "\"" .. name .. "\"", phrases.not_defined}
 	end
 
 	function error_messages.key_not_in_contract(key--[[#: any]], contract--[[#: any]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
-		return {"the key", key, "is not allowed by", contract}
+		return {phrases.the_key, key, phrases.key_not_allowed, contract}
 	end
 
 	function error_messages.key_missing_contract(key--[[#: any]], contract--[[#: any]])--[[#: Reason]]
@@ -217,11 +255,11 @@ do -- index errors
 	function error_messages.missing_index(i--[[#: number]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
-		return {"index", i, "does not exist"}
+		return {"index", i, phrases.does_not_exist}
 	end
 
 	function error_messages.index_string_attempt(self--[[#: any]], key--[[#: any]])--[[#: Reason]]
-		return {self, "has no key", key}
+		return {self, phrases.no_key, key}
 	end
 end
 
@@ -245,19 +283,19 @@ do -- subset errors
 	function error_messages.table_subset(a_key--[[#: any]], b_key--[[#: any]], a--[[#: any]], b--[[#: any]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
-		return {"[", a_key, "]", a, "is not a subset of", "[", b_key, "]", b}
+		return {"[", a_key, "]", a, phrases.mismatch, "[", b_key, "]", b}
 	end
 
 	function error_messages.subset(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
-		return {a, "is not a subset of", b}
+		return {a, phrases.mismatch, b}
 	end
 end
 
 do -- operator errors
 	function error_messages.invalid_type_call(obj--[[#: any]])--[[#: Reason]]
-		return {obj, "cannot be called"}
+		return {obj, phrases.cannot_be_called}
 	end
 
 	function error_messages.operation(op--[[#: any]], obj--[[#: any]], subject--[[#: string]])--[[#: Reason]]
@@ -329,7 +367,7 @@ function error_messages.destructure_assignment(type_name--[[#: string]])--[[#: R
 end
 
 function error_messages.destructure_assignment_missing(name--[[#: string]])--[[#: Reason]]
-	return {"field", name, "does not exist"}
+	return {"field", name, phrases.does_not_exist}
 end
 
 function error_messages.loop_always_false()--[[#: Reason]]

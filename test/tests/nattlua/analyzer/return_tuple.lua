@@ -56,7 +56,7 @@ analyze(
         return "", "lol2"
     end
 ]],
-	"\"\".-is not a subset of.-1"
+	"\"\"{any}{mismatch}{any}1"
 )
 analyze[[
     local function foo()

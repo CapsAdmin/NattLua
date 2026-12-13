@@ -20,7 +20,7 @@ analyze(
         return 3 -- HERE
     end
 ]],
-	"because index 2 does not exist"
+	"{because} index 2 {does_not_exist}"
 )
 analyze(
 	[[
@@ -28,7 +28,7 @@ analyze(
         return 1
     end
 ]],
-	"index 2 does not exist"
+	"index 2 {does_not_exist}"
 )
 analyze(
 	[[
@@ -40,7 +40,7 @@ analyze(
         return 3
     end
 ]],
-	"index 2 does not exist"
+	"index 2 {does_not_exist}"
 )
 analyze[[
     local maybe: boolean

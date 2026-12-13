@@ -69,7 +69,7 @@ test("which is explicitly annotated should error when the actual return value is
 
         local a: string = test(1)
     ]],
-		"1.-is not a subset of.-string"
+		"1{any}{mismatch}{any}string"
 	)
 end)
 
@@ -80,7 +80,7 @@ test("which is explicitly annotated should error when the actual return value is
             return a
         end
     ]],
-		"number.-is not a subset of.-string"
+		"number{any}{mismatch}{any}string"
 	)
 end)
 
@@ -128,7 +128,7 @@ test("arguments that are explicitly typed should error", function()
 
         test(2)
     ]],
-		"2 is not a subset of 1"
+		"2 {mismatch} 1"
 	)
 	analyze(
 		[[
@@ -138,7 +138,7 @@ test("arguments that are explicitly typed should error", function()
 
         test("a")
     ]],
-		"\"a\".-is not a subset of.-number"
+		"\"a\"{any}{mismatch}{any}number"
 	)
 	analyze(
 		[[
@@ -148,7 +148,7 @@ test("arguments that are explicitly typed should error", function()
 
         test(5123, 2)
     ]],
-		"2 is not a subset of 1"
+		"2 {mismatch} 1"
 	)
 	analyze(
 		[[
@@ -158,7 +158,7 @@ test("arguments that are explicitly typed should error", function()
 
         test(123, "a")
     ]],
-		"\"a\".-is not a subset of.-number"
+		"\"a\"{any}{mismatch}{any}number"
 	)
 end)
 
@@ -620,7 +620,7 @@ pending(
 
     table_pool(function() return { [777] = 777 } end)()
 ]],
-	"777.-is not a subset of.-string"
+	"777{any}{mismatch}{any}string"
 )
 analyze[[
     local function foo(x: function=(number, string)>())
@@ -757,7 +757,7 @@ analyze(
     local x = {"", "b", 1}
     foo(x)
 ]],
-	"1 is not a subset of nil | string"
+	"1 {mismatch} nil | string"
 )
 analyze[[
     local function fmt(str: string)
@@ -852,7 +852,7 @@ analyze[[
         return "hello"
     end
     
-    attest.expect_diagnostic<|"error", "is not a subset of"|>
+    attest.expect_diagnostic<|"error", "{mismatch}"|>
     local x = foo("hello")
     attest.equal(x, _ as string)
 ]]
@@ -995,7 +995,7 @@ analyze[[
 ]]
 analyze[[
 	local type f = function=(x: number)>(number)
-	attest.expect_diagnostic<|"error", "nil is not a subset of number"|>
+	attest.expect_diagnostic<|"error", "nil {mismatch} number"|>
 	local x = f(nil)
 	attest.equal(x, _ as number)
 ]]
@@ -1004,7 +1004,7 @@ analyze[[
 		return types.Number()
 	end
 
-	attest.expect_diagnostic<|"error", "nil is not a subset of number"|>
+	attest.expect_diagnostic<|"error", "nil {mismatch} number"|>
 	local x = f(nil)
 	attest.equal(x, _ as number)
 ]]
@@ -1013,7 +1013,7 @@ analyze[[
 		return number
 	end
 
-	attest.expect_diagnostic<|"error", "nil is not a subset of number"|>
+	attest.expect_diagnostic<|"error", "nil {mismatch} number"|>
 	local x = f(nil)
 	attest.equal(x, _ as number)
 ]]
@@ -1048,7 +1048,7 @@ end
 
 local a, b, c = blocking()
 ]],
-	"index 2 does not exist.+index 3 does not exist"
+	"index 2 {does_not_exist}{any}index 3 {does_not_exist}"
 )
 
 do
@@ -1076,14 +1076,14 @@ do -- defining a method on a value that is not a table should not crash
 		local x = 5
 		function x:Foo() end
 	]],
-		"cannot index 5 with \"Foo\""
+		"{cannot_index} 5 with \"Foo\""
 	)
 	analyze(
 		[[
 		local x = _ as {} | number
 		function x:Foo() end
 	]],
-		"cannot index number with \"Foo\""
+		"{cannot_index} number with \"Foo\""
 	)
 end
 
@@ -1148,13 +1148,13 @@ analyze[[
 analyze[[
     local function G(n: number) end
     G(1)
-    attest.expect_diagnostic("error", "is not a subset of number")
+    attest.expect_diagnostic("error", "{mismatch} number")
     G("bad")
 ]]
 analyze[[
     local function F(o: {foo = number}) end
     F({foo = 1})
-    attest.expect_diagnostic("error", "is not a subset of")
+    attest.expect_diagnostic("error", "{mismatch}")
     F({foo = "bad"})
 ]]
 -- what a function that declares what it returns gives is of that type, what is written to it is checked
@@ -1166,7 +1166,7 @@ analyze(
     local t = new()
     t.x = "hello"
 ]],
-	"\"hello\" is not a subset of number"
+	"\"hello\" {mismatch} number"
 )
 analyze(
 	[[
@@ -1197,5 +1197,5 @@ analyze(
     local t2 = new(2)
     t2.x = "hello"
 ]],
-	"\"hello\" is not a subset of number"
+	"\"hello\" {mismatch} number"
 )

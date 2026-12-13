@@ -280,10 +280,10 @@ analyze[[
 ]]
 analyze([[
     local a: UNKNOWN_GLOBAL = true
-]], 'type "UNKNOWN_GLOBAL" is not defined')
+]], 'type "UNKNOWN_GLOBAL" {not_defined}')
 analyze([[
     unknown_type_function<|1,2,3|>
-]], 'type "unknown_type_function" is not defined')
+]], 'type "unknown_type_function" {not_defined}')
 analyze(
 	[[
     local type should_error = function()
@@ -395,7 +395,7 @@ analyze(
 
     test(foo)
 ]],
-	"hello.-is not a subset of.-number"
+	"hello{any}{mismatch}{any}number"
 )
 analyze(
 	[[
@@ -403,7 +403,7 @@ analyze(
         local foo = 1
     end
 ]],
-	"nil is not a subset of number"
+	"nil {mismatch} number"
 )
 analyze[[
     return function()
@@ -463,7 +463,7 @@ analyze[[
 ]]
 analyze([[
     local x: { y = number } = {}
-]], "is not a subset of")
+]], "{mismatch}")
 analyze[[
     local Foo = {Bar = {}}
 
@@ -536,7 +536,7 @@ analyze[[
 ]]
 analyze([[
     local type {Foo} = {}
-]], "Foo does not exist")
+]], "Foo {does_not_exist}")
 analyze[[
     local function test(num: number)
         attest.equal<|num, number|>
@@ -628,7 +628,7 @@ analyze(
     
     local x = test(1)
 ]],
-	[["foo".-is not a subset of.-number]]
+	[["foo"{any}{mismatch}{any}number]]
 )
 analyze(
 	[[
@@ -638,7 +638,7 @@ analyze(
     
     local x = test(1)
 ]],
-	[[index 2 does not exist]]
+	[[index 2 {does_not_exist}]]
 )
 analyze[[
     local analyzer function test(foo: number)
@@ -730,7 +730,7 @@ attest.equal(res, 1)
 ]]
 analyze[[
 local x = io.popen("")
-attest.expect_diagnostic("error", "cannot index nil with")
+attest.expect_diagnostic("error", "{cannot_index} nil with")
 local y = x:read("*all")
 attest.equal(y, _ as nil | string)
 ]]

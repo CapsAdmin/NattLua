@@ -502,7 +502,7 @@ analyze(
 
     local x: number = m
 ]],
-	"nil is not a subset of number"
+	"nil {mismatch} number"
 )
 analyze(
 	[[
@@ -514,7 +514,7 @@ analyze(
 
     local x: number = t.x
 ]],
-	"nil is not a subset of number"
+	"nil {mismatch} number"
 )
 analyze[[
     local m: number | nil

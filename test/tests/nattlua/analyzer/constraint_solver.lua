@@ -1901,7 +1901,7 @@ analyze(
         if a > 0 then end
     end
 ]],
-	"cannot index nil with \"X\""
+	"{cannot_index} nil with \"X\""
 )
 
 -- when a condition with and is false only one of its parts is known to be false

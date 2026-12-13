@@ -249,7 +249,7 @@ analyze[[
         for _, v in ipairs(list) do
             if type(v) ~= "number" then continue end
             attest.equal(v, _ as number)
-            attest.expect_diagnostic("error", "is not a subset of string")
+            attest.expect_diagnostic("error", "{mismatch} string")
             local bad: string = 1
         end
     end

@@ -1,5 +1,6 @@
 -- a workspace of files on disk, which the editor opens some of: what the server does with files that
 -- import each other, with the files that are saved, and with the configuration of the project
+local error_messages = require("nattlua.error_messages")
 local LSP = require("test.helpers.lsp_process")
 local A = require("test.helpers.lsp_assert")
 local json = require("language_server.json")
@@ -65,7 +66,7 @@ test("a document that imports another is analyzed with what it imports", functio
 		end
 
 		-- the number that is returned by the function of the other file is not a string
-		assert(#messages == 1 and messages[1] == "number is not a subset of string", json_of(messages))
+		assert(#messages == 1 and messages[1] == "number " .. error_messages.phrases.mismatch .. " string", json_of(messages))
 		local hover = client:Request("textDocument/hover", at(document, "lib.|double"))
 		local text = type(hover.contents) == "string" and hover.contents or json_of(hover.contents)
 		assert(text:find("number", 1, true), "the hover of what is imported is not its type: " .. text:sub(1, 200))
@@ -102,7 +103,7 @@ test("a change of a file that is open is seen by the files that import it", func
 		client:Change(lib, (LIB:gsub("lib.value = 21", "lib.value = \"text\"")))
 		local diagnostics = client:WaitForDiagnostics(main, function(diagnostics)
 			for _, diagnostic in ipairs(diagnostics) do
-				if diagnostic.message:find("\"text\" is not a subset of number", 1, true) then return true end
+				if diagnostic.message:find("\"text\" " .. error_messages.phrases.mismatch .. " number", 1, true) then return true end
 			end
 		end, 8)
 		assert(diagnostics, "the change of the file that is imported was not seen")
@@ -225,7 +226,7 @@ return config
 		client:Notify("textDocument/didSave", {textDocument = {uri = forced.uri}})
 		local diagnostics = client:WaitForDiagnostics(forced, function(diagnostics)
 			for _, diagnostic in ipairs(diagnostics) do
-				if diagnostic.message:find("number is not a subset of string", 1, true) then return true end
+				if diagnostic.message:find("number " .. error_messages.phrases.mismatch .. " string", 1, true) then return true end
 			end
 		end)
 		assert(diagnostics, "a file with ANALYZE was not analyzed")

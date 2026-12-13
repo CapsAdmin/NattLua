@@ -419,7 +419,7 @@ analyze(
     }
     table.sort(tbl, function(a, b) end)
 ]],
-	"foo.-is not a subset of.-number"
+	"foo{any}{mismatch}{any}number"
 )
 analyze[[
     local META = {}
@@ -616,7 +616,7 @@ analyze([[
 	local function read<|a: any|> end
 
 	read(1, 2)
-]], "2 is not a subset of")
+]], "2 {mismatch}")
 analyze(
 	[[
 
@@ -626,7 +626,7 @@ analyze(
 
 	read(1, 2)
 ]],
-	"2 does not exist"
+	"2 {does_not_exist}"
 )
 analyze[[
 
@@ -699,7 +699,7 @@ attest.equal(f:read("*no"), _ as nil | number)
 attest.equal(f:read("n"), _ as nil | number)
 attest.equal(f:read("number"), _ as nil | number)
 
-attest.expect_diagnostic("error", "NOPE.+is not a subset of")
+attest.expect_diagnostic("error", "NOPE{any}{mismatch}")
 f:read("NOPE")
 ]]
 analyze[[
@@ -788,7 +788,7 @@ test<|{1, 2, 3}|>
 analyze[[
 local analyzer function test(str: string, pattern: string) end
 
-attest.expect_diagnostic("error", "index 2 does not exist")
+attest.expect_diagnostic("error", "index 2 {does_not_exist}")
 test("foo")
 ]]
 analyze[[
@@ -837,14 +837,14 @@ analyze(
     -- calling an undefined generic in a type expression should report it
     local x = 1 as UNDEFINED<||>
 ]],
-	"type \"UNDEFINED\" is not defined"
+	"type \"UNDEFINED\" {not_defined}"
 )
 analyze(
 	[[
     local function f() end
     local x = f() as UNDEFINED<|1|>
 ]],
-	"type \"UNDEFINED\" is not defined"
+	"type \"UNDEFINED\" {not_defined}"
 )
 
 -- what an analyzer function gives that has no type is an error that says what it is

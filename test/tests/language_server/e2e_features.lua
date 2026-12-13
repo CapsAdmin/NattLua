@@ -1,6 +1,7 @@
 -- what a person gets from the language server in an editor: the server is a process that is spoken to over
 -- its stdin and stderr, with documents that are opened and changed the way an editor does it. What is asked
 -- is checked against the protocol (the shapes of the answers) and against the text (what the answers are of)
+local error_messages = require("nattlua.error_messages")
 local LSP = require("test.helpers.lsp_process")
 local A = require("test.helpers.lsp_assert")
 local json = require("language_server.json")
@@ -67,7 +68,7 @@ test("a type error is a diagnostic on the code that is wrong, and fixing it remo
 		assert(#errors == 1, "one error is expected: " .. json_of(document.diagnostics))
 		local error = errors[1]
 		assert(
-			first_line(error.message):find("number is not a subset of string", 1, true),
+			first_line(error.message):find("number " .. error_messages.phrases.mismatch .. " string", 1, true),
 			"the message is not about the types: " .. first_line(error.message)
 		)
 		-- the code that is highlighted is the code that is wrong

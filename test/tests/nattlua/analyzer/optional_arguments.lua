@@ -36,7 +36,7 @@ test("required arguments should still warn", function()
         end
 
         -- attest.expect_diagnostic uses string.find, so we can use patterns
-        attest.expect_diagnostic("error", "nil is not a subset of number")
+        attest.expect_diagnostic("error", "nil {mismatch} number")
         foo(1)
 
         -- TODO: a second call of foo with the wrong arguments is not reported, only the first one is
@@ -46,7 +46,7 @@ test("required arguments should still warn", function()
         end
 
         -- Example of using a pattern
-        attest.expect_diagnostic("error", ".-not a subset of.-")
+        attest.expect_diagnostic("error", "{any}{mismatch}{any}")
         bar(1)
     ]]
 end)

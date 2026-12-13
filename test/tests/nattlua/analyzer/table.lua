@@ -32,7 +32,7 @@ test("typed table invalid reassignment should error", function()
 		[[
             local tbl: {foo = 1} = {foo = 2}
         ]],
-		"2 is not a subset of 1"
+		"2 {mismatch} 1"
 	)
 end)
 
@@ -42,7 +42,7 @@ test("typed table invalid reassignment should error", function()
             local tbl: {foo = 1} = {foo = 1}
             tbl.foo = 2
         ]],
-		"2 is not a subset of 1"
+		"2 {mismatch} 1"
 	)
 	local v = analyzer:GetLocalOrGlobalValue(LString("tbl"))
 	analyze(
@@ -51,7 +51,7 @@ test("typed table invalid reassignment should error", function()
             tbl.foo = {66,66}
             tbl.foo = {1,true}
         ]],
-		".-true is not a subset of.-number"
+		"{any}true {mismatch}{any}number"
 	)
 end)
 
@@ -116,7 +116,7 @@ test("indexing nil in a table with a contract should error", function()
         local tbl: {foo = true} = {foo = true}
         local a = tbl.bar
     ]],
-		"has no key \"bar\""
+		"{no_key} \"bar\""
 	)
 end)
 
@@ -133,7 +133,7 @@ test("empty type table shouldn't be writable", function()
 	analyze([[
         local a: {} = {}
         a.lol = true
-    ]], "has no key .-lol")
+    ]], "{no_key}{any}lol")
 end)
 
 test("wrong right hand type should error", function()
@@ -152,7 +152,7 @@ test("should error when key doesn't match the type", function()
         a.lol = "a"
         a[1] = "a"
     ]],
-		".-is not a subset of.-string"
+		"{any}{mismatch}{any}string"
 	)
 end)
 
@@ -162,7 +162,7 @@ test("with typed numerically indexed table should error", function()
         local tbl: {1,true,3} = {1, true, 3}
         tbl[2] = false
     ]],
-		"false.-is not a subset of.-true"
+		"false{any}{mismatch}{any}true"
 	)
 end)
 
@@ -176,7 +176,7 @@ test("which has no data but contract says it does should return what the contrac
         local tbl = {} as {[string] = 1}
         attest.equal(tbl[true], nil)
     ]],
-		"has no key true"
+		"{no_key} true"
 	)
 end)
 
@@ -434,7 +434,7 @@ analyze(
     local obj = {}
     mutate(obj)
 ]],
-	"{ } has no key.-Foo"
+	"{ } {no_key}{any}Foo"
 )
 analyze(
 	[[
@@ -448,7 +448,7 @@ analyze(
     local obj = {Foo = true}
     mutate(obj)
 ]],
-	"has no key \"Bar\""
+	"{no_key} \"Bar\""
 )
 analyze[[
     local type Foo = {}
@@ -602,7 +602,7 @@ analyze(
         
     end
 ]],
-	"has no key \"Foo\""
+	"{no_key} \"Foo\""
 )
 
 if false then
@@ -650,7 +650,7 @@ analyze(
         [GREEN] = 4,
     }
 ]],
-	"the key string is not allowed by"
+	"{the_key} string {key_not_allowed}"
 )
 analyze[[
     local type Foo = { bar = 1337 }
@@ -683,7 +683,7 @@ analyze(
     }
     t.foo["test"] = true
 ]],
-	"has no key \"test\""
+	"{no_key} \"test\""
 )
 analyze(
 	[[
@@ -692,7 +692,7 @@ analyze(
     }
     t.bar = 1
 ]],
-	"has no key \"bar\""
+	"{no_key} \"bar\""
 )
 analyze([[
     local t = {} as {
@@ -874,7 +874,7 @@ analyze[[
     
     local x = lol()
     
-    attest.expect_diagnostic("error", "has no key.-bar")
+    attest.expect_diagnostic("error", "{no_key}{any}bar")
     x.bar = false
     
     attest.equal(x, _ as {
@@ -950,7 +950,7 @@ analyze(
     type tbl["@hello"] = true
     attest.equal(tbl, {["@hello"] = true})
 ]],
-	"special field .*hello.* does not exist"
+	"special field .*hello.* {does_not_exist}"
 )
 analyze[[
     local tbl = {3, 2, 1}
@@ -988,7 +988,7 @@ analyze(
         foo: string = 1337,
     }
 ]],
-	"1337.-is not a subset of.-string"
+	"1337{any}{mismatch}{any}string"
 )
 analyze[[
     local x = {
@@ -1003,7 +1003,7 @@ analyze(
     }
     attest.equal(x.foo_bar, _ as number)  
 ]],
-	".-is not a subset of.-number"
+	"{any}{mismatch}{any}number"
 )
 analyze[[
 
@@ -1110,7 +1110,7 @@ end
 attest.equal(x, _ as {foo = 1, bar = 2, faz = 3})
 ]]
 
-test("repro number is not a subset of nil", function()
+test("repro number {mismatch} nil", function()
 	analyze([=[
 		local type TProfile = {
 			_strings = {[number] = string | nil},
@@ -1144,13 +1144,13 @@ analyze(
     local f = nil
     local t = {f()}
 ]],
-	"cannot be called"
+	"{cannot_be_called}"
 )
 analyze(
 	[[
     local t = {(5)()}
 ]],
-	"cannot be called"
+	"{cannot_be_called}"
 )
 
 analyze(
@@ -1159,7 +1159,7 @@ analyze(
     local f = nil
     local {a} = f()
 ]],
-	"cannot be called"
+	"{cannot_be_called}"
 )
 
 do -- unknown special fields (like the old @Self) should be reported, not crash the analyzer
@@ -1169,21 +1169,21 @@ do -- unknown special fields (like the old @Self) should be reported, not crash 
         meta.__index = meta
         type meta.@Self = {}
     ]],
-		"special field .- does not exist"
+		"special field .- {does_not_exist}"
 	)
 	analyze(
 		[[
         local type T = {}
         type T.@Foo = 1
     ]],
-		"special field .- does not exist"
+		"special field .- {does_not_exist}"
 	)
 	analyze(
 		[[
         local type T = {}
         local type x = T.@Foo
     ]],
-		"special field .- does not exist"
+		"special field .- {does_not_exist}"
 	)
 	analyze(
 		[[
@@ -1191,7 +1191,7 @@ do -- unknown special fields (like the old @Self) should be reported, not crash 
         local type x = typeof f
         local type y = x.@Foo
     ]],
-		"special field .- does not exist"
+		"special field .- {does_not_exist}"
 	)
 end
 
@@ -1327,7 +1327,7 @@ analyze(
 
     t.get().x = "a"
 ]],
-	"\"a\" is not a subset of number"
+	"\"a\" {mismatch} number"
 )
 
 -- a value that is set with a key that is one of several is set for one of them

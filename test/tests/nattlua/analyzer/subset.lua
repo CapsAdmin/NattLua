@@ -1,5 +1,5 @@
 analyze[[
-attest.expect_diagnostic<|"error", "subset"|>
+attest.expect_diagnostic<|"error", "{mismatch}"|>
 attest.subset_of<|
 	string | number | boolean | {[string] = CurrentType<|"union", 1|>},
 	{
@@ -14,12 +14,12 @@ attest.subset_of<|
 	}
 |>
 attest.subset_of<|ffi.new<|"struct {int foo;}[1]"|>, ffi.new<|"struct {int foo;}*"|>|>
-attest.expect_diagnostic<|"error", "subset"|>
+attest.expect_diagnostic<|"error", "{mismatch}"|>
 attest.subset_of<|ffi.new<|"struct {int foo;}*"|>, ffi.new<|"struct {int foo;}[1]"|>|>
-attest.expect_diagnostic<|"error", "subset"|>
+attest.expect_diagnostic<|"error", "{mismatch}"|>
 attest.subset_of<|{foo = true, bar = false, faz = 1}, List<|any|>|>
 attest.subset_of<|"4" | 1 | 2 | 3, number | string|>
-attest.expect_diagnostic<|"error", "subset"|>
+attest.expect_diagnostic<|"error", "{mismatch}"|>
 attest.subset_of<|{foo = number}, {foo = 1337}|>
 attest.subset_of<|{type = "lol"}, {type = any, kind = any}|>
 attest.subset_of<|{}, {}|>
@@ -38,11 +38,11 @@ attest.subset_of<|{foo = true}, {foo = true}|>
 attest.subset_of<|{foo = true, bar = true}, {[any] = any}|>
 attest.subset_of<|{[string] = any}, {[string] = number}|>
 attest.subset_of<|{foo = true, bar = true}, {foo = true}|>
-attest.expect_diagnostic<|"error", "not a subset of"|>
+attest.expect_diagnostic<|"error", "{mismatch}"|>
 attest.subset_of<|{foo = true}, {foo = true, faz = true}|>
-attest.expect_diagnostic<|"error", "not a subset of"|>
+attest.expect_diagnostic<|"error", "{mismatch}"|>
 attest.subset_of<|{foo = true}, number | {foo = true, faz = true}|>
-attest.expect_diagnostic<|"error", "not a subset of"|>
+attest.expect_diagnostic<|"error", "{mismatch}"|>
 attest.subset_of<|({foo = true}, 1), (number | {foo = true, faz = true}, number)|>
 
 -- verify tuple optionality (untyped/any/nilable are optional)
@@ -50,7 +50,7 @@ attest.subset_of<|(1), (1, any)|>
 attest.subset_of<|(1), (1, number | nil)|>
 attest.subset_of<|(1), (1, 2 | 3 | nil)|>
 
--- TODO: verify it fails if it's NOT nilable. It does not, there is no error ("nil is not a subset of number" was
+-- TODO: verify it fails if it's NOT nilable. It does not, there is no error ("nil {mismatch} number" was
 -- expected, which was never checked)
 attest.subset_of<|(1), (1, number)|>
 ]]

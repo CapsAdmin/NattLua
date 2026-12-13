@@ -229,6 +229,6 @@ do -- indexing a call result that is a union of tuples (return paths with differ
             return read(path)[key] or def
         end
     ]],
-		"cannot index nil with any"
+		"{cannot_index} nil with any"
 	)
 end

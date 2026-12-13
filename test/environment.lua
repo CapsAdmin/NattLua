@@ -18,6 +18,7 @@ local table = _G.table
 local memory = require("nattlua.other.memory")
 local ansi = require("nattlua.other.ansi")
 local BuildBaseEnvironment = require("nattlua.base_environment").BuildBaseEnvironment
+local error_messages = require("nattlua.error_messages")
 local callstack = require("nattlua.other.callstack")
 local system = require("nattlua.other.system")
 local callstack = require("nattlua.other.callstack")
@@ -77,7 +78,14 @@ do
 	_G.TEST_TYPESYSTEM_ENV = typesystem_env
 	profiler:StopSection()
 
+	-- for a plain comparison of a message, where analyze matches a pattern
+	function _G.phrased(text) return error_messages.ExpandPhrases(text, false) end
+
 	function _G.analyze(code, expect_error, expect_warning)
+		if type(expect_error) == "string" then expect_error = error_messages.ExpandPhrases(expect_error) end
+
+		if type(expect_warning) == "string" then expect_warning = error_messages.ExpandPhrases(expect_warning) end
+
 		total_test_count = total_test_count + 1
 		local path = callstack.get_line(2)
 		local name = path:match("(test/tests/.+)") or path

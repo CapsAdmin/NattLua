@@ -43,7 +43,7 @@ analyzer function attest.expect_diagnostic(severity: "warning" | "error", msg: s
 		analyzer.expect_diagnostic,
 		1,
 		{
-			msg = msg:GetData(),
+			msg = require("nattlua.error_messages").ExpandPhrases(msg:GetData()),
 			severity = severity:GetData(),
 			-- it is for the statement after this one, see AnalyzeStatements
 			after = analyzer:GetCurrentStatement(),

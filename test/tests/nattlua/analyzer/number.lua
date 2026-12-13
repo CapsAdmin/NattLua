@@ -4,28 +4,28 @@ do -- number range
 	assert(
 		analyze("local a: 1 .. 10 = 5"):GetLocalOrGlobalValue(LString("a")):GetContract():GetMax()
 	)
-	analyze("local a: 1 .. 10 = 15", "15 is not a subset of 1..10")
+	analyze("local a: 1 .. 10 = 15", "15 {mismatch} 1..10")
 end
 
 do -- number range 0 .. inf
 	assert(
 		analyze("local a: 1 .. inf = 5"):GetLocalOrGlobalValue(LString("a")):GetContract():GetMax()
 	)
-	analyze("local a: 1 .. inf = -15", "-15 is not a subset of 1..inf")
+	analyze("local a: 1 .. inf = -15", "-15 {mismatch} 1..inf")
 end
 
 do -- number range -inf .. 0
 	assert(
 		analyze("local a: -inf .. 0 = -5"):GetLocalOrGlobalValue(LString("a")):GetContract():GetMax()
 	)
-	analyze("local a: -inf .. 0 = 15", "15 is not a subset of %-inf..0")
+	analyze("local a: -inf .. 0 = 15", "15 {mismatch} %-inf..0")
 end
 
 do -- number range -inf .. inf
 	assert(
 		analyze("local a: -inf .. inf = -5"):GetLocalOrGlobalValue(LString("a")):GetContract():GetMax()
 	)
-	analyze("local a: -inf .. inf = 0/0", "nan is not a subset of %-inf..inf")
+	analyze("local a: -inf .. inf = 0/0", "nan {mismatch} %-inf..inf")
 end
 
 do -- number range -inf .. inf | nan
@@ -33,11 +33,11 @@ do -- number range -inf .. inf | nan
 end
 
 do -- cannot not be called
-	analyze([[local a = 1 a()]], "1 cannot be called")
+	analyze([[local a = 1 a()]], "1 {cannot_be_called}")
 end
 
 do -- cannot be indexed
-	analyze([[local a = 1; a = a.lol]], "cannot index 1 with \"lol\"")
+	analyze([[local a = 1; a = a.lol]], "{cannot_index} 1 with \"lol\"")
 end
 
 do -- cannot be added to another type

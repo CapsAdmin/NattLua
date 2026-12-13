@@ -34,7 +34,7 @@ analyze[[
     ]]
 -- {[number]: any}
 check(analyze[[local a: {[number] = any} = {[1] = 1}]], "{ [number] = number as any }")
-analyze([[local a: {[number] = any} = {foo = 1}]], [[the key "foo" is not allowed by]])
+analyze([[local a: {[number] = any} = {foo = 1}]], [[{the_key} "foo" {key_not_allowed}]])
 -- {[1 .. inf]: any}
 check(
 	analyze[[local a: {[1 .. inf] = any} = {[1234] = 1}]],
@@ -44,7 +44,7 @@ check(
 	analyze([[local a: {["a" | "b" | "c"] = 1 | 2 | 3} = {a = 2}]]),
 	[[{ ["a" as "a" | "b" | "c"] = 2 as 1 | 2 | 3 }]]
 )
-analyze([[local a: {[1 .. inf] = any} = {[-1234] = 1}]], [[the key %-1234 is not allowed by]])
+analyze([[local a: {[1 .. inf] = any} = {[-1234] = 1}]], [[{the_key} %-1234 {key_not_allowed}]])
 analyze[[
         -- traditional array
         local function Array<|T: any, L: number|>
@@ -61,7 +61,7 @@ analyze(
 
         local list: Array<|number, 3|> = {1, 2, 3, 4}
     ]],
-	"the key 4 is not allowed by"
+	"{the_key} 4 {key_not_allowed}"
 )
 analyze[[
     local a: {1,2,3} = {1,2,3}

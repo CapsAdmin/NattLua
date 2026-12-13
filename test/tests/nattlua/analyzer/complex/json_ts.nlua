@@ -310,7 +310,7 @@ attest.equal<|ParseString<|Tokenize<|"\"hel\\tlo\""|>|>[1], "hel\tlo"|>
 attest.equal<|Token<|LBrace|>, {type = "{", val = nil}|>
 
 do
-	attest.expect_diagnostic<|"error", "1 is not a subset of"|>
+	attest.expect_diagnostic<|"error", "1 {mismatch}"|>
 	ToPrimitive<|1|>
 end
 

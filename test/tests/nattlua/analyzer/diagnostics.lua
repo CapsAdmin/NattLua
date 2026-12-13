@@ -7,7 +7,7 @@ end
 
 test("undefined global", function()
 	local d = only[[local y = UNKNOWN_GLOBAL]]
-	equal(d.msg, "global \"UNKNOWN_GLOBAL\" is not defined")
+	equal(d.msg, phrased("global \"UNKNOWN_GLOBAL\" {not_defined}"))
 	equal(d.text, "UNKNOWN_GLOBAL")
 	equal(d.line, 1)
 	equal(d.column, 11)
@@ -16,20 +16,20 @@ end)
 test("undefined type in a function argument is reported once", function()
 	-- the function body is analyzed again later, which should not report it a second time
 	local d = only[[local function f(a: TNope) end]]
-	equal(d.msg, "type \"TNope\" is not defined")
+	equal(d.msg, phrased("type \"TNope\" {not_defined}"))
 	equal(d.text, "TNope")
 	equal(d.column, 21)
 end)
 
 test("undefined type does not cause more errors where it is used", function()
 	local d = only[[local a: UNKNOWN = true]]
-	equal(d.msg, "type \"UNKNOWN\" is not defined")
+	equal(d.msg, phrased("type \"UNKNOWN\" {not_defined}"))
 	equal(d.text, "UNKNOWN")
 end)
 
 test("undefined type function", function()
 	local d = only[[local x = 1 as UNDEFINED<|1|>]]
-	equal(d.msg, "type \"UNDEFINED\" is not defined")
+	equal(d.msg, phrased("type \"UNDEFINED\" {not_defined}"))
 	equal(d.text, "UNDEFINED")
 end)
 
@@ -38,7 +38,7 @@ test("missing key does not list every key that was tried", function()
 		local tbl: {foo = true} = {foo = true}
 		local a = tbl.bar
 	]]
-	equal(d.msg, "{ [\"foo\"] = true } has no key \"bar\"")
+	equal(d.msg, phrased("{ [\"foo\"] = true } {no_key} \"bar\""))
 	equal(d.text, "tbl.bar")
 	equal(d.line, 2)
 
@@ -47,7 +47,7 @@ test("missing key does not list every key that was tried", function()
 		local tbl: {a = 1, b = 2, c = 3, d = 4, e = 5, f = 6} = {a = 1, b = 2, c = 3, d = 4, e = 5, f = 6}
 		local x = tbl.missing
 	]]
-	equal(d.msg:find("because", nil, true), nil)
+	equal(d.msg:find(phrased("{because}"), nil, true), nil)
 	equal(d.text, "tbl.missing")
 end)
 
@@ -57,7 +57,7 @@ test("missing key in an empty table", function()
 		local x: {} = t
 		x.foo = 1
 	]]
-	equal(d.msg, "{ } has no key \"foo\" because the table is empty")
+	equal(d.msg, phrased("{ } {no_key} \"foo\" {because} the table is empty"))
 	equal(d.text, "x.foo")
 end)
 
@@ -66,7 +66,7 @@ test("key that does not fit the key type of a table", function()
 		local tbl: {[number] = string | nil} = {}
 		tbl.foo = "bar"
 	]]
-	equal(d.msg:find("\"foo\" is not a subset of number", nil, true) ~= nil, true)
+	equal(d.msg:find(phrased("\"foo\" {mismatch} number"), nil, true) ~= nil, true)
 end)
 
 test("table that is assigned a key the contract does not allow", function()
@@ -74,12 +74,12 @@ test("table that is assigned a key the contract does not allow", function()
 		local type Foo = {a = number}
 		local x: Foo = {a = 1, c = 2}
 	]]
-	equal(d.msg, "the key \"c\" is not allowed by { [\"a\"] = number }")
+	equal(d.msg, phrased("{the_key} \"c\" {key_not_allowed} { [\"a\"] = number }"))
 	equal(d.text, "{a = 1, c = 2}")
 	equal(d.line, 2)
 
 	local d = only[[local a: {[1 .. inf] = any} = {[-1234] = 1}]]
-	equal(d.msg, "the key -1234 is not allowed by { [1..inf] = any }")
+	equal(d.msg, phrased("{the_key} -1234 {key_not_allowed} { [1..inf] = any }"))
 	equal(d.text, "{[-1234] = 1}")
 end)
 
@@ -87,7 +87,7 @@ test("table that is assigned to a list type", function()
 	local d = only[[local a: {[number] = any} = {foo = 1}]]
 	equal(
 		d.msg,
-		"{ [\"foo\"] = 1 } is not a subset of { [number] = any } because the key \"foo\" is not allowed by { [number] = any }"
+		phrased("{ [\"foo\"] = 1 } {mismatch} { [number] = any } {because} {the_key} \"foo\" {key_not_allowed} { [number] = any }")
 	)
 	equal(d.text, "{foo = 1}")
 end)
@@ -98,8 +98,8 @@ test("table that is missing a key of the contract", function()
 		local x: Foo = {a = 1}
 	]]
 	equal(d.text, "{a = 1}")
-	equal(d.msg:find("is not a subset of", nil, true) ~= nil, true)
-	equal(d.msg:find("because { [\"a\"] = number } has no key \"b\"", nil, true) ~= nil, true)
+	equal(d.msg:find(phrased("{mismatch}"), nil, true) ~= nil, true)
+	equal(d.msg:find(phrased("{because} { [\"a\"] = number } {no_key} \"b\""), nil, true) ~= nil, true)
 end)
 
 test("empty table that is missing a key of the contract says why", function()
@@ -108,12 +108,12 @@ test("empty table that is missing a key of the contract says why", function()
 		local x: Foo = {}
 	]]
 	equal(d.text, "{}")
-	equal(d.msg:find("because { } has no key \"b\"", nil, true) ~= nil, true)
+	equal(d.msg:find(phrased("{because} { } {no_key} \"b\""), nil, true) ~= nil, true)
 end)
 
 test("value that does not fit its declared type is the one highlighted", function()
 	local d = only[[local y: number = "a"]]
-	equal(d.msg, "string is not a subset of number")
+	equal(d.msg, phrased("string {mismatch} number"))
 	equal(d.text, "\"a\"")
 	equal(d.column, 19)
 
@@ -133,7 +133,7 @@ test("a large type in a message is cut off", function()
 	end
 
 	local d = only("local x: number = {" .. table.concat(keys, ", ") .. "}")
-	equal(d.msg:find(" ... is not a subset of number", nil, true) ~= nil, true)
+	equal(d.msg:find(phrased(" ... {mismatch} number"), nil, true) ~= nil, true)
 	equal(#d.msg < 400, true)
 end)
 
@@ -154,7 +154,7 @@ test("argument that does not fit is the one highlighted", function()
 		local function f(a: number, b: string) end
 		f(1, 2)
 	]]
-	equal(d.msg, "argument #2: 2 is not a subset of string")
+	equal(d.msg, phrased("{argument 2} 2 {mismatch} string"))
 	equal(d.text, "2")
 	equal(d.line, 2)
 	equal(d.column, 8)
@@ -176,7 +176,7 @@ test("argument that does not fit is the one highlighted", function()
 
 	-- the arguments of a function that is defined by the analyzer
 	local d = only[[local y = string.rep(1, 2)]]
-	equal(d.msg, "argument #1: 1 is not a subset of string")
+	equal(d.msg, phrased("{argument 1} 1 {mismatch} string"))
 	equal(d.text, "1")
 
 	-- the values of the last expression are the remaining arguments
@@ -202,7 +202,7 @@ test("a variadic argument fits a parameter that can be nil", function()
 		end
 	]]
 	-- g is analyzed when nothing else called it, which is a deferred call
-	equal(d.msg:find("argument #2: number is not a subset of string", nil, true) ~= nil, true)
+	equal(d.msg:find(phrased("{argument 2} number {mismatch} string"), nil, true) ~= nil, true)
 	equal(d.text, "...")
 end)
 
@@ -498,7 +498,7 @@ test("indexing a nil says what is indexed and with what", function()
 		local a = nil
 		local b = a.x
 	]]
-	equal(d.msg, "cannot index nil with \"x\"")
+	equal(d.msg, phrased("{cannot_index} nil with \"x\""))
 	equal(d.text, "a.x")
 end)
 
@@ -507,7 +507,7 @@ test("assigning to a field of a nil says what is indexed and with what", functio
 		local a = {}
 		a.b.c = 1
 	]]
-	equal(d.msg, "cannot index nil with \"c\"")
+	equal(d.msg, phrased("{cannot_index} nil with \"c\""))
 	equal(d.text, "a.b.c")
 end)
 
@@ -516,14 +516,14 @@ test("calling something that is not a function says what it is", function()
 		local f = 1
 		f()
 	]]
-	equal(d.msg, "1 cannot be called")
+	equal(d.msg, phrased("1 {cannot_be_called}"))
 	equal(d.text, "f()")
 
 	local d = only[[
 		local f = nil
 		f()
 	]]
-	equal(d.msg, "nil cannot be called")
+	equal(d.msg, phrased("nil {cannot_be_called}"))
 end)
 
 test("a method that a string does not have is a key that is missing", function()
@@ -531,7 +531,7 @@ test("a method that a string does not have is a key that is missing", function()
 		local s = "x"
 		s:nope()
 	]]
-	equal(d.msg, "\"x\" has no key \"nope\"")
+	equal(d.msg, phrased("\"x\" {no_key} \"nope\""))
 	equal(d.text, "s:nope")
 end)
 
@@ -540,21 +540,21 @@ test("the number of an argument and of a return is written next to the # and the
 		local function f(a: number, b: string) return a end
 		f(1, 2)
 	]]
-	equal(d.msg, "argument #2: 2 is not a subset of string")
+	equal(d.msg, phrased("{argument 2} 2 {mismatch} string"))
 
 	local d = only[[
 		local function f(): number return "x" end
 	]]
-	equal(d.msg, "return #1: \"x\" is not a subset of number")
+	equal(d.msg, phrased("{return 1} \"x\" {mismatch} number"))
 end)
 
 test("a returned value that does not fit is the one highlighted", function()
 	local d = only[[local function f(): number return "x" end]]
-	equal(d.msg, "return #1: \"x\" is not a subset of number")
+	equal(d.msg, phrased("{return 1} \"x\" {mismatch} number"))
 	equal(d.text, "\"x\"")
 
 	local d = only[[local function f(): number, string return 1, 2 end]]
-	equal(d.msg, "return #2: 2 is not a subset of string")
+	equal(d.msg, phrased("{return 2} 2 {mismatch} string"))
 	equal(d.text, "2")
 
 	local d = only[[
@@ -566,7 +566,7 @@ end)
 
 test("a function that does not return what it should highlights what it should return", function()
 	local d = only[[local function f(): number end]]
-	equal(d.msg, "return #1: nil is not a subset of number")
+	equal(d.msg, phrased("{return 1} nil {mismatch} number"))
 	equal(d.text, "number")
 
 	local d = only[[local function f(): number return end]]
@@ -575,7 +575,7 @@ end)
 
 test("looping over something that cannot be called is reported once at what is looped over", function()
 	local d = only[[for k, v in 1 do end]]
-	equal(d.msg, "1 cannot be called")
+	equal(d.msg, phrased("1 {cannot_be_called}"))
 	equal(d.text, "1")
 end)
 
@@ -605,7 +605,7 @@ test("what is after a loop is analyzed when the loop calls a function that alway
 			local bad: number = "a"
 		end
 	]=]
-	equal(d.msg, "string is not a subset of number")
+	equal(d.msg, phrased("string {mismatch} number"))
 	equal(d.text, "\"a\"")
 end)
 
@@ -619,7 +619,7 @@ test("a function in a function in a function that is never called is analyzed", 
 			end
 		end
 	]=]
-	equal(d.msg, "string is not a subset of number")
+	equal(d.msg, phrased("string {mismatch} number"))
 	equal(d.text, "\"a\"")
 end)
 
@@ -669,7 +669,7 @@ test("a function that ends with a loop that can end returns nothing when it does
 			end
 		end
 	]=]
-	equal(d.msg, "return #1: nil is not a subset of string")
+	equal(d.msg, phrased("{return 1} nil {mismatch} string"))
 	equal(d.text, "string")
 
 	local d = only[=[
@@ -679,7 +679,7 @@ test("a function that ends with a loop that can end returns nothing when it does
 			end
 		end
 	]=]
-	equal(d.msg, "return #1: nil is not a subset of string")
+	equal(d.msg, phrased("{return 1} nil {mismatch} string"))
 
 	local d = only[=[
 		local function f(x: number): string
@@ -688,7 +688,7 @@ test("a function that ends with a loop that can end returns nothing when it does
 			until false
 		end
 	]=]
-	equal(d.msg, "return #1: nil is not a subset of string")
+	equal(d.msg, phrased("{return 1} nil {mismatch} string"))
 end)
 
 test("a value that is only assigned in the else of an if in a loop is not the only value after the loop", function()
@@ -850,7 +850,7 @@ test("a function that can fall through a branch with a loop that never ends retu
 			end
 		end
 	]=]
-	equal(has(diagnostics, "return #1: nil is not a subset of string"), true)
+	equal(has(diagnostics, phrased("{return 1} nil {mismatch} string")), true)
 
 	local diagnostics = diagnose[=[
 		local function f(x: number): string
@@ -861,7 +861,7 @@ test("a function that can fall through a branch with a loop that never ends retu
 			end
 		end
 	]=]
-	equal(has(diagnostics, "return #1: nil is not a subset of string"), true)
+	equal(has(diagnostics, phrased("{return 1} nil {mismatch} string")), true)
 
 	-- the same when it is not known that the return is reached
 	local d = only[=[
@@ -873,7 +873,7 @@ test("a function that can fall through a branch with a loop that never ends retu
 			end
 		end
 	]=]
-	equal(d.msg, "return #1: nil is not a subset of string")
+	equal(d.msg, phrased("{return 1} nil {mismatch} string"))
 
 	-- when everything leaves the function there is nothing to fall through
 	local diagnostics = diagnose[=[
@@ -907,7 +907,7 @@ test("a return that is always reached in a branch does not make the function alw
 			end
 		end
 	]=]
-	equal(has(diagnostics, "return #1: nil is not a subset of string"), true)
+	equal(has(diagnostics, phrased("{return 1} nil {mismatch} string")), true)
 
 	local diagnostics = diagnose[=[
 		local function f(x: number): string
@@ -918,7 +918,7 @@ test("a return that is always reached in a branch does not make the function alw
 			end
 		end
 	]=]
-	equal(has(diagnostics, "return #1: nil is not a subset of string"), true)
+	equal(has(diagnostics, phrased("{return 1} nil {mismatch} string")), true)
 
 	local diagnostics = diagnose[=[
 		local function f(x: number): string
@@ -929,7 +929,7 @@ test("a return that is always reached in a branch does not make the function alw
 			end
 		end
 	]=]
-	equal(has(diagnostics, "return #1: nil is not a subset of string"), true)
+	equal(has(diagnostics, phrased("{return 1} nil {mismatch} string")), true)
 
 	-- when every way leaves the function there is nothing to fall through
 	local diagnostics = diagnose[=[
@@ -976,7 +976,7 @@ test("a function that can return and throws if it does not is not a function tha
 
 		local y: nil = one(1)
 	]=]
-	equal(d.msg, "\"a\" is not a subset of nil")
+	equal(d.msg, phrased("\"a\" {mismatch} nil"))
 	equal(d.text, "one(1)")
 
 	-- what is after the call in a loop is still run
@@ -1019,14 +1019,14 @@ test("a special field of a function that is not a type does not exist", function
 		local function f() end
 		local type scope = f.@Scope
 	]=]
-	equal(d.msg, "the special field \"@Scope\" does not exist")
+	equal(d.msg, phrased("the special field \"@Scope\" {does_not_exist}"))
 	equal(d.text, "f.@Scope")
 
 	local d = only[=[
 		local function f() end
 		local type nope = f.@Nope
 	]=]
-	equal(d.msg, "the special field \"@Nope\" does not exist")
+	equal(d.msg, phrased("the special field \"@Nope\" {does_not_exist}"))
 end)
 
 test("what is nil is narrowed away by a check with an or and an inequality of a field", function()

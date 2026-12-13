@@ -270,7 +270,7 @@ analyze(
         attest.equal(lol, nil)
     end)(1,2,"foo",4,5)
 ]],
-	"foo.-is not a subset of.-number"
+	"foo{any}{mismatch}{any}number"
 )
 analyze[[
     local function foo()

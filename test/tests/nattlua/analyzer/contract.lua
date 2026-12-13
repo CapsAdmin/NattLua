@@ -9,7 +9,7 @@ analyze(
 
     end
 ]],
-	"has no key \"unknown\""
+	"{no_key} \"unknown\""
 )
 analyze(
 	[[
@@ -22,7 +22,7 @@ analyze(
         return 1,2,3
     end
 ]],
-	"1.-is not a subset of.-string"
+	"1{any}{mismatch}{any}string"
 )
 analyze[[
     local type contract = {}
@@ -137,11 +137,11 @@ analyze([[
         if type(x) == "number" then x = "str" end
     end
     f(1)
-]], "string is not a subset of")
+]], "string {mismatch}")
 analyze([[
     local y: number | nil = _ as number | nil
     if y then y = "bad" end
-]], "string is not a subset of")
+]], "string {mismatch}")
 -- any assigned to a variable with a type is a value of that type
 analyze[[
     local function get(): any return 1 end

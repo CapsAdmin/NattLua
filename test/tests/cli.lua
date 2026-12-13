@@ -1,3 +1,4 @@
+local error_messages = require("nattlua.error_messages")
 local cli = require("nattlua.cli.init")
 local io = require("io")
 local colors = require("nattlua.cli.colors")
@@ -249,7 +250,7 @@ test(
 	function()
 		local output, code = run_check("local x: number = \"a\"\n")
 		assert(code == 1, "expected the check to fail, got exit code " .. tostring(code))
-		assert(count(output, "string is not a subset of number") == 1, output)
+		assert(count(output, "string " .. error_messages.phrases.mismatch .. " number") == 1, output)
 		local output, code = run_check("local x: number = 1\n")
 		assert(code == 0, "expected the check to succeed, got:\n" .. output)
 		assert(output == "exit:0\n", "expected nothing to be printed, got:\n" .. output)

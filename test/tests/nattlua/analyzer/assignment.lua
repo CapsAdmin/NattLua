@@ -50,7 +50,7 @@ analyze(
 
     local a: Foo = { a = 1 }    
 ]],
-	" is not a subset of "
+	" {mismatch} "
 )
 analyze(
 	[[
@@ -189,7 +189,7 @@ analyze(
     local f = nil
     t[f()] = 1
 ]],
-	"cannot be called"
+	"{cannot_be_called}"
 )
 analyze[[
     -- a variable without a type is not declared as the class of the instance it was given
@@ -214,7 +214,7 @@ analyze(
     local x: number = 1
     x = "a"
 ]],
-	"string is not a subset of number"
+	"string {mismatch} number"
 )
 analyze(
 	[[
@@ -222,5 +222,5 @@ analyze(
         p = "b"
     end
 ]],
-	"string is not a subset of number"
+	"string {mismatch} number"
 )

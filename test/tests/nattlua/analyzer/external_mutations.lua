@@ -268,7 +268,7 @@ analyze(
 
     outer({foo = 1, bar = 2})
 ]],
-	"has no key \"bar\""
+	"{no_key} \"bar\""
 )
 -- same table passed as two different arguments
 analyze[[

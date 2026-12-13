@@ -73,7 +73,7 @@ analyze(
     end
     attest.equal(test("bar"), 1337)
 ]],
-	"bar.- is not a subset of.-foo"
+	"bar{any}{mismatch}{any}foo"
 )
 analyze[[
     local function TypeToString<|T: any|>
