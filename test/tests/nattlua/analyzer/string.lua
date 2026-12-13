@@ -44,6 +44,11 @@ analyze[=[
     attest.equal(reverse_escape_string("hello\\nworld", "\""), "hello\nworld")
 ]=]
 analyze[[
+    attest.equal(#"a\\b", 3)
+    attest.equal("a\\nb", "a" .. "\\" .. "nb")
+    attest.equal("\\\\", "\92\92")
+]]
+analyze[[
     attest.equal("\x41\x41\065", "AAA")
     attest.equal("\065\065\x41", "AAA")
     attest.equal("\032\032\x41", "  A")

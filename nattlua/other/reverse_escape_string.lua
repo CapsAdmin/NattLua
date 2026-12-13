@@ -113,7 +113,8 @@ local function reverse_escape_string(str--[[#: string]])
 			end
 		end
 
-		pos = pos + 1
+		-- the character a replacement made at start is not an escape of its own
+		pos = start + 1
 	end
 
 	return str
