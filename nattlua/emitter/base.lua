@@ -18,7 +18,7 @@ local B = string.byte
 
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type ParserConfig = import("~/nattlua/parser/config.nlua")]]
 --[[#local type EmitterConfig = import("~/nattlua/emitter/config.nlua")]]
@@ -995,7 +995,7 @@ return function()
 		self:Emit(tostring(node:GetLastAssociatedType()))
 	end
 
-	function META:EmitExpressionIndex(node--[[#: Node]])
+	function META:EmitExpressionIndex(node--[[#: Nodes["expression_postfix_expression_index"] ]])
 		self:EmitExpression(node.left)
 
 		if node.safe_navigation then self:EmitToken(node.value) end
@@ -1159,11 +1159,19 @@ return function()
 
 	do
 		function META:EmitFunctionBody(node--[[#: Node]], inject_analyzer_function_code)
-			if node.identifiers_typesystem and not self.config.omit_invalid_code then
+			local typesystem_open = node.tokens["arguments_typesystem("]
+			local typesystem_close = node.tokens["arguments_typesystem)"]
+
+			if
+				node.identifiers_typesystem and
+				typesystem_open and
+				typesystem_close and
+				not self.config.omit_invalid_code
+			then
 				local emitted = self:StartEmittingInvalidLuaCode()
-				self:EmitToken(node.tokens["arguments_typesystem("])
+				self:EmitToken(typesystem_open)
 				self:EmitExpressionList(node.identifiers_typesystem)
-				self:EmitToken(node.tokens["arguments_typesystem)"])
+				self:EmitToken(typesystem_close)
 				self:StopEmittingInvalidLuaCode(emitted)
 			end
 
@@ -1187,14 +1195,13 @@ return function()
 			end
 		end
 
-		function META:EmitAnonymousFunction(node--[[#: Node]])
+		function META:EmitAnonymousFunction(node--[[#: Nodes["expression_function"] ]])
 			self:EmitToken(node.tokens["function"])
-			local distance = (node.tokens["end"].start - node.tokens["arguments)"].start)
 			self:EmitFunctionBody(node)
 			self:EmitToken(node.tokens["end"])
 		end
 
-		function META:EmitLocalFunction(node--[[#: Node]])
+		function META:EmitLocalFunction(node--[[#: Nodes["statement_local_function"] ]])
 			if node.tokens["const"] then
 				self:EmitToken(node.tokens["const"])
 			else
@@ -1209,7 +1216,7 @@ return function()
 			self:EmitToken(node.tokens["end"])
 		end
 
-		function META:EmitLocalAnalyzerFunction(node--[[#: Node]])
+		function META:EmitLocalAnalyzerFunction(node--[[#: Nodes["statement_local_analyzer_function"] ]])
 			self:EmitToken(node.tokens["local"])
 			self:Whitespace(" ")
 			self:EmitToken(node.tokens["analyzer"])
@@ -1221,7 +1228,7 @@ return function()
 			self:EmitToken(node.tokens["end"])
 		end
 
-		function META:EmitLocalTypeFunction(node--[[#: Node]])
+		function META:EmitLocalTypeFunction(node--[[#: Nodes["statement_local_type_function"] ]])
 			self:EmitToken(node.tokens["local"])
 			self:Whitespace(" ")
 			self:EmitToken(node.tokens["function"])
@@ -1256,7 +1263,7 @@ return function()
 			self:EmitToken(node.tokens["end"])
 		end
 
-		function META:EmitTernary(node--[[#: Node]])
+		function META:EmitTernary(node--[[#: Nodes["expression_ternary"] ]])
 			-- Native emission: condition ? then_expr : else_expr
 			-- LuaJIT 3+ supports ternary natively
 			self:EmitExpression(node.condition)
@@ -1273,7 +1280,7 @@ return function()
 			end
 		end
 
-		function META:EmitShortFunction(node--[[#: Node]])
+		function META:EmitShortFunction(node--[[#: Nodes["expression_short_function"] ]])
 			local has_pipes = type(node.tokens["|"]) == "table"
 			local has_double_pipe = type(node.tokens["||"]) == "table"
 
@@ -1312,7 +1319,7 @@ return function()
 			end
 		end
 
-		function META:EmitAnalyzerFunctionStatement(node--[[#: Node]])
+		function META:EmitAnalyzerFunctionStatement(node--[[#: Nodes["statement_analyzer_function"] ]])
 			if node.tokens["local"] then
 				self:EmitToken(node.tokens["local"])
 				self:Whitespace(" ")
@@ -1337,7 +1344,7 @@ return function()
 		end
 	end
 
-	function META:EmitTableExpressionValue(node--[[#: Node]])
+	function META:EmitTableExpressionValue(node--[[#: Nodes["sub_statement_table_expression_value"] ]])
 		self:EmitToken(node.tokens["["])
 		self:EmitExpression(node.key_expression)
 		self:EmitToken(node.tokens["]"])
@@ -1356,7 +1363,7 @@ return function()
 		self:EmitExpression(node.value_expression)
 	end
 
-	function META:EmitTableKeyValue(node--[[#: Node]])
+	function META:EmitTableKeyValue(node--[[#: Nodes["sub_statement_table_key_value"] ]])
 		self:EmitToken(node.tokens["identifier"])
 
 		if node.tokens[":"] then
@@ -1386,11 +1393,11 @@ return function()
 		end
 	end
 
-	function META:EmitEmptyUnion(node--[[#: Node]])
+	function META:EmitEmptyUnion(node--[[#: Nodes["expression_empty_union"] ]])
 		self:EmitToken(node.tokens["|"])
 	end
 
-	function META:EmitTuple(node--[[#: Node]])
+	function META:EmitTuple(node--[[#: Nodes["expression_tuple"] ]])
 		self:EmitToken(node.tokens["("])
 		self:EmitExpressionList(node.expressions)
 
@@ -1403,7 +1410,7 @@ return function()
 		self:EmitToken(node.tokens[")"])
 	end
 
-	function META:EmitVararg(node--[[#: Node]])
+	function META:EmitVararg(node--[[#: Nodes["expression_vararg"] ]])
 		self:EmitToken(node.tokens["..."])
 
 		if node.value then self:EmitExpression(node.value) end
@@ -1486,7 +1493,7 @@ return function()
 			["!"] = "not ",
 		}
 
-		function META:EmitPrefixOperator(node--[[#: Node]])
+		function META:EmitPrefixOperator(node--[[#: Nodes["expression_prefix_operator"] ]])
 			local func_chunks = not self.config.skip_translation and
 				node.environment == "runtime" and
 				runtime_syntax:GetFunctionForPrefixOperator(node.value)
@@ -1521,7 +1528,7 @@ return function()
 			["!="] = "~=",
 		}
 
-		function META:EmitBinaryOperator(node--[[#: Node]])
+		function META:EmitBinaryOperator(node--[[#: Nodes["expression_binary_operator"] ]])
 			local func_chunks = not self.config.skip_translation and
 				node.environment == "runtime" and
 				runtime_syntax:GetFunctionForBinaryOperator(node.value)
@@ -1600,7 +1607,7 @@ return function()
 		end
 	end
 
-	function META:EmitPostfixOperator(node--[[#: Node]])
+	function META:EmitPostfixOperator(node--[[#: Nodes["expression_postfix_operator"] ]])
 		local func_chunks = node.environment == "runtime" and
 			runtime_syntax:GetFunctionForPostfixOperator(node.value)
 		-- no such thing as postfix operator in lua,
@@ -1619,7 +1626,7 @@ return function()
 		self:PopForcedLineBreaking()
 	end
 
-	function META:EmitIfStatement(node--[[#: Node]])
+	function META:EmitIfStatement(node--[[#: Nodes["statement_if"] ]])
 		local short = not (self:ShouldLineBreakNode(node)--[[# as boolean]])
 
 		for i = 1, #node.statements do
@@ -1660,7 +1667,7 @@ return function()
 		self:EmitToken(node.tokens["end"])
 	end
 
-	function META:EmitGenericForStatement(node--[[#: Node]])
+	function META:EmitGenericForStatement(node--[[#: Nodes["statement_generic_for"] ]])
 		self:EmitToken(node.tokens["for"])
 		self:Whitespace(" ")
 		self:EmitIdentifierList(node.identifiers)
@@ -1679,7 +1686,7 @@ return function()
 		self:EmitToken(node.tokens["end"])
 	end
 
-	function META:EmitNumericForStatement(node--[[#: Node]])
+	function META:EmitNumericForStatement(node--[[#: Nodes["statement_numeric_for"] ]])
 		self:EmitToken(node.tokens["for"])
 		self:PushLoop(node)
 		self:Whitespace(" ")
@@ -1698,7 +1705,7 @@ return function()
 		self:EmitToken(node.tokens["end"])
 	end
 
-	function META:EmitWhileStatement(node--[[#: Node]])
+	function META:EmitWhileStatement(node--[[#: Nodes["statement_while"] ]])
 		self:EmitToken(node.tokens["while"])
 		self:EmitLineBreakableExpression(node.expression)
 		self:EmitToken(node.tokens["do"])
@@ -1711,7 +1718,7 @@ return function()
 		self:EmitToken(node.tokens["end"])
 	end
 
-	function META:EmitRepeatStatement(node--[[#: Node]])
+	function META:EmitRepeatStatement(node--[[#: Nodes["statement_repeat"] ]])
 		self:EmitToken(node.tokens["repeat"])
 		self:PushLoop(node)
 		self:Whitespace("\n")
@@ -1725,27 +1732,27 @@ return function()
 		self:EmitExpression(node.expression)
 	end
 
-	function META:EmitLabelStatement(node--[[#: Node]])
+	function META:EmitLabelStatement(node--[[#: Nodes["statement_goto_label"] ]])
 		self:EmitToken(node.tokens["::"])
 		self:EmitToken(node.tokens["identifier"])
 		self:EmitToken(node.tokens["::"])
 	end
 
-	function META:EmitGotoStatement(node--[[#: Node]])
+	function META:EmitGotoStatement(node--[[#: Nodes["statement_goto"] ]])
 		self:EmitToken(node.tokens["goto"])
 		self:Whitespace(" ")
 		self:EmitToken(node.tokens["identifier"])
 	end
 
-	function META:EmitBreakStatement(node--[[#: Node]])
+	function META:EmitBreakStatement(node--[[#: Nodes["statement_break"] ]])
 		self:EmitToken(node.tokens["break"])
 	end
 
-	function META:EmitContinueStatement(node--[[#: Node]])
+	function META:EmitContinueStatement(node--[[#: Nodes["statement_continue"] ]])
 		self:EmitToken(node.tokens["continue"])
 	end
 
-	function META:EmitDoStatement(node--[[#: Node]])
+	function META:EmitDoStatement(node--[[#: Nodes["statement_do"] ]])
 		self:EmitToken(node.tokens["do"])
 		self:Whitespace("\n")
 		self:EmitBlock(node.statements)
@@ -1754,7 +1761,7 @@ return function()
 		self:EmitToken(node.tokens["end"])
 	end
 
-	function META:EmitReturnStatement(node--[[#: Node]])
+	function META:EmitReturnStatement(node--[[#: Nodes["statement_return"] ]])
 		self:EmitToken(node.tokens["return"])
 
 		if node.expressions[1] then
@@ -1787,7 +1794,7 @@ return function()
 		return is_followed_by_parenthesis(node)
 	end
 
-	function META:EmitSemicolonStatement(node--[[#: Node]])
+	function META:EmitSemicolonStatement(node--[[#: Nodes["statement_semicolon"] ]])
 		if self.config.no_semicolon and not self:IsSemicolonNeeded(node) then
 			self:EmitToken(node.tokens[";"], "")
 		else
@@ -2084,7 +2091,7 @@ return function()
 				self:EmitTypeExpression(exp)
 
 				if i ~= #node.return_types then
-					self:EmitToken(exp.tokens[","])
+					self:EmitToken(assert(exp.tokens[","]))
 					self:Whitespace(" ")
 				end
 			end
@@ -2208,7 +2215,7 @@ return function()
 			if node.right then self:EmitTypeExpression(node.right) end
 		end
 
-		function META:EmitTableType(node--[[#: Node]])
+		function META:EmitTableType(node--[[#: Nodes["expression_type_table"] ]])
 			local tree = node
 			self:EmitToken(tree.tokens["{"])
 			local newline = self:ShouldLineBreakNode(tree)
@@ -2518,7 +2525,7 @@ return function()
 	end
 
 	do
-		function META:EmitLSXExpression(node--[[#: Node]])
+		function META:EmitLSXExpression(node--[[#: Nodes["expression_lsx"] ]])
 			self:EmitToken(node.tokens["<"])
 			self:EmitExpression(node.tag)
 			local len = 0
@@ -2608,7 +2615,7 @@ return function()
 			end
 		end
 
-		function META:EmitTranspiledLSXExpression(node--[[#: Node]])
+		function META:EmitTranspiledLSXExpression(node--[[#: Nodes["expression_lsx"] ]])
 			self:EmitToken(node.tokens["<"], "LSX(")
 			self:EmitExpression(node.tag)
 			self:Emit(",")
@@ -2681,7 +2688,7 @@ return function()
 	end
 
 	-- the emitter of c declarations has this, the emitter of code does not emit them
-	function META:EmitCDeclaration(node--[[#: Node]])--[[#: nil]] end
+	function META:EmitCDeclaration(node--[[#: Nodes["expression_c_declaration"] ]])--[[#: nil]] end
 
 	function META:TranslateToken(token--[[#: Token]])
 		return nil
