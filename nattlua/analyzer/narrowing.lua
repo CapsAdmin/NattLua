@@ -258,8 +258,8 @@ local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil
 
 	if is_empty(old) and is_empty(new) then return "same" end
 
-	local new_in_old = shared.IsSubsetOf(new, old)
-	local old_in_new = shared.IsSubsetOf(old, new)
+	local new_in_old = shared.IsSubsetOfWithoutReason(new, old)
+	local old_in_new = shared.IsSubsetOfWithoutReason(old, new)
 
 	if new_in_old and old_in_new then
 		-- any is a subset of everything and everything of it, but false | any is not any when it is known not to be false,
@@ -752,11 +752,11 @@ local function apply(
 					else
 						for _, own in ipairs(members(field)) do
 							for _, value in ipairs(members(obj)) do
-								if own == value or shared.IsSubsetOf(own, value) then
+								if own == value or shared.IsSubsetOfWithoutReason(own, value) then
 									kept:AddType(own)
 
 									break
-								elseif shared.IsSubsetOf(value, own) then
+								elseif shared.IsSubsetOfWithoutReason(value, own) then
 									-- string narrowed to "a" is "a"
 									kept:AddType(value)
 

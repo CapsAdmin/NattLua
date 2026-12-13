@@ -322,9 +322,7 @@ end
 
 function META:HasTypeObject(obj--[[#: TBaseType]])
 	for i, v in ipairs(self.Data) do
-		local ok, reason = shared.IsSubsetOf(obj, v)
-
-		if ok then return v end
+		if shared.IsSubsetOfWithoutReason(obj, v) then return v end
 	end
 
 	return false

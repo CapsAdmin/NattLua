@@ -17,6 +17,11 @@ local MAX_TYPE_LENGTH = 300
 -- many characters: what it gives is then longer than it, and the same as the whole text up to it. A
 -- message only shows the start of a large type, which is then all that is made of it
 error_messages.type_string_limit = false--[[# as false | number]]
+-- while a subset check runs quietly (see shared.IsSubsetOf) the reasons it builds are not kept, as most checks that
+-- fail are tries of one member of a union among others, so the builders it uses give this instead
+error_messages.quiet = false--[[# as boolean]]
+local QUIET = {"(the reason was not kept)"}--[[# as Reason]]
+error_messages.QUIET = QUIET
 
 local function type_to_string(obj--[[#: any]])--[[#: string]]
 	local prev = error_messages.type_string_limit
@@ -63,6 +68,8 @@ function error_messages.ErrorMessageToString(tbl--[[#: any]])--[[#: string]]
 end
 
 function error_messages.because(msg--[[#: Reason]], reason--[[#: Reason | string]])--[[#: Reason]]
+	if error_messages.quiet then return QUIET end
+
 	-- a reason that is the message again explains nothing
 	if type(reason) == "table" and #reason == #msg then
 		local same = true
@@ -92,6 +99,8 @@ function error_messages.return_(i--[[#: number]], reason--[[#: Reason | string]]
 end
 
 function error_messages.table_key(reason--[[#: Reason | string]])
+	if error_messages.quiet then return QUIET end
+
 	return {"the key", reason}
 end
 
@@ -100,6 +109,8 @@ function error_messages.unknown_special_field(key--[[#: any]])--[[#: Reason]]
 end
 
 function error_messages.table_value(reason--[[#: Reason | string]])
+	if error_messages.quiet then return QUIET end
+
 	return {"the value", reason}
 end
 
@@ -112,6 +123,8 @@ do -- string pattern
 	end
 
 	function error_messages.string_pattern_match_fail(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+		if error_messages.quiet then return QUIET end
+
 		return {
 			"cannot find",
 			a,
@@ -122,6 +135,8 @@ do -- string pattern
 	end
 
 	function error_messages.string_pattern_type_mismatch(a--[[#: any]])--[[#: Reason]]
+		if error_messages.quiet then return QUIET end
+
 		return {
 			"to compare against a string pattern,",
 			a,
@@ -134,16 +149,22 @@ end
 do -- type errors
 	-- proper subset is the same as <, while subset is the same as <=
 	function error_messages.invalid_table_index(val--[[#: any]])--[[#: Reason]]
+		if error_messages.quiet then return QUIET end
+
 		return {"table index is", val}
 	end
 end
 
 do -- modifier errors
 	function error_messages.unique_type_type_mismatch(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+		if error_messages.quiet then return QUIET end
+
 		return {a, "is a unique type but", b, "is not"}
 	end
 
 	function error_messages.unique_type_mismatch(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+		if error_messages.quiet then return QUIET end
+
 		return {a, "is not the same unique type as", b}
 	end
 
@@ -168,6 +189,8 @@ do -- index errors
 	end
 
 	function error_messages.table_index(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+		if error_messages.quiet then return QUIET end
+
 		return {a, "has no key", b}
 	end
 
@@ -178,6 +201,8 @@ do -- index errors
 	end
 
 	function error_messages.key_not_in_contract(key--[[#: any]], contract--[[#: any]])--[[#: Reason]]
+		if error_messages.quiet then return QUIET end
+
 		return {"the key", key, "is not allowed by", contract}
 	end
 
@@ -190,6 +215,8 @@ do -- index errors
 	end
 
 	function error_messages.missing_index(i--[[#: number]])--[[#: Reason]]
+		if error_messages.quiet then return QUIET end
+
 		return {"index", i, "does not exist"}
 	end
 
@@ -200,6 +227,8 @@ end
 
 do -- union errors
 	function error_messages.union_key_empty()--[[#: Reason]]
+		if error_messages.quiet then return QUIET end
+
 		return {"union key is empty"}
 	end
 
@@ -214,10 +243,14 @@ end
 
 do -- subset errors
 	function error_messages.table_subset(a_key--[[#: any]], b_key--[[#: any]], a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+		if error_messages.quiet then return QUIET end
+
 		return {"[", a_key, "]", a, "is not a subset of", "[", b_key, "]", b}
 	end
 
 	function error_messages.subset(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+		if error_messages.quiet then return QUIET end
+
 		return {a, "is not a subset of", b}
 	end
 end

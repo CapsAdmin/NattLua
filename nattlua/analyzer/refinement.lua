@@ -382,7 +382,7 @@ local function overlaps(a--[[#: TypeObject]], b--[[#: TypeObject]], b_any_is_unk
 			if x.Type == "any" then return true end
 
 			if y.Type ~= "any" or not b_any_is_unknown then
-				if y.Type == "any" or shared.IsSubsetOf(x, y) or shared.IsSubsetOf(y, x) then
+				if y.Type == "any" or shared.IsSubsetOfWithoutReason(x, y) or shared.IsSubsetOfWithoutReason(y, x) then
 					return true
 				end
 			end
@@ -503,12 +503,12 @@ local function intersect(current--[[#: TypeObject]], known--[[#: TypeObject]])--
 				any_value and
 				not both_any or
 				not any_value and
-				shared.IsSubsetOf(member, value)
+				shared.IsSubsetOfWithoutReason(member, value)
 			then
 				table.insert(out, member)
 
 				break
-			elseif not any_value and shared.IsSubsetOf(value, member) then
+			elseif not any_value and shared.IsSubsetOfWithoutReason(value, member) then
 				table.insert(out, value)
 
 				break

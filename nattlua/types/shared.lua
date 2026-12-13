@@ -229,7 +229,7 @@ local is_subset_of
 -- tables and unions can be made of themselves, like a type whose fields are a union of it and others. A pair that
 -- is being compared already is a subset where it comes up again, and what a check found is kept for the rest of
 -- it, so it does not compare the same pairs over and over
-function shared.IsSubsetOf(
+local function subset_cached(
 	a--[[#: TBaseType]],
 	b--[[#: TBaseType]],
 	visited--[[#: any]],
@@ -272,6 +272,55 @@ function shared.IsSubsetOf(
 	if not ok then results[b] = reason end
 
 	return ok, reason
+end
+
+do
+	-- false outside of a check, "quiet" while a check runs without keeping reasons, "loud" while one that failed runs
+	-- again for its reason
+	local mode = false--[[# as false | "quiet" | "loud"]]
+
+	-- a check runs quietly first, as most that fail are tries that are not reported (one member of a union among
+	-- others, a narrowing that compares). One that fails runs again for the reason, which is then what it says
+	function shared.IsSubsetOf(
+		a--[[#: TBaseType]],
+		b--[[#: TBaseType]],
+		visited--[[#: any]],
+		max_length--[[#: nil | number]]
+	)--[[#: (true, string | nil) | (false, Reason | string)]]
+		if mode then return subset_cached(a, b, visited, max_length) end
+
+		if a == b then return true end
+
+		mode = "quiet"
+		error_messages.quiet = true
+		local ok, reason = subset_cached(a, b, visited, max_length)
+		error_messages.quiet = false
+
+		if ok then
+			mode = false
+			return ok, reason
+		end
+
+		mode = "loud"
+		-- what the quiet check found of pairs has no reasons
+		ok, reason = subset_cached(a, b, nil, max_length)
+		mode = false
+		return ok, reason
+	end
+
+	-- whether a is a subset of b, for a caller that does not say why it is not
+	function shared.IsSubsetOfWithoutReason(a--[[#: TBaseType]], b--[[#: TBaseType]])--[[#: boolean]]
+		if mode then return subset_cached(a, b) and true or false end
+
+		if a == b then return true end
+
+		mode = "quiet"
+		error_messages.quiet = true
+		local ok = subset_cached(a, b)
+		error_messages.quiet = false
+		mode = false
+		return ok and true or false
+	end
 end
 
 function is_subset_of(
@@ -616,8 +665,10 @@ function is_subset_of(
 							break
 						end
 
-						reasons = reasons or {}--[[# as List<|Reason | string|>]]
-						reasons[i] = reason
+						if not error_messages.quiet then
+							reasons = reasons or {}--[[# as List<|Reason | string|>]]
+							reasons[i] = reason
+						end
 					end
 				end
 

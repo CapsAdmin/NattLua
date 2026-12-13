@@ -74,8 +74,8 @@ local function new_view(self--[[#: Analyzer]], arg--[[#: TTable]], contract--[[#
 					if
 						j ~= i and
 						other.Type == "table" and
-						shared.IsSubsetOf(member, other) and
-						not (j > i and shared.IsSubsetOf(other, member))
+						shared.IsSubsetOfWithoutReason(member, other) and
+						not (j > i and shared.IsSubsetOfWithoutReason(other, member))
 					then
 						included = true
 

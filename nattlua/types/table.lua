@@ -735,7 +735,7 @@ function META:HasKey(key--[[#: TBaseType]])--[[#: boolean]]
 
 	for i, keyval in ipairs(self.Data) do
 		if not (skip_literals and is_other_literal_key(key, keyval.key)) then
-			if shared.Equal(key, keyval.key) or shared.IsSubsetOf(key, keyval.key) then
+			if shared.Equal(key, keyval.key) or shared.IsSubsetOfWithoutReason(key, keyval.key) then
 				return true
 			end
 		end
