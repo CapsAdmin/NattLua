@@ -396,7 +396,7 @@ return function()
 	end
 
 	function META:AddTokens(tokens--[[#: {[1 .. inf] = Token}]])--[[#: nil]]
-		local eof = table.remove(self.tokens)
+		local eof = assert(table.remove(self.tokens))
 
 		for i, token in ipairs(tokens) do
 			if token.type == "end_of_file" then break end
