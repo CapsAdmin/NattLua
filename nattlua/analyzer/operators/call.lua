@@ -62,6 +62,8 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 		self = truthy_union
 	end
 
+	-- every member is a function that is only a signature, which the arguments are matched against one by one
+	local overloads = {}--[[# as List<|TFunction|>]]
 	local is_overload = true
 
 	for _, obj in ipairs(self.Data) do
@@ -70,16 +72,17 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 
 			break
 		end
+
+		--[[#§_G.TEMP_GLOBAL = true]]
+		table_insert(overloads, obj)
 	end
 
+	--[[#§_G.TEMP_GLOBAL = nil]]
 	if is_overload then
 		local errors = {}--[[# as Reason]]
 
-		for _, obj in ipairs(self.Data) do
-			if
-				obj.Type == "function" and
-				input:GetElementCount() < obj:GetInputSignature():GetMinimumLength()
-			then
+		for _, obj in ipairs(overloads) do
+			if input:GetElementCount() < obj:GetInputSignature():GetMinimumLength() then
 				table_insert(
 					errors,
 					{
@@ -89,15 +92,13 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 						obj:GetInputSignature(),
 					}
 				)
-			else
-				if input:IsSubsetOfTuple(obj:GetInputSignature()) then
-					local arguments = needs_input_copy(obj) and input:Copy() or input
-					local res, reason = analyzer:Call(obj, arguments, call_node, true)
+			elseif input:IsSubsetOfTuple(obj:GetInputSignature()) then
+				local arguments = needs_input_copy(obj) and input:Copy() or input
+				local res, reason = analyzer:Call(obj, arguments, call_node, true)
 
-					if res then return res end
+				if res then return res end
 
-					if reason then table_insert(errors, reason) end
-				end
+				if reason then table_insert(errors, reason) end
 			end
 		end
 
@@ -192,7 +193,7 @@ do
 				then
 					local func = a
 
-					if func.Type == "union" then func = a:GetType("function") end
+					if func.Type == "union" then func = func:GetType("function") end
 
 					if func then
 						b:SetArgumentsInferred(true)
