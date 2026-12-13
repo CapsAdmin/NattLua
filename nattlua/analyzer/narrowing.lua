@@ -53,7 +53,8 @@ META.__index = META
 }]]
 -- the refinements that variables are one of together, or what a variable is of others it was worked out of (derived)
 --[[#local type Fact = {
-	worlds = List<|Refinement|>,
+	-- there is always one world at least
+	worlds = {[1] = Refinement, [number] = Refinement},
 	derived = nil | {node = Node, result = Path, left = Path | TypeObject, right = Path | TypeObject},
 	scope = any,
 	dead = boolean,
