@@ -313,16 +313,31 @@ do
 
 	-- a value of a type, and not the type itself, which what is written to the value would change
 	function META:NewValueOfType(obj--[[#: TypeObject]])--[[#: TypeObject]]
+		if obj.Type == "deferred" and obj:IsResolved() then obj = obj:Unwrap() end
+
 		if obj.Type == "table" then return obj:NewInstance() end
 
-		if obj.Type == "union" and obj:HasType("table") then
-			local union = Union()
+		if obj.Type == "union" then
+			local members = obj:GetResolvedData()
+			local has_table = false
 
-			for _, member in ipairs(obj:GetData()) do
-				union:AddType(member.Type == "table" and member:NewInstance() or member)
+			for _, member in ipairs(members) do
+				if member.Type == "table" then
+					has_table = true
+
+					break
+				end
 			end
 
-			return union
+			if has_table then
+				local union = Union()
+
+				for _, member in ipairs(members) do
+					union:AddType(member.Type == "table" and member:NewInstance() or member)
+				end
+
+				return union
+			end
 		end
 
 		return obj

@@ -43,7 +43,8 @@ local function pop_receiver_contracts(self--[[#: Analyzer]])
 
 			-- what the method wrote is only known as its contract says
 			for _, key in ipairs(written) do
-				self:MutateTable(arg, key, contract:Get(key) or Any())
+				local declared = contract:Get(key)
+				self:MutateTable(arg, key, declared and self:NewValueOfType(declared) or Any())
 			end
 		else
 			-- the method only looked at it
@@ -233,10 +234,13 @@ local function values_of_return_type(obj--[[#: TFunction]], output_signature--[[
 	local map = {}
 
 	for _, declared in ipairs(output_signature:GetData()) do
+		-- a type that is declared before what it is, like TypeObject, is the tables it is
+		if declared.Type == "deferred" and declared:IsResolved() then declared = declared:Unwrap() end
+
 		if declared.Type == "table" then
 			map[declared] = declared:NewInstance()
 		elseif declared.Type == "union" then
-			for _, member in ipairs(declared:GetData()) do
+			for _, member in ipairs(declared:GetResolvedData()) do
 				if member.Type == "table" then map[member] = member:NewInstance() end
 			end
 		end
@@ -551,6 +555,18 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 				if argument.Type == "any" and argument.Type ~= contract.Type then
 					input:Set(i, get_argument_value(self, argument, contract))
+				elseif
+					argument == contract and
+					(
+						argument.Type == "table" and
+						argument:IsClassType() or
+						argument.Type == "union" and
+						argument:HasClassType()
+					)
+				then
+					-- a function that is analyzed with the type of a parameter that takes what it is given as it is would write
+					-- to the class type
+					input:Set(i, self:NewValueOfType(argument))
 				end
 			end
 		end

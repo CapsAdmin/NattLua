@@ -262,7 +262,8 @@ do
 		local out
 
 		for i, arg in ipairs(input:GetData()) do
-			if arg.Type == "table" and not (receiver and i == 1) then
+			-- a class type is not a value, what it is passed to can't change it
+			if arg.Type == "table" and not arg:IsClassType() and not (receiver and i == 1) then
 				local contract = signature:GetWithNumber(i)
 
 				if
@@ -288,7 +289,8 @@ do
 		-- it is already as wide as the function could have made it
 		if current and shared.Equal(current, val) then return end
 
-		analyzer:MutateTable(arg, key, val)
+		-- what it is declared as is what it can be, and not the tables that are declared
+		analyzer:MutateTable(arg, key, analyzer:NewValueOfType(val))
 	end
 
 	local function widen_table_arguments(analyzer--[[#: Analyzer]], args--[[#: List<|any|>]])

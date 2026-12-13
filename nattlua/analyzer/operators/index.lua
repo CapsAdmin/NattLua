@@ -225,7 +225,16 @@ local function index_table(
 			end
 		end
 
-		if val.Type == "union" then val = val:Copy(nil, true) end
+		-- a value of what the field is declared as, and not the tables that are declared
+		if val.Type == "union" or val.Type == "deferred" then
+			local made = analyzer:NewValueOfType(val)
+
+			if made ~= val then
+				val = made
+			elseif val.Type == "union" then
+				val = val:Copy(nil, true)
+			end
+		end
 
 		--TODO: this seems wrong, but it's for deferred analysis maybe not clearing up muations?
 		if self.mutator:HasMutations() then
