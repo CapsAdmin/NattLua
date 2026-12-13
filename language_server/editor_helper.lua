@@ -335,10 +335,12 @@ function META:RefreshDirtyFiles()--[[#: boolean]]
 	local due = {}--[[# as List<|string|>]]
 
 	for path in pairs(self.DirtyFiles) do
+		local since = self.DirtySince[path]
+
 		if
+			since and
 			self:IsRefreshedWhenIdle(path) and
-			self.DirtySince[path] and
-			self:GetTime() - self.DirtySince[path] >= (self.InteractiveRefreshDelay or 0)
+			self:GetTime() - since >= (self.InteractiveRefreshDelay or 0)
 		then
 			table.insert(due, path)
 		end
@@ -364,7 +366,9 @@ function META:GetFile(path--[[#: string]])--[[#: FileData]]
 		-- a document that is open and is not seen is not loaded
 		if not self.LoadedFiles[path] and self.OpenFiles[path] then self:EnsureParsed(path) end
 
-		if not self.LoadedFiles[path] then
+		local loaded = self.LoadedFiles[path]
+
+		if not loaded then
 			self:DebugLog("[ " .. path .. " ] is not loaded")
 			self:DebugLog("=== these are loaded ===")
 
@@ -376,7 +380,7 @@ function META:GetFile(path--[[#: string]])--[[#: FileData]]
 			error(path .. " not loaded", 2)
 		end
 
-		return self.LoadedFiles[path]
+		return loaded
 	end
 
 	function META:IsParsed(path--[[#: string]])--[[#: boolean]]
@@ -740,7 +744,7 @@ function META:CompileFile(
 
 						local root_code = assert(root.code)
 						self:SetFileContent(root.parser.config.file_path, root_code:GetString())
-						self:LoadFile(root.parser.config.file_path, root_code, root.lexer_tokens, root.parser.compiler or compiler)
+						self:LoadFile(root.parser.config.file_path, root_code, assert(root.lexer_tokens), root.parser.compiler or compiler)
 						diagnostics[root.parser.config.file_path] = diagnostics[root.parser.config.file_path] or {}
 					end
 				end

@@ -135,7 +135,7 @@ local function where_any_comes_from(analyzer--[[#: any]], report--[[#: Report]],
 	end
 
 	if node.Type == "expression_binary_operator" or node.Type == "expression_prefix_operator" then
-		return {kind = "operator " .. node.value.sub_type, source = location(node)}
+		return {kind = "operator " .. assert(node.value.sub_type), source = location(node)}
 	end
 
 	return {kind = node.Type, source = location(node)}
