@@ -220,9 +220,13 @@ function META:__tostring()--[[#: string]]
 				-- what is analyzed in the call makes its text of types whole (a union is told apart by it)
 				local limit = error_messages.type_string_limit
 				error_messages.type_string_limit = false
+				-- what the text of a type says is not what the program being analyzed does, so it reports nothing
+				local suppressed = analyzer.SuppressDiagnostics
+				analyzer.SuppressDiagnostics = true
 				local str = (
 					analyzer
 				):GetFirstValue(call(analyzer, func, Tuple({self})))
+				analyzer.SuppressDiagnostics = suppressed
 				error_messages.type_string_limit = limit
 
 				if str and str.Type == "string" and str:IsLiteral() then
