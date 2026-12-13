@@ -31,7 +31,7 @@ local phrases = {
 	because = "because",
 	no_key = "has no key",
 	key_not_allowed = "is not allowed by",
-	the_key = "the key",
+	the_key = "key",
 	the_value = "the value",
 	cannot_index = "cannot index",
 	cannot_be_called = "cannot be called",
@@ -46,14 +46,18 @@ error_messages.phrases = phrases
 -- literally in a Lua pattern, without it the text is for a plain comparison. {any} is any text, for a pattern
 function error_messages.ExpandPhrases(text--[[#: string]], escape--[[#: boolean | nil]])--[[#: string]]
 	return (
-		text:gsub("{([%l_]+) ?(%d*)}", function(name, number)
+		text:gsub("{([%l_]+) ?(%d*)}", function(name--[[#: string]], number--[[#: string]])--[[#: string]]
 			if name == "any" and escape ~= false then return ".-" end
 
-			local phrase = phrases[name]
+			local entry = phrases[name]
 
-			if not phrase then error("unknown phrase {" .. name .. "}", 2) end
+			if not entry then error("unknown phrase {" .. name .. "}", 2) end
 
-			if type(phrase) == "function" then phrase = phrase(tonumber(number)) end
+			local phrase = (
+				type(entry) == "function" and
+				entry(tonumber(number)--[[# as number]]) or
+				entry
+			)--[[# as string]]
 
 			if escape == false then return phrase end
 
