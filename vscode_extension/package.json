@@ -105,6 +105,11 @@
           "default": false,
           "description": "Append the compiler stack trace of where each diagnostic was reported to its message. For debugging NattLua itself."
         },
+        "nattlua.debugHover": {
+          "type": "boolean",
+          "default": false,
+          "description": "Add the compiler's view of the token (upvalue mutations, scopes, parent nodes) to hovers. For debugging NattLua itself."
+        },
         "nattlua.removeUnusedOnSave": {
           "type": "boolean",
           "default": false,

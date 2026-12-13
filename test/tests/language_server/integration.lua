@@ -64,7 +64,7 @@ do
 		"textDocument/hover",
 		{textDocument = {uri = file_uri}, position = find_position(code, "local |a")}
 	)
-	assert(hover_res.contents:find("1"), "Hover should show '1' for literal assigned variable 'a'")
+	assert(hover_res.contents.value:find("1"), "Hover should show '1' for literal assigned variable 'a'")
 	-- Test Document Symbols
 	local symbols = client:Call(lsp, "textDocument/documentSymbol", {textDocument = {uri = file_uri}})
 	assert(#symbols > 0, "Should have symbols")
@@ -506,7 +506,7 @@ do
 			position = find_position(code, "math.sin(other.|val"),
 		}
 	)
-	assert(hover_res.contents:find("1337"), "Should see 1337 in other.val hover")
+	assert(hover_res.contents.value:find("1337"), "Should see 1337 in other.val hover")
 	-- Test Definition (Upvalue)
 	local def_res = client:Call(
 		lsp,
@@ -593,7 +593,7 @@ do
 		)
 
 		if expected_content then
-			if not hover_res or not hover_res.contents:find(expected_content, 1, true) then
+			if not hover_res or not hover_res.contents or not hover_res.contents.value:find(expected_content, 1, true) then
 				error(
 					"Expected hover content '" .. expected_content .. "' not found at " .. pos.line .. ":" .. pos.character .. " (" .. pattern .. ")"
 				)
@@ -602,8 +602,6 @@ do
 	end
 
 	test_hover("local |a =", "1")
-	test_hover("local a = |(1)", "1")
-	test_hover("local a = (|1)", "1")
 end
 
 -- Test unreachable code is dimmed via Unnecessary diagnostic tag

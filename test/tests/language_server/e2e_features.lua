@@ -110,6 +110,41 @@ test("a diagnostic message has no compiler stack trace unless it is asked for", 
 	end, {env = {NATTLUA_LSP_DIAGNOSTIC_TRACE = "1"}})
 end)
 
+test("a hover is the declaration of what is hovered, and the compiler's view only when it is asked for", function()
+	local text = "local function add(a: number, b: number)\n\treturn a + b\nend\n\nlocal x = add(1, 2)\nlocal s = \"a\\\\b\"\nlocal y = x\n"
+
+	local function hover(client, document, pattern)
+		local result = client:Request("textDocument/hover", at(document, pattern))
+		return result.contents and result.contents.value, result
+	end
+
+	session(function(client)
+		local document = open(client, "main.nlua", text)
+		local value, result = hover(client, document, "local function |add")
+		assert(result.contents.kind == "markdown")
+		assert(value == "```lua\nlocal add: function=(number, number)>(number,)\n```", value)
+		assert(A.TextOfRange(document.text, result.range) == "add")
+		A.Range(result.range)
+		value = hover(client, document, "return |a")
+		assert(value == "```lua\n(parameter) a: number\n```", value)
+		value = hover(client, document, "local y = |x")
+		assert(value == "```lua\nlocal x: number\n```", value)
+		-- a backslash is shown as it is
+		value = hover(client, document, "local |s")
+		assert(value == "```lua\nlocal s: \"a\\b\"\n```", value)
+		-- what is not a token under the cursor shows nothing
+		value = hover(client, document, "local x =| add(1, 2)")
+		assert(value == nil, tostring(value))
+	end)
+	session(function(client)
+		local document = open(client, "main.nlua", text)
+		local value = hover(client, document, "local y = |x")
+		assert(value:find("```lua\nlocal x: number\n```", 1, true) == 1)
+		assert(value:find("mutations:", 1, true), value)
+		assert(value:find("parent nodes:", 1, true), value)
+	end, {env = {NATTLUA_LSP_DEBUG_HOVER = "1"}})
+end)
+
 test("an error that is still there after the text is changed is never reported as gone", function()
 	session(function(client)
 		local document = open(client, "main.nlua", "local b: string = 1\n")

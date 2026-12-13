@@ -375,6 +375,12 @@ function editor_helper:OnClearDiagnostics(path--[[#: string]])
 	}
 end
 
+-- the hover shows the compiler's own view of the token (mutations, scopes, nodes) under the type
+local function with_debug_hover()
+	return os.getenv("NATTLUA_LSP_DEBUG_HOVER") or
+		(editor_helper.workspace_config and editor_helper.workspace_config.debugHover)
+end
+
 function editor_helper:OnDiagnostics(path--[[#: string]], data--[[#: List<|Diagnostic|>]])
 	local DiagnosticSeverity = {
 		error = 1,
@@ -1029,115 +1035,98 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 
 	local data = editor_helper:GetHover(path, byte_position(path, params.position))
 
-	if not data then return {} end
+	if not data or not data.obj then return {} end
 
-	local markdown = ""
+	local code = data.token.parent and data.token.parent.Code
 
-	local function add_line(str--[[#: string]])--[[#: nil]]
-		markdown = markdown .. str .. "\n\n"
+	if not code then return {} end
+
+	-- a token near the cursor is found when the cursor is on whitespace, which should not show anything
+	local range = get_range(code, data.token.start, data.token.stop)
+	local position = params.position
+
+	if
+		position.line < range.start.line or
+		position.line > range["end"].line or
+		(position.line == range.start.line and position.character < range.start.character) or
+		(position.line == range["end"].line and position.character >= range["end"].character)
+	then
+		return {}
 	end
 
-	local function add_code(str--[[#: any]])--[[#: nil]]
-		add_line("```lua\n" .. tostring(str) .. "\n```")
-	end
+	local obj = data.obj
+	local text = tostring(obj)
 
-	if data.obj then
-		add_line("main type:")
-		add_code("\t" .. tostring(data.obj))
-		local upvalue = data.obj:GetUpvalue()
+	if #text > 1000 then text = text:sub(1, 1000) .. "..." end
+
+	local upvalue = obj:GetUpvalue()
+
+	if data.token.type == "letter" and not token_info.IsKeyword(data.token) then
+		local kind = ""
 
 		if upvalue then
-			add_line("upvalue:")
-			add_code("\t" .. tostring(upvalue))
+			kind = upvalue:GetParameterNode() and "(parameter) " or "local "
+		end
+
+		text = kind .. data.token.value .. ": " .. text
+	end
+
+	local markdown = "```lua\n" .. text .. "\n```"
+
+	if with_debug_hover() then
+		local function add_code(str--[[#: any]])--[[#: nil]]
+			markdown = markdown .. "\n\n```lua\n" .. tostring(str) .. "\n```"
+		end
+
+		if upvalue then
+			add_code("upvalue:\n\t" .. tostring(upvalue))
 			local shadow = upvalue:GetShadow()
 
-			if shadow then
-				add_code("\tshadowed:")
-
-				while shadow do
-					add_code("\t\t" .. tostring(shadow))
-					shadow = shadow:GetShadow()
-				end
+			while shadow do
+				add_code("shadowed:\n\t" .. tostring(shadow))
+				shadow = shadow:GetShadow()
 			end
 
 			if upvalue.mutator:HasMutations() then
-				local code = ""
+				local mutations = "mutations:\n"
 
 				for i, mutation in ipairs(upvalue.mutator:Get() or {}) do
-					code = code .. "\t" .. i .. ":\n"
-					code = code .. "\t\tvalue = " .. tostring(mutation.value) .. "\n"
-					code = code .. "\t\tscope = " .. tostring(mutation.scope) .. "\n"
-					code = code .. "\t\ttracking = " .. tostring(mutation.from_tracking) .. "\n"
+					mutations = mutations .. "\t" .. i .. ":\n"
+					mutations = mutations .. "\t\tvalue = " .. tostring(mutation.value) .. "\n"
+					mutations = mutations .. "\t\tscope = " .. tostring(mutation.scope) .. "\n"
+					mutations = mutations .. "\t\ttracking = " .. tostring(mutation.from_tracking) .. "\n"
 				end
 
-				add_line("\t\tmutations:")
-				add_code(code)
+				add_code(mutations)
 			end
 		end
-	end
 
-	do
 		local types, found_parents, scope = token_info.FindType(data.token)
-		local str = ""
+		local associated = "associated types:\n"
+		local parents = "parent nodes:\n"
 
 		for _, node in ipairs(found_parents) do
-			str = str .. "\t" .. tostring(node) .. "\n"
+			local min, max = node:GetStartStop()
+			parents = parents .. "\t" .. tostring(node) .. " len=" .. tostring(max - min) .. "\n"
+			associated = associated .. "\t" .. tostring(node) .. "\n"
 
-			for _, obj in ipairs(node:GetAssociatedTypes()) do
-				if obj.Type == "table" then obj = obj:GetMutatedFromScope(scope) end
+			for _, associated_obj in ipairs(node:GetAssociatedTypes()) do
+				if associated_obj.Type == "table" then
+					associated_obj = associated_obj:GetMutatedFromScope(scope)
+				end
 
-				str = str .. "\t\t" .. tostring(obj) .. "\n"
+				associated = associated .. "\t\t" .. tostring(associated_obj) .. "\n"
 			end
 		end
 
-		add_line("associated types:")
-		add_code(str)
+		add_code(associated)
+		add_code(parents)
+		add_code("scope:\n\t" .. tostring(scope))
 	end
 
-	local wtf = data.found_parents
-	local linepos
-	local linecode
-
-	if wtf[1] then
-		add_line("parent nodes:")
-		local min, max = wtf[1]:GetStartStop()
-
-		if min then
-			linecode = wtf[1].Code
-			linepos = linecode:SubPosToLineChar(min, max)
-		end
-
-		for i = 1, #wtf do
-			local min, max = wtf[i]:GetStartStop()
-			add_code("\t" .. tostring(wtf[i]) .. " len=" .. tostring(max - min))
-		end
-	end
-
-	if not linepos or not linecode then return {} end
-
-	if data.scope then
-		add_line("scope:")
-		add_code("\t" .. tostring(data.scope))
-	end
-
-	local limit = 5000
-
-	if #markdown > limit then
-		while limit > 0 do
-			local b = markdown:byte(limit)
-
-			if not b or b < 0x80 or b >= 0xc0 then break end
-
-			limit = limit - 1
-		end
-
-		markdown = markdown:sub(1, limit) .. "\n```\n..."
-	end
-
-	markdown = markdown:gsub("\\", "BSLASH_")
 	return {
-		contents = markdown,
-		range = range_of_data(linecode, linepos),
+		contents = {kind = "markdown", value = markdown},
+		range = range,
 	}
 end
 lsp.methods["$/setTrace"] = function(params--[[#: Params]])

@@ -68,7 +68,7 @@ test("a document that imports another is analyzed with what it imports", functio
 		-- the number that is returned by the function of the other file is not a string
 		assert(#messages == 1 and messages[1] == "number " .. error_messages.phrases.mismatch .. " string", json_of(messages))
 		local hover = client:Request("textDocument/hover", at(document, "lib.|double"))
-		local text = type(hover.contents) == "string" and hover.contents or json_of(hover.contents)
+		local text = hover.contents.value
 		assert(text:find("number", 1, true), "the hover of what is imported is not its type: " .. text:sub(1, 200))
 	end)
 end)

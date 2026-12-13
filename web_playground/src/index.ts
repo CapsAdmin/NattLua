@@ -189,7 +189,7 @@ const main = async () => {
 				| undefined
 				| {
 					range: Range
-					contents: string
+					contents: { kind: string; value: string }
 				}
 
 			if (!response || !response.range) return {
@@ -207,7 +207,7 @@ const main = async () => {
 			return {
 				contents: [
 					{
-						value: response.contents,
+						value: response.contents.value,
 					},
 				],
 				range: {
