@@ -347,17 +347,16 @@ local function expect_byte(c--[[#: string]])
 end
 
 local function decode_unicode_surrogate(s1--[[#: string]], s2--[[#: string]])--[[#: string]]
-	return utf8_char(
-		0x10000 + (
-				assert(tonumber(s1, 16)) - 0xd800
-			) * 0x400 + (
-				assert(tonumber(s2, 16)) - 0xdc00
-			)
-	)
+	-- the pattern it is called for makes s1 a high and s2 a low surrogate
+	local code_point = 0x10000 + (assert(tonumber(s1, 16)) - 0xd800) * 0x400 + (assert(tonumber(s2, 16)) - 0xdc00)
+	assert(code_point >= 0)
+	return utf8_char(code_point)
 end
 
 local function decode_unicode_escape(s--[[#: string]])--[[#: string]]
-	return utf8_char(assert(tonumber(s, 16))--[[# as 0 .. inf]])
+	local code_point = assert(tonumber(s, 16))
+	assert(code_point >= 0)
+	return utf8_char(code_point)
 end
 
 local function decode_string()--[[#: string]]
