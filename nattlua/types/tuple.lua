@@ -138,6 +138,10 @@ function META:CopyForReturn(map--[[#: Map<|any, TTuple|> | nil]])--[[#: TTuple]]
 
 	for i = 1, len do
 		local val = data[i]
+
+		-- a type that is declared before what it is gives what it is, the class types of it are values of them
+		if val.Type == "deferred" and val:IsResolved() then val = val:Unwrap() end
+
 		local val_type = val.Type
 
 		if

@@ -104,7 +104,8 @@ analyzer function next(t: Map<|any, any|>, k: any)
 				v:AddType(kv)
 			else
 				k:AddType(kv.key)
-				v:AddType(kv.val)
+				-- a value of what is declared, not the class types it is made of
+				v:AddType(analyzer:IsRuntime() and analyzer:ValueOfDeclaredType(kv.val) or kv.val)
 			end
 		end
 	end

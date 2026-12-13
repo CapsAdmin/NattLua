@@ -13,45 +13,6 @@ local Any = require("nattlua.types.any").Any
 local error_messages = require("nattlua.error_messages")
 local ConstString = require("nattlua.types.string").ConstString
 
--- a field that is declared as a type that is declared before what it is (local type T = deferred) is what it is, as a
--- value of its own that the field is the parent of, and not the type that others are of too
-local function resolve_deferred(val--[[#: TypeObject]])--[[#: TypeObject]]
-	local from_deferred = false
-
-	if val.Type == "deferred" then
-		if not val:IsResolved() then return val end
-
-		val = val:Unwrap()
-		from_deferred = true
-	end
-
-	-- a class type that is read is a value of it, which is what the code has, and not the type others are of too
-	if val.Type == "table" then return val:IsClassType() and val:NewInstance() or val end
-
-	if val.Type ~= "union" then return val end
-
-	local members = val:GetResolvedData()
-	local has_class = false
-
-	for _, member in ipairs(members) do
-		if member.Type == "table" and member:IsClassType() then
-			has_class = true
-
-			break
-		end
-	end
-
-	if not has_class then return from_deferred and val:Copy() or val end
-
-	local union = Union()
-
-	for _, member in ipairs(members) do
-		union:AddType(member.Type == "table" and member:IsClassType() and member:NewInstance() or member)
-	end
-
-	return union
-end
-
 -- a table that was made outside of the function, like a cache the function fills in, is not
 -- what it was when it was made when the function is called, so a key it does not have is not known to be nil
 local function is_made_outside_function(analyzer--[[#: Analyzer]], tbl--[[#: TTable]])
@@ -185,7 +146,7 @@ local function index_table(
 						analyzer.narrowing:ObserveField(self, key, val)
 					end
 
-					return resolve_deferred(val)
+					return analyzer:ValueOfDeclaredType(val)
 				end
 			end
 		end
@@ -248,7 +209,7 @@ local function index_table(
 				if self.LensOf then val = val:CopyLiteralness(contract_val) end
 
 				set_field_contract(val, contract_val)
-				return resolve_deferred(val)
+				return analyzer:ValueOfDeclaredType(val)
 			end
 		end
 
@@ -273,7 +234,7 @@ local function index_table(
 			end
 		end
 
-		return resolve_deferred(val)
+		return analyzer:ValueOfDeclaredType(val)
 	end
 
 	local val = self:GetMutatedValue(key, analyzer:GetScope())
@@ -321,12 +282,12 @@ local function index_table(
 	end
 
 	if val then
-		return resolve_deferred(val)
+		return analyzer:ValueOfDeclaredType(val)
 	end
 
 	val = self:Get(key)
 
-	if val then val = resolve_deferred(val) end
+	if val then val = analyzer:ValueOfDeclaredType(val) end
 
 	return val or Nil()
 end
