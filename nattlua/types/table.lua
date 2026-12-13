@@ -26,7 +26,7 @@ local META = require("nattlua.types.base")()
 --[[#local type TBaseType = TypeObject]]
 --[[#local type TTable = META.@SelfArgument]]
 --[[#type TTable.Type = "table"]]
---[[#type TTable.literal_data_cache = Map<|TBaseType, {key = TBaseType, val = TBaseType} | nil|>]]
+--[[#type TTable.literal_data_cache = Map<|string, {key = TBaseType, val = TBaseType} | nil|>]]
 --[[#type TTable.potential_self = TBaseType | false]]
 --[[#type TTable.size = number | false]]
 --[[#type TTable.disabled_unique_id = number | false]]
@@ -926,7 +926,7 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 			if obj then
 				union:AddType(obj)
 			else
-				table.insert(errors, reason)
+				table.insert(errors, assert(reason))
 			end
 		end
 
