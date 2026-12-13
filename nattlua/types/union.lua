@@ -439,17 +439,11 @@ function META:GetType(typ--[[#: string]])
 end
 
 function META:IsTargetSubsetOfChild(target--[[#: TBaseType]], visited--[[#: any]])--[[#: (true, nil) | (false, Reason)]]
-	local errors = {}
-
-	for i, obj in ipairs(self.Data) do
-		local ok, reason = shared.IsSubsetOf(target, obj, visited)
-
-		if ok then return true end
-
-		errors[i] = reason
+	for _, obj in ipairs(self.Data) do
+		if shared.IsSubsetOf(target, obj, visited) then return true end
 	end
 
-	return false, error_messages.subset(target, self, errors)
+	return false, error_messages.subset(target, self)
 end
 
 function META:Union(union--[[#: TUnion]])

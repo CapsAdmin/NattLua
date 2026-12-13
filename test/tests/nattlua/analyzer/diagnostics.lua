@@ -1233,3 +1233,17 @@ test("an error in a function that is not called says so", function()
 	]]
 	assert(compiler.errors[1]:find("in a function that is not called", nil, true), compiler.errors[1])
 end)
+
+
+test("a table that does not fit a union says what differs from the member it nearly was", function()
+	local d = only[[
+		local type A = {kind = "a", x = number}
+		local type B = {kind = "b", y = string, z = number}
+		local function f(v: A | B) end
+		f({kind = "b", y = 1, z = 2})
+	]]
+	local msg = d.msg:gsub("%s+", " ")
+	equal(msg:find("[ \"y\" ]", 1, true) ~= nil, true)
+	equal(msg:find("[ \"x\" ]", 1, true), nil)
+	equal(msg:find("[ \"kind\" ]", 1, true), nil)
+end)

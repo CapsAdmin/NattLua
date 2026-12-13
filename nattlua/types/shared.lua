@@ -512,11 +512,7 @@ function is_subset_of(
 					local aval = akeyval and akeyval.val
 
 					if aval and aval.Type == "string" and aval:IsLiteral() and aval:GetData() ~= bval:GetData() then
-						return false,
-						error_messages.because(
-							error_messages.table_subset(bkeyval.key, akeyval.key, bval, aval),
-							error_messages.subset(aval, bval)
-						)
+						return false, error_messages.table_subset(bkeyval.key, akeyval.key, bval, aval)
 					end
 				end
 			end
@@ -562,10 +558,27 @@ function is_subset_of(
 
 			return true, "all is equal"
 		elseif b.Type == "union" then
+			local closest--[[#: Reason | nil]]
+			local closest_depth = 1
+
 			for _, obj in ipairs(b.Data) do
 				local ok, err = shared.IsSubsetOf(a, obj, visited)
 
 				if ok then return true, "a is subset of one in the union" end
+
+				-- the member that failed deepest is the one it nearly was, the others only say that they differ
+				if not error_messages.quiet then
+					local depth = error_messages.ReasonDepth(err)
+
+					if depth > closest_depth then
+						closest = err
+						closest_depth = depth
+					end
+				end
+			end
+
+			if closest then
+				return false, error_messages.because(error_messages.subset(a, b), closest)
 			end
 
 			return false, error_messages.subset(a, b)
@@ -677,6 +690,26 @@ function is_subset_of(
 				if not found then
 					-- an empty union has nothing that could explain it
 					if not reasons then return false, error_messages.subset(a_val, b) end
+
+					-- members that failed deeper than a plain mismatch are the ones it nearly was, the others say nothing more
+					local deepest = 1
+					local depths = {}
+
+					for i, reason in pairs(reasons) do
+						depths[i] = error_messages.ReasonDepth(reason)
+
+						if depths[i] > deepest then deepest = depths[i] end
+					end
+
+					if deepest > 1 then
+						local closest = {}
+
+						for i, reason in pairs(reasons) do
+							if depths[i] == deepest then closest[#closest + 1] = reason end
+						end
+
+						reasons = closest
+					end
 
 					return false, error_messages.because(error_messages.subset(a_val, b), reasons)
 				end

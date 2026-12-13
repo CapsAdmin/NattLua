@@ -128,6 +128,21 @@ function error_messages.because(msg--[[#: Reason]], reason--[[#: Reason | string
 	return msg
 end
 
+-- how many reasons are nested in a reason. Types are tables too, but they have a Type
+function error_messages.ReasonDepth(reason--[[#: any]])--[[#: number]]
+	if type(reason) ~= "table" or reason.Type then return 0 end
+
+	local depth = 0
+
+	for i = 1, #reason do
+		local d = error_messages.ReasonDepth(reason[i])
+
+		if d > depth then depth = d end
+	end
+
+	return depth + 1
+end
+
 function error_messages.argument(i--[[#: number]], reason--[[#: Reason | string]])
 	return {phrases.argument(i), reason}
 end
