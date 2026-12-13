@@ -80,4 +80,9 @@ end
 
 SetPreventInputExpansionOnFunction<|attest.print, true|>
 
+-- attest.print_runtime<|true|> makes the print and io.write of the program print while it is analyzed, from here on
+analyzer function attest.print_runtime(enabled: boolean)
+	analyzer.print_runtime = enabled:IsCertainlyTrue()
+end
+
 type _G.attest = attest

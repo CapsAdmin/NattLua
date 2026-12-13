@@ -52,6 +52,7 @@ analyze[[
 | `attest.literal<\|T\|>` | T is literal |
 | `attest.expect_diagnostic<\|"error", "pattern"\|>` | the following code produces a diagnostic |
 | `attest.print(a)` | prints what `a` is there while analyzing, for debugging; not left in tests |
+| `attest.print_runtime<\|true\|>` | the program's `print` and `io.write` print while it is analyzed, from there on |
 
 The `attest` definitions are in `nattlua/definitions/attest.nlua`.
 

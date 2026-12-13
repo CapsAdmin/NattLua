@@ -577,6 +577,7 @@ function META.New(config--[[#: {[string] = any} | nil]])
 				(config.compare_refinements or os.getenv("NATTLUA_COMPARE_REFINEMENTS")) and true or false
 			),
 			apply_refinements = config.apply_refinements ~= false and os.getenv("NATTLUA_REFINEMENTS") ~= "0",
+			print_runtime = config.print_runtime or false,
 			functions_with_error = {},
 			suppressed_error_count = 0,
 			uncalled_functions = {},

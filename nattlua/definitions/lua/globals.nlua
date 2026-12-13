@@ -9,10 +9,10 @@ type collectgarbage = function=(opt: string, arg: number)>(...any) | function=(o
 type gcinfo = function=()>(number)
 type newproxy = function=(arg: boolean | userdata | nil)>(userdata)
 
--- print<|x|> prints a type while analyzing. The print of the program prints at runtime and not while it is analyzed, see
--- attest.print for what a value is to the analyzer
+-- print<|x|> prints a type while analyzing. The print of the program prints at runtime and not while it is analyzed, unless
+-- attest.print_runtime<|true|> turns that on. attest.print prints what a value is to the analyzer
 analyzer function print(...: ...any)
-	if analyzer:IsTypesystem() then analyzer:PrintValues({...}) end
+	if analyzer:IsTypesystem() or analyzer.print_runtime then analyzer:PrintValues({...}) end
 end
 
 SetPreventInputExpansionOnFunction<|print, true|>

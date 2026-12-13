@@ -45,3 +45,16 @@ type io.type = function=(File)>("file" | "closed file" | nil)
 type io.stdout = File
 type io.stdin = File
 type io.stderr = File
+
+-- what the program writes is not written while it is analyzed, unless attest.print_runtime<|true|> turns that on
+analyzer function io.write(...: ...(string | number))
+	if not analyzer.print_runtime then return end
+
+	for _, v in ipairs({...}) do
+		if v:IsLiteral() then
+			io.write(tostring(v:GetData()))
+		else
+			io.write(tostring(v))
+		end
+	end
+end

@@ -14,6 +14,9 @@ local type AnalyzerConfig = {
 	max_time_seconds = number,
 	show_severity = boolean,
 	inline_require = boolean,
+	-- the print and io.write of the analyzed program print what they are given while it is analyzed, for debugging. The
+	-- program can turn it on with attest.print_runtime<|true|>
+	print_runtime = boolean,
 	-- only the first error in a function body is reported, the others are mostly caused by it
 	first_error_per_function = boolean,
 	-- which statements were analyzed is kept in analyzer.analyzed_statements

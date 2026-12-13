@@ -868,3 +868,29 @@ do -- print is the program's own and prints nothing while analyzing, attest.prin
 	assert(out:find("number", 1, true), out)
 	assert(not out:find("nil", 1, true), out)
 end
+
+do -- attest.print_runtime<|true|> makes the print and io.write of the program print while it is analyzed, in that analysis
+	local written = {}
+	local write = io.write
+	io.write = function(...)
+		for _, v in ipairs({...}) do
+			table.insert(written, tostring(v))
+		end
+	end
+	local ok, err = pcall(function()
+		analyze[[
+			attest.print_runtime<|true|>
+			print("from print")
+			io.write("from io.write")
+		]]
+		analyze[[
+			print("not printed")
+		]]
+	end)
+	io.write = write
+	assert(ok, err)
+	local out = table.concat(written)
+	assert(out:find("from print", 1, true), out)
+	assert(out:find("from io.write", 1, true), out)
+	assert(not out:find("not printed", 1, true), out)
+end
