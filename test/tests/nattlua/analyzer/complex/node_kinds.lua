@@ -28,3 +28,17 @@ test("a field that is one of the kinds of nodes is narrowed by its Type", functi
 		end
 	]]
 end)
+
+test("a list of nodes is given to a function that takes one", function()
+	check[[
+		local type { Node } = import("~/nattlua/parser/node.lua")
+
+		local function clear(statements: List<|Node|>) end
+
+		local function f(stmt: Node)
+			if stmt.Type == "statement_do" or stmt.Type == "statement_while" then
+				clear(stmt.statements)
+			end
+		end
+	]]
+end)

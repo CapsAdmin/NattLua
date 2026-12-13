@@ -573,13 +573,16 @@ function is_subset_of(
 			error_messages.because(error_messages.subset(a, b), {"union is empty"})
 		end
 
-		for _, a_val in ipairs(a.Data) do
-			if b.Type == "union" then
+		-- a deferred member is the members of what it refers to, which are each looked for in the target
+		local b_data = b.Type == "union" and b:GetResolvedData()
+
+		for _, a_val in ipairs(a:GetResolvedData()) do
+			if b_data then
 				a:PushSuppress()
 				local reasons--[[#: List<|Reason | string|> | nil]]
 				local found = false
 
-				for i, obj in ipairs(b.Data) do
+				for i, obj in ipairs(b_data) do
 					if a_val.Hash and b.literal_data_cache[a_val.Hash] then
 						found = true
 
