@@ -783,3 +783,14 @@ analyze[[
 		return inner
 	end
 ]]
+
+-- a key of a list that a condition says is there is not nil past its end
+analyze[[
+	local w = {[_ as number] = {x = 1}}
+	local fact = {worlds = w}
+	local y = fact.worlds[1] and fact.worlds[1].x
+
+	if fact.worlds[1] and fact.worlds[1].x then
+		attest.equal(fact.worlds[1].x, 1)
+	end
+]]

@@ -51,6 +51,21 @@ local function set_field_contract(val--[[#: TypeObject]], contract--[[#: TypeObj
 	val:SetContract(contract)
 end
 
+-- a condition said what the key is here, like t[1] in t[1] and t[1].x, which a key of a list past its end is not
+local function is_narrowed_in(tbl--[[#: TTable]], key--[[#: TypeObject]], scope--[[#: any]])--[[#: boolean]]
+	local hash = key:GetHashForMutationTracking()
+	local buckets = hash ~= nil and tbl.mutator:Get()
+	local bucket = buckets and buckets[hash]
+
+	if not bucket then return false end
+
+	for _, mut in ipairs(bucket) do
+		if mut.from_tracking and (mut.scope == scope or mut.scope:Contains(scope)) then return true end
+	end
+
+	return false
+end
+
 local function index_table(
 	analyzer--[[#: Analyzer]],
 	self--[[#: TTable]],
@@ -265,7 +280,7 @@ local function index_table(
 		if val:GetCardinality() == 0 then val = nil end
 	end
 
-	if key:IsLiteral() then
+	if key:IsLiteral() and not is_narrowed_in(self, key, analyzer:GetScope()) then
 		local found_key = self:FindKeyValWide(key)
 
 		if
