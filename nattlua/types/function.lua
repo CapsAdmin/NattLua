@@ -295,19 +295,19 @@ function META:SetOutputModifier(index--[[#: number]], modifiers--[[#: Map<|strin
 end
 
 function META:IsInputModifier(index--[[#: number]], modifier--[[#: string]])
-	local modifiers = self.InputModifiers and self.InputModifiers[index]
+	if not self.InputModifiers then return false end
 
-	if not modifiers then return false end
+	if not self.InputModifiers[index] then return false end
 
-	return modifiers[modifier]
+	return self.InputModifiers[index][modifier]
 end
 
 function META:IsOutputModifier(index--[[#: number]], modifier--[[#: string]])
-	local modifiers = self.OutputModifiers and self.OutputModifiers[index]
+	if not self.OutputModifiers then return false end
 
-	if not modifiers then return false end
+	if not self.OutputModifiers[index] then return false end
 
-	return modifiers[modifier]
+	return self.OutputModifiers[index][modifier]
 end
 
 function META.New(input--[[#: TTuple | nil]], output--[[#: TTuple | nil]])

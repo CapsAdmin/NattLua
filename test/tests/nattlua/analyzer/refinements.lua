@@ -760,3 +760,26 @@ analyze[[
 		end
 	end
 ]]
+
+-- a field of a field of a typed table is narrowed by a condition that returns, like a field of the table
+analyze[[
+	local type T = {M = nil | Map<|number, Map<|string, number|>|>}
+
+	local function read(self: T, index: number, modifier: string)
+		if not self.M then return false end
+
+		if not self.M[index] then return false end
+
+		return self.M[index][modifier]
+	end
+
+	local function read_deep(self: T, index: number)
+		if not self.M then return nil end
+
+		local inner = self.M[index]
+
+		if not inner then return nil end
+
+		return inner
+	end
+]]

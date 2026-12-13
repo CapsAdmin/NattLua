@@ -366,9 +366,7 @@ function META:GetFile(path--[[#: string]])--[[#: FileData]]
 		-- a document that is open and is not seen is not loaded
 		if not self.LoadedFiles[path] and self.OpenFiles[path] then self:EnsureParsed(path) end
 
-		local loaded = self.LoadedFiles[path]
-
-		if not loaded then
+		if not self.LoadedFiles[path] then
 			self:DebugLog("[ " .. path .. " ] is not loaded")
 			self:DebugLog("=== these are loaded ===")
 
@@ -380,7 +378,7 @@ function META:GetFile(path--[[#: string]])--[[#: FileData]]
 			error(path .. " not loaded", 2)
 		end
 
-		return loaded
+		return self.LoadedFiles[path]
 	end
 
 	function META:IsParsed(path--[[#: string]])--[[#: boolean]]
@@ -441,9 +439,7 @@ do
 	function META:GetFileContent(path--[[#: string]])--[[#: string]]
 		path = path_util.Normalize(path)
 
-		local content = self.TempFiles[path]
-
-		if not content then
+		if not self.TempFiles[path] then
 			self:DebugLog("[ " .. path .. " ] content is not loaded")
 			self:DebugLog("=== these are loaded ===")
 
@@ -455,7 +451,7 @@ do
 			error(path .. " is not loaded", 2)
 		end
 
-		return content
+		return self.TempFiles[path]
 	end
 
 	function META:GetCurrentContent(path--[[#: string]])--[[#: string | nil]]

@@ -607,6 +607,28 @@ local function by_count(a--[[#: {reason = string, count = number}]], b--[[#: {re
 	return a.count > b.count
 end
 
+-- what is written of a field is not written to a table that is a type, which other values of it share, but to a copy
+-- that the variable is narrowed to. Also after an if, a table that is not a runtime value is narrowed like that
+local function copy_member(member--[[#: any]], after--[[#: boolean]])--[[#: boolean]]
+	return member:IsClassType() or after and member:GetAnalyzerEnvironment() ~= "runtime"
+end
+
+local function path_depth(path--[[#: any]])--[[#: number]]
+	local depth = 0
+
+	while path.parent do
+		depth = depth + 1
+		path = path.parent
+	end
+
+	return depth
+end
+
+-- the deepest last, which is the one that is taken off the list
+local function by_depth_of_path(a--[[#: any]], b--[[#: any]])
+	return path_depth(a) < path_depth(b)
+end
+
 local function by_depth(a--[[#: {depth = number, path = any, obj = TypeObject}]], b--[[#: {depth = number, path = any, obj = TypeObject}]])
 	return a.depth < b.depth
 end
@@ -740,17 +762,13 @@ local function apply(
 						kept = kept:Simplify()
 					end
 
-					if after and member:GetAnalyzerEnvironment() ~= "runtime" and not path.parent.global then
-						if path.parent.parent then goto next_member end
-
+					if copy_member(member, after) and not path.parent.global then
 						copies = copies or {}
-						copied_roots = copied_roots or {}
 						local copy = copies[member]
 
 						if not copy then
 							copy = member:ShallowCopy()
 							copies[member] = copy
-							table_insert(copied_roots, path.parent)
 						end
 
 						-- the field is what it is narrowed to from the start, what was written to it before is what it is
@@ -765,6 +783,8 @@ local function apply(
 								initial = true,
 							}
 						)
+						copied_roots = copied_roots or {}
+						table_insert(copied_roots, path.parent)
 					else
 						analyzer:MutateTable(member, path.key, kept, true)
 					end
@@ -776,25 +796,66 @@ local function apply(
 		end
 	end
 
-	if copied_roots then
-		local done = {}
+	-- the paths that have copies among their tables are what the copies are, which is a field of the table above it
+	-- when the path is not a variable, so the copies are copied up to the variable
+	local done = {}
 
-		for _, root in ipairs(copied_roots) do
-			if not done[root] then
-				done[root] = true
-				local obj = refinement.TypeOf(state.ctx, env, root)
+	while copied_roots and #copied_roots > 0 do
+		table.sort(copied_roots, by_depth_of_path)
+		local root = table.remove(copied_roots)
 
-				if obj then
-					local narrowed = Union()
+		if not done[root] then
+			done[root] = true
+			local obj = refinement.TypeOf(state.ctx, env, root)
 
-					for _, member in ipairs(members(obj)) do
-						narrowed:AddType(copies and copies[member] or member)
+			if obj then
+				local narrowed = Union()
+
+				for _, member in ipairs(members(obj)) do
+					narrowed:AddType(copies and copies[member] or member)
+				end
+
+				narrowed = narrowed:Simplify()
+
+				if not root.parent then
+					if after then
+						analyzer:MutateUpvalue(root.upvalue, narrowed, false, true)
+						local function_scope = analyzer:GetScope():GetNearestFunctionScope()
+						function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
+						table_insert(function_scope.persistent_narrowing, {obj = root.upvalue, scope = analyzer:GetScope()})
+					else
+						analyzer:MutateUpvalue(root.upvalue, narrowed, true)
 					end
+				else
+					local above = refinement.TypeOf(state.ctx, env, root.parent)
 
-					analyzer:MutateUpvalue(root.upvalue, narrowed:Simplify(), false, true)
-					local function_scope = analyzer:GetScope():GetNearestFunctionScope()
-					function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
-					table_insert(function_scope.persistent_narrowing, {obj = root.upvalue, scope = analyzer:GetScope()})
+					for _, member in ipairs(above and members(above) or {}) do
+						if member.Type == "table" and (member:Get(root.key) or member:GetMutatedValue(root.key, analyzer:GetScope())) then
+							if copy_member(member, after) and not root.parent.global then
+								copies = copies or {}
+								local copy = copies[member]
+
+								if not copy then
+									copy = member:ShallowCopy()
+									copies[member] = copy
+								end
+
+								copy.mutator:Restart(
+									root.key:GetHashForMutationTracking(),
+									{
+										scope = analyzer:GetScope():GetRoot(),
+										value = narrowed,
+										key = root.key,
+										contract = copy:GetContract(),
+										initial = true,
+									}
+								)
+								table_insert(copied_roots, root.parent)
+							else
+								analyzer:MutateTable(member, root.key, narrowed, true)
+							end
+						end
+					end
 				end
 			end
 		end
