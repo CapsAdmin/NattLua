@@ -1410,7 +1410,7 @@ do
 	}
 
 	-- the constants a side of the arithmetic can be, with the path it is of
-	local function operand(analyzer--[[#: any]], node--[[#: Node]])--[[#: (List<|TypeObject|>, Path | false) | (nil, nil)]]
+	local function operand(analyzer--[[#: any]], node--[[#: Node]])--[[#: ({[1] = TypeObject}, false) | (List<|TypeObject|>, Path) | (nil, nil)]]
 		local literal = refinement.LiteralOf(node)
 
 		if literal then return {literal}, false end
@@ -1464,11 +1464,12 @@ do
 
 		for _, a in ipairs(left) do
 			for _, b in ipairs(right) do
-				local x = a:GetData()
-				local y = b:GetData()
+				-- they are all literal numbers, see constant above
+				local x = a.Type == "number" and a:GetData()
+				local y = b.Type == "number" and b:GetData()
 
 				-- x + x is the same value on both sides
-				if left_path ~= right_path or x == y then
+				if x and y and (left_path ~= right_path or x == y) then
 					local world = {}--[[# as Refinement]]
 
 					if left_path then world[left_path] = a end
