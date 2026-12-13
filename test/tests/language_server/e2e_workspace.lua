@@ -55,6 +55,19 @@ end
 local LIB = "local lib = {}\nfunction lib.double(n: number): number\n\treturn n * 2\nend\nlib.value = 21\nreturn lib\n"
 local MAIN = "local lib = import(\"./lib.nlua\")\nlocal r = lib.double(lib.value)\nlocal bad: string = r\n"
 
+test("what is imported has the diagnostics of its own analysis, also for the functions that are not called", function()
+	session(function(client)
+		local lib = "local lib = {}\nfunction lib.unused(n: number) local s: string = n end\nreturn lib\n"
+		client.workspace:Write("lib.nlua", lib)
+		local main = open(client, "main.nlua", "local lib = import(\"./lib.nlua\")\n")
+		assert(#main.diagnostics == 0, json_of(main.diagnostics))
+		-- the imported file is looked at later, and is analyzed itself then
+		local document = open(client, "lib.nlua", lib)
+		assert(#document.diagnostics == 1, json_of(document.diagnostics))
+		assert(document.diagnostics[1].message:find("does not match", 1, true), json_of(document.diagnostics))
+	end)
+end)
+
 test("a document that imports another is analyzed with what it imports", function()
 	session(function(client)
 		client.workspace:Write("lib.nlua", LIB)

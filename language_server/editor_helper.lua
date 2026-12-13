@@ -235,6 +235,13 @@ function META:GetCompilerConfig(path--[[#: string | nil]])--[[#: AnyTable]]
 	-- gives what was found so far, where waiting for a big import graph is a person waiting for the editor
 	if cfg.analyzer.max_time_seconds == nil then cfg.analyzer.max_time_seconds = 10 end
 
+	-- the functions of what a file imports are analyzed when the file is analyzed itself, and only when they are
+	-- called from the file here. Crawling all of them is most of the time spent on an edit, and it is what
+	-- analyzing from an entry point is for
+	if cfg.analyzer.crawl_imported_functions == nil and not cfg.lsp.entry_point then
+		cfg.analyzer.crawl_imported_functions = false
+	end
+
 	local function wrap_check_timeout(stage_cfg--[[#: AnyTable]])
 		if stage_cfg.__nattlua_lsp_check_timeout_wrapped then return end
 
@@ -877,7 +884,8 @@ function META:CompileFile(
 
 			self:MarkAnalyzed(name)
 
-			if compiler.SyntaxTree.imports then
+			-- what is imported was only analyzed as far as it is called, the rest is up to the analysis of the file itself
+			if compiler.SyntaxTree.imports and cfg.analyzer.crawl_imported_functions ~= false then
 				for _, root_node in ipairs(compiler.SyntaxTree.imports) do
 					self:Yield()
 					local root = root_node.RootStatement
@@ -1081,10 +1089,16 @@ function META:CompileFile(
 
 	for name, data in pairs(diagnostics) do
 		self:Yield()
+		local key = normalize_path(name) --[[# as string]]
 
-		if should_publish(name) then
-			local key = normalize_path(name) --[[# as string]]
-
+		if
+			cfg.analyzer.crawl_imported_functions == false and
+			normalized_path and
+			key ~= normalized_path
+		then
+			-- not all of what is imported is analyzed, so what is said of it is left to the analysis of the file itself
+			next_published[key] = self.PublishedDiagnostics[key]
+		elseif should_publish(name) then
 			if
 				(
 					target_state == "parsed" or

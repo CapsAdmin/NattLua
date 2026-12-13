@@ -142,6 +142,9 @@ return function(META--[[#: ref any]])
 			self.processing_deferred_calls = true
 			local called_count = 0
 			local done = {}
+			-- the code that is analyzed when the config says the functions of what it imports are only analyzed when called
+			local only_code = self.config.crawl_imported_functions == false and
+				self.compiler.SyntaxTree.code
 
 			while true do
 				-- the functions that are found while these are analyzed are added to a list of their own, as
@@ -160,6 +163,11 @@ return function(META--[[#: ref any]])
 						not func:IsCalled()
 						and
 						not done[func]
+						and
+						(
+							not only_code or
+							func:GetFunctionBodyNode().Code == only_code
+						)
 					then
 						self:CrawlFunctionWithoutOrigin(func)
 						called_count = called_count + 1
@@ -176,6 +184,11 @@ return function(META--[[#: ref any]])
 						not func:IsCalled()
 						and
 						not done[func]
+						and
+						(
+							not only_code or
+							func:GetFunctionBodyNode().Code == only_code
+						)
 					then
 						self:CrawlFunctionWithoutOrigin(func)
 						called_count = called_count + 1
