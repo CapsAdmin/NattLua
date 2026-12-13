@@ -153,3 +153,19 @@ analyze[[
     local y: number = get()
     attest.equal(y, _ as number)
 ]]
+
+-- a table that is assigned to what is declared as a union of tables follows the one of them it is
+analyze[[
+	local type A = {Type = "a", fa = number}
+	local type B = {Type = "b", fb = number}
+
+	local function reassign(x: A | B, y: A)
+		x = y
+		attest.equal(x.Type, "a")
+	end
+
+	local function declare(y: A)
+		local z: A | B = y
+		attest.equal(z.Type, "a")
+	end
+]]
