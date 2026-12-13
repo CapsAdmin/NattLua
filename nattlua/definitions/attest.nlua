@@ -73,4 +73,11 @@ analyzer function attest.pcall(callable: Function, ...: ...any)
 	return true, tuple:Unpack()
 end
 
+-- what the values are to the analyzer where it is called, with the narrowing there, printed while analyzing
+analyzer function attest.print(...: ...any)
+	analyzer:PrintValues({...})
+end
+
+SetPreventInputExpansionOnFunction<|attest.print, true|>
+
 type _G.attest = attest

@@ -9,30 +9,10 @@ type collectgarbage = function=(opt: string, arg: number)>(...any) | function=(o
 type gcinfo = function=()>(number)
 type newproxy = function=(arg: boolean | userdata | nil)>(userdata)
 
+-- print<|x|> prints a type while analyzing. The print of the program prints at runtime and not while it is analyzed, see
+-- attest.print for what a value is to the analyzer
 analyzer function print(...: ...any)
-	if analyzer.config.disable_print then return end
-
-	local str = {}
-
-	for i = 1, select("#", ...) do
-		local v = select(i, ...)
-		str[i] = tostring(v)
-	end
-
-	str = table.concat(str, "\t") .. "\n"
-	local tr = analyzer:GetCallInfo(1)
-
-	if tr then
-		local name = tr.source
-		local line = tr.line
-		local col = tr.col
-
-		if name:sub(1, 1) == "@" then name = name:sub(2) end
-
-		str = string.format("%s:%d:%d: %s", name, line, col, str)
-	end
-
-	io.write(require("nattlua.cli.colors").green(str))
+	if analyzer:IsTypesystem() then analyzer:PrintValues({...}) end
 end
 
 SetPreventInputExpansionOnFunction<|print, true|>

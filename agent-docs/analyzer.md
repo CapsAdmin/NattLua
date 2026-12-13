@@ -27,7 +27,7 @@ A table type object is at once a type (a contract, a declared or return type), t
 - A function analyzed with its declared signature is analyzed once; called copies inherit `Called`. Warnings about constant conditions inside it come from that single pass.
 - Narrowing after an `if` whose branch returns is written in the scope of the `if` and removed when the function is done (`RemovePersistentNarrowing`). A field of a value of a declared type is not written to the type, which other values of it share: the variable is narrowed to a shallow copy of the type with the field narrowed.
 - Narrowing is a mutation that is only seen inside the scope it is written in (`from_tracking`), and it is not widened in a loop that runs any number of times, unlike an assignment.
-- `print<|x.f|>` evaluates in the typesystem and does not show what a field is narrowed to at runtime; a runtime `print(x.f)` does. The self-check sets `disable_print`, so it prints nothing there.
+- `print<|x.f|>` evaluates in the typesystem and does not show what a field is narrowed to at runtime; `attest.print(x.f)` does.
 
 ## Is it an analyzer bug?
 

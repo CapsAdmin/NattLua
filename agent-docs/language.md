@@ -42,7 +42,7 @@ Every statement and expression is analyzed in one of two environments, `runtime`
 
 ## Debugging the analyzer
 
-- `print<|x|>` prints a type during analysis and is stripped from the output. Runtime `print(x)` also prints while analyzing, unless the config sets `disable_print`.
+- `print<|x|>` prints a type during analysis and is stripped from the output. `attest.print(x)` prints what a runtime value is where it is called, narrowing included. A runtime `print(x)` is the program's own print and prints nothing while analyzing.
 - `luajit nattlua.lua probe path:line[:column]` runs the self-check analysis and prints, each time an expression starting there is analyzed, its type, the calls it is analyzed for (`--locals` adds the variables named in it, `--diagnostics` the diagnostics on that line). Use it when a diagnostic of the self-check does not reproduce in a small file: what a function is analyzed with depends on who calls it.
 - `§` runs the rest of the line as Lua during analysis, with `analyzer` and `env` in scope: `§print(env.runtime.x:GetUpvalue())`, `§print(analyzer:GetScope())`.
 
@@ -52,7 +52,7 @@ Every statement and expression is analyzed in one of two environments, `runtime`
 - The emitter strips type functions, analyzer functions and typesystem statements.
 - `pairs`/`ipairs` in the typesystem iterate the type table data directly; at runtime they go through the index operators.
 - `rawget`/`rawset` in the typesystem call `Get`/`Set` on the table directly.
-- Typesystem reads (`print<|t.i|>`) see the raw table data, not the writes or the narrowing of the scope. To see what the runtime sees, use a runtime `print(t.i)`.
+- Typesystem reads (`print<|t.i|>`) see the raw table data, not the writes or the narrowing of the scope. To see what the runtime sees, use `attest.print(t.i)`.
 - `typeof x` of a value that has a contract (a typed local or parameter) is the contract, not what `x` was narrowed or assigned to: after `x = x or 0` on `x: number | nil` it prints `nil | number` while the runtime knows `number`. Check what the runtime knows by using the value, `need_number(x)` or `attest.equal(x, _ as number)`.
 - `if false--[[# as true]] then ... end` makes the analyzer run code that never runs (type level code next to runtime code). The one in `nattlua/other/class.lua` (`AddInitializer`) is required; do not add new ones to hide code from the checker.
 - `x as T` overrides the type: for a table that exists already, the result is a new value of type `T` and `x` keeps its own type (writes to the result do not reach `x`). `{} as T` is a new table, so it gets `T` as its contract. A cast function keeps its body, analyzed with the types of the cast. To see an existing table through another type and keep it the same table, use `local b: T = a`.

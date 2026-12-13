@@ -45,15 +45,3 @@ type io.type = function=(File)>("file" | "closed file" | nil)
 type io.stdout = File
 type io.stdin = File
 type io.stderr = File
-
-analyzer function io.write(...: ...(string | number))
-	for i, v in ipairs({...}) do
-		if v:IsLiteral() then
-			io.write(tostring(v:GetData()))
-		else
-			local str = tostring(v)
-
-			if str then io.write(str) end
-		end
-	end
-end

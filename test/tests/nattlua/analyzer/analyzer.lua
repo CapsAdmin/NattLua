@@ -844,3 +844,27 @@ analyze[[
         attest.equal<|t[i], string|>
     end
 ]]
+
+do -- print is the program's own and prints nothing while analyzing, attest.print prints what a value is there
+	local written = {}
+	local write = io.write
+	io.write = function(...)
+		for _, v in ipairs({...}) do
+			table.insert(written, tostring(v))
+		end
+	end
+	local ok, err = pcall(
+		analyze,
+		[[
+		local t = {} as {f = nil | number}
+		print(t.f)
+
+		if t.f then attest.print(t.f) end
+	]]
+	)
+	io.write = write
+	assert(ok, err)
+	local out = table.concat(written)
+	assert(out:find("number", 1, true), out)
+	assert(not out:find("nil", 1, true), out)
+end

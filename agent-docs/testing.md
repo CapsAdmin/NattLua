@@ -51,6 +51,7 @@ analyze[[
 | `attest.superset_of<\|A, B\|>` | type relation |
 | `attest.literal<\|T\|>` | T is literal |
 | `attest.expect_diagnostic<\|"error", "pattern"\|>` | the following code produces a diagnostic |
+| `attest.print(a)` | prints what `a` is there while analyzing, for debugging; not left in tests |
 
 The `attest` definitions are in `nattlua/definitions/attest.nlua`.
 

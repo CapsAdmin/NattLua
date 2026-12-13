@@ -14,9 +14,6 @@ local type AnalyzerConfig = {
 	max_time_seconds = number,
 	show_severity = boolean,
 	inline_require = boolean,
-	-- the code that is analyzed can print the types of what it calls print with, which is not wanted when
-	-- the code is a program that prints a lot as part of what it does
-	disable_print = boolean,
 	-- only the first error in a function body is reported, the others are mostly caused by it
 	first_error_per_function = boolean,
 	-- which statements were analyzed is kept in analyzer.analyzed_statements

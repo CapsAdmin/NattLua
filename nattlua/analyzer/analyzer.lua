@@ -382,6 +382,28 @@ do
 		return obj
 	end
 
+	-- the values printed with where in the code they are printed from, for print<|x|> and attest.print(x)
+	function META:PrintValues(values--[[#: List<|TypeObject|>]])--[[#: nil]]
+		local str = {}
+
+		for i, v in ipairs(values) do
+			str[i] = tostring(v)
+		end
+
+		local line = table.concat(str, "\t") .. "\n"
+		local info = self:GetCallInfo(1)
+
+		if info then
+			local name = info.source
+
+			if name:sub(1, 1) == "@" then name = name:sub(2) end
+
+			line = string.format("%s:%d:%d: %s", name, info.line, info.col, line)
+		end
+
+		io.write(require("nattlua.cli.colors").green(line))
+	end
+
 	function META:TestFunctionAssertDiagnosticCount(count--[[#: number | nil]])--[[#: nil]]
 		count = count or 0
 		self:AnalyzeUnreachableCode()
