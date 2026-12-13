@@ -815,3 +815,14 @@ analyze[[
 		attest.equal(res, _ as any)
 	end
 ]]
+
+-- t[k] where k is the key of a loop over a table is narrowed by a condition
+analyze[[
+	local function count(open: Map<|string, boolean|>)
+		local diagnostics = {} as Map<|string, List<|number|>|>
+
+		for name in pairs(open) do
+			if diagnostics[name] and #diagnostics[name] == 0 then end
+		end
+	end
+]]

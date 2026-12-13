@@ -325,7 +325,27 @@ do
 			local data = (value--[[# as TUnion]]):GetData()
 			local first = data[1]
 
-			if first and #data == 1 then return first end
+			if first and #data == 1 then
+				-- a key that is not known is the variable it is read through (t[k]), which the value has to say
+				local upvalue = value:GetUpvalue()
+
+				if
+					upvalue and
+					first:GetUpvalue() ~= upvalue and
+					(
+						first.Type == "string" or
+						first.Type == "number" or
+						first.Type == "any"
+					)
+					and
+					not first:IsLiteral()
+				then
+					first = first:Copy()
+					first:SetUpvalue(upvalue)
+				end
+
+				return first
+			end
 		end
 
 		return value
