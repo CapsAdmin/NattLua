@@ -809,7 +809,7 @@ return function()
 		self:EmitToken(token)
 	end
 
-	function META:EmitFunctionSignature(node--[[#: Node]])
+	function META:EmitFunctionSignature(node--[[#: Nodes["expression_function_signature"] ]])
 		self.emitting_function_signature = true
 		self:EmitToken(node.tokens["function"])
 		self:EmitToken(node.tokens["="])
@@ -1074,7 +1074,7 @@ return function()
 		end
 	end
 
-	function META:EmitCall(node--[[#: Node]])
+	function META:EmitCall(node--[[#: Nodes["expression_postfix_call"] ]])
 		local multiline_string = false
 		local omit_call_parentheses = self:ShouldOmitCallParentheses(node)
 
@@ -1236,7 +1236,7 @@ return function()
 			self:EmitToken(node.tokens["end"])
 		end
 
-		function META:EmitTypeFunction(node--[[#: Node]])
+		function META:EmitTypeFunction(node--[[#: Nodes["expression_type_function"] | Nodes["statement_type_function"] ]])
 			self:EmitToken(node.tokens["function"])
 			self:Whitespace(" ")
 
@@ -1248,7 +1248,7 @@ return function()
 			self:EmitToken(node.tokens["end"])
 		end
 
-		function META:EmitFunction(node--[[#: Node]])
+		function META:EmitFunction(node--[[#: Nodes["statement_function"] | Nodes["statement_type_function"] ]])
 			if node.tokens["local"] then
 				self:EmitToken(node.tokens["local"])
 				self:Whitespace(" ")
@@ -1800,7 +1800,7 @@ return function()
 		end
 	end
 
-	function META:EmitAssignment(node--[[#: Node]])
+	function META:EmitAssignment(node--[[#: Nodes["statement_assignment"] | Nodes["statement_local_assignment"] ]])
 		if node.tokens["local"] then
 			self:EmitToken(node.tokens["local"])
 			self:Whitespace(" ")
@@ -2191,7 +2191,7 @@ return function()
 	end
 
 	do -- types
-		function META:EmitTypeBinaryOperator(node--[[#: Node]])
+		function META:EmitTypeBinaryOperator(node--[[#: Nodes["expression_binary_operator"] ]])
 			if node.left then self:EmitTypeExpression(node.left) end
 
 			if
@@ -2277,7 +2277,7 @@ return function()
 			self:EmitToken(tree.tokens["}"])
 		end
 
-		function META:EmitAnalyzerFunction(node--[[#: Node]])
+		function META:EmitAnalyzerFunction(node--[[#: Nodes["expression_analyzer_function"] ]])
 			if node.tokens["analyzer"] then
 				self:EmitToken(node.tokens["analyzer"])
 				self:Whitespace(" ")
@@ -2421,7 +2421,7 @@ return function()
 	end
 
 	do -- extra
-		function META:EmitTranspiledDestructureAssignment(node--[[#: Node]])
+		function META:EmitTranspiledDestructureAssignment(node--[[#: Nodes["statement_destructure_assignment"] | Nodes["statement_local_destructure_assignment"] ]])
 			self:EmitToken(node.tokens["{"], "")
 
 			if node.default then
@@ -2464,7 +2464,7 @@ return function()
 			self:EmitNonSpace(")")
 		end
 
-		function META:EmitDestructureAssignment(node--[[#: Node]])
+		function META:EmitDestructureAssignment(node--[[#: Nodes["statement_destructure_assignment"] | Nodes["statement_local_destructure_assignment"] ]])
 			if node.tokens["local"] then self:EmitToken(node.tokens["local"]) end
 
 			if node.tokens["type"] then
@@ -2485,7 +2485,7 @@ return function()
 			self:EmitExpression(node.right)
 		end
 
-		function META:Emit_ENVFromAssignment(node--[[#: Node]])
+		function META:Emit_ENVFromAssignment(node--[[#: Nodes["statement_assignment"] ]])
 			for i, v in ipairs(node.left) do
 				if v.Type == "expression_value" and v.value:ValueEquals("_ENV") then
 					if node.right[i] then
@@ -2497,7 +2497,7 @@ return function()
 			end
 		end
 
-		function META:EmitImportExpression(node--[[#: Node]])
+		function META:EmitImportExpression(node--[[#: Nodes["expression_postfix_call"] ]])
 			if not node.path or self.config.skip_import then
 				self:EmitToken(node.left.value)
 			else
