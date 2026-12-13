@@ -52,7 +52,7 @@ Every statement and expression is analyzed in one of two environments, `runtime`
 - The emitter strips type functions, analyzer functions and typesystem statements.
 - `pairs`/`ipairs` in the typesystem iterate the type table data directly; at runtime they go through the index operators.
 - `rawget`/`rawset` in the typesystem call `Get`/`Set` on the table directly.
-- Typesystem reads (`print<|t.i|>`) see the raw table data, not the writes tracked per scope. To see what the runtime sees, probe with `local v = t.i`.
+- Typesystem reads (`print<|t.i|>`) see the raw table data, not the writes or the narrowing of the scope. To see what the runtime sees, use a runtime `print(t.i)`.
 - `typeof x` of a value that has a contract (a typed local or parameter) is the contract, not what `x` was narrowed or assigned to: after `x = x or 0` on `x: number | nil` it prints `nil | number` while the runtime knows `number`. Check what the runtime knows by using the value, `need_number(x)` or `attest.equal(x, _ as number)`.
 - `if false--[[# as true]] then ... end` makes the analyzer run code that never runs (type level code next to runtime code). The one in `nattlua/other/class.lua` (`AddInitializer`) is required; do not add new ones to hide code from the checker.
 - `x as T` overrides the type: for a table that exists already, the result is a new value of type `T` and `x` keeps its own type (writes to the result do not reach `x`). `{} as T` is a new table, so it gets `T` as its contract. A cast function keeps its body, analyzed with the types of the cast. To see an existing table through another type and keep it the same table, use `local b: T = a`.
