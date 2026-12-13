@@ -1243,7 +1243,7 @@ test("a table that does not fit a union says what differs from the member it nea
 		f({kind = "b", y = 1, z = 2})
 	]]
 	local msg = d.msg:gsub("%s+", " ")
-	equal(msg:find("[ \"y\" ]", 1, true) ~= nil, true)
-	equal(msg:find("[ \"x\" ]", 1, true), nil)
-	equal(msg:find("[ \"kind\" ]", 1, true), nil)
+	equal(msg:find("field \"y\"", 1, true) ~= nil, true)
+	equal(msg:find("field \"x\"", 1, true), nil)
+	equal(msg:find("field \"kind\"", 1, true), nil)
 end)

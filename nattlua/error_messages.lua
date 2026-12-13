@@ -13,6 +13,7 @@ local error_messages = {}
 -- a type can be an arbitrarily large structure, and a message that fills the screen with it
 -- hides the part that explains what is wrong
 local MAX_TYPE_LENGTH = 300
+local MAX_LINK_TYPE_LENGTH = 80
 -- while it is a number, the text of a table, tuple, union or function type can stop a little after this
 -- many characters: what it gives is then longer than it, and the same as the whole text up to it. A
 -- message only shows the start of a large type, which is then all that is made of it
@@ -26,7 +27,7 @@ error_messages.QUIET = QUIET
 -- the wording that messages share, so tests can name it ({mismatch}) instead of repeating it. A function takes the
 -- number that follows the name in the test ({argument 2})
 local phrases = {
-	mismatch = "is not a subset of",
+	mismatch = "does not match",
 	because = "because",
 	no_key = "has no key",
 	key_not_allowed = "is not allowed by",
@@ -61,17 +62,17 @@ function error_messages.ExpandPhrases(text--[[#: string]], escape--[[#: boolean 
 	)
 end
 
-local function type_to_string(obj--[[#: any]])--[[#: string]]
+local function type_to_string(obj--[[#: any]], max_length--[[#: number]])--[[#: string]]
 	local prev = error_messages.type_string_limit
-	error_messages.type_string_limit = MAX_TYPE_LENGTH + 1
+	error_messages.type_string_limit = max_length + 1
 	local ok, str = pcall(tostring, obj)
 	error_messages.type_string_limit = prev
 
 	if not ok then error(str, 0) end
 
-	if #str <= MAX_TYPE_LENGTH then return str end
+	if #str <= max_length then return str end
 
-	local cut = MAX_TYPE_LENGTH
+	local cut = max_length
 
 	-- don't cut in the middle of a multibyte character
 	while cut > 1 do
@@ -85,15 +86,27 @@ local function type_to_string(obj--[[#: any]])--[[#: string]]
 	return str:sub(1, cut) .. " ..."
 end
 
+-- the links of a chain that are followed by what explains them only say what failed, which a short form of a large type
+-- does, and the last link keeps the type that the reader has to look at
 function error_messages.ErrorMessageToString(tbl--[[#: any]])--[[#: string]]
 	if type(tbl) == "string" then return tbl end
 
+	local max_length = MAX_TYPE_LENGTH
+
+	for _, v in ipairs(tbl) do
+		if v == phrases.because then
+			max_length = MAX_LINK_TYPE_LENGTH
+
+			break
+		end
+	end
+
 	local out = {}
 
-	for i, v in ipairs(tbl) do
+	for _, v in ipairs(tbl) do
 		if type(v) == "table" then
 			if v.Type then
-				table_insert(out, type_to_string(v))
+				table_insert(out, type_to_string(v, max_length))
 			else
 				table_insert(out, error_messages.ErrorMessageToString(v))
 			end
@@ -295,10 +308,17 @@ do -- union errors
 end
 
 do -- subset errors
-	function error_messages.table_subset(a_key--[[#: any]], b_key--[[#: any]], a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+	function error_messages.table_subset(key--[[#: any]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
-		return {"[", a_key, "]", a, phrases.mismatch, "[", b_key, "]", b}
+		return {"field", key, phrases.mismatch}
+	end
+
+	-- the value of a field is a different literal than the one wanted, which is all there is to say of it
+	function error_messages.table_literal(key--[[#: any]], a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+		if error_messages.quiet then return QUIET end
+
+		return {"field", key, "is", a, "which", phrases.mismatch, b}
 	end
 
 	function error_messages.subset(a--[[#: any]], b--[[#: any]])--[[#: Reason]]

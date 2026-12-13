@@ -512,7 +512,7 @@ function is_subset_of(
 					local aval = akeyval and akeyval.val
 
 					if aval and aval.Type == "string" and aval:IsLiteral() and aval:GetData() ~= bval:GetData() then
-						return false, error_messages.table_subset(bkeyval.key, akeyval.key, bval, aval)
+						return false, error_messages.table_literal(akeyval.key, aval, bval)
 					end
 				end
 			end
@@ -536,7 +536,7 @@ function is_subset_of(
 					if not ok then
 						return false,
 						error_messages.because(
-							error_messages.table_subset(bkeyval.key, akeyval.key, bkeyval.val, akeyval.val),
+							error_messages.table_subset(akeyval.key),
 							err
 						)
 					end

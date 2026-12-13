@@ -400,7 +400,7 @@ function META:FollowsContract(contract--[[#: TTable]])--[[#: (true, nil) | (fals
 
 				if not ok then
 					return false,
-					error_messages.because(error_messages.table_key(error_messages.subset(res.key, keyval.key)), err)
+					error_messages.because(error_messages.table_subset(res.key), err)
 				end
 			end
 		else
@@ -415,7 +415,7 @@ function META:FollowsContract(contract--[[#: TTable]])--[[#: (true, nil) | (fals
 
 					if not ok then
 						return false,
-						error_messages.because(error_messages.table_key(error_messages.subset(keyval2.key, keyval.key)), err)
+						error_messages.because(error_messages.table_subset(keyval2.key), err)
 					end
 				end
 			end
@@ -442,7 +442,7 @@ function META:FollowsContract(contract--[[#: TTable]])--[[#: (true, nil) | (fals
 
 				if not ok then
 					return false,
-					error_messages.because(error_messages.table_value(error_messages.subset(res.val, keyval.val)), err)
+					error_messages.because(error_messages.table_subset(res.key), err)
 				end
 			end
 		end
