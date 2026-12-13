@@ -126,7 +126,7 @@ local function handle_rpc(
 	)
 
 	if not ok then
-		return error_response(rpc.id, JSONRPC_ERRORS.INTERNAL_ERROR, res)
+		return error_response(rpc.id, JSONRPC_ERRORS.INTERNAL_ERROR, tostring(res))
 	end
 
 	-- notification has no response

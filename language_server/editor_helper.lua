@@ -437,7 +437,9 @@ do
 	function META:GetFileContent(path--[[#: string]])--[[#: string]]
 		path = path_util.Normalize(path)
 
-		if not self.TempFiles[path] then
+		local content = self.TempFiles[path]
+
+		if not content then
 			self:DebugLog("[ " .. path .. " ] content is not loaded")
 			self:DebugLog("=== these are loaded ===")
 
@@ -449,7 +451,7 @@ do
 			error(path .. " is not loaded", 2)
 		end
 
-		return self.TempFiles[path]
+		return content
 	end
 
 	function META:GetCurrentContent(path--[[#: string]])--[[#: string | nil]]
@@ -736,8 +738,9 @@ function META:CompileFile(
 							self.ImportsOf[path][normalize_path(root.parser.config.file_path) --[[# as string]]] = true
 						end
 
-						self:SetFileContent(root.parser.config.file_path, root.code:GetString())
-						self:LoadFile(root.parser.config.file_path, root.code, root.lexer_tokens, root.parser.compiler or compiler)
+						local root_code = assert(root.code)
+						self:SetFileContent(root.parser.config.file_path, root_code:GetString())
+						self:LoadFile(root.parser.config.file_path, root_code, root.lexer_tokens, root.parser.compiler or compiler)
 						diagnostics[root.parser.config.file_path] = diagnostics[root.parser.config.file_path] or {}
 					end
 				end
