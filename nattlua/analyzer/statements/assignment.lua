@@ -21,12 +21,22 @@ local error_messages = require("nattlua.error_messages")
 -- which assignment of several values a value is from, see SolveMutations
 local tuple_source_id = 0
 
--- a table is not of a union of tables it is declared as, which would say that it has what each of them has
+-- a table that is one of the tables of a union it is declared as follows that one, and not what each of them has
 local function set_contract(val--[[#: TypeObject]], contract--[[#: TypeObject]])
 	if val.Type == "table" then
 		local resolved = contract.Type == "deferred" and contract:IsResolved() and contract:Unwrap() or contract
 
-		if resolved.Type == "union" then return end
+		if resolved.Type == "union" then
+			local own = val:GetContract() or val
+
+			for _, member in ipairs(resolved:GetResolvedData()) do
+				if member == own then
+					val:SetContract(member)
+
+					return
+				end
+			end
+		end
 	end
 
 	val:SetContract(contract)
