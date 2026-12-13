@@ -213,12 +213,19 @@ function M.PathOf(
 			if
 				obj and
 				(
-					obj.Type == "string" or
-					obj.Type == "number"
-				)
-				and
-				(
+					(
+						obj.Type == "string" or
+						obj.Type == "number"
+					)
+					and
 					obj:IsLiteral() or
+					-- a key that is not known is the variable it is read through, see TAny:GetHashForMutationTracking
+					(
+						obj.Type == "string" or
+						obj.Type == "number" or
+						obj.Type == "any"
+					)
+					and
 					node.expression.Type == "expression_value" and
 					obj:GetUpvalue()
 				)
@@ -227,7 +234,7 @@ function M.PathOf(
 			end
 		end
 
-		if not key or key.Type ~= "string" and key.Type ~= "number" then return nil end
+		if not key or key.Type ~= "string" and key.Type ~= "number" and key.Type ~= "any" then return nil end
 
 		return M.FieldPath(parent--[[# as Path]], key)
 	end

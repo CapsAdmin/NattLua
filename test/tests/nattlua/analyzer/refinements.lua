@@ -794,3 +794,13 @@ analyze[[
 		attest.equal(fact.worlds[1].x, 1)
 	end
 ]]
+
+-- t[k] where k is a variable whose value is not known is narrowed by a condition, like a constant key
+analyze[[
+	local W = {} as any
+	local function take(x: {[number] = any}) end
+
+	local function read(alias: Map<|any, any|>)
+		if alias[W] then take(alias[W]) end
+	end
+]]
