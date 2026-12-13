@@ -5,6 +5,8 @@ local function refine(code)
 	local compiler = nl.Compiler(code, "refinements", {analyzer = {compare_refinements = true}})
 	compiler:Lex()
 	compiler:Parse()
+	-- what the code reports is not what these tests are about
+	compiler.OnDiagnostic = function() end
 	local analyzer = require("nattlua.analyzer.analyzer").New({compare_refinements = true})
 	analyzer.narrowing.all = {}
 	compiler:Analyze(analyzer)
