@@ -1533,13 +1533,7 @@ do
 	function META:GetMutatedValue(key--[[#: TBaseType]], scope--[[#: any]])
 		local hash = key:GetHashForMutationTracking()
 
-		if hash == nil then
-			hash = key:GetUpvalue() and key:GetUpvalue():GetKey()
-
-			if not hash then return end
-
-			return
-		end
+		if hash == nil then return end
 
 		initialize_table_mutation_bucket(self, scope, key, hash)
 		return self.mutator:Resolve(hash, scope, self)
