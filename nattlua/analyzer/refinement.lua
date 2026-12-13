@@ -38,8 +38,13 @@ local Boolean = require("nattlua.types.union").Boolean
 --[[#local type Refinement = Map<|any, any|>]]
 -- where a refinement gets what a variable is when it has no path for it, and what a field of a table is
 --[[#local type Context = {
-	variable = function=(TUpvalue)>(TypeObject | nil),
-	field = function=(TypeObject, TypeObject)>(TypeObject | nil),
+	variable = function=(self, TUpvalue)>(TypeObject | nil),
+	field = function=(self, TypeObject, TypeObject)>(TypeObject | nil),
+	analyzer = any,
+	scope = any,
+	-- what each variable and field was read as, false when it is not known
+	variables = Map<|any, TypeObject | false|>,
+	fields = Map<|any, Map<|any, TypeObject | false|>|>,
 	modeled = boolean,
 	reasons = nil | Map<|string, number|>,
 	-- what the analysis gave of an expression in the condition that is not a path or a constant
@@ -346,7 +351,7 @@ local function field_of(ctx--[[#: Context]], obj--[[#: TypeObject]], key--[[#: T
 
 	for _, member in ipairs(members(obj)) do
 		if member.Type == "table" then
-			table.insert(out, ctx.field(member, key) or Nil())
+			table.insert(out, ctx:field(member, key) or Nil())
 		elseif member.Type == "any" then
 			table.insert(out, Any())
 		end
@@ -368,7 +373,7 @@ function M.TypeOf(ctx--[[#: Context]], refinement--[[#: Refinement]], path--[[#:
 		return parent and field_of(ctx, parent, path.key--[[# as TypeObject]])
 	end
 
-	return ctx.variable(path.upvalue)
+	return ctx:variable(path.upvalue)
 end
 
 local function overlaps(a--[[#: TypeObject]], b--[[#: TypeObject]], b_any_is_unknown--[[#: nil | boolean]])--[[#: boolean]]
@@ -418,7 +423,7 @@ local function narrow(ctx--[[#: Context]], refinement--[[#: Refinement]], path--
 
 		for _, member in ipairs(members(parent_obj)) do
 			if member.Type == "table" then
-				if overlaps(ctx.field(member, path.key--[[# as TypeObject]]) or Nil(), obj, not only_any) then
+				if overlaps(ctx:field(member, path.key--[[# as TypeObject]]) or Nil(), obj, not only_any) then
 					table.insert(kept, member)
 				end
 			elseif member.Type == "any" or member.Type == "string" or member.Type == "tuple" or member.Type == "deferred" then

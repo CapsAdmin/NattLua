@@ -136,47 +136,52 @@ do
 	end
 end
 
+-- what the paths are at a scope, read once each; a table with methods so that making one does not make closures
+local Context = {}
+Context.__index = Context
+
+function Context.variable(self--[[#: Context]], upvalue--[[#: any]])--[[#: TypeObject | nil]]
+	-- the root of the path of a global is the table of the environment
+	if upvalue.Type == "table" then return upvalue end
+
+	local val = self.variables[upvalue]
+
+	if val == nil then
+		val = read_variable(upvalue, self.scope) or false
+		self.variables[upvalue] = val
+	end
+
+	return val or nil
+end
+
+function Context.field(self--[[#: Context]], tbl--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: TypeObject | nil]]
+	local by_key = self.fields[tbl]
+
+	if not by_key then
+		by_key = {}
+		self.fields[tbl] = by_key
+	end
+
+	local hash = key:GetHashForMutationTracking()
+	local val = by_key[hash]
+
+	if val == nil then
+		-- the field is read where the context is of, which can be before the if when it is read in a branch
+		self.analyzer:PushScope(self.scope)
+		val = read_field(self.analyzer, tbl, key)
+		self.analyzer:PopScope()
+		-- a field that is not known yet can be when the condition has read it, see ObserveField
+		by_key[hash] = val
+	end
+
+	return val or nil
+end
+
 local function context_at(analyzer--[[#: any]], scope--[[#: any]])--[[#: Context]]
-	local variables = {}
-	local fields = {}
-	return {
-		variable = function(upvalue--[[#: any]])
-			-- the root of the path of a global is the table of the environment
-			if upvalue.Type == "table" then return upvalue end
-
-			local val = variables[upvalue]
-
-			if val == nil then
-				val = read_variable(upvalue, scope) or false
-				variables[upvalue] = val
-			end
-
-			return val or nil
-		end,
-		field = function(tbl--[[#: TypeObject]], key--[[#: TypeObject]])
-			local by_key = fields[tbl]
-
-			if not by_key then
-				by_key = {}
-				fields[tbl] = by_key
-			end
-
-			local hash = key:GetHashForMutationTracking()
-			local val = by_key[hash]
-
-			if val == nil then
-				-- the field is read where the context is of, which can be before the if when it is read in a branch
-				analyzer:PushScope(scope)
-				val = read_field(analyzer, tbl, key)
-				analyzer:PopScope()
-				-- a field that is not known yet can be when the condition has read it, see ObserveField
-				by_key[hash] = val
-			end
-
-			return val or nil
-		end,
-		modeled = true,
-	}
+	return setmetatable(
+		{analyzer = analyzer, scope = scope, variables = {}, fields = {}, modeled = true},
+		Context
+	)
 end
 
 -- a union that has no values, also when its members are unions that have none
@@ -731,7 +736,7 @@ local function apply(
 						typed_index(member)
 					)
 				then
-					local field = state.ctx.field(member, path.key)
+					local field = state.ctx:field(member, path.key)
 
 					-- what is not known of this table or is any to it is not what the field is said to be of the others,
 					-- like the Type of a class that is read in its own file
