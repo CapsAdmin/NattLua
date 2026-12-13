@@ -829,8 +829,6 @@ return function()
 
 		if self.emitting_function_signature then self:EmitModifiers(node) end
 
-		node.tokens = node.tokens or {}
-
 		if node.tokens["^"] then self:EmitToken(node.tokens["^"]) end
 
 		if node.tokens["("] then
@@ -2132,7 +2130,7 @@ return function()
 
 	function META:EmitAsAnnotationExpression(node--[[#: Node]])
 		self:Whitespace(" ")
-		self:EmitToken(node.tokens["as"])
+		self:EmitToken(assert(node.tokens["as"]))
 		self:Whitespace(" ")
 		self:EmitAnnotationExpression(node)
 	end
@@ -2342,7 +2340,7 @@ return function()
 
 			if node.tokens["as"] then
 				self:Whitespace(" ")
-				self:EmitToken(node.tokens["as"])
+				self:EmitToken(assert(node.tokens["as"]))
 				self:Whitespace(" ")
 			end
 
@@ -2555,7 +2553,7 @@ return function()
 					if not line_break then self:Whitespace(" ") end
 
 					self:EmitToken(prop.tokens["identifier"])
-					self:EmitToken(prop.tokens["="])
+					self:EmitToken(assert(prop.tokens["="]))
 
 					if prop.tokens["{"] then
 						self:EmitToken(prop.tokens["{"])
@@ -2586,9 +2584,9 @@ return function()
 					elseif child.is_expression and child.Type == "expression_lsx" then
 						self:EmitLSXExpression(child)
 					else
-						self:EmitToken(child.tokens["lsx{"])
+						self:EmitToken(assert(child.tokens["lsx{"]))
 						self:EmitExpression(child)
-						self:EmitToken(child.tokens["lsx}"])
+						self:EmitToken(assert(child.tokens["lsx}"]))
 					end
 
 					if i ~= #node.children then
@@ -2600,17 +2598,17 @@ return function()
 				self:Outdent()
 				self:Whitespace("\n")
 				self:Whitespace("\t")
-				self:EmitToken(node.tokens["<2"])
-				self:EmitToken(node.tokens["/"])
-				self:EmitToken(node.tokens["type2"])
-				self:EmitToken(node.tokens[">2"])
+				self:EmitToken(assert(node.tokens["<2"]))
+				self:EmitToken(assert(node.tokens["/"]))
+				self:EmitToken(assert(node.tokens["type2"]))
+				self:EmitToken(assert(node.tokens[">2"]))
 			else
 				if line_break then
 					self:Whitespace("\n")
 					self:Whitespace("\t")
 				end
 
-				self:EmitToken(node.tokens["/"])
+				self:EmitToken(assert(node.tokens["/"]))
 				self:EmitToken(node.tokens[">"])
 			end
 		end
@@ -2663,9 +2661,9 @@ return function()
 					elseif child.is_expression and child.Type == "expression_lsx" then
 						self:EmitTranspiledLSXExpression(child)
 					else
-						self:EmitToken(child.tokens["lsx{"], "")
+						self:EmitToken(assert(child.tokens["lsx{"]), "")
 						self:EmitExpression(child)
-						self:EmitToken(child.tokens["lsx}"], "")
+						self:EmitToken(assert(child.tokens["lsx}"]), "")
 					end
 
 					if i ~= #node.children then self:Emit(",") end
@@ -2674,14 +2672,14 @@ return function()
 				self:Outdent()
 				self:Whitespace("\n")
 				self:Whitespace("\t")
-				self:EmitToken(node.tokens["<2"], "")
-				self:EmitToken(node.tokens["/"], "")
-				self:EmitToken(node.tokens["type2"], "")
-				self:EmitToken(node.tokens[">2"], "})")
+				self:EmitToken(assert(node.tokens["<2"]), "")
+				self:EmitToken(assert(node.tokens["/"]), "")
+				self:EmitToken(assert(node.tokens["type2"]), "")
+				self:EmitToken(assert(node.tokens[">2"]), "})")
 				self:Whitespace("\n")
 				self:Whitespace("\t")
 			else
-				self:EmitToken(node.tokens["/"], "")
+				self:EmitToken(assert(node.tokens["/"]), "")
 				self:EmitToken(node.tokens[">"], "})")
 			end
 		end
