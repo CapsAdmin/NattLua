@@ -19,9 +19,9 @@ return {
 		local blocks = {}--[[# as List<|Block|>]]
 		-- the scopes of this time the if is run, see LexicalScope:IsSameIfExecution
 		local execution = {}
-		local shadow = (self.apply_refinements or self.refinement_shadow.compare) and self.refinement_shadow
+		local narrowing = (self.apply_refinements or self.narrowing.compare) and self.narrowing
 
-		if shadow then shadow:BeginIf(self, statement) end
+		if narrowing then narrowing:BeginIf(self, statement) end
 		local og_statement = statement
 
 		for i, statements in ipairs(statement.statements) do
@@ -36,7 +36,7 @@ return {
 					else_scope:SetConditionScope(true)
 					else_scope.IfExecution = execution
 
-					if shadow and self.apply_refinements then shadow:ApplyElseCondition(self, statement, i) end
+					if narrowing and self.apply_refinements then narrowing:ApplyElseCondition(self, statement, i) end
 				end
 
 				local obj = self:AnalyzeConditionalExpression(exp)
@@ -181,24 +181,24 @@ return {
 
 			if block.is_else then scope:SetElseConditionalScope(true) end
 
-			if shadow then
-				if self.apply_refinements then shadow:ApplyBranch(self, statement, block) end
+			if narrowing then
+				if self.apply_refinements then narrowing:ApplyBranch(self, statement, block) end
 
-				shadow:CompareBranch(self, statement, block)
+				narrowing:CompareBranch(self, statement, block)
 			end
 
 			self:AnalyzeStatements(block.statements)
 
-			if shadow then shadow:EndBranch(statement, block, scope) end
+			if narrowing then narrowing:EndBranch(statement, block, scope) end
 
 			self:PopConditionalScope()
 		end
 
 
-		if shadow then
-			if self.apply_refinements then shadow:ApplyAfter(self, statement) end
+		if narrowing then
+			if self.apply_refinements then narrowing:ApplyAfter(self, statement) end
 
-			shadow:AfterIf(self, statement)
+			narrowing:AfterIf(self, statement)
 		end
 	end,
 }

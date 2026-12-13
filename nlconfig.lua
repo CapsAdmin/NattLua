@@ -375,7 +375,7 @@ do -- custom commands specific for nattlua
 		end,
 	}
 	config.commands["refinements"] = {
-		description = "Compare what the refinements of conditions say with what the paths are (see nattlua/analyzer/refinement_shadow.lua), for the given files or the self-check",
+		description = "Compare what the refinements of conditions say with what the paths are (see nattlua/analyzer/narrowing.lua), for the given files or the self-check",
 		usage = "nattlua refinements [path ...] [--max=n] [--filter=text]",
 		options = {
 			{name = "max", description = "how many of the differences to list (default 200)", arg = "number"},
@@ -396,7 +396,7 @@ do -- custom commands specific for nattlua
 					analyzer_config[k] = v
 				end
 
-				analyzer_config.refinement_shadow = true
+				analyzer_config.compare_refinements = true
 				analyzer_config.apply_refinements = options.applied and true or false
 				analyzer = require("nattlua.analyzer.analyzer").New(analyzer_config)
 
@@ -408,10 +408,10 @@ do -- custom commands specific for nattlua
 			else
 				analyzer = analyze_self_check(config, cli, function(compiler)
 					compiler.OnDiagnostic = function() end
-				end, {refinement_shadow = true, apply_refinements = options.applied and true or false})
+				end, {compare_refinements = true, apply_refinements = options.applied and true or false})
 			end
 
-			analyzer.refinement_shadow:Print(io.write, tonumber(options.max) or 200, options.filter)
+			analyzer.narrowing:Print(io.write, tonumber(options.max) or 200, options.filter)
 		end,
 	}
 	config.commands["probe"] = {

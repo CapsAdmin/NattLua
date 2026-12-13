@@ -3,7 +3,7 @@
 --[[#local type { Refinement, Path, Context } = import("~/nattlua/analyzer/refinement.lua")]]
 --[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
 -- The narrowing of the analyzer: what the refinements of refinement.lua say of the paths in conditions is written as
--- mutations where it holds, see agent-docs/analyzer.md. When the config asks for it (refinement_shadow) it is also
+-- mutations where it holds, see agent-docs/analyzer.md. When the config asks for it (compare_refinements) it is also
 -- compared with what the paths are there, which shows where a write did not take.
 local ipairs = _G.ipairs
 local pairs = _G.pairs
@@ -25,7 +25,7 @@ local tablex = require("nattlua.other.tablex")
 local BinaryInner = require("nattlua.analyzer.operators.binary").BinaryInner
 local META = {}
 META.__index = META
---[[#type META.@Name = "RefinementShadow"]]
+--[[#type META.@Name = "Narrowing"]]
 -- a branch of an if, and the else that is not written when it has none (implicit)
 --[[#local type Branch = {
 	env = Refinement,
@@ -120,7 +120,7 @@ do
 				if mutated and mutated.Type ~= "symbol" then return mutated end
 			end
 
-			local observed = analyzer.refinement_shadow.observed[tbl]
+			local observed = analyzer.narrowing.observed[tbl]
 			return observed and observed[hash] or nil
 		end
 

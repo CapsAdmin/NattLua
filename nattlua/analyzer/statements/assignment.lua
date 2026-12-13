@@ -86,7 +86,7 @@ return {
 				self.left_assigned = left[right_pos] or false
 				-- local ok = x ~= nil, what the condition says is what ok says, see StoreAlias
 				alias_states[right_pos] = statement.Type == "statement_local_assignment" and
-					self.refinement_shadow:BeginExpression(self, exp_val) or
+					self.narrowing:BeginExpression(self, exp_val) or
 					false
 				local obj = self:AnalyzeExpression(exp_val)
 
@@ -376,7 +376,7 @@ return {
 				end
 
 				if alias_states[left_pos] then
-					self.refinement_shadow:StoreAlias(self, alias_states[left_pos], result_upvalue)
+					self.narrowing:StoreAlias(self, alias_states[left_pos], result_upvalue)
 				end
 
 				local source = tuple_sources[left_pos]
@@ -387,9 +387,9 @@ return {
 				local arithmetic = statement.right and statement.right[left_pos]
 
 				if arithmetic and arithmetic.Type == "expression_binary_operator" then
-					self.refinement_shadow:StoreArithmeticFact(self, result_upvalue, arithmetic)
+					self.narrowing:StoreArithmeticFact(self, result_upvalue, arithmetic)
 				elseif arithmetic then
-					self.refinement_shadow:StoreCopyFact(self, refinement.RootPath(result_upvalue), arithmetic)
+					self.narrowing:StoreCopyFact(self, refinement.RootPath(result_upvalue), arithmetic)
 				end
 			elseif statement.Type == "statement_assignment" then
 				local key = assert(left[left_pos])
@@ -587,7 +587,7 @@ return {
 					end
 
 					if val and val.Type == "upvalue" and statement.right and statement.right[left_pos] then
-						self.refinement_shadow:StoreCopyFact(self, refinement.RootPath(val), statement.right[left_pos])
+						self.narrowing:StoreCopyFact(self, refinement.RootPath(val), statement.right[left_pos])
 					end
 					self:MapTypeToNode(val, exp_key)
 
@@ -611,7 +611,7 @@ return {
 					local target = statement.right and statement.right[left_pos] and refinement.PathOf(self, exp_key)
 
 					if target then
-						self.refinement_shadow:StoreCopyFact(self, target, statement.right[left_pos])
+						self.narrowing:StoreCopyFact(self, target, statement.right[left_pos])
 					end
 
 					self:PopCurrentExpression()
@@ -620,7 +620,7 @@ return {
 		end
 
 		if tuple_members[2] then
-			self.refinement_shadow:StoreTupleFact(self, tuple_members)
+			self.narrowing:StoreTupleFact(self, tuple_members)
 		end
 	end,
 }

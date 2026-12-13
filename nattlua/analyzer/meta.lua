@@ -58,8 +58,8 @@ local META = class.CreateTemplate("analyzer")
 	analyzed_statements = false | Map<|any, true|>,
 	-- the casts and the expressions that are any, when the config asks for them (type_report)
 	type_report = any,
-	-- works out the refinements of ifs, applies them and compares them with the narrowing (see refinement_shadow.lua)
-	refinement_shadow = any,
+	-- works out the refinements of conditions and applies them, and compares them when the config asks (see narrowing.lua)
+	narrowing = any,
 	-- what the refinements say is applied, see AnalyzerConfig.apply_refinements
 	apply_refinements = boolean,
 	-- the function bodies an error was reported in, as the errors after the first in one are mostly caused by it

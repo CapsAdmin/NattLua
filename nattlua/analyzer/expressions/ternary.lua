@@ -4,7 +4,7 @@ local ipairs = _G.ipairs
 local Union = require("nattlua.types.union").Union
 
 local function AnalyzeTernary(self--[[#: Analyzer]], node--[[#: Node]])
-	local refined = self.refinement_shadow:BeginExpression(self, node.condition)
+	local refined = self.narrowing:BeginExpression(self, node.condition)
 	local condition = self:AnalyzeExpression(node.condition)
 
 	if condition:IsCertainlyTrue() then return self:AnalyzeExpression(node.then_expr) end
@@ -16,7 +16,7 @@ local function AnalyzeTernary(self--[[#: Analyzer]], node--[[#: Node]])
 
 	for i, expression in ipairs({node.then_expr, node.else_expr}) do
 		self:PushConditionalScope(node, condition:IsTruthy(), condition:IsFalsy())
-		if refined then self.refinement_shadow:ApplyExpression(self, refined, i == 1) end
+		if refined then self.narrowing:ApplyExpression(self, refined, i == 1) end
 		branches[i] = self:AnalyzeExpression(expression)
 
 		self:PopConditionalScope()

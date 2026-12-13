@@ -141,7 +141,7 @@ return function(META--[[#: ref any]])
 
 		self:AssertWarning(tbl:Mutate(key, val, scope, from_tracking))
 
-		if not from_tracking then self.refinement_shadow:ForgetAliasKey(key) end
+		if not from_tracking then self.narrowing:ForgetAliasKey(key) end
 	end
 
 	function META:GetMutatedUpvalue(upvalue)
@@ -179,7 +179,7 @@ return function(META--[[#: ref any]])
 		-- narrowing refines the value of the variable, only a real assignment makes it another key
 		if not from_tracking and not narrowing then
 			upvalue:InvalidateKeyUsers(val, scope)
-			self.refinement_shadow:ForgetAlias(upvalue)
+			self.narrowing:ForgetAlias(upvalue)
 		end
 	end
 end

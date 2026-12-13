@@ -401,7 +401,7 @@ return function(META--[[#: ref any]])
 		local call_node = self:GetCallFrame(1).call_node
 
 		if call_node and call_node.expressions[1] then
-			self.refinement_shadow:ApplyAssertion(self, call_node.expressions[1])
+			self.narrowing:ApplyAssertion(self, call_node.expressions[1])
 		end
 	end
 

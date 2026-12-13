@@ -374,8 +374,8 @@ do
 
 		if self.type_report and self:IsRuntime() then type_report.Record(self, node, before, obj) end
 
-		-- what a comparison in the condition of an if is compared with, for its refinements (see refinement_shadow.lua)
-		local values = self.refinement_shadow.values
+		-- what a comparison in the condition of an if is compared with, for its refinements (see narrowing.lua)
+		local values = self.narrowing.values
 
 		if values[node] ~= nil then values[node] = obj end
 
@@ -551,8 +551,8 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			statement_count = 0,
 			analyzed_statements = config.count_statements and {} or false,
 			type_report = config.type_report and require("nattlua.analyzer.type_report").New() or false,
-			refinement_shadow = require("nattlua.analyzer.refinement_shadow").New(
-				(config.refinement_shadow or os.getenv("NATTLUA_REFINEMENT_SHADOW")) and true or false
+			narrowing = require("nattlua.analyzer.narrowing").New(
+				(config.compare_refinements or os.getenv("NATTLUA_COMPARE_REFINEMENTS")) and true or false
 			),
 			apply_refinements = config.apply_refinements ~= false and os.getenv("NATTLUA_REFINEMENTS") ~= "0",
 			functions_with_error = {},

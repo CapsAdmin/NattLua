@@ -23,8 +23,8 @@ local type AnalyzerConfig = {
 	count_statements = boolean,
 	-- the casts and the expressions that are any are kept in analyzer.type_report, see type_report.lua
 	type_report = boolean,
-	-- what the refinements of conditions say is compared with what the paths are, see refinement_shadow.lua
-	refinement_shadow = boolean,
+	-- what the refinements of conditions say is compared with what the paths are, see narrowing.lua
+	compare_refinements = boolean,
 	-- what the refinements of conditions say of the paths in them is what they are where it holds, which is the narrowing
 	-- of the analyzer. On unless it is false (or NATTLUA_REFINEMENTS=0), see refinement.lua
 	apply_refinements = boolean,

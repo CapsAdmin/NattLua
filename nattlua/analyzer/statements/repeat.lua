@@ -107,7 +107,7 @@ return {
 		end
 
 		-- Ensure we analyze the until condition one final time for type tracking
-		local refined = self.refinement_shadow:BeginExpression(self, statement.expression)
+		local refined = self.narrowing:BeginExpression(self, statement.expression)
 		self:PushCurrentExpression(statement.expression)
 		local final_condition = self:AnalyzeConditionalExpression(statement.expression)
 		self:PopCurrentExpression()
@@ -135,7 +135,7 @@ return {
 
 		-- the loop is left when its condition is true, when there is no break in it
 		if refined and not has_break(statement.statements) then
-			self.refinement_shadow:ApplyCondition(self, refined, "after repeat", true, true)
+			self.narrowing:ApplyCondition(self, refined, "after repeat", true, true)
 		end
 	end,
 }

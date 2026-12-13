@@ -589,7 +589,7 @@ local function BinaryWithUnion(
 				op ~= "~=" and
 				op ~= "!="
 			then
-				local paired, fact = self.refinement_shadow:CorrelatedPairs(self, l, r)
+				local paired, fact = self.narrowing:CorrelatedPairs(self, l, r)
 
 				if paired then
 					local new_union = Union()
@@ -614,7 +614,7 @@ local function BinaryWithUnion(
 						by_world[i] = world:Simplify()
 					end
 
-					self.refinement_shadow:TagWorldValues(result, fact, by_world)
+					self.narrowing:TagWorldValues(result, fact, by_world)
 					return result
 				end
 			end
@@ -687,7 +687,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 	end
 
 	if op == "and" then
-		local refined = self.refinement_shadow:BeginExpression(self, node.left)
+		local refined = self.narrowing:BeginExpression(self, node.left)
 		l = self:AnalyzeExpression(node.left)
 
 		-- attest.equal(nil and 1, nil)
@@ -696,7 +696,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 		else
 			-- the right side is run when the left side is true, which is what it sees of it
 			self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
-			if refined then self.refinement_shadow:ApplyExpression(self, refined, true) end
+			if refined then self.narrowing:ApplyExpression(self, refined, true) end
 			r = self:AnalyzeExpression(node.right)
 
 			self:PopConditionalScope()
@@ -716,7 +716,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 			return Union({l, r}):Simplify()
 		end
 	elseif op == "or" then
-		local refined = self.refinement_shadow:BeginExpression(self, node.left)
+		local refined = self.narrowing:BeginExpression(self, node.left)
 		l = self:AnalyzeExpression(node.left)
 
 		if l:IsCertainlyFalse() then
@@ -727,7 +727,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 			-- the right side is run when the left side is false, which is what it sees of it
 			local scope = self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
 			scope:SetElseConditionalScope(true)
-			if refined then self.refinement_shadow:ApplyExpression(self, refined, false) end
+			if refined then self.narrowing:ApplyExpression(self, refined, false) end
 			self.LEFT_SIDE_OR = l
 			r = self:AnalyzeExpression(node.right)
 			self.LEFT_SIDE_OR = false

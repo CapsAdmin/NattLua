@@ -676,7 +676,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 	self:PopGlobalEnvironment(self:GetCurrentAnalyzerEnvironment())
 	self:PopScope()
-	self.refinement_shadow:RemovePersistentNarrowing(scope)
+	self.narrowing:RemovePersistentNarrowing(scope)
 
 	pop_receiver_contracts(self)
 

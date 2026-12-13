@@ -1,22 +1,22 @@
 local nl = require("nattlua")
 
--- what the refinements say of each path where the shadow comparison reads them, as "kind path" -> the first comparison
+-- what the refinements say of each path where the comparison reads them, as "kind path" -> the first comparison
 local function refine(code)
-	local compiler = nl.Compiler(code, "refinements", {analyzer = {refinement_shadow = true}})
+	local compiler = nl.Compiler(code, "refinements", {analyzer = {compare_refinements = true}})
 	compiler:Lex()
 	compiler:Parse()
-	local analyzer = require("nattlua.analyzer.analyzer").New({refinement_shadow = true})
-	analyzer.refinement_shadow.all = {}
+	local analyzer = require("nattlua.analyzer.analyzer").New({compare_refinements = true})
+	analyzer.narrowing.all = {}
 	compiler:Analyze(analyzer)
 	assert(type(compiler.AnalyzedResult) ~= "string", compiler.AnalyzedResult)
 	local out = {}
 
-	for _, entry in ipairs(analyzer.refinement_shadow.all) do
+	for _, entry in ipairs(analyzer.narrowing.all) do
 		local key = entry.kind .. " " .. entry.path
 		out[key] = out[key] or entry
 	end
 
-	return out, analyzer.refinement_shadow
+	return out, analyzer.narrowing
 end
 
 test("a variable is narrowed by its truthiness and by a literal", function()
@@ -101,13 +101,13 @@ test("a variable that a branch that does not return assigns is not compared afte
 end)
 
 test("a condition with a call of a function whose body is not known is not modeled", function()
-	local _, shadow = refine[[
+	local _, narrowing = refine[[
 		local function f(x: string | nil, g: function=()>(boolean))
 			if g() then
 			end
 		end
 	]]
-	equal(shadow.counts.modeled["then"], nil)
+	equal(narrowing.counts.modeled["then"], nil)
 end)
 
 -- the code is analyzed with what the refinements say applied, and is to report nothing
@@ -388,7 +388,7 @@ test("applied, a local that was given a condition says nothing when what it is a
 end)
 
 test("the refinements that a join is of are kept, and after an if what its condition says of the variables together", function()
-	local _, shadow = refine[[
+	local _, narrowing = refine[[
 		local function f(a: nil | number, b: nil | number)
 			if a and not b then return nil end
 
@@ -398,7 +398,7 @@ test("the refinements that a join is of are kept, and after an if what its condi
 	]]
 	local last
 
-	for _, entry in ipairs(shadow.all) do
+	for _, entry in ipairs(narrowing.all) do
 		if entry.kind == "then" and entry.path == "b" then last = entry end
 	end
 
@@ -420,7 +420,7 @@ test("the variables given what a call gives, when it is one of several tuples, a
 end)
 
 test("what the branches of an if that do not return know of variables together is what one of them has after it", function()
-	local _, shadow = refine[[
+	local _, narrowing = refine[[
 		local function f(): (true, nil) | (false, string) return _ as any end
 
 		local function g(): true return true end
@@ -444,7 +444,7 @@ test("what the branches of an if that do not return know of variables together i
 	]]
 	local last = {}
 
-	for _, entry in ipairs(shadow.all) do
+	for _, entry in ipairs(narrowing.all) do
 		if entry.kind == "then" then last[entry.path] = entry.new end
 	end
 
@@ -458,7 +458,7 @@ test("some of the tables of a union are narrower than all of them, also when the
 		local all = _ as {a = number | nil} | {}
 	]]
 	local all = analyzer:GetLocalOrGlobalValue(LString("all"))
-	local relation = require("nattlua.analyzer.refinement_shadow").Relation
+	local relation = require("nattlua.analyzer.narrowing").Relation
 	equal(relation(all, all:GetData()[1]), "new narrower")
 	equal(relation(all, all), "same")
 end)
