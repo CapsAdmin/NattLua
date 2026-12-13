@@ -231,6 +231,10 @@ function META:GetCompilerConfig(path--[[#: string | nil]])--[[#: AnyTable]]
 		cfg.analyzer.should_crawl_untyped_functions = true
 	end
 
+	-- every file is its own entry point, so what it imports is analyzed again after each of its edits. Stopping
+	-- gives what was found so far, where waiting for a big import graph is a person waiting for the editor
+	if cfg.analyzer.max_time_seconds == nil then cfg.analyzer.max_time_seconds = 10 end
+
 	local function wrap_check_timeout(stage_cfg--[[#: AnyTable]])
 		if stage_cfg.__nattlua_lsp_check_timeout_wrapped then return end
 
@@ -785,7 +789,7 @@ function META:CompileFile(
 				end
 
 				if not ignored then
-					if path:find("%.nlua$") then should_analyze = true end
+					if path:find("%.n?lua$") then should_analyze = true end
 				end
 			end
 		elseif lsp_analyze and cfg.lsp.entry_point then

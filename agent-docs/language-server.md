@@ -11,6 +11,10 @@
 - `NATTLUA_LSP_TRACE_JOBS`: print each job the server runs.
 - `NATTLUA_LSP_TRACE_MEMORY`: print the Lua heap after each job.
 
+## What is analyzed
+
+A visible `.lua` or `.nlua` file is analyzed as its own entry point, and what it imports or requires is analyzed with it, so a change to a file costs the size of its import graph and not of the project. `lsp.entry_point` in the project config (from `get-compiler-config`) analyzes from that file instead, `lsp.analyze = false` only parses, and `ignorefiles` skips files. `analyzer.max_time_seconds` is 10 in the editor unless the config sets it, so a big graph gives what was found so far. `require` resolves against the server's working directory, which the extension sets to the workspace folder.
+
 ## Tests
 
 - `test/tests/language_server/e2e_*` start a real server process through `test/helpers/lsp_process.lua` (spawning and pipes in `test/helpers/process.lua`, shape checks and UTF-16 helpers in `test/helpers/lsp_assert.lua`). They run as processes of their own next to the in-process tests.

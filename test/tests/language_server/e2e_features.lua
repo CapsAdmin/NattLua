@@ -89,6 +89,24 @@ test("a type error is a diagnostic on the code that is wrong, and fixing it remo
 	end)
 end)
 
+test("a .lua file is analyzed without any configuration, as its own entry point", function()
+	session(function(client)
+		local document = open(client, "main.lua", "local function double(n: number) return n * 2 end\nlocal s: string = double(1)\n")
+		local messages = {}
+
+		for _, diagnostic in ipairs(document.diagnostics) do
+			table.insert(messages, first_line(diagnostic.message))
+		end
+
+		assert(
+			#messages == 1 and messages[1] == "number " .. error_messages.phrases.mismatch .. " string",
+			json_of(messages)
+		)
+		local hover = client:Request("textDocument/hover", at(document, "local function |double"))
+		assert(hover.contents.value == "```lua\nlocal double: function=(number,)>(number,)\n```", json_of(hover))
+	end)
+end)
+
 test("a diagnostic message has no compiler stack trace unless it is asked for", function()
 	session(function(client)
 		local document = open(client, "main.nlua", "local b: string = 1\n")
