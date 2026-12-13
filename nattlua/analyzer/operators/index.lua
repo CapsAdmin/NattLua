@@ -16,13 +16,40 @@ local ConstString = require("nattlua.types.string").ConstString
 -- a field that is declared as a type that is declared before what it is (local type T = deferred) is what it is, as a
 -- value of its own that the field is the parent of, and not the type that others are of too
 local function resolve_deferred(val--[[#: TypeObject]])--[[#: TypeObject]]
-	if val.Type ~= "deferred" or not val:IsResolved() then return val end
+	local from_deferred = false
 
-	val = val:Unwrap()
+	if val.Type == "deferred" then
+		if not val:IsResolved() then return val end
 
-	if val.Type == "union" then return val:Copy() end
+		val = val:Unwrap()
+		from_deferred = true
+	end
 
-	return val
+	-- a class type that is read is a value of it, which is what the code has, and not the type others are of too
+	if val.Type == "table" then return val:IsClassType() and val:NewInstance() or val end
+
+	if val.Type ~= "union" then return val end
+
+	local members = val:GetResolvedData()
+	local has_class = false
+
+	for _, member in ipairs(members) do
+		if member.Type == "table" and member:IsClassType() then
+			has_class = true
+
+			break
+		end
+	end
+
+	if not has_class then return from_deferred and val:Copy() or val end
+
+	local union = Union()
+
+	for _, member in ipairs(members) do
+		union:AddType(member.Type == "table" and member:IsClassType() and member:NewInstance() or member)
+	end
+
+	return union
 end
 
 -- a table that was made outside of the function, like a cache the function fills in, is not
