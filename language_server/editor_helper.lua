@@ -25,7 +25,41 @@ local fs = require("nattlua.other.fs")
 local Code = require("nattlua.code").New
 local Emitter = require("nattlua.emitter.emitter").New
 local BuildBaseEnvironment = require("nattlua.base_environment").BuildBaseEnvironment
+local LString = require("nattlua.types.string").LString
 local runtime_env, typesystem_env, base_node_to_type = BuildBaseEnvironment()
+
+-- A module that is required is analyzed once and kept in package.loaded of the base environment, which every
+-- document shares, so what a document requires is not analyzed again by the next one. That is not so when a
+-- file it comes from changes: the files that were analyzed as modules are kept here to be taken away then
+local cached_module_names = {}--[[# as Map<|string, boolean|>]]
+local cached_module_paths = {}--[[# as Map<|string, boolean|>]]
+
+-- taking away the modules that were analyzed is also taking away the ones that required them, which is why
+-- it is all of them and not the ones that are known to come from the file
+local function forget_modules_of(path--[[#: string]])
+	local from_path = false--[[# as boolean]]
+
+	for module_path in pairs(cached_module_paths) do
+		-- the path a module was required with is relative to where it was found
+		if path == module_path or path:sub(-#module_path - 1) == "/" .. module_path then
+			from_path = true
+
+			break
+		end
+	end
+
+	if not from_path then return end
+
+	local package_table = runtime_env:Get(LString("package"))
+	local loaded = package_table and package_table:Get(LString("loaded"))
+
+	for name in pairs(cached_module_names) do
+		loaded:Delete(LString(name))
+	end
+
+	cached_module_names = {}
+	cached_module_paths = {}
+end
 local path_util = require("nattlua.other.path")
 local positions = require("language_server.positions")
 local token_info = require("language_server.token_info")
@@ -482,6 +516,18 @@ local function normalize_path(path--[[#: string | nil]])--[[#: string | nil]]
 	return path_util.Normalize(path)
 end
 
+-- a required file is found relative to the working directory, and a document that is open is not, which would be
+-- two files with two texts
+local function absolute_path(self--[[#: META.@SelfArgument]], path--[[#: string]])--[[#: string]]
+	path = normalize_path(path) --[[# as string]]
+
+	if path:sub(1, 1) ~= "/" then
+		path = normalize_path(self.WorkingDirectory .. "/" .. path) --[[# as string]]
+	end
+
+	return path
+end
+
 local function has_force_analyze_directive(content--[[#: string | nil]])--[[#: string | nil | false]]
 	return content and
 		(
@@ -656,26 +702,16 @@ function META:CompileFile(
 	end
 
 	cfg.parser.pre_read_file = function(parser--[[#: any]], path--[[#: string]])
-		path = path_util.Normalize(path)
+		local absolute = absolute_path(self, path)
 
-		if self.TempFiles[path] then return self:GetFileContent(path) end
+		if self.TempFiles[absolute] then return self:GetFileContent(absolute) end
 
-		if path:sub(1, 1) ~= "/" then
-			local workspace_path = path_util.Normalize(self.WorkingDirectory .. "/" .. path)
-
-			if self.TempFiles[workspace_path] then
-				return self:GetFileContent(workspace_path)
-			end
-		end
-
-		return fs.read(path)
+		return fs.read(path_util.Normalize(path))
 	end
-	cfg.analyzer.pre_read_file = function(parser--[[#: any]], path--[[#: string]])
-		if self.TempFiles[path] then return self:GetFileContent(path) end
-
-		return fs.read(path)
-	end
+	cfg.analyzer.pre_read_file = cfg.parser.pre_read_file
 	cfg.analyzer.on_read_file = function(parser--[[#: any]], path--[[#: string]], content--[[#: string]])
+		path = absolute_path(self, path)
+
 		if not self.TempFiles[path] then self:SetFileContent(path, content) end
 	end
 	cfg.parser.on_parsed_file = function(path--[[#: string]], compiler--[[#: any]])
@@ -746,13 +782,14 @@ function META:CompileFile(
 					if root then
 						if path then
 							self.ImportsOf[path] = self.ImportsOf[path] or {}
-							self.ImportsOf[path][normalize_path(root.parser.config.file_path) --[[# as string]]] = true
+							self.ImportsOf[path][absolute_path(self, root.parser.config.file_path)] = true
 						end
 
+						local imported_path = absolute_path(self, root.parser.config.file_path)
 						local root_code = assert(root.code)
-						self:SetFileContent(root.parser.config.file_path, root_code:GetString())
-						self:LoadFile(root.parser.config.file_path, root_code, assert(root.lexer_tokens), root.parser.compiler or compiler)
-						diagnostics[root.parser.config.file_path] = diagnostics[root.parser.config.file_path] or {}
+						self:SetFileContent(imported_path, root_code:GetString())
+						self:LoadFile(imported_path, root_code, assert(root.lexer_tokens), root.parser.compiler or compiler)
+						diagnostics[imported_path] = diagnostics[imported_path] or {}
 					end
 				end
 			end
@@ -883,6 +920,14 @@ function META:CompileFile(
 			end
 
 			self:MarkAnalyzed(name)
+
+			for module_path in pairs(compiler.analyzer.required_by_path) do
+				cached_module_paths[module_path] = true
+			end
+
+			for module_name in pairs(compiler.analyzer.loaded_modules) do
+				cached_module_names[module_name] = true
+			end
 
 			-- what is imported was only analyzed as far as it is called, the rest is up to the analysis of the file itself
 			if compiler.SyntaxTree.imports and cfg.analyzer.crawl_imported_functions ~= false then
@@ -1227,6 +1272,9 @@ end
 
 function META:OpenFile(path--[[#: string]], code--[[#: string]], should_recompile--[[#: boolean | nil]])--[[#: nil]]
 	path = path_util.Normalize(path)
+
+	if code ~= fs.read(path) then forget_modules_of(path) end
+
 	self.OpenFiles[path] = true
 	self:SetFileContent(path, code)
 
@@ -1241,6 +1289,7 @@ end
 
 function META:CloseFile(path--[[#: string]])--[[#: nil]]
 	path = path_util.Normalize(path)
+	forget_modules_of(path)
 	self.OpenFiles[path] = nil
 	self.PublishedDiagnostics[path] = nil
 	self.PublishedSyntaxErrors[path] = nil
@@ -1313,6 +1362,7 @@ end
 
 function META:UpdateFile(path--[[#: string]], code--[[#: string]])--[[#: nil]]
 	path = path_util.Normalize(path)
+	forget_modules_of(path)
 	self:SetFileContent(path, code)
 	self:MarkDirty(path)
 	self:MarkImportersDirty(path)

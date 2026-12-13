@@ -30,6 +30,7 @@ A document with a big import graph costs hundreds of megabytes to a gigabyte (pa
 - Imported files are released with `ReleaseUnusedFiles` when nothing imports them anymore. Documents that stop being visible are evicted (`EvictFile`) and compiled again when seen, so rename and references do not see hidden documents.
 - Caches keyed by document version (positions, semantic token results) must be bounded.
 - RSS stays at its high-water mark after memory is freed; compare the Lua heap (`NATTLUA_LSP_TRACE_MEMORY`) instead.
+- What a document `require`s is analyzed once and kept in `package.loaded` of the shared base environment, so the next document does not analyze it again. A change to a file that was analyzed as a module takes all of those modules away (`forget_modules_of`), as a module that required it is stale too. Files that are read through imports are keyed by their absolute path (`absolute_path`), as a relative key keeps the first text of a file and shadows the text of the editor.
 - The base environment is shared between documents: a global `type X` or `string.x = ...` from one document is visible in documents compiled later.
 
 ## Formatter
