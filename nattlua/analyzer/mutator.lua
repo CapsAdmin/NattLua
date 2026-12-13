@@ -323,8 +323,9 @@ do
 
 		if value.Type == "union" then
 			local data = (value--[[# as TUnion]]):GetData()
+			local first = data[1]
 
-			if #data == 1 then return data[1] end
+			if first and #data == 1 then return first end
 		end
 
 		return value
@@ -712,7 +713,11 @@ do -- upvalues
 		return true
 	end
 
-	function LinearMutator:Resolve(scope--[[#: LexicalScope]], obj--[[#: TypeObject]])
+	function LinearMutator.Resolve(
+		self--[[#: {mutations = false | List<|Mutation|>}]],
+		scope--[[#: LexicalScope]],
+		obj--[[#: TypeObject]]
+	)
 		-- nothing was tracked yet
 		if not self.mutations then return nil end
 
@@ -966,7 +971,9 @@ do -- table
 
 	-- a copy of a table is another table, what is written to it is not written to the table it is a copy of. A table
 	-- that is the same table seen another way, a lens, has the mutator of it instead
-	function HashedMutator:CopyRaw()--[[#: false | Map<|any, List<|Mutation|>|>]]
+	function HashedMutator.CopyRaw(
+		self--[[#: {mutations = false | Map<|any, {[number] = Mutation, invalidations = number | nil}|>}]]
+	)--[[#: false | Map<|any, {[number] = Mutation, invalidations = number | nil}|>]]
 		if not self.mutations then return false end
 
 		local out = {}
