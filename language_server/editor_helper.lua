@@ -1929,13 +1929,7 @@ function META:GetSignatureHelp(path--[[#: string]], line--[[#: number]], charact
 
 	local function find_call_node(node--[[#: any]])--[[#: any]]
 		while node do
-			if
-				node.Type == "expression_call" or
-				node.Type == "statement_call" or
-				node.Type == "expression_postfix_call"
-			then
-				return node
-			end
+			if node.Type == "expression_postfix_call" then return node end
 
 			node = node.parent
 		end
@@ -2519,10 +2513,7 @@ do
 			for _, child in ipairs(n:GetNodes()) do
 				local symbol
 
-				if
-					child.Type == "statement_local_function" or
-					child.Type == "statement_global_function"
-				then
+				if child.Type == "statement_local_function" then
 					symbol = add_symbol(
 						child.tokens["identifier"] and
 							child.tokens["identifier"]:GetValueString() or

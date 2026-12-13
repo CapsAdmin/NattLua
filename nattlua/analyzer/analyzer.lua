@@ -191,8 +191,6 @@ do
 		elseif node.Type == "statement_analyzer_debug_code" then
 			local code = node.lua_code.value:GetValueString():sub(3)
 			self:CallLuaTypeFunction(node.compiled_function, self:GetScope(), {})
-		elseif node.Type == "statement_import" then
-
 		elseif
 			node.Type ~= "statement_end_of_file" and
 			node.Type ~= "statement_semicolon" and

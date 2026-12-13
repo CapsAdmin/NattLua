@@ -140,23 +140,6 @@ return function()
 				node.Type == "statement_local_type_function"
 			then
 				return self:IsNodeUnused(node.tokens["identifier"])
-			elseif node.Type == "statement_local_type" then
-				return self:IsNodeUnused(node.left)
-			elseif
-				node.Type == "statement_local_declaration" or
-				node.Type == "statement_local_analyzer_declaration"
-			then
-				local all_unused = true
-
-				for _, left in ipairs(node.left) do
-					if not self:IsNodeUnused(left) then
-						all_unused = false
-
-						break
-					end
-				end
-
-				return all_unused
 			end
 
 			return false
@@ -910,11 +893,9 @@ return function()
 			else
 				self:EmitToken(node.value)
 			end
-		elseif node.Type == "expression_require" then
-			self:EmitRequireExpression(node)
 		elseif node.Type == "expression_type_table" then
 			self:EmitTableType(node)
-		elseif node.Type == "expression_table_expression_value" then
+		elseif node.Type == "sub_statement_table_expression_value" then
 			self:EmitTableExpressionValue(node)
 		elseif node.Type == "sub_statement_table_key_value" then
 			self:EmitTableKeyValue(node)
@@ -2227,11 +2208,6 @@ return function()
 			if node.right then self:EmitTypeExpression(node.right) end
 		end
 
-		function META:EmitType(node--[[#: Node]])
-			self:EmitToken(node.value)
-			self:EmitAnnotation(node)
-		end
-
 		function META:EmitTableType(node--[[#: Node]])
 			local tree = node
 			self:EmitToken(tree.tokens["{"])
@@ -2339,10 +2315,6 @@ return function()
 				self:EmitToken(node.value)
 			elseif node.Type == "expression_type_table" then
 				self:EmitTableType(node)
-			elseif node.Type == "expression_table_expression_value" then
-				self:EmitTableExpressionValue(node)
-			elseif node.Type == "expression_table_key_value" then
-				self:EmitTableKeyValue(node)
 			elseif node.Type == "expression_empty_union" then
 				self:EmitEmptyUnion(node)
 			elseif node.Type == "expression_tuple" then
@@ -2542,13 +2514,6 @@ return function()
 					self:EmitNonSpace(")")
 				end
 			end
-		end
-
-		function META:EmitRequireExpression(node--[[#: Node]])
-			self:EmitToken(node.tokens["require"])
-			self:EmitToken(node.tokens["arguments("])
-			self:EmitExpressionList(node.expressions)
-			self:EmitToken(node.tokens["arguments)"])
 		end
 	end
 
