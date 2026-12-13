@@ -939,7 +939,9 @@ function META:CompileFile(
 				end
 
 				for _, root in ipairs(roots) do
-					self:DebugLog("REMOVING UNUSED IN: " .. tostring(root.code:GetName()))
+					-- a root is only added once it has its code, see above
+					local root_code = assert(root.code)
+					self:DebugLog("REMOVING UNUSED IN: " .. tostring(root_code:GetName()))
 					local ok, new_code = pcall(function()
 						local cfg_copy = {}
 
@@ -959,7 +961,7 @@ function META:CompileFile(
 
 					if not ok then
 						self:DebugLog("[ " .. entry_point .. " ] emitter failed: " .. new_code)
-					elseif new_code ~= root.code:GetString() then
+					elseif new_code ~= root_code:GetString() then
 						local path = on_save_path
 
 						if root.parser and root.parser.config then
