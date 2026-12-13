@@ -113,7 +113,7 @@ type N = 1
 
 local foo: N = 1
 local foo: N = 2
-      ^^^: 2 is not a subset of 1
+      ^^^: 2 does not match 1
 ```
 
 ```lua
@@ -122,7 +122,7 @@ type N = 1 .. 10
 local foo: N = 1
 local foo: N = 4
 local foo: N = 11
-      ^^^: 11 is not a subset of 1 .. 10
+      ^^^: 11 does not match 1 .. 10
 ```
 
 ```lua
@@ -131,7 +131,7 @@ type N = 1 .. inf
 local foo: N = 1
 local bar: N = 2
 local faz: N = -1
-      ^^^: -1 is not a subset of 1 .. inf
+      ^^^: -1 does not match 1 .. inf
 ```
 
 ```lua

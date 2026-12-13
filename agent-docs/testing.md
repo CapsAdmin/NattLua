@@ -34,13 +34,15 @@ end)
 Expecting errors:
 
 ```lua
-analyze([[local x: number = "string"]], "is not a subset of")
+analyze([[local x: number = "string"]], "{mismatch}")
 analyze([[bad code]], function(err) return err:find("expected error") end)
 analyze[[
-    attest.expect_diagnostic("error", "is not a subset of")
+    attest.expect_diagnostic("error", "{mismatch}")
     local x: number = "string"
 ]]
 ```
+
+Error messages are chains of links, `subject verb object`, joined by `because`; the last link is the cause. Tests never write the wording of a link, they name it: `{mismatch}`, `{no_key}`, `{because}`, `{argument 2}`, `{any}` (any text) and the others in `error_messages.phrases`. The expected text of `analyze` and `attest.expect_diagnostic` is expanded, an unknown name is an error, and `phrased("...")` expands for a plain comparison of `d.msg`. A new shared wording is added to `phrases` and used by its builder, not written in a test.
 
 | Helper | |
 |--------|-|
