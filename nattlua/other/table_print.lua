@@ -167,12 +167,12 @@ function tostring_object_(obj--[[#: any]], state--[[#: State]])--[[#: string]]
 						pretty_source = pretty_source .. "...(+" .. (#info.source - #pretty_source) .. " chars)"
 					end
 
-					if pretty_source == "=[C]" and jit and jit.vmdef then
+					local vmdef = jit and jit.vmdef
+
+					if pretty_source == "=[C]" and vmdef then
 						local num = tonumber(tostring(obj):match("#(%d+)") or "")
 
-						if num and jit.vmdef.ffnames[num] then
-							pretty_source = jit.vmdef.ffnames[num]
-						end
+						if num and vmdef.ffnames[num] then pretty_source = vmdef.ffnames[num] end
 					end
 				end
 			end
