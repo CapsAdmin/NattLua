@@ -453,6 +453,25 @@ function is_subset_of(
 				return false, error_messages.subset(a, b)
 			end
 
+			-- a field that both have as a different literal string, like the Type of a kind of node, tells most tables
+			-- apart before every field is compared
+			for _, bkeyval in ipairs((b--[[# as TTable]]):GetData()) do
+				local bval = bkeyval.val
+
+				if bval.Type == "string" and bval:IsLiteral() and bkeyval.key.Type == "string" then
+					local akeyval = a:FindKeyValWide(bkeyval.key, true)
+					local aval = akeyval and akeyval.val
+
+					if aval and aval.Type == "string" and aval:IsLiteral() and aval:GetData() ~= bval:GetData() then
+						return false,
+						error_messages.because(
+							error_messages.table_subset(bkeyval.key, akeyval.key, bval, aval),
+							error_messages.subset(aval, bval)
+						)
+					end
+				end
+			end
+
 			for _, bkeyval in ipairs((b--[[# as TTable]]):GetData()) do
 				-- Skip __may_be_null for all tables (cdata nullability is handled separately)
 				if bkeyval.key:GetData() == "__may_be_null" then goto continue_field end
@@ -581,25 +600,25 @@ function is_subset_of(
 			if b_data then
 				a:PushSuppress()
 				local reasons--[[#: List<|Reason | string|> | nil]]
-				local found = false
+				-- a literal that the union has is found by its hash
+				local found = b_data[1] ~= nil and
+					a_val.Hash and
+					b.literal_data_cache[a_val.Hash] ~= nil or
+					false
 
-				for i, obj in ipairs(b_data) do
-					if a_val.Hash and b.literal_data_cache[a_val.Hash] then
-						found = true
+				if not found then
+					for i, obj in ipairs(b_data) do
+						local ok, reason = shared.IsSubsetOf(a_val, obj, visited)
 
-						break
+						if ok then
+							found = true
+
+							break
+						end
+
+						reasons = reasons or {}--[[# as List<|Reason | string|>]]
+						reasons[i] = reason
 					end
-
-					local ok, reason = shared.IsSubsetOf(a_val, obj, visited)
-
-					if ok then
-						found = true
-
-						break
-					end
-
-					reasons = reasons or {}--[[# as List<|Reason | string|>]]
-					reasons[i] = reason
 				end
 
 				a:PopSuppress()
