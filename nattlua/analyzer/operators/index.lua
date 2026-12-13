@@ -149,10 +149,9 @@ local function index_table(
 				local val = obj:GetWithNumber(1)
 
 				if val and (val.Type ~= "symbol" or not val:IsNil()) then
-					if
-						index:GetFunctionBodyNode() and
-						index:GetFunctionBodyNode().environment == "runtime"
-					then
+					local body = index:GetFunctionBodyNode()
+
+					if body and body.environment == "runtime" then
 						if val.Type == "union" and val:IsNil() then val:RemoveType(Nil()) end
 					else
 						-- what the refinements read of the field, which do not call __index (see read_field)

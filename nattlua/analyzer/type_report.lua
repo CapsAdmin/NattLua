@@ -116,6 +116,7 @@ local function where_any_comes_from(analyzer--[[#: any]], report--[[#: Report]],
 
 	if
 		node.Type == "expression_binary_operator" and
+		node.right.Type == "expression_value" and
 		(
 			node.value.sub_type == "." or
 			node.value.sub_type == ":"

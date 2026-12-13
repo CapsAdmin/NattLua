@@ -106,6 +106,7 @@ return {
 
 		if
 			node.import_expression and
+			node.left.Type == "expression_value" and
 			node.left.value.sub_type ~= "dofile" and
 			node.left.value.sub_type ~= "loadfile"
 		then

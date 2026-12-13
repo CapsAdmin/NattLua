@@ -261,7 +261,7 @@ return {
 				ok, err = obj:Set(key, val)
 			end
 
-			if not ok then self:Error(err) end
+			if not ok then self:Error(assert(err)) end
 		end
 	end,
 }

@@ -128,7 +128,7 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 				result, err = (val--[[# as TUnion]]):GetAtTupleIndex(1)
 			end
 
-			if result then new:AddType(result) else analyzer:Error(err) end
+			if result then new:AddType(result) else analyzer:Error(assert(err)) end
 		end
 
 		if obj.Type == "function" then analyzer:PopCallFrame() end
