@@ -804,3 +804,14 @@ analyze[[
 		if alias[W] then take(alias[W]) end
 	end
 ]]
+
+-- the values of a call that gives one of several tuples are known together also when one of them ends in ...any
+analyze[[
+	local function load(f: function=(...any)>(...any))
+		local ok, res = pcall(f)
+
+		if not ok then error(res) end
+
+		attest.equal(res, _ as any)
+	end
+]]

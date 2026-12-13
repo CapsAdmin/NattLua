@@ -1239,7 +1239,12 @@ function META:StoreTupleFact(analyzer--[[#: any]], members--[[#: List<|{upvalue 
 				local world = {}--[[# as Refinement]]
 
 				for _, member in ipairs(list) do
-					world[refinement.RootPath(member.upvalue)] = tuple:GetWithNumber(member.index) or Nil()
+					local val = tuple:GetWithNumber(member.index)
+
+					-- the rest of the values, like ...any of (true, ...any), is what the variable has of it
+					if val and val.Type == "tuple" then val = val:GetWithNumber(1) end
+
+					world[refinement.RootPath(member.upvalue)] = val or Nil()
 				end
 
 				table_insert(worlds, world)
