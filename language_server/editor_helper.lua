@@ -1379,6 +1379,35 @@ function META:UpdateFile(path--[[#: string]], code--[[#: string]])--[[#: nil]]
 	self:MarkImportersDirty(path)
 end
 
+-- a file that was changed, created or deleted by something other than the editor. What an open document says is
+-- what is looked at, as the editor has the text of it and tells when it is changed
+function META:ChangedOnDisk(path--[[#: string]], created_or_deleted--[[#: boolean]])--[[#: nil]]
+	path = absolute_path(self, path)
+	-- the config is read from disk, also when it is open in the editor
+	local is_config = path:match("[^/]*$") == "nlconfig.lua"
+
+	if self.OpenFiles[path] and not is_config then return end
+
+	if not self.OpenFiles[path] then
+		-- the text that was read of it when it was imported
+		self:SetFileContent(path, nil)
+		forget_modules_of(path)
+		self:MarkImportersDirty(path)
+	end
+
+	-- a file that is new may be what an import did not find, and a file that is gone is not one that is loaded
+	if created_or_deleted or is_config then
+		if not self.OpenFiles[path] then
+			self:UnloadFile(path)
+			self.ImportsOf[path] = nil
+		end
+
+		for open_path in pairs(self.OpenFiles) do
+			self:MarkDirty(open_path)
+		end
+	end
+end
+
 function META:SaveFile(path--[[#: string]])--[[#: nil]]
 	path = path_util.Normalize(path)
 	local cfg = self:GetCompilerConfig(path)

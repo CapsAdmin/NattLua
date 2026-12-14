@@ -507,6 +507,31 @@ lsp.methods["initialize"] = function(params--[[#: Params]])
 end
 lsp.methods["initialized"] = function(params--[[#: Params]])
 	editor_helper:Initialize()
+	local watched = (lsp.client_capabilities.workspace or {}).didChangeWatchedFiles
+
+	-- the files of the project are changed by more than the editor: git, a formatter, another editor
+	if type(watched) == "table" and watched.dynamicRegistration then
+		server_request_id = server_request_id + 1
+		lsp.Call{
+			id = "nattlua-" .. server_request_id,
+			method = "client/registerCapability",
+			params = {
+				registrations = {
+					{
+						id = "nattlua-watched-files",
+						method = "workspace/didChangeWatchedFiles",
+						registerOptions = {watchers = {{globPattern = "**/*.{lua,nlua}"}}},
+					},
+				},
+			},
+		}
+	end
+end
+lsp.methods["workspace/didChangeWatchedFiles"] = function(params--[[#: Params]])
+	-- 1 is created, 2 is changed and 3 is deleted
+	for _, change in ipairs(params.changes) do
+		editor_helper:ChangedOnDisk(to_fs_path(change.uri), change.type ~= 2)
+	end
 end
 lsp.methods["textDocument/codeAction"] = function(params--[[#: Params]])
 	local actions = {}

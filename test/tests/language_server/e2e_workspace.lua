@@ -123,6 +123,64 @@ test("a change of a file that is open is seen by the files that import it", func
 	end)
 end)
 
+test("the editor is asked to tell when the files of the project are changed, if it can", function()
+	local client = LSP.New():Start()
+	local ok, err = xpcall(function()
+		client:Initialize({
+			capabilities = {workspace = {didChangeWatchedFiles = {dynamicRegistration = true}}},
+		})
+		local request = client:WaitFor(function(message)
+			return message.method == "client/registerCapability" and message.id ~= nil
+		end)
+		assert(request, "the editor was not asked to watch any files")
+		local registration = request.params.registrations[1]
+		assert(registration.method == "workspace/didChangeWatchedFiles", json_of(registration))
+		assert(json_of(registration.registerOptions):find("{lua,nlua}", 1, true), json_of(registration))
+		client:Send({jsonrpc = "2.0", id = request.id, result = json.null})
+		assert(client:Stop() == 0)
+		assert(#client.protocol_errors == 0, table.concat(client.protocol_errors, "\n"))
+	end, debug.traceback)
+
+	if not ok then
+		client:Kill()
+		error(err, 0)
+	end
+end)
+
+test("a file that is imported and changed on disk is seen by the files that import it", function()
+	session(function(client)
+		client.workspace:Write("lib.nlua", LIB)
+		local main = open(client, "main.nlua", MAIN)
+		assert(#main.diagnostics == 1, json_of(main.diagnostics))
+		main.since = #client.inbox
+		-- a formatter, or git, writes the file and the editor says so
+		client.workspace:Write("lib.nlua", (LIB:gsub("lib.value = 21", "lib.value = \"text\"")))
+		client:Notify("workspace/didChangeWatchedFiles", {changes = {{uri = client:Uri("lib.nlua"), type = 2}}})
+		local diagnostics = client:WaitForDiagnostics(main, function(diagnostics)
+			for _, diagnostic in ipairs(diagnostics) do
+				if diagnostic.message:find("\"text\" " .. error_messages.phrases.mismatch .. " number", 1, true) then return true end
+			end
+		end, 8)
+		assert(diagnostics, "the change of the file on disk was not seen")
+	end)
+end)
+
+test("a file that is created is seen by a document that imported it before it was there", function()
+	session(function(client)
+		local main = open(client, "main.nlua", MAIN)
+		assert(#main.diagnostics > 0, "the file that is not there is not an error")
+		main.since = #client.inbox
+		client.workspace:Write("lib.nlua", LIB)
+		client:Notify("workspace/didChangeWatchedFiles", {changes = {{uri = client:Uri("lib.nlua"), type = 1}}})
+		local diagnostics = client:WaitForDiagnostics(main, function(diagnostics)
+			for _, diagnostic in ipairs(diagnostics) do
+				if diagnostic.message:find("number " .. error_messages.phrases.mismatch .. " string", 1, true) then return true end
+			end
+		end, 8)
+		assert(diagnostics, "the file that was created was not seen")
+	end)
+end)
+
 test("saving a document keeps the errors it has", function()
 	session(function(client)
 		local text = "local b: string = 1\n"
