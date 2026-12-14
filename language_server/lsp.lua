@@ -641,7 +641,7 @@ lsp.methods["$/cancelRequest"] = function(params--[[#: Params]])
 end
 lsp.methods["workspace/didChangeConfiguration"] = function(params--[[#: Params]])
 	if params.settings and params.settings.nattlua then
-		editor_helper.workspace_config = params.settings.nattlua
+		editor_helper:SetWorkspaceConfig(params.settings.nattlua)
 	end
 end
 lsp.methods["nattlua/visibleEditors"] = function(params--[[#: Params]])

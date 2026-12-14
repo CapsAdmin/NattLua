@@ -610,6 +610,35 @@ function META:NewEnvironment()
 	return runtime, typesystem
 end
 
+do
+	local function same(a--[[#: any]], b--[[#: any]])--[[#: boolean]]
+		if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+
+		for k, v in pairs(a) do
+			if not same(v, b[k]) then return false end
+		end
+
+		for k in pairs(b) do
+			if a[k] == nil then return false end
+		end
+
+		return true
+	end
+
+	-- what is set in the editor changes what is said of the files that are open, which are looked at again
+	-- when it is not what it was, as the editor says it also when nothing changed
+	function META:SetWorkspaceConfig(config--[[#: AnyTable]])--[[#: nil]]
+		local changed = not same(self.workspace_config, config)
+		self.workspace_config = config
+
+		if changed then
+			for open_path in pairs(self.OpenFiles) do
+				self:MarkDirty(open_path)
+			end
+		end
+	end
+end
+
 function META:SetFileVersion(path--[[#: string]], version--[[#: number | nil]])--[[#: nil]]
 	self.FileVersions[normalize_path(path) --[[# as string]]] = version
 end

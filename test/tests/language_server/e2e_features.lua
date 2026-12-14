@@ -152,6 +152,35 @@ test("a change that has more than one text is the last of them", function()
 	end)
 end)
 
+test("a changed setting is seen by the documents that are open, and the same settings are not", function()
+	session(function(client)
+		local document = open(client, "main.nlua", "local b: string = 1\n")
+		assert(#document.diagnostics > 0)
+
+		for _, diagnostic in ipairs(document.diagnostics) do
+			assert(not diagnostic.message:find("stack traceback", 1, true))
+		end
+
+		document.since = #client.inbox
+		client:Notify("workspace/didChangeConfiguration", {settings = {nattlua = {diagnosticTraces = true}}})
+		local diagnostics = client:WaitForDiagnostics(document, function(diagnostics)
+			for _, diagnostic in ipairs(diagnostics) do
+				if diagnostic.message:find("stack traceback", 1, true) then return true end
+			end
+		end, 8)
+		assert(diagnostics, "the setting was not seen by the document that is open")
+		-- the editor says the settings when it starts and when any of them is changed
+		client:Settle()
+		local mark = client:Mark()
+		client:Notify("workspace/didChangeConfiguration", {settings = {nattlua = {diagnosticTraces = true}}})
+		client:Settle()
+		assert(
+			#client:Notifications("textDocument/publishDiagnostics", mark) == 0,
+			"the document was looked at again when the settings were what they were"
+		)
+	end)
+end)
+
 test("a diagnostic message has no compiler stack trace unless it is asked for", function()
 	session(function(client)
 		local document = open(client, "main.nlua", "local b: string = 1\n")
