@@ -59,11 +59,11 @@ function scopes.PopScope(self--[[#: Analyzer]])--[[#: LexicalScope]]
 
 	if new then self.scope = new end
 
-	return old
+	return old--[[# as LexicalScope]]
 end
 
 function scopes.GetScope(self--[[#: Analyzer]])--[[#: LexicalScope]]
-	return self.scope
+	return self.scope--[[# as LexicalScope]]
 end
 
 function scopes.GetScopeStack(self--[[#: Analyzer]])--[[#: List<|LexicalScope|>]]

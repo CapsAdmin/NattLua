@@ -4,72 +4,92 @@
 local class = require("nattlua.other.class")
 local META = class.CreateTemplate("analyzer")
 --[[#type META.@Name = "Analyzer"]]
---[[#-- what the analyzer keeps are mostly the objects it analyzes, which there are many kinds of
-type META.@SelfArgument = {
-	config = any,
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Code } = import("~/nattlua/code.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TTable, TFunction, TTuple } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type AnalyzerConfig = import("~/nattlua/analyzer/config.nlua")]]
+--[[#local type Diagnostic = {
+	node = Node | nil,
+	start = number,
+	stop = number,
+	msg = string,
+	severity = "warning" | "error",
+	traceback = string,
+}]]
+-- attest.expect_diagnostic, the statement it is for is the one after the one it is in
+--[[#local type ExpectedDiagnostic = {
+	msg = string,
+	severity = "warning" | "error",
+	after = false | Node,
+	statement = nil | Node,
+}]]
+--[[#local type ConstantWarning = {msg = any, node = Node, key = any}]]
+--[[#type META.@SelfArgument = {
+	config = AnalyzerConfig,
+	-- compiler.lua, narrowing.lua and type_report.lua require modules that require this file, so their types can
+	-- not be imported here
 	compiler = any,
-	processing_deferred_calls = boolean,
-	SuppressDiagnostics = boolean,
-	expect_diagnostic = any,
-	diagnostics = {
-		[1 .. inf] = {
-			node = any,
-			start = number,
-			stop = number,
-			msg = string,
-			severity = "warning" | "error",
-			traceback = string,
-		},
-	},
-	diagnostics_map = any,
-	_continue_ = false | nil | {loop_scope = any},
+	-- false before the first scope is pushed, GetScope is only called after that
+	scope = false | LexicalScope,
+	scope_stack = List<|false | LexicalScope|>,
 	upvalue_position = number,
-	scope_stack = List<|any|>,
-	recursively_called = Map<|any, any|>,
-	deferred_calls = false | List<|any|>,
-	function_scope = any,
-	self_arg_stack = any,
-	scope = any,
-	left_assigned = any,
-	enable_random_functions = any,
-	vars_table = any,
-	type_table = any,
-	super_hack = any,
-	stem_types = any,
-	TealCompat = any,
-	type_to_node = Map<|any, any|>,
-	analyzed_root_statements = Map<|any, any|>,
-	loaded_modules = Map<|any, any|>,
-	loading_modules = Map<|any, any|>,
-	required_by_path = Map<|any, any|>,
-	parsed_paths = Map<|any, any|>,
+	-- the scope that the running type function is called from
+	function_scope = false | LexicalScope,
+	default_environment = {runtime = TTable, typesystem = TTable},
+	-- runtime or typesystem, the last one is what is analyzed, see current_environment.lua
+	environment_stack = List<|"runtime" | "typesystem"|>,
+	processing_deferred_calls = boolean,
+	deferred_calls = false | List<|TFunction|>,
+	-- the functions that are analyzed without being called (AnalyzeUnreachableCode), the last is the one that is
+	uncalled_functions = List<|Node|>,
+	analyzed_root_statements = Map<|Node, TypeObject|>,
+	loaded_modules = Map<|string, TypeObject|>,
+	loading_modules = Map<|string, TypeObject|>,
+	required_by_path = Map<|string, TypeObject|>,
+	parsed_paths = Map<|string, boolean|>,
+	diagnostics = {[1 .. inf] = Diagnostic},
+	diagnostics_map = false | Map<|string, true|>,
+	SuppressDiagnostics = boolean,
+	OnDiagnostic = false | function=(Analyzer, Code | nil, string, string, number, number, Node | nil, number | nil)>(),
+	expect_diagnostic = false | List<|ExpectedDiagnostic|>,
+	-- the function bodies an error was reported in, as the errors after the first in one are mostly caused by it
+	functions_with_error = Map<|Node, true|>,
+	suppressed_error_count = number,
+	constant_expression_warnings = Map<|any, false | ConstantWarning|>,
+	constant_expression_warnings_ordered = List<|ConstantWarning|>,
+	call_stack_map = Map<|Node, TypeObject|>,
+	-- what a function that calls itself gives, by what it is told apart by
+	recursively_called = Map<|any, TTuple|>,
+	self_arg_stack = false | List<|TypeObject|>,
+	left_assigned = false | TypeObject,
+	LEFT_SIDE_OR = false | TypeObject,
+	_continue_ = false | nil | {loop_scope = LexicalScope},
 	check_count = number,
+	start_time = false | number,
 	last_checkpoint_count = number,
-	last_checkpoint_time = any,
-	call_stack_map = Map<|any, any|>,
-	LEFT_SIDE_OR = any,
+	last_checkpoint_time = false | number,
+	timeout = false | Map<|Node, number|>,
 	statement_count = number,
+	type_to_node = Map<|any, Node|>,
 	-- the statements that were analyzed, when the config asks for them (count_statements)
-	analyzed_statements = false | Map<|any, true|>,
-	-- the casts and the expressions that are any, when the config asks for them (type_report)
+	analyzed_statements = false | Map<|Node, true|>,
+	-- the casts and the expressions that are any, when the config asks for them
 	type_report = any,
-	-- works out the refinements of conditions and applies them, and compares them when the config asks (see narrowing.lua)
+	-- works out the refinements of conditions and applies them, and compares them when the config asks
 	narrowing = any,
 	-- what the refinements say is applied, see AnalyzerConfig.apply_refinements
 	apply_refinements = boolean,
 	-- see AnalyzerConfig.print_runtime, which attest.print_runtime<|true|> turns on for the rest of the analysis
 	print_runtime = boolean,
-	-- the function bodies an error was reported in, as the errors after the first in one are mostly caused by it
-	functions_with_error = Map<|any, true|>,
-	suppressed_error_count = number,
-	-- the functions that are analyzed without being called (AnalyzeUnreachableCode), the last is the one that is
-	uncalled_functions = List<|any|>,
-	timeout = any,
-	start_time = any,
-	default_environment = any,
-	constant_expression_warnings = any,
-	constant_expression_warnings_ordered = any,
-	OnDiagnostic = any,
+	enable_random_functions = boolean,
+	TealCompat = boolean,
+	-- what type functions keep between calls, which only they know the shape of
+	vars_table = any,
+	type_table = any,
+	super_hack = any,
+	stem_types = any,
 }]]
 --[[#type META.Analyzer = META.@SelfArgument]]
 require("nattlua.other.context_mixin")(META)
@@ -95,6 +115,9 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			SuppressDiagnostics = false,
 			expect_diagnostic = false,
 			diagnostics_map = false,
+			OnDiagnostic = false,
+			start_time = false,
+			timeout = false,
 			_continue_ = false,
 			deferred_calls = false,
 			function_scope = false,
@@ -106,7 +129,6 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			type_table = false,
 			super_hack = false,
 			stem_types = false,
-			TealCompat = false,
 			type_to_node = {},
 			analyzed_root_statements = {},
 			loaded_modules = {},
@@ -119,6 +141,7 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			call_stack_map = {},
 			recursively_called = {},
 			scope_stack = {},
+			environment_stack = {},
 			upvalue_position = 0,
 			default_environment = {runtime = Table(), typesystem = Table()},
 			diagnostics = {},
@@ -139,6 +162,7 @@ function META.New(config--[[#: {[string] = any} | nil]])
 					false
 			),
 			apply_refinements = config.apply_refinements ~= false and os.getenv("NATTLUA_REFINEMENTS") ~= "0",
+			TealCompat = false,
 			print_runtime = config.print_runtime or false,
 			functions_with_error = {},
 			suppressed_error_count = 0,

@@ -15,7 +15,9 @@ The analyzer object is mostly state. What is done with it are module functions t
 - All state of the analyzer is declared and initialized in `meta.lua` (`META.New`), a module does not add fields of its own. The context value stacks are added by the module that pushes to them (`SetupContextValue`).
 - `analyzer.lua` keeps the dispatch of statements and expressions, and `Call`, `IndexOperator` and `NewIndexOperator`, which the types and the modules they require call back through `self` to not make a require cycle.
 - Type function code (`analyzer function`, `§`) gets the modules it mentions as locals, listed in `parser/statements.lua`.
-- What the types load early (`base/upvalue.lua`, `base/current_environment.lua`) can only require modules that do not require the types. A cycle there does not fail at runtime, the self-check reports `cannot index nil` in `types/`.
+- `meta.lua` only imports types from files that do not require it, directly or not, as every module of the analyzer requires it. A field of such a type is `any`.
+- What the types load early (`base/upvalue.lua`, `base/current_environment.lua`) can not require the analyzer modules or import from `meta.lua`.
+- A cycle of either kind does not fail at runtime, the self-check reports `cannot index nil` or `got symbol`.
 
 ## Scope relations
 
