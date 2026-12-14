@@ -1,6 +1,12 @@
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
+local Assert = require("nattlua.analyzer.base.error_handling").Assert
+local AssertWithNode = require("nattlua.analyzer.base.error_handling").AssertWithNode
+local Error = require("nattlua.analyzer.base.error_handling").Error
+local FatalError = require("nattlua.analyzer.base.error_handling").FatalError
+local GetDiagnostics = require("nattlua.analyzer.base.error_handling").GetDiagnostics
+local Warning = require("nattlua.analyzer.base.error_handling").Warning
 local CreateAndPushScope = require("nattlua.analyzer.base.scopes").CreateAndPushScope
 local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
 local GetScope = require("nattlua.analyzer.base.scopes").GetScope
@@ -34,6 +40,21 @@ do
 	META.PushGlobalEnvironment = environment.PushGlobalEnvironment
 	META.SetDefaultEnvironment = environment.SetDefaultEnvironment
 	META.SetEnvironmentOverride = environment.SetEnvironmentOverride
+end
+do
+	local error_handling = require("nattlua.analyzer.base.error_handling")
+	META.Assert = error_handling.Assert
+	META.AssertFallback = error_handling.AssertFallback
+	META.AssertFatal = error_handling.AssertFatal
+	META.Error = error_handling.Error
+	META.ErrorIfFalse = error_handling.ErrorIfFalse
+	META.FatalError = error_handling.FatalError
+	META.GetDiagnostics = error_handling.GetDiagnostics
+	META.GetFirstValue = error_handling.GetFirstValue
+	META.PopProtectedCall = error_handling.PopProtectedCall
+	META.PushProtectedCall = error_handling.PushProtectedCall
+	META.ReportUnusedUpvalues = error_handling.ReportUnusedUpvalues
+	META.Warning = error_handling.Warning
 end
 require("nattlua.analyzer.base.base_analyzer")(META)
 require("nattlua.analyzer.control_flow")(META)
@@ -231,7 +252,7 @@ do
 			node.Type ~= "statement_goto" and
 			node.Type ~= "statement_error"
 		then
-			self:FatalError("unhandled statement: " .. tostring(node))
+			FatalError(self, "unhandled statement: " .. tostring(node))
 		end
 
 		node.scope = GetScope(self)
@@ -263,13 +284,13 @@ do
 		if node.Type == "expression_value" then
 			return AnalyzeAtomicValue(self, node)
 		elseif node.Type == "expression_binary_operator" then
-			return self:AssertWithNode(node, Binary(self, node))
+			return AssertWithNode(self, node, Binary(self, node))
 		elseif node.Type == "expression_prefix_operator" then
-			return self:Assert(Prefix(self, node))
+			return Assert(self, Prefix(self, node))
 		elseif node.Type == "expression_postfix_call" then
 			return AnalyzePostfixCall(self, node)
 		elseif node.Type == "expression_postfix_expression_index" then
-			return self:Assert(
+			return Assert(self, 
 				self:IndexOperator(
 					self:AnalyzeExpression(node.left),
 					self:AnalyzeExpression(node.expression)
@@ -297,7 +318,7 @@ do
 		elseif node.Type == "expression_empty_union" then
 			return Union()
 		elseif node.Type == "expression_ternary" then
-			return self:Assert(AnalyzeTernary(self, node))
+			return Assert(self, AnalyzeTernary(self, node))
 		elseif node.Type == "expression_tuple" then
 			local tup = Tuple():SetUnpackable(true)
 			self:PushCurrentTypeTuple(tup)
@@ -311,7 +332,7 @@ do
 			return Any()
 		end
 
-		self:FatalError("unhandled expression " .. node.Type)
+		FatalError(self, "unhandled expression " .. node.Type)
 	end
 
 	function META:AnalyzeTypeExpression(node--[[#: Node]], parent_obj--[[#: TypeObject]], new_table--[[#: boolean]])--[[#: TypeObject]]
@@ -423,7 +444,7 @@ do
 		local obj, err = self:AnalyzeRuntimeExpression(node)
 
 		if not obj then
-			self:Error(err)
+			Error(self, err)
 			obj = Any()
 		end
 
@@ -490,7 +511,7 @@ do
 		count = count or 0
 		self:AnalyzeUnreachableCode()
 
-		if #self:GetDiagnostics() ~= count then
+		if #GetDiagnostics(self) ~= count then
 			error("expected no diagnostics reported", 2)
 		end
 	end
@@ -570,11 +591,11 @@ do
 		for i, info in ipairs(top) do
 			if i > 10 then break end
 
-			self:Warning(error_messages.analyzer_timeout(info.count, info.node))
+			Warning(self, error_messages.analyzer_timeout(info.count, info.node))
 			io.write(tostring(info.node), " was crawled ", info.count, " times\n")
 		end
 
-		self:FatalError(
+		FatalError(self, 
 			"too many iterations (" .. count .. ") or timeout (" .. elapsed .. "s > " .. max_time_seconds .. "s), stopping execution"
 		)
 	end

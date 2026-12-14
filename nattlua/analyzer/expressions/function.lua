@@ -3,6 +3,9 @@
 -- the kinds of nodes that make a function
 --[[#local type FunctionNode = Nodes["expression_function"] | Nodes["expression_short_function"] | Nodes["expression_analyzer_function"] | Nodes["expression_type_function"] | Nodes["expression_function_signature"] | Nodes["statement_local_function"] | Nodes["statement_local_analyzer_function"] | Nodes["statement_local_type_function"] | Nodes["statement_function"] | Nodes["statement_analyzer_function"] | Nodes["statement_type_function"] ]]
 local tostring = tostring
+local Assert = require("nattlua.analyzer.base.error_handling").Assert
+local FatalError = require("nattlua.analyzer.base.error_handling").FatalError
+local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
 local CreateAndPushFunctionScope = require("nattlua.analyzer.base.scopes").CreateAndPushFunctionScope
 local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
 local GetScope = require("nattlua.analyzer.base.scopes").GetScope
@@ -50,7 +53,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 		node.expression.Type == "expression_binary_operator"
 	then
 		self:PushAnalyzerEnvironment("runtime")
-		local val = self:GetFirstValue(self:AnalyzeExpression(node.expression.left))
+		local val = GetFirstValue(self, self:AnalyzeExpression(node.expression.left))
 		self:PopAnalyzerEnvironment()
 
 		if val then
@@ -109,7 +112,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 			for i, generic_type in ipairs(node.identifiers_typesystem) do
 				if generic_type.identifier and not generic_type.identifier.sub_type == "..." then
 					self:MapTypeToNode(
-						self:GetFirstValue(
+						GetFirstValue(self, 
 							CreateLocalValue(self, generic_type.identifier:GetValueString(), self:AnalyzeExpression(generic_type)) or
 								Nil()
 						),
@@ -142,7 +145,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 			end
 
 			if key.identifier and key.identifier.sub_type ~= "..." then
-				args[i] = self:GetFirstValue(self:AnalyzeExpression(key))
+				args[i] = GetFirstValue(self, self:AnalyzeExpression(key))
 				self:MapTypeToNode(CreateLocalValue(self, key.identifier:GetValueString(), args[i]), key)
 			elseif key.Type == "expression_vararg" then
 				args[i] = self:AnalyzeExpression(key)
@@ -172,7 +175,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 					-- function(mytuple): string
 					return obj, typed_self
 				else
-					local val = self:Assert(obj)
+					local val = Assert(self, obj)
 
 					-- in case the tuple is empty
 					if val then args[i] = val end
@@ -180,7 +183,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 			end
 		end
 	else
-		self:FatalError("unhandled statement " .. tostring(node))
+		FatalError(self, "unhandled statement " .. tostring(node))
 	end
 
 	return Tuple(args), typed_self

@@ -4,6 +4,8 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = ipairs
 local tostring = tostring
+local Error = require("nattlua.analyzer.base.error_handling").Error
+local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
 local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local MutateTable = require("nattlua.analyzer.mutator_helpers").MutateTable
 local LString = require("nattlua.types.string").LString
@@ -28,7 +30,7 @@ return {
 		local function newindex_tuple(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], val--[[#: TypeObject]])--[[#: (true, nil) | (false, Reason)]]
 			if analyzer:IsRuntime() then
 				-- get().x = 1 sets x on the first value that is returned, not on the tuple
-				analyzer:NewIndexOperator(analyzer:GetFirstValue(obj), key, val)
+				analyzer:NewIndexOperator(GetFirstValue(analyzer, obj), key, val)
 				return true
 			end
 
@@ -73,7 +75,7 @@ return {
 			if contract then
 				if analyzer:IsRuntime() then
 					if contract.Type == "table" and (contract--[[# as TTable]]):IsReadOnlyKey(key) then
-						analyzer:Error(error_messages.readonly_field(key))
+						Error(analyzer, error_messages.readonly_field(key))
 					end
 
 					local existing
@@ -99,13 +101,13 @@ return {
 							if identifiers then
 								for i, v in ipairs(identifiers) do
 									if existing_identifiers and not existing_identifiers[i] then
-										analyzer:Error(error_messages.too_many_arguments())
+										Error(analyzer, error_messages.too_many_arguments())
 
 										break
 									end
 								end
 							else
-								analyzer:Error(error_messages.too_few_arguments())
+								Error(analyzer, error_messages.too_few_arguments())
 							end
 
 							;(val--[[# as TFunction]]):SetInputSignature(existing:GetInputSignature())
@@ -142,16 +144,16 @@ return {
 								if contract_keyval then
 									local ok, reason = shared.IsSubsetOf(val, contract_keyval.val)
 
-									if not ok then analyzer:Error(reason) end
+									if not ok then Error(analyzer, reason) end
 								else
-									analyzer:Error(err)
+									Error(analyzer, err)
 								end
 							else
-								analyzer:Error(err)
+								Error(analyzer, err)
 							end
 						end
 					elseif err then
-						analyzer:Error(err)
+						Error(analyzer, err)
 
 						if obj == contract then
 							MutateTable(analyzer, obj, key, val)
@@ -263,7 +265,7 @@ return {
 				ok, err = obj:Set(key, val)
 			end
 
-			if not ok then self:Error(assert(err)) end
+			if not ok then Error(self, assert(err)) end
 		end
 	end,
 }

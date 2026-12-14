@@ -11,6 +11,8 @@ local math = _G.math
 local table = _G.table
 local debug = _G.debug
 local assert = _G.assert
+local Error = require("nattlua.analyzer.base.error_handling").Error
+local GetArgumentNode = require("nattlua.analyzer.base.error_handling").GetArgumentNode
 local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local Tuple = require("nattlua.types.tuple").Tuple
 local Table = require("nattlua.types.table").Table
@@ -183,7 +185,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 
 		for _, error in ipairs(errors) do
 			local reason, a, b, i = table.unpack(error)
-			analyzer:Error(error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), analyzer:GetArgumentNode(i))
+			Error(analyzer, error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), GetArgumentNode(analyzer, i))
 		end
 
 		input = new_tup
@@ -219,7 +221,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 	local combinations, error_msg = unpack_union_tuples(obj, input)
 
 	if not combinations then
-		analyzer:Error(error_msg)
+		Error(analyzer, error_msg)
 		return output_signature:CopyForReturn()
 	end
 
@@ -235,7 +237,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 
 		for i, v in ipairs(err) do
 			local reason, a, b, i = table.unpack(v)
-			analyzer:Error(error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
+			Error(analyzer, error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
 		end
 
 		ret = new_tup

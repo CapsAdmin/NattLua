@@ -7,6 +7,8 @@ local ipairs = ipairs
 local error = error
 local tostring = tostring
 local math_huge = math.huge
+local Assert = require("nattlua.analyzer.base.error_handling").Assert
+local Error = require("nattlua.analyzer.base.error_handling").Error
 local GetArrayLengthFromTable = require("nattlua.analyzer.mutator_helpers").GetArrayLengthFromTable
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
@@ -32,7 +34,7 @@ local function metatable_function(analyzer--[[#: Analyzer]], meta_method--[[#: s
 		local func = meta:Get(ConstString(meta_method))
 
 		if func then
-			return analyzer:Assert(((analyzer:Call(func, Tuple({obj}), node))--[[# as TTuple]]):GetWithNumber(1))
+			return Assert(analyzer, ((analyzer:Call(func, Tuple({obj}), node))--[[# as TTuple]]):GetWithNumber(1))
 		end
 	end
 end
@@ -161,7 +163,7 @@ return {
 			for _, r in ipairs(r:GetData()) do
 				local res, err = Prefix(analyzer, node, r)
 
-				if not res then analyzer:Error(err) else new_union:AddType(res) end
+				if not res then Error(analyzer, err) else new_union:AddType(res) end
 			end
 
 			return new_union

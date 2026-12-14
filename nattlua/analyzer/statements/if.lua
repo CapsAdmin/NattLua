@@ -10,6 +10,7 @@
 	scope = LexicalScope | nil,
 }]]
 local ipairs = _G.ipairs
+local ConstantIfExpressionWarning = require("nattlua.analyzer.base.error_handling").ConstantIfExpressionWarning
 local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local Union = require("nattlua.types.union").Union
 local error_messages = require("nattlua.error_messages")
@@ -64,7 +65,7 @@ return {
 
 				if self:IsRuntime() then
 					if obj:IsCertainlyFalse() then
-						self:ConstantIfExpressionWarning(error_messages.if_always_false())
+						ConstantIfExpressionWarning(self, error_messages.if_always_false())
 
 						for _, statement in ipairs(statements) do
 							if statement.Unreachable == nil then
@@ -74,7 +75,7 @@ return {
 					elseif obj:IsUncertain() then
 						-- it is only constant if it is for everything it is analyzed with, like a function that
 						-- is called with a value for one call and with any number for another
-						self:ConstantIfExpressionWarning()
+						ConstantIfExpressionWarning(self)
 
 						for _, statement in ipairs(statements) do
 							if statement.Unreachable == nil then
@@ -89,9 +90,9 @@ return {
 							i == #statement.expressions and
 							#statement.statements == #statement.expressions
 						then
-							self:ConstantIfExpressionWarning()
+							ConstantIfExpressionWarning(self)
 						else
-							self:ConstantIfExpressionWarning(error_messages.if_always_true())
+							ConstantIfExpressionWarning(self, error_messages.if_always_true())
 						end
 
 						for _, statement in ipairs(statements) do
@@ -106,14 +107,14 @@ return {
 
 								if exp then
 									self:PushCurrentExpression(exp)
-									self:ConstantIfExpressionWarning()
+									ConstantIfExpressionWarning(self)
 									self:PopCurrentExpression()
 								else
 									local exp = statement.expressions[i - 1]
 									self:PushCurrentExpression(exp)
 
 									if og_statement.tokens["if/else/elseif"] then
-										self:ConstantIfExpressionWarning(nil, og_statement.tokens["if/else/elseif"][i])
+										ConstantIfExpressionWarning(self, nil, og_statement.tokens["if/else/elseif"][i])
 									end
 
 									self:PopCurrentExpression()
@@ -125,7 +126,7 @@ return {
 							end
 						end
 					else
-						self:ConstantIfExpressionWarning()
+						ConstantIfExpressionWarning(self)
 
 						for _, statement in ipairs(statements) do
 							statement:SetUnreachable(false)
@@ -145,9 +146,9 @@ return {
 
 				if self:IsRuntime() then
 					if prev_obj:IsUncertain() then
-						self:ConstantIfExpressionWarning(nil, og_statement.tokens["if/else/elseif"][i])
+						ConstantIfExpressionWarning(self, nil, og_statement.tokens["if/else/elseif"][i])
 					elseif prev_obj:IsCertainlyFalse() then
-						self:ConstantIfExpressionWarning(error_messages.if_else_always_true(), og_statement.tokens["if/else/elseif"][i])
+						ConstantIfExpressionWarning(self, error_messages.if_else_always_true(), og_statement.tokens["if/else/elseif"][i])
 					end
 				end
 

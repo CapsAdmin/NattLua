@@ -6,6 +6,10 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = ipairs
 local table = _G.table
+local Error = require("nattlua.analyzer.base.error_handling").Error
+local GetArgumentNode = require("nattlua.analyzer.base.error_handling").GetArgumentNode
+local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
+local Warning = require("nattlua.analyzer.base.error_handling").Warning
 local CreateAndPushFunctionScope = require("nattlua.analyzer.base.scopes").CreateAndPushFunctionScope
 local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
 local GetDefaultEnvironment = require("nattlua.analyzer.base.environment").GetDefaultEnvironment
@@ -235,7 +239,7 @@ local function check_input(self--[[#: Analyzer]], obj--[[#: TypeObject]], input-
 		local ok, reason = check_argument_against_contract(self, arg, contract, i)
 
 		if not ok then
-			self:Error(reason, self:GetArgumentNode(i))
+			Error(self, reason, GetArgumentNode(self, i))
 		elseif arg and arg.Type == "table" then
 			arg:AddGivenAs(contract)
 		end
@@ -320,7 +324,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 				for i, v in ipairs(errors) do
 					local reason, a, b, i = table.unpack(v)
-					self:Error(error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), self:GetArgumentNode(i))
+					Error(self, error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), GetArgumentNode(self, i))
 				end
 
 				input = new_tup
@@ -378,7 +382,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					;(obj--[[# as TFunction]]):SetInputModifier(identifier_index, {ref = true})
 					local ok, err = check_argument_against_contract(self, arg, contract, i)
 
-					if not ok then self:Error(error_messages.argument(i, err)) end
+					if not ok then Error(self, error_messages.argument(i, err)) end
 
 					signature_override[i] = arg
 				elseif type_expression then
@@ -390,7 +394,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 						if not val then
 							val = Any()
-							self:Error(error_messages.argument(i, err))
+							Error(self, error_messages.argument(i, err))
 						end
 					else
 						CreateLocalValue(self, identifier, Any())
@@ -443,7 +447,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 									end
 
 									if not new then
-										self:Error(err)
+										Error(self, err)
 									else
 										(func--[[# as TFunction]]):SetInputSignature(new) -- force copy tables so we don't mutate the contract
 									end
@@ -514,7 +518,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 			local ok, reason = check_argument_against_contract(self, arg, contract, i)
 
-			if not ok then self:Error(reason, self:GetArgumentNode(i)) end
+			if not ok then Error(self, reason, GetArgumentNode(self, i)) end
 
 			if self:IsTypesystem() then
 				if is_generic_function then
@@ -724,14 +728,14 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					local node = function_node.identifiers[i + 1]
 
 					if node and not node.type_expression then
-						self:Warning(error_messages.untyped_argument(), 2, node.type_expression or node)
+						Warning(self, error_messages.untyped_argument(), 2, node.type_expression or node)
 					end
 				elseif
 					function_node.identifiers[i] and
 					not function_node.identifiers[i].type_expression
 				then
 					if not (obj--[[# as TFunction]]):IsInputArgumentsInferred() then
-						self:Warning(error_messages.untyped_argument(), 2, function_node.identifiers[i])
+						Warning(self, error_messages.untyped_argument(), 2, function_node.identifiers[i])
 					end
 				end
 			end
@@ -842,7 +846,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 			if err then
 				for i, v in ipairs(err) do
 					local reason, a, b, i = table.unpack(v)
-					self:Error(error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
+					Error(self, error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
 				end
 			end
 
@@ -894,14 +898,14 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 				if check then
 					for _, error in ipairs(errors) do
-						self:Error(error)
+						Error(self, error)
 					end
 				end
 			else
 				local check = true
 
 				if output.Type == "tuple" and output:HasOneValue() then
-					local val = self:GetFirstValue(output) or Nil()
+					local val = GetFirstValue(self, output) or Nil()
 
 					if val.Type == "union" and val:GetCardinality() == 0 then
 						check = false
@@ -920,7 +924,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 							local returned = function_node.expressions
 							local at = returned and (returned[i] or returned[#returned])
 							self:PushCurrentExpression(at or function_node.return_types and function_node.return_types[i])
-							self:Error(error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
+							Error(self, error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
 							self:PopCurrentExpression()
 							self:PopCurrentStatement()
 						end

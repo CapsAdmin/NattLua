@@ -4,6 +4,9 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
 local ipairs = ipairs
+local Error = require("nattlua.analyzer.base.error_handling").Error
+local GetArgumentNode = require("nattlua.analyzer.base.error_handling").GetArgumentNode
+local Warning = require("nattlua.analyzer.base.error_handling").Warning
 local error_messages = require("nattlua.error_messages")
 local table_unpack = _G.table.unpack or _G.unpack
 local values_of_return_type = require("nattlua.analyzer.operators.function_call_body").ValuesOfReturnType
@@ -13,7 +16,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 
 		for _, error in ipairs(errors) do
 			local reason, a, b, i = error[1], error[2], error[3], error[4]
-			analyzer:Error(error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), analyzer:GetArgumentNode(i))
+			Error(analyzer, error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), GetArgumentNode(analyzer, i))
 		end
 
 		input = new_tup
@@ -22,7 +25,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 	for i, arg in ipairs(input:GetData()) do
 		if arg.Type == "table" and arg:GetAnalyzerEnvironment() == "runtime" then
 			if analyzer.config.external_mutation then
-				analyzer:Warning(error_messages.argument_mutation(i, arg))
+				Warning(analyzer, error_messages.argument_mutation(i, arg))
 			end
 		end
 	end

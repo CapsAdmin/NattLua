@@ -2,6 +2,7 @@
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 local tostring = tostring
 local ipairs = ipairs
+local Error = require("nattlua.analyzer.base.error_handling").Error
 local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
 local SetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").SetLocalOrGlobalValue
 local ConstString = require("nattlua.types.string").ConstString
@@ -16,7 +17,7 @@ return {
 		if obj.Type == "tuple" then obj = obj:GetWithNumber(1) or obj end
 
 		if obj.Type ~= "table" then
-			self:Error(error_messages.destructure_assignment(obj.Type))
+			Error(self, error_messages.destructure_assignment(obj.Type))
 			return
 		end
 
@@ -43,7 +44,7 @@ return {
 				if self:IsRuntime() then
 					obj = Nil()
 				else
-					self:Error(error_messages.destructure_assignment_missing(node.value:GetValueString()))
+					Error(self, error_messages.destructure_assignment_missing(node.value:GetValueString()))
 				end
 			end
 

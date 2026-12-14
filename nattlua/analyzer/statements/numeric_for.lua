@@ -5,6 +5,9 @@
 local ipairs = ipairs
 local math = math
 local assert = assert
+local Assert = require("nattlua.analyzer.base.error_handling").Assert
+local Error = require("nattlua.analyzer.base.error_handling").Error
+local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
 local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
 local True = require("nattlua.types.symbol").True
 local Number = require("nattlua.types.number").Number
@@ -29,12 +32,12 @@ local function is_number(obj--[[#: TypeObject]])--[[#: boolean]]
 end
 
 local function analyze_number(self--[[#: Analyzer]], expression--[[#: Node]], what--[[#: string]])--[[#: TypeObject | nil]]
-	local obj = self:GetFirstValue(self:AnalyzeExpression(expression))
+	local obj = GetFirstValue(self, self:AnalyzeExpression(expression))
 
 	if is_number(obj) then return obj end
 
 	self:PushCurrentExpression(expression)
-	self:Error("'for' " .. what .. " must be a number, got " .. tostring(obj))
+	Error(self, "'for' " .. what .. " must be a number, got " .. tostring(obj))
 	self:PopCurrentExpression()
 end
 
@@ -73,7 +76,7 @@ return {
 
 		if literal_init and literal_max then
 			-- also check step
-			condition:AddType(self:Assert(BinaryCustom(self, statement, init, max, "<=")))
+			condition:AddType(Assert(self, BinaryCustom(self, statement, init, max, "<=")))
 		else
 			condition:AddType(True())
 			condition:AddType(False())

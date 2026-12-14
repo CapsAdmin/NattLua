@@ -6,6 +6,8 @@
 local ipairs = ipairs
 local table_remove = _G.table.remove
 local table_insert = _G.table.insert
+local Error = require("nattlua.analyzer.base.error_handling").Error
+local Warning = require("nattlua.analyzer.base.error_handling").Warning
 local CreateAndPushScope = require("nattlua.analyzer.base.scopes").CreateAndPushScope
 local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local PopScope = require("nattlua.analyzer.base.scopes").PopScope
@@ -486,7 +488,7 @@ return function(META--[[#: ref any]])
 
 		if not no_report then
 			self:PushCurrentExpression(self:GetCallFrame(level).call_node)
-			self:Error(msg)
+			Error(self, msg)
 			self:PopCurrentExpression()
 		end
 	end
@@ -494,7 +496,7 @@ return function(META--[[#: ref any]])
 	function META:ThrowError(msg, level--[[#: number]])
 		self.lua_error_thrown = msg
 		self:PushCurrentExpression((self:GetCallFrame(level) or self:GetCallFrame(1)).call_node)
-		self:Error(error_messages.plain_error(msg))
+		Error(self, error_messages.plain_error(msg))
 		self:PopCurrentExpression()
 	end
 
@@ -610,7 +612,7 @@ return function(META--[[#: ref any]])
 					current_unrolls > self.max_recursion_unrolls or
 					same_func_count > self.max_recursion_unrolls
 				then
-					self:Warning(error_messages.recursion_limit_reached())
+					Warning(self, error_messages.recursion_limit_reached())
 
 					if obj:IsExplicitOutputSignature() then
 						-- so if we have explicit return types, just return those
@@ -630,7 +632,7 @@ return function(META--[[#: ref any]])
 					len = len + 1
 				end
 
-				self:Error(error_messages.analyzer_callstack_too_deep(#self:GetCallStack(), len))
+				Error(self, error_messages.analyzer_callstack_too_deep(#self:GetCallStack(), len))
 				return Tuple():AddRemainder(Tuple({Any()}):SetRepeat(math.huge))
 			end
 

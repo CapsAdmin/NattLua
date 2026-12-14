@@ -8,6 +8,9 @@ local tostring = tostring
 local ipairs = ipairs
 local tonumber = tonumber
 local table = _G.table
+local Assert = require("nattlua.analyzer.base.error_handling").Assert
+local Error = require("nattlua.analyzer.base.error_handling").Error
+local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
 local LStringConcat = require("nattlua.types.string").LStringConcat
 local ConstString = require("nattlua.types.string").ConstString
 local String = require("nattlua.types.string").String
@@ -75,7 +78,7 @@ local function metatable_function(
 
 		if tup then return tup:GetWithNumber(1) end
 
-		return self:Assert(tup, err)
+		return Assert(self, tup, err)
 	end
 end
 
@@ -604,7 +607,7 @@ local function BinaryWithUnion(
 							world:AddType(res)
 							by_world[pair[3]] = world
 						else
-							self:Error(err)
+							Error(self, err)
 						end
 					end
 
@@ -628,7 +631,7 @@ local function BinaryWithUnion(
 					local res, err = Binary(self, node, l_elem, r_elem, op)
 
 					if not res then
-						self:Error(err)
+						Error(self, err)
 					elseif res == l_elem and res.Type == "table" then
 						if add_member(new_union, res, seen_l, others_l) then table.insert(others_r, res) end
 					elseif res == r_elem and res.Type == "table" then
@@ -702,16 +705,16 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 			self:PopConditionalScope()
 		end
 	elseif op == "??" then
-		l = self:GetFirstValue(self:AnalyzeExpression(node.left))
+		l = GetFirstValue(self, self:AnalyzeExpression(node.left))
 
 		if l:IsCertainlyNil() then
-			r = self:GetFirstValue(self:AnalyzeExpression(node.right))
+			r = GetFirstValue(self, self:AnalyzeExpression(node.right))
 			return r
 		elseif l:IsCertainlyNotNil() then
 			return l
 		else
 			self:PushConditionalScope(node, l:CanBeNil(), not l:CanBeNil())
-			r = self:GetFirstValue(self:AnalyzeExpression(node.right))
+			r = GetFirstValue(self, self:AnalyzeExpression(node.right))
 			self:PopConditionalScope()
 			return Union({l, r}):Simplify()
 		end
@@ -746,9 +749,9 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 	end
 
 	if self:IsRuntime() then
-		if l.Type == "tuple" then l = self:GetFirstValue(l) or Nil() end
+		if l.Type == "tuple" then l = GetFirstValue(self, l) or Nil() end
 
-		if r.Type == "tuple" then r = self:GetFirstValue(r) or Nil() end
+		if r.Type == "tuple" then r = GetFirstValue(self, r) or Nil() end
 
 		-- a call of a union of functions gives what each of them returns, which can be a tuple, like (any,)*inf
 		-- or nothing. An expression is the first value of each of them

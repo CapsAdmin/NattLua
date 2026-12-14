@@ -12,6 +12,9 @@
 
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 
+local Error = require("nattlua.analyzer.base.error_handling").Error
+local FatalError = require("nattlua.analyzer.base.error_handling").FatalError
+local Warning = require("nattlua.analyzer.base.error_handling").Warning
 local GetMutatedUpvalue = require("nattlua.analyzer.mutator_helpers").GetMutatedUpvalue
 local MutateUpvalue = require("nattlua.analyzer.mutator_helpers").MutateUpvalue
 local LexicalScope = require("nattlua.analyzer.base.lexical_scope").New
@@ -39,7 +42,7 @@ function variables.CreateLocalValue(
 		existing.statement and
 		existing.statement.tokens["const"]
 	then
-		self:Error(error_messages.const_redeclaration(key))
+		Error(self, error_messages.const_redeclaration(key))
 	end
 
 	local upvalue = GetScope(self):CreateUpvalue(key, obj, self:GetCurrentAnalyzerEnvironment())
@@ -107,7 +110,7 @@ function variables.SetLocalOrGlobalValue(
 
 	if upvalue then
 		if upvalue:IsImmutable() then
-			return self:Error(error_messages.const_assignment(key))
+			return Error(self, error_messages.const_assignment(key))
 		end
 
 		MutateUpvalue(self, upvalue, val, nil, nil, tuple_source)
@@ -118,11 +121,11 @@ function variables.SetLocalOrGlobalValue(
 	local g = GetGlobalEnvironment(self, self:GetCurrentAnalyzerEnvironment())
 
 	if not g then
-		self:FatalError("tried to set environment value outside of Push/Pop/Environment")
+		FatalError(self, "tried to set environment value outside of Push/Pop/Environment")
 	end
 
 	if self:IsRuntime() then
-		self:Warning(error_messages.global_assignment(key, val), node or self:GetCurrentStatement())
+		Warning(self, error_messages.global_assignment(key, val), node or self:GetCurrentStatement())
 	elseif TEST_GARBAGE then
 		TEST_GARBAGE[key] = val
 	end

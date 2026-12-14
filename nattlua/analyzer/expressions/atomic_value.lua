@@ -3,6 +3,9 @@
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
+local Error = require("nattlua.analyzer.base.error_handling").Error
+local FatalError = require("nattlua.analyzer.base.error_handling").FatalError
+local Warning = require("nattlua.analyzer.base.error_handling").Warning
 local FindLocalUpvalue = require("nattlua.analyzer.base.variables").FindLocalUpvalue
 local GetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").GetLocalOrGlobalValue
 local GetScope = require("nattlua.analyzer.base.scopes").GetScope
@@ -47,7 +50,7 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 		end
 
 		if not obj then
-			self:Error(error_messages.undefined_identifier(tk:GetValueString(), true))
+			Error(self, error_messages.undefined_identifier(tk:GetValueString(), true))
 			-- any instead of nil so the missing type doesn't also cause a mismatch where it is used
 			return Any()
 		end
@@ -64,9 +67,9 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 			local msg = error_messages.undefined_identifier(tk:GetValueString(), false)
 
 			if self.config.allow_global_lookup == true then
-				self:Warning(msg)
+				Warning(self, msg)
 			else
-				self:Error(msg)
+				Error(self, msg)
 			end
 
 			obj = Any()--[[# as TypeObject]]
@@ -120,7 +123,7 @@ return {
 			local num = LNumberFromString(str)
 
 			if not num then
-				self:Error(error_messages.invalid_number(str))
+				Error(self, error_messages.invalid_number(str))
 				num = Number()
 			end
 
@@ -177,6 +180,6 @@ return {
 			end
 		end
 
-		self:FatalError("unhandled value type " .. tk.type .. " " .. node:Render())
+		FatalError(self, "unhandled value type " .. tk.type .. " " .. node:Render())
 	end,
 }

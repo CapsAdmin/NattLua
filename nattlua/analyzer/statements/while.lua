@@ -1,5 +1,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
+local ConstantIfExpressionWarning = require("nattlua.analyzer.base.error_handling").ConstantIfExpressionWarning
+local Warning = require("nattlua.analyzer.base.error_handling").Warning
 local error_messages = require("nattlua.error_messages")
 local ipairs = _G.ipairs
 
@@ -67,7 +69,7 @@ return {
 			end
 
 			self:PushCurrentExpression(statement.expression)
-			self:ConstantIfExpressionWarning(error_messages.loop_always_false())
+			ConstantIfExpressionWarning(self, error_messages.loop_always_false())
 			self:PopCurrentExpression()
 			return
 		end
@@ -96,7 +98,7 @@ return {
 
 					if self:IsRuntime() and count == 1 then
 						self:PushCurrentExpression(statement.expression)
-						self:ConstantIfExpressionWarning(error_messages.useless_while_loop())
+						ConstantIfExpressionWarning(self, error_messages.useless_while_loop())
 						self:PopCurrentExpression()
 					end
 
@@ -107,7 +109,7 @@ return {
 
 					if self:IsRuntime() then
 						self:PushCurrentExpression(statement.expression)
-						self:ConstantIfExpressionWarning()
+						ConstantIfExpressionWarning(self)
 						self:PopCurrentExpression()
 					end
 
@@ -119,7 +121,7 @@ return {
 				elseif break_reason == "certain_return" then
 					if self:IsRuntime() and count == 1 then
 						self:PushCurrentExpression(statement.expression)
-						self:ConstantIfExpressionWarning(error_messages.useless_while_loop())
+						ConstantIfExpressionWarning(self, error_messages.useless_while_loop())
 						self:PopCurrentExpression()
 					end
 
@@ -133,7 +135,7 @@ return {
 			if obj:IsCertainlyFalse() then
 				if self:IsRuntime() and count == 0 then
 					self:PushCurrentExpression(statement.expression)
-					self:ConstantIfExpressionWarning(error_messages.useless_while_loop())
+					ConstantIfExpressionWarning(self, error_messages.useless_while_loop())
 					self:PopCurrentExpression()
 				end
 
@@ -155,7 +157,7 @@ return {
 			if #returns > return_count then break end
 
 			if i == max_iterations and self:IsRuntime() then
-				self:Warning(error_messages.too_many_iterations())
+				Warning(self, error_messages.too_many_iterations())
 			end
 
 			count = count + 1

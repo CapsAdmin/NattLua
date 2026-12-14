@@ -5,6 +5,8 @@
 local table = _G.table
 local math_huge = _G.math.huge
 local ipairs = _G.ipairs
+local Error = require("nattlua.analyzer.base.error_handling").Error
+local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
 local Union = require("nattlua.types.union").Union
 local Tuple = require("nattlua.types.tuple").Tuple
 local Nil = require("nattlua.types.symbol").Nil
@@ -88,7 +90,7 @@ local function postfix_call(self--[[#: Analyzer]], self_arg--[[#: any]], node--[
 	self:PopCurrentExpression()
 
 	if not ret then
-		self:Error(err)
+		Error(self, err)
 
 		if callable.Type == "function" and callable:IsExplicitOutputSignature() then
 			return callable:GetOutputSignature():CopyForReturn()
@@ -131,7 +133,7 @@ return {
 		then
 			self_arg = table.remove(self.self_arg_stack)
 
-			if self:IsRuntime() then self_arg = self:GetFirstValue(self_arg) end
+			if self:IsRuntime() then self_arg = GetFirstValue(self, self_arg) end
 		end
 
 		local returned_tuple = nil--[[# as any]]

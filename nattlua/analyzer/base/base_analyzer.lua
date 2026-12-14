@@ -15,6 +15,9 @@ local type = _G.type
 local io = io
 local xpcall = _G.xpcall
 local load = loadstring or load
+local Error = require("nattlua.analyzer.base.error_handling").Error
+local ErrorIfFalse = require("nattlua.analyzer.base.error_handling").ErrorIfFalse
+local ReportConstantIfExpressions = require("nattlua.analyzer.base.error_handling").ReportConstantIfExpressions
 local CreateAndPushFunctionScope = require("nattlua.analyzer.base.scopes").CreateAndPushFunctionScope
 local CreateAndPushModuleScope = require("nattlua.analyzer.base.scopes").CreateAndPushModuleScope
 local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
@@ -42,7 +45,6 @@ local table_insert = table.insert
 local table_remove = table.remove
 local math = _G.math
 return function(META--[[#: ref any]])
-	require("nattlua.analyzer.base.error_handling")(META)
 
 	function META:AnalyzeRootStatement(statement, a--[[#: TypeObject | nil]], b--[[#: TypeObject | nil]], c, d, e, f)
 		--if not a and self.analyzed_root_statements[statement] then
@@ -130,7 +132,7 @@ return function(META--[[#: ref any]])
 			scope.UncalledFunctionScope = true
 			self:PushCurrentStatement(obj:GetFunctionBodyNode())
 			table_insert(self.uncalled_functions, obj:GetFunctionBodyNode())
-			self:ErrorIfFalse(self:Call(obj, arguments, obj:GetFunctionBodyNode()))
+			ErrorIfFalse(self, self:Call(obj, arguments, obj:GetFunctionBodyNode()))
 			table.remove(self.uncalled_functions)
 			self:PopCurrentStatement()
 			PopScope(self)
@@ -143,7 +145,7 @@ return function(META--[[#: ref any]])
 
 		function META:AnalyzeUnreachableCode()
 			if not self.deferred_calls then
-				self:ReportConstantIfExpressions()
+				ReportConstantIfExpressions(self)
 				return
 			end
 
@@ -209,7 +211,7 @@ return function(META--[[#: ref any]])
 
 			self.processing_deferred_calls = false
 			self.deferred_calls = false
-			self:ReportConstantIfExpressions()
+			ReportConstantIfExpressions(self)
 			context:PopCurrentAnalyzer()
 		end
 	end
@@ -369,7 +371,7 @@ return function(META--[[#: ref any]])
 
 				if stack[1] then self:PushCurrentExpression(stack[#stack].call_node) end
 
-				self:Error(error_messages.analyzer_error(err, traceback))
+				Error(self, error_messages.analyzer_error(err, traceback))
 
 				if stack[1] then self:PopCurrentExpression() end
 

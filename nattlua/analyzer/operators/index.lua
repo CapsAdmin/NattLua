@@ -4,6 +4,8 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = _G.ipairs
+local Error = require("nattlua.analyzer.base.error_handling").Error
+local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
 local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local LString = require("nattlua.types.string").LString
 local Nil = require("nattlua.types.symbol").Nil
@@ -312,7 +314,7 @@ local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[
 	local union = Union()
 
 	for _, obj in ipairs(obj:GetResolvedData()) do
-		if obj.Type == "tuple" then obj = analyzer:GetFirstValue(obj) end
+		if obj.Type == "tuple" then obj = GetFirstValue(analyzer, obj) end
 
 		-- if we have a union with an empty table, don't do anything
 		-- ie {[number] = string} | {}
@@ -321,7 +323,7 @@ local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[
 		else
 			local val, err = analyzer:IndexOperator(obj, key)
 
-			if not val then analyzer:Error(err) else union:AddType(val) end
+			if not val then Error(analyzer, err) else union:AddType(val) end
 		end
 	end
 
@@ -338,7 +340,7 @@ end
 
 local function index_tuple(analyzer--[[#: Analyzer]], obj--[[#: TTuple]], key--[[#: TypeObject]])--[[#: (TypeObject, nil) | (false, Reason)]]
 	if analyzer:IsRuntime() then
-		return analyzer:IndexOperator(analyzer:GetFirstValue(obj), key)
+		return analyzer:IndexOperator(GetFirstValue(analyzer, obj), key)
 	end
 
 	return obj:Get(key)
@@ -350,8 +352,8 @@ return {
 			self:CheckTimeout()
 
 			if self:IsRuntime() then
-				obj = self:GetFirstValue(obj)
-				key = self:GetFirstValue(key)
+				obj = GetFirstValue(self, obj)
+				key = GetFirstValue(self, key)
 			end
 
 			if obj.Type == "deferred" then obj = obj:Unwrap() end

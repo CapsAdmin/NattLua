@@ -1,6 +1,9 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 local tostring = tostring
 local ipairs = ipairs
+local Assert = require("nattlua.analyzer.base.error_handling").Assert
+local ErrorIfFalse = require("nattlua.analyzer.base.error_handling").ErrorIfFalse
+local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
 local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local LNumber = require("nattlua.types.number").LNumber
 local LNumberRange = require("nattlua.types.range").LNumberRange
@@ -62,45 +65,45 @@ return {
 
 				if node.type_expression then
 					self:PushAnalyzerEnvironment("typesystem")
-					local contract = self:GetFirstValue(self:AnalyzeExpression(node.type_expression)) or Nil()
+					local contract = GetFirstValue(self, self:AnalyzeExpression(node.type_expression)) or Nil()
 					self:PopAnalyzerEnvironment()
 
 					if node.value_expression then
 						local val = node.value_expression and
-							self:GetFirstValue(self:AnalyzeExpression(node.value_expression)) or
+							GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or
 							Nil()
-						self:ErrorIfFalse(check_type_against_contract(val, contract))
+						ErrorIfFalse(self, check_type_against_contract(val, contract))
 					end
 
 					self:NewIndexOperator(tbl, key, contract)
 				else
-					local val = self:GetFirstValue(self:AnalyzeExpression(node.value_expression)) or Nil()
+					local val = GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or Nil()
 					self:MapTypeToNode(val, node.value_expression)
 					self:NewIndexOperator(tbl, key, val)
 				end
 			elseif node.Type == "sub_statement_table_expression_value" then
-				local key = self:GetFirstValue(self:AnalyzeExpression(node.key_expression))
+				local key = GetFirstValue(self, self:AnalyzeExpression(node.key_expression))
 
 				if node.type_expression then
 					self:PushAnalyzerEnvironment("typesystem")
-					local contract = self:GetFirstValue(self:AnalyzeExpression(node.type_expression)) or Nil()
+					local contract = GetFirstValue(self, self:AnalyzeExpression(node.type_expression)) or Nil()
 					self:PopAnalyzerEnvironment()
 
 					if node.value_expression then
 						local val = node.value_expression and
-							self:GetFirstValue(self:AnalyzeExpression(node.value_expression)) or
+							GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or
 							Nil()
-						self:ErrorIfFalse(check_type_against_contract(val, contract))
+						ErrorIfFalse(self, check_type_against_contract(val, contract))
 					end
 
 					self:NewIndexOperator(tbl, key, contract)
 				else
-					local val = self:Assert(self:GetFirstValue(self:AnalyzeExpression(node.value_expression)))
+					local val = Assert(self, GetFirstValue(self, self:AnalyzeExpression(node.value_expression)))
 					self:NewIndexOperator(tbl, key, val)
 				end
 			elseif node.Type == "sub_statement_table_index_value" then
 				if node.spread then
-					local val = self:GetFirstValue(self:AnalyzeExpression(node.spread.expression))
+					local val = GetFirstValue(self, self:AnalyzeExpression(node.spread.expression))
 
 					if val.Type == "table" then
 						for _, kv in ipairs(val:GetData()) do
@@ -133,7 +136,7 @@ return {
 						and
 						node.value_expression.Type ~= "expression_postfix_call"
 					then
-						obj = self:GetFirstValue(obj)
+						obj = GetFirstValue(self, obj)
 					end
 
 					if obj.Type == "tuple" then

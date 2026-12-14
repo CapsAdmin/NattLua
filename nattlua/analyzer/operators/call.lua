@@ -4,6 +4,10 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
+local Error = require("nattlua.analyzer.base.error_handling").Error
+local ErrorIfFalse = require("nattlua.analyzer.base.error_handling").ErrorIfFalse
+local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
+local Warning = require("nattlua.analyzer.base.error_handling").Warning
 local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local MutateTable = require("nattlua.analyzer.mutator_helpers").MutateTable
 local Tuple = require("nattlua.types.tuple").Tuple
@@ -50,11 +54,11 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 
 		for _, v in ipairs(self.Data) do
 			if analyzer:IsRuntime() then
-				if v.Type == "tuple" then v = self:GetFirstValue(v) end
+				if v.Type == "tuple" then v = GetFirstValue(self, v) end
 			end
 
 			if v.Type ~= "function" and v.Type ~= "table" and v.Type ~= "any" then
-				analyzer:Error(error_messages.union_contains_non_callable(self, v))
+				Error(analyzer, error_messages.union_contains_non_callable(self, v))
 			else
 				truthy_union:AddType(v)
 			end
@@ -120,7 +124,7 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 		local val, err = analyzer:Call(obj, arguments, call_node, true)
 
 		if not val then
-			analyzer:Error(err)
+			Error(analyzer, err)
 		else
 			local result = val--[[# as TypeObject | false | nil]]
 
@@ -130,7 +134,7 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 				result, err = (val--[[# as TUnion]]):GetAtTupleIndex(1)
 			end
 
-			if result then new:AddType(result) else analyzer:Error(assert(err)) end
+			if result then new:AddType(result) else Error(analyzer, assert(err)) end
 		end
 
 		if obj.Type == "function" then analyzer:PopCallFrame() end
@@ -140,7 +144,7 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 end
 
 local function tuple_call(self--[[#: TTuple]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
-	return analyzer:Call((analyzer:GetFirstValue(self)), input, call_node, true)
+	return analyzer:Call((GetFirstValue(analyzer, self)), input, call_node, true)
 end
 
 local function table_call(self--[[#: TTable]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
@@ -211,13 +215,13 @@ do
 								local val, err = new:Slice(1, len)
 
 								if not val then
-									self:Error(err)
+									Error(self, err)
 								else
 									new = val
 								end
 							end
 
-							self:ErrorIfFalse(self:Call(b, new))
+							ErrorIfFalse(self, self:Call(b, new))
 						end
 					end
 				end
@@ -374,7 +378,7 @@ do
 			)
 		then
 			if analyzer.config.should_crawl_untyped_functions and self:GetCallCount() == 50 then
-				analyzer:Warning(error_messages.function_call_limit(self:GetFunctionBodyNode()))
+				Warning(analyzer, error_messages.function_call_limit(self:GetFunctionBodyNode()))
 			end
 
 			if self.scope and self.scope.throws then analyzer:EndFlow() end
@@ -426,7 +430,7 @@ local function any_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], inpu
 				-- since anything might happen to them in an any call, unless the contract is any,
 				-- as nothing can happen to that
 				if contract.Type ~= "any" then
-					analyzer:Warning(error_messages.argument_contract_mutation(arg, contract))
+					Warning(analyzer, error_messages.argument_contract_mutation(arg, contract))
 				end
 			else
 				-- a table without a contract that is given to an any call may have anything after it: what

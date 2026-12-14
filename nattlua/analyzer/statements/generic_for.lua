@@ -3,6 +3,9 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local table = _G.table
 local ipairs = ipairs
+local Assert = require("nattlua.analyzer.base.error_handling").Assert
+local AssertWithNode = require("nattlua.analyzer.base.error_handling").AssertWithNode
+local Error = require("nattlua.analyzer.base.error_handling").Error
 local CreateAndPushScope = require("nattlua.analyzer.base.scopes").CreateAndPushScope
 local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
 local PopScope = require("nattlua.analyzer.base.scopes").PopScope
@@ -36,7 +39,7 @@ return {
 		self:ClearBreak()
 
 		for i = 1, 1000 do
-			local values = self:AssertWithNode(
+			local values = AssertWithNode(self, 
 				statement.expressions[1],
 				self:Call(callable_iterator, Tuple(args), statement.expressions[1])
 			)
@@ -95,7 +98,7 @@ return {
 			local brk = false
 
 			for i, identifier in ipairs(statement.identifiers) do
-				local obj = self:Assert(values:GetWithNumber(i))
+				local obj = Assert(self, values:GetWithNumber(i))
 
 				if self:IsRuntime() then
 					if obj.Type == "union" then obj = obj:Copy():RemoveType(Nil()) end
@@ -151,7 +154,7 @@ return {
 			if brk then break end
 
 			if i == (self.max_iterations or 1000) and self:IsRuntime() then
-				self:Error(error_messages.too_many_iterations())
+				Error(self, error_messages.too_many_iterations())
 			end
 		end
 

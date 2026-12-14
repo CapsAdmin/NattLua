@@ -1,6 +1,8 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 -- Enhanced repeat loop implementation using context management
+local ConstantIfExpressionWarning = require("nattlua.analyzer.base.error_handling").ConstantIfExpressionWarning
+local Error = require("nattlua.analyzer.base.error_handling").Error
 local error_messages = require("nattlua.error_messages")
 local True = require("nattlua.types.symbol").True
 local analyze_next_times = require("nattlua.analyzer.statements.while").AnalyzeNextTimes
@@ -39,7 +41,7 @@ return {
 					if self:IsRuntime() and count == 1 then
 						-- Warn about potentially useless loop
 						self:PushCurrentExpression(statement.expression)
-						self:ConstantIfExpressionWarning(error_messages.useless_repeat_loop())
+						ConstantIfExpressionWarning(self, error_messages.useless_repeat_loop())
 						self:PopCurrentExpression()
 					end
 
@@ -56,7 +58,7 @@ return {
 
 					if self:IsRuntime() then
 						self:PushCurrentExpression(statement.expression)
-						self:ConstantIfExpressionWarning("uncertain break in repeat loop")
+						ConstantIfExpressionWarning(self, "uncertain break in repeat loop")
 						self:PopCurrentExpression()
 					end
 
@@ -64,7 +66,7 @@ return {
 				elseif break_reason == "certain_return" then
 					if self:IsRuntime() and count == 1 then
 						self:PushCurrentExpression(statement.expression)
-						self:ConstantIfExpressionWarning(error_messages.useless_repeat_loop())
+						ConstantIfExpressionWarning(self, error_messages.useless_repeat_loop())
 						self:PopCurrentExpression()
 					end
 
@@ -90,7 +92,7 @@ return {
 
 				-- Check for infinite loop
 				if i == max_iterations and self:IsRuntime() then
-					self:Error(error_messages.too_many_iterations())
+					Error(self, error_messages.too_many_iterations())
 				end
 			-- Continue to next iteration
 			else
@@ -116,11 +118,11 @@ return {
 		if self:IsRuntime() and not ended_by_return then
 			if final_condition:IsCertainlyFalse() then
 				self:PushCurrentExpression(statement.expression)
-				self:ConstantIfExpressionWarning(error_messages.loop_always_false())
+				ConstantIfExpressionWarning(self, error_messages.loop_always_false())
 				self:PopCurrentExpression()
 			elseif final_condition:IsCertainlyTrue() and count <= 1 then
 				self:PushCurrentExpression(statement.expression)
-				self:ConstantIfExpressionWarning(error_messages.loop_always_true())
+				ConstantIfExpressionWarning(self, error_messages.loop_always_true())
 				self:PopCurrentExpression()
 			end
 		end

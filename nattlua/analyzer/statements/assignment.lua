@@ -6,6 +6,11 @@
 local ipairs = ipairs
 local tostring = tostring
 local table = _G.table
+local Assert = require("nattlua.analyzer.base.error_handling").Assert
+local AssertWithNode = require("nattlua.analyzer.base.error_handling").AssertWithNode
+local ErrorIfFalse = require("nattlua.analyzer.base.error_handling").ErrorIfFalse
+local FatalError = require("nattlua.analyzer.base.error_handling").FatalError
+local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
 local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
 local FindLocalUpvalue = require("nattlua.analyzer.base.variables").FindLocalUpvalue
 local GetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").GetLocalOrGlobalValue
@@ -101,7 +106,7 @@ return {
 				-- foo.bar = *
 				left[left_pos] = self:AnalyzeExpression(exp_key.right)
 			else
-				self:FatalError("unhandled assignment expression " .. tostring(exp_key:Render()))
+				FatalError(self, "unhandled assignment expression " .. tostring(exp_key:Render()))
 			end
 		end
 
@@ -332,7 +337,7 @@ return {
 
 					-- point at the value that doesn't fit, or at the declaration when it isn't one to one
 					self:PushCurrentExpression(statement.right[left_pos] or exp_key)
-					self:ErrorIfFalse(check_type_against_contract(val, contract))
+					ErrorIfFalse(self, check_type_against_contract(val, contract))
 					self:PopCurrentExpression()
 				else
 					if contract.Type == "tuple" and contract:HasOneValue() then
@@ -439,11 +444,11 @@ return {
 					-- Analyze the object once
 					local obj = self:AnalyzeExpression(obj_expr)
 					-- Get the current value at obj[field_name]
-					local field_val = self:Assert(self:IndexOperator(obj, ConstString(field_name)))
+					local field_val = Assert(self, self:IndexOperator(obj, ConstString(field_name)))
 					-- Analyze the right side
 					local right_val = self:AnalyzeExpression(statement.right[1])
 					-- Apply the binary operation
-					local result = self:AssertWithNode(exp_key, BinaryWithUnion(self, exp_key, field_val, right_val, base_op))
+					local result = AssertWithNode(self, exp_key, BinaryWithUnion(self, exp_key, field_val, right_val, base_op))
 					-- Write result back
 					self:PushCurrentExpression(statement.left[1])
 					self:NewIndexOperator(obj, ConstString(field_name), result)
@@ -473,10 +478,10 @@ return {
 						-- Analyze the object once
 						local obj = self:AnalyzeExpression(obj_expr)
 
-						if self:IsRuntime() then idx_key = self:GetFirstValue(idx_key) or Nil() end
+						if self:IsRuntime() then idx_key = GetFirstValue(self, idx_key) or Nil() end
 
 						-- Read current value at obj[idx_key]
-						local current_val = self:Assert(self:IndexOperator(obj, idx_key))
+						local current_val = Assert(self, self:IndexOperator(obj, idx_key))
 						-- Create binary operator: current_val op right
 						local bop = {
 							Type = "expression_binary_operator",
@@ -500,7 +505,7 @@ return {
 						-- We need to analyze the binary op with current_val as the left operand
 						-- Reuse BinaryWithUnion pattern: analyze left and right, then combine
 						local right_val = self:AnalyzeExpression(statement.right[1])
-						local result = self:AssertWithNode(bop, BinaryWithUnion(self, bop, current_val, right_val, base_op))
+						local result = AssertWithNode(self, bop, BinaryWithUnion(self, bop, current_val, right_val, base_op))
 						-- Write result back
 						self:PushCurrentExpression(statement.left[1])
 						self:NewIndexOperator(obj, idx_key, result)
@@ -530,7 +535,7 @@ return {
 						parent = statement,
 					}--[[# as Nodes["expression_binary_operator"] ]] -- what the binary operation reads of a node is what is set here
 					-- Analyze the binary operation to get the result type
-					local result = self:AssertWithNode(bop, Binary(self, bop))
+					local result = AssertWithNode(self, bop, Binary(self, bop))
 					-- Assign the result back to the variable
 					val = result
 					SetLocalOrGlobalValue(self, key, val, nil, exp_key)
@@ -552,7 +557,7 @@ return {
 						-- nothing, from code that is not reached with any value, is not checked against it
 						if contract and not (val.Type == "union" and val:IsEmpty()) then
 							if contract.Type == "tuple" then
-								contract = self:GetFirstValue(contract)
+								contract = GetFirstValue(self, contract)
 							end
 
 							if contract then
@@ -583,7 +588,7 @@ return {
 								end
 
 								self:PushCurrentExpression(exp_key)
-								self:ErrorIfFalse(check_type_against_contract(val, contract))
+								ErrorIfFalse(self, check_type_against_contract(val, contract))
 								self:PopCurrentExpression()
 
 								if lens then
@@ -630,7 +635,7 @@ return {
 					-- index assignment: foo[a] = 1
 					local obj = self:AnalyzeExpression(exp_key.left)
 
-					if self:IsRuntime() then key = self:GetFirstValue(key) or Nil() end
+					if self:IsRuntime() then key = GetFirstValue(self, key) or Nil() end
 
 					self:PushCurrentExpression(exp_key)
 					self:NewIndexOperator(obj, key, val)
