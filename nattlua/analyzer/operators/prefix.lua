@@ -7,6 +7,7 @@ local ipairs = ipairs
 local error = error
 local tostring = tostring
 local math_huge = math.huge
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local as_numeric = require("nattlua.analyzer.operators.binary").AsNumeric
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
@@ -43,7 +44,7 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Nodes["expression_pr
 
 	if r.Type == "tuple" then r = r:GetWithNumber(1) or Nil() end
 
-	if analyzer:IsTypesystem() then
+	if analyzer_state.IsTypesystem(analyzer) then
 		if op == "unique" then
 			if r.Type ~= "table" then
 				return false, error_messages.unique_must_be_table(r)
@@ -136,13 +137,13 @@ end
 
 return {
 	Prefix = function(analyzer--[[#: any]], node--[[#: Nodes["expression_prefix_operator"] ]])
-		if analyzer:IsTypesystem() then
+		if analyzer_state.IsTypesystem(analyzer) then
 			if node.value.sub_type == "typeof" then
-				analyzer:PushAnalyzerEnvironment("runtime")
-				analyzer:PushNilAccessAllowed()
+				analyzer_state.PushAnalyzerEnvironment(analyzer, "runtime")
+				analyzer_state.PushNilAccessAllowed(analyzer)
 				local obj = analyzer:AnalyzeExpression(node.right)
-				analyzer:PopNilAccessAllowed()
-				analyzer:PopAnalyzerEnvironment()
+				analyzer_state.PopNilAccessAllowed(analyzer)
+				analyzer_state.PopAnalyzerEnvironment(analyzer)
 				return obj:GetContract() or obj
 			end
 		end

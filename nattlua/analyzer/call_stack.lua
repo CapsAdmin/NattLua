@@ -5,6 +5,7 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
 local ipairs = ipairs
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
 local Any = require("nattlua.types.any").Any
@@ -71,7 +72,7 @@ do
 		end
 
 		if
-			self:IsRuntime() and
+			analyzer_state.IsRuntime(self) and
 			call_node and
 			not not_recursive_call and
 			not obj:HasReferenceTypes()

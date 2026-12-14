@@ -4,6 +4,7 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = _G.ipairs
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
 local LString = require("nattlua.types.string").LString
@@ -21,7 +22,7 @@ local function is_made_outside_function(analyzer--[[#: Analyzer]], tbl--[[#: TTa
 	local creation = tbl:GetCreationScope()
 	local scope = scopes.GetScope(analyzer)
 
-	if not analyzer:IsRuntime() or not creation or not scope then return false end
+	if not analyzer_state.IsRuntime(analyzer) or not creation or not scope then return false end
 
 	local func = scope:GetNearestFunctionScope()
 	return func ~= scope:GetRoot() and creation:GetNearestFunctionScope() ~= func
@@ -146,7 +147,7 @@ local function index_table(
 				end
 
 				analyzer:PushCurrentTypeTable(nil)
-				local obj, err = analyzer:Call(index, Tuple({self, key}), analyzer:GetCurrentStatement()--[[# as Node]])
+				local obj, err = analyzer:Call(index, Tuple({self, key}), analyzer_state.GetCurrentStatement(analyzer)--[[# as Node]])
 				analyzer:PopCurrentTypeTable()
 
 				if not obj then return obj, err end
@@ -169,8 +170,8 @@ local function index_table(
 		end
 	end
 
-	if analyzer:IsTypesystem() then
-		if analyzer:IsNilAccessAllowed() and not self:FindKeyValExact(key) then
+	if analyzer_state.IsTypesystem(analyzer) then
+		if analyzer_state.IsNilAccessAllowed(analyzer) and not self:FindKeyValExact(key) then
 			return Nil()
 		end
 
@@ -338,7 +339,7 @@ local function index_string(analyzer--[[#: Analyzer]], obj--[[#: TString]], key-
 end
 
 local function index_tuple(analyzer--[[#: Analyzer]], obj--[[#: TTuple]], key--[[#: TypeObject]])--[[#: (TypeObject, nil) | (false, Reason)]]
-	if analyzer:IsRuntime() then
+	if analyzer_state.IsRuntime(analyzer) then
 		return analyzer:IndexOperator(error_handling.GetFirstValue(analyzer, obj), key)
 	end
 
@@ -350,7 +351,7 @@ return {
 		function META:IndexOperator(obj--[[#: TypeObject]], key--[[#: TypeObject]], raw--[[#: boolean | nil]])--[[#: (TypeObject, nil) | (false, Reason)]]
 			self:CheckTimeout()
 
-			if self:IsRuntime() then
+			if analyzer_state.IsRuntime(self) then
 				obj = error_handling.GetFirstValue(self, obj)
 				key = error_handling.GetFirstValue(self, key)
 			end

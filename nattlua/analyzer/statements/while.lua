@@ -1,5 +1,6 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local error_messages = require("nattlua.error_messages")
@@ -29,10 +30,10 @@ local function analyze_next_times(self--[[#: Analyzer]], statement--[[#: Node]],
 	local scope = control_flow.PushConditionalScope(self, statement, true, true)
 	scope:SetLoopScope(true)
 	scope.AnyNumberOfTimes = true
-	self:PushUncertainLoop(scope)
+	analyzer_state.PushUncertainLoop(self, scope)
 	clear_unreachable(statement.statements)
 	control_flow.AnalyzeStatements(self, statement.statements)
-	self:PopUncertainLoop()
+	analyzer_state.PopUncertainLoop(self)
 	control_flow.PopConditionalScope(self)
 	control_flow.ClearBreak(self)
 
@@ -68,9 +69,9 @@ return {
 				statement:SetUnreachable(true)
 			end
 
-			self:PushCurrentExpression(statement.expression)
+			analyzer_state.PushCurrentExpression(self, statement.expression)
 			error_handling.ConstantIfExpressionWarning(self, error_messages.loop_always_false())
-			self:PopCurrentExpression()
+			analyzer_state.PopCurrentExpression(self)
 			return
 		end
 
@@ -96,10 +97,10 @@ return {
 					ended_by_break = true
 					control_flow.ClearBreak(self)
 
-					if self:IsRuntime() and count == 1 then
-						self:PushCurrentExpression(statement.expression)
+					if analyzer_state.IsRuntime(self) and count == 1 then
+						analyzer_state.PushCurrentExpression(self, statement.expression)
 						error_handling.ConstantIfExpressionWarning(self, error_messages.useless_while_loop())
-						self:PopCurrentExpression()
+						analyzer_state.PopCurrentExpression(self)
 					end
 
 					break
@@ -107,10 +108,10 @@ return {
 					ended_by_break = true
 					control_flow.ClearBreak(self)
 
-					if self:IsRuntime() then
-						self:PushCurrentExpression(statement.expression)
+					if analyzer_state.IsRuntime(self) then
+						analyzer_state.PushCurrentExpression(self, statement.expression)
 						error_handling.ConstantIfExpressionWarning(self)
-						self:PopCurrentExpression()
+						analyzer_state.PopCurrentExpression(self)
 					end
 
 					if count == 1 and not loop_scope.AnyNumberOfTimes then
@@ -119,10 +120,10 @@ return {
 
 					break
 				elseif break_reason == "certain_return" then
-					if self:IsRuntime() and count == 1 then
-						self:PushCurrentExpression(statement.expression)
+					if analyzer_state.IsRuntime(self) and count == 1 then
+						analyzer_state.PushCurrentExpression(self, statement.expression)
 						error_handling.ConstantIfExpressionWarning(self, error_messages.useless_while_loop())
-						self:PopCurrentExpression()
+						analyzer_state.PopCurrentExpression(self)
 					end
 
 					break
@@ -133,10 +134,10 @@ return {
 			obj = self:AnalyzeConditionalExpression(statement.expression)
 
 			if obj:IsCertainlyFalse() then
-				if self:IsRuntime() and count == 0 then
-					self:PushCurrentExpression(statement.expression)
+				if analyzer_state.IsRuntime(self) and count == 0 then
+					analyzer_state.PushCurrentExpression(self, statement.expression)
 					error_handling.ConstantIfExpressionWarning(self, error_messages.useless_while_loop())
-					self:PopCurrentExpression()
+					analyzer_state.PopCurrentExpression(self)
 				end
 
 				break
@@ -156,7 +157,7 @@ return {
 			-- do that again, as it does for a break that is not certain
 			if #returns > return_count then break end
 
-			if i == max_iterations and self:IsRuntime() then
+			if i == max_iterations and analyzer_state.IsRuntime(self) then
 				error_handling.Warning(self, error_messages.too_many_iterations())
 			end
 

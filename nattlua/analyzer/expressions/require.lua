@@ -1,5 +1,6 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+local analysis = require("nattlua.analyzer.base.analysis")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
 local ConstString = require("nattlua.types.string").ConstString
@@ -38,7 +39,7 @@ return {
 		if root and root.Type ~= "statement_root" then root = root.RootStatement end
 
 		if not cache then
-			return error_handling.GetFirstValue(self, self:AnalyzeRootStatement(root))
+			return error_handling.GetFirstValue(self, analysis.AnalyzeRootStatement(self, root))
 		end
 
 		self.parsed_paths[cache] = true
@@ -66,7 +67,7 @@ return {
 
 		if not result then
 			self.loading_modules[cache] = Nil()
-			result = error_handling.GetFirstValue(self, self:AnalyzeRootStatement(root))
+			result = error_handling.GetFirstValue(self, analysis.AnalyzeRootStatement(self, root))
 
 			if is_nil(result) then result = True() end
 		end

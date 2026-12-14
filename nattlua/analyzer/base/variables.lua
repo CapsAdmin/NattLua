@@ -12,6 +12,7 @@
 
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local LexicalScope = require("nattlua.analyzer.base.lexical_scope").New
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
@@ -41,8 +42,8 @@ function variables.CreateLocalValue(
 		error_handling.Error(self, error_messages.const_redeclaration(key))
 	end
 
-	local upvalue = scopes.GetScope(self):CreateUpvalue(key, obj, self:GetCurrentAnalyzerEnvironment())
-	upvalue.statement = self:GetCurrentStatement()
+	local upvalue = scopes.GetScope(self):CreateUpvalue(key, obj, analyzer_state.GetCurrentAnalyzerEnvironment(self))
+	upvalue.statement = analyzer_state.GetCurrentStatement(self)
 	upvalue:SetPosition(scopes.IncrementUpvaluePosition(self))
 	upvalue:SetIdentifier(node)
 	mutator_helpers.MutateUpvalue(self, upvalue, obj, nil, nil, tuple_source)
@@ -59,14 +60,14 @@ function variables.FindLocalUpvalue(
 	scope--[[#: LexicalScope | nil]]
 )--[[#: TUpvalue | nil]]
 	scope = scope or scopes.GetScope(self)
-	return scope:FindUpvalue(key, self:GetCurrentAnalyzerEnvironment())
+	return scope:FindUpvalue(key, analyzer_state.GetCurrentAnalyzerEnvironment(self))
 end
 
 function variables.GetLocalOrGlobalValue(self--[[#: Analyzer]], key--[[#: TypeObject]], scope--[[#: LexicalScope | nil]])--[[#: (TypeObject, nil) | (false, Reason)]]
 	local upvalue = variables.FindLocalUpvalue(self, key, scope)
 
 	if upvalue then
-		if self:IsRuntime() then
+		if analyzer_state.IsRuntime(self) then
 			return mutator_helpers.GetMutatedUpvalue(self, upvalue) or upvalue:GetValue()
 		end
 
@@ -74,21 +75,21 @@ function variables.GetLocalOrGlobalValue(self--[[#: Analyzer]], key--[[#: TypeOb
 	end
 
 	-- look up in parent if not found
-	if self:IsRuntime() then
-		local g = environment.GetGlobalEnvironment(self, self:GetCurrentAnalyzerEnvironment())
+	if analyzer_state.IsRuntime(self) then
+		local g = environment.GetGlobalEnvironment(self, analyzer_state.GetCurrentAnalyzerEnvironment(self))
 		local val, err = g:Get(key)
 
 		if not val then
-			self:PushAnalyzerEnvironment("typesystem")
+			analyzer_state.PushAnalyzerEnvironment(self, "typesystem")
 			local val, err = variables.GetLocalOrGlobalValue(self, key)
-			self:PopAnalyzerEnvironment()
+			analyzer_state.PopAnalyzerEnvironment(self)
 			return val, err
 		end
 
 		return self:IndexOperator(g, key)
 	end
 
-	return self:IndexOperator(environment.GetGlobalEnvironment(self, self:GetCurrentAnalyzerEnvironment()), key)
+	return self:IndexOperator(environment.GetGlobalEnvironment(self, analyzer_state.GetCurrentAnalyzerEnvironment(self)), key)
 end
 
 -- a table the tests set to see which globals the analyzed code makes, there is none outside of the tests
@@ -114,14 +115,14 @@ function variables.SetLocalOrGlobalValue(
 		return upvalue
 	end
 
-	local g = environment.GetGlobalEnvironment(self, self:GetCurrentAnalyzerEnvironment())
+	local g = environment.GetGlobalEnvironment(self, analyzer_state.GetCurrentAnalyzerEnvironment(self))
 
 	if not g then
 		error_handling.FatalError(self, "tried to set environment value outside of Push/Pop/Environment")
 	end
 
-	if self:IsRuntime() then
-		error_handling.Warning(self, error_messages.global_assignment(key, val), node or self:GetCurrentStatement())
+	if analyzer_state.IsRuntime(self) then
+		error_handling.Warning(self, error_messages.global_assignment(key, val), node or analyzer_state.GetCurrentStatement(self))
 	elseif TEST_GARBAGE then
 		TEST_GARBAGE[key] = val
 	end

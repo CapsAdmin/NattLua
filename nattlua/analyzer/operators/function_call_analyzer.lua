@@ -11,6 +11,8 @@ local math = _G.math
 local table = _G.table
 local debug = _G.debug
 local assert = _G.assert
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
+local lua_functions = require("nattlua.analyzer.base.lua_functions")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
 local Tuple = require("nattlua.types.tuple").Tuple
@@ -148,7 +150,7 @@ end
 
 local function call_and_collect(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], arguments--[[#: List<|TypeObject|>]], ret--[[#: TTuple]])--[[#: TTuple | nil]]
 	local tuple = analyzer:LuaTypesToTuple{
-		analyzer:CallLuaTypeFunction((obj--[[# as TFunction]]):GetAnalyzerFunction(), (obj--[[# as TFunction]]):GetScope() or scopes.GetScope(analyzer), arguments),
+		lua_functions.CallLuaTypeFunction(analyzer, (obj--[[# as TFunction]]):GetAnalyzerFunction(), (obj--[[# as TFunction]]):GetScope() or scopes.GetScope(analyzer), arguments),
 	}
 
 	if tuple:IsTooLongForSet() then return tuple end
@@ -176,7 +178,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 	do
 		local new_tup, errors
 
-		if analyzer:IsTypesystem() then
+		if analyzer_state.IsTypesystem(analyzer) then
 			new_tup, errors = input:SubsetOrFallbackWithTuple(input_signature)
 		else
 			new_tup, errors = input:SubsetWithoutExpansionOrFallbackWithTuple(input_signature)
@@ -198,9 +200,9 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 		end
 	end
 
-	if analyzer:IsTypesystem() then
+	if analyzer_state.IsTypesystem(analyzer) then
 		return analyzer:LuaTypesToTuple{
-			analyzer:CallLuaTypeFunction(
+			lua_functions.CallLuaTypeFunction(analyzer, 
 				(obj--[[# as TFunction]]):GetAnalyzerFunction(),
 				(obj--[[# as TFunction]]):GetScope() or scopes.GetScope(analyzer),
 				input:ToTableWithoutExpansion()

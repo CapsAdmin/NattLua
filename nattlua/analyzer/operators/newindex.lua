@@ -4,6 +4,7 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = ipairs
 local tostring = tostring
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
 local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
@@ -27,7 +28,7 @@ return {
 		end
 
 		local function newindex_tuple(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], val--[[#: TypeObject]])--[[#: (true, nil) | (false, Reason)]]
-			if analyzer:IsRuntime() then
+			if analyzer_state.IsRuntime(analyzer) then
 				-- get().x = 1 sets x on the first value that is returned, not on the tuple
 				analyzer:NewIndexOperator(error_handling.GetFirstValue(analyzer, obj), key, val)
 				return true
@@ -49,14 +50,14 @@ return {
 					if func.Type == "table" then return func:Set(key, val) end
 
 					if func.Type == "function" then
-						return analyzer:Call(func, Tuple({obj, key, val}), analyzer:GetCurrentStatement())
+						return analyzer:Call(func, Tuple({obj, key, val}), analyzer_state.GetCurrentStatement(analyzer))
 					end
 				end
 			end
 
 			-- a class type is what values of it are, a write to it is a write to such a value, which can't add to
 			-- or change what the class is. What is written is known where it is written
-			if analyzer:IsRuntime() and obj:IsClassType() then
+			if analyzer_state.IsRuntime(analyzer) and obj:IsClassType() then
 				local keyval, reason = obj:FindKeyValWide(key)
 
 				if not keyval then return false, reason end
@@ -72,7 +73,7 @@ return {
 			local contract = obj:GetContract()
 
 			if contract then
-				if analyzer:IsRuntime() then
+				if analyzer_state.IsRuntime(analyzer) then
 					if contract.Type == "table" and (contract--[[# as TTable]]):IsReadOnlyKey(key) then
 						error_handling.Error(analyzer, error_messages.readonly_field(key))
 					end
@@ -159,12 +160,12 @@ return {
 							;(obj--[[# as TTable]]):SetExplicit(key, val)
 						end
 					end
-				elseif analyzer:IsTypesystem() and contract.Type == "table" then
+				elseif analyzer_state.IsTypesystem(analyzer) and contract.Type == "table" then
 					return contract:SetExplicit(key, val)
 				end
 			end
 
-			if analyzer:IsTypesystem() then
+			if analyzer_state.IsTypesystem(analyzer) then
 				if val.Type ~= "symbol" or not val:IsNil() then
 					return (obj--[[# as TTable]]):SetExplicit(key, val)
 				else
@@ -213,7 +214,7 @@ return {
 			if obj.Type == "any" then return true end
 
 			-- t[k] = v with k being "a" | "b" sets one of them, each of them is v or what it was
-			local expanded = obj.Type == "table" and self:IsRuntime() and expand_key(key)
+			local expanded = obj.Type == "table" and analyzer_state.IsRuntime(self) and expand_key(key)
 
 			if expanded then
 				for _, k in ipairs(expanded--[[# as List<|any|>]]) do
@@ -227,7 +228,7 @@ return {
 			end
 
 			-- what was read or written of a key that the range has can be what is written now
-			if obj.Type == "table" and self:IsRuntime() and key.Type == "range" and obj.mutator:Get() then
+			if obj.Type == "table" and analyzer_state.IsRuntime(self) and key.Type == "range" and obj.mutator:Get() then
 				local min, max = key:GetMin(), key:GetMax()
 				local keys = {}
 

@@ -1,6 +1,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 -- Enhanced repeat loop implementation using context management
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local analyze_next_times = require("nattlua.analyzer.statements.while").AnalyzeNextTimes
 local has_break = require("nattlua.analyzer.statements.while").HasBreak
 local control_flow = require("nattlua.analyzer.control_flow")
@@ -38,11 +39,11 @@ return {
 					ended_by_break = true
 					control_flow.ClearBreak(self)
 
-					if self:IsRuntime() and count == 1 then
+					if analyzer_state.IsRuntime(self) and count == 1 then
 						-- Warn about potentially useless loop
-						self:PushCurrentExpression(statement.expression)
+						analyzer_state.PushCurrentExpression(self, statement.expression)
 						error_handling.ConstantIfExpressionWarning(self, error_messages.useless_repeat_loop())
-						self:PopCurrentExpression()
+						analyzer_state.PopCurrentExpression(self)
 					end
 
 					break
@@ -56,18 +57,18 @@ return {
 					analyze_next_times(self, statement, loop_scope)
 				end
 
-					if self:IsRuntime() then
-						self:PushCurrentExpression(statement.expression)
+					if analyzer_state.IsRuntime(self) then
+						analyzer_state.PushCurrentExpression(self, statement.expression)
 						error_handling.ConstantIfExpressionWarning(self, "uncertain break in repeat loop")
-						self:PopCurrentExpression()
+						analyzer_state.PopCurrentExpression(self)
 					end
 
 					break
 				elseif break_reason == "certain_return" then
-					if self:IsRuntime() and count == 1 then
-						self:PushCurrentExpression(statement.expression)
+					if analyzer_state.IsRuntime(self) and count == 1 then
+						analyzer_state.PushCurrentExpression(self, statement.expression)
 						error_handling.ConstantIfExpressionWarning(self, error_messages.useless_repeat_loop())
-						self:PopCurrentExpression()
+						analyzer_state.PopCurrentExpression(self)
 					end
 
 					break
@@ -91,7 +92,7 @@ return {
 				end
 
 				-- Check for infinite loop
-				if i == max_iterations and self:IsRuntime() then
+				if i == max_iterations and analyzer_state.IsRuntime(self) then
 					error_handling.Error(self, error_messages.too_many_iterations())
 				end
 			-- Continue to next iteration
@@ -110,20 +111,20 @@ return {
 
 		-- Ensure we analyze the until condition one final time for type tracking
 		local refined = self.narrowing:BeginExpression(self, statement.expression)
-		self:PushCurrentExpression(statement.expression)
+		analyzer_state.PushCurrentExpression(self, statement.expression)
 		local final_condition = self:AnalyzeConditionalExpression(statement.expression)
-		self:PopCurrentExpression()
+		analyzer_state.PopCurrentExpression(self)
 
 		-- Handle runtime warnings for condition analysis
-		if self:IsRuntime() and not ended_by_return then
+		if analyzer_state.IsRuntime(self) and not ended_by_return then
 			if final_condition:IsCertainlyFalse() then
-				self:PushCurrentExpression(statement.expression)
+				analyzer_state.PushCurrentExpression(self, statement.expression)
 				error_handling.ConstantIfExpressionWarning(self, error_messages.loop_always_false())
-				self:PopCurrentExpression()
+				analyzer_state.PopCurrentExpression(self)
 			elseif final_condition:IsCertainlyTrue() and count <= 1 then
-				self:PushCurrentExpression(statement.expression)
+				analyzer_state.PushCurrentExpression(self, statement.expression)
 				error_handling.ConstantIfExpressionWarning(self, error_messages.loop_always_true())
-				self:PopCurrentExpression()
+				analyzer_state.PopCurrentExpression(self)
 			end
 		end
 

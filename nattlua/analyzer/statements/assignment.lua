@@ -6,6 +6,7 @@
 local ipairs = ipairs
 local tostring = tostring
 local table = _G.table
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
 local scopes = require("nattlua.analyzer.base.scopes")
@@ -123,7 +124,7 @@ return {
 				end
 
 				if obj.Type == "tuple" then
-					if self:IsRuntime() then
+					if analyzer_state.IsRuntime(self) then
 						local source = false
 
 						if #statement.left > 1 then
@@ -140,7 +141,7 @@ return {
 						end
 					end
 
-					if self:IsTypesystem() then
+					if analyzer_state.IsTypesystem(self) then
 						if obj:HasTuples() then
 							-- if we have a tuple with, plainly unpack the tuple while preserving the tuples inside
 							for i = 1, #statement.left do
@@ -167,7 +168,7 @@ return {
 					else
 						local source = false
 
-						if self:IsRuntime() and #statement.left > 1 then
+						if analyzer_state.IsRuntime(self) and #statement.left > 1 then
 							tuple_source_id = tuple_source_id + 1
 							source = {tuples = {}, id = tuple_source_id}
 
@@ -197,7 +198,7 @@ return {
 
 				-- a, b = f() where f gives one value, b is nil from the same call
 				if
-					self:IsRuntime() and
+					analyzer_state.IsRuntime(self) and
 					#statement.right == 1 and
 					#statement.left > 1 and
 					not tuple_sources[1]
@@ -232,7 +233,7 @@ return {
 			end
 
 			-- a, b = x, y gives them together as much as a, b = f() does
-			if self:IsRuntime() and #statement.right > 1 and #statement.left > 1 then
+			if analyzer_state.IsRuntime(self) and #statement.right > 1 and #statement.left > 1 then
 				local values = {}
 
 				for i = 1, #statement.left do
@@ -258,7 +259,7 @@ return {
 				not val and
 				self.TealCompat and
 				not exp_key.type_expression and
-				self:GetCurrentAnalyzerEnvironment() == "typesystem" and
+				analyzer_state.GetCurrentAnalyzerEnvironment(self) == "typesystem" and
 				statement.Type == "statement_local_assignment"
 			then
 				-- only made when there is no type expression, and the contract is only set when there is one
@@ -270,9 +271,9 @@ return {
 			-- do we have a type expression? 
 			-- local a: >>number<< = 1
 			if exp_key.type_expression then
-				self:PushAnalyzerEnvironment("typesystem")
+				analyzer_state.PushAnalyzerEnvironment(self, "typesystem")
 				local contract = self:AnalyzeExpression(exp_key.type_expression)
-				self:PopAnalyzerEnvironment()
+				analyzer_state.PopAnalyzerEnvironment(self)
 
 				-- local b: T = a, b is the table that a is, seen through T
 				local lens = false
@@ -329,9 +330,9 @@ return {
 					end
 
 					-- point at the value that doesn't fit, or at the declaration when it isn't one to one
-					self:PushCurrentExpression(statement.right[left_pos] or exp_key)
+					analyzer_state.PushCurrentExpression(self, statement.right[left_pos] or exp_key)
 					error_handling.ErrorIfFalse(self, check_type_against_contract(val, contract))
-					self:PopCurrentExpression()
+					analyzer_state.PopCurrentExpression(self)
 				else
 					if contract.Type == "tuple" and contract:HasOneValue() then
 						contract = contract:GetWithNumber(1) or contract
@@ -351,7 +352,7 @@ return {
 					-- so the value can change independently from the contract
 					-- a class type is not a value, a copy of a union keeps the class types in it
 					if
-						self:IsRuntime() and
+						analyzer_state.IsRuntime(self) and
 						(
 							contract.Type == "table" and
 							contract:IsClassType() or
@@ -373,7 +374,7 @@ return {
 			exp_key:AssociateType(val)
 
 			if val.Type == "table" then
-				val:SetAnalyzerEnvironment(self:GetCurrentAnalyzerEnvironment())
+				val:SetAnalyzerEnvironment(analyzer_state.GetCurrentAnalyzerEnvironment(self))
 			end
 
 			-- if all is well, create or mutate the value
@@ -443,10 +444,10 @@ return {
 					-- Apply the binary operation
 					local result = error_handling.AssertWithNode(self, exp_key, BinaryWithUnion(self, exp_key, field_val, right_val, base_op))
 					-- Write result back
-					self:PushCurrentExpression(statement.left[1])
+					analyzer_state.PushCurrentExpression(self, statement.left[1])
 					self:NewIndexOperator(obj, ConstString(field_name), result)
 
-					self:PopCurrentExpression()
+					analyzer_state.PopCurrentExpression(self)
 				elseif
 					statement.is_compound_assignment and
 					(
@@ -471,7 +472,7 @@ return {
 						-- Analyze the object once
 						local obj = self:AnalyzeExpression(obj_expr)
 
-						if self:IsRuntime() then idx_key = error_handling.GetFirstValue(self, idx_key) or Nil() end
+						if analyzer_state.IsRuntime(self) then idx_key = error_handling.GetFirstValue(self, idx_key) or Nil() end
 
 						-- Read current value at obj[idx_key]
 						local current_val = error_handling.Assert(self, self:IndexOperator(obj, idx_key))
@@ -500,10 +501,10 @@ return {
 						local right_val = self:AnalyzeExpression(statement.right[1])
 						local result = error_handling.AssertWithNode(self, bop, BinaryWithUnion(self, bop, current_val, right_val, base_op))
 						-- Write result back
-						self:PushCurrentExpression(statement.left[1])
+						analyzer_state.PushCurrentExpression(self, statement.left[1])
 						self:NewIndexOperator(obj, idx_key, result)
 
-						self:PopCurrentExpression()
+						analyzer_state.PopCurrentExpression(self)
 					end
 				elseif
 					statement.is_compound_assignment and
@@ -535,7 +536,7 @@ return {
 					self:MapTypeToNode(val, exp_key)
 				elseif exp_key.Type == "expression_value" then
 					-- plain assignment: a = 1
-					if self:IsRuntime() then -- check for any previous upvalues
+					if analyzer_state.IsRuntime(self) then -- check for any previous upvalues
 						-- what the variable was declared with says what it can be, not what it is narrowed to here
 						local upvalue = variables.FindLocalUpvalue(self, key)
 						local contract
@@ -580,9 +581,9 @@ return {
 									val = val:CopyLiteralness(contract)
 								end
 
-								self:PushCurrentExpression(exp_key)
+								analyzer_state.PushCurrentExpression(self, exp_key)
 								error_handling.ErrorIfFalse(self, check_type_against_contract(val, contract))
-								self:PopCurrentExpression()
+								analyzer_state.PopCurrentExpression(self)
 
 								if lens then
 									val = lens:NewLens(contract)
@@ -595,7 +596,7 @@ return {
 
 					-- local type T = deferred declares T before what it is, which this says. What was made with T
 					-- before has the deferred, which is what it says from now on
-					if self:IsTypesystem() then
+					if analyzer_state.IsTypesystem(self) then
 						local declared = variables.FindLocalUpvalue(self, key)
 						local existing = declared and declared:GetValue()
 
@@ -628,9 +629,9 @@ return {
 					-- index assignment: foo[a] = 1
 					local obj = self:AnalyzeExpression(exp_key.left)
 
-					if self:IsRuntime() then key = error_handling.GetFirstValue(self, key) or Nil() end
+					if analyzer_state.IsRuntime(self) then key = error_handling.GetFirstValue(self, key) or Nil() end
 
-					self:PushCurrentExpression(exp_key)
+					analyzer_state.PushCurrentExpression(self, exp_key)
 					self:NewIndexOperator(obj, key, val)
 					local target = statement.right and statement.right[left_pos] and refinement.PathOf(self, exp_key)
 
@@ -638,7 +639,7 @@ return {
 						self.narrowing:StoreCopyFact(self, target, statement.right[left_pos])
 					end
 
-					self:PopCurrentExpression()
+					analyzer_state.PopCurrentExpression(self)
 				end
 			end
 		end

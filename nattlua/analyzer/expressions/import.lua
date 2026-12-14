@@ -1,11 +1,12 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+local analysis = require("nattlua.analyzer.base.analysis")
 local LString = require("nattlua.types.string").LString
 local Nil = require("nattlua.types.symbol").Nil
 
 local function analyze_import_value(self--[[#: Analyzer]], node--[[#: Node]], root--[[#: Node | nil]])
 	if root then
-		return self:AnalyzeRootStatement(root)
+		return analysis.AnalyzeRootStatement(self, root)
 	elseif node.data then
 		return LString(node.data)
 	end

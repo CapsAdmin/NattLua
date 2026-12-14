@@ -3,6 +3,8 @@
 -- the kinds of nodes that make a function
 --[[#local type FunctionNode = Nodes["expression_function"] | Nodes["expression_short_function"] | Nodes["expression_analyzer_function"] | Nodes["expression_type_function"] | Nodes["expression_function_signature"] | Nodes["statement_local_function"] | Nodes["statement_local_analyzer_function"] | Nodes["statement_local_type_function"] | Nodes["statement_function"] | Nodes["statement_analyzer_function"] | Nodes["statement_type_function"] ]]
 local tostring = tostring
+local analysis = require("nattlua.analyzer.base.analysis")
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
 local variables = require("nattlua.analyzer.base.variables")
@@ -47,9 +49,9 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 		node.expression and
 		node.expression.Type == "expression_binary_operator"
 	then
-		self:PushAnalyzerEnvironment("runtime")
+		analyzer_state.PushAnalyzerEnvironment(self, "runtime")
 		local val = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.expression.left))
-		self:PopAnalyzerEnvironment()
+		analyzer_state.PopAnalyzerEnvironment(self)
 
 		if val then
 			if val:GetContract() then
@@ -255,11 +257,11 @@ return {
 		obj:SetInputIdentifiers(node.identifiers)
 		self:PushCurrentTypeFunction(obj)
 		scopes.CreateAndPushFunctionScope(self, obj)
-		self:PushAnalyzerEnvironment("typesystem")
+		analyzer_state.PushAnalyzerEnvironment(self, "typesystem")
 		local input_signature, typed_self = analyze_arguments(self, node, obj)
 		obj:SetInputSignature(input_signature)
 		obj:SetOutputSignature(analyze_return_types(self, node, obj))
-		self:PopAnalyzerEnvironment()
+		analyzer_state.PopAnalyzerEnvironment(self)
 		scopes.PopScope(self)
 		self:PopCurrentTypeFunction()
 
@@ -292,7 +294,7 @@ return {
 		)
 		obj:SetExplicitOutputSignature(has_explicit_return_type(node))
 
-		if self:IsRuntime() then self:AddToUnreachableCodeAnalysis(obj) end
+		if analyzer_state.IsRuntime(self) then analysis.AddToUnreachableCodeAnalysis(self, obj) end
 
 		return obj
 	end,

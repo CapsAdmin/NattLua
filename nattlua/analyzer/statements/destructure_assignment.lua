@@ -2,6 +2,7 @@
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 local tostring = tostring
 local ipairs = ipairs
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
 local ConstString = require("nattlua.types.string").ConstString
@@ -40,7 +41,7 @@ return {
 			local obj = node.value and obj:Get(ConstString(node.value:GetValueString()))
 
 			if not obj then
-				if self:IsRuntime() then
+				if analyzer_state.IsRuntime(self) then
 					obj = Nil()
 				else
 					error_handling.Error(self, error_messages.destructure_assignment_missing(node.value:GetValueString()))

@@ -1,6 +1,9 @@
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
+local analysis = require("nattlua.analyzer.base.analysis")
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
+local lua_functions = require("nattlua.analyzer.base.lua_functions")
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
@@ -48,11 +51,28 @@ META.NarrowByAssertion = control_flow.NarrowByAssertion
 META.Print = control_flow.Print
 META.ThrowError = control_flow.ThrowError
 META.ThrowSilentError = control_flow.ThrowSilentError
-require("nattlua.analyzer.base.base_analyzer")(META)
 META.GetArrayLengthFromTable = mutator_helpers.GetArrayLengthFromTable
 META.GetMutatedTableValue = mutator_helpers.GetMutatedTableValue
 META.GetMutatedUpvalue = mutator_helpers.GetMutatedUpvalue
 META.MutateTable = mutator_helpers.MutateTable
+META.AddToUnreachableCodeAnalysis = analysis.AddToUnreachableCodeAnalysis
+META.AnalyzeExpressions = analysis.AnalyzeExpressions
+META.AnalyzeRootStatement = analysis.AnalyzeRootStatement
+META.AnalyzeUnreachableCode = analysis.AnalyzeUnreachableCode
+META.CallLuaTypeFunction = lua_functions.CallLuaTypeFunction
+META.CallTypesystemUpvalue = lua_functions.CallTypesystemUpvalue
+META.CrawlFunctionWithoutOrigin = analysis.CrawlFunctionWithoutOrigin
+META.DebugStateToString = lua_functions.DebugStateToString
+META.GetCurrentAnalyzerEnvironment = analyzer_state.GetCurrentAnalyzerEnvironment
+META.GetCurrentExpression = analyzer_state.GetCurrentExpression
+META.GetCurrentStatement = analyzer_state.GetCurrentStatement
+META.GetScopeHelper = lua_functions.GetScopeHelper
+META.IsRuntime = analyzer_state.IsRuntime
+META.IsTypesystem = analyzer_state.IsTypesystem
+META.LuaTypesToTuple = lua_functions.LuaTypesToTuple
+META.ParseFile = analysis.ParseFile
+META.PopAnalyzerEnvironment = analyzer_state.PopAnalyzerEnvironment
+META.PushAnalyzerEnvironment = analyzer_state.PushAnalyzerEnvironment
 require("nattlua.analyzer.operators.index").Index(META)
 require("nattlua.analyzer.operators.newindex").NewIndex(META)
 require("nattlua.analyzer.operators.call").Call(META)
@@ -161,8 +181,8 @@ do
 		if self.analyzed_statements then self.analyzed_statements[node] = true end
 
 		self:CheckTimeout()
-		self:PushCurrentStatement(node)
-		self:PushAnalyzerEnvironment(node.environment or "runtime")
+		analyzer_state.PushCurrentStatement(self, node)
+		analyzer_state.PushAnalyzerEnvironment(self, node.environment or "runtime")
 
 		if node.Type == "statement_assignment" or node.Type == "statement_local_assignment" then
 			AnalyzeAssignment(self, node)
@@ -177,7 +197,7 @@ do
 		elseif node.Type == "statement_repeat" then
 			AnalyzeRepeat(self, node)
 		elseif node.Type == "statement_return" then
-			control_flow.Return(self, node, rejoin_tuple_siblings(self:AnalyzeExpressions(node.expressions)))
+			control_flow.Return(self, node, rejoin_tuple_siblings(analysis.AnalyzeExpressions(self, node.expressions)))
 		elseif node.Type == "statement_break" then
 			control_flow.Break(self)
 		elseif node.Type == "statement_call_expression" then
@@ -196,20 +216,20 @@ do
 			node.Type == "statement_local_analyzer_function" or
 			node.Type == "statement_local_type_function"
 		then
-			self:PushAnalyzerEnvironment(node.Type == "statement_local_function" and "runtime" or "typesystem")
+			analyzer_state.PushAnalyzerEnvironment(self, node.Type == "statement_local_function" and "runtime" or "typesystem")
 			local val = AnalyzeFunction(self, node)
 			local ident_token = node.tokens["identifier"]
 			local upvalue = variables.CreateLocalValue(self, ident_token:GetValueString(), val, false, ident_token)
 			self:MapTypeToNode(val, ident_token)
 			self:MapTypeToNode(upvalue, ident_token)
-			self:PopAnalyzerEnvironment()
+			analyzer_state.PopAnalyzerEnvironment(self)
 		elseif
 			node.Type == "statement_function" or
 			node.Type == "statement_analyzer_function" or
 			node.Type == "statement_type_function"
 		then
 			local key_node = node.expression
-			self:PushAnalyzerEnvironment(node.Type == "statement_function" and "runtime" or "typesystem")
+			analyzer_state.PushAnalyzerEnvironment(self, node.Type == "statement_function" and "runtime" or "typesystem")
 
 			if key_node.Type == "expression_binary_operator" then
 				local obj = self:AnalyzeExpression(key_node.left)
@@ -224,13 +244,13 @@ do
 				self:MapTypeToNode(val, key_node)
 			end
 
-			self:PopAnalyzerEnvironment()
+			analyzer_state.PopAnalyzerEnvironment(self)
 		elseif node.Type == "statement_generic_for" then
 			AnalyzeGenericFor(self, node)
 		elseif node.Type == "statement_numeric_for" then
 			AnalyzeNumericFor(self, node)
 		elseif node.Type == "statement_analyzer_debug_code" then
-			self:CallLuaTypeFunction(node.compiled_function, scopes.GetScope(self), {})
+			lua_functions.CallLuaTypeFunction(self, node.compiled_function, scopes.GetScope(self), {})
 		elseif
 			node.Type ~= "statement_end_of_file" and
 			node.Type ~= "statement_semicolon" and
@@ -244,8 +264,8 @@ do
 		end
 
 		node.scope = scopes.GetScope(self)
-		self:PopAnalyzerEnvironment()
-		self:PopCurrentStatement()
+		analyzer_state.PopAnalyzerEnvironment(self)
+		analyzer_state.PopCurrentStatement(self)
 	end
 end
 
@@ -310,7 +330,7 @@ do
 		elseif node.Type == "expression_tuple" then
 			local tup = Tuple():SetUnpackable(true)
 			self:PushCurrentTypeTuple(tup)
-			tup:SetTable(self:AnalyzeExpressions(node.expressions))
+			tup:SetTable(analysis.AnalyzeExpressions(self, node.expressions))
 			self:PopCurrentTypeTuple()
 			return tup
 		elseif node.Type == "expression_lsx" then
@@ -324,9 +344,9 @@ do
 	end
 
 	function META:AnalyzeTypeExpression(node--[[#: Node]], parent_obj--[[#: TypeObject]], new_table--[[#: boolean]])--[[#: TypeObject]]
-		self:PushAnalyzerEnvironment("typesystem")
+		analyzer_state.PushAnalyzerEnvironment(self, "typesystem")
 		local obj = self:AnalyzeExpression(node)
-		self:PopAnalyzerEnvironment()
+		analyzer_state.PopAnalyzerEnvironment(self)
 
 		if obj.Type == "table" then
 			local first = parent_obj.Type == "tuple" and parent_obj:HasOneValue() and parent_obj:GetData()[1] or parent_obj
@@ -347,7 +367,7 @@ do
 		end
 
 		-- what is not a table becomes a value of the type
-		if self:IsRuntime() then return self:NewValueOfType(obj) end
+		if analyzer_state.IsRuntime(self) then return self:NewValueOfType(obj) end
 
 		return obj
 	end
@@ -428,7 +448,7 @@ do
 			return Any()
 		end
 
-		self:PushCurrentExpression(node)
+		analyzer_state.PushCurrentExpression(self, node)
 		local obj, err = self:AnalyzeRuntimeExpression(node)
 
 		if not obj then
@@ -436,11 +456,11 @@ do
 			obj = Any()
 		end
 
-		self:PopCurrentExpression()
+		analyzer_state.PopCurrentExpression(self)
 		local before = obj
 
 		if node.type_expression then
-			self:PushCurrentExpression(node.type_expression)
+			analyzer_state.PushCurrentExpression(self, node.type_expression)
 			local old = obj--[[# as TypeObject]]
 			obj = self:AnalyzeTypeExpression(
 				node.type_expression,
@@ -457,13 +477,13 @@ do
 				old:SetArgumentsInferred(true)
 			end
 
-			self:PopCurrentExpression()
+			analyzer_state.PopCurrentExpression(self)
 		end
 
 		node:AssociateType(obj)
 		node.scope = scopes.GetScope(self)
 
-		if self.type_report and self:IsRuntime() then type_report.Record(self, node, before, obj) end
+		if self.type_report and analyzer_state.IsRuntime(self) then type_report.Record(self, node, before, obj) end
 
 		-- what a comparison in the condition of an if is compared with, for its refinements (see narrowing.lua)
 		local values = self.narrowing.values
@@ -482,7 +502,7 @@ do
 		end
 
 		local line = table.concat(str, "\t") .. "\n"
-		local info = self:GetCallInfo(1)
+		local info = lua_functions.GetCallInfo(self, 1)
 
 		if info then
 			local name = info.source
@@ -497,7 +517,7 @@ do
 
 	function META:TestFunctionAssertDiagnosticCount(count--[[#: number | nil]])--[[#: nil]]
 		count = count or 0
-		self:AnalyzeUnreachableCode()
+		analysis.AnalyzeUnreachableCode(self)
 
 		if #error_handling.GetDiagnostics(self) ~= count then
 			error("expected no diagnostics reported", 2)
@@ -505,9 +525,9 @@ do
 	end
 
 	function META:AnalyzeConditionalExpression(exp--[[#: Node]])--[[#: TypeObject]]
-		self:PushCurrentExpression(exp)
+		analyzer_state.PushCurrentExpression(self, exp)
 		local obj = self:AnalyzeExpression(exp)
-		self:PopCurrentExpression()
+		analyzer_state.PopCurrentExpression(self)
 		return obj
 	end
 
@@ -560,7 +580,7 @@ do
 		if count < max_iterations and elapsed < max_time_seconds then return end
 
 		self.timeout = self.timeout or {}
-		local node = self:GetCurrentStatement()
+		local node = analyzer_state.GetCurrentStatement(self)
 
 		if not node then return end
 

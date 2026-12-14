@@ -1,0 +1,269 @@
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+
+local ipairs = ipairs
+local debug = debug
+local io = io
+local control_flow = require("nattlua.analyzer.control_flow")
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local scopes = require("nattlua.analyzer.base.scopes")
+local variables = require("nattlua.analyzer.base.variables")
+local environment = require("nattlua.analyzer.base.environment")
+local ConstString = require("nattlua.types.string").ConstString
+local Tuple = require("nattlua.types.tuple").Tuple
+local Nil = require("nattlua.types.symbol").Nil
+local Union = require("nattlua.types.union").Union
+local Any = require("nattlua.types.any").Any
+local context = require("nattlua.analyzer.context")
+local path_util = require("nattlua.other.path")
+local table = _G.table
+local table_insert = table.insert
+local math = _G.math
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
+local analysis = {}
+
+function analysis.AnalyzeRootStatement(
+	self--[[#: Analyzer]],
+	statement,
+	a--[[#: TypeObject | nil]],
+	b--[[#: TypeObject | nil]],
+	c,
+	d,
+	e,
+	f
+)
+	--if not a and self.analyzed_root_statements[statement] then
+	--return self.analyzed_root_statements[statement]:Copy({}, true)
+	--end
+	analyzer_state.PushCurrentStatement(self, statement)
+	context:PushCurrentAnalyzer(self)
+	local argument_tuple = a and
+		Tuple{a, b, c, d, e, f} or
+		Tuple{a, b, c, d, e, f}:AddRemainder(Tuple({Any()}):SetRepeat(math.huge))
+	scopes.CreateAndPushModuleScope(self)
+	environment.PushGlobalEnvironment(self, statement, environment.GetDefaultEnvironment(self, "runtime"), "runtime")
+	environment.PushGlobalEnvironment(
+		self,
+		statement,
+		environment.GetDefaultEnvironment(self, "typesystem"),
+		"typesystem"
+	)
+	local g = environment.GetGlobalEnvironment(self, "typesystem")
+	g:Set(ConstString("_G"), g)
+	analyzer_state.PushAnalyzerEnvironment(self, "runtime")
+	variables.CreateLocalValue(self, "...", argument_tuple)
+	local ret = control_flow.AnalyzeStatementsAndCollectOutputSignatures(self, statement)
+	local union = Union()
+
+	for _, ret in ipairs(ret) do
+		if #ret.types == 1 then
+			union:AddType(ret.types[1])
+		elseif #ret.types == 0 then
+			local tup = Tuple({Nil()})
+			union:AddType(tup)
+		else
+			local tup = Tuple(ret.types)
+			union:AddType(tup)
+		end
+	end
+
+	local analyzed_return = union:Simplify()
+	analyzer_state.PopAnalyzerEnvironment(self)
+	environment.PopGlobalEnvironment(self, "runtime")
+	environment.PopGlobalEnvironment(self, "typesystem")
+	scopes.PopScope(self)
+	context:PopCurrentAnalyzer()
+	self.analyzed_root_statements[statement] = analyzed_return
+	analyzer_state.PopCurrentStatement(self)
+	return analyzed_return
+end
+
+function analysis.AnalyzeExpressions(
+	self--[[#: Analyzer]],
+	expressions--[[#: List<|Node|> | nil]],
+	out--[[#: List<|TypeObject|> | nil]]
+)--[[#: List<|TypeObject|>]]
+	if not expressions then return out or {} end
+
+	out = out or {}
+	local i = #out + 1
+
+	for _, expression in ipairs(expressions) do
+		local obj = self:AnalyzeExpression(expression)
+
+		if obj.Type == "tuple" and obj:HasOneValue() then
+			obj = assert(obj:GetWithNumber(1))
+		end
+
+		out[i] = obj
+		i = i + 1
+	end
+
+	return out
+end
+
+do
+	function analysis.CrawlFunctionWithoutOrigin(self--[[#: Analyzer]], obj)
+		-- use function's arguments in case they have been maniupulated (ie string.gsub)
+		local arguments = obj:GetInputSignature():Copy()
+
+		-- a copy of a union has the tables of it, which are copied as a table argument is, what the function
+		-- writes to them is not written to the types
+		for i, arg in ipairs(arguments:GetData()) do
+			if arg.Type == "union" and arg:HasType("table") then
+				local union = Union()
+
+				for _, member in ipairs(arg:GetData()) do
+					union:AddType(member.Type == "table" and member:Copy() or member)
+				end
+
+				arguments:Set(i, union)
+			end
+		end
+
+		-- it is not called from anywhere, what it does is not done where it is analyzed
+		local scope = scopes.CreateAndPushFunctionScope(self, obj)
+		scope.CallerScope = false
+		scope.UncalledFunctionScope = true
+		analyzer_state.PushCurrentStatement(self, obj:GetFunctionBodyNode())
+		table_insert(self.uncalled_functions, obj:GetFunctionBodyNode())
+		error_handling.ErrorIfFalse(self, self:Call(obj, arguments, obj:GetFunctionBodyNode()))
+		table.remove(self.uncalled_functions)
+		analyzer_state.PopCurrentStatement(self)
+		scopes.PopScope(self)
+	end
+
+	function analysis.AddToUnreachableCodeAnalysis(self--[[#: Analyzer]], obj)
+		self.deferred_calls = self.deferred_calls or {}
+		table_insert(self.deferred_calls, obj)
+	end
+
+	function analysis.AnalyzeUnreachableCode(self--[[#: Analyzer]])
+		if not self.deferred_calls then
+			error_handling.ReportConstantIfExpressions(self)
+			return
+		end
+
+		context:PushCurrentAnalyzer(self)
+		self.processing_deferred_calls = true
+		local called_count = 0
+		local done = {}
+		-- the code that is analyzed when the config says the functions of what it imports are only analyzed when called
+		local only_code = self.config.crawl_imported_functions == false and self.compiler.SyntaxTree.code
+
+		while true do
+			-- the functions that are found while these are analyzed are added to a list of their own, as
+			-- taking away the ones that are done from a list that is still added to makes a list with holes
+			local batch = self.deferred_calls
+
+			if not batch or #batch == 0 then break end
+
+			self.deferred_calls = {}
+
+			for i = #batch, 1, -1 do
+				local func = batch[i]
+
+				if
+					func:IsExplicitInputSignature() and
+					not func:IsCalled()
+					and
+					not done[func] and
+					(
+						not only_code or
+						func:GetFunctionBodyNode().Code == only_code
+					)
+				then
+					analysis.CrawlFunctionWithoutOrigin(self, func)
+					called_count = called_count + 1
+					done[func] = true
+					func:SetCalled(false)
+				end
+			end
+
+			for i = #batch, 1, -1 do
+				local func = batch[i]
+
+				if
+					not func:IsExplicitInputSignature() and
+					not func:IsCalled()
+					and
+					not done[func] and
+					(
+						not only_code or
+						func:GetFunctionBodyNode().Code == only_code
+					)
+				then
+					analysis.CrawlFunctionWithoutOrigin(self, func)
+					called_count = called_count + 1
+					done[func] = true
+					func:SetCalled(false)
+				end
+			end
+		end
+
+		self.processing_deferred_calls = false
+		self.deferred_calls = false
+		error_handling.ReportConstantIfExpressions(self)
+		context:PopCurrentAnalyzer()
+	end
+end
+
+local function read_file(self, path--[[#: string]])
+	path = path_util.Resolve(
+		path,
+		self.config.root_directory,
+		self.config.working_directory,
+		self.config.file_path
+	)
+
+	if self.config.pre_read_file then
+		local code = self.config.pre_read_file(self, path)
+
+		if code then return code end
+	end
+
+	local f = assert(io.open(path, "rb"))
+	local code = f:read("*a")
+	f:close()
+
+	if not code then
+		debug.trace()
+		error(path .. " is empty", 2)
+	end
+
+	if self.config.on_read_file then self.config.on_read_file(self, path, code) end
+
+	return code
+end
+
+function analysis.ParseFile(self--[[#: Analyzer]], path)
+	self.parsed_paths[path] = true
+	local imported = self.compiler and self.compiler.SyntaxTree and self.compiler.SyntaxTree.imported
+
+	if imported then
+		local path = path
+
+		if path:sub(1, 2) == "./" then path = path:sub(3) end
+
+		if imported[path] then return imported[path] end
+	end
+
+	local code = read_file(self, path)
+	local compiler = require("nattlua.compiler").New(
+		code,
+		"@" .. path,
+		{
+			parser = {root_statement_override = self.compiler and self.compiler.SyntaxTree},
+			file_path = path,
+			file_name = "@" .. path,
+		}
+	)
+	assert(compiler:Lex())
+	assert(compiler:Parse())
+	return compiler.SyntaxTree
+end
+
+return analysis

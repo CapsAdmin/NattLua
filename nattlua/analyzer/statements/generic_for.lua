@@ -3,6 +3,8 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local table = _G.table
 local ipairs = ipairs
+local analysis = require("nattlua.analyzer.base.analysis")
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
@@ -15,7 +17,7 @@ local error_messages = require("nattlua.error_messages")
 local math_huge = math.huge
 return {
 	AnalyzeGenericFor = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_generic_for"] ]])
-		local args = self:AnalyzeExpressions(statement.expressions)
+		local args = analysis.AnalyzeExpressions(self, statement.expressions)
 		local callable_iterator = table.remove(args, 1)--[[# as TypeObject | nil]]
 
 		if not callable_iterator then return end
@@ -88,7 +90,7 @@ return {
 
 				returned_key = key
 				control_flow.PushConditionalScope(self, statement, key:IsTruthy(), key:IsFalsy()):SetLoopScope(true)
-				self:PushUncertainLoop(false)
+				analyzer_state.PushUncertainLoop(self, false)
 				-- if the iterator may or may not end, we don't know how many times the body runs
 				uncertain_end = key:IsTruthy() and key:IsFalsy()
 			end
@@ -98,7 +100,7 @@ return {
 			for i, identifier in ipairs(statement.identifiers) do
 				local obj = error_handling.Assert(self, values:GetWithNumber(i))
 
-				if self:IsRuntime() then
+				if analyzer_state.IsRuntime(self) then
 					if obj.Type == "union" then obj = obj:Copy():RemoveType(Nil()) end
 				end
 
@@ -124,12 +126,12 @@ return {
 
 			if widen then
 				inner_scope.AnyNumberOfTimes = true
-				self:PushUncertainLoop(inner_scope)
+				analyzer_state.PushUncertainLoop(self, inner_scope)
 			end
 
 			control_flow.AnalyzeStatements(self, statement.statements)
 
-			if widen then self:PopUncertainLoop() end
+			if widen then analyzer_state.PopUncertainLoop(self) end
 
 			scopes.PopScope(self)
 
@@ -151,14 +153,14 @@ return {
 
 			if brk then break end
 
-			if i == (self.max_iterations or 1000) and self:IsRuntime() then
+			if i == (self.max_iterations or 1000) and analyzer_state.IsRuntime(self) then
 				error_handling.Error(self, error_messages.too_many_iterations())
 			end
 		end
 
 		if returned_key then
 			control_flow.PopConditionalScope(self)
-			self:PopUncertainLoop()
+			analyzer_state.PopUncertainLoop(self)
 		end
 	end,
 }

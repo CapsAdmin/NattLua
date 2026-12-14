@@ -10,6 +10,7 @@
 	scope = LexicalScope | nil,
 }]]
 local ipairs = _G.ipairs
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
@@ -30,7 +31,7 @@ return {
 		for i, statements in ipairs(statement.statements) do
 			if statement.expressions[i] then
 				local exp = statement.expressions[i]
-				self:PushCurrentExpression(exp)
+				analyzer_state.PushCurrentExpression(self, exp)
 				-- the condition of an elseif is only looked at when the conditions before it were not true
 				local else_scope
 
@@ -64,7 +65,7 @@ return {
 					)
 				end
 
-				if self:IsRuntime() then
+				if analyzer_state.IsRuntime(self) then
 					if obj:IsCertainlyFalse() then
 						error_handling.ConstantIfExpressionWarning(self, error_messages.if_always_false())
 
@@ -107,18 +108,18 @@ return {
 								local exp = statement.expressions[i]
 
 								if exp then
-									self:PushCurrentExpression(exp)
+									analyzer_state.PushCurrentExpression(self, exp)
 									error_handling.ConstantIfExpressionWarning(self)
-									self:PopCurrentExpression()
+									analyzer_state.PopCurrentExpression(self)
 								else
 									local exp = statement.expressions[i - 1]
-									self:PushCurrentExpression(exp)
+									analyzer_state.PushCurrentExpression(self, exp)
 
 									if og_statement.tokens["if/else/elseif"] then
 										error_handling.ConstantIfExpressionWarning(self, nil, og_statement.tokens["if/else/elseif"][i])
 									end
 
-									self:PopCurrentExpression()
+									analyzer_state.PopCurrentExpression(self)
 								end
 
 								for _, stmt in ipairs(statements) do
@@ -135,17 +136,17 @@ return {
 					end
 				end
 
-				self:PopCurrentExpression()
+				analyzer_state.PopCurrentExpression(self)
 				prev_obj = obj
 
 				if obj:IsCertainlyTrue() then break end
 			else
-				self:PushCurrentExpression(statement.expressions[i - 1])
+				analyzer_state.PushCurrentExpression(self, statement.expressions[i - 1])
 
 				-- an else comes after a condition
 				local prev_obj = prev_obj--[[# as TypeObject]]
 
-				if self:IsRuntime() then
+				if analyzer_state.IsRuntime(self) then
 					if prev_obj:IsUncertain() then
 						error_handling.ConstantIfExpressionWarning(self, nil, og_statement.tokens["if/else/elseif"][i])
 					elseif prev_obj:IsCertainlyFalse() then
@@ -164,7 +165,7 @@ return {
 					)
 				end
 
-				self:PopCurrentExpression()
+				analyzer_state.PopCurrentExpression(self)
 			end
 		end
 

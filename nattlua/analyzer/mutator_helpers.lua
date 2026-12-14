@@ -7,6 +7,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 
 local ipairs = _G.ipairs
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
 local LNumber = require("nattlua.types.number").LNumber
@@ -22,7 +23,7 @@ function mutator_helpers.GetArrayLengthFromTable(self--[[#: Analyzer]], tbl)
 
 	if
 		tbl.Type == "table" and
-		self:IsInUncertainLoop(scope) and
+		analyzer_state.IsInUncertainLoop(self, scope) and
 		scope:GetNearestLoopScope().AnyNumberOfTimes and
 		tbl:GetCreationScope() and
 		not scope:GetNearestLoopScope():Contains(tbl:GetCreationScope())
@@ -138,7 +139,7 @@ function mutator_helpers.MutateTable(
 )
 	local scope = scopes.GetScope(self)
 
-	if self:IsInUncertainLoop(scope) and tbl:GetCreationScope() then
+	if analyzer_state.IsInUncertainLoop(self, scope) and tbl:GetCreationScope() then
 		if
 			(
 				val.Type == "number" and
@@ -176,7 +177,7 @@ function mutator_helpers.MutateUpvalue(
 	-- what is assigned in a loop that runs any number of times is what it is for all of the times, narrowing is not
 	-- an assignment and says what the value is there
 	if
-		self:IsInUncertainLoop(scope) and
+		analyzer_state.IsInUncertainLoop(self, scope) and
 		upvalue:GetScope() and
 		not from_tracking and
 		not narrowing

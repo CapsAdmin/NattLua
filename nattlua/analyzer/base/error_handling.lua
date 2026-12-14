@@ -16,6 +16,7 @@ local tostring = tostring
 local io = io
 local debug = debug
 local error = error
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local scopes = require("nattlua.analyzer.base.scopes")
 local Any = require("nattlua.types.any").Any
 local error_messages = require("nattlua.error_messages")
@@ -264,7 +265,7 @@ end
 -- the expression that provided the i:th argument of the call being analyzed, so a mismatch
 -- can point at it. It is the call itself if no single expression provided the argument
 function error_handling.GetArgumentNode(self--[[#: Analyzer]], i--[[#: number]], call_node--[[#: Node | nil]])--[[#: Node | nil]]
-	call_node = call_node or self:GetCurrentExpression()
+	call_node = call_node or analyzer_state.GetCurrentExpression(self)
 
 	if
 		not call_node or
@@ -321,7 +322,7 @@ function error_handling.Error(
 		node = level_or_node
 	end
 
-	node = node or self:GetCurrentExpression() or self:GetCurrentStatement()
+	node = node or analyzer_state.GetCurrentExpression(self) or analyzer_state.GetCurrentStatement(self)
 	local start, stop = 0, 0
 
 	if node then start, stop = (node--[[# as Node]]):GetStartStop() end
@@ -343,7 +344,7 @@ function error_handling.Warning(
 		node = level_or_node
 	end
 
-	node = node or self:GetCurrentExpression() or self:GetCurrentStatement()
+	node = node or analyzer_state.GetCurrentExpression(self) or analyzer_state.GetCurrentStatement(self)
 	local start, stop = 0, 0
 
 	if node then start, stop = (node--[[# as Node]]):GetStartStop() end
@@ -365,7 +366,7 @@ function error_handling.FatalError(
 		node = level_or_node
 	end
 
-	local node = node or self:GetCurrentExpression() or self:GetCurrentStatement()
+	local node = node or analyzer_state.GetCurrentExpression(self) or analyzer_state.GetCurrentStatement(self)
 	local start, stop = 0, 0
 
 	if node then start, stop = (node--[[# as Node]]):GetStartStop() end
@@ -379,7 +380,7 @@ function error_handling.GetDiagnostics(self--[[#: Analyzer]])--[[#: List<|any|>]
 end
 
 function error_handling.ConstantIfExpressionWarning(self--[[#: Analyzer]], msg--[[#: Reason | string | nil]], extra_key--[[#: any]])--[[#: nil]]
-	local node = self:GetCurrentExpression() or self:GetCurrentStatement()
+	local node = analyzer_state.GetCurrentExpression(self) or analyzer_state.GetCurrentStatement(self)
 	assert(node)
 
 	-- a condition that was cast, if x as true then, is constant because it was said to be

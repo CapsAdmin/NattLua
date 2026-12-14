@@ -1,5 +1,6 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
 local Any = require("nattlua.types.any").Any
@@ -10,7 +11,7 @@ local LString = require("nattlua.types.string").LString
 local ConstString = require("nattlua.types.string").ConstString
 return {
 	AnalyzeLSX = function(self--[[#: Analyzer]], node--[[#: Nodes["expression_lsx"] ]])
-		self:PushAnalyzerEnvironment("runtime")
+		analyzer_state.PushAnalyzerEnvironment(self, "runtime")
 		local func = self:AnalyzeExpression(node.tag)
 
 		if node.tokens["type2"] then node.tokens["type2"]:AssociateType(func) end
@@ -39,10 +40,10 @@ return {
 			self:PopCurrentTypeTable()
 		end
 
-		self:PushCurrentExpression(node)
+		analyzer_state.PushCurrentExpression(self, node)
 		local ret, err = self:Call(func, Tuple({tbl}), node)
-		self:PopCurrentExpression()
-		self:PopAnalyzerEnvironment()
+		analyzer_state.PopCurrentExpression(self)
+		analyzer_state.PopAnalyzerEnvironment(self)
 
 		if not ret then
 			error_handling.Error(self, err)

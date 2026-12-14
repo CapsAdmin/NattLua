@@ -10,6 +10,7 @@ local pairs = _G.pairs
 local tostring = _G.tostring
 local lua_type = _G.type
 local math_huge = math.huge
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local variables = require("nattlua.analyzer.base.variables")
 local environment = require("nattlua.analyzer.base.environment")
 local Union = require("nattlua.types.union").Union
@@ -183,13 +184,13 @@ function M.PathOf(
 		if M.LiteralOf(node) then return nil end
 
 		-- a global the program sets is a field of the environment, one that only the typesystem declares is not
-		local env = environment.GetGlobalEnvironment(analyzer, analyzer:GetCurrentAnalyzerEnvironment())
+		local env = environment.GetGlobalEnvironment(analyzer, analyzer_state.GetCurrentAnalyzerEnvironment(analyzer))
 
 		local written = env and env.mutator:Get()
 
 		if
 			not env or
-			analyzer:IsTypesystem() or
+			analyzer_state.IsTypesystem(analyzer) or
 			not (
 				env:Get(key) or
 				written and

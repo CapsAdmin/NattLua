@@ -5,6 +5,7 @@
 local ipairs = ipairs
 local math = math
 local assert = assert
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local BinaryCustom = require("nattlua.analyzer.operators.binary").BinaryCustom
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
@@ -35,9 +36,9 @@ local function analyze_number(self--[[#: Analyzer]], expression--[[#: Node]], wh
 
 	if is_number(obj) then return obj end
 
-	self:PushCurrentExpression(expression)
+	analyzer_state.PushCurrentExpression(self, expression)
 	error_handling.Error(self, "'for' " .. what .. " must be a number, got " .. tostring(obj))
-	self:PopCurrentExpression()
+	analyzer_state.PopCurrentExpression(self)
 end
 
 -- the largest number a literal value can be, nothing for what is not literal (a range is not)
@@ -89,11 +90,11 @@ return {
 				local brk = false
 				-- Use context-based uncertainty checking
 				local is_uncertain = control_flow.IsInBreakUncertainty(self, loop_scope) or
-					self:IsInUncertainLoop(loop_scope) or
+					analyzer_state.IsInUncertainLoop(self, loop_scope) or
 					control_flow.DidUncertainBreakAround(self, loop_scope)
 
 				if is_uncertain then
-					self:PushUncertainLoop(loop_scope)
+					analyzer_state.PushUncertainLoop(self, loop_scope)
 					-- Use enhanced widening with context awareness
 					i = control_flow.WidenForUncertainty(self, LNumber(i), loop_scope)
 					brk = true
@@ -125,7 +126,7 @@ return {
 					brk = false
 				end
 
-				if is_uncertain then self:PopUncertainLoop() end
+				if is_uncertain then analyzer_state.PopUncertainLoop(self) end
 
 				if brk then break end
 			end
@@ -153,12 +154,12 @@ return {
 			end
 
 			loop_scope.AnyNumberOfTimes = true
-			self:PushUncertainLoop(loop_scope)
+			analyzer_state.PushUncertainLoop(self, loop_scope)
 			control_flow.PushBreakUncertainty(self, loop_scope, true)
 			variables.CreateLocalValue(self, statement.identifiers[1].value:GetValueString(), init)
 			control_flow.AnalyzeStatements(self, statement.statements)
 			control_flow.PopBreakUncertainty(self)
-			self:PopUncertainLoop()
+			analyzer_state.PopUncertainLoop(self)
 		end
 
 		control_flow.PopConditionalScope(self)

@@ -11,6 +11,7 @@
 local ipairs = ipairs
 local table_remove = _G.table.remove
 local table_insert = _G.table.insert
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
 local call_stack = require("nattlua.analyzer.call_stack")
@@ -288,10 +289,10 @@ do
 
 		if has_uncertain_condition or has_uncertain_break then
 			loop_scope.AnyNumberOfTimes = true
-			self:PushUncertainLoop(loop_scope)
+			analyzer_state.PushUncertainLoop(self, loop_scope)
 			control_flow.PushBreakUncertainty(self, loop_scope, true)
 		else
-			self:PushUncertainLoop(false)
+			analyzer_state.PushUncertainLoop(self, false)
 			control_flow.PushBreakUncertainty(self, loop_scope, false)
 		end
 
@@ -301,7 +302,7 @@ do
 	-- Enhanced loop exit using existing patterns
 	function control_flow.ExitLoop(self--[[#: Analyzer]], loop_scope)
 		control_flow.PopBreakUncertainty(self)
-		self:PopUncertainLoop()
+		analyzer_state.PopUncertainLoop(self)
 		control_flow.PopConditionalScope(self)
 		-- Clear any breaks that were resolved by this loop level
 		local break_state = get_break_state(self)
@@ -315,7 +316,7 @@ do
 	function control_flow.WidenForUncertainty(self--[[#: Analyzer]], obj, loop_scope--[[#: LexicalScope]])
 		if
 			control_flow.IsInBreakUncertainty(self, loop_scope) or
-			self:IsInUncertainLoop(loop_scope) or
+			analyzer_state.IsInUncertainLoop(self, loop_scope) or
 			control_flow.DidUncertainBreakAround(self, loop_scope)
 		then
 			return obj:Widen()
@@ -511,17 +512,17 @@ function control_flow.AssertError(
 	end
 
 	if not no_report then
-		self:PushCurrentExpression(call_stack.GetCallFrame(self, level).call_node)
+		analyzer_state.PushCurrentExpression(self, call_stack.GetCallFrame(self, level).call_node)
 		error_handling.Error(self, msg)
-		self:PopCurrentExpression()
+		analyzer_state.PopCurrentExpression(self)
 	end
 end
 
 function control_flow.ThrowError(self--[[#: Analyzer]], msg, level--[[#: number]])
 	self.lua_error_thrown = msg
-	self:PushCurrentExpression((call_stack.GetCallFrame(self, level) or call_stack.GetCallFrame(self, 1)).call_node)
+	analyzer_state.PushCurrentExpression(self, (call_stack.GetCallFrame(self, level) or call_stack.GetCallFrame(self, 1)).call_node)
 	error_handling.Error(self, error_messages.plain_error(msg))
-	self:PopCurrentExpression()
+	analyzer_state.PopCurrentExpression(self)
 end
 
 function control_flow.Return(self--[[#: Analyzer]], node--[[#: Node]], types--[[#: List<|TypeObject|>]])
@@ -647,11 +648,11 @@ function control_flow.IsMaybeReachable(self--[[#: Analyzer]])
 end
 
 function control_flow.Print(self--[[#: Analyzer]], ...)
-	local node = self:GetCurrentExpression()--[[# as Node]]
+	local node = analyzer_state.GetCurrentExpression(self)--[[# as Node]]
 	local start, stop = node:GetStartStop()
 
 	do
-		local node = self:GetCurrentStatement()--[[# as Node]]
+		local node = analyzer_state.GetCurrentStatement(self)--[[# as Node]]
 		local start2, stop2 = node:GetStartStop()
 
 		if start2 > start then
