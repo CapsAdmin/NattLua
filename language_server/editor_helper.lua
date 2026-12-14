@@ -3276,13 +3276,67 @@ do
 			return symbol
 		end
 
-		local function walk(n--[[#: any]], current_symbols--[[#: List<|Symbol|>]])--[[#: nil]]
+		local not_expressions = {
+			parent = true,
+			Code = true,
+			scope = true,
+			tokens = true,
+			inferred_types = true,
+			inferred_types_done = true,
+			first_node = true,
+			imports = true,
+			RootStatement = true,
+		}
+
+		-- the functions that are written in the expressions of a statement, as return function(META) or {Call = function()
+		-- end}, in the order they are written. What is in a statement that is a block is walked as the statement is. A node
+		-- that the analysis made a field of is not what is in the statement, which is only what has the statement as its parent
+		local function functions_in(value--[[#: any]], out--[[#: List<|any|>]], depth--[[#: number]])
+			if depth > 12 then return end
+
+			local function consider(child--[[#: any]])
+				if child.parent ~= value then return end
+
+				if child.Type == "expression_function" then
+					table.insert(out, child)
+				elseif child.Type:sub(1, 10) ~= "statement_" then
+					functions_in(child, out, depth + 1)
+				end
+			end
+
+			for key, child in pairs(value) do
+				if not not_expressions[key] and type(child) == "table" and not child.is_token then
+					if child.Type then
+						consider(child)
+					else
+						for _, item in ipairs(child) do
+							if type(item) == "table" and item.Type then consider(item) end
+						end
+					end
+				end
+			end
+		end
+
+		-- whether what is in the function is the functions of a table: function META:Foo() end
+		local function defines_functions(func--[[#: any]])--[[#: boolean]]
+			for _, statement in ipairs(func:GetNodes()) do
+				if statement.Type == "statement_function" then return true end
+
+				if statement.Type == "statement_do" and defines_functions(statement) then return true end
+			end
+
+			return false
+		end
+
+		-- only_functions is for what is in a function that is not a symbol of its own: the locals of it are for it, and the
+		-- functions that it gives to tables are what the file has
+		local function walk(n--[[#: any]], current_symbols--[[#: List<|Symbol|>]], only_functions--[[#: boolean | nil]])--[[#: nil]]
 			if not n.GetNodes then return end
 
 			for _, child in ipairs(n:GetNodes()) do
 				local symbol
 
-				if child.Type == "statement_local_function" then
+				if child.Type == "statement_local_function" and not only_functions then
 					symbol = add_symbol(
 						child.tokens["identifier"] and
 							child.tokens["identifier"]:GetValueString() or
@@ -3315,8 +3369,11 @@ do
 
 					symbol = add_symbol(ok and rendered or nil, is_method and "Method" or "Function", child, current_symbols, name_node)
 				elseif
-					child.Type == "statement_local_assignment" or
-					child.Type == "statement_assignment"
+					not only_functions and
+					(
+						child.Type == "statement_local_assignment" or
+						child.Type == "statement_assignment"
+					)
 				then
 					if child.left then
 						for index, expr in ipairs(child.left) do
@@ -3348,7 +3405,7 @@ do
 							end
 						end
 					end
-				elseif child.Type == "statement_local_type_function" then
+				elseif child.Type == "statement_local_type_function" and not only_functions then
 					symbol = add_symbol(
 						child.tokens["identifier"] and
 							child.tokens["identifier"]:GetValueString() or
@@ -3361,7 +3418,32 @@ do
 				end
 
 				if child.statements and type(child.statements) == "table" then
-					walk(child, symbol and symbol.children or current_symbols)
+					-- what a function that is a symbol has in it is the children of it, which are all of what is in it
+					walk(
+						child,
+						symbol and symbol.children or current_symbols,
+						not symbol and only_functions or nil
+					)
+				end
+
+				local anonymous = {}
+				functions_in(child, anonymous, 0)
+
+				table.sort(anonymous, function(a, b) return (a:GetStartStop()) < (b:GetStartStop()) end)
+
+				for _, func in ipairs(anonymous) do
+					local list = symbol and symbol.children or current_symbols
+					local holder = func.parent
+					local key = holder and holder.Type == "sub_statement_table_key_value" and holder.tokens["identifier"]
+
+					if key and not defines_functions(func) then
+						-- a function that is the value of a field of a table is the function of that name, and all of what is in it is its
+						local named = add_symbol(key:GetValueString(), "Function", holder, list, key)
+						walk(func, named and named.children or list, named == nil)
+					else
+						-- one that makes functions of tables is not one itself: function(META) function META:Foo() end end
+						walk(func, list, true)
+					end
 				end
 			end
 		end

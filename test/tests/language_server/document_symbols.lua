@@ -54,3 +54,39 @@ equal(
 	),
 	table.concat(describe(helper:GetSymbolTree(path), 0), "\n")
 )
+
+-- the functions that a function gives to a table are what the file has, and the locals of it are not. A function that
+-- is the field of a table is the function of that name
+local wrapped = [[
+return {
+	Call = function(META)
+		function META:Foo() local x = 1 end
+		local function private() end
+		local y = 2
+		META.Value = 1
+	end,
+	Plain = function(a) local z = 1 return a end,
+}
+local M = function() function A.b() end end
+run(function() function C.d() local inner = function() function E.f() end end end end)
+]]
+text = wrapped
+helper:OpenFile("wrapped.lua", wrapped)
+assert(helper:EnsureParsed("wrapped.lua"))
+equal(
+	table.concat(
+		{
+			"Method META:Foo = META:Foo",
+			" Variable x = x",
+			"Function Plain = Plain",
+			" Variable z = z",
+			"Variable M = M",
+			" Function A.b = A.b",
+			"Function C.d = C.d",
+			" Variable inner = inner",
+			"  Function E.f = E.f",
+		},
+		"\n"
+	),
+	table.concat(describe(helper:GetSymbolTree("wrapped.lua"), 0), "\n")
+)

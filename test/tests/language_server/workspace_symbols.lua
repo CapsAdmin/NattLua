@@ -72,6 +72,14 @@ equal("", found("brand_new"))
 helper:OpenFile(dir .. "/lib/a.lua", "function M.helper() end\nfunction (((\n")
 equal("Function M.helper lib/a.lua:5", found("m.helper"))
 
+-- the methods that a function gives to a table are in the files that have them, also when the function is the field of a
+-- table, as the code of a class that is made by a function is
+fs.write(dir .. "/lib/wrap.lua", "return {\n\tCall = function(META)\n\t\tfunction META:WrappedMethod() end\n\t\tlocal function hidden() end\n\tend,\n\tPlainField = function() local inner = 1 end,\n}\n")
+equal("Method META:WrappedMethod lib/wrap.lua:3", found("wrappedmethod"))
+equal("Function PlainField lib/wrap.lua:6", found("plainfield"))
+equal("", found("hidden"))
+equal("", found("inner"))
+
 -- the place of a name is as characters are counted by the editor, which is not bytes
 fs.write(dir .. "/lib/u.lua", "local s = \"é€\"; function go_unicode() end\n")
 local symbol = helper:GetWorkspaceSymbols("go_unicode")[1]
