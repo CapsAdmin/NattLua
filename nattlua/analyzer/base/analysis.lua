@@ -266,13 +266,4 @@ function analysis.ParseFile(self--[[#: Analyzer]], path)
 	return compiler.SyntaxTree
 end
 
-function analysis.TestFunctionAssertDiagnosticCount(self--[[#: Analyzer]], count--[[#: number | nil]])--[[#: nil]]
-	count = count or 0
-	analysis.AnalyzeUnreachableCode(self)
-
-	if #error_handling.GetDiagnostics(self) ~= count then
-		error("expected no diagnostics reported", 2)
-	end
-end
-
 return analysis

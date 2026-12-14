@@ -225,7 +225,7 @@ analyze[[
         if _ as boolean then break end
     end
 
-    §assert(not analyzer:IsInBreakUncertainty())
+    §assert(not require("nattlua.analyzer.control_flow").IsInBreakUncertainty(analyzer))
 ]]
 
 -- a repeat loop that is left the first time around is not an error

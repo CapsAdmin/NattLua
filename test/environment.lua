@@ -55,6 +55,15 @@ end
 
 function _G.pending(...) end
 
+-- reports the diagnostics of the functions that were not called too, and fails when there are not count of them
+function _G.assert_diagnostic_count(analyzer, count)
+	require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(analyzer)
+
+	if #require("nattlua.analyzer.base.error_handling").GetDiagnostics(analyzer) ~= (count or 0) then
+		error("expected " .. (count or 0) .. " diagnostics reported", 2)
+	end
+end
+
 function _G.equal(a, b, level)
 	level = level or 1
 

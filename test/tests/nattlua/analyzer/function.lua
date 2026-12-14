@@ -480,7 +480,7 @@ analyze[[
         return ""
     end)
 
-    §analyzer:TestFunctionAssertDiagnosticCount()
+    §assert_diagnostic_count(analyzer)
 ]]
 analyze[[
     local function test(): ref number 
@@ -733,7 +733,7 @@ analyze[[
         return y
     end
     
-    § analyzer:AnalyzeUnreachableCode()
+    §require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(analyzer)
     
     attest.equal(return_type<|foo|>[1], {foo = _ as 0 | 1 | 2 | 3})
 ]]
@@ -817,7 +817,7 @@ analyze[[
         attest.equal(d, _ as string)
     end)
 
-    §analyzer:TestFunctionAssertDiagnosticCount()
+    §assert_diagnostic_count(analyzer)
 ]]
 analyze[[
     local type F = function=(foo: number, ...: (string,)*inf)>(nil)
@@ -1061,7 +1061,7 @@ do
         end
     end
 ]]
-	a:AnalyzeUnreachableCode()
+	require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(a)
 	local i = a:GetLocalOrGlobalValue(LString("i"))
 	equal(i:GetData(), 2)
 end

@@ -428,13 +428,13 @@ analyze[[
         return setmetatable({foo = 2}, meta)
     end
     
-    §analyzer:AnalyzeUnreachableCode()
+    §require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(analyzer)
     
     function meta:Foo()
         return self.foo
     end
     
-    §analyzer:AnalyzeUnreachableCode()
+    §require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(analyzer)
     
     local type ret = return_type<|meta.Foo|>[1]
     attest.equal<|ret, number|>

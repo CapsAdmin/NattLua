@@ -9,6 +9,12 @@ local tostring = _G.tostring
 local ipairs = _G.ipairs
 local table = _G.table
 local assert = _G.assert
+local scopes = require("nattlua.analyzer.base.scopes")
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local analysis = require("nattlua.analyzer.base.analysis")
+local environment = require("nattlua.analyzer.base.environment")
+local lua_functions = require("nattlua.analyzer.base.lua_functions")
+local call_stack = require("nattlua.analyzer.call_stack")
 local formating = require("nattlua.other.formating")
 local stack_trace = require("nattlua.other.stack_trace")
 local debug = _G.debug
@@ -89,7 +95,7 @@ function META:OnDiagnostic(
 	local messages = {}
 
 	if self.analyzer then
-		local stack = self.analyzer:GetCallStack()
+		local stack = call_stack.GetCallStack(self.analyzer)
 
 		for i = #stack, 1, -1 do
 			local v = stack[i]
@@ -195,7 +201,7 @@ local traceback = function(self--[[#: META.@SelfArgument]], obj--[[#: any]], msg
 				msg = msg or "no error"
 				local s = tostring(msg) .. "\n" .. callstack.traceback(nil, 2)
 
-				if self.analyzer then s = s .. self.analyzer:DebugStateToString() end
+				if self.analyzer then s = s .. lua_functions.DebugStateToString(self.analyzer) end
 
 				return s
 			end, function(msg--[[#: any]])
@@ -291,21 +297,21 @@ function META:Analyze(analyzer, ...--[[#: ...any]])
 	end
 
 	if self.default_environment then
-		analyzer:SetDefaultEnvironment(self.default_environment["runtime"], "runtime")
-		analyzer:SetDefaultEnvironment(self.default_environment["typesystem"], "typesystem")
+		environment.SetDefaultEnvironment(analyzer, self.default_environment["runtime"], "runtime")
+		environment.SetDefaultEnvironment(analyzer, self.default_environment["typesystem"], "typesystem")
 	else
 		local runtime_env, typesystem_env = BuildBaseEnvironment(self.SyntaxTree, analyzer)
-		analyzer:SetDefaultEnvironment(runtime_env, "runtime")
-		analyzer:SetDefaultEnvironment(typesystem_env, "typesystem")
+		environment.SetDefaultEnvironment(analyzer, runtime_env, "runtime")
+		environment.SetDefaultEnvironment(analyzer, typesystem_env, "typesystem")
 	end
 
 	local args = {...}
 	local ok, res = xpcall(function()
 		local res = analyzer:AnalyzeRootStatement(self.SyntaxTree, table.unpack(args))
-		analyzer:AnalyzeUnreachableCode()
+		analysis.AnalyzeUnreachableCode(analyzer)
 
 		if self.Config and self.Config.analyzer and self.Config.analyzer.remove_unused then
-			analyzer:ReportUnusedUpvalues(analyzer:GetScope())
+			error_handling.ReportUnusedUpvalues(analyzer, scopes.GetScope(analyzer))
 		end
 
 		return res

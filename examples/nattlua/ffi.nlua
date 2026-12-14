@@ -48,7 +48,7 @@ type ffi.C = {
 			if info.return_type.what == "ptr" then
 				type = ctype_to_nl_type(info.return_type)
 			else
-				type = analyzer:CallTypesystemUpvalue(types.ConstString("CDataPointer"), ctype_to_nl_type(info.return_type))
+				type = lua_functions.CallTypesystemUpvalue(analyzer, types.ConstString("CDataPointer"), ctype_to_nl_type(info.return_type))
 			end
 
 			return types.Function(types.Tuple(arguments), types.Tuple({type}))
@@ -63,6 +63,7 @@ analyzer function ffi.cdef(c_declaration: string, ...: ...any)
 end
 
 --- from now it's normal lua code
+local lua_functions = require("nattlua.analyzer.base.lua_functions")
 local ffi = require("ffi")
 ffi.cdef("void * malloc(size_t)")
 print(ffi.C.malloc()[5]) -- ^ should error

@@ -1,5 +1,6 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local Table = require("nattlua.types.table").Table
 local Nil = require("nattlua.types.symbol").Nil
 local LStringNoMeta = require("nattlua.types.string").LStringNoMeta
@@ -183,9 +184,9 @@ return {
 		if REUSE then
 			cached_runtime = runtime_env
 			cached_typesystem = typesystem_env
-			cached_node_map = base_analyzer:GetTypeToNodeMap()
+			cached_node_map = analyzer_state.GetTypeToNodeMap(base_analyzer)
 		end
 
-		return runtime_env, typesystem_env, base_analyzer:GetTypeToNodeMap()
+		return runtime_env, typesystem_env, analyzer_state.GetTypeToNodeMap(base_analyzer)
 	end,
 }

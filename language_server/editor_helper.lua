@@ -11,6 +11,7 @@ local setmetatable = _G.setmetatable
 local pcall = _G.pcall
 local debug = _G.debug
 local assert = _G.assert
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local Compiler = require("nattlua.compiler").New
 local formating = require("nattlua.other.formating")
 local Union = require("nattlua.types.union").Union
@@ -1015,7 +1016,7 @@ function META:CompileFile(
 				)
 			end
 
-			for typ, node in pairs((compiler.analyzer--[[# as Analyzer]]):GetTypeToNodeMap()) do
+			for typ, node in pairs(analyzer_state.GetTypeToNodeMap(compiler.analyzer--[[# as Analyzer]])) do
 				self.node_to_type[typ] = node
 			end
 

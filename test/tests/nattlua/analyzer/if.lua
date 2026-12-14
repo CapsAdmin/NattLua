@@ -1136,7 +1136,7 @@ analyze(
     
         end
     end
-    §analyzer:AnalyzeUnreachableCode()
+    §require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(analyzer)
 ]],
 	nil,
 	"if condition is always true"
@@ -1148,7 +1148,7 @@ analyze(
     
         end
     end
-    §analyzer:AnalyzeUnreachableCode()
+    §require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(analyzer)
 ]],
 	nil,
 	"if condition is always false"
@@ -1162,7 +1162,7 @@ analyze(
     
         end
     end
-    §analyzer:AnalyzeUnreachableCode()
+    §require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(analyzer)
 ]],
 	nil,
 	"else part of if condition is always true"
@@ -1177,7 +1177,7 @@ analyze[[
     foo(true)
     foo(false)
 
-    §analyzer:TestFunctionAssertDiagnosticCount()
+    §assert_diagnostic_count(analyzer)
 ]]
 analyze[[
     --local type print = any
@@ -1212,7 +1212,7 @@ analyze[[
     generic_function(true)
     generic_function()
 
-    §analyzer:TestFunctionAssertDiagnosticCount()
+    §assert_diagnostic_count(analyzer)
 ]]
 analyze([[
     local function foo(x: ref (nil | boolean))
@@ -1225,7 +1225,7 @@ analyze([[
     foo(true)
     foo(false)
 
-    §analyzer:TestFunctionAssertDiagnosticCount()
+    §assert_diagnostic_count(analyzer)
 ]])
 analyze[[
     local function foo(x: ref (nil | boolean))
@@ -1238,7 +1238,7 @@ analyze[[
     foo(true)
     foo(false)
 
-    §analyzer:TestFunctionAssertDiagnosticCount()
+    §assert_diagnostic_count(analyzer)
 ]]
 analyze[[
     local function foo(x: ref (nil | boolean))
@@ -1255,7 +1255,7 @@ analyze[[
     foo(true)
     foo(false)
 
-    §analyzer:TestFunctionAssertDiagnosticCount()
+    §assert_diagnostic_count(analyzer)
 ]]
 analyze[[
     local test
@@ -1295,7 +1295,7 @@ analyze[[
         end
     end
 
-    §analyzer:TestFunctionAssertDiagnosticCount()
+    §assert_diagnostic_count(analyzer)
 ]]
 analyze[[
     local tbl = {foo = true, bar = false}
@@ -1305,7 +1305,7 @@ analyze[[
         end
     end
 
-    §analyzer:TestFunctionAssertDiagnosticCount()
+    §assert_diagnostic_count(analyzer)
 ]]
 analyze[[
     local type AddressInfo = {
@@ -1635,7 +1635,7 @@ end
 
 type keys = keysof<|t|>
 
-§analyzer:AnalyzeUnreachableCode()
+§require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(analyzer)
 --§ assert(analyzer.check_count < 100)
 ]]
 analyze[[

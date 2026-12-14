@@ -588,7 +588,7 @@ analyze[[
         
     end
 
-    §analyzer:TestFunctionAssertDiagnosticCount(1)
+    §assert_diagnostic_count(analyzer, 1)
 ]]
 analyze(
 	[[
@@ -856,7 +856,7 @@ pending[[
 
     attest.equal<|operators["-"], function=(number, number)>(number)|>
 
-    §analyzer:TestFunctionAssertDiagnosticCount()
+    §assert_diagnostic_count(analyzer)
 ]]
 analyze[[
     local type Lol = {}
