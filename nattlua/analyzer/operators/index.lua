@@ -18,6 +18,7 @@ local ConstString = require("nattlua.types.string").ConstString
 
 -- a table that was made outside of the function, like a cache the function fills in, is not
 -- what it was when it was made when the function is called, so a key it does not have is not known to be nil
+local index_operator = {}
 local function is_made_outside_function(analyzer--[[#: Analyzer]], tbl--[[#: TTable]])
 	local creation = tbl:GetCreationScope()
 	local scope = scopes.GetScope(analyzer)
@@ -130,7 +131,7 @@ local function index_table(
 					)
 				)
 			then
-				return analyzer:IndexOperator(index:GetContract() or index, key)
+				return index_operator.IndexOperator(analyzer, index:GetContract() or index, key)
 			end
 
 			if index.Type == "function" then
@@ -321,7 +322,7 @@ local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[
 		if obj.Type == "table" and obj:IsEmpty() then
 
 		else
-			local val, err = analyzer:IndexOperator(obj, key)
+			local val, err = index_operator.IndexOperator(analyzer, obj, key)
 
 			if not val then error_handling.Error(analyzer, err) else union:AddType(val) end
 		end
@@ -333,42 +334,40 @@ end
 local function index_string(analyzer--[[#: Analyzer]], obj--[[#: TString]], key--[[#: TypeObject]])--[[#: (TypeObject, nil) | (false, Reason)]]
 	local index = (obj:GetMetaTable()--[[# as TTable]]):Get(ConstString("__index"))--[[# as TTable]]
 
-	if index:HasKey(key) then return analyzer:IndexOperator(index, key) end
+	if index:HasKey(key) then return index_operator.IndexOperator(analyzer, index, key) end
 
 	return obj:Get(key)
 end
 
 local function index_tuple(analyzer--[[#: Analyzer]], obj--[[#: TTuple]], key--[[#: TypeObject]])--[[#: (TypeObject, nil) | (false, Reason)]]
 	if analyzer_state.IsRuntime(analyzer) then
-		return analyzer:IndexOperator(error_handling.GetFirstValue(analyzer, obj), key)
+		return index_operator.IndexOperator(analyzer, error_handling.GetFirstValue(analyzer, obj), key)
 	end
 
 	return obj:Get(key)
 end
 
-return {
-	Index = function(META--[[#: ref any]])
-		function META:IndexOperator(obj--[[#: TypeObject]], key--[[#: TypeObject]], raw--[[#: boolean | nil]])--[[#: (TypeObject, nil) | (false, Reason)]]
-			self:CheckTimeout()
+	function index_operator.IndexOperator(self--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], raw--[[#: boolean | nil]])--[[#: (TypeObject, nil) | (false, Reason)]]
+		self:CheckTimeout()
 
-			if analyzer_state.IsRuntime(self) then
-				obj = error_handling.GetFirstValue(self, obj)
-				key = error_handling.GetFirstValue(self, key)
-			end
-
-			if obj.Type == "deferred" then obj = obj:Unwrap() end
-
-			if obj.Type == "union" then
-				return index_union(self, obj, key)
-			elseif obj.Type == "tuple" then
-				return index_tuple(self, obj, key)
-			elseif obj.Type == "table" then
-				return index_table(self, obj, key, raw)
-			elseif obj.Type == "string" then
-				return index_string(self, obj, key)
-			end
-
-			return obj:Get(key)
+		if analyzer_state.IsRuntime(self) then
+			obj = error_handling.GetFirstValue(self, obj)
+			key = error_handling.GetFirstValue(self, key)
 		end
-	end,
-}
+
+		if obj.Type == "deferred" then obj = obj:Unwrap() end
+
+		if obj.Type == "union" then
+			return index_union(self, obj, key)
+		elseif obj.Type == "tuple" then
+			return index_tuple(self, obj, key)
+		elseif obj.Type == "table" then
+			return index_table(self, obj, key, raw)
+		elseif obj.Type == "string" then
+			return index_string(self, obj, key)
+		end
+
+		return obj:Get(key)
+	end
+
+return index_operator

@@ -11,6 +11,9 @@ local variables = require("nattlua.analyzer.base.variables")
 local environment = require("nattlua.analyzer.base.environment")
 local call_stack = require("nattlua.analyzer.call_stack")
 local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
+local index_operator = require("nattlua.analyzer.operators.index")
+local newindex_operator = require("nattlua.analyzer.operators.newindex")
+local call_operator = require("nattlua.analyzer.operators.call")
 local class = require("nattlua.other.class")
 local tostring = tostring
 local error = error
@@ -55,6 +58,9 @@ META.GetArrayLengthFromTable = mutator_helpers.GetArrayLengthFromTable
 META.GetMutatedTableValue = mutator_helpers.GetMutatedTableValue
 META.GetMutatedUpvalue = mutator_helpers.GetMutatedUpvalue
 META.MutateTable = mutator_helpers.MutateTable
+META.IndexOperator = index_operator.IndexOperator
+META.NewIndexOperator = newindex_operator.NewIndexOperator
+META.Call = call_operator.Call
 META.AddToUnreachableCodeAnalysis = analysis.AddToUnreachableCodeAnalysis
 META.AnalyzeExpressions = analysis.AnalyzeExpressions
 META.AnalyzeRootStatement = analysis.AnalyzeRootStatement
@@ -73,9 +79,6 @@ META.LuaTypesToTuple = lua_functions.LuaTypesToTuple
 META.ParseFile = analysis.ParseFile
 META.PopAnalyzerEnvironment = analyzer_state.PopAnalyzerEnvironment
 META.PushAnalyzerEnvironment = analyzer_state.PushAnalyzerEnvironment
-require("nattlua.analyzer.operators.index").Index(META)
-require("nattlua.analyzer.operators.newindex").NewIndex(META)
-require("nattlua.analyzer.operators.call").Call(META)
 
 do
 	local Union = require("nattlua.types.union").Union

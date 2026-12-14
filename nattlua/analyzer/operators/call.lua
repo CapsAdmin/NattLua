@@ -20,6 +20,7 @@ local ipairs = _G.ipairs
 local table_insert = _G.table.insert
 local math_huge = _G.math.huge
 
+local call_operator = {}
 local function needs_input_copy(obj--[[#: TypeObject]])--[[#: boolean]]
 	if obj.Type == "any" then return true end
 
@@ -100,7 +101,7 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 				)
 			elseif input:IsSubsetOfTuple(obj:GetInputSignature()) then
 				local arguments = needs_input_copy(obj) and input:Copy() or input
-				local res, reason = analyzer:Call(obj, arguments, call_node, true)
+				local res, reason = call_operator.Call(analyzer, obj, arguments, call_node, true)
 
 				if res then return res end
 
@@ -121,7 +122,7 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 		end
 
 		local arguments = needs_input_copy(obj) and input:Copy() or input
-		local val, err = analyzer:Call(obj, arguments, call_node, true)
+		local val, err = call_operator.Call(analyzer, obj, arguments, call_node, true)
 
 		if not val then
 			error_handling.Error(analyzer, err)
@@ -144,7 +145,7 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 end
 
 local function tuple_call(self--[[#: TTuple]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
-	return analyzer:Call((error_handling.GetFirstValue(analyzer, self)), input, call_node, true)
+	return call_operator.Call(analyzer, (error_handling.GetFirstValue(analyzer, self)), input, call_node, true)
 end
 
 local function table_call(self--[[#: TTable]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
@@ -162,7 +163,7 @@ local function table_call(self--[[#: TTable]], analyzer--[[#: Analyzer]], input-
 			table_insert(new_input, v)
 		end
 
-		return analyzer:Call(__call, Tuple(new_input), call_node, true)
+		return call_operator.Call(analyzer, __call, Tuple(new_input), call_node, true)
 	end
 
 	return false,
@@ -221,7 +222,7 @@ do
 								end
 							end
 
-							error_handling.ErrorIfFalse(self, self:Call(b, new))
+							error_handling.ErrorIfFalse(self, call_operator.Call(self, b, new))
 						end
 					end
 				end
@@ -467,13 +468,11 @@ local function call(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 	return base_call(obj, self, input, call_node)
 end
 
-return {
-	Call = function(META--[[#: ref any]])
-		function META:Call(obj--[[#: TypeObject]], input--[[#: TTuple]], call_node--[[#: Node | nil]], not_recursive_call--[[#: boolean | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
-			analyzer_state.PushCurrentExpression(self, call_node)
-			local ret, err = call(self, obj, input, call_node, not_recursive_call)
-			analyzer_state.PopCurrentExpression(self)
-			return ret, err
-		end
-	end,
-}
+	function call_operator.Call(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]], call_node--[[#: Node | nil]], not_recursive_call--[[#: boolean | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
+		analyzer_state.PushCurrentExpression(self, call_node)
+		local ret, err = call(self, obj, input, call_node, not_recursive_call)
+		analyzer_state.PopCurrentExpression(self)
+		return ret, err
+	end
+
+return call_operator

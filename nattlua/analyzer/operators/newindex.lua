@@ -1,7 +1,11 @@
 --[[#local type { TTable, TFunction, TUnion } = import("~/nattlua/types/kinds.lua")]]
+
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
+
 local ipairs = ipairs
 local tostring = tostring
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
@@ -17,255 +21,303 @@ local Tuple = require("nattlua.types.tuple").Tuple
 local ConstString = require("nattlua.types.string").ConstString
 local error_messages = require("nattlua.error_messages")
 local shared = require("nattlua.types.shared")
-return {
-	NewIndex = function(META--[[#: ref any]])
-		local function newindex_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[[#: TypeObject]], val--[[#: TypeObject]])--[[#: true]]
-			for _, v in ipairs(obj:GetData()) do
-				analyzer:NewIndexOperator(v, key, val)
-			end
+local newindex_operator = {}
 
-			return true
+local function newindex_union(
+	analyzer--[[#: Analyzer]],
+	obj--[[#: TUnion]],
+	key--[[#: TypeObject]],
+	val--[[#: TypeObject]]
+)--[[#: true]]
+	for _, v in ipairs(obj:GetData()) do
+		newindex_operator.NewIndexOperator(analyzer, v, key, val)
+	end
+
+	return true
+end
+
+local function newindex_tuple(
+	analyzer--[[#: Analyzer]],
+	obj--[[#: TypeObject]],
+	key--[[#: TypeObject]],
+	val--[[#: TypeObject]]
+)--[[#: (true, nil) | (false, Reason)]]
+	if analyzer_state.IsRuntime(analyzer) then
+		-- get().x = 1 sets x on the first value that is returned, not on the tuple
+		newindex_operator.NewIndexOperator(analyzer, error_handling.GetFirstValue(analyzer, obj), key, val)
+		return true
+	end
+
+	return obj:Set(key, val)
+end
+
+-- a __newindex function gives what it returns
+local function newindex_table(
+	analyzer--[[#: Analyzer]],
+	obj--[[#: TTable]],
+	key--[[#: TypeObject]],
+	val--[[#: TypeObject]],
+	raw--[[#: boolean | nil]],
+	allow_nil_set--[[#: boolean | nil]]
+)--[[#: (true | TypeObject, nil) | (false, Reason | string)]]
+	local meta = not raw and obj:GetMetaTable()
+	local key_name = key.Type == "string" and key:GetData()
+
+	-- tbl.@Name = "x" sets what the analyzer knows of the table, it is not a field, like the index of it
+	if meta and not (key_name and key_name:sub(1, 1) == "@") then
+		local func = meta:Get(ConstString("__newindex"))
+
+		if func then
+			if func.Type == "table" then return func:Set(key, val) end
+
+			if func.Type == "function" then
+				return analyzer:Call(func, Tuple({obj, key, val}), analyzer_state.GetCurrentStatement(analyzer))
+			end
 		end
+	end
 
-		local function newindex_tuple(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], val--[[#: TypeObject]])--[[#: (true, nil) | (false, Reason)]]
-			if analyzer_state.IsRuntime(analyzer) then
-				-- get().x = 1 sets x on the first value that is returned, not on the tuple
-				analyzer:NewIndexOperator(error_handling.GetFirstValue(analyzer, obj), key, val)
-				return true
+	-- a class type is what values of it are, a write to it is a write to such a value, which can't add to
+	-- or change what the class is. What is written is known where it is written
+	if analyzer_state.IsRuntime(analyzer) and obj:IsClassType() then
+		local keyval, reason = obj:FindKeyValWide(key)
+
+		if not keyval then return false, reason end
+
+		local ok, reason = shared.IsSubsetOf(val, keyval.val)
+
+		if not ok then return false, reason end
+
+		mutator_helpers.MutateTable(analyzer, obj, key, val)
+		return true
+	end
+
+	local contract = obj:GetContract()
+
+	if contract then
+		if analyzer_state.IsRuntime(analyzer) then
+			if contract.Type == "table" and (contract--[[# as TTable]]):IsReadOnlyKey(key) then
+				error_handling.Error(analyzer, error_messages.readonly_field(key))
 			end
 
-			return obj:Set(key, val)
-		end
+			local existing
+			local err
 
-		-- a __newindex function gives what it returns
-		local function newindex_table(analyzer--[[#: Analyzer]], obj--[[#: TTable]], key--[[#: TypeObject]], val--[[#: TypeObject]], raw--[[#: boolean | nil]], allow_nil_set--[[#: boolean | nil]])--[[#: (true | TypeObject, nil) | (false, Reason | string)]]
-			local meta = not raw and obj:GetMetaTable()
-			local key_name = key.Type == "string" and key:GetData()
-
-			-- tbl.@Name = "x" sets what the analyzer knows of the table, it is not a field, like the index of it
-			if meta and not (key_name and key_name:sub(1, 1) == "@") then
-				local func = meta:Get(ConstString("__newindex"))
-
-				if func then
-					if func.Type == "table" then return func:Set(key, val) end
-
-					if func.Type == "function" then
-						return analyzer:Call(func, Tuple({obj, key, val}), analyzer_state.GetCurrentStatement(analyzer))
-					end
-				end
-			end
-
-			-- a class type is what values of it are, a write to it is a write to such a value, which can't add to
-			-- or change what the class is. What is written is known where it is written
-			if analyzer_state.IsRuntime(analyzer) and obj:IsClassType() then
-				local keyval, reason = obj:FindKeyValWide(key)
-
-				if not keyval then return false, reason end
-
-				local ok, reason = shared.IsSubsetOf(val, keyval.val)
-
-				if not ok then return false, reason end
-
-				mutator_helpers.MutateTable(analyzer, obj, key, val)
-				return true
-			end
-
-			local contract = obj:GetContract()
-
-			if contract then
-				if analyzer_state.IsRuntime(analyzer) then
-					if contract.Type == "table" and (contract--[[# as TTable]]):IsReadOnlyKey(key) then
-						error_handling.Error(analyzer, error_messages.readonly_field(key))
-					end
-
-					local existing
-					local err
-
-					if obj == contract then
-						if obj:GetMetaTable() then
-							mutator_helpers.MutateTable(analyzer, obj, key, val)
-							return (obj--[[# as TTable]]):SetExplicit(key, val)
-						else
-							existing = (obj--[[# as TTable]]):GetMutatedValue(key, scopes.GetScope(analyzer))
-						end
-					else
-						existing, err = contract:Get(key)
-					end
-
-					if existing then
-						if val.Type == "function" and existing.Type == "function" then
-							local identifiers = (val--[[# as TFunction]]):GetInputIdentifiers()
-							-- a function type that is only a signature has no names to count
-							local existing_identifiers = existing:GetInputIdentifiers()
-
-							if identifiers then
-								for i, v in ipairs(identifiers) do
-									if existing_identifiers and not existing_identifiers[i] then
-										error_handling.Error(analyzer, error_messages.too_many_arguments())
-
-										break
-									end
-								end
-							else
-								error_handling.Error(analyzer, error_messages.too_few_arguments())
-							end
-
-							;(val--[[# as TFunction]]):SetInputSignature(existing:GetInputSignature())
-							;(val--[[# as TFunction]]):SetOutputSignature(existing:GetOutputSignature())
-							;(val--[[# as TFunction]]):SetExplicitOutputSignature(true)
-							;(val--[[# as TFunction]]):SetExplicitInputSignature(true)
-							;(val--[[# as TFunction]]):SetCalled(false)
-						end
-
-						local ok, err = shared.IsSubsetOf(val, existing)
-
-						if ok then
-							if obj == contract then
-								mutator_helpers.MutateTable(analyzer, obj, key, val)
-								return true
-							end
-
-							-- what is written is widened to the contract, as it is for a local with a contract, a
-							-- lens writes it to the table as it is and is widened when it is read
-							if not obj.LensOf then val = val:CopyLiteralness(existing) end
-						else
-							if existing.Type == "symbol" and existing:IsNil() then
-								-- a contract like T | nil, of a table that is given to a variable declared as it
-								local contract_keyval
-
-								for _, member in ipairs(contract.Type == "union" and contract:GetData() or {contract}) do
-									if member.Type == "table" then
-										contract_keyval = member:FindKeyValWide(key)
-
-										if contract_keyval then break end
-									end
-								end
-
-								if contract_keyval then
-									local ok, reason = shared.IsSubsetOf(val, contract_keyval.val)
-
-									if not ok then error_handling.Error(analyzer, reason) end
-								else
-									error_handling.Error(analyzer, err)
-								end
-							else
-								error_handling.Error(analyzer, err)
-							end
-						end
-					elseif err then
-						error_handling.Error(analyzer, err)
-
-						if obj == contract then
-							mutator_helpers.MutateTable(analyzer, obj, key, val)
-							;(obj--[[# as TTable]]):SetExplicit(key, val)
-						end
-					end
-				elseif analyzer_state.IsTypesystem(analyzer) and contract.Type == "table" then
-					return contract:SetExplicit(key, val)
-				end
-			end
-
-			if analyzer_state.IsTypesystem(analyzer) then
-				if val.Type ~= "symbol" or not val:IsNil() then
+			if obj == contract then
+				if obj:GetMetaTable() then
+					mutator_helpers.MutateTable(analyzer, obj, key, val)
 					return (obj--[[# as TTable]]):SetExplicit(key, val)
 				else
-					return obj:Set(key, val)
+					existing = (obj--[[# as TTable]]):GetMutatedValue(key, scopes.GetScope(analyzer))
 				end
+			else
+				existing, err = contract:Get(key)
 			end
 
-			mutator_helpers.MutateTable(analyzer, obj, key, val)
+			if existing then
+				if val.Type == "function" and existing.Type == "function" then
+					local identifiers = (val--[[# as TFunction]]):GetInputIdentifiers()
+					-- a function type that is only a signature has no names to count
+					local existing_identifiers = existing:GetInputIdentifiers()
 
-			if not obj:GetContract() then return obj:Set(key, val, allow_nil_set) end
+					if identifiers then
+						for i, v in ipairs(identifiers) do
+							if existing_identifiers and not existing_identifiers[i] then
+								error_handling.Error(analyzer, error_messages.too_many_arguments())
 
-			return true
-		end
+								break
+							end
+						end
+					else
+						error_handling.Error(analyzer, error_messages.too_few_arguments())
+					end
 
-		-- a union of keys that are known
-		-- the keys a key that is one of several can be, for "a" | "b", and for t[#t + 1] = v where #t is 0 .. 2
-		local function expand_key(key--[[#: TypeObject]])
-			if key.Type == "range" then
-				local min, max = key:GetMin(), key:GetMax()
+					;
+					(val--[[# as TFunction]]):SetInputSignature(existing:GetInputSignature())
 
-				if min ~= math.floor(min) or max ~= math.floor(max) or max - min < 1 or max - min > 100 then
-					return false
+					;
+					(val--[[# as TFunction]]):SetOutputSignature(existing:GetOutputSignature())
+
+					;
+					(val--[[# as TFunction]]):SetExplicitOutputSignature(true)
+
+					;
+					(val--[[# as TFunction]]):SetExplicitInputSignature(true)
+
+					;
+					(val--[[# as TFunction]]):SetCalled(false)
 				end
 
-				local keys = {}
+				local ok, err = shared.IsSubsetOf(val, existing)
 
-				for i = min, max do
-					keys[#keys + 1] = LNumber(i)
-				end
+				if ok then
+					if obj == contract then
+						mutator_helpers.MutateTable(analyzer, obj, key, val)
+						return true
+					end
 
-				return keys
-			end
+					-- what is written is widened to the contract, as it is for a local with a contract, a
+					-- lens writes it to the table as it is and is widened when it is read
+					if not obj.LensOf then
+						val = val:CopyLiteralness(existing)
+					end
+				else
+					if existing.Type == "symbol" and existing:IsNil() then
+						-- a contract like T | nil, of a table that is given to a variable declared as it
+						local contract_keyval
 
-			if key.Type ~= "union" or key:GetCardinality() < 2 then return false end
+						for _, member in ipairs(contract.Type == "union" and contract:GetData() or {contract}) do
+							if member.Type == "table" then
+								contract_keyval = member:FindKeyValWide(key)
 
-			for _, k in ipairs(key:GetData()) do
-				if not k:IsLiteral() or (k.Type ~= "string" and k.Type ~= "number") then
-					return false
-				end
-			end
+								if contract_keyval then break end
+							end
+						end
 
-			return key:GetData()
-		end
+						if contract_keyval then
+							local ok, reason = shared.IsSubsetOf(val, contract_keyval.val)
 
-		function META:NewIndexOperator(obj, key--[[#: TypeObject]], val--[[#: TypeObject]], raw--[[#: boolean | nil]], allow_nil_set--[[#: boolean | nil]])
-			if obj.Type == "any" then return true end
-
-			-- t[k] = v with k being "a" | "b" sets one of them, each of them is v or what it was
-			local expanded = obj.Type == "table" and analyzer_state.IsRuntime(self) and expand_key(key)
-
-			if expanded then
-				for _, k in ipairs(expanded--[[# as List<|any|>]]) do
-					local merged = Union()
-					merged:AddType(val)
-					merged:AddType((obj--[[# as TTable]]):GetMutatedValue(k, scopes.GetScope(self)) or Nil())
-					self:NewIndexOperator(obj, k, merged, raw, true)
-				end
-
-				return true
-			end
-
-			-- what was read or written of a key that the range has can be what is written now
-			if obj.Type == "table" and analyzer_state.IsRuntime(self) and key.Type == "range" and obj.mutator:Get() then
-				local min, max = key:GetMin(), key:GetMax()
-				local keys = {}
-
-				for _, bucket in pairs(obj.mutator:Get()) do
-					local entry = bucket[#bucket]
-					local k = entry and entry.key
-
-					if
-						k and
-						k.Type == "number" and
-						k:IsLiteral() and
-						k:GetData() >= min and
-						k:GetData() <= max
-					then
-						table.insert(keys, k)
+							if not ok then error_handling.Error(analyzer, reason) end
+						else
+							error_handling.Error(analyzer, err)
+						end
+					else
+						error_handling.Error(analyzer, err)
 					end
 				end
+			elseif err then
+				error_handling.Error(analyzer, err)
 
-				for _, k in ipairs(keys) do
-					local current = (obj--[[# as TTable]]):GetMutatedValue(k, scopes.GetScope(self)) or Nil()
-					mutator_helpers.MutateTable(self, obj, k, Union({current, val}))
+				if obj == contract then
+					mutator_helpers.MutateTable(analyzer, obj, key, val)
+
+					;
+					(obj--[[# as TTable]]):SetExplicit(key, val)
 				end
 			end
-
-			local ok, err
-
-			if obj.Type == "union" then
-				ok, err = newindex_union(self, obj, key, val)
-			elseif obj.Type == "tuple" then
-				ok, err = newindex_tuple(self, obj, key, val)
-			elseif obj.Type == "table" then
-				ok, err = newindex_table(self, obj, key, val, raw, allow_nil_set)
-			else
-				ok, err = obj:Set(key, val)
-			end
-
-			if not ok then error_handling.Error(self, assert(err)) end
+		elseif analyzer_state.IsTypesystem(analyzer) and contract.Type == "table" then
+			return contract:SetExplicit(key, val)
 		end
-	end,
-}
+	end
+
+	if analyzer_state.IsTypesystem(analyzer) then
+		if val.Type ~= "symbol" or not val:IsNil() then
+			return (obj--[[# as TTable]]):SetExplicit(key, val)
+		else
+			return obj:Set(key, val)
+		end
+	end
+
+	mutator_helpers.MutateTable(analyzer, obj, key, val)
+
+	if not obj:GetContract() then return obj:Set(key, val, allow_nil_set) end
+
+	return true
+end
+
+-- a union of keys that are known
+-- the keys a key that is one of several can be, for "a" | "b", and for t[#t + 1] = v where #t is 0 .. 2
+local function expand_key(key--[[#: TypeObject]])
+	if key.Type == "range" then
+		local min, max = key:GetMin(), key:GetMax()
+
+		if
+			min ~= math.floor(min) or
+			max ~= math.floor(max)
+			or
+			max - min < 1 or
+			max - min > 100
+		then
+			return false
+		end
+
+		local keys = {}
+
+		for i = min, max do
+			keys[#keys + 1] = LNumber(i)
+		end
+
+		return keys
+	end
+
+	if key.Type ~= "union" or key:GetCardinality() < 2 then return false end
+
+	for _, k in ipairs(key:GetData()) do
+		if not k:IsLiteral() or (k.Type ~= "string" and k.Type ~= "number") then
+			return false
+		end
+	end
+
+	return key:GetData()
+end
+
+function newindex_operator.NewIndexOperator(
+	self--[[#: Analyzer]],
+	obj,
+	key--[[#: TypeObject]],
+	val--[[#: TypeObject]],
+	raw--[[#: boolean | nil]],
+	allow_nil_set--[[#: boolean | nil]]
+)
+	if obj.Type == "any" then return true end
+
+	-- t[k] = v with k being "a" | "b" sets one of them, each of them is v or what it was
+	local expanded = obj.Type == "table" and analyzer_state.IsRuntime(self) and expand_key(key)
+
+	if expanded then
+		for _, k in ipairs(expanded--[[# as List<|any|>]]) do
+			local merged = Union()
+			merged:AddType(val)
+			merged:AddType((obj--[[# as TTable]]):GetMutatedValue(k, scopes.GetScope(self)) or Nil())
+			newindex_operator.NewIndexOperator(self, obj, k, merged, raw, true)
+		end
+
+		return true
+	end
+
+	-- what was read or written of a key that the range has can be what is written now
+	if
+		obj.Type == "table" and
+		analyzer_state.IsRuntime(self) and
+		key.Type == "range" and
+		obj.mutator:Get()
+	then
+		local min, max = key:GetMin(), key:GetMax()
+		local keys = {}
+
+		for _, bucket in pairs(obj.mutator:Get()) do
+			local entry = bucket[#bucket]
+			local k = entry and entry.key
+
+			if
+				k and
+				k.Type == "number" and
+				k:IsLiteral() and
+				k:GetData() >= min and
+				k:GetData() <= max
+			then
+				table.insert(keys, k)
+			end
+		end
+
+		for _, k in ipairs(keys) do
+			local current = (obj--[[# as TTable]]):GetMutatedValue(k, scopes.GetScope(self)) or Nil()
+			mutator_helpers.MutateTable(self, obj, k, Union({current, val}))
+		end
+	end
+
+	local ok, err
+
+	if obj.Type == "union" then
+		ok, err = newindex_union(self, obj, key, val)
+	elseif obj.Type == "tuple" then
+		ok, err = newindex_tuple(self, obj, key, val)
+	elseif obj.Type == "table" then
+		ok, err = newindex_table(self, obj, key, val, raw, allow_nil_set)
+	else
+		ok, err = obj:Set(key, val)
+	end
+
+	if not ok then error_handling.Error(self, assert(err)) end
+end
+
+return newindex_operator
