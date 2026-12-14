@@ -1,5 +1,13 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
+local AnalyzeStatements = require("nattlua.analyzer.control_flow").AnalyzeStatements
+local ClearBreak = require("nattlua.analyzer.control_flow").ClearBreak
+local EndFlow = require("nattlua.analyzer.control_flow").EndFlow
+local PopConditionalScope = require("nattlua.analyzer.control_flow").PopConditionalScope
+local PopLoopContext = require("nattlua.analyzer.control_flow").PopLoopContext
+local PushConditionalScope = require("nattlua.analyzer.control_flow").PushConditionalScope
+local PushLoopContext = require("nattlua.analyzer.control_flow").PushLoopContext
+local ShouldContinueLoop = require("nattlua.analyzer.control_flow").ShouldContinueLoop
 local ConstantIfExpressionWarning = require("nattlua.analyzer.base.error_handling").ConstantIfExpressionWarning
 local Warning = require("nattlua.analyzer.base.error_handling").Warning
 local error_messages = require("nattlua.error_messages")
@@ -26,15 +34,15 @@ end
 -- loop with a condition that is not known, so that a counter or a list that is added to is not what one time made it
 local function analyze_next_times(self--[[#: Analyzer]], statement--[[#: Node]], loop_scope--[[#: any]])
 	-- the next times might not happen
-	local scope = self:PushConditionalScope(statement, true, true)
+	local scope = PushConditionalScope(self, statement, true, true)
 	scope:SetLoopScope(true)
 	scope.AnyNumberOfTimes = true
 	self:PushUncertainLoop(scope)
 	clear_unreachable(statement.statements)
-	self:AnalyzeStatements(statement.statements)
+	AnalyzeStatements(self, statement.statements)
 	self:PopUncertainLoop()
-	self:PopConditionalScope()
-	self:ClearBreak()
+	PopConditionalScope(self)
+	ClearBreak(self)
 
 	if self._continue_ then self._continue_ = nil end
 end
@@ -76,7 +84,7 @@ return {
 
 		local max_iterations = self.max_loop_iterations or 32
 		local count = 0
-		local loop_scope = self:PushLoopContext(statement, obj)
+		local loop_scope = PushLoopContext(self, statement, obj)
 
 		if refined then self.narrowing:ApplyCondition(self, refined, "while", true, false) end
 
@@ -88,13 +96,13 @@ return {
 			local return_count = #returns
 
 			clear_unreachable(statement.statements)
-			self:AnalyzeStatements(statement.statements)
-			local should_continue, break_reason = self:ShouldContinueLoop(loop_scope)
+			AnalyzeStatements(self, statement.statements)
+			local should_continue, break_reason = ShouldContinueLoop(self, loop_scope)
 
 			if not should_continue then
 				if break_reason == "certain_break" then
 					ended_by_break = true
-					self:ClearBreak()
+					ClearBreak(self)
 
 					if self:IsRuntime() and count == 1 then
 						self:PushCurrentExpression(statement.expression)
@@ -105,7 +113,7 @@ return {
 					break
 				elseif break_reason == "uncertain_break" then
 					ended_by_break = true
-					self:ClearBreak()
+					ClearBreak(self)
 
 					if self:IsRuntime() then
 						self:PushCurrentExpression(statement.expression)
@@ -163,10 +171,10 @@ return {
 			count = count + 1
 		end
 
-		self:PopLoopContext(loop_scope)
+		PopLoopContext(self, loop_scope)
 
 		-- a loop that is always true and is not left with a break never ends, so what is after it is not run
-		if not ended_by_break and obj:IsCertainlyTrue() then self:EndFlow() end
+		if not ended_by_break and obj:IsCertainlyTrue() then EndFlow(self) end
 
 		-- the loop is left when its condition is false, when there is no break in it
 		if refined and not has_break(statement.statements) then

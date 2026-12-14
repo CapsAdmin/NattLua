@@ -10,6 +10,9 @@
 	scope = LexicalScope | nil,
 }]]
 local ipairs = _G.ipairs
+local AnalyzeStatements = require("nattlua.analyzer.control_flow").AnalyzeStatements
+local PopConditionalScope = require("nattlua.analyzer.control_flow").PopConditionalScope
+local PushConditionalScope = require("nattlua.analyzer.control_flow").PushConditionalScope
 local ConstantIfExpressionWarning = require("nattlua.analyzer.base.error_handling").ConstantIfExpressionWarning
 local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local Union = require("nattlua.types.union").Union
@@ -34,7 +37,7 @@ return {
 				local else_scope
 
 				if blocks[1] then
-					else_scope = self:PushConditionalScope(statement, true, true)
+					else_scope = PushConditionalScope(self, statement, true, true)
 					else_scope:SetConditionScope(true)
 					else_scope.IfExecution = execution
 
@@ -43,7 +46,7 @@ return {
 
 				local obj = self:AnalyzeConditionalExpression(exp)
 
-				if else_scope then self:PopConditionalScope() end
+				if else_scope then PopConditionalScope(self) end
 
 				if obj:IsTruthy() then
 					table_insert(
@@ -171,7 +174,7 @@ return {
 
 		for i, block in ipairs(blocks) do
 			block.scope = GetScope(self)
-			local scope = self:PushConditionalScope(statement, block.obj:IsTruthy(), block.obj:IsFalsy())
+			local scope = PushConditionalScope(self, statement, block.obj:IsTruthy(), block.obj:IsFalsy())
 			scope.IfExecution = execution
 
 			if last_scope then
@@ -189,11 +192,11 @@ return {
 				narrowing:CompareBranch(self, statement, block)
 			end
 
-			self:AnalyzeStatements(block.statements)
+			AnalyzeStatements(self, block.statements)
 
 			if narrowing then narrowing:EndBranch(statement, block, scope) end
 
-			self:PopConditionalScope()
+			PopConditionalScope(self)
 		end
 
 

@@ -5,6 +5,16 @@
 local ipairs = ipairs
 local math = math
 local assert = assert
+local AnalyzeStatements = require("nattlua.analyzer.control_flow").AnalyzeStatements
+local ClearBreak = require("nattlua.analyzer.control_flow").ClearBreak
+local DidBreakForLoop = require("nattlua.analyzer.control_flow").DidBreakForLoop
+local DidUncertainBreakAround = require("nattlua.analyzer.control_flow").DidUncertainBreakAround
+local IsInBreakUncertainty = require("nattlua.analyzer.control_flow").IsInBreakUncertainty
+local PopBreakUncertainty = require("nattlua.analyzer.control_flow").PopBreakUncertainty
+local PopConditionalScope = require("nattlua.analyzer.control_flow").PopConditionalScope
+local PushBreakUncertainty = require("nattlua.analyzer.control_flow").PushBreakUncertainty
+local PushConditionalScope = require("nattlua.analyzer.control_flow").PushConditionalScope
+local WidenForUncertainty = require("nattlua.analyzer.control_flow").WidenForUncertainty
 local Assert = require("nattlua.analyzer.base.error_handling").Assert
 local Error = require("nattlua.analyzer.base.error_handling").Error
 local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
@@ -82,21 +92,21 @@ return {
 			condition:AddType(False())
 		end
 
-		local loop_scope = self:PushConditionalScope(statement, condition:IsTruthy(), condition:IsFalsy())
+		local loop_scope = PushConditionalScope(self, statement, condition:IsTruthy(), condition:IsFalsy())
 		loop_scope:SetLoopScope(true)
 
 		if literal_init and literal_max and literal_step and literal_max < 1000 then
 			for i = literal_init, literal_max, literal_step do
 				local brk = false
 				-- Use context-based uncertainty checking
-				local is_uncertain = self:IsInBreakUncertainty(loop_scope) or
+				local is_uncertain = IsInBreakUncertainty(self, loop_scope) or
 					self:IsInUncertainLoop(loop_scope) or
-					self:DidUncertainBreakAround(loop_scope)
+					DidUncertainBreakAround(self, loop_scope)
 
 				if is_uncertain then
 					self:PushUncertainLoop(loop_scope)
 					-- Use enhanced widening with context awareness
-					i = self:WidenForUncertainty(LNumber(i), loop_scope)
+					i = WidenForUncertainty(self, LNumber(i), loop_scope)
 					brk = true
 				else
 					i = LNumber(i)
@@ -110,19 +120,19 @@ return {
 
 				local upvalue = CreateLocalValue(self, statement.identifiers[1].value:GetValueString(), i)
 				upvalue:SetFromForLoop(true)
-				self:AnalyzeStatements(statement.statements)
+				AnalyzeStatements(self, statement.statements)
 
 				if self._continue_ then self._continue_ = nil end
 
 				-- Use enhanced break checking
-				local certain_break, uncertain_break = self:DidBreakForLoop(loop_scope)
+				local certain_break, uncertain_break = DidBreakForLoop(self, loop_scope)
 
 				if certain_break then
 					brk = true
-					self:ClearBreak()
+					ClearBreak(self)
 				elseif uncertain_break then
-					self:PushBreakUncertainty(loop_scope, true)
-					self:ClearBreak()
+					PushBreakUncertainty(self, loop_scope, true)
+					ClearBreak(self)
 					brk = false
 				end
 
@@ -149,19 +159,19 @@ return {
 			else
 
 				if max.Type == "any" then
-					init = self:WidenForUncertainty(init, loop_scope)
+					init = WidenForUncertainty(self, init, loop_scope)
 				end
 			end
 
 			loop_scope.AnyNumberOfTimes = true
 			self:PushUncertainLoop(loop_scope)
-			self:PushBreakUncertainty(loop_scope, true)
+			PushBreakUncertainty(self, loop_scope, true)
 			CreateLocalValue(self, statement.identifiers[1].value:GetValueString(), init)
-			self:AnalyzeStatements(statement.statements)
-			self:PopBreakUncertainty()
+			AnalyzeStatements(self, statement.statements)
+			PopBreakUncertainty(self)
 			self:PopUncertainLoop()
 		end
 
-		self:PopConditionalScope()
+		PopConditionalScope(self)
 	end,
 }

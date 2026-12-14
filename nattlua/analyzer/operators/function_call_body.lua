@@ -6,6 +6,8 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = ipairs
 local table = _G.table
+local AnalyzeStatementsAndCollectOutputSignatures = require("nattlua.analyzer.control_flow").AnalyzeStatementsAndCollectOutputSignatures
+local GetCallStack = require("nattlua.analyzer.call_stack").GetCallStack
 local Error = require("nattlua.analyzer.base.error_handling").Error
 local GetArgumentNode = require("nattlua.analyzer.base.error_handling").GetArgumentNode
 local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
@@ -309,7 +311,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				-- local TB = 2
 				-- (a: TA, b: TB)
 				-- this makes the input signature become (a: 1, b: 2) when TA and TB evaluated later on
-				local call_expression = (self:GetCallStack()[1]--[[# as any]]).call_node
+				local call_expression = (GetCallStack(self)[1]--[[# as any]]).call_node
 
 				for i, identifier in ipairs(function_node.identifiers_typesystem) do
 					local generic_type = call_expression.expressions_typesystem and
@@ -652,7 +654,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 			-- local function foo<|TA, TB|>(a: TA, b: TB) end
 			-- foo<|A, B|>(...)
 			-- create upvalues like TA = A, TB = B so that we can use them in the function arguments and body
-			local call_expression = (self:GetCallStack()[1]--[[# as any]]).call_node
+			local call_expression = (GetCallStack(self)[1]--[[# as any]]).call_node
 
 			for i, identifier in ipairs(function_node.identifiers_typesystem) do
 				local generic_expression = call_expression.expressions_typesystem and
@@ -707,7 +709,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 	if is_type_function then self:PushAnalyzerEnvironment("typesystem") end
 
-	local returns = self:AnalyzeStatementsAndCollectOutputSignatures(function_node)
+	local returns = AnalyzeStatementsAndCollectOutputSignatures(self, function_node)
 
 	if is_type_function then self:PopAnalyzerEnvironment() end
 

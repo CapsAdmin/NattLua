@@ -8,6 +8,8 @@ local tostring = tostring
 local ipairs = ipairs
 local tonumber = tonumber
 local table = _G.table
+local PopConditionalScope = require("nattlua.analyzer.control_flow").PopConditionalScope
+local PushConditionalScope = require("nattlua.analyzer.control_flow").PushConditionalScope
 local Assert = require("nattlua.analyzer.base.error_handling").Assert
 local Error = require("nattlua.analyzer.base.error_handling").Error
 local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
@@ -698,11 +700,11 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 			r = Nil()
 		else
 			-- the right side is run when the left side is true, which is what it sees of it
-			self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
+			PushConditionalScope(self, node, l:IsTruthy(), l:IsFalsy())
 			if refined then self.narrowing:ApplyExpression(self, refined, true) end
 			r = self:AnalyzeExpression(node.right)
 
-			self:PopConditionalScope()
+			PopConditionalScope(self)
 		end
 	elseif op == "??" then
 		l = GetFirstValue(self, self:AnalyzeExpression(node.left))
@@ -713,9 +715,9 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 		elseif l:IsCertainlyNotNil() then
 			return l
 		else
-			self:PushConditionalScope(node, l:CanBeNil(), not l:CanBeNil())
+			PushConditionalScope(self, node, l:CanBeNil(), not l:CanBeNil())
 			r = GetFirstValue(self, self:AnalyzeExpression(node.right))
-			self:PopConditionalScope()
+			PopConditionalScope(self)
 			return Union({l, r}):Simplify()
 		end
 	elseif op == "or" then
@@ -728,14 +730,14 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 			r = Nil()
 		else
 			-- the right side is run when the left side is false, which is what it sees of it
-			local scope = self:PushConditionalScope(node, l:IsTruthy(), l:IsFalsy())
+			local scope = PushConditionalScope(self, node, l:IsTruthy(), l:IsFalsy())
 			scope:SetElseConditionalScope(true)
 			if refined then self.narrowing:ApplyExpression(self, refined, false) end
 			self.LEFT_SIDE_OR = l
 			r = self:AnalyzeExpression(node.right)
 			self.LEFT_SIDE_OR = false
 
-			self:PopConditionalScope()
+			PopConditionalScope(self)
 		end
 	else
 		l = self:AnalyzeExpression(node.left)

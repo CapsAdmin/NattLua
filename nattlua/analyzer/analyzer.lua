@@ -1,6 +1,10 @@
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
+local AnalyzeStatements = require("nattlua.analyzer.control_flow").AnalyzeStatements
+local Break = require("nattlua.analyzer.control_flow").Break
+local Continue = require("nattlua.analyzer.control_flow").Continue
+local Return = require("nattlua.analyzer.control_flow").Return
 local Assert = require("nattlua.analyzer.base.error_handling").Assert
 local AssertWithNode = require("nattlua.analyzer.base.error_handling").AssertWithNode
 local Error = require("nattlua.analyzer.base.error_handling").Error
@@ -56,8 +60,21 @@ do
 	META.ReportUnusedUpvalues = error_handling.ReportUnusedUpvalues
 	META.Warning = error_handling.Warning
 end
+do
+	local call_stack = require("nattlua.analyzer.call_stack")
+	META.GetCallStack = call_stack.GetCallStack
+end
+do
+	local control_flow = require("nattlua.analyzer.control_flow")
+	META.AssertError = control_flow.AssertError
+	META.IsDefinetlyReachable = control_flow.IsDefinetlyReachable
+	META.IsInBreakUncertainty = control_flow.IsInBreakUncertainty
+	META.NarrowByAssertion = control_flow.NarrowByAssertion
+	META.Print = control_flow.Print
+	META.ThrowError = control_flow.ThrowError
+	META.ThrowSilentError = control_flow.ThrowSilentError
+end
 require("nattlua.analyzer.base.base_analyzer")(META)
-require("nattlua.analyzer.control_flow")(META)
 do
 	local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
 	META.GetArrayLengthFromTable = mutator_helpers.GetArrayLengthFromTable
@@ -184,20 +201,20 @@ do
 			AnalyzeWhile(self, node)
 		elseif node.Type == "statement_do" then
 			CreateAndPushScope(self):SetStatement(node)
-			self:AnalyzeStatements(node.statements)
+			AnalyzeStatements(self, node.statements)
 			PopScope(self)
 		elseif node.Type == "statement_repeat" then
 			AnalyzeRepeat(self, node)
 		elseif node.Type == "statement_return" then
-			self:Return(node, rejoin_tuple_siblings(self:AnalyzeExpressions(node.expressions)))
+			Return(self, node, rejoin_tuple_siblings(self:AnalyzeExpressions(node.expressions)))
 		elseif node.Type == "statement_break" then
-			self:Break()
+			Break(self)
 		elseif node.Type == "statement_call_expression" then
 			self:AnalyzeExpression(node.value)
 		elseif node.Type == "statement_continue" then
-			self:Continue()
+			Continue(self)
 		elseif node.Type == "statement_goto" then
-			if jumps_to_end_of_loop(node) then self:Continue() end
+			if jumps_to_end_of_loop(node) then Continue(self) end
 		elseif
 			node.Type == "statement_destructure_assignment" or
 			node.Type == "statement_local_destructure_assignment"

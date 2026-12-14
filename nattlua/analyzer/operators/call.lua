@@ -4,6 +4,9 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
+local EndFlow = require("nattlua.analyzer.control_flow").EndFlow
+local PopCallFrame = require("nattlua.analyzer.call_stack").PopCallFrame
+local PushCallFrame = require("nattlua.analyzer.call_stack").PushCallFrame
 local Error = require("nattlua.analyzer.base.error_handling").Error
 local ErrorIfFalse = require("nattlua.analyzer.base.error_handling").ErrorIfFalse
 local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
@@ -115,7 +118,7 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 
 	for _, obj in ipairs(self:GetData()) do
 		if obj.Type == "function" then
-			local recursively_called = analyzer:PushCallFrame(obj, call_node)
+			local recursively_called = PushCallFrame(analyzer, obj, call_node)
 
 			if recursively_called then return recursively_called end
 		end
@@ -137,7 +140,7 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 			if result then new:AddType(result) else Error(analyzer, assert(err)) end
 		end
 
-		if obj.Type == "function" then analyzer:PopCallFrame() end
+		if obj.Type == "function" then PopCallFrame(analyzer) end
 	end
 
 	return Tuple({new})
@@ -353,7 +356,7 @@ do
 		then
 			call_body.CheckInput(analyzer, self, input)
 
-			if self.scope and self.scope.throws then analyzer:EndFlow() end
+			if self.scope and self.scope.throws then EndFlow(analyzer) end
 
 			return call_body.ValuesOfReturnType(self, self:GetOutputSignature())
 		end
@@ -381,12 +384,12 @@ do
 				Warning(analyzer, error_messages.function_call_limit(self:GetFunctionBodyNode()))
 			end
 
-			if self.scope and self.scope.throws then analyzer:EndFlow() end
+			if self.scope and self.scope.throws then EndFlow(analyzer) end
 
 			return call_body.ValuesOfReturnType(self, self:GetOutputSignature())
 		end
 
-		local recursively_called = analyzer:PushCallFrame(self, call_node, not_recursive_call)
+		local recursively_called = PushCallFrame(analyzer, self, call_node, not_recursive_call)
 
 		if recursively_called then return recursively_called end
 
@@ -404,7 +407,7 @@ do
 
 		if is_type_function then analyzer:PopAnalyzerEnvironment() end
 
-		analyzer:PopCallFrame()
+		PopCallFrame(analyzer)
 		return ok, err
 	end
 end

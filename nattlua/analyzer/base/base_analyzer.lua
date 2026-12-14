@@ -15,6 +15,8 @@ local type = _G.type
 local io = io
 local xpcall = _G.xpcall
 local load = loadstring or load
+local AnalyzeStatementsAndCollectOutputSignatures = require("nattlua.analyzer.control_flow").AnalyzeStatementsAndCollectOutputSignatures
+local GetCallStack = require("nattlua.analyzer.call_stack").GetCallStack
 local Error = require("nattlua.analyzer.base.error_handling").Error
 local ErrorIfFalse = require("nattlua.analyzer.base.error_handling").ErrorIfFalse
 local ReportConstantIfExpressions = require("nattlua.analyzer.base.error_handling").ReportConstantIfExpressions
@@ -62,7 +64,7 @@ return function(META--[[#: ref any]])
 		g:Set(ConstString("_G"), g)
 		self:PushAnalyzerEnvironment("runtime")
 		CreateLocalValue(self, "...", argument_tuple)
-		local ret = self:AnalyzeStatementsAndCollectOutputSignatures(statement)
+		local ret = AnalyzeStatementsAndCollectOutputSignatures(self, statement)
 		local union = Union()
 
 		for _, ret in ipairs(ret) do
@@ -367,7 +369,7 @@ return function(META--[[#: ref any]])
 
 			if not ok then
 				local err = assert(a)
-				local stack = self:GetCallStack()
+				local stack = GetCallStack(self)
 
 				if stack[1] then self:PushCurrentExpression(stack[#stack].call_node) end
 
@@ -444,7 +446,7 @@ return function(META--[[#: ref any]])
 
 		function META:GetCallInfo(level)
 			level = level or 1
-			local stack = self:GetCallStack()
+			local stack = GetCallStack(self)
 
 			if not stack[level] then return end
 
@@ -470,7 +472,7 @@ return function(META--[[#: ref any]])
 			from = from or 1
 			local out = {}
 
-			for i, v in ipairs(self:GetCallStack()) do
+			for i, v in ipairs(GetCallStack(self)) do
 				if v.call_node and i >= from then
 					local start, stop = v.call_node:GetStartStop()
 

@@ -1,6 +1,13 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 -- Enhanced repeat loop implementation using context management
+local AnalyzeStatements = require("nattlua.analyzer.control_flow").AnalyzeStatements
+local ClearBreak = require("nattlua.analyzer.control_flow").ClearBreak
+local EndFlow = require("nattlua.analyzer.control_flow").EndFlow
+local PopLoopContext = require("nattlua.analyzer.control_flow").PopLoopContext
+local PushBreakUncertainty = require("nattlua.analyzer.control_flow").PushBreakUncertainty
+local PushLoopContext = require("nattlua.analyzer.control_flow").PushLoopContext
+local ShouldContinueLoop = require("nattlua.analyzer.control_flow").ShouldContinueLoop
 local ConstantIfExpressionWarning = require("nattlua.analyzer.base.error_handling").ConstantIfExpressionWarning
 local Error = require("nattlua.analyzer.base.error_handling").Error
 local error_messages = require("nattlua.error_messages")
@@ -11,7 +18,7 @@ return {
 	AnalyzeRepeat = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_repeat"] ]])
 		-- the body is run at least once, and the until condition after it, which sees the locals of the body and only says
 		-- whether it is run again
-		local loop_scope = self:PushLoopContext(statement, True())
+		local loop_scope = PushLoopContext(self, statement, True())
 		local max_iterations = self.max_loop_iterations or 32
 		local count = 0
 
@@ -25,18 +32,18 @@ return {
 			local return_count = #returns
 
 			-- Analyze the statements in the loop body
-			self:AnalyzeStatements(statement.statements)
+			AnalyzeStatements(self, statement.statements)
 
 			-- Handle continue statements
 			if self._continue_ then self._continue_ = nil end
 
 			-- Use enhanced break checking
-			local should_continue, break_reason = self:ShouldContinueLoop(loop_scope)
+			local should_continue, break_reason = ShouldContinueLoop(self, loop_scope)
 
 			if not should_continue then
 				if break_reason == "certain_break" then
 					ended_by_break = true
-					self:ClearBreak()
+					ClearBreak(self)
 
 					if self:IsRuntime() and count == 1 then
 						-- Warn about potentially useless loop
@@ -49,8 +56,8 @@ return {
 				elseif break_reason == "uncertain_break" then
 					-- Mark uncertainty for widening in subsequent code
 					ended_by_break = true
-					self:PushBreakUncertainty(loop_scope, true)
-					self:ClearBreak()
+					PushBreakUncertainty(self, loop_scope, true)
+					ClearBreak(self)
 
 					if count == 1 and not loop_scope.AnyNumberOfTimes then
 					analyze_next_times(self, statement, loop_scope)
@@ -98,7 +105,7 @@ return {
 			else
 				-- Uncertain condition - we need to be conservative and exit
 				-- Mark uncertainty for subsequent analysis
-				self:PushBreakUncertainty(loop_scope, true)
+				PushBreakUncertainty(self, loop_scope, true)
 
 				if count == 1 and not loop_scope.AnyNumberOfTimes then
 					analyze_next_times(self, statement, loop_scope)
@@ -128,11 +135,11 @@ return {
 		end
 
 		-- Clean up the loop context
-		self:PopLoopContext(loop_scope)
+		PopLoopContext(self, loop_scope)
 
 		-- a loop that is left when its condition is true, and it is always false, and is not left with a break
 		-- never ends, so what is after it is not run
-		if not ended_by_break and final_condition:IsCertainlyFalse() then self:EndFlow() end
+		if not ended_by_break and final_condition:IsCertainlyFalse() then EndFlow(self) end
 
 
 		-- the loop is left when its condition is true, when there is no break in it

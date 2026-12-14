@@ -3,6 +3,12 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local table = _G.table
 local ipairs = ipairs
+local AnalyzeStatements = require("nattlua.analyzer.control_flow").AnalyzeStatements
+local ClearBreak = require("nattlua.analyzer.control_flow").ClearBreak
+local DidCertainBreak = require("nattlua.analyzer.control_flow").DidCertainBreak
+local DidUncertainBreak = require("nattlua.analyzer.control_flow").DidUncertainBreak
+local PopConditionalScope = require("nattlua.analyzer.control_flow").PopConditionalScope
+local PushConditionalScope = require("nattlua.analyzer.control_flow").PushConditionalScope
 local Assert = require("nattlua.analyzer.base.error_handling").Assert
 local AssertWithNode = require("nattlua.analyzer.base.error_handling").AssertWithNode
 local Error = require("nattlua.analyzer.base.error_handling").Error
@@ -36,7 +42,7 @@ return {
 			first_arg.Type == "any"
 		local uncertain_break = nil
 		local uncertain_end = false
-		self:ClearBreak()
+		ClearBreak(self)
 
 		for i = 1, 1000 do
 			local values = AssertWithNode(self, 
@@ -89,7 +95,7 @@ return {
 				if not key:IsLiteral() then key = Union({Nil(), key}) end
 
 				returned_key = key
-				self:PushConditionalScope(statement, key:IsTruthy(), key:IsFalsy()):SetLoopScope(true)
+				PushConditionalScope(self, statement, key:IsTruthy(), key:IsFalsy()):SetLoopScope(true)
 				self:PushUncertainLoop(false)
 				-- if the iterator may or may not end, we don't know how many times the body runs
 				uncertain_end = key:IsTruthy() and key:IsFalsy()
@@ -129,7 +135,7 @@ return {
 				self:PushUncertainLoop(inner_scope)
 			end
 
-			self:AnalyzeStatements(statement.statements)
+			AnalyzeStatements(self, statement.statements)
 
 			if widen then self:PopUncertainLoop() end
 
@@ -137,12 +143,12 @@ return {
 
 			if self._continue_ then self._continue_ = nil end
 
-			if self:DidCertainBreak() then
+			if DidCertainBreak(self) then
 				brk = true
-				self:ClearBreak()
-			elseif self:DidUncertainBreak() then
+				ClearBreak(self)
+			elseif DidUncertainBreak(self) then
 				uncertain_break = true
-				self:ClearBreak()
+				ClearBreak(self)
 			end
 
 			-- actually, loop twice so that all upvalues have the chance to get bound
@@ -159,7 +165,7 @@ return {
 		end
 
 		if returned_key then
-			self:PopConditionalScope()
+			PopConditionalScope(self)
 			self:PopUncertainLoop()
 		end
 	end,
