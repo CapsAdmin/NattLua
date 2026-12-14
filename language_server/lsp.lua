@@ -464,7 +464,7 @@ end
 do
 	-- how long a compile goes on before the person is told of it, as most are over before it can be read
 	local progress_delay = tonumber(os.getenv("NATTLUA_LSP_PROGRESS_DELAY") or "") or 0.5
-	local progress_token--[[# as string | nil]]
+	local progress_token = nil--[[# as string | nil]]
 
 	function lsp.EndProgress()
 		if not progress_token then return end

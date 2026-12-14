@@ -3606,9 +3606,13 @@ do
 			if text then
 				self.SymbolFilesParsed = self.SymbolFilesParsed + 1
 				local compiler = Compiler(text, "@" .. file, {parser = {skip_import = true}})
+				-- what is wrong with a file that is not looked at is not told, which is written where the server prints, but it
+				-- is a file that can not be read
+				local unreadable = false
+				compiler.OnDiagnostic = function() unreadable = true end
 
 				-- a file that can not be read is left as it was, which is what is wanted of one that is being typed in
-				if compiler:Lex() and compiler:Parse() then
+				if compiler:Lex() and compiler:Parse() and not unreadable then
 					flatten_symbols(build_nodes(self, compiler.Code, compiler.SyntaxTree), nil, symbols, text)
 				elseif entry then
 					symbols = entry.symbols

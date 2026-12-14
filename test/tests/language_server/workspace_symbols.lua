@@ -80,6 +80,18 @@ equal("Function PlainField lib/wrap.lua:6", found("plainfield"))
 equal("", found("hidden"))
 equal("", found("inner"))
 
+-- a file that is not valid is not told of: what is written where the server prints is not for the files that are looked at
+-- in the background
+fs.write(dir .. "/lib/broken.lua", "local x = \nfunction (((\n")
+local written = {}
+local old_write, old_print = io.write, print
+io.write = function(...) written[#written + 1] = table.concat({...}) end
+print = function(...) written[#written + 1] = table.concat({...}, "\t") end
+local ok, err = pcall(helper.GetWorkspaceSymbols, helper, "broken")
+io.write, print = old_write, old_print
+assert(ok, err)
+equal("", table.concat(written))
+
 -- the place of a name is as characters are counted by the editor, which is not bytes
 fs.write(dir .. "/lib/u.lua", "local s = \"é€\"; function go_unicode() end\n")
 local symbol = helper:GetWorkspaceSymbols("go_unicode")[1]
