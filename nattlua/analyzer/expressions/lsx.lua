@@ -1,8 +1,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
-local GetScope = require("nattlua.analyzer.base.scopes").GetScope
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local scopes = require("nattlua.analyzer.base.scopes")
 local Any = require("nattlua.types.any").Any
 local Nil = require("nattlua.types.symbol").Nil
 local Table = require("nattlua.types.table").Table
@@ -20,12 +19,12 @@ return {
 
 		do
 			self:PushCurrentTypeTable(tbl)
-			tbl:SetCreationScope(GetScope(self))
+			tbl:SetCreationScope(scopes.GetScope(self))
 
 			for _, node in ipairs(node.props) do
 				if node.Type == "sub_statement_table_key_value" then
 					local key = LString(node.tokens["identifier"].value)
-					local val = GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or Nil()
+					local val = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or Nil()
 					self:NewIndexOperator(tbl, key, val)
 				end
 			end
@@ -46,7 +45,7 @@ return {
 		self:PopAnalyzerEnvironment()
 
 		if not ret then
-			Error(self, err)
+			error_handling.Error(self, err)
 			return Any()
 		end
 

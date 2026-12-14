@@ -8,11 +8,8 @@ local tostring = tostring
 local ipairs = ipairs
 local tonumber = tonumber
 local table = _G.table
-local PopConditionalScope = require("nattlua.analyzer.control_flow").PopConditionalScope
-local PushConditionalScope = require("nattlua.analyzer.control_flow").PushConditionalScope
-local Assert = require("nattlua.analyzer.base.error_handling").Assert
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
+local control_flow = require("nattlua.analyzer.control_flow")
+local error_handling = require("nattlua.analyzer.base.error_handling")
 local LStringConcat = require("nattlua.types.string").LStringConcat
 local ConstString = require("nattlua.types.string").ConstString
 local String = require("nattlua.types.string").String
@@ -80,7 +77,7 @@ local function metatable_function(
 
 		if tup then return tup:GetWithNumber(1) end
 
-		return Assert(self, tup, err)
+		return error_handling.Assert(self, tup, err)
 	end
 end
 
@@ -609,7 +606,7 @@ local function BinaryWithUnion(
 							world:AddType(res)
 							by_world[pair[3]] = world
 						else
-							Error(self, err)
+							error_handling.Error(self, err)
 						end
 					end
 
@@ -633,7 +630,7 @@ local function BinaryWithUnion(
 					local res, err = Binary(self, node, l_elem, r_elem, op)
 
 					if not res then
-						Error(self, err)
+						error_handling.Error(self, err)
 					elseif res == l_elem and res.Type == "table" then
 						if add_member(new_union, res, seen_l, others_l) then table.insert(others_r, res) end
 					elseif res == r_elem and res.Type == "table" then
@@ -700,24 +697,24 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 			r = Nil()
 		else
 			-- the right side is run when the left side is true, which is what it sees of it
-			PushConditionalScope(self, node, l:IsTruthy(), l:IsFalsy())
+			control_flow.PushConditionalScope(self, node, l:IsTruthy(), l:IsFalsy())
 			if refined then self.narrowing:ApplyExpression(self, refined, true) end
 			r = self:AnalyzeExpression(node.right)
 
-			PopConditionalScope(self)
+			control_flow.PopConditionalScope(self)
 		end
 	elseif op == "??" then
-		l = GetFirstValue(self, self:AnalyzeExpression(node.left))
+		l = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.left))
 
 		if l:IsCertainlyNil() then
-			r = GetFirstValue(self, self:AnalyzeExpression(node.right))
+			r = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.right))
 			return r
 		elseif l:IsCertainlyNotNil() then
 			return l
 		else
-			PushConditionalScope(self, node, l:CanBeNil(), not l:CanBeNil())
-			r = GetFirstValue(self, self:AnalyzeExpression(node.right))
-			PopConditionalScope(self)
+			control_flow.PushConditionalScope(self, node, l:CanBeNil(), not l:CanBeNil())
+			r = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.right))
+			control_flow.PopConditionalScope(self)
 			return Union({l, r}):Simplify()
 		end
 	elseif op == "or" then
@@ -730,14 +727,14 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 			r = Nil()
 		else
 			-- the right side is run when the left side is false, which is what it sees of it
-			local scope = PushConditionalScope(self, node, l:IsTruthy(), l:IsFalsy())
+			local scope = control_flow.PushConditionalScope(self, node, l:IsTruthy(), l:IsFalsy())
 			scope:SetElseConditionalScope(true)
 			if refined then self.narrowing:ApplyExpression(self, refined, false) end
 			self.LEFT_SIDE_OR = l
 			r = self:AnalyzeExpression(node.right)
 			self.LEFT_SIDE_OR = false
 
-			PopConditionalScope(self)
+			control_flow.PopConditionalScope(self)
 		end
 	else
 		l = self:AnalyzeExpression(node.left)
@@ -751,9 +748,9 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 	end
 
 	if self:IsRuntime() then
-		if l.Type == "tuple" then l = GetFirstValue(self, l) or Nil() end
+		if l.Type == "tuple" then l = error_handling.GetFirstValue(self, l) or Nil() end
 
-		if r.Type == "tuple" then r = GetFirstValue(self, r) or Nil() end
+		if r.Type == "tuple" then r = error_handling.GetFirstValue(self, r) or Nil() end
 
 		-- a call of a union of functions gives what each of them returns, which can be a tuple, like (any,)*inf
 		-- or nothing. An expression is the first value of each of them

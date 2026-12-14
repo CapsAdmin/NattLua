@@ -1,10 +1,8 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 local tostring = tostring
 local ipairs = ipairs
-local Assert = require("nattlua.analyzer.base.error_handling").Assert
-local ErrorIfFalse = require("nattlua.analyzer.base.error_handling").ErrorIfFalse
-local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
-local GetScope = require("nattlua.analyzer.base.scopes").GetScope
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local scopes = require("nattlua.analyzer.base.scopes")
 local LNumber = require("nattlua.types.number").LNumber
 local LNumberRange = require("nattlua.types.range").LNumberRange
 local LString = require("nattlua.types.string").LString
@@ -50,7 +48,7 @@ return {
 		if self:IsRuntime() then tbl:SetReferenceId(tostring(tbl:GetData())) end
 
 		self:PushCurrentTypeTable(tbl)
-		tbl:SetCreationScope(GetScope(self))
+		tbl:SetCreationScope(scopes.GetScope(self))
 		-- where the table is made is what it is known by in other analyses of the same file
 		self:MapTypeToNode(tbl, tree)
 		local numerical_index = 0
@@ -65,45 +63,45 @@ return {
 
 				if node.type_expression then
 					self:PushAnalyzerEnvironment("typesystem")
-					local contract = GetFirstValue(self, self:AnalyzeExpression(node.type_expression)) or Nil()
+					local contract = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.type_expression)) or Nil()
 					self:PopAnalyzerEnvironment()
 
 					if node.value_expression then
 						local val = node.value_expression and
-							GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or
+							error_handling.GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or
 							Nil()
-						ErrorIfFalse(self, check_type_against_contract(val, contract))
+						error_handling.ErrorIfFalse(self, check_type_against_contract(val, contract))
 					end
 
 					self:NewIndexOperator(tbl, key, contract)
 				else
-					local val = GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or Nil()
+					local val = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or Nil()
 					self:MapTypeToNode(val, node.value_expression)
 					self:NewIndexOperator(tbl, key, val)
 				end
 			elseif node.Type == "sub_statement_table_expression_value" then
-				local key = GetFirstValue(self, self:AnalyzeExpression(node.key_expression))
+				local key = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.key_expression))
 
 				if node.type_expression then
 					self:PushAnalyzerEnvironment("typesystem")
-					local contract = GetFirstValue(self, self:AnalyzeExpression(node.type_expression)) or Nil()
+					local contract = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.type_expression)) or Nil()
 					self:PopAnalyzerEnvironment()
 
 					if node.value_expression then
 						local val = node.value_expression and
-							GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or
+							error_handling.GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or
 							Nil()
-						ErrorIfFalse(self, check_type_against_contract(val, contract))
+						error_handling.ErrorIfFalse(self, check_type_against_contract(val, contract))
 					end
 
 					self:NewIndexOperator(tbl, key, contract)
 				else
-					local val = Assert(self, GetFirstValue(self, self:AnalyzeExpression(node.value_expression)))
+					local val = error_handling.Assert(self, error_handling.GetFirstValue(self, self:AnalyzeExpression(node.value_expression)))
 					self:NewIndexOperator(tbl, key, val)
 				end
 			elseif node.Type == "sub_statement_table_index_value" then
 				if node.spread then
-					local val = GetFirstValue(self, self:AnalyzeExpression(node.spread.expression))
+					local val = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.spread.expression))
 
 					if val.Type == "table" then
 						for _, kv in ipairs(val:GetData()) do
@@ -136,7 +134,7 @@ return {
 						and
 						node.value_expression.Type ~= "expression_postfix_call"
 					then
-						obj = GetFirstValue(self, obj)
+						obj = error_handling.GetFirstValue(self, obj)
 					end
 
 					if obj.Type == "tuple" then

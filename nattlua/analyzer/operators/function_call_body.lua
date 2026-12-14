@@ -6,21 +6,13 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = ipairs
 local table = _G.table
-local AnalyzeStatementsAndCollectOutputSignatures = require("nattlua.analyzer.control_flow").AnalyzeStatementsAndCollectOutputSignatures
-local GetCallStack = require("nattlua.analyzer.call_stack").GetCallStack
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local GetArgumentNode = require("nattlua.analyzer.base.error_handling").GetArgumentNode
-local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
-local Warning = require("nattlua.analyzer.base.error_handling").Warning
-local CreateAndPushFunctionScope = require("nattlua.analyzer.base.scopes").CreateAndPushFunctionScope
-local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
-local GetDefaultEnvironment = require("nattlua.analyzer.base.environment").GetDefaultEnvironment
-local GetScope = require("nattlua.analyzer.base.scopes").GetScope
-local PopGlobalEnvironment = require("nattlua.analyzer.base.environment").PopGlobalEnvironment
-local PopScope = require("nattlua.analyzer.base.scopes").PopScope
-local PushGlobalEnvironment = require("nattlua.analyzer.base.environment").PushGlobalEnvironment
-local GetMutatedTableValue = require("nattlua.analyzer.mutator_helpers").GetMutatedTableValue
-local MutateTable = require("nattlua.analyzer.mutator_helpers").MutateTable
+local control_flow = require("nattlua.analyzer.control_flow")
+local call_stack = require("nattlua.analyzer.call_stack")
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local scopes = require("nattlua.analyzer.base.scopes")
+local variables = require("nattlua.analyzer.base.variables")
+local environment = require("nattlua.analyzer.base.environment")
+local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
 local error_messages = require("nattlua.error_messages")
 local tablex = require("nattlua.other.tablex")
 local Tuple = require("nattlua.types.tuple").Tuple
@@ -34,7 +26,7 @@ local shared = require("nattlua.types.shared")
 -- a method sees the table it is called on as its contract says while it runs, and what it writes is
 -- written to that table
 local function push_receiver_contract(self--[[#: Analyzer]], arg--[[#: TTable]], contract--[[#: TypeObject]])
-	local env = GetScope(self):GetNearestFunctionScope()
+	local env = scopes.GetScope(self):GetNearestFunctionScope()
 	arg:PushContract(contract)
 	table.insert(env.receiver_snapshots, arg.mutator:Snapshot())
 	arg.mutator:Clear()
@@ -42,7 +34,7 @@ local function push_receiver_contract(self--[[#: Analyzer]], arg--[[#: TTable]],
 end
 
 local function pop_receiver_contracts(self--[[#: Analyzer]])
-	local env = GetScope(self):GetNearestFunctionScope()
+	local env = scopes.GetScope(self):GetNearestFunctionScope()
 
 	if not env.receivers[1] then return end
 
@@ -59,7 +51,7 @@ local function pop_receiver_contracts(self--[[#: Analyzer]])
 			-- what the method wrote is only known as its contract says
 			for _, key in ipairs(written) do
 				local declared = contract:Get(key)
-				MutateTable(self, arg, key, declared and self:NewValueOfType(declared) or Any())
+				mutator_helpers.MutateTable(self, arg, key, declared and self:NewValueOfType(declared) or Any())
 			end
 		else
 			-- the method only looked at it
@@ -241,7 +233,7 @@ local function check_input(self--[[#: Analyzer]], obj--[[#: TypeObject]], input-
 		local ok, reason = check_argument_against_contract(self, arg, contract, i)
 
 		if not ok then
-			Error(self, reason, GetArgumentNode(self, i))
+			error_handling.Error(self, reason, error_handling.GetArgumentNode(self, i))
 		elseif arg and arg.Type == "table" then
 			arg:AddGivenAs(contract)
 		end
@@ -297,7 +289,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 	-- before we call the function we have to compute the new input signature
 	if (obj--[[# as TFunction]]):IsExplicitInputSignature() then
-		CreateAndPushFunctionScope(self, obj)
+		scopes.CreateAndPushFunctionScope(self, obj)
 		self:PushAnalyzerEnvironment("typesystem")
 
 		if is_type_function then
@@ -311,14 +303,14 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				-- local TB = 2
 				-- (a: TA, b: TB)
 				-- this makes the input signature become (a: 1, b: 2) when TA and TB evaluated later on
-				local call_expression = (GetCallStack(self)[1]--[[# as any]]).call_node
+				local call_expression = (call_stack.GetCallStack(self)[1]--[[# as any]]).call_node
 
 				for i, identifier in ipairs(function_node.identifiers_typesystem) do
 					local generic_type = call_expression.expressions_typesystem and
 						call_expression.expressions_typesystem[i] or
 						identifier
 					local T = self:AnalyzeExpression(generic_type)
-					CreateLocalValue(self, identifier.value:GetValueString(), T)
+					variables.CreateLocalValue(self, identifier.value:GetValueString(), T)
 				end
 			else
 				-- without generics we just check the input against the input signature
@@ -326,7 +318,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 				for i, v in ipairs(errors) do
 					local reason, a, b, i = table.unpack(v)
-					Error(self, error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), GetArgumentNode(self, i))
+					error_handling.Error(self, error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), error_handling.GetArgumentNode(self, i))
 				end
 
 				input = new_tup
@@ -377,14 +369,14 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					)
 				then
 					-- this is for ref arguments or untyped functions
-					CreateLocalValue(self, identifier, arg)
+					variables.CreateLocalValue(self, identifier, arg)
 
 					if arg.Type == "any" and arg.Type ~= contract.Type then arg = contract end
 
 					;(obj--[[# as TFunction]]):SetInputModifier(identifier_index, {ref = true})
 					local ok, err = check_argument_against_contract(self, arg, contract, i)
 
-					if not ok then Error(self, error_messages.argument(i, err)) end
+					if not ok then error_handling.Error(self, error_messages.argument(i, err)) end
 
 					signature_override[i] = arg
 				elseif type_expression then
@@ -396,14 +388,14 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 						if not val then
 							val = Any()
-							Error(self, error_messages.argument(i, err))
+							error_handling.Error(self, error_messages.argument(i, err))
 						end
 					else
-						CreateLocalValue(self, identifier, Any())
+						variables.CreateLocalValue(self, identifier, Any())
 						val = self:AnalyzeExpression(type_expression)
 					end
 
-					CreateLocalValue(self, identifier, val)
+					variables.CreateLocalValue(self, identifier, val)
 					signature_override[i] = val
 				end
 
@@ -449,7 +441,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 									end
 
 									if not new then
-										Error(self, err)
+										error_handling.Error(self, err)
 									else
 										(func--[[# as TFunction]]):SetInputSignature(new) -- force copy tables so we don't mutate the contract
 									end
@@ -487,7 +479,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 		end
 
 		self:PopAnalyzerEnvironment()
-		PopScope(self)
+		scopes.PopScope(self)
 
 		-- finally check the input against the generated signature
 		for i = 1, input_signature_length do
@@ -520,7 +512,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 			local ok, reason = check_argument_against_contract(self, arg, contract, i)
 
-			if not ok then Error(self, reason, GetArgumentNode(self, i)) end
+			if not ok then error_handling.Error(self, reason, error_handling.GetArgumentNode(self, i)) end
 
 			if self:IsTypesystem() then
 				if is_generic_function then
@@ -597,15 +589,15 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 	-- crawl the function with the new arguments
 	-- return_result is either a union of tuples or a single tuple
-	local scope = CreateAndPushFunctionScope(self, obj)
+	local scope = scopes.CreateAndPushFunctionScope(self, obj)
 	-- a function with a declared signature is analyzed once for all of its calls, unless it takes something by ref
 	scope.AnalyzedPerCall = not (obj--[[# as TFunction]]):IsExplicitInputSignature() or
 		(obj--[[# as TFunction]]):HasReferenceTypes()
 	function_node.scope = scope
 	obj.scope = scope
-	PushGlobalEnvironment(self, 
+	environment.PushGlobalEnvironment(self, 
 		function_node,
-		GetDefaultEnvironment(self, self:GetCurrentAnalyzerEnvironment()),
+		environment.GetDefaultEnvironment(self, self:GetCurrentAnalyzerEnvironment()),
 		self:GetCurrentAnalyzerEnvironment()
 	)
 	local output_signature
@@ -618,7 +610,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 		then
 			if function_node.self_call then
 				local arg = input:GetWithNumber(1) or Nil()
-				CreateLocalValue(self, "self", arg)
+				variables.CreateLocalValue(self, "self", arg)
 
 				-- if the meta table has @SelfArgument, also create a typesystem self
 				-- so that --[[#type]] blocks see the contract type instead of the concrete value
@@ -641,7 +633,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 						end
 
 						self:PushAnalyzerEnvironment("typesystem")
-						CreateLocalValue(self, "self", self_arg_contract)
+						variables.CreateLocalValue(self, "self", self_arg_contract)
 						self:PopAnalyzerEnvironment()
 					end
 				end
@@ -654,14 +646,14 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 			-- local function foo<|TA, TB|>(a: TA, b: TB) end
 			-- foo<|A, B|>(...)
 			-- create upvalues like TA = A, TB = B so that we can use them in the function arguments and body
-			local call_expression = (GetCallStack(self)[1]--[[# as any]]).call_node
+			local call_expression = (call_stack.GetCallStack(self)[1]--[[# as any]]).call_node
 
 			for i, identifier in ipairs(function_node.identifiers_typesystem) do
 				local generic_expression = call_expression.expressions_typesystem and
 					call_expression.expressions_typesystem[i] or
 					identifier
 				local T = self:AnalyzeExpression(generic_expression)
-				CreateLocalValue(self, identifier.value:GetValueString(), T)
+				variables.CreateLocalValue(self, identifier.value:GetValueString(), T)
 			end
 		end
 
@@ -674,7 +666,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 				if not val then return val, err end
 
-				CreateLocalValue(self, identifier.value:GetValueString(), val)
+				variables.CreateLocalValue(self, identifier.value:GetValueString(), val)
 			else
 				local val
 
@@ -687,7 +679,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				end
 
 				-- this will error down the line if something is wrong with the input signature
-				local upvalue = CreateLocalValue(self, identifier.value:GetValueString(), val)
+				local upvalue = variables.CreateLocalValue(self, identifier.value:GetValueString(), val)
 				upvalue:SetParameterNode(identifier)
 
 				if identifier.type_expression then
@@ -709,12 +701,12 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 	if is_type_function then self:PushAnalyzerEnvironment("typesystem") end
 
-	local returns = AnalyzeStatementsAndCollectOutputSignatures(self, function_node)
+	local returns = control_flow.AnalyzeStatementsAndCollectOutputSignatures(self, function_node)
 
 	if is_type_function then self:PopAnalyzerEnvironment() end
 
-	PopGlobalEnvironment(self, self:GetCurrentAnalyzerEnvironment())
-	PopScope(self)
+	environment.PopGlobalEnvironment(self, self:GetCurrentAnalyzerEnvironment())
+	scopes.PopScope(self)
 	self.narrowing:RemovePersistentNarrowing(scope)
 
 	pop_receiver_contracts(self)
@@ -730,14 +722,14 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					local node = function_node.identifiers[i + 1]
 
 					if node and not node.type_expression then
-						Warning(self, error_messages.untyped_argument(), 2, node.type_expression or node)
+						error_handling.Warning(self, error_messages.untyped_argument(), 2, node.type_expression or node)
 					end
 				elseif
 					function_node.identifiers[i] and
 					not function_node.identifiers[i].type_expression
 				then
 					if not (obj--[[# as TFunction]]):IsInputArgumentsInferred() then
-						Warning(self, error_messages.untyped_argument(), 2, function_node.identifiers[i])
+						error_handling.Warning(self, error_messages.untyped_argument(), 2, function_node.identifiers[i])
 					end
 				end
 			end
@@ -813,7 +805,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					local tbl = Table()
 
 					for _, kv in ipairs(v:GetData()) do
-						tbl:Set(kv.key, GetMutatedTableValue(self, v, kv.key))
+						tbl:Set(kv.key, mutator_helpers.GetMutatedTableValue(self, v, kv.key))
 					end
 
 					-- objects returned by a constructor must keep their methods
@@ -848,7 +840,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 			if err then
 				for i, v in ipairs(err) do
 					local reason, a, b, i = table.unpack(v)
-					Error(self, error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
+					error_handling.Error(self, error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
 				end
 			end
 
@@ -900,14 +892,14 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 				if check then
 					for _, error in ipairs(errors) do
-						Error(self, error)
+						error_handling.Error(self, error)
 					end
 				end
 			else
 				local check = true
 
 				if output.Type == "tuple" and output:HasOneValue() then
-					local val = GetFirstValue(self, output) or Nil()
+					local val = error_handling.GetFirstValue(self, output) or Nil()
 
 					if val.Type == "union" and val:GetCardinality() == 0 then
 						check = false
@@ -926,7 +918,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 							local returned = function_node.expressions
 							local at = returned and (returned[i] or returned[#returned])
 							self:PushCurrentExpression(at or function_node.return_types and function_node.return_types[i])
-							Error(self, error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
+							error_handling.Error(self, error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
 							self:PopCurrentExpression()
 							self:PopCurrentStatement()
 						end

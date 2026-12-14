@@ -3,14 +3,9 @@
 -- the kinds of nodes that make a function
 --[[#local type FunctionNode = Nodes["expression_function"] | Nodes["expression_short_function"] | Nodes["expression_analyzer_function"] | Nodes["expression_type_function"] | Nodes["expression_function_signature"] | Nodes["statement_local_function"] | Nodes["statement_local_analyzer_function"] | Nodes["statement_local_type_function"] | Nodes["statement_function"] | Nodes["statement_analyzer_function"] | Nodes["statement_type_function"] ]]
 local tostring = tostring
-local Assert = require("nattlua.analyzer.base.error_handling").Assert
-local FatalError = require("nattlua.analyzer.base.error_handling").FatalError
-local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
-local CreateAndPushFunctionScope = require("nattlua.analyzer.base.scopes").CreateAndPushFunctionScope
-local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
-local GetScope = require("nattlua.analyzer.base.scopes").GetScope
-local IncrementUpvaluePosition = require("nattlua.analyzer.base.scopes").IncrementUpvaluePosition
-local PopScope = require("nattlua.analyzer.base.scopes").PopScope
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local scopes = require("nattlua.analyzer.base.scopes")
+local variables = require("nattlua.analyzer.base.variables")
 local Union = require("nattlua.types.union").Union
 local Table = require("nattlua.types.table").Table
 local Nil = require("nattlua.types.symbol").Nil
@@ -53,7 +48,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 		node.expression.Type == "expression_binary_operator"
 	then
 		self:PushAnalyzerEnvironment("runtime")
-		local val = GetFirstValue(self, self:AnalyzeExpression(node.expression.left))
+		local val = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.expression.left))
 		self:PopAnalyzerEnvironment()
 
 		if val then
@@ -67,7 +62,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 				args[1] = Union({Any(), val})
 			end
 
-			self:MapTypeToNode(CreateLocalValue(self, "self", args[1]), node.expression.left)
+			self:MapTypeToNode(variables.CreateLocalValue(self, "self", args[1]), node.expression.left)
 		end
 	end
 
@@ -83,7 +78,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 			-- stem type so that we can allow
 			-- function(x: foo<x>): nil
 			local ident = key.value:GetValueString()
-			CreateLocalValue(self, ident, Any(), false, key)
+			variables.CreateLocalValue(self, ident, Any(), false, key)
 
 			if key.type_expression then
 				if key.modifiers then
@@ -97,7 +92,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 				args[i] = Any()
 			end
 
-			CreateLocalValue(self, ident, assert(args[i]), false, key)
+			variables.CreateLocalValue(self, ident, assert(args[i]), false, key)
 		end
 	elseif
 		node.Type == "statement_analyzer_function" or
@@ -112,15 +107,15 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 			for i, generic_type in ipairs(node.identifiers_typesystem) do
 				if generic_type.identifier and not generic_type.identifier.sub_type == "..." then
 					self:MapTypeToNode(
-						GetFirstValue(self, 
-							CreateLocalValue(self, generic_type.identifier:GetValueString(), self:AnalyzeExpression(generic_type)) or
+						error_handling.GetFirstValue(self, 
+							variables.CreateLocalValue(self, generic_type.identifier:GetValueString(), self:AnalyzeExpression(generic_type)) or
 								Nil()
 						),
 						generic_type
 					)
 				elseif generic_type.type_expression then
 					self:MapTypeToNode(
-						CreateLocalValue(self, generic_type.value:GetValueString(), Any()),
+						variables.CreateLocalValue(self, generic_type.value:GetValueString(), Any()),
 						generic_type
 					)
 				end
@@ -145,12 +140,12 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 			end
 
 			if key.identifier and key.identifier.sub_type ~= "..." then
-				args[i] = GetFirstValue(self, self:AnalyzeExpression(key))
-				self:MapTypeToNode(CreateLocalValue(self, key.identifier:GetValueString(), args[i]), key)
+				args[i] = error_handling.GetFirstValue(self, self:AnalyzeExpression(key))
+				self:MapTypeToNode(variables.CreateLocalValue(self, key.identifier:GetValueString(), args[i]), key)
 			elseif key.Type == "expression_vararg" then
 				args[i] = self:AnalyzeExpression(key)
 			elseif key.type_expression then
-				self:MapTypeToNode(CreateLocalValue(self, key.value:GetValueString(), Any()), key)
+				self:MapTypeToNode(variables.CreateLocalValue(self, key.value:GetValueString(), Any()), key)
 				args[i] = self:AnalyzeExpression(key.type_expression)
 			elseif key.Type == "expression_value" then
 				if node.Type == "expression_function_signature" then
@@ -175,7 +170,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 					-- function(mytuple): string
 					return obj, typed_self
 				else
-					local val = Assert(self, obj)
+					local val = error_handling.Assert(self, obj)
 
 					-- in case the tuple is empty
 					if val then args[i] = val end
@@ -183,7 +178,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 			end
 		end
 	else
-		FatalError(self, "unhandled statement " .. tostring(node))
+		error_handling.FatalError(self, "unhandled statement " .. tostring(node))
 	end
 
 	return Tuple(args), typed_self
@@ -255,17 +250,17 @@ end
 return {
 	AnalyzeFunction = function(self--[[#: Analyzer]], node--[[#: FunctionNode]])
 		local obj = Function()
-		obj:SetUpvaluePosition(IncrementUpvaluePosition(self))
-		obj:SetScope(GetScope(self))
+		obj:SetUpvaluePosition(scopes.IncrementUpvaluePosition(self))
+		obj:SetScope(scopes.GetScope(self))
 		obj:SetInputIdentifiers(node.identifiers)
 		self:PushCurrentTypeFunction(obj)
-		CreateAndPushFunctionScope(self, obj)
+		scopes.CreateAndPushFunctionScope(self, obj)
 		self:PushAnalyzerEnvironment("typesystem")
 		local input_signature, typed_self = analyze_arguments(self, node, obj)
 		obj:SetInputSignature(input_signature)
 		obj:SetOutputSignature(analyze_return_types(self, node, obj))
 		self:PopAnalyzerEnvironment()
-		PopScope(self)
+		scopes.PopScope(self)
 		self:PopCurrentTypeFunction()
 
 		if

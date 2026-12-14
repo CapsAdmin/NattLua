@@ -15,21 +15,12 @@ local type = _G.type
 local io = io
 local xpcall = _G.xpcall
 local load = loadstring or load
-local AnalyzeStatementsAndCollectOutputSignatures = require("nattlua.analyzer.control_flow").AnalyzeStatementsAndCollectOutputSignatures
-local GetCallStack = require("nattlua.analyzer.call_stack").GetCallStack
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local ErrorIfFalse = require("nattlua.analyzer.base.error_handling").ErrorIfFalse
-local ReportConstantIfExpressions = require("nattlua.analyzer.base.error_handling").ReportConstantIfExpressions
-local CreateAndPushFunctionScope = require("nattlua.analyzer.base.scopes").CreateAndPushFunctionScope
-local CreateAndPushModuleScope = require("nattlua.analyzer.base.scopes").CreateAndPushModuleScope
-local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
-local GetDefaultEnvironment = require("nattlua.analyzer.base.environment").GetDefaultEnvironment
-local GetGlobalEnvironment = require("nattlua.analyzer.base.environment").GetGlobalEnvironment
-local GetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").GetLocalOrGlobalValue
-local PopGlobalEnvironment = require("nattlua.analyzer.base.environment").PopGlobalEnvironment
-local PopScope = require("nattlua.analyzer.base.scopes").PopScope
-local PushGlobalEnvironment = require("nattlua.analyzer.base.environment").PushGlobalEnvironment
-local SetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").SetLocalOrGlobalValue
+local control_flow = require("nattlua.analyzer.control_flow")
+local call_stack = require("nattlua.analyzer.call_stack")
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local scopes = require("nattlua.analyzer.base.scopes")
+local variables = require("nattlua.analyzer.base.variables")
+local environment = require("nattlua.analyzer.base.environment")
 local LString = require("nattlua.types.string").LString
 local ConstString = require("nattlua.types.string").ConstString
 local Tuple = require("nattlua.types.tuple").Tuple
@@ -57,14 +48,14 @@ return function(META--[[#: ref any]])
 		local argument_tuple = a and
 			Tuple{a, b, c, d, e, f} or
 			Tuple{a, b, c, d, e, f}:AddRemainder(Tuple({Any()}):SetRepeat(math.huge))
-		CreateAndPushModuleScope(self)
-		PushGlobalEnvironment(self, statement, GetDefaultEnvironment(self, "runtime"), "runtime")
-		PushGlobalEnvironment(self, statement, GetDefaultEnvironment(self, "typesystem"), "typesystem")
-		local g = GetGlobalEnvironment(self, "typesystem")
+		scopes.CreateAndPushModuleScope(self)
+		environment.PushGlobalEnvironment(self, statement, environment.GetDefaultEnvironment(self, "runtime"), "runtime")
+		environment.PushGlobalEnvironment(self, statement, environment.GetDefaultEnvironment(self, "typesystem"), "typesystem")
+		local g = environment.GetGlobalEnvironment(self, "typesystem")
 		g:Set(ConstString("_G"), g)
 		self:PushAnalyzerEnvironment("runtime")
-		CreateLocalValue(self, "...", argument_tuple)
-		local ret = AnalyzeStatementsAndCollectOutputSignatures(self, statement)
+		variables.CreateLocalValue(self, "...", argument_tuple)
+		local ret = control_flow.AnalyzeStatementsAndCollectOutputSignatures(self, statement)
 		local union = Union()
 
 		for _, ret in ipairs(ret) do
@@ -81,9 +72,9 @@ return function(META--[[#: ref any]])
 
 		local analyzed_return = union:Simplify()
 		self:PopAnalyzerEnvironment()
-		PopGlobalEnvironment(self, "runtime")
-		PopGlobalEnvironment(self, "typesystem")
-		PopScope(self)
+		environment.PopGlobalEnvironment(self, "runtime")
+		environment.PopGlobalEnvironment(self, "typesystem")
+		scopes.PopScope(self)
 		context:PopCurrentAnalyzer()
 		self.analyzed_root_statements[statement] = analyzed_return
 		self:PopCurrentStatement()
@@ -129,15 +120,15 @@ return function(META--[[#: ref any]])
 				end
 			end
 			-- it is not called from anywhere, what it does is not done where it is analyzed
-			local scope = CreateAndPushFunctionScope(self, obj)
+			local scope = scopes.CreateAndPushFunctionScope(self, obj)
 			scope.CallerScope = false
 			scope.UncalledFunctionScope = true
 			self:PushCurrentStatement(obj:GetFunctionBodyNode())
 			table_insert(self.uncalled_functions, obj:GetFunctionBodyNode())
-			ErrorIfFalse(self, self:Call(obj, arguments, obj:GetFunctionBodyNode()))
+			error_handling.ErrorIfFalse(self, self:Call(obj, arguments, obj:GetFunctionBodyNode()))
 			table.remove(self.uncalled_functions)
 			self:PopCurrentStatement()
-			PopScope(self)
+			scopes.PopScope(self)
 		end
 
 		function META:AddToUnreachableCodeAnalysis(obj)
@@ -147,7 +138,7 @@ return function(META--[[#: ref any]])
 
 		function META:AnalyzeUnreachableCode()
 			if not self.deferred_calls then
-				ReportConstantIfExpressions(self)
+				error_handling.ReportConstantIfExpressions(self)
 				return
 			end
 
@@ -213,7 +204,7 @@ return function(META--[[#: ref any]])
 
 			self.processing_deferred_calls = false
 			self.deferred_calls = false
-			ReportConstantIfExpressions(self)
+			error_handling.ReportConstantIfExpressions(self)
 			context:PopCurrentAnalyzer()
 		end
 	end
@@ -369,11 +360,11 @@ return function(META--[[#: ref any]])
 
 			if not ok then
 				local err = assert(a)
-				local stack = GetCallStack(self)
+				local stack = call_stack.GetCallStack(self)
 
 				if stack[1] then self:PushCurrentExpression(stack[#stack].call_node) end
 
-				Error(self, error_messages.analyzer_error(err, traceback))
+				error_handling.Error(self, error_messages.analyzer_error(err, traceback))
 
 				if stack[1] then self:PopCurrentExpression() end
 
@@ -390,14 +381,14 @@ return function(META--[[#: ref any]])
 
 			function scope_meta.__index(self--[[#: any]], key--[[#: string]])
 				self.analyzer:PushAnalyzerEnvironment(self.env)
-				local val = GetLocalOrGlobalValue(self.analyzer, LString(key), self.scope)
+				local val = variables.GetLocalOrGlobalValue(self.analyzer, LString(key), self.scope)
 				self.analyzer:PopAnalyzerEnvironment()
 				return val
 			end
 
 			function scope_meta.__newindex(self--[[#: any]], key--[[#: string]], val--[[#: TypeObject]])
 				self.analyzer:PushAnalyzerEnvironment(self.env)
-				SetLocalOrGlobalValue(self.analyzer, LString(key), val, self.scope)
+				variables.SetLocalOrGlobalValue(self.analyzer, LString(key), val, self.scope)
 				self.analyzer:PopAnalyzerEnvironment()
 			end
 
@@ -422,7 +413,7 @@ return function(META--[[#: ref any]])
 				-- this is very internal-ish code
 				-- not sure what a nice interface for this really should be yet
 				self:PushAnalyzerEnvironment("typesystem")
-				local generics_func = GetLocalOrGlobalValue(self, name)
+				local generics_func = variables.GetLocalOrGlobalValue(self, name)
 
 				if not generics_func then
 					self:PopAnalyzerEnvironment()
@@ -446,7 +437,7 @@ return function(META--[[#: ref any]])
 
 		function META:GetCallInfo(level)
 			level = level or 1
-			local stack = GetCallStack(self)
+			local stack = call_stack.GetCallStack(self)
 
 			if not stack[level] then return end
 
@@ -472,7 +463,7 @@ return function(META--[[#: ref any]])
 			from = from or 1
 			local out = {}
 
-			for i, v in ipairs(GetCallStack(self)) do
+			for i, v in ipairs(call_stack.GetCallStack(self)) do
 				if v.call_node and i >= from then
 					local start, stop = v.call_node:GetStartStop()
 

@@ -6,16 +6,9 @@
 local ipairs = ipairs
 local tostring = tostring
 local table = _G.table
-local Assert = require("nattlua.analyzer.base.error_handling").Assert
-local AssertWithNode = require("nattlua.analyzer.base.error_handling").AssertWithNode
-local ErrorIfFalse = require("nattlua.analyzer.base.error_handling").ErrorIfFalse
-local FatalError = require("nattlua.analyzer.base.error_handling").FatalError
-local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
-local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
-local FindLocalUpvalue = require("nattlua.analyzer.base.variables").FindLocalUpvalue
-local GetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").GetLocalOrGlobalValue
-local GetScope = require("nattlua.analyzer.base.scopes").GetScope
-local SetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").SetLocalOrGlobalValue
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local variables = require("nattlua.analyzer.base.variables")
+local scopes = require("nattlua.analyzer.base.scopes")
 local ConstString = require("nattlua.types.string").ConstString
 local refinement = require("nattlua.analyzer.refinement")
 local Union = require("nattlua.types.union").Union
@@ -106,7 +99,7 @@ return {
 				-- foo.bar = *
 				left[left_pos] = self:AnalyzeExpression(exp_key.right)
 			else
-				FatalError(self, "unhandled assignment expression " .. tostring(exp_key:Render()))
+				error_handling.FatalError(self, "unhandled assignment expression " .. tostring(exp_key:Render()))
 			end
 		end
 
@@ -337,7 +330,7 @@ return {
 
 					-- point at the value that doesn't fit, or at the declaration when it isn't one to one
 					self:PushCurrentExpression(statement.right[left_pos] or exp_key)
-					ErrorIfFalse(self, check_type_against_contract(val, contract))
+					error_handling.ErrorIfFalse(self, check_type_against_contract(val, contract))
 					self:PopCurrentExpression()
 				else
 					if contract.Type == "tuple" and contract:HasOneValue() then
@@ -400,7 +393,7 @@ return {
 				end
 
 				-- local assignment: local a = 1
-				local result_upvalue = CreateLocalValue(self, exp_key.value:GetValueString(), val, immutable, exp_key, tuple_sources[left_pos])
+				local result_upvalue = variables.CreateLocalValue(self, exp_key.value:GetValueString(), val, immutable, exp_key, tuple_sources[left_pos])
 
 				if exp_key.type_expression then
 					result_upvalue:SetDeclaredContract(val:GetContract() or false)
@@ -444,11 +437,11 @@ return {
 					-- Analyze the object once
 					local obj = self:AnalyzeExpression(obj_expr)
 					-- Get the current value at obj[field_name]
-					local field_val = Assert(self, self:IndexOperator(obj, ConstString(field_name)))
+					local field_val = error_handling.Assert(self, self:IndexOperator(obj, ConstString(field_name)))
 					-- Analyze the right side
 					local right_val = self:AnalyzeExpression(statement.right[1])
 					-- Apply the binary operation
-					local result = AssertWithNode(self, exp_key, BinaryWithUnion(self, exp_key, field_val, right_val, base_op))
+					local result = error_handling.AssertWithNode(self, exp_key, BinaryWithUnion(self, exp_key, field_val, right_val, base_op))
 					-- Write result back
 					self:PushCurrentExpression(statement.left[1])
 					self:NewIndexOperator(obj, ConstString(field_name), result)
@@ -478,10 +471,10 @@ return {
 						-- Analyze the object once
 						local obj = self:AnalyzeExpression(obj_expr)
 
-						if self:IsRuntime() then idx_key = GetFirstValue(self, idx_key) or Nil() end
+						if self:IsRuntime() then idx_key = error_handling.GetFirstValue(self, idx_key) or Nil() end
 
 						-- Read current value at obj[idx_key]
-						local current_val = Assert(self, self:IndexOperator(obj, idx_key))
+						local current_val = error_handling.Assert(self, self:IndexOperator(obj, idx_key))
 						-- Create binary operator: current_val op right
 						local bop = {
 							Type = "expression_binary_operator",
@@ -505,7 +498,7 @@ return {
 						-- We need to analyze the binary op with current_val as the left operand
 						-- Reuse BinaryWithUnion pattern: analyze left and right, then combine
 						local right_val = self:AnalyzeExpression(statement.right[1])
-						local result = AssertWithNode(self, bop, BinaryWithUnion(self, bop, current_val, right_val, base_op))
+						local result = error_handling.AssertWithNode(self, bop, BinaryWithUnion(self, bop, current_val, right_val, base_op))
 						-- Write result back
 						self:PushCurrentExpression(statement.left[1])
 						self:NewIndexOperator(obj, idx_key, result)
@@ -535,29 +528,29 @@ return {
 						parent = statement,
 					}--[[# as Nodes["expression_binary_operator"] ]] -- what the binary operation reads of a node is what is set here
 					-- Analyze the binary operation to get the result type
-					local result = AssertWithNode(self, bop, Binary(self, bop))
+					local result = error_handling.AssertWithNode(self, bop, Binary(self, bop))
 					-- Assign the result back to the variable
 					val = result
-					SetLocalOrGlobalValue(self, key, val, nil, exp_key)
+					variables.SetLocalOrGlobalValue(self, key, val, nil, exp_key)
 					self:MapTypeToNode(val, exp_key)
 				elseif exp_key.Type == "expression_value" then
 					-- plain assignment: a = 1
 					if self:IsRuntime() then -- check for any previous upvalues
 						-- what the variable was declared with says what it can be, not what it is narrowed to here
-						local upvalue = FindLocalUpvalue(self, key)
+						local upvalue = variables.FindLocalUpvalue(self, key)
 						local contract
 
 						if upvalue then
 							contract = upvalue:GetDeclaredContract()
 						else
-							local existing_value = GetLocalOrGlobalValue(self, key)
+							local existing_value = variables.GetLocalOrGlobalValue(self, key)
 							contract = existing_value and existing_value:GetContract()
 						end
 
 						-- nothing, from code that is not reached with any value, is not checked against it
 						if contract and not (val.Type == "union" and val:IsEmpty()) then
 							if contract.Type == "tuple" then
-								contract = GetFirstValue(self, contract)
+								contract = error_handling.GetFirstValue(self, contract)
 							end
 
 							if contract then
@@ -588,7 +581,7 @@ return {
 								end
 
 								self:PushCurrentExpression(exp_key)
-								ErrorIfFalse(self, check_type_against_contract(val, contract))
+								error_handling.ErrorIfFalse(self, check_type_against_contract(val, contract))
 								self:PopCurrentExpression()
 
 								if lens then
@@ -603,7 +596,7 @@ return {
 					-- local type T = deferred declares T before what it is, which this says. What was made with T
 					-- before has the deferred, which is what it says from now on
 					if self:IsTypesystem() then
-						local declared = FindLocalUpvalue(self, key)
+						local declared = variables.FindLocalUpvalue(self, key)
 						local existing = declared and declared:GetValue()
 
 						if existing and existing.Type == "deferred" and not existing:IsResolved() then
@@ -611,7 +604,7 @@ return {
 						end
 					end
 
-					local val = SetLocalOrGlobalValue(self, key, val, nil, exp_key, tuple_sources[left_pos])
+					local val = variables.SetLocalOrGlobalValue(self, key, val, nil, exp_key, tuple_sources[left_pos])
 
 					if val and val.Type == "upvalue" and tuple_sources[left_pos] then
 						table.insert(tuple_members, {upvalue = val, source = tuple_sources[left_pos]})
@@ -625,9 +618,9 @@ return {
 					if false and val then
 						-- this is used for tracking function dependencies
 						if val.Type == "upvalue" then
-							GetScope(self):AddDependency(val)
+							scopes.GetScope(self):AddDependency(val)
 						else
-							GetScope(self):AddDependency{key = key, val = val}
+							scopes.GetScope(self):AddDependency{key = key, val = val}
 						end
 					end
 				else
@@ -635,7 +628,7 @@ return {
 					-- index assignment: foo[a] = 1
 					local obj = self:AnalyzeExpression(exp_key.left)
 
-					if self:IsRuntime() then key = GetFirstValue(self, key) or Nil() end
+					if self:IsRuntime() then key = error_handling.GetFirstValue(self, key) or Nil() end
 
 					self:PushCurrentExpression(exp_key)
 					self:NewIndexOperator(obj, key, val)

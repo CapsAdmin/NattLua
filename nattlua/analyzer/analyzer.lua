@@ -1,21 +1,13 @@
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
-local AnalyzeStatements = require("nattlua.analyzer.control_flow").AnalyzeStatements
-local Break = require("nattlua.analyzer.control_flow").Break
-local Continue = require("nattlua.analyzer.control_flow").Continue
-local Return = require("nattlua.analyzer.control_flow").Return
-local Assert = require("nattlua.analyzer.base.error_handling").Assert
-local AssertWithNode = require("nattlua.analyzer.base.error_handling").AssertWithNode
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local FatalError = require("nattlua.analyzer.base.error_handling").FatalError
-local GetDiagnostics = require("nattlua.analyzer.base.error_handling").GetDiagnostics
-local Warning = require("nattlua.analyzer.base.error_handling").Warning
-local CreateAndPushScope = require("nattlua.analyzer.base.scopes").CreateAndPushScope
-local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
-local GetScope = require("nattlua.analyzer.base.scopes").GetScope
-local PopScope = require("nattlua.analyzer.base.scopes").PopScope
-local SetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").SetLocalOrGlobalValue
+local control_flow = require("nattlua.analyzer.control_flow")
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local scopes = require("nattlua.analyzer.base.scopes")
+local variables = require("nattlua.analyzer.base.variables")
+local environment = require("nattlua.analyzer.base.environment")
+local call_stack = require("nattlua.analyzer.call_stack")
+local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
 local class = require("nattlua.other.class")
 local tostring = tostring
 local error = error
@@ -23,65 +15,44 @@ local setmetatable = setmetatable
 local ipairs = ipairs
 require("nattlua.types.types").Initialize()
 local META = require("nattlua.analyzer.meta")
-do
-	local scopes = require("nattlua.analyzer.base.scopes")
-	META.CreateAndPushFunctionScope = scopes.CreateAndPushFunctionScope
-	META.CreateAndPushModuleScope = scopes.CreateAndPushModuleScope
-	META.GetScope = scopes.GetScope
-end
-do
-	local variables = require("nattlua.analyzer.base.variables")
-	META.FindLocalUpvalue = variables.FindLocalUpvalue
-	META.GetLocalOrGlobalValue = variables.GetLocalOrGlobalValue
-	META.SetLocalOrGlobalValue = variables.SetLocalOrGlobalValue
-end
-do
-	local environment = require("nattlua.analyzer.base.environment")
-	META.GetDefaultEnvironment = environment.GetDefaultEnvironment
-	META.GetGlobalEnvironment = environment.GetGlobalEnvironment
-	META.GetGlobalEnvironmentOverride = environment.GetGlobalEnvironmentOverride
-	META.PopGlobalEnvironment = environment.PopGlobalEnvironment
-	META.PushGlobalEnvironment = environment.PushGlobalEnvironment
-	META.SetDefaultEnvironment = environment.SetDefaultEnvironment
-	META.SetEnvironmentOverride = environment.SetEnvironmentOverride
-end
-do
-	local error_handling = require("nattlua.analyzer.base.error_handling")
-	META.Assert = error_handling.Assert
-	META.AssertFallback = error_handling.AssertFallback
-	META.AssertFatal = error_handling.AssertFatal
-	META.Error = error_handling.Error
-	META.ErrorIfFalse = error_handling.ErrorIfFalse
-	META.FatalError = error_handling.FatalError
-	META.GetDiagnostics = error_handling.GetDiagnostics
-	META.GetFirstValue = error_handling.GetFirstValue
-	META.PopProtectedCall = error_handling.PopProtectedCall
-	META.PushProtectedCall = error_handling.PushProtectedCall
-	META.ReportUnusedUpvalues = error_handling.ReportUnusedUpvalues
-	META.Warning = error_handling.Warning
-end
-do
-	local call_stack = require("nattlua.analyzer.call_stack")
-	META.GetCallStack = call_stack.GetCallStack
-end
-do
-	local control_flow = require("nattlua.analyzer.control_flow")
-	META.AssertError = control_flow.AssertError
-	META.IsDefinetlyReachable = control_flow.IsDefinetlyReachable
-	META.IsInBreakUncertainty = control_flow.IsInBreakUncertainty
-	META.NarrowByAssertion = control_flow.NarrowByAssertion
-	META.Print = control_flow.Print
-	META.ThrowError = control_flow.ThrowError
-	META.ThrowSilentError = control_flow.ThrowSilentError
-end
+META.CreateAndPushFunctionScope = scopes.CreateAndPushFunctionScope
+META.CreateAndPushModuleScope = scopes.CreateAndPushModuleScope
+META.GetScope = scopes.GetScope
+META.FindLocalUpvalue = variables.FindLocalUpvalue
+META.GetLocalOrGlobalValue = variables.GetLocalOrGlobalValue
+META.SetLocalOrGlobalValue = variables.SetLocalOrGlobalValue
+META.GetDefaultEnvironment = environment.GetDefaultEnvironment
+META.GetGlobalEnvironment = environment.GetGlobalEnvironment
+META.GetGlobalEnvironmentOverride = environment.GetGlobalEnvironmentOverride
+META.PopGlobalEnvironment = environment.PopGlobalEnvironment
+META.PushGlobalEnvironment = environment.PushGlobalEnvironment
+META.SetDefaultEnvironment = environment.SetDefaultEnvironment
+META.SetEnvironmentOverride = environment.SetEnvironmentOverride
+META.Assert = error_handling.Assert
+META.AssertFallback = error_handling.AssertFallback
+META.AssertFatal = error_handling.AssertFatal
+META.Error = error_handling.Error
+META.ErrorIfFalse = error_handling.ErrorIfFalse
+META.FatalError = error_handling.FatalError
+META.GetDiagnostics = error_handling.GetDiagnostics
+META.GetFirstValue = error_handling.GetFirstValue
+META.PopProtectedCall = error_handling.PopProtectedCall
+META.PushProtectedCall = error_handling.PushProtectedCall
+META.ReportUnusedUpvalues = error_handling.ReportUnusedUpvalues
+META.Warning = error_handling.Warning
+META.GetCallStack = call_stack.GetCallStack
+META.AssertError = control_flow.AssertError
+META.IsDefinetlyReachable = control_flow.IsDefinetlyReachable
+META.IsInBreakUncertainty = control_flow.IsInBreakUncertainty
+META.NarrowByAssertion = control_flow.NarrowByAssertion
+META.Print = control_flow.Print
+META.ThrowError = control_flow.ThrowError
+META.ThrowSilentError = control_flow.ThrowSilentError
 require("nattlua.analyzer.base.base_analyzer")(META)
-do
-	local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
-	META.GetArrayLengthFromTable = mutator_helpers.GetArrayLengthFromTable
-	META.GetMutatedTableValue = mutator_helpers.GetMutatedTableValue
-	META.GetMutatedUpvalue = mutator_helpers.GetMutatedUpvalue
-	META.MutateTable = mutator_helpers.MutateTable
-end
+META.GetArrayLengthFromTable = mutator_helpers.GetArrayLengthFromTable
+META.GetMutatedTableValue = mutator_helpers.GetMutatedTableValue
+META.GetMutatedUpvalue = mutator_helpers.GetMutatedUpvalue
+META.MutateTable = mutator_helpers.MutateTable
 require("nattlua.analyzer.operators.index").Index(META)
 require("nattlua.analyzer.operators.newindex").NewIndex(META)
 require("nattlua.analyzer.operators.call").Call(META)
@@ -200,21 +171,21 @@ do
 		elseif node.Type == "statement_while" then
 			AnalyzeWhile(self, node)
 		elseif node.Type == "statement_do" then
-			CreateAndPushScope(self):SetStatement(node)
-			AnalyzeStatements(self, node.statements)
-			PopScope(self)
+			scopes.CreateAndPushScope(self):SetStatement(node)
+			control_flow.AnalyzeStatements(self, node.statements)
+			scopes.PopScope(self)
 		elseif node.Type == "statement_repeat" then
 			AnalyzeRepeat(self, node)
 		elseif node.Type == "statement_return" then
-			Return(self, node, rejoin_tuple_siblings(self:AnalyzeExpressions(node.expressions)))
+			control_flow.Return(self, node, rejoin_tuple_siblings(self:AnalyzeExpressions(node.expressions)))
 		elseif node.Type == "statement_break" then
-			Break(self)
+			control_flow.Break(self)
 		elseif node.Type == "statement_call_expression" then
 			self:AnalyzeExpression(node.value)
 		elseif node.Type == "statement_continue" then
-			Continue(self)
+			control_flow.Continue(self)
 		elseif node.Type == "statement_goto" then
-			if jumps_to_end_of_loop(node) then Continue(self) end
+			if jumps_to_end_of_loop(node) then control_flow.Continue(self) end
 		elseif
 			node.Type == "statement_destructure_assignment" or
 			node.Type == "statement_local_destructure_assignment"
@@ -228,7 +199,7 @@ do
 			self:PushAnalyzerEnvironment(node.Type == "statement_local_function" and "runtime" or "typesystem")
 			local val = AnalyzeFunction(self, node)
 			local ident_token = node.tokens["identifier"]
-			local upvalue = CreateLocalValue(self, ident_token:GetValueString(), val, false, ident_token)
+			local upvalue = variables.CreateLocalValue(self, ident_token:GetValueString(), val, false, ident_token)
 			self:MapTypeToNode(val, ident_token)
 			self:MapTypeToNode(upvalue, ident_token)
 			self:PopAnalyzerEnvironment()
@@ -249,7 +220,7 @@ do
 			else
 				local key = ConstString(key_node.value:GetValueString())
 				local val = AnalyzeFunction(self, node)
-				SetLocalOrGlobalValue(self, key, val, nil, key_node)
+				variables.SetLocalOrGlobalValue(self, key, val, nil, key_node)
 				self:MapTypeToNode(val, key_node)
 			end
 
@@ -259,7 +230,7 @@ do
 		elseif node.Type == "statement_numeric_for" then
 			AnalyzeNumericFor(self, node)
 		elseif node.Type == "statement_analyzer_debug_code" then
-			self:CallLuaTypeFunction(node.compiled_function, GetScope(self), {})
+			self:CallLuaTypeFunction(node.compiled_function, scopes.GetScope(self), {})
 		elseif
 			node.Type ~= "statement_end_of_file" and
 			node.Type ~= "statement_semicolon" and
@@ -269,10 +240,10 @@ do
 			node.Type ~= "statement_goto" and
 			node.Type ~= "statement_error"
 		then
-			FatalError(self, "unhandled statement: " .. tostring(node))
+			error_handling.FatalError(self, "unhandled statement: " .. tostring(node))
 		end
 
-		node.scope = GetScope(self)
+		node.scope = scopes.GetScope(self)
 		self:PopAnalyzerEnvironment()
 		self:PopCurrentStatement()
 	end
@@ -301,13 +272,13 @@ do
 		if node.Type == "expression_value" then
 			return AnalyzeAtomicValue(self, node)
 		elseif node.Type == "expression_binary_operator" then
-			return AssertWithNode(self, node, Binary(self, node))
+			return error_handling.AssertWithNode(self, node, Binary(self, node))
 		elseif node.Type == "expression_prefix_operator" then
-			return Assert(self, Prefix(self, node))
+			return error_handling.Assert(self, Prefix(self, node))
 		elseif node.Type == "expression_postfix_call" then
 			return AnalyzePostfixCall(self, node)
 		elseif node.Type == "expression_postfix_expression_index" then
-			return Assert(self, 
+			return error_handling.Assert(self, 
 				self:IndexOperator(
 					self:AnalyzeExpression(node.left),
 					self:AnalyzeExpression(node.expression)
@@ -335,7 +306,7 @@ do
 		elseif node.Type == "expression_empty_union" then
 			return Union()
 		elseif node.Type == "expression_ternary" then
-			return Assert(self, AnalyzeTernary(self, node))
+			return error_handling.Assert(self, AnalyzeTernary(self, node))
 		elseif node.Type == "expression_tuple" then
 			local tup = Tuple():SetUnpackable(true)
 			self:PushCurrentTypeTuple(tup)
@@ -349,7 +320,7 @@ do
 			return Any()
 		end
 
-		FatalError(self, "unhandled expression " .. node.Type)
+		error_handling.FatalError(self, "unhandled expression " .. node.Type)
 	end
 
 	function META:AnalyzeTypeExpression(node--[[#: Node]], parent_obj--[[#: TypeObject]], new_table--[[#: boolean]])--[[#: TypeObject]]
@@ -461,7 +432,7 @@ do
 		local obj, err = self:AnalyzeRuntimeExpression(node)
 
 		if not obj then
-			Error(self, err)
+			error_handling.Error(self, err)
 			obj = Any()
 		end
 
@@ -490,7 +461,7 @@ do
 		end
 
 		node:AssociateType(obj)
-		node.scope = GetScope(self)
+		node.scope = scopes.GetScope(self)
 
 		if self.type_report and self:IsRuntime() then type_report.Record(self, node, before, obj) end
 
@@ -528,7 +499,7 @@ do
 		count = count or 0
 		self:AnalyzeUnreachableCode()
 
-		if #GetDiagnostics(self) ~= count then
+		if #error_handling.GetDiagnostics(self) ~= count then
 			error("expected no diagnostics reported", 2)
 		end
 	end
@@ -608,11 +579,11 @@ do
 		for i, info in ipairs(top) do
 			if i > 10 then break end
 
-			Warning(self, error_messages.analyzer_timeout(info.count, info.node))
+			error_handling.Warning(self, error_messages.analyzer_timeout(info.count, info.node))
 			io.write(tostring(info.node), " was crawled ", info.count, " times\n")
 		end
 
-		FatalError(self, 
+		error_handling.FatalError(self, 
 			"too many iterations (" .. count .. ") or timeout (" .. elapsed .. "s > " .. max_time_seconds .. "s), stopping execution"
 		)
 	end

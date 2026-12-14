@@ -7,9 +7,9 @@ local ipairs = ipairs
 local error = error
 local tostring = tostring
 local math_huge = math.huge
-local Assert = require("nattlua.analyzer.base.error_handling").Assert
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local GetArrayLengthFromTable = require("nattlua.analyzer.mutator_helpers").GetArrayLengthFromTable
+local as_numeric = require("nattlua.analyzer.operators.binary").AsNumeric
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
 local error_messages = require("nattlua.error_messages")
@@ -25,7 +25,6 @@ local LNumber = require("nattlua.types.number").LNumber
 local Number = require("nattlua.types.number").Number
 local LNumberRange = require("nattlua.types.range").LNumberRange
 
-local as_numeric = require("nattlua.analyzer.operators.binary").AsNumeric
 
 local function metatable_function(analyzer--[[#: Analyzer]], meta_method--[[#: string]], obj--[[#: TTable]], node--[[#: Node]])--[[#: TypeObject | nil]]
 	local meta = obj:GetMetaTable()
@@ -34,7 +33,7 @@ local function metatable_function(analyzer--[[#: Analyzer]], meta_method--[[#: s
 		local func = meta:Get(ConstString(meta_method))
 
 		if func then
-			return Assert(analyzer, ((analyzer:Call(func, Tuple({obj}), node))--[[# as TTuple]]):GetWithNumber(1))
+			return error_handling.Assert(analyzer, ((analyzer:Call(func, Tuple({obj}), node))--[[# as TTuple]]):GetWithNumber(1))
 		end
 	end
 end
@@ -107,7 +106,7 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Nodes["expression_pr
 
 			if res then return res end
 
-			local len = GetArrayLengthFromTable(analyzer, r)
+			local len = mutator_helpers.GetArrayLengthFromTable(analyzer, r)
 
 			if len.Type == "number" or len.Type == "range" then
 				-- Tag with the contract table if it exists, since Get() is called on the contract
@@ -163,7 +162,7 @@ return {
 			for _, r in ipairs(r:GetData()) do
 				local res, err = Prefix(analyzer, node, r)
 
-				if not res then Error(analyzer, err) else new_union:AddType(res) end
+				if not res then error_handling.Error(analyzer, err) else new_union:AddType(res) end
 			end
 
 			return new_union

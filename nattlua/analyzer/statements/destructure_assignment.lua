@@ -2,9 +2,8 @@
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 local tostring = tostring
 local ipairs = ipairs
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
-local SetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").SetLocalOrGlobalValue
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local variables = require("nattlua.analyzer.base.variables")
 local ConstString = require("nattlua.types.string").ConstString
 local Nil = require("nattlua.types.symbol").Nil
 local error_messages = require("nattlua.error_messages")
@@ -17,18 +16,18 @@ return {
 		if obj.Type == "tuple" then obj = obj:GetWithNumber(1) or obj end
 
 		if obj.Type ~= "table" then
-			Error(self, error_messages.destructure_assignment(obj.Type))
+			error_handling.Error(self, error_messages.destructure_assignment(obj.Type))
 			return
 		end
 
 		if statement.default then
 			if statement.Type == "statement_local_destructure_assignment" then
 				self:MapTypeToNode(
-					CreateLocalValue(self, statement.default.value:GetValueString(), obj),
+					variables.CreateLocalValue(self, statement.default.value:GetValueString(), obj),
 					statement.default
 				)
 			elseif statement.Type == "statement_destructure_assignment" then
-				SetLocalOrGlobalValue(self, 
+				variables.SetLocalOrGlobalValue(self, 
 					ConstString(statement.default.value:GetValueString()),
 					obj,
 					nil,
@@ -44,15 +43,15 @@ return {
 				if self:IsRuntime() then
 					obj = Nil()
 				else
-					Error(self, error_messages.destructure_assignment_missing(node.value:GetValueString()))
+					error_handling.Error(self, error_messages.destructure_assignment_missing(node.value:GetValueString()))
 				end
 			end
 
 			if obj then
 				if statement.Type == "statement_local_destructure_assignment" then
-					self:MapTypeToNode(CreateLocalValue(self, node.value:GetValueString(), obj), node.value)
+					self:MapTypeToNode(variables.CreateLocalValue(self, node.value:GetValueString(), obj), node.value)
 				elseif statement.Type == "statement_destructure_assignment" then
-					SetLocalOrGlobalValue(self, ConstString(node.value:GetValueString()), obj, nil, node)
+					variables.SetLocalOrGlobalValue(self, ConstString(node.value:GetValueString()), obj, nil, node)
 				end
 			end
 		end

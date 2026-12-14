@@ -3,12 +3,9 @@
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local FatalError = require("nattlua.analyzer.base.error_handling").FatalError
-local Warning = require("nattlua.analyzer.base.error_handling").Warning
-local FindLocalUpvalue = require("nattlua.analyzer.base.variables").FindLocalUpvalue
-local GetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").GetLocalOrGlobalValue
-local GetScope = require("nattlua.analyzer.base.scopes").GetScope
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local variables = require("nattlua.analyzer.base.variables")
+local scopes = require("nattlua.analyzer.base.scopes")
 local runtime_syntax = require("nattlua.syntax.runtime")
 local ConstString = require("nattlua.types.string").ConstString
 local LNumber = require("nattlua.types.number").LNumber
@@ -29,11 +26,11 @@ local error_messages = require("nattlua.error_messages")
 
 local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 	local key = ConstString(tk:GetValueString())
-	local upvalue = FindLocalUpvalue(self, key)
+	local upvalue = variables.FindLocalUpvalue(self, key)
 
 	if upvalue then tk:AssociateType(upvalue) end
 
-	local obj, err = GetLocalOrGlobalValue(self, key)
+	local obj, err = variables.GetLocalOrGlobalValue(self, key)
 
 	-- a type that was declared before what it is (local type T = deferred) is what it is when it is known
 	if obj and obj.Type == "deferred" and obj:IsResolved() then obj = obj:Unwrap() end
@@ -42,7 +39,7 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 		-- we fallback to runtime if we can't find the value in the typesystem
 		if not obj then
 			self:PushAnalyzerEnvironment("runtime")
-			obj, err = GetLocalOrGlobalValue(self, key)
+			obj, err = variables.GetLocalOrGlobalValue(self, key)
 			self:PopAnalyzerEnvironment("runtime")
 
 			-- when in the typesystem we want to see the objects contract, not its runtime value
@@ -50,14 +47,14 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 		end
 
 		if not obj then
-			Error(self, error_messages.undefined_identifier(tk:GetValueString(), true))
+			error_handling.Error(self, error_messages.undefined_identifier(tk:GetValueString(), true))
 			-- any instead of nil so the missing type doesn't also cause a mismatch where it is used
 			return Any()
 		end
 	else
 		if not obj or (obj.Type == "symbol" and obj:IsNil()) then
 			self:PushAnalyzerEnvironment("typesystem")
-			local objt, errt = GetLocalOrGlobalValue(self, key)
+			local objt, errt = variables.GetLocalOrGlobalValue(self, key)
 			self:PopAnalyzerEnvironment()
 
 			if objt then obj, err = objt, errt end
@@ -67,16 +64,16 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 			local msg = error_messages.undefined_identifier(tk:GetValueString(), false)
 
 			if self.config.allow_global_lookup == true then
-				Warning(self, msg)
+				error_handling.Warning(self, msg)
 			else
-				Error(self, msg)
+				error_handling.Error(self, msg)
 			end
 
 			obj = Any()--[[# as TypeObject]]
 		end
 	end
 
-	if obj:GetUpvalue() then GetScope(self):AddDependency(obj:GetUpvalue()) end
+	if obj:GetUpvalue() then scopes.GetScope(self):AddDependency(obj:GetUpvalue()) end
 
 	return obj
 end
@@ -123,7 +120,7 @@ return {
 			local num = LNumberFromString(str)
 
 			if not num then
-				Error(self, error_messages.invalid_number(str))
+				error_handling.Error(self, error_messages.invalid_number(str))
 				num = Number()
 			end
 
@@ -180,6 +177,6 @@ return {
 			end
 		end
 
-		FatalError(self, "unhandled value type " .. tk.type .. " " .. node:Render())
+		error_handling.FatalError(self, "unhandled value type " .. tk.type .. " " .. node:Render())
 	end,
 }

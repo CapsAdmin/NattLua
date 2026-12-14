@@ -11,11 +11,9 @@
 local ipairs = ipairs
 local table_remove = _G.table.remove
 local table_insert = _G.table.insert
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local Warning = require("nattlua.analyzer.base.error_handling").Warning
-local CreateAndPushScope = require("nattlua.analyzer.base.scopes").CreateAndPushScope
-local GetScope = require("nattlua.analyzer.base.scopes").GetScope
-local PopScope = require("nattlua.analyzer.base.scopes").PopScope
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local scopes = require("nattlua.analyzer.base.scopes")
+local call_stack = require("nattlua.analyzer.call_stack")
 local Any = require("nattlua.types.any").Any
 local Nil = require("nattlua.types.symbol").Nil
 local Tuple = require("nattlua.types.tuple").Tuple
@@ -25,8 +23,6 @@ local error_messages = require("nattlua.error_messages")
 local debug_getinfo = _G.debug.getinfo
 -- this turns out to be really hard so I'm trying 
 -- naive approaches while writing tests
-local GetCallStack = require("nattlua.analyzer.call_stack").GetCallStack
-local GetCallFrame = require("nattlua.analyzer.call_stack").GetCallFrame
 local META = require("nattlua.analyzer.meta")
 local control_flow = {}
 
@@ -143,7 +139,7 @@ function control_flow.AnalyzeStatements(self--[[#: Analyzer]], statements)
 		if control_flow.DidCertainBreak(self) then break end
 
 		if self._continue_ then
-			local scope = GetScope(self)
+			local scope = scopes.GetScope(self)
 
 			-- a branch that might not be taken goes on after it, the code after it is what runs when it is not
 			if
@@ -156,20 +152,20 @@ function control_flow.AnalyzeStatements(self--[[#: Analyzer]], statements)
 			return
 		end
 
-		if GetScope(self):DidCertainReturn() then
-			GetScope(self):ClearCertainReturn()
+		if scopes.GetScope(self):DidCertainReturn() then
+			scopes.GetScope(self):ClearCertainReturn()
 			return
 		end
 	end
 
-	if GetScope(self).uncertain_function_return == nil then
-		GetScope(self).uncertain_function_return = false
+	if scopes.GetScope(self).uncertain_function_return == nil then
+		scopes.GetScope(self).uncertain_function_return = false
 	end
 
 	if statements[1] then
-		GetScope(self).missing_return = statements[#statements].Type ~= "statement_return"
+		scopes.GetScope(self).missing_return = statements[#statements].Type ~= "statement_return"
 	else
-		GetScope(self).missing_return = true
+		scopes.GetScope(self).missing_return = true
 	end
 end
 
@@ -179,7 +175,7 @@ do
 
 	-- Enhanced Break function using context management
 	function control_flow.Break(self--[[#: Analyzer]])
-		local scope = GetScope(self)
+		local scope = scopes.GetScope(self)
 		local loop_scope = scope:GetNearestLoopScope()
 		-- Use context system to track break states
 		local break_state = {
@@ -203,7 +199,7 @@ do
 
 	-- the code after a continue in a branch, or a goto to the end of the loop, runs when the branch was not taken
 	function control_flow.Continue(self--[[#: Analyzer]])
-		local scope = GetScope(self)
+		local scope = scopes.GetScope(self)
 		local loop_scope = scope:GetNearestLoopScope()
 
 		if not loop_scope then return end
@@ -351,9 +347,9 @@ do
 
 		if uncertain_break then return false, "uncertain_break" end
 
-		if GetScope(self):DidCertainReturn() then return false, "certain_return" end
+		if scopes.GetScope(self):DidCertainReturn() then return false, "certain_return" end
 
-		if GetScope(self):DidUncertainReturn() then return false, "uncertain_return" end
+		if scopes.GetScope(self):DidUncertainReturn() then return false, "uncertain_return" end
 
 		return true, nil
 	end
@@ -395,7 +391,7 @@ do
 end
 
 function control_flow.AnalyzeStatementsAndCollectOutputSignatures(self--[[#: Analyzer]], statement)
-	local scope = GetScope(self)
+	local scope = scopes.GetScope(self)
 	scope:MakeFunctionScope(statement)
 	control_flow.AnalyzeStatements(self, statement.statements)
 
@@ -420,7 +416,7 @@ function control_flow.NarrowByAssertion(self--[[#: Analyzer]])
 	if self.LEFT_SIDE_OR and self.LEFT_SIDE_OR:IsUncertain() then return end
 
 	-- a call the analyzer makes has no node of what it is given
-	local call_node = GetCallFrame(self, 1).call_node
+	local call_node = call_stack.GetCallFrame(self, 1).call_node
 
 	if call_node and call_node.expressions[1] then
 		self.narrowing:ApplyAssertion(self, call_node.expressions[1])
@@ -441,9 +437,9 @@ function control_flow.ThrowSilentError(self--[[#: Analyzer]], assert_expression)
 			self.LEFT_SIDE_OR:IsCertainlyTrue()
 		)
 
-	if certain then GetScope(self):End(GetScope(self):GetNearestFunctionScope()) end
+	if certain then scopes.GetScope(self):End(scopes.GetScope(self):GetNearestFunctionScope()) end
 
-	local frames = GetCallStack(self)
+	local frames = call_stack.GetCallStack(self)
 	-- the function that is called throws to the one that calls it if it throws whichever way it is
 	-- run, which it does not if it can return before this
 	local throws_from = #frames
@@ -462,10 +458,10 @@ function control_flow.ThrowSilentError(self--[[#: Analyzer]], assert_expression)
 			if not self.LEFT_SIDE_OR or self.LEFT_SIDE_OR:IsCertainlyTrue() then
 				if i >= throws_from then
 					function_scope.lua_silent_error = function_scope.lua_silent_error or {}
-					table_insert(function_scope.lua_silent_error, GetScope(self))
+					table_insert(function_scope.lua_silent_error, scopes.GetScope(self))
 
 					-- the call always throws, what comes after it where it is called is not run
-					if certain and GetScope(self):IsCertainFromScope(frame.scope) then
+					if certain and scopes.GetScope(self):IsCertainFromScope(frame.scope) then
 						frame.scope:End(function_scope)
 					end
 				end
@@ -485,7 +481,7 @@ end
 -- might not be run it only makes the function maybe end here. It is what a call to a function that always
 -- throws does, and a loop that never ends
 function control_flow.EndFlow(self--[[#: Analyzer]])
-	local scope = GetScope(self)
+	local scope = scopes.GetScope(self)
 	scope:End(scope:GetNearestFunctionScope())
 
 	-- the root scope of a function is certain, as it is for a return
@@ -509,27 +505,27 @@ function control_flow.AssertError(
 	}
 
 	if obj:IsTruthy() then
-		GetScope(self):UncertainReturn()
+		scopes.GetScope(self):UncertainReturn()
 	else
-		GetScope(self):CertainReturn()
+		scopes.GetScope(self):CertainReturn()
 	end
 
 	if not no_report then
-		self:PushCurrentExpression(GetCallFrame(self, level).call_node)
-		Error(self, msg)
+		self:PushCurrentExpression(call_stack.GetCallFrame(self, level).call_node)
+		error_handling.Error(self, msg)
 		self:PopCurrentExpression()
 	end
 end
 
 function control_flow.ThrowError(self--[[#: Analyzer]], msg, level--[[#: number]])
 	self.lua_error_thrown = msg
-	self:PushCurrentExpression((GetCallFrame(self, level) or GetCallFrame(self, 1)).call_node)
-	Error(self, error_messages.plain_error(msg))
+	self:PushCurrentExpression((call_stack.GetCallFrame(self, level) or call_stack.GetCallFrame(self, 1)).call_node)
+	error_handling.Error(self, error_messages.plain_error(msg))
 	self:PopCurrentExpression()
 end
 
 function control_flow.Return(self--[[#: Analyzer]], node--[[#: Node]], types--[[#: List<|TypeObject|>]])
-	local scope = GetScope(self)
+	local scope = scopes.GetScope(self)
 	local function_scope = scope:GetNearestFunctionScope()
 	scope:End(function_scope)
 
@@ -565,7 +561,7 @@ function control_flow.Return(self--[[#: Analyzer]], node--[[#: Node]], types--[[
 
 		if
 			errored_scope and
-			GetScope(self):IsCertainFromScope(errored_scope) and
+			scopes.GetScope(self):IsCertainFromScope(errored_scope) and
 			errored_scope:IsCertain()
 		then
 			thrown = true
@@ -597,7 +593,7 @@ function control_flow.IsDefinetlyReachable(self--[[#: Analyzer]])
 		end
 	end
 
-	local scope = GetScope(self)
+	local scope = scopes.GetScope(self)
 	local function_scope = scope:GetNearestFunctionScope()
 
 	if not scope:IsCertain() then return false, "scope is uncertain" end
@@ -614,7 +610,7 @@ function control_flow.IsDefinetlyReachable(self--[[#: Analyzer]])
 		end
 	end
 
-	for _, frame in ipairs(GetCallStack(self)) do
+	for _, frame in ipairs(call_stack.GetCallStack(self)) do
 		local scope = frame.scope
 
 		if not scope:IsCertain() then return false, "call stack scope is uncertain" end
@@ -628,7 +624,7 @@ function control_flow.IsDefinetlyReachable(self--[[#: Analyzer]])
 end
 
 function control_flow.IsMaybeReachable(self--[[#: Analyzer]])
-	local scope = GetScope(self)
+	local scope = scopes.GetScope(self)
 	local function_scope = scope:GetNearestFunctionScope()
 
 	if function_scope.lua_silent_error then
@@ -637,7 +633,7 @@ function control_flow.IsMaybeReachable(self--[[#: Analyzer]])
 		end
 	end
 
-	for _, frame in ipairs(GetCallStack(self)) do
+	for _, frame in ipairs(call_stack.GetCallStack(self)) do
 		local parent_scope = frame.scope
 
 		if parent_scope.uncertain_function_return then return true end
@@ -679,7 +675,7 @@ function control_flow.PushConditionalScope(
 	truthy--[[#: boolean | nil]],
 	falsy--[[#: boolean | nil]]
 )
-	local scope = CreateAndPushScope(self)
+	local scope = scopes.CreateAndPushScope(self)
 	scope:SetConditionalScope(true)
 	scope:SetStatement(statement)
 	scope:SetTruthy(truthy--[[# as boolean]])
@@ -688,7 +684,7 @@ function control_flow.PushConditionalScope(
 end
 
 function control_flow.PopConditionalScope(self--[[#: Analyzer]])
-	PopScope(self)
+	scopes.PopScope(self)
 end
 
 return control_flow

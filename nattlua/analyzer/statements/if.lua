@@ -10,11 +10,9 @@
 	scope = LexicalScope | nil,
 }]]
 local ipairs = _G.ipairs
-local AnalyzeStatements = require("nattlua.analyzer.control_flow").AnalyzeStatements
-local PopConditionalScope = require("nattlua.analyzer.control_flow").PopConditionalScope
-local PushConditionalScope = require("nattlua.analyzer.control_flow").PushConditionalScope
-local ConstantIfExpressionWarning = require("nattlua.analyzer.base.error_handling").ConstantIfExpressionWarning
-local GetScope = require("nattlua.analyzer.base.scopes").GetScope
+local control_flow = require("nattlua.analyzer.control_flow")
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local scopes = require("nattlua.analyzer.base.scopes")
 local Union = require("nattlua.types.union").Union
 local error_messages = require("nattlua.error_messages")
 local table_insert = _G.table.insert
@@ -37,7 +35,7 @@ return {
 				local else_scope
 
 				if blocks[1] then
-					else_scope = PushConditionalScope(self, statement, true, true)
+					else_scope = control_flow.PushConditionalScope(self, statement, true, true)
 					else_scope:SetConditionScope(true)
 					else_scope.IfExecution = execution
 
@@ -46,7 +44,7 @@ return {
 
 				local obj = self:AnalyzeConditionalExpression(exp)
 
-				if else_scope then PopConditionalScope(self) end
+				if else_scope then control_flow.PopConditionalScope(self) end
 
 				if obj:IsTruthy() then
 					table_insert(
@@ -68,7 +66,7 @@ return {
 
 				if self:IsRuntime() then
 					if obj:IsCertainlyFalse() then
-						ConstantIfExpressionWarning(self, error_messages.if_always_false())
+						error_handling.ConstantIfExpressionWarning(self, error_messages.if_always_false())
 
 						for _, statement in ipairs(statements) do
 							if statement.Unreachable == nil then
@@ -78,7 +76,7 @@ return {
 					elseif obj:IsUncertain() then
 						-- it is only constant if it is for everything it is analyzed with, like a function that
 						-- is called with a value for one call and with any number for another
-						ConstantIfExpressionWarning(self)
+						error_handling.ConstantIfExpressionWarning(self)
 
 						for _, statement in ipairs(statements) do
 							if statement.Unreachable == nil then
@@ -93,9 +91,9 @@ return {
 							i == #statement.expressions and
 							#statement.statements == #statement.expressions
 						then
-							ConstantIfExpressionWarning(self)
+							error_handling.ConstantIfExpressionWarning(self)
 						else
-							ConstantIfExpressionWarning(self, error_messages.if_always_true())
+							error_handling.ConstantIfExpressionWarning(self, error_messages.if_always_true())
 						end
 
 						for _, statement in ipairs(statements) do
@@ -110,14 +108,14 @@ return {
 
 								if exp then
 									self:PushCurrentExpression(exp)
-									ConstantIfExpressionWarning(self)
+									error_handling.ConstantIfExpressionWarning(self)
 									self:PopCurrentExpression()
 								else
 									local exp = statement.expressions[i - 1]
 									self:PushCurrentExpression(exp)
 
 									if og_statement.tokens["if/else/elseif"] then
-										ConstantIfExpressionWarning(self, nil, og_statement.tokens["if/else/elseif"][i])
+										error_handling.ConstantIfExpressionWarning(self, nil, og_statement.tokens["if/else/elseif"][i])
 									end
 
 									self:PopCurrentExpression()
@@ -129,7 +127,7 @@ return {
 							end
 						end
 					else
-						ConstantIfExpressionWarning(self)
+						error_handling.ConstantIfExpressionWarning(self)
 
 						for _, statement in ipairs(statements) do
 							statement:SetUnreachable(false)
@@ -149,9 +147,9 @@ return {
 
 				if self:IsRuntime() then
 					if prev_obj:IsUncertain() then
-						ConstantIfExpressionWarning(self, nil, og_statement.tokens["if/else/elseif"][i])
+						error_handling.ConstantIfExpressionWarning(self, nil, og_statement.tokens["if/else/elseif"][i])
 					elseif prev_obj:IsCertainlyFalse() then
-						ConstantIfExpressionWarning(self, error_messages.if_else_always_true(), og_statement.tokens["if/else/elseif"][i])
+						error_handling.ConstantIfExpressionWarning(self, error_messages.if_else_always_true(), og_statement.tokens["if/else/elseif"][i])
 					end
 				end
 
@@ -173,8 +171,8 @@ return {
 		local last_scope
 
 		for i, block in ipairs(blocks) do
-			block.scope = GetScope(self)
-			local scope = PushConditionalScope(self, statement, block.obj:IsTruthy(), block.obj:IsFalsy())
+			block.scope = scopes.GetScope(self)
+			local scope = control_flow.PushConditionalScope(self, statement, block.obj:IsTruthy(), block.obj:IsFalsy())
 			scope.IfExecution = execution
 
 			if last_scope then
@@ -192,11 +190,11 @@ return {
 				narrowing:CompareBranch(self, statement, block)
 			end
 
-			AnalyzeStatements(self, block.statements)
+			control_flow.AnalyzeStatements(self, block.statements)
 
 			if narrowing then narrowing:EndBranch(statement, block, scope) end
 
-			PopConditionalScope(self)
+			control_flow.PopConditionalScope(self)
 		end
 
 

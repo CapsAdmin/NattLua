@@ -5,9 +5,8 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
 local ipairs = ipairs
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local Warning = require("nattlua.analyzer.base.error_handling").Warning
-local GetScope = require("nattlua.analyzer.base.scopes").GetScope
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local scopes = require("nattlua.analyzer.base.scopes")
 local Any = require("nattlua.types.any").Any
 local Tuple = require("nattlua.types.tuple").Tuple
 local math_huge = math.huge
@@ -83,7 +82,7 @@ do
 				current_unrolls > self.max_recursion_unrolls or
 				same_func_count > self.max_recursion_unrolls
 			then
-				Warning(self, error_messages.recursion_limit_reached())
+				error_handling.Warning(self, error_messages.recursion_limit_reached())
 
 				if obj:IsExplicitOutputSignature() then
 					-- so if we have explicit return types, just return those
@@ -103,7 +102,7 @@ do
 				len = len + 1
 			end
 
-			Error(
+			error_handling.Error(
 				self,
 				error_messages.analyzer_callstack_too_deep(#call_stack.GetCallStack(self), len)
 			)
@@ -113,7 +112,7 @@ do
 		local val = {
 			obj = obj,
 			call_node = call_node,
-			scope = GetScope(self),
+			scope = scopes.GetScope(self),
 		}
 
 		if call_node then self.call_stack_map[call_node] = val end

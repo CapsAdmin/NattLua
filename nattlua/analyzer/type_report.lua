@@ -2,7 +2,7 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 -- What the analysis of a program says of how well it is typed, when the config asks for it (type_report): the casts
 -- in it and what they do, and the expressions that are any and where that any comes from
-local FindLocalUpvalue = require("nattlua.analyzer.base.variables").FindLocalUpvalue
+local variables = require("nattlua.analyzer.base.variables")
 local shared = require("nattlua.types.shared")
 local ConstString = require("nattlua.types.string").ConstString
 local ipairs = _G.ipairs
@@ -92,7 +92,7 @@ local function where_any_comes_from(analyzer--[[#: any]], report--[[#: Report]],
 
 		if name == "..." then return {kind = "varargs", source = location(node)} end
 
-		local upvalue = FindLocalUpvalue(analyzer, ConstString(name))
+		local upvalue = variables.FindLocalUpvalue(analyzer, ConstString(name))
 
 		if not upvalue then return {kind = "global", source = name} end
 

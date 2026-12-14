@@ -3,18 +3,10 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local table = _G.table
 local ipairs = ipairs
-local AnalyzeStatements = require("nattlua.analyzer.control_flow").AnalyzeStatements
-local ClearBreak = require("nattlua.analyzer.control_flow").ClearBreak
-local DidCertainBreak = require("nattlua.analyzer.control_flow").DidCertainBreak
-local DidUncertainBreak = require("nattlua.analyzer.control_flow").DidUncertainBreak
-local PopConditionalScope = require("nattlua.analyzer.control_flow").PopConditionalScope
-local PushConditionalScope = require("nattlua.analyzer.control_flow").PushConditionalScope
-local Assert = require("nattlua.analyzer.base.error_handling").Assert
-local AssertWithNode = require("nattlua.analyzer.base.error_handling").AssertWithNode
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local CreateAndPushScope = require("nattlua.analyzer.base.scopes").CreateAndPushScope
-local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
-local PopScope = require("nattlua.analyzer.base.scopes").PopScope
+local control_flow = require("nattlua.analyzer.control_flow")
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local scopes = require("nattlua.analyzer.base.scopes")
+local variables = require("nattlua.analyzer.base.variables")
 local Tuple = require("nattlua.types.tuple").Tuple
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
@@ -42,10 +34,10 @@ return {
 			first_arg.Type == "any"
 		local uncertain_break = nil
 		local uncertain_end = false
-		ClearBreak(self)
+		control_flow.ClearBreak(self)
 
 		for i = 1, 1000 do
-			local values = AssertWithNode(self, 
+			local values = error_handling.AssertWithNode(self, 
 				statement.expressions[1],
 				self:Call(callable_iterator, Tuple(args), statement.expressions[1])
 			)
@@ -95,7 +87,7 @@ return {
 				if not key:IsLiteral() then key = Union({Nil(), key}) end
 
 				returned_key = key
-				PushConditionalScope(self, statement, key:IsTruthy(), key:IsFalsy()):SetLoopScope(true)
+				control_flow.PushConditionalScope(self, statement, key:IsTruthy(), key:IsFalsy()):SetLoopScope(true)
 				self:PushUncertainLoop(false)
 				-- if the iterator may or may not end, we don't know how many times the body runs
 				uncertain_end = key:IsTruthy() and key:IsFalsy()
@@ -104,7 +96,7 @@ return {
 			local brk = false
 
 			for i, identifier in ipairs(statement.identifiers) do
-				local obj = Assert(self, values:GetWithNumber(i))
+				local obj = error_handling.Assert(self, values:GetWithNumber(i))
 
 				if self:IsRuntime() then
 					if obj.Type == "union" then obj = obj:Copy():RemoveType(Nil()) end
@@ -115,12 +107,12 @@ return {
 					brk = true
 				end
 
-				local upvalue = CreateLocalValue(self, identifier.value:GetValueString(), obj)
+				local upvalue = variables.CreateLocalValue(self, identifier.value:GetValueString(), obj)
 				upvalue:SetFromForLoop(true)
 				identifier:AssociateType(obj)
 			end
 
-			local inner_scope = CreateAndPushScope(self)
+			local inner_scope = scopes.CreateAndPushScope(self)
 			inner_scope:SetLoopIteration(i)
 			inner_scope:SetLoopScope(true)
 
@@ -135,20 +127,20 @@ return {
 				self:PushUncertainLoop(inner_scope)
 			end
 
-			AnalyzeStatements(self, statement.statements)
+			control_flow.AnalyzeStatements(self, statement.statements)
 
 			if widen then self:PopUncertainLoop() end
 
-			PopScope(self)
+			scopes.PopScope(self)
 
 			if self._continue_ then self._continue_ = nil end
 
-			if DidCertainBreak(self) then
+			if control_flow.DidCertainBreak(self) then
 				brk = true
-				ClearBreak(self)
-			elseif DidUncertainBreak(self) then
+				control_flow.ClearBreak(self)
+			elseif control_flow.DidUncertainBreak(self) then
 				uncertain_break = true
-				ClearBreak(self)
+				control_flow.ClearBreak(self)
 			end
 
 			-- actually, loop twice so that all upvalues have the chance to get bound
@@ -160,12 +152,12 @@ return {
 			if brk then break end
 
 			if i == (self.max_iterations or 1000) and self:IsRuntime() then
-				Error(self, error_messages.too_many_iterations())
+				error_handling.Error(self, error_messages.too_many_iterations())
 			end
 		end
 
 		if returned_key then
-			PopConditionalScope(self)
+			control_flow.PopConditionalScope(self)
 			self:PopUncertainLoop()
 		end
 	end,

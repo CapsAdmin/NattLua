@@ -11,9 +11,8 @@ local math = _G.math
 local table = _G.table
 local debug = _G.debug
 local assert = _G.assert
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local GetArgumentNode = require("nattlua.analyzer.base.error_handling").GetArgumentNode
-local GetScope = require("nattlua.analyzer.base.scopes").GetScope
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local scopes = require("nattlua.analyzer.base.scopes")
 local Tuple = require("nattlua.types.tuple").Tuple
 local Table = require("nattlua.types.table").Table
 local Union = require("nattlua.types.union").Union
@@ -149,7 +148,7 @@ end
 
 local function call_and_collect(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], arguments--[[#: List<|TypeObject|>]], ret--[[#: TTuple]])--[[#: TTuple | nil]]
 	local tuple = analyzer:LuaTypesToTuple{
-		analyzer:CallLuaTypeFunction((obj--[[# as TFunction]]):GetAnalyzerFunction(), (obj--[[# as TFunction]]):GetScope() or GetScope(analyzer), arguments),
+		analyzer:CallLuaTypeFunction((obj--[[# as TFunction]]):GetAnalyzerFunction(), (obj--[[# as TFunction]]):GetScope() or scopes.GetScope(analyzer), arguments),
 	}
 
 	if tuple:IsTooLongForSet() then return tuple end
@@ -185,7 +184,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 
 		for _, error in ipairs(errors) do
 			local reason, a, b, i = table.unpack(error)
-			Error(analyzer, error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), GetArgumentNode(analyzer, i))
+			error_handling.Error(analyzer, error_messages.argument(i, error_messages.because(error_messages.subset(a, b), reason)), error_handling.GetArgumentNode(analyzer, i))
 		end
 
 		input = new_tup
@@ -203,7 +202,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 		return analyzer:LuaTypesToTuple{
 			analyzer:CallLuaTypeFunction(
 				(obj--[[# as TFunction]]):GetAnalyzerFunction(),
-				(obj--[[# as TFunction]]):GetScope() or GetScope(analyzer),
+				(obj--[[# as TFunction]]):GetScope() or scopes.GetScope(analyzer),
 				input:ToTableWithoutExpansion()
 			),
 		}
@@ -221,7 +220,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 	local combinations, error_msg = unpack_union_tuples(obj, input)
 
 	if not combinations then
-		Error(analyzer, error_msg)
+		error_handling.Error(analyzer, error_msg)
 		return output_signature:CopyForReturn()
 	end
 
@@ -237,7 +236,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 
 		for i, v in ipairs(err) do
 			local reason, a, b, i = table.unpack(v)
-			Error(analyzer, error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
+			error_handling.Error(analyzer, error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
 		end
 
 		ret = new_tup

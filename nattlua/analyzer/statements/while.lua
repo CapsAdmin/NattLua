@@ -1,15 +1,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
-local AnalyzeStatements = require("nattlua.analyzer.control_flow").AnalyzeStatements
-local ClearBreak = require("nattlua.analyzer.control_flow").ClearBreak
-local EndFlow = require("nattlua.analyzer.control_flow").EndFlow
-local PopConditionalScope = require("nattlua.analyzer.control_flow").PopConditionalScope
-local PopLoopContext = require("nattlua.analyzer.control_flow").PopLoopContext
-local PushConditionalScope = require("nattlua.analyzer.control_flow").PushConditionalScope
-local PushLoopContext = require("nattlua.analyzer.control_flow").PushLoopContext
-local ShouldContinueLoop = require("nattlua.analyzer.control_flow").ShouldContinueLoop
-local ConstantIfExpressionWarning = require("nattlua.analyzer.base.error_handling").ConstantIfExpressionWarning
-local Warning = require("nattlua.analyzer.base.error_handling").Warning
+local control_flow = require("nattlua.analyzer.control_flow")
+local error_handling = require("nattlua.analyzer.base.error_handling")
 local error_messages = require("nattlua.error_messages")
 local ipairs = _G.ipairs
 
@@ -34,15 +26,15 @@ end
 -- loop with a condition that is not known, so that a counter or a list that is added to is not what one time made it
 local function analyze_next_times(self--[[#: Analyzer]], statement--[[#: Node]], loop_scope--[[#: any]])
 	-- the next times might not happen
-	local scope = PushConditionalScope(self, statement, true, true)
+	local scope = control_flow.PushConditionalScope(self, statement, true, true)
 	scope:SetLoopScope(true)
 	scope.AnyNumberOfTimes = true
 	self:PushUncertainLoop(scope)
 	clear_unreachable(statement.statements)
-	AnalyzeStatements(self, statement.statements)
+	control_flow.AnalyzeStatements(self, statement.statements)
 	self:PopUncertainLoop()
-	PopConditionalScope(self)
-	ClearBreak(self)
+	control_flow.PopConditionalScope(self)
+	control_flow.ClearBreak(self)
 
 	if self._continue_ then self._continue_ = nil end
 end
@@ -77,14 +69,14 @@ return {
 			end
 
 			self:PushCurrentExpression(statement.expression)
-			ConstantIfExpressionWarning(self, error_messages.loop_always_false())
+			error_handling.ConstantIfExpressionWarning(self, error_messages.loop_always_false())
 			self:PopCurrentExpression()
 			return
 		end
 
 		local max_iterations = self.max_loop_iterations or 32
 		local count = 0
-		local loop_scope = PushLoopContext(self, statement, obj)
+		local loop_scope = control_flow.PushLoopContext(self, statement, obj)
 
 		if refined then self.narrowing:ApplyCondition(self, refined, "while", true, false) end
 
@@ -96,28 +88,28 @@ return {
 			local return_count = #returns
 
 			clear_unreachable(statement.statements)
-			AnalyzeStatements(self, statement.statements)
-			local should_continue, break_reason = ShouldContinueLoop(self, loop_scope)
+			control_flow.AnalyzeStatements(self, statement.statements)
+			local should_continue, break_reason = control_flow.ShouldContinueLoop(self, loop_scope)
 
 			if not should_continue then
 				if break_reason == "certain_break" then
 					ended_by_break = true
-					ClearBreak(self)
+					control_flow.ClearBreak(self)
 
 					if self:IsRuntime() and count == 1 then
 						self:PushCurrentExpression(statement.expression)
-						ConstantIfExpressionWarning(self, error_messages.useless_while_loop())
+						error_handling.ConstantIfExpressionWarning(self, error_messages.useless_while_loop())
 						self:PopCurrentExpression()
 					end
 
 					break
 				elseif break_reason == "uncertain_break" then
 					ended_by_break = true
-					ClearBreak(self)
+					control_flow.ClearBreak(self)
 
 					if self:IsRuntime() then
 						self:PushCurrentExpression(statement.expression)
-						ConstantIfExpressionWarning(self)
+						error_handling.ConstantIfExpressionWarning(self)
 						self:PopCurrentExpression()
 					end
 
@@ -129,7 +121,7 @@ return {
 				elseif break_reason == "certain_return" then
 					if self:IsRuntime() and count == 1 then
 						self:PushCurrentExpression(statement.expression)
-						ConstantIfExpressionWarning(self, error_messages.useless_while_loop())
+						error_handling.ConstantIfExpressionWarning(self, error_messages.useless_while_loop())
 						self:PopCurrentExpression()
 					end
 
@@ -143,7 +135,7 @@ return {
 			if obj:IsCertainlyFalse() then
 				if self:IsRuntime() and count == 0 then
 					self:PushCurrentExpression(statement.expression)
-					ConstantIfExpressionWarning(self, error_messages.useless_while_loop())
+					error_handling.ConstantIfExpressionWarning(self, error_messages.useless_while_loop())
 					self:PopCurrentExpression()
 				end
 
@@ -165,16 +157,16 @@ return {
 			if #returns > return_count then break end
 
 			if i == max_iterations and self:IsRuntime() then
-				Warning(self, error_messages.too_many_iterations())
+				error_handling.Warning(self, error_messages.too_many_iterations())
 			end
 
 			count = count + 1
 		end
 
-		PopLoopContext(self, loop_scope)
+		control_flow.PopLoopContext(self, loop_scope)
 
 		-- a loop that is always true and is not left with a break never ends, so what is after it is not run
-		if not ended_by_break and obj:IsCertainlyTrue() then EndFlow(self) end
+		if not ended_by_break and obj:IsCertainlyTrue() then control_flow.EndFlow(self) end
 
 		-- the loop is left when its condition is false, when there is no break in it
 		if refined and not has_break(statement.statements) then

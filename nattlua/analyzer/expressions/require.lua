@@ -1,7 +1,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
-local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
-local GetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").GetLocalOrGlobalValue
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local variables = require("nattlua.analyzer.base.variables")
 local ConstString = require("nattlua.types.string").ConstString
 local Nil = require("nattlua.types.symbol").Nil
 local True = require("nattlua.types.symbol").True
@@ -12,11 +12,11 @@ local function is_nil(obj--[[#: any]])
 end
 
 local function get_package_loaded(self--[[#: Analyzer]])
-	local package_value = GetLocalOrGlobalValue(self, ConstString("package"))
+	local package_value = variables.GetLocalOrGlobalValue(self, ConstString("package"))
 
 	if not package_value then return end
 
-	package_value = GetFirstValue(self, package_value)
+	package_value = error_handling.GetFirstValue(self, package_value)
 
 	if not package_value or package_value.Type ~= "table" then return end
 
@@ -38,7 +38,7 @@ return {
 		if root and root.Type ~= "statement_root" then root = root.RootStatement end
 
 		if not cache then
-			return GetFirstValue(self, self:AnalyzeRootStatement(root))
+			return error_handling.GetFirstValue(self, self:AnalyzeRootStatement(root))
 		end
 
 		self.parsed_paths[cache] = true
@@ -66,7 +66,7 @@ return {
 
 		if not result then
 			self.loading_modules[cache] = Nil()
-			result = GetFirstValue(self, self:AnalyzeRootStatement(root))
+			result = error_handling.GetFirstValue(self, self:AnalyzeRootStatement(root))
 
 			if is_nil(result) then result = True() end
 		end

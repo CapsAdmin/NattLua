@@ -4,9 +4,8 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = _G.ipairs
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
-local GetScope = require("nattlua.analyzer.base.scopes").GetScope
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local scopes = require("nattlua.analyzer.base.scopes")
 local LString = require("nattlua.types.string").LString
 local Nil = require("nattlua.types.symbol").Nil
 local Tuple = require("nattlua.types.tuple").Tuple
@@ -20,7 +19,7 @@ local ConstString = require("nattlua.types.string").ConstString
 -- what it was when it was made when the function is called, so a key it does not have is not known to be nil
 local function is_made_outside_function(analyzer--[[#: Analyzer]], tbl--[[#: TTable]])
 	local creation = tbl:GetCreationScope()
-	local scope = GetScope(analyzer)
+	local scope = scopes.GetScope(analyzer)
 
 	if not analyzer:IsRuntime() or not creation or not scope then return false end
 
@@ -140,7 +139,7 @@ local function index_table(
 					local buckets = self.mutator:Get()
 
 					if hash ~= nil and buckets and buckets[hash] then
-						local mutated = self:GetMutatedValue(key, GetScope(analyzer))
+						local mutated = self:GetMutatedValue(key, scopes.GetScope(analyzer))
 
 						if mutated and mutated.Type ~= "symbol" then return mutated end
 					end
@@ -218,7 +217,7 @@ local function index_table(
 		local contract_val = val
 
 		do
-			local val = self:GetMutatedValue(key, GetScope(analyzer))
+			local val = self:GetMutatedValue(key, scopes.GetScope(analyzer))
 
 			if val then
 				if val.Type == "union" then val = val:Copy() end
@@ -244,7 +243,7 @@ local function index_table(
 
 		--TODO: this seems wrong, but it's for deferred analysis maybe not clearing up muations?
 		if self.mutator:HasMutations() then
-			local tracked = self:GetMutatedValue(key, GetScope(analyzer))
+			local tracked = self:GetMutatedValue(key, scopes.GetScope(analyzer))
 
 			if tracked then
 				val = tracked
@@ -255,7 +254,7 @@ local function index_table(
 		return analyzer:ValueOfDeclaredType(val)
 	end
 
-	local val = self:GetMutatedValue(key, GetScope(analyzer))
+	local val = self:GetMutatedValue(key, scopes.GetScope(analyzer))
 
 	if
 		val and
@@ -283,7 +282,7 @@ local function index_table(
 		if val:GetCardinality() == 0 then val = nil end
 	end
 
-	if key:IsLiteral() and not is_narrowed_in(self, key, GetScope(analyzer)) then
+	if key:IsLiteral() and not is_narrowed_in(self, key, scopes.GetScope(analyzer)) then
 		local found_key = self:FindKeyValWide(key)
 
 		if
@@ -314,7 +313,7 @@ local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[
 	local union = Union()
 
 	for _, obj in ipairs(obj:GetResolvedData()) do
-		if obj.Type == "tuple" then obj = GetFirstValue(analyzer, obj) end
+		if obj.Type == "tuple" then obj = error_handling.GetFirstValue(analyzer, obj) end
 
 		-- if we have a union with an empty table, don't do anything
 		-- ie {[number] = string} | {}
@@ -323,7 +322,7 @@ local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[
 		else
 			local val, err = analyzer:IndexOperator(obj, key)
 
-			if not val then Error(analyzer, err) else union:AddType(val) end
+			if not val then error_handling.Error(analyzer, err) else union:AddType(val) end
 		end
 	end
 
@@ -340,7 +339,7 @@ end
 
 local function index_tuple(analyzer--[[#: Analyzer]], obj--[[#: TTuple]], key--[[#: TypeObject]])--[[#: (TypeObject, nil) | (false, Reason)]]
 	if analyzer:IsRuntime() then
-		return analyzer:IndexOperator(GetFirstValue(analyzer, obj), key)
+		return analyzer:IndexOperator(error_handling.GetFirstValue(analyzer, obj), key)
 	end
 
 	return obj:Get(key)
@@ -352,8 +351,8 @@ return {
 			self:CheckTimeout()
 
 			if self:IsRuntime() then
-				obj = GetFirstValue(self, obj)
-				key = GetFirstValue(self, key)
+				obj = error_handling.GetFirstValue(self, obj)
+				key = error_handling.GetFirstValue(self, key)
 			end
 
 			if obj.Type == "deferred" then obj = obj:Unwrap() end

@@ -4,10 +4,9 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = ipairs
 local tostring = tostring
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
-local GetScope = require("nattlua.analyzer.base.scopes").GetScope
-local MutateTable = require("nattlua.analyzer.mutator_helpers").MutateTable
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local scopes = require("nattlua.analyzer.base.scopes")
+local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
 local LString = require("nattlua.types.string").LString
 local Any = require("nattlua.types.any").Any
 local Union = require("nattlua.types.union").Union
@@ -30,7 +29,7 @@ return {
 		local function newindex_tuple(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], val--[[#: TypeObject]])--[[#: (true, nil) | (false, Reason)]]
 			if analyzer:IsRuntime() then
 				-- get().x = 1 sets x on the first value that is returned, not on the tuple
-				analyzer:NewIndexOperator(GetFirstValue(analyzer, obj), key, val)
+				analyzer:NewIndexOperator(error_handling.GetFirstValue(analyzer, obj), key, val)
 				return true
 			end
 
@@ -66,7 +65,7 @@ return {
 
 				if not ok then return false, reason end
 
-				MutateTable(analyzer, obj, key, val)
+				mutator_helpers.MutateTable(analyzer, obj, key, val)
 				return true
 			end
 
@@ -75,7 +74,7 @@ return {
 			if contract then
 				if analyzer:IsRuntime() then
 					if contract.Type == "table" and (contract--[[# as TTable]]):IsReadOnlyKey(key) then
-						Error(analyzer, error_messages.readonly_field(key))
+						error_handling.Error(analyzer, error_messages.readonly_field(key))
 					end
 
 					local existing
@@ -83,10 +82,10 @@ return {
 
 					if obj == contract then
 						if obj:GetMetaTable() then
-							MutateTable(analyzer, obj, key, val)
+							mutator_helpers.MutateTable(analyzer, obj, key, val)
 							return (obj--[[# as TTable]]):SetExplicit(key, val)
 						else
-							existing = (obj--[[# as TTable]]):GetMutatedValue(key, GetScope(analyzer))
+							existing = (obj--[[# as TTable]]):GetMutatedValue(key, scopes.GetScope(analyzer))
 						end
 					else
 						existing, err = contract:Get(key)
@@ -101,13 +100,13 @@ return {
 							if identifiers then
 								for i, v in ipairs(identifiers) do
 									if existing_identifiers and not existing_identifiers[i] then
-										Error(analyzer, error_messages.too_many_arguments())
+										error_handling.Error(analyzer, error_messages.too_many_arguments())
 
 										break
 									end
 								end
 							else
-								Error(analyzer, error_messages.too_few_arguments())
+								error_handling.Error(analyzer, error_messages.too_few_arguments())
 							end
 
 							;(val--[[# as TFunction]]):SetInputSignature(existing:GetInputSignature())
@@ -121,7 +120,7 @@ return {
 
 						if ok then
 							if obj == contract then
-								MutateTable(analyzer, obj, key, val)
+								mutator_helpers.MutateTable(analyzer, obj, key, val)
 								return true
 							end
 
@@ -144,19 +143,19 @@ return {
 								if contract_keyval then
 									local ok, reason = shared.IsSubsetOf(val, contract_keyval.val)
 
-									if not ok then Error(analyzer, reason) end
+									if not ok then error_handling.Error(analyzer, reason) end
 								else
-									Error(analyzer, err)
+									error_handling.Error(analyzer, err)
 								end
 							else
-								Error(analyzer, err)
+								error_handling.Error(analyzer, err)
 							end
 						end
 					elseif err then
-						Error(analyzer, err)
+						error_handling.Error(analyzer, err)
 
 						if obj == contract then
-							MutateTable(analyzer, obj, key, val)
+							mutator_helpers.MutateTable(analyzer, obj, key, val)
 							;(obj--[[# as TTable]]):SetExplicit(key, val)
 						end
 					end
@@ -173,7 +172,7 @@ return {
 				end
 			end
 
-			MutateTable(analyzer, obj, key, val)
+			mutator_helpers.MutateTable(analyzer, obj, key, val)
 
 			if not obj:GetContract() then return obj:Set(key, val, allow_nil_set) end
 
@@ -220,7 +219,7 @@ return {
 				for _, k in ipairs(expanded--[[# as List<|any|>]]) do
 					local merged = Union()
 					merged:AddType(val)
-					merged:AddType((obj--[[# as TTable]]):GetMutatedValue(k, GetScope(self)) or Nil())
+					merged:AddType((obj--[[# as TTable]]):GetMutatedValue(k, scopes.GetScope(self)) or Nil())
 					self:NewIndexOperator(obj, k, merged, raw, true)
 				end
 
@@ -248,8 +247,8 @@ return {
 				end
 
 				for _, k in ipairs(keys) do
-					local current = (obj--[[# as TTable]]):GetMutatedValue(k, GetScope(self)) or Nil()
-					MutateTable(self, obj, k, Union({current, val}))
+					local current = (obj--[[# as TTable]]):GetMutatedValue(k, scopes.GetScope(self)) or Nil()
+					mutator_helpers.MutateTable(self, obj, k, Union({current, val}))
 				end
 			end
 
@@ -265,7 +264,7 @@ return {
 				ok, err = obj:Set(key, val)
 			end
 
-			if not ok then Error(self, assert(err)) end
+			if not ok then error_handling.Error(self, assert(err)) end
 		end
 	end,
 }

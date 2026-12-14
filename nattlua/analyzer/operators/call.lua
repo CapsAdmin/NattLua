@@ -4,15 +4,11 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
-local EndFlow = require("nattlua.analyzer.control_flow").EndFlow
-local PopCallFrame = require("nattlua.analyzer.call_stack").PopCallFrame
-local PushCallFrame = require("nattlua.analyzer.call_stack").PushCallFrame
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local ErrorIfFalse = require("nattlua.analyzer.base.error_handling").ErrorIfFalse
-local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
-local Warning = require("nattlua.analyzer.base.error_handling").Warning
-local GetScope = require("nattlua.analyzer.base.scopes").GetScope
-local MutateTable = require("nattlua.analyzer.mutator_helpers").MutateTable
+local control_flow = require("nattlua.analyzer.control_flow")
+local call_stack = require("nattlua.analyzer.call_stack")
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local scopes = require("nattlua.analyzer.base.scopes")
+local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
 local Tuple = require("nattlua.types.tuple").Tuple
 local ConstString = require("nattlua.types.string").ConstString
 local Union = require("nattlua.types.union").Union
@@ -57,11 +53,11 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 
 		for _, v in ipairs(self.Data) do
 			if analyzer:IsRuntime() then
-				if v.Type == "tuple" then v = GetFirstValue(self, v) end
+				if v.Type == "tuple" then v = error_handling.GetFirstValue(self, v) end
 			end
 
 			if v.Type ~= "function" and v.Type ~= "table" and v.Type ~= "any" then
-				Error(analyzer, error_messages.union_contains_non_callable(self, v))
+				error_handling.Error(analyzer, error_messages.union_contains_non_callable(self, v))
 			else
 				truthy_union:AddType(v)
 			end
@@ -118,7 +114,7 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 
 	for _, obj in ipairs(self:GetData()) do
 		if obj.Type == "function" then
-			local recursively_called = PushCallFrame(analyzer, obj, call_node)
+			local recursively_called = call_stack.PushCallFrame(analyzer, obj, call_node)
 
 			if recursively_called then return recursively_called end
 		end
@@ -127,7 +123,7 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 		local val, err = analyzer:Call(obj, arguments, call_node, true)
 
 		if not val then
-			Error(analyzer, err)
+			error_handling.Error(analyzer, err)
 		else
 			local result = val--[[# as TypeObject | false | nil]]
 
@@ -137,17 +133,17 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 				result, err = (val--[[# as TUnion]]):GetAtTupleIndex(1)
 			end
 
-			if result then new:AddType(result) else Error(analyzer, assert(err)) end
+			if result then new:AddType(result) else error_handling.Error(analyzer, assert(err)) end
 		end
 
-		if obj.Type == "function" then PopCallFrame(analyzer) end
+		if obj.Type == "function" then call_stack.PopCallFrame(analyzer) end
 	end
 
 	return Tuple({new})
 end
 
 local function tuple_call(self--[[#: TTuple]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
-	return analyzer:Call((GetFirstValue(analyzer, self)), input, call_node, true)
+	return analyzer:Call((error_handling.GetFirstValue(analyzer, self)), input, call_node, true)
 end
 
 local function table_call(self--[[#: TTable]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
@@ -218,13 +214,13 @@ do
 								local val, err = new:Slice(1, len)
 
 								if not val then
-									Error(self, err)
+									error_handling.Error(self, err)
 								else
 									new = val
 								end
 							end
 
-							ErrorIfFalse(self, self:Call(b, new))
+							error_handling.ErrorIfFalse(self, self:Call(b, new))
 						end
 					end
 				end
@@ -293,13 +289,13 @@ do
 	-- a function does not say that it leaves what it is given as it was, what the contract of the parameter
 	-- allows it to write is what the table can be after the call
 	local function widen_key(analyzer--[[#: Analyzer]], arg--[[#: TTable]], key--[[#: TypeObject]], val--[[#: TypeObject]])
-		local current = arg:GetMutatedValue(key, GetScope(analyzer))
+		local current = arg:GetMutatedValue(key, scopes.GetScope(analyzer))
 
 		-- it is already as wide as the function could have made it
 		if current and shared.Equal(current, val) then return end
 
 		-- what it is declared as is what it can be, and not the tables that are declared
-		MutateTable(analyzer, arg, key, analyzer:NewValueOfType(val))
+		mutator_helpers.MutateTable(analyzer, arg, key, analyzer:NewValueOfType(val))
 	end
 
 	local function widen_table_arguments(analyzer--[[#: Analyzer]], args--[[#: List<|any|>]])
@@ -356,7 +352,7 @@ do
 		then
 			call_body.CheckInput(analyzer, self, input)
 
-			if self.scope and self.scope.throws then EndFlow(analyzer) end
+			if self.scope and self.scope.throws then control_flow.EndFlow(analyzer) end
 
 			return call_body.ValuesOfReturnType(self, self:GetOutputSignature())
 		end
@@ -381,15 +377,15 @@ do
 			)
 		then
 			if analyzer.config.should_crawl_untyped_functions and self:GetCallCount() == 50 then
-				Warning(analyzer, error_messages.function_call_limit(self:GetFunctionBodyNode()))
+				error_handling.Warning(analyzer, error_messages.function_call_limit(self:GetFunctionBodyNode()))
 			end
 
-			if self.scope and self.scope.throws then EndFlow(analyzer) end
+			if self.scope and self.scope.throws then control_flow.EndFlow(analyzer) end
 
 			return call_body.ValuesOfReturnType(self, self:GetOutputSignature())
 		end
 
-		local recursively_called = PushCallFrame(analyzer, self, call_node, not_recursive_call)
+		local recursively_called = call_stack.PushCallFrame(analyzer, self, call_node, not_recursive_call)
 
 		if recursively_called then return recursively_called end
 
@@ -407,7 +403,7 @@ do
 
 		if is_type_function then analyzer:PopAnalyzerEnvironment() end
 
-		PopCallFrame(analyzer)
+		call_stack.PopCallFrame(analyzer)
 		return ok, err
 	end
 end
@@ -433,7 +429,7 @@ local function any_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], inpu
 				-- since anything might happen to them in an any call, unless the contract is any,
 				-- as nothing can happen to that
 				if contract.Type ~= "any" then
-					Warning(analyzer, error_messages.argument_contract_mutation(arg, contract))
+					error_handling.Warning(analyzer, error_messages.argument_contract_mutation(arg, contract))
 				end
 			else
 				-- a table without a contract that is given to an any call may have anything after it: what

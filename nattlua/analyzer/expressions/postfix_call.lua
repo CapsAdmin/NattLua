@@ -5,14 +5,13 @@
 local table = _G.table
 local math_huge = _G.math.huge
 local ipairs = _G.ipairs
-local Error = require("nattlua.analyzer.base.error_handling").Error
-local GetFirstValue = require("nattlua.analyzer.base.error_handling").GetFirstValue
+local AnalyzeImport = require("nattlua.analyzer.expressions.import").AnalyzeImport
+local AnalyzeRequire = require("nattlua.analyzer.expressions.require").AnalyzeRequire
+local error_handling = require("nattlua.analyzer.base.error_handling")
 local Union = require("nattlua.types.union").Union
 local Tuple = require("nattlua.types.tuple").Tuple
 local Nil = require("nattlua.types.symbol").Nil
 local Any = require("nattlua.types.any").Any
-local AnalyzeImport = require("nattlua.analyzer.expressions.import").AnalyzeImport
-local AnalyzeRequire = require("nattlua.analyzer.expressions.require").AnalyzeRequire
 
 local function normalize_tuples(self--[[#: Analyzer]], callable--[[#: any]], types--[[#: any]])
 	local is_typesystem = self:IsTypesystem()
@@ -90,7 +89,7 @@ local function postfix_call(self--[[#: Analyzer]], self_arg--[[#: any]], node--[
 	self:PopCurrentExpression()
 
 	if not ret then
-		Error(self, err)
+		error_handling.Error(self, err)
 
 		if callable.Type == "function" and callable:IsExplicitOutputSignature() then
 			return callable:GetOutputSignature():CopyForReturn()
@@ -133,7 +132,7 @@ return {
 		then
 			self_arg = table.remove(self.self_arg_stack)
 
-			if self:IsRuntime() then self_arg = GetFirstValue(self, self_arg) end
+			if self:IsRuntime() then self_arg = error_handling.GetFirstValue(self, self_arg) end
 		end
 
 		local returned_tuple = nil--[[# as any]]
