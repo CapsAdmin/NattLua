@@ -25,7 +25,7 @@ type ffi.C = {
 
 		local function ctype_to_nl_type(type_info)
 			if type_info.what == "ptr" then
-				return analyzer:GetLocalOrGlobalValue(types.ConstString("VoidPointer"))
+				return variables.GetLocalOrGlobalValue(analyzer, types.ConstString("VoidPointer"))
 			elseif type_info.what == "int" then
 				return types.Number()
 			else
@@ -63,7 +63,6 @@ analyzer function ffi.cdef(c_declaration: string, ...: ...any)
 end
 
 --- from now it's normal lua code
-local lua_functions = require("nattlua.analyzer.base.lua_functions")
 local ffi = require("ffi")
 ffi.cdef("void * malloc(size_t)")
 print(ffi.C.malloc()[5]) -- ^ should error

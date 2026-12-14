@@ -1,3 +1,4 @@
+local error_handling = require("nattlua.analyzer.base.error_handling")
 local nl = require("nattlua")
 local BuildBaseEnvironment = require("nattlua.base_environment").BuildBaseEnvironment
 
@@ -18,6 +19,6 @@ compiler:SetEnvironments(runtime_env, typesystem_env)
 local ok, err = compiler:Analyze()
 assert(ok, err)
 
-for _, diagnostic in ipairs(compiler.analyzer:GetDiagnostics()) do
+for _, diagnostic in ipairs(error_handling.GetDiagnostics(compiler.analyzer)) do
 	assert(not diagnostic.msg:find("__call"), diagnostic.msg)
 end

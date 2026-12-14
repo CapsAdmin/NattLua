@@ -1,3 +1,4 @@
+local variables = require("nattlua.analyzer.base.variables")
 local LString = require("nattlua.types.string").LString
 local shared = require("nattlua.types.shared")
 
@@ -8,7 +9,7 @@ test("arguments", function()
         end
         local a = test(1,2,3)
     ]]
-	equal(6, analyzer:GetLocalOrGlobalValue(LString("a")):GetData())
+	equal(6, variables.GetLocalOrGlobalValue(analyzer, LString("a")):GetData())
 end)
 
 test("arguments should get annotated", function()
@@ -19,11 +20,11 @@ test("arguments should get annotated", function()
 
         test(1,"",3)
     ]]
-	local args = analyzer:GetLocalOrGlobalValue(LString("test")):GetInputSignature()
+	local args = variables.GetLocalOrGlobalValue(analyzer, LString("test")):GetInputSignature()
 	equal("number", args:GetWithNumber(1):GetType("number").Type)
 	equal("string", args:GetWithNumber(2):GetType("string").Type)
 	equal("number", args:GetWithNumber(3):GetType("number").Type)
-	local rets = analyzer:GetLocalOrGlobalValue(LString("test")):GetOutputSignature()
+	local rets = variables.GetLocalOrGlobalValue(analyzer, LString("test")):GetOutputSignature()
 	equal("number", rets:GetWithNumber(1).Type)
 end)
 
@@ -36,7 +37,7 @@ test("arguments and return types are volatile", function()
         test(1)
         test("")
     ]]
-	local func = analyzer:GetLocalOrGlobalValue(LString("test"))
+	local func = variables.GetLocalOrGlobalValue(analyzer, LString("test"))
 	local args = func:GetInputSignature()
 	equal(true, args:GetWithNumber(1):HasType("number"))
 	equal(true, args:GetWithNumber(1):HasType("string"))
@@ -55,7 +56,7 @@ test("which is not explicitly annotated should not dictate return values", funct
 
         local a = test(true)
     ]]
-	local val = analyzer:GetLocalOrGlobalValue(LString("a"))
+	local val = variables.GetLocalOrGlobalValue(analyzer, LString("a"))
 	equal(true, val.Type == "symbol")
 	equal(true, val:GetData())
 end)
@@ -93,7 +94,7 @@ test("call within a function shouldn't mess up collected return types", function
 
         local c = b()
     ]]
-	local c = analyzer:GetLocalOrGlobalValue(LString("c"))
+	local c = variables.GetLocalOrGlobalValue(analyzer, LString("c"))
 	equal(1337, c:GetData())
 end)
 
@@ -115,7 +116,7 @@ test("self argument should be volatile", function()
         end
         local a = meta.Foo
     ]])
-	local self = analyzer:GetLocalOrGlobalValue(LString("a")):GetInputSignature():GetWithNumber(1):GetType("table")
+	local self = variables.GetLocalOrGlobalValue(analyzer, LString("a")):GetInputSignature():GetWithNumber(1):GetType("table")
 	equal("table", self.Type)
 end)
 
@@ -171,7 +172,7 @@ test("arguments that are not explicitly typed should be volatile", function()
 
             test(1,"a")
         ]]
-		local args = analyzer:GetLocalOrGlobalValue(LString("test")):GetInputSignature()
+		local args = variables.GetLocalOrGlobalValue(analyzer, LString("test")):GetInputSignature()
 		local a = args:GetWithNumber(1)
 		local b = args:GetWithNumber(2)
 		equal("number", a:GetType("number").Type)
@@ -189,7 +190,7 @@ test("arguments that are not explicitly typed should be volatile", function()
             test(1,"a")
             test("a",1)
         ]]
-		local args = analyzer:GetLocalOrGlobalValue(LString("test")):GetInputSignature()
+		local args = variables.GetLocalOrGlobalValue(analyzer, LString("test")):GetInputSignature()
 		local a = args:GetWithNumber(1)
 		local b = args:GetWithNumber(2)
 		assert(shared.Equal(a, b))
@@ -205,7 +206,7 @@ test("arguments that are not explicitly typed should be volatile", function()
             test("a",1)
             test(4,4)
         ]]
-		local args = analyzer:GetLocalOrGlobalValue(LString("test")):GetInputSignature()
+		local args = variables.GetLocalOrGlobalValue(analyzer, LString("test")):GetInputSignature()
 		local a = args:GetWithNumber(1)
 		local b = args:GetWithNumber(2)
 		assert(shared.Equal(a, b))
@@ -219,7 +220,7 @@ test("arguments that are not explicitly typed should be volatile", function()
         test(1,2)
         test("awddwa",{})
     ]]
-	local b = analyzer:GetLocalOrGlobalValue(LString("b"))
+	local b = variables.GetLocalOrGlobalValue(analyzer, LString("b"))
 end)
 
 test("https://github.com/teal-language/tl/blob/master/spec/lax/lax_spec.lua", function()
@@ -237,9 +238,9 @@ test("https://github.com/teal-language/tl/blob/master/spec/lax/lax_spec.lua", fu
 
         local a,b,c = f2()
     ]]
-	local a = analyzer:GetLocalOrGlobalValue(LString("a"))
-	local b = analyzer:GetLocalOrGlobalValue(LString("b"))
-	local c = analyzer:GetLocalOrGlobalValue(LString("c"))
+	local a = variables.GetLocalOrGlobalValue(analyzer, LString("a"))
+	local b = variables.GetLocalOrGlobalValue(analyzer, LString("b"))
+	local c = variables.GetLocalOrGlobalValue(analyzer, LString("c"))
 	equal(1, a:GetData())
 	equal(2, b:GetData())
 	equal(3, c:GetData())
@@ -330,7 +331,7 @@ analyze[[
 ]]
 
 test("make sure analyzer return flags dont leak over to deferred calls", function()
-	local foo = analyze([[
+	local foo = variables.GetLocalOrGlobalValue(analyze([[
         local function bar() end
         bar()
         
@@ -340,7 +341,7 @@ test("make sure analyzer return flags dont leak over to deferred calls", functio
         end
         
         return nil
-    ]]):GetLocalOrGlobalValue(LString("foo"))
+    ]]), LString("foo"))
 	equal(foo:GetOutputSignature():GetWithNumber(1):GetData(), true)
 end)
 
@@ -733,7 +734,7 @@ analyze[[
         return y
     end
     
-    §require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(analyzer)
+    §analysis.AnalyzeUnreachableCode(analyzer)
     
     attest.equal(return_type<|foo|>[1], {foo = _ as 0 | 1 | 2 | 3})
 ]]
@@ -1062,7 +1063,7 @@ do
     end
 ]]
 	require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(a)
-	local i = a:GetLocalOrGlobalValue(LString("i"))
+	local i = variables.GetLocalOrGlobalValue(a, LString("i"))
 	equal(i:GetData(), 2)
 end
 

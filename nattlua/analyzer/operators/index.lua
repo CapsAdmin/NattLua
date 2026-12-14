@@ -168,7 +168,7 @@ local function index_table(
 						analyzer.narrowing:ObserveField(self, key, val)
 					end
 
-					return analyzer:ValueOfDeclaredType(val)
+					return type_values.ValueOfDeclaredType(analyzer, val)
 				end
 			end
 		end
@@ -231,7 +231,7 @@ local function index_table(
 				if self.LensOf then val = val:CopyLiteralness(contract_val) end
 
 				set_field_contract(val, contract_val)
-				return analyzer:ValueOfDeclaredType(val)
+				return type_values.ValueOfDeclaredType(analyzer, val)
 			end
 		end
 
@@ -256,7 +256,7 @@ local function index_table(
 			end
 		end
 
-		return analyzer:ValueOfDeclaredType(val)
+		return type_values.ValueOfDeclaredType(analyzer, val)
 	end
 
 	local val = self:GetMutatedValue(key, scopes.GetScope(analyzer))
@@ -304,12 +304,12 @@ local function index_table(
 	end
 
 	if val then
-		return analyzer:ValueOfDeclaredType(val)
+		return type_values.ValueOfDeclaredType(analyzer, val)
 	end
 
 	val = self:Get(key)
 
-	if val then val = analyzer:ValueOfDeclaredType(val) end
+	if val then val = type_values.ValueOfDeclaredType(analyzer, val) end
 
 	return val or Nil()
 end

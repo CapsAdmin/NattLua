@@ -99,7 +99,7 @@ analyze([[
     
     attest.equal(tbl.lol, 1)
 
-    §assert(not analyzer:GetDiagnostics()[1])
+    §assert(not error_handling.GetDiagnostics(analyzer)[1])
 ]])
 analyze[[
     local function mutate_table(tbl: ref {foo = number})
@@ -126,7 +126,7 @@ analyze[[
     local test = {foo = true}
     
     func(1, test, 2)
-    §assert(analyzer:GetDiagnostics()[1].msg:find("can be mutated by external call"))
+    §assert(error_handling.GetDiagnostics(analyzer)[1].msg:find("can be mutated by external call"))
 ]]
 analyze[[
     local tbl = {} as {foo = number | nil}

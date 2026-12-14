@@ -1,3 +1,4 @@
+local variables = require("nattlua.analyzer.base.variables")
 local nl = require("nattlua")
 
 -- what the refinements say of each path where the comparison reads them, as "kind path" -> the first comparison
@@ -459,7 +460,7 @@ test("some of the tables of a union are narrower than all of them, also when the
 	local analyzer = analyze[[
 		local all = _ as {a = number | nil} | {}
 	]]
-	local all = analyzer:GetLocalOrGlobalValue(LString("all"))
+	local all = variables.GetLocalOrGlobalValue(analyzer, LString("all"))
 	local relation = require("nattlua.analyzer.narrowing").Relation
 	equal(relation(all, all:GetData()[1]), "new narrower")
 	equal(relation(all, all), "same")

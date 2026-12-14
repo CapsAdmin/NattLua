@@ -3,10 +3,18 @@
 The analyzer simulates execution along every path instead of solving constraints:
 
 - A call with union or range arguments is analyzed once per combination of them, up to `max_combinations` (2000, `operators/function_call_analyzer.lua`).
-- Recursion is cut after `max_recursion_unrolls` (25, `control_flow.lua`), also when the same function object is called from different sites.
+- Recursion is cut after `max_recursion_unrolls` (25, `call_stack.lua`), also when the same function object is called from different sites.
 - A whole analysis stops after `max_iterations` (200000) or `max_time_seconds` (20), set in the analyzer config (`nlconfig.lua` raises them for checking the whole project).
 
 Writes to tables and upvalues are not applied to the object directly; they are recorded as mutations on the scope where they happen (`nattlua/analyzer/mutator.lua`, `mutator_helpers.lua`), and a read solves which writes are visible from the reading scope. Narrowing from conditions is worked out by the refinements and written as mutations too (see below). Scope state lives in `nattlua/analyzer/base/lexical_scope.lua`.
+
+## Layout
+
+The analyzer object is mostly state. What is done with it are module functions that take it, `function scopes.GetScope(self: Analyzer)`, imported as a module and called as `scopes.GetScope(self)`, so that each file can be checked alone. A function is added to the module it belongs to, not to the class.
+
+- The class (`meta.lua`) is made with the context values, and `analyzer.lua` requires the modules that add state to it. It keeps the dispatch of statements and expressions, and `Call`, `IndexOperator` and `NewIndexOperator`, which the types and the modules they require call back through `self` to not make a require cycle.
+- Type function code (`analyzer function`, `§`) gets the modules it mentions as locals, listed in `parser/statements.lua`.
+- What the types load early (`base/upvalue.lua`, `base/current_environment.lua`) can only require modules that do not require the types. A cycle there does not fail at runtime, the self-check reports `cannot index nil` in `types/`.
 
 ## Scope relations
 

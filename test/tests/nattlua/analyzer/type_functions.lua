@@ -1,3 +1,5 @@
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local variables = require("nattlua.analyzer.base.variables")
 local LString = require("nattlua.types.string").LString
 
 do
@@ -9,9 +11,9 @@ do
 
             local a,b,c = test()
         ]])
-	equal(1, analyzer:GetLocalOrGlobalValue(LString("a")):GetData())
-	equal(2, analyzer:GetLocalOrGlobalValue(LString("b")):GetData())
-	equal(3, analyzer:GetLocalOrGlobalValue(LString("c")):GetData())
+	equal(1, variables.GetLocalOrGlobalValue(analyzer, LString("a")):GetData())
+	equal(2, variables.GetLocalOrGlobalValue(analyzer, LString("b")):GetData())
+	equal(3, variables.GetLocalOrGlobalValue(analyzer, LString("c")):GetData())
 end
 
 analyze(
@@ -81,7 +83,7 @@ analyze([[
 do -- require should error when not finding a module
 	_G.TEST_DISABLE_ERROR_PRINT = true
 	local a = analyze([[require("adawdawddwaldwadwadawol")]])
-	assert(a:GetDiagnostics()[1].msg:find("not found"))
+	assert(error_handling.GetDiagnostics(a)[1].msg:find("not found"))
 	_G.TEST_DISABLE_ERROR_PRINT = false
 end
 

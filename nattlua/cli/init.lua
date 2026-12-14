@@ -1,4 +1,5 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+local error_handling = require("nattlua.analyzer.base.error_handling")
 local Compiler = require("nattlua.compiler")
 local fs = require("nattlua.other.fs")
 local path = require("nattlua.other.path")
@@ -219,7 +220,7 @@ config.commands["check"] = {
 			local analyzer = cmp.analyzer
 
 			if analyzer then
-				for _, diagnostic in ipairs(analyzer:GetDiagnostics()) do
+				for _, diagnostic in ipairs(error_handling.GetDiagnostics(analyzer)) do
 					if diagnostic.severity == "error" and not diagnostic.protected_call then had_errors = true end
 				end
 			end

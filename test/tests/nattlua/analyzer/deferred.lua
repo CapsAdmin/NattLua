@@ -1,3 +1,4 @@
+local index_operator = require("nattlua.analyzer.operators.index")
 
 analyze[[
     -- 1. Defining the Union and types.
@@ -77,7 +78,7 @@ test("a deferred type in a union is what it refers to when the union is indexed"
 	local union = Union({a})
 	table.insert(union.Data, d)
 	equal(#union:GetResolvedData(), 3)
-	local val = analyzer:IndexOperator(union, ConstString("Type"))
+	local val = index_operator.IndexOperator(analyzer, union, ConstString("Type"))
 	equal(val.Type, "union")
 
 	for _, v in ipairs(val:GetData()) do

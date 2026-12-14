@@ -1,10 +1,12 @@
+local current_environment = require("nattlua.analyzer.base.current_environment")
+local variables = require("nattlua.analyzer.base.variables")
 local LString = require("nattlua.types.string").LString
 
 do -- smoke
 	local a = analyze[[local type a = 1337 | 8888]]
-	a:PushAnalyzerEnvironment("typesystem")
-	local union = a:GetLocalOrGlobalValue(LString("a"))
-	a:PopAnalyzerEnvironment()
+	current_environment.PushAnalyzerEnvironment(a, "typesystem")
+	local union = variables.GetLocalOrGlobalValue(a, LString("a"))
+	current_environment.PopAnalyzerEnvironment(a)
 	equal(2, union:GetCardinality())
 	equal(1337, union:GetData()[1]:GetData())
 	equal(8888, union:GetData()[2]:GetData())
@@ -12,9 +14,9 @@ end
 
 do -- leading pipe smoke
 	local a = analyze[[local type a = | 1337 | 8888]]
-	a:PushAnalyzerEnvironment("typesystem")
-	local union = a:GetLocalOrGlobalValue(LString("a"))
-	a:PopAnalyzerEnvironment()
+	current_environment.PushAnalyzerEnvironment(a, "typesystem")
+	local union = variables.GetLocalOrGlobalValue(a, LString("a"))
+	current_environment.PopAnalyzerEnvironment(a)
 	equal(2, union:GetCardinality())
 	equal(1337, union:GetData()[1]:GetData())
 	equal(8888, union:GetData()[2]:GetData())
@@ -22,9 +24,9 @@ end
 
 do -- empty union smoke
 	local a = analyze[[local type a = |]]
-	a:PushAnalyzerEnvironment("typesystem")
-	local union = a:GetLocalOrGlobalValue(LString("a"))
-	a:PopAnalyzerEnvironment()
+	current_environment.PushAnalyzerEnvironment(a, "typesystem")
+	local union = variables.GetLocalOrGlobalValue(a, LString("a"))
+	current_environment.PopAnalyzerEnvironment(a)
 	equal(union.Type, "union")
 	equal(0, union:GetCardinality())
 end
@@ -35,9 +37,9 @@ do -- union operator
         local type b = 666 | 777
         local type c = a | b
     ]]
-	a:PushAnalyzerEnvironment("typesystem")
-	local union = a:GetLocalOrGlobalValue(LString("c"))
-	a:PopAnalyzerEnvironment()
+	current_environment.PushAnalyzerEnvironment(a, "typesystem")
+	local union = variables.GetLocalOrGlobalValue(a, LString("c"))
+	current_environment.PopAnalyzerEnvironment(a)
 	equal(4, union:GetCardinality())
 end
 
@@ -69,18 +71,18 @@ do --is literal
 	local a = analyze[[
         local type a = 1 | 2 | 3
     ]]
-	a:PushAnalyzerEnvironment("typesystem")
-	assert(a:GetLocalOrGlobalValue(LString("a")):IsLiteral() == true)
-	a:PopAnalyzerEnvironment()
+	current_environment.PushAnalyzerEnvironment(a, "typesystem")
+	assert(variables.GetLocalOrGlobalValue(a, LString("a")):IsLiteral() == true)
+	current_environment.PopAnalyzerEnvironment(a)
 end
 
 do -- is not literal
 	local a = analyze[[
         local type a = 1 | 2 | 3 | string
     ]]
-	a:PushAnalyzerEnvironment("typesystem")
-	assert(a:GetLocalOrGlobalValue(LString("a")):IsLiteral() == false)
-	a:PopAnalyzerEnvironment()
+	current_environment.PushAnalyzerEnvironment(a, "typesystem")
+	assert(variables.GetLocalOrGlobalValue(a, LString("a")):IsLiteral() == false)
+	current_environment.PopAnalyzerEnvironment(a)
 end
 
 analyze[[
@@ -238,6 +240,6 @@ test("a table from one side of or that is the same as one from the other is not 
 		local c = a or b
 		local d = b or a
 	]]
-	equal(2, analyzer:GetLocalOrGlobalValue(LString("c")):GetCardinality())
-	equal(2, analyzer:GetLocalOrGlobalValue(LString("d")):GetCardinality())
+	equal(2, variables.GetLocalOrGlobalValue(analyzer, LString("c")):GetCardinality())
+	equal(2, variables.GetLocalOrGlobalValue(analyzer, LString("d")):GetCardinality())
 end)

@@ -1,8 +1,9 @@
+local variables = require("nattlua.analyzer.base.variables")
 local LString = require("nattlua.types.string").LString
 local check = function(analyzer, to)
 	equal(
 		to:gsub("%s+", " "),
-		tostring(analyzer:GetLocalOrGlobalValue(LString("a"))):gsub("%s+", " "),
+		tostring(variables.GetLocalOrGlobalValue(analyzer, LString("a"))):gsub("%s+", " "),
 		2
 	)
 end

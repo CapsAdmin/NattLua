@@ -1,3 +1,4 @@
+local error_handling = require("nattlua.analyzer.base.error_handling")
 local nl = require("nattlua")
 
 -- the kinds of nodes of the parser, which the analyzer and emitter tell apart by their Type. What node.lua itself
@@ -8,7 +9,7 @@ local function check(code)
 	assert(compiler.analyzer, "the code did not parse")
 	assert(type(compiler.AnalyzedResult) ~= "string", compiler.AnalyzedResult)
 
-	for _, diagnostic in ipairs(compiler.analyzer:GetDiagnostics()) do
+	for _, diagnostic in ipairs(error_handling.GetDiagnostics(compiler.analyzer)) do
 		if diagnostic.code == compiler.Code then error(diagnostic.msg, 2) end
 	end
 end

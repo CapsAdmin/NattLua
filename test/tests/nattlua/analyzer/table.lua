@@ -1,3 +1,5 @@
+local current_environment = require("nattlua.analyzer.base.current_environment")
+local variables = require("nattlua.analyzer.base.variables")
 local LString = require("nattlua.types.string").LString
 local shared = require("nattlua.types.shared")
 
@@ -7,13 +9,13 @@ test("reassignment", function()
         tbl.foo = true
         tbl.foo = false
     ]]
-	local tbl = analyzer:GetLocalOrGlobalValue(LString("tbl"))
+	local tbl = variables.GetLocalOrGlobalValue(analyzer, LString("tbl"))
 	equal(false, tbl:Get(LString("foo")):GetData())
 	local analyzer = analyze[[
         local tbl = {foo = true}
         tbl.foo = false
     ]]
-	local tbl = analyzer:GetLocalOrGlobalValue(LString("tbl"))
+	local tbl = variables.GetLocalOrGlobalValue(analyzer, LString("tbl"))
 	equal(false, tbl:Get(LString("foo")):GetData())
 end)
 
@@ -23,7 +25,7 @@ test("typed field", function()
     ]]
 	equal(
 		true,
-		analyzer:GetLocalOrGlobalValue(LString("tbl")):Get(LString("foo")):GetData()
+		variables.GetLocalOrGlobalValue(analyzer, LString("tbl")):Get(LString("foo")):GetData()
 	)
 end)
 
@@ -44,7 +46,7 @@ test("typed table invalid reassignment should error", function()
         ]],
 		"2 {mismatch} 1"
 	)
-	local v = analyzer:GetLocalOrGlobalValue(LString("tbl"))
+	local v = variables.GetLocalOrGlobalValue(analyzer, LString("tbl"))
 	analyze(
 		[[
             local tbl: {foo = {number, number}} = {foo = {1,1}}
@@ -92,8 +94,8 @@ test("self referenced tables should be equal", function()
         local b = {a=true}
         b.foo = {lol = b}
     ]])
-	local a = analyzer:GetLocalOrGlobalValue(LString("a"))
-	local b = analyzer:GetLocalOrGlobalValue(LString("b"))
+	local a = variables.GetLocalOrGlobalValue(analyzer, LString("a"))
+	local b = variables.GetLocalOrGlobalValue(analyzer, LString("b"))
 	local ok, err = shared.IsSubsetOf(a, b)
 
 	if not ok then error(err) end
@@ -106,8 +108,8 @@ test("indexing nil in a table should be allowed", function()
         local tbl = {foo = true}
         local a = tbl.bar
     ]])
-	equal("symbol", analyzer:GetLocalOrGlobalValue(LString("a")).Type)
-	equal(nil, analyzer:GetLocalOrGlobalValue(LString("a")):GetData())
+	equal("symbol", variables.GetLocalOrGlobalValue(analyzer, LString("a")).Type)
+	equal(nil, variables.GetLocalOrGlobalValue(analyzer, LString("a")):GetData())
 end)
 
 test("indexing nil in a table with a contract should error", function()
@@ -184,30 +186,30 @@ test("is literal", function()
 	local a = analyze[[
         local type a = {a = 1, b = 2}
     ]]
-	a:PushAnalyzerEnvironment("typesystem")
-	equal(a:GetLocalOrGlobalValue(LString("a")):IsLiteral(), true)
-	a:PopAnalyzerEnvironment()
+	current_environment.PushAnalyzerEnvironment(a, "typesystem")
+	equal(variables.GetLocalOrGlobalValue(a, LString("a")):IsLiteral(), true)
+	current_environment.PopAnalyzerEnvironment(a)
 	local a = analyze[[
         local type a = {a = 1, b = 2, c = {c = true}}
         ]]
-	a:PushAnalyzerEnvironment("typesystem")
-	equal(a:GetLocalOrGlobalValue(LString("a")):IsLiteral(), true)
-	a:PopAnalyzerEnvironment()
+	current_environment.PushAnalyzerEnvironment(a, "typesystem")
+	equal(variables.GetLocalOrGlobalValue(a, LString("a")):IsLiteral(), true)
+	current_environment.PopAnalyzerEnvironment(a)
 end)
 
 test("is not literal", function()
 	local a = analyze[[
         local type a = {a = number, [string] = boolean}
     ]]
-	a:PushAnalyzerEnvironment("typesystem")
-	equal(a:GetLocalOrGlobalValue(LString("a")):IsLiteral(), false)
-	a:PopAnalyzerEnvironment()
+	current_environment.PushAnalyzerEnvironment(a, "typesystem")
+	equal(variables.GetLocalOrGlobalValue(a, LString("a")):IsLiteral(), false)
+	current_environment.PopAnalyzerEnvironment(a)
 	local a = analyze[[
         local type a = {a = 1, b = 2, c = {c = any}}
     ]]
-	a:PushAnalyzerEnvironment("typesystem")
-	equal(a:GetLocalOrGlobalValue(LString("a")):IsLiteral(), false)
-	a:PopAnalyzerEnvironment()
+	current_environment.PushAnalyzerEnvironment(a, "typesystem")
+	equal(variables.GetLocalOrGlobalValue(a, LString("a")):IsLiteral(), false)
+	current_environment.PopAnalyzerEnvironment(a)
 end)
 
 local a = analyze[[
@@ -228,8 +230,8 @@ local a = analyze[[
 
         local func = x.Test
     ]]
-equal(a:GetLocalOrGlobalValue(LString("func")):GetInputSignature():GetWithNumber(1):Get(LString("GetPos")).Type, "function")
-equal(a:GetLocalOrGlobalValue(LString("func")):GetInputSignature():GetWithNumber(1):Get(LString("Test")).Type, "function")
+equal(variables.GetLocalOrGlobalValue(a, LString("func")):GetInputSignature():GetWithNumber(1):Get(LString("GetPos")).Type, "function")
+equal(variables.GetLocalOrGlobalValue(a, LString("func")):GetInputSignature():GetWithNumber(1):Get(LString("Test")).Type, "function")
 analyze[[
         local type a = {
             foo = self,
@@ -324,11 +326,11 @@ analyze[[
 ]]
 
 test("deep nested copy", function()
-	local a = analyze([[
+	local a = variables.GetLocalOrGlobalValue(analyze([[
         local a = {nested = {}}
         a.a = a
         a.nested.a = a
-    ]]):GetLocalOrGlobalValue(LString("a"))
+    ]]), LString("a"))
 	equal(a:Get(LString("nested")):Get(LString("a")), a)
 	equal(a:Get(LString("a")), a)
 	equal(a:Get(LString("a")), a:Get(LString("nested")):Get(LString("a")))
@@ -671,7 +673,7 @@ analyze[[
 ]]
 analyze[[
     local analyzer function test(a: any, b: any)
-        analyzer:ErrorIfFalse(shared.IsSubsetOf(b, a))
+        error_handling.ErrorIfFalse(analyzer, shared.IsSubsetOf(b, a))
     end
     
     test(_ as {foo = number}, _ as {foo = number, bar = nil | number})

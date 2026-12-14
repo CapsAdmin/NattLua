@@ -27,7 +27,7 @@ test("my feature works", function()
     local analyzer = analyze[[
         local x = 1 + 2
     ]]
-    equal(3, analyzer:GetLocalOrGlobalValue(LString("x")):GetData())
+    equal(3, variables.GetLocalOrGlobalValue(analyzer, LString("x")):GetData())
 end)
 ```
 

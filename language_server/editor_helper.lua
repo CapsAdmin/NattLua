@@ -997,8 +997,8 @@ function META:CompileFile(
 				local node = cfg.analyzer and
 					cfg.analyzer.GetCurrentExpression and
 					(
-						cfg.analyzer:GetCurrentExpression() or
-						cfg.analyzer:GetCurrentStatement()
+						analyzer_state.GetCurrentExpression(cfg.analyzer) or
+						analyzer_state.GetCurrentStatement(cfg.analyzer)
 					)
 				local start, stop = 1, compiler:GetCode():GetByteSize()
 

@@ -1,35 +1,36 @@
+local variables = require("nattlua.analyzer.base.variables")
 local LString = require("nattlua.types.string").LString
 
 do -- number range
 	assert(
-		analyze("local a: 1 .. 10 = 5"):GetLocalOrGlobalValue(LString("a")):GetContract():GetMax()
+		variables.GetLocalOrGlobalValue(analyze("local a: 1 .. 10 = 5"), LString("a")):GetContract():GetMax()
 	)
 	analyze("local a: 1 .. 10 = 15", "15 {mismatch} 1..10")
 end
 
 do -- number range 0 .. inf
 	assert(
-		analyze("local a: 1 .. inf = 5"):GetLocalOrGlobalValue(LString("a")):GetContract():GetMax()
+		variables.GetLocalOrGlobalValue(analyze("local a: 1 .. inf = 5"), LString("a")):GetContract():GetMax()
 	)
 	analyze("local a: 1 .. inf = -15", "-15 {mismatch} 1..inf")
 end
 
 do -- number range -inf .. 0
 	assert(
-		analyze("local a: -inf .. 0 = -5"):GetLocalOrGlobalValue(LString("a")):GetContract():GetMax()
+		variables.GetLocalOrGlobalValue(analyze("local a: -inf .. 0 = -5"), LString("a")):GetContract():GetMax()
 	)
 	analyze("local a: -inf .. 0 = 15", "15 {mismatch} %-inf..0")
 end
 
 do -- number range -inf .. inf
 	assert(
-		analyze("local a: -inf .. inf = -5"):GetLocalOrGlobalValue(LString("a")):GetContract():GetMax()
+		variables.GetLocalOrGlobalValue(analyze("local a: -inf .. inf = -5"), LString("a")):GetContract():GetMax()
 	)
 	analyze("local a: -inf .. inf = 0/0", "nan {mismatch} %-inf..inf")
 end
 
 do -- number range -inf .. inf | nan
-	assert(analyze("local a: -inf .. inf | nan = 0/0"):GetLocalOrGlobalValue(LString("a")):GetContract().Type == "union")
+	assert(variables.GetLocalOrGlobalValue(analyze("local a: -inf .. inf | nan = 0/0"), LString("a")):GetContract().Type == "union")
 end
 
 do -- cannot not be called

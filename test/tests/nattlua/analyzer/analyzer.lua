@@ -1,3 +1,6 @@
+local current_environment = require("nattlua.analyzer.base.current_environment")
+local scopes = require("nattlua.analyzer.base.scopes")
+local variables = require("nattlua.analyzer.base.variables")
 local LString = require("nattlua.types.string").LString
 -- check that type assert works
 analyze("attest.equal(1, 2)", "expected.-2 got 1")
@@ -86,7 +89,7 @@ test("escape comments", function()
 end)
 
 test("runtime scopes", function()
-	local v = analyze("local a = 1"):GetLocalOrGlobalValue(LString("a"))
+	local v = variables.GetLocalOrGlobalValue(analyze("local a = 1"), LString("a"))
 	equal(true, v.Type == "number")
 end)
 
@@ -106,14 +109,14 @@ test("runtime block scopes", function()
 	equal(false, (syntax_tree.environments.runtime:Get(LString("a"))))
 	equal(
 		1,
-		analyzer:GetScope():GetChildren()[1]:GetUpvalues("runtime")[1]:GetValue():GetData()
+		scopes.GetScope(analyzer):GetChildren()[1]:GetUpvalues("runtime")[1]:GetValue():GetData()
 	)
-	local v = analyze[[
+	local v = variables.GetLocalOrGlobalValue(analyze[[
         local a = 1
         do
             local a = 2
         end
-    ]]:GetLocalOrGlobalValue(LString("a"))
+    ]], LString("a"))
 	equal(v:GetData(), 1)
 end)
 
@@ -122,12 +125,12 @@ test("typesystem differs from runtime", function()
         local a = 1
         local type a = 2
     ]]
-	analyzer:PushAnalyzerEnvironment("runtime")
-	equal(analyzer:GetLocalOrGlobalValue(LString("a")):GetData(), 1)
-	analyzer:PopAnalyzerEnvironment()
-	analyzer:PushAnalyzerEnvironment("typesystem")
-	equal(analyzer:GetLocalOrGlobalValue(LString("a")):GetData(), 2)
-	analyzer:PopAnalyzerEnvironment()
+	current_environment.PushAnalyzerEnvironment(analyzer, "runtime")
+	equal(variables.GetLocalOrGlobalValue(analyzer, LString("a")):GetData(), 1)
+	current_environment.PopAnalyzerEnvironment(analyzer)
+	current_environment.PushAnalyzerEnvironment(analyzer, "typesystem")
+	equal(variables.GetLocalOrGlobalValue(analyzer, LString("a")):GetData(), 2)
+	current_environment.PopAnalyzerEnvironment(analyzer)
 end)
 
 test("global types", function()
@@ -138,7 +141,7 @@ test("global types", function()
         local b: a
         type a = nil
     ]]
-	equal(2, analyzer:GetLocalOrGlobalValue(LString("b")):GetData())
+	equal(2, variables.GetLocalOrGlobalValue(analyzer, LString("b")):GetData())
 end)
 
 test("constant types", function()
@@ -146,8 +149,8 @@ test("constant types", function()
         local a: 1
         local b: number
     ]]
-	equal(true, analyzer:GetLocalOrGlobalValue(LString("a")):IsLiteral())
-	equal(false, analyzer:GetLocalOrGlobalValue(LString("b")):IsLiteral())
+	equal(true, variables.GetLocalOrGlobalValue(analyzer, LString("a")):IsLiteral())
+	equal(false, variables.GetLocalOrGlobalValue(analyzer, LString("b")):IsLiteral())
 end)
 
 -- literal + vague = vague
@@ -157,7 +160,7 @@ test("1 + number = number", function()
         local b: number
         local c = a + b
     ]]
-	local v = analyzer:GetLocalOrGlobalValue(LString("c"))
+	local v = variables.GetLocalOrGlobalValue(analyzer, LString("c"))
 	equal(true, v.Type == ("number"))
 	equal(false, v:IsLiteral())
 end)
@@ -168,7 +171,7 @@ test("1 + 2 = 3", function()
         local b = 2
         local c = a + b
     ]]
-	local v = analyzer:GetLocalOrGlobalValue(LString("c"))
+	local v = variables.GetLocalOrGlobalValue(analyzer, LString("c"))
 	equal(true, v.Type == ("number"))
 	equal(3, v:GetData())
 end)
@@ -180,7 +183,7 @@ test("function return value", function()
         end
         local a = test()
     ]]
-	local v = analyzer:GetLocalOrGlobalValue(LString("a"))
+	local v = variables.GetLocalOrGlobalValue(analyzer, LString("a"))
 	equal(6, v:GetData())
 end)
 
@@ -191,9 +194,9 @@ do -- multiple function return values
         end
         local a,b,c = test()
     ]]
-	equal(1, analyzer:GetLocalOrGlobalValue(LString("a")):GetData())
-	equal(2, analyzer:GetLocalOrGlobalValue(LString("b")):GetData())
-	equal(3, analyzer:GetLocalOrGlobalValue(LString("c")):GetData())
+	equal(1, variables.GetLocalOrGlobalValue(analyzer, LString("a")):GetData())
+	equal(2, variables.GetLocalOrGlobalValue(analyzer, LString("b")):GetData())
+	equal(3, variables.GetLocalOrGlobalValue(analyzer, LString("c")):GetData())
 end
 
 do -- scopes shouldn't leak
@@ -204,7 +207,7 @@ do -- scopes shouldn't leak
         end
         local _, a = a:test(1, 2)
     ]]
-	equal(3, analyzer:GetLocalOrGlobalValue(LString("a")):GetData())
+	equal(3, variables.GetLocalOrGlobalValue(analyzer, LString("a")):GetData())
 end
 
 analyze[[
@@ -221,8 +224,8 @@ do -- functions can modify parent scope
         end
         test()
     ]]
-	equal(2, analyzer:GetLocalOrGlobalValue(LString("a")):GetData())
-	equal(1, analyzer:GetLocalOrGlobalValue(LString("c")):GetData())
+	equal(2, variables.GetLocalOrGlobalValue(analyzer, LString("a")):GetData())
+	equal(1, variables.GetLocalOrGlobalValue(analyzer, LString("c")):GetData())
 end
 
 do -- uncalled functions should be called
@@ -241,7 +244,7 @@ do -- uncalled functions should be called
             return a + b
         end
     ]]
-	local lib = analyzer:GetLocalOrGlobalValue(LString("lib"))
+	local lib = variables.GetLocalOrGlobalValue(analyzer, LString("lib"))
 	equal(
 		"number",
 		assert(lib:Get(LString("foo1")):GetInputSignature():GetWithNumber(1):GetType("number")).Type

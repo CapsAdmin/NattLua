@@ -1100,13 +1100,13 @@ analyze[[
 analyze[[
     local function foo(x: any)
         if type(x) == "string" then
-            § SCOPE1 = analyzer:GetScope()
+            § SCOPE1 = scopes.GetScope(analyzer)
             x = 1
         elseif type(x) == "number" then
-            § assert(not analyzer:GetScope():IsCertainFromScope(SCOPE1))
+            § assert(not scopes.GetScope(analyzer):IsCertainFromScope(SCOPE1))
             x = 2
         elseif type(x) == "table" then
-            § assert(not analyzer:GetScope():IsCertainFromScope(SCOPE1))
+            § assert(not scopes.GetScope(analyzer):IsCertainFromScope(SCOPE1))
             x = 3
         end
     
@@ -1136,7 +1136,7 @@ analyze(
     
         end
     end
-    §require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(analyzer)
+    §analysis.AnalyzeUnreachableCode(analyzer)
 ]],
 	nil,
 	"if condition is always true"
@@ -1148,7 +1148,7 @@ analyze(
     
         end
     end
-    §require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(analyzer)
+    §analysis.AnalyzeUnreachableCode(analyzer)
 ]],
 	nil,
 	"if condition is always false"
@@ -1162,7 +1162,7 @@ analyze(
     
         end
     end
-    §require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(analyzer)
+    §analysis.AnalyzeUnreachableCode(analyzer)
 ]],
 	nil,
 	"else part of if condition is always true"
@@ -1393,7 +1393,7 @@ analyze[[
     end
 
     local analyzer function GetMutatedFromScope(x: Table)
-        return x:GetMutatedFromScope(analyzer:GetScope())
+        return x:GetMutatedFromScope(scopes.GetScope(analyzer))
     end
 
     attest.equal<|GetMutatedFromScope<|x|>, {
@@ -1635,7 +1635,7 @@ end
 
 type keys = keysof<|t|>
 
-§require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(analyzer)
+§analysis.AnalyzeUnreachableCode(analyzer)
 --§ assert(analyzer.check_count < 100)
 ]]
 analyze[[

@@ -151,16 +151,16 @@ do
 		local scope_meta = {}
 
 		function scope_meta.__index(self--[[#: any]], key--[[#: string]])
-			self.analyzer:PushAnalyzerEnvironment(self.env)
+			current_environment.PushAnalyzerEnvironment(self.analyzer, self.env)
 			local val = variables.GetLocalOrGlobalValue(self.analyzer, LString(key), self.scope)
-			self.analyzer:PopAnalyzerEnvironment()
+			current_environment.PopAnalyzerEnvironment(self.analyzer)
 			return val
 		end
 
 		function scope_meta.__newindex(self--[[#: any]], key--[[#: string]], val--[[#: TypeObject]])
-			self.analyzer:PushAnalyzerEnvironment(self.env)
+			current_environment.PushAnalyzerEnvironment(self.analyzer, self.env)
 			variables.SetLocalOrGlobalValue(self.analyzer, LString(key), val, self.scope)
-			self.analyzer:PopAnalyzerEnvironment()
+			current_environment.PopAnalyzerEnvironment(self.analyzer)
 		end
 
 		function lua_functions.GetScopeHelper(self--[[#: Analyzer]], scope)

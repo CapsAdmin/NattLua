@@ -107,7 +107,7 @@ return function(
 			str = str .. "\n"
 			extra_indent = extra_indent + 1
 		end
-		§assert(tostring(analyzer:GetLocalOrGlobalValue(types.ConstString("max_level"))) ~= "|", "max_level is empty")
+		§assert(tostring(variables.GetLocalOrGlobalValue(analyzer, types.ConstString("max_level"))) ~= "|", "max_level is empty")
 
 	end
 

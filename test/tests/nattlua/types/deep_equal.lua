@@ -638,7 +638,7 @@ do
 			end
 
 			local analyzer function GetMutatedFromScope(x: Table)
-				return x:GetMutatedFromScope(analyzer:GetScope())
+				return x:GetMutatedFromScope(scopes.GetScope(analyzer))
 			end
 
 			return GetMutatedFromScope<|x|>, _ as ({

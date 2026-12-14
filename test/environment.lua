@@ -1,3 +1,4 @@
+local error_handling = require("nattlua.analyzer.base.error_handling")
 local io = require("io")
 local io_write = io.write
 local diff = require("nattlua.other.diff")
@@ -146,7 +147,7 @@ do
 		if expect_warning then
 			local str = ""
 
-			for _, diagnostic in ipairs(compiler.analyzer:GetDiagnostics()) do
+			for _, diagnostic in ipairs(error_handling.GetDiagnostics(compiler.analyzer)) do
 				if diagnostic.msg:find(expect_warning) then return compiler end
 
 				str = str .. diagnostic.msg .. "\n"
@@ -203,7 +204,7 @@ do
 		end
 		local out = {}
 
-		for _, diagnostic in ipairs(compiler.analyzer:GetDiagnostics()) do
+		for _, diagnostic in ipairs(error_handling.GetDiagnostics(compiler.analyzer)) do
 			local pos = compiler.Code:SubPosToLineChar(diagnostic.start, diagnostic.stop)
 			table.insert(
 				out,

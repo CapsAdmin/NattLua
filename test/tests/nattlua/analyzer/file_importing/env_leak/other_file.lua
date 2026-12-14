@@ -1,3 +1,3 @@
 attest.equal(foo, any)
 
---[[#§assert(analyzer:GetLocalOrGlobalValue(types.ConstString("bar")) == false)]]
+--[[#§assert(variables.GetLocalOrGlobalValue(analyzer, types.ConstString("bar")) == false)]]

@@ -1527,7 +1527,7 @@ local all_nodes = {
 -- what it is set to
 --[[#analyzer function KindsOf(constructors: Table, base: Table, meta: Table): Table
 	local out = types.Table()
-	local scope = analyzer:GetScope()
+	local scope = scopes.GetScope(analyzer)
 
 	-- what the constructor wrote is in the history of writes of its table, which a read sees over what is set on it, so
 	-- the kind is a new table of what was written. A field that is not typed yet is what it was before nodes had kinds
@@ -1550,7 +1550,7 @@ local all_nodes = {
 	end
 
 	for _, keyval in ipairs(constructors:GetData()) do
-		local made = flatten(analyzer:GetFirstValue(analyzer:Assert(analyzer:Call(keyval.val, types.Tuple()))))
+		local made = flatten(error_handling.GetFirstValue(analyzer, error_handling.Assert(analyzer, call_operator.Call(analyzer, keyval.val, types.Tuple()))))
 
 		for _, base_keyval in ipairs(base:GetData()) do
 			made:Set(base_keyval.key, base_keyval.val)

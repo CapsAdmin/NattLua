@@ -1,3 +1,4 @@
+local variables = require("nattlua.analyzer.base.variables")
 local LString = require("nattlua.types.string").LString
 analyze[[
 local   a,b,c = 1,2,3
@@ -104,19 +105,19 @@ analyze[[
 ]]
 
 test("runtime reassignment", function()
-	local v = analyze[[
+	local v = variables.GetLocalOrGlobalValue(analyze[[
         local a = 1
         do
             a = 2
         end
-    ]]:GetLocalOrGlobalValue(LString("a"))
+    ]], LString("a"))
 	equal(v:GetData(), 2)
-	local v = analyze[[
+	local v = variables.GetLocalOrGlobalValue(analyze[[
         local a = 1
         if true then
             a = 2
         end
-    ]]:GetLocalOrGlobalValue(LString("a"))
+    ]], LString("a"))
 	equal(v:GetData(), 2)
 end)
 

@@ -222,7 +222,7 @@ analyze[[
     end
     
     local analyzer function call(obj: any, ...: ...any)
-        analyzer:Call(obj.func, types.Tuple({...}))
+        call_operator.Call(analyzer, obj.func, types.Tuple({...}))
     end
     
     local co = create(function(a,b,c)

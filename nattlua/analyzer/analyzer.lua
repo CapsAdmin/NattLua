@@ -11,9 +11,9 @@ local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
 local variables = require("nattlua.analyzer.base.variables")
-local environment = require("nattlua.analyzer.base.environment")
-local call_stack = require("nattlua.analyzer.call_stack")
-local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
+require("nattlua.analyzer.base.environment")
+require("nattlua.analyzer.call_stack")
+require("nattlua.analyzer.mutator_helpers")
 local index_operator = require("nattlua.analyzer.operators.index")
 local newindex_operator = require("nattlua.analyzer.operators.newindex")
 local call_operator = require("nattlua.analyzer.operators.call")
@@ -24,26 +24,9 @@ local setmetatable = setmetatable
 local ipairs = ipairs
 require("nattlua.types.types").Initialize()
 local META = require("nattlua.analyzer.meta")
-META.GetScope = scopes.GetScope
-META.GetLocalOrGlobalValue = variables.GetLocalOrGlobalValue
-META.GetDefaultEnvironment = environment.GetDefaultEnvironment
-META.Assert = error_handling.Assert
-META.Error = error_handling.Error
-META.ErrorIfFalse = error_handling.ErrorIfFalse
-META.GetDiagnostics = error_handling.GetDiagnostics
-META.GetFirstValue = error_handling.GetFirstValue
-META.IsDefinetlyReachable = control_flow.IsDefinetlyReachable
 META.IndexOperator = index_operator.IndexOperator
 META.NewIndexOperator = newindex_operator.NewIndexOperator
 META.Call = call_operator.Call
-META.ValueOfDeclaredType = type_values.ValueOfDeclaredType
-META.AnalyzeRootStatement = analysis.AnalyzeRootStatement
-META.GetCurrentExpression = analyzer_state.GetCurrentExpression
-META.GetCurrentStatement = analyzer_state.GetCurrentStatement
-META.IsRuntime = current_environment.IsRuntime
-META.ParseFile = analysis.ParseFile
-META.PopAnalyzerEnvironment = current_environment.PopAnalyzerEnvironment
-META.PushAnalyzerEnvironment = current_environment.PushAnalyzerEnvironment
 
 do
 	local Union = require("nattlua.types.union").Union

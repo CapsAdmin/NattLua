@@ -52,7 +52,7 @@ analyze[[
 ]]
 analyze[[
     local type test = analyzer function(name: string)
-         return analyzer:GetLocalOrGlobalValue(name)
+         return variables.GetLocalOrGlobalValue(analyzer, name)
     end
     local type lol = {}
     attest.equal(test("lol"), lol)

@@ -199,28 +199,28 @@ analyze[[
 ]]
 analyze[[
     local function codepoint_to_utf8(n: number): ref string
-        --§assert(analyzer:IsDefinetlyReachable())
+        --§assert(control_flow.IsDefinetlyReachable(analyzer))
         -- if called from parse_unicode_escape then it's not nessecearily reachable here
 
         if math.random() > 0.5 then
-            §assert(not analyzer:IsDefinetlyReachable())
+            §assert(not control_flow.IsDefinetlyReachable(analyzer))
             return "foo"
         end
-        §assert(not analyzer:IsDefinetlyReachable())
+        §assert(not control_flow.IsDefinetlyReachable(analyzer))
         error("no!")
     end
     
     
     local function parse_unicode_escape(s: string): ref string
-        §assert(analyzer:IsDefinetlyReachable())
+        §assert(control_flow.IsDefinetlyReachable(analyzer))
         local n1 = 1 as nil | number
-        §assert(analyzer:IsDefinetlyReachable())
+        §assert(control_flow.IsDefinetlyReachable(analyzer))
         if not n1 then 
             error("failed to parse unicode escape")
         end
-        §assert(not analyzer:IsDefinetlyReachable())
+        §assert(not control_flow.IsDefinetlyReachable(analyzer))
         local x = codepoint_to_utf8(n1)
-        §assert(not analyzer:IsDefinetlyReachable())
+        §assert(not control_flow.IsDefinetlyReachable(analyzer))
         attest.equal(x, "foo")
         return x
     end

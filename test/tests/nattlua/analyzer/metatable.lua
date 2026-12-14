@@ -1,3 +1,4 @@
+local variables = require("nattlua.analyzer.base.variables")
 local LString = require("nattlua.types.string").LString
 
 do
@@ -6,7 +7,7 @@ do
         local t = setmetatable({}, {__index = function(self, key) return 1 end})
         local a = t.lol
     ]]
-	local a = analyzer:GetLocalOrGlobalValue(LString("a"))
+	local a = variables.GetLocalOrGlobalValue(analyzer, LString("a"))
 	equal(1, a:GetData())
 end
 
@@ -33,9 +34,9 @@ do -- basic inheritance
         local obj = setmetatable({Bar = 1}, META)
         local a, b = obj:Test(1)
     ]]
-	local obj = analyzer:GetLocalOrGlobalValue(LString("obj"))
-	local a = analyzer:GetLocalOrGlobalValue(LString("a"))
-	local b = analyzer:GetLocalOrGlobalValue(LString("b"))
+	local obj = variables.GetLocalOrGlobalValue(analyzer, LString("obj"))
+	local a = variables.GetLocalOrGlobalValue(analyzer, LString("a"))
+	local b = variables.GetLocalOrGlobalValue(analyzer, LString("b"))
 	equal(2, a:GetData())
 	equal(3, b:GetData())
 end
@@ -53,8 +54,8 @@ do -- __call method
 
         local lol = obj(100,2,3)
     ]]
-	local obj = analyzer:GetLocalOrGlobalValue(LString("obj"))
-	equal(105, analyzer:GetLocalOrGlobalValue(LString("lol")):GetData())
+	local obj = variables.GetLocalOrGlobalValue(analyzer, LString("obj"))
+	equal(105, variables.GetLocalOrGlobalValue(analyzer, LString("lol")):GetData())
 end
 
 do -- __call method should not mess with scopes
@@ -68,7 +69,7 @@ do -- __call method should not mess with scopes
 
         local a = setmetatable({}, META)(100,2,3)
     ]]
-	local a = analyzer:GetLocalOrGlobalValue(LString("a"))
+	local a = variables.GetLocalOrGlobalValue(analyzer, LString("a"))
 	equal(105, a:GetData())
 end
 
@@ -85,7 +86,7 @@ do -- vector test
 
         local v = Vector(123).lol
     ]]
-	local v = analyzer:GetLocalOrGlobalValue(LString("v"))
+	local v = variables.GetLocalOrGlobalValue(analyzer, LString("v"))
 	equal(123, v:GetData())
 end
 
@@ -107,9 +108,9 @@ do -- vector test
         local v = Vector(1,2,3) + Vector(100,100,100)
         local x, y, z = v.x, v.y, v.z
     ]]
-	local x = assert(analyzer:GetLocalOrGlobalValue(LString("x")))
-	local y = assert(analyzer:GetLocalOrGlobalValue(LString("y")))
-	local z = assert(analyzer:GetLocalOrGlobalValue(LString("z")))
+	local x = assert(variables.GetLocalOrGlobalValue(analyzer, LString("x")))
+	local y = assert(variables.GetLocalOrGlobalValue(analyzer, LString("y")))
+	local z = assert(variables.GetLocalOrGlobalValue(analyzer, LString("z")))
 	equal(101, x:GetData())
 	equal(102, y:GetData())
 	equal(103, z:GetData())
@@ -428,13 +429,13 @@ analyze[[
         return setmetatable({foo = 2}, meta)
     end
     
-    §require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(analyzer)
+    §analysis.AnalyzeUnreachableCode(analyzer)
     
     function meta:Foo()
         return self.foo
     end
     
-    §require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(analyzer)
+    §analysis.AnalyzeUnreachableCode(analyzer)
     
     local type ret = return_type<|meta.Foo|>[1]
     attest.equal<|ret, number|>
@@ -3047,7 +3048,7 @@ do
 		local obj = setmetatable({name = _ as string}, META)
 		local text = tostring(obj)
 	]]
-	local obj = analyzer:GetLocalOrGlobalValue(LString("obj"))
+	local obj = variables.GetLocalOrGlobalValue(analyzer, LString("obj"))
 	local _ = tostring(obj)
 	equal(false, obj:IsSuppressed())
 end

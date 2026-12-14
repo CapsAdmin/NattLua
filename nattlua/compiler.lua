@@ -307,7 +307,7 @@ function META:Analyze(analyzer, ...--[[#: ...any]])
 
 	local args = {...}
 	local ok, res = xpcall(function()
-		local res = analyzer:AnalyzeRootStatement(self.SyntaxTree, table.unpack(args))
+		local res = analysis.AnalyzeRootStatement(analyzer, self.SyntaxTree, table.unpack(args))
 		analysis.AnalyzeUnreachableCode(analyzer)
 
 		if self.Config and self.Config.analyzer and self.Config.analyzer.remove_unused then
