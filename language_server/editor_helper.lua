@@ -3331,6 +3331,163 @@ do
 		return symbols
 	end
 
+	-- what can be folded in a file: the blocks and the tables that are over more than one line, which fold from the line
+	-- that opens them to the line before the one that closes them, and comments that are over more than one line, or are
+	-- more than one line in a row. The lines are 0 based, as the protocol has them
+	function META:GetFoldingRanges(path--[[#: string]])--[[#: List<|{startLine = number, endLine = number, kind = string | nil}|>]]
+		local data = self:GetFile(path)
+
+		if not data or not data.tokens or #data.tokens == 0 then return {} end
+
+		local code = data.code
+		local by_start = {}--[[# as Map<|number, {stop = number, kind = string | nil}|>]]
+
+		-- the lines of a range that starts on the same line as another one is the one of the larger of them
+		local function add(first--[[#: number]], last--[[#: number]], kind--[[#: string | nil]])
+			if last <= first then return end
+
+			local existing = by_start[first]
+
+			if not existing or existing.stop < last then by_start[first] = {stop = last, kind = kind} end
+		end
+
+		local function line_of(position--[[#: number]])--[[#: number]]
+			return code:SubPosToLineChar(position, position).line_start
+		end
+
+		local function block(opener--[[#: Token | nil]], closer--[[#: Token | nil]])
+			if opener and closer then add(line_of(opener.stop), line_of(closer.start) - 1, nil) end
+		end
+
+		local root = (data.tokens[1]--[[# as Token]]).parent
+
+		while root and root.parent do
+			root = root.parent
+		end
+
+		local seen = {}
+		local not_nodes = {
+			parent = true,
+			Code = true,
+			scope = true,
+			tokens = true,
+			inferred_types = true,
+			inferred_types_done = true,
+			first_node = true,
+			imports = true,
+			RootStatement = true,
+		}
+
+		local function visit(value--[[#: any]], depth--[[#: number]])
+			if type(value) ~= "table" or seen[value] or depth > 3 then return end
+
+			if value.Type then
+				-- what is imported is the code of another file
+				if value.Code ~= code then return end
+
+				seen[value] = true
+				local tokens = value.tokens
+
+				if tokens then
+					if value.Type == "statement_if" then
+						local heads = tokens["if/else/elseif"]
+						local thens = tokens["then"]
+
+						if heads then
+							local then_index = 0
+
+							for i, head in ipairs(heads) do
+								local opener = head
+
+								if head:GetValueString() ~= "else" then
+									then_index = then_index + 1
+									opener = thens[then_index]
+								end
+
+								block(opener, heads[i + 1] or tokens["end"])
+							end
+						end
+					elseif tokens["arguments)"] and tokens["end"] then
+						block(tokens["arguments)"], tokens["end"])
+					elseif tokens["do"] and tokens["end"] then
+						block(tokens["do"], tokens["end"])
+					elseif tokens["repeat"] and tokens["until"] then
+						block(tokens["repeat"], tokens["until"])
+					end
+
+					if tokens["{"] and tokens["}"] then block(tokens["{"], tokens["}"]) end
+				end
+
+				for key, child in pairs(value) do
+					if not not_nodes[key] then visit(child, 0) end
+				end
+			elseif not value.is_token then
+				seen[value] = true
+
+				for _, item in ipairs(value) do
+					visit(item, depth + 1)
+				end
+			end
+		end
+
+		visit(root, 0)
+		-- the comments that are not code are in the whitespace in front of the tokens
+		local comment_first, comment_last
+		local annotation_open
+
+		local function flush_comment()
+			if comment_first then add(comment_first, comment_last, "comment") end
+
+			comment_first, comment_last = nil, nil
+		end
+
+		for _, token in ipairs(data.tokens) do
+			if token:HasWhitespace() then
+				local start = token.whitespace_start
+
+				local slice = start and code:GetStringSlice(start, token.start - 1)
+
+				if slice and (slice:find("--", 1, true) or (annotation_open and slice:find("]", 1, true))) then
+					for _, space in ipairs(token:GetWhitespace()) do
+						if space.type == "line_comment" then
+							local line = line_of(space.start)
+
+							if comment_last and line == comment_last + 1 then
+								comment_last = line
+							else
+								flush_comment()
+								comment_first, comment_last = line, line
+							end
+						elseif space.type == "multiline_comment" then
+							flush_comment()
+							add(line_of(space.start), line_of(space.stop), "comment")
+						elseif space.type == "comment_escape" then
+							-- --[[# is where code that is in a comment starts, and ]] is where it ends
+							local text = space:GetValueString()
+
+							if text:sub(1, 2) == "--" then
+								annotation_open = line_of(space.start)
+							elseif annotation_open then
+								add(annotation_open, line_of(space.start) - 1, nil)
+								annotation_open = nil
+							end
+						end
+					end
+				end
+			end
+		end
+
+		flush_comment()
+		local ranges = {}
+
+		for first, range in pairs(by_start) do
+			table.insert(ranges, {startLine = first - 1, endLine = range.stop - 1, kind = range.kind})
+		end
+
+		table.sort(ranges, function(a, b) return a.startLine < b.startLine end)
+		return ranges
+	end
+
 	function META:GetSymbolTree(path--[[#: string]])--[[#: List<|Symbol|>]]
 		local data = self:GetFile(path)
 

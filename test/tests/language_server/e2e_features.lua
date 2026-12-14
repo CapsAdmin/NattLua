@@ -844,6 +844,31 @@ end)
 
 local RENAME_TEXT = "local M = {}\nfunction M:go() return self end\nlocal count = 1 + 2\nlocal s = \"text\"\nprint(count, table.insert, M.go, undefined_thing)\nlocal t = {[\"k\"] = 1}\nreturn t.k\n\n\nlocal x = 1\nlocal u = {[\"written\"] = 1}\n"
 
+test("the blocks, tables and comments that are over more than one line can be folded", function()
+	session(function(client)
+		local text = "-- a\n-- b\nlocal function f(a)\n\tif a then\n\t\treturn {\n\t\t\tx = 1,\n\t\t}\n\tend\nend\nlocal one = function() return 1 end\n"
+		local document = open(client, "main.nlua", text)
+		assert(client.initialize_result.capabilities.foldingRangeProvider == true)
+		local ranges, err = client:Request("textDocument/foldingRange", {textDocument = {uri = document.uri}})
+		assert(not err, json_of(err))
+		local list = {}
+
+		for _, range in ipairs(ranges) do
+			assert(type(range.startLine) == "number" and type(range.endLine) == "number", json_of(range))
+			assert(range.startLine < range.endLine, "a range that is not over more than one line: " .. json_of(range))
+			assert(range.kind == nil or range.kind == "comment", json_of(range))
+			list[#list + 1] = range.startLine .. "-" .. range.endLine .. (range.kind and (" " .. range.kind) or "")
+		end
+
+		-- the lines are 0 based: the comment, the function, the if and the table, and not the one that is on a line
+		assert(table.concat(list, ", ") == "0-1 comment, 2-7, 3-6, 4-5", table.concat(list, ", "))
+		-- the text of the document that is changed is what is folded
+		local changed = client:Type(document, text .. "do\n\tlocal a = 1\n\tlocal b = 2\nend\n")
+		ranges = client:Request("textDocument/foldingRange", {textDocument = {uri = document.uri}})
+		assert(ranges[#ranges].startLine == 10 and ranges[#ranges].endLine == 12, json_of(ranges))
+	end)
+end)
+
 test("the editor is asked what can be renamed, and told what the name is", function()
 	session(function(client)
 		local document = open(client, "main.nlua", RENAME_TEXT)

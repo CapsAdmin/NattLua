@@ -14,6 +14,8 @@ A name that is built from literals (`META:GetSet("Name")` makes `Name`, `SetName
 
 `textDocument/prepareRename` and `rename` ask `GetRenameTarget` what is under the caret: the name (the caret is in it or at the end of it; there is no nearest-token fallback), or why there is none, which is answered as a request that can not be done (`-32600`) with the reason for the person. Not renamed: keywords, `self`, what is not a name, what is not declared, and what `nattlua/definitions/` declares (`print`, `table.insert`), as a rename of the uses of these breaks the code. `GetInvalidRenameName` (`-32602`): a name must be an identifier and not a keyword, except for a field that is only written as a string key. `rename` does the same, for an editor that does not ask first.
 
+`textDocument/foldingRange` (`GetFoldingRanges`) is made from the tokens of the syntax tree: a block folds from the line that opens it (`then`, `do`, the `)` of the arguments, `{`) to the line before the one that closes it, so that `end` stays seen. Comments of more than one line, and `--[[# ]]` blocks, fold too. Only nodes of the code of the file are walked, as the tree reaches the roots of what it imports.
+
 ## Environment variables
 
 - `NATTLUA_LSP_NO_SESSION_LOG`: do not write `lsp_session_in.rpc` / `lsp_session_out.rpc` in the working directory (they grow without bound; the tests set it).

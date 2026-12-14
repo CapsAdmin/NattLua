@@ -577,6 +577,7 @@ lsp.methods["initialize"] = function(params--[[#: Params]])
 				resolveProvider = true,
 			},]]
 			documentSymbolProvider = true,
+			foldingRangeProvider = true,
 			documentHighlightProvider = true,
 			signatureHelpProvider = {
 				triggerCharacters = {"(", ","},
@@ -970,6 +971,20 @@ do
 		end
 	end
 
+	lsp.methods["textDocument/foldingRange"] = function(params--[[#: Params]])
+		local path = to_fs_path(params.textDocument.uri)
+
+		-- while the person is typing it is what was last read that is folded
+		if editor_helper:ShouldDeferInteractiveRefresh(path) then
+			if not editor_helper:IsParsed(path) then return {} end
+
+			return editor_helper:GetFoldingRanges(path)
+		end
+
+		if not editor_helper:EnsureParsed(path) then return {} end
+
+		return editor_helper:GetFoldingRanges(path)
+	end
 	lsp.methods["textDocument/documentSymbol"] = function(params--[[#: Params]])
 		local path = to_fs_path(params.textDocument.uri)
 
