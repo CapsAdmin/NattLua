@@ -2337,6 +2337,103 @@ do
 	end
 end
 
+do
+	local runtime_syntax = require("nattlua.syntax.runtime")
+
+	-- what a rename is of: the token that is the name, and the range in it that is the name (what is inside the
+	-- quotes of a string that is a key), or why there is no name to rename. The caret is in the name or at the end of it
+	function META:GetRenameTarget(path--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: {token = Token, start = number, stop = number, name = string} | nil, string | nil]]
+		local token, data = self:FindToken(path, line, character)
+
+		if not token then return nil, "there is no name here to rename" end
+
+		local position = (data--[[# as FileData]]).code:LineCharToSubPos(line + 1, character + 1)
+
+		local function names(candidate--[[#: Token | nil]])--[[#: boolean]]
+			return candidate ~= nil and
+				(
+					candidate.type == "letter" or
+					candidate.type == "string"
+				)
+				and
+				position >= candidate.start and
+				position <= candidate.stop + 1
+		end
+
+		if not names(token) then
+			-- a token is found near the caret when it is on something else, and it is only a name that touches it
+			token = character > 0 and self:FindToken(path, line, character - 1) or nil
+
+			if not names(token) then return nil, "there is no name here to rename" end
+		end
+
+		token = token--[[# as Token]]
+		local holder, field_name = field_of(token)
+		local name
+
+		if holder then
+			name = field_name
+		elseif token.type == "letter" then
+			name = token:GetValueString()
+
+			if
+				token_info.IsKeyword(token) or
+				token_info.IsKeywordValue(token) or
+				runtime_syntax.Keywords[name] or
+				runtime_syntax.KeywordValues[name]
+			then
+				return nil, name .. " is a keyword and can't be renamed"
+			end
+
+			if name == "self" then return nil, "self is the table a method is called on and can't be renamed" end
+		else
+			return nil, "there is no name here to rename"
+		end
+
+		-- what the language declares is not in the code that is looked at, where a rename would change what is used
+		local code = token.parent.Code
+		local from = code:SubPosToLineChar(token.start, token.start)
+		local definition = self:GetDefinition(path, from.line_start - 1, from.character_start - 1)
+		local source = definition and definition.GetSourcePath and definition:GetSourcePath() or ""
+
+		if source:find("nattlua/definitions/", 1, true) then
+			return nil, name .. " is defined by the language and can't be renamed"
+		end
+
+		if not holder and not token_info.FindUpvalue(token) then
+			return nil, name .. " is not a variable or a field that is declared"
+		end
+
+		local start, stop = token.start, token.stop
+
+		if holder then start, stop = field_name_range(token) end
+
+		return {token = token, start = start, stop = stop, name = name}
+	end
+
+	-- why the name is not one that a name can be renamed to, nil if it is. A field that is written as a name
+	-- somewhere is a name, and one that is only written as a string can be any text without quotes
+	function META:GetInvalidRenameName(target--[[#: {token = Token, start = number, stop = number, name = string}]], new_name--[[#: string]])--[[#: string | nil]]
+		local needs_name = target.token.type == "letter"
+
+		if not needs_name and field_of(target.token) then
+			for _, entry in ipairs(self:GetFieldNames(target.token)) do
+				if entry.token.type == "letter" then needs_name = true end
+			end
+		end
+
+		if needs_name then
+			if not new_name:find("^[%a_][%w_]*$") then return new_name .. " is not a valid name" end
+
+			if runtime_syntax.Keywords[new_name] or runtime_syntax.KeywordValues[new_name] then
+				return new_name .. " is a keyword"
+			end
+		elseif new_name == "" or new_name:find("[\"'\\\n]") then
+			return "a key can't be empty or have quotes, backslashes or new lines"
+		end
+	end
+end
+
 -- group is what the edit is of: "references" for the places that name the field, "generated" for the strings and the
 -- names that the name of the field is made of, which are not as certain. Also returns what could not be followed
 function META:GetRenameInstructions(path--[[#: string]], line--[[#: number]], character--[[#: number]], newName--[[#: string]])--[[#: List<|{start = number, stop = number, from = string | false, to = string, path = string | nil, group = string | nil}|> | nil, List<|string|> | nil]]

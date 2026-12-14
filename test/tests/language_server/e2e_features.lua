@@ -842,6 +842,91 @@ test("text with syntax errors that is saved is not formatted and is not an error
 	end)
 end)
 
+local RENAME_TEXT = "local M = {}\nfunction M:go() return self end\nlocal count = 1 + 2\nlocal s = \"text\"\nprint(count, table.insert, M.go, undefined_thing)\nlocal t = {[\"k\"] = 1}\nreturn t.k\n\n\nlocal x = 1\nlocal u = {[\"written\"] = 1}\n"
+
+test("the editor is asked what can be renamed, and told what the name is", function()
+	session(function(client)
+		local document = open(client, "main.nlua", RENAME_TEXT)
+		assert(client.initialize_result.capabilities.renameProvider.prepareProvider == true)
+
+		local function prepare(pattern)
+			return client:Request(
+				"textDocument/prepareRename",
+				{textDocument = {uri = document.uri}, position = A.PositionOf(RENAME_TEXT, pattern)}
+			)
+		end
+
+		-- a variable, with the caret in the name and at the end of it
+		for _, pattern in ipairs{"print(co|unt,", "print(|count,", "print(count|,"} do
+			local result, err = prepare(pattern)
+			assert(not err, pattern .. ": " .. json_of(err))
+			assert(result.placeholder == "count", json_of(result))
+			assert(A.TextOfRange(RENAME_TEXT, result.range) == "count", json_of(result))
+		end
+
+		-- a field, and a string that is the key of one is the text inside the quotes
+		local field = assert(prepare("M.|go,"))
+		assert(field.placeholder == "go" and A.TextOfRange(RENAME_TEXT, field.range) == "go", json_of(field))
+		local key = assert(prepare("{[\"|k\"]"))
+		assert(key.placeholder == "k" and A.TextOfRange(RENAME_TEXT, key.range) == "k", json_of(key))
+
+		-- what is not a name that can be renamed is told why
+		for _, refused in ipairs{
+			{"|local count", "keyword"},
+			{"return |self end", "can't be renamed"},
+			{"= |1 + 2", "no name"},
+			{"= \"|text\"", "no name"},
+			{"1 |+ 2", "no name"},
+			{"|print(count", "defined by the language"},
+			{"table.|insert", "defined by the language"},
+			{"|undefined_thing", "not a variable or a field that is declared"},
+			{"t.k\n|\n\nlocal x", "no name"},
+		} do
+			local result, err = prepare(refused[1])
+			assert(result == nil and err and err.code == -32600, refused[1] .. ": " .. json_of(result) .. json_of(err))
+			assert(err.message:find(refused[2], 1, true), refused[1] .. ": " .. err.message)
+		end
+	end)
+end)
+
+test("what can not be renamed is not renamed by an editor that does not ask, and a name is a name", function()
+	session(function(client)
+		local document = open(client, "main.nlua", RENAME_TEXT)
+
+		local function rename(pattern, new_name)
+			return client:Request(
+				"textDocument/rename",
+				{textDocument = {uri = document.uri}, position = A.PositionOf(RENAME_TEXT, pattern), newName = new_name}
+			)
+		end
+
+		-- the changes that were made of a keyword, or of what the language declares, broke the code
+		for _, pattern in ipairs{"|local count", "return |self end", "|print(count", "table.|insert", "|undefined_thing"} do
+			local result, err = rename(pattern, "other")
+			assert(result == nil and err and err.code == -32600, pattern .. ": " .. json_of(result) .. json_of(err))
+		end
+
+		-- what it is renamed to is a name
+		for _, bad in ipairs{"", "1x", "has space", "a-b", "end", "local", "nil"} do
+			local result, err = rename("print(|count,", bad)
+			assert(result == nil and err and err.code == -32602, "'" .. bad .. "': " .. json_of(result) .. json_of(err))
+		end
+
+		-- a key that is only written as a string can be any text, as long as it can be written as one
+		local ok, err = rename("{[\"|written\"]", "has space")
+		assert(not err, json_of(err))
+		assert(ok.changes[document.uri][1].newText == "has space")
+		local result, bad = rename("{[\"|written\"]", "a\"b")
+		assert(result == nil and bad and bad.code == -32602, json_of(bad))
+		-- but a field that is written as a name somewhere is one
+		result, bad = rename("return t.|k", "has space")
+		assert(result == nil and bad and bad.code == -32602, json_of(bad))
+		-- and what is a name is renamed
+		local renamed = assert(rename("print(|count,", "total"))
+		assert(#renamed.changes[document.uri] == 2, json_of(renamed))
+	end)
+end)
+
 test("requests for text with nothing in it, and for places that are not in it, are answered", function()
 	session(function(client)
 		local document = open(client, "main.nlua", "local a = 1\nprint(a)\n")
@@ -855,13 +940,21 @@ test("requests for text with nothing in it, and for places that are not in it, a
 			{"textDocument/completion", {position = {line = 0, character = 0}}},
 			{"textDocument/signatureHelp", {position = {line = 0, character = 0}}},
 			{"textDocument/documentSymbol", {}},
-			{"textDocument/rename", {position = {line = 0, character = 0}, newName = "x"}},
 			{"textDocument/inlayHint", {range = {start = {line = 0, character = 0}, ["end"] = {line = 5, character = 0}}}},
 		} do
 			local params = request[2]
 			params.textDocument = {uri = document.uri}
 			local _, err = client:Request(request[1], params)
 			assert(not err, request[1] .. " of text with nothing in it is an error: " .. json_of(err))
+		end
+
+		-- there is nothing to rename, which is what the answer says and not that the server failed
+		for _, method in ipairs{"textDocument/rename", "textDocument/prepareRename"} do
+			local _, err = client:Request(
+				method,
+				{textDocument = {uri = document.uri}, position = {line = 0, character = 0}, newName = "x"}
+			)
+			assert(err and err.code == -32600 and err.message:find("no name", 1, true), method .. ": " .. json_of(err))
 		end
 	end)
 end)

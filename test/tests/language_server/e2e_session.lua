@@ -273,11 +273,19 @@ local function run_session(seed, steps)
 			assert(count == 1, "the request " .. tostring(id) .. " was answered " .. count .. " times")
 		end
 
-		-- the errors that a request is answered with when the server itself fails, and not when it is cancelled
+		-- the errors that a request is answered with when the server itself fails, and not when it is cancelled, or when
+		-- what is asked can not be done and the answer says why (a rename of what is not a name)
 		local failures = {}
 
 		for id, response in pairs(answered) do
-			if response.error and response.error.code ~= -32800 then
+			local method = client.requests_sent[id]
+			local refused = (response.error and (response.error.code == -32600 or response.error.code == -32602)) and
+				(
+					method == "textDocument/rename" or
+					method == "textDocument/prepareRename"
+				)
+
+			if response.error and response.error.code ~= -32800 and not refused then
 				local summary = client.requests_sent[id] .. ": " .. (response.error.message:match("^[^\n]*"))
 				failures[summary] = response.error.message:sub(1, 900) .. "\nthe text it was asked for:\n" .. (request_texts[id] or "?")
 			end

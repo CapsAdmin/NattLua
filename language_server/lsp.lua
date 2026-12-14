@@ -567,7 +567,7 @@ lsp.methods["initialize"] = function(params--[[#: Params]])
 			hoverProvider = true,
 			inlayHintProvider = true,
 			definitionProvider = true,
-			renameProvider = true,
+			renameProvider = {prepareProvider = true},
 			referencesProvider = true,
 			completionProvider = {
 				resolveProvider = false,
@@ -1074,6 +1074,27 @@ lsp.methods["textDocument/signatureHelp"] = function(params--[[#: Params]])
 	local result = editor_helper:GetSignatureHelp(path, byte_position(path, params.position))
 	return result or {signatures = {}, activeSignature = 0, activeParameter = 0}
 end
+-- what is not a name that can be renamed is told why, as a request that can not be done
+local JSONRPC_INVALID_REQUEST = -32600
+local JSONRPC_INVALID_PARAMS = -32602
+
+lsp.methods["textDocument/prepareRename"] = function(params--[[#: Params]])
+	local fs_path = to_fs_path(params.textDocument.uri)
+
+	if not editor_helper:EnsureAnalyzed(fs_path) then
+		return nil, {code = JSONRPC_INVALID_REQUEST, message = "the document is not analyzed"}
+	end
+
+	local line, character = byte_position(fs_path, params.position)
+	local target, reason = editor_helper:GetRenameTarget(fs_path, line, character)
+
+	if not target then return nil, {code = JSONRPC_INVALID_REQUEST, message = reason} end
+
+	return {
+		range = get_range(editor_helper:GetCode(fs_path), target.start, target.stop),
+		placeholder = target.name,
+	}
+end
 lsp.methods["textDocument/rename"] = function(params--[[#: Params]])
 	local fs_path = to_fs_path(params.textDocument.uri)
 
@@ -1081,6 +1102,15 @@ lsp.methods["textDocument/rename"] = function(params--[[#: Params]])
 
 	local lsp_path = to_lsp_path(params.textDocument.uri)
 	local line, character = byte_position(fs_path, params.position)
+	-- an editor that does not ask what can be renamed is not given the changes of what can not
+	local target, reason = editor_helper:GetRenameTarget(fs_path, line, character)
+
+	if not target then return nil, {code = JSONRPC_INVALID_REQUEST, message = reason} end
+
+	local invalid = editor_helper:GetInvalidRenameName(target, params.newName)
+
+	if invalid then return nil, {code = JSONRPC_INVALID_PARAMS, message = invalid} end
+
 	local instructions, notes = editor_helper:GetRenameInstructions(fs_path, line, character, params.newName)
 
 	if not instructions then return {} end
