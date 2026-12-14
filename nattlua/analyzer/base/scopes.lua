@@ -9,6 +9,8 @@
 local type = type
 local ipairs = ipairs
 local tostring = tostring
+local GetMutatedUpvalue = require("nattlua.analyzer.mutator_helpers").GetMutatedUpvalue
+local MutateUpvalue = require("nattlua.analyzer.mutator_helpers").MutateUpvalue
 local LexicalScope = require("nattlua.analyzer.base.lexical_scope").New
 local Table = require("nattlua.types.table").Table
 local LString = require("nattlua.types.string").LString
@@ -116,7 +118,7 @@ return function(META--[[#: ref any]])
 		upvalue.statement = self:GetCurrentStatement()
 		upvalue:SetPosition(self:IncrementUpvaluePosition())
 		upvalue:SetIdentifier(node)
-		self:MutateUpvalue(upvalue, obj, nil, nil, tuple_source)
+		MutateUpvalue(self, upvalue, obj, nil, nil, tuple_source)
 		upvalue:SetImmutable(const or false)
 
 		if node then self:MapTypeToNode(upvalue, node) end
@@ -135,7 +137,7 @@ return function(META--[[#: ref any]])
 
 		if upvalue then
 			if self:IsRuntime() then
-				return self:GetMutatedUpvalue(upvalue) or upvalue:GetValue()
+				return GetMutatedUpvalue(self, upvalue) or upvalue:GetValue()
 			end
 
 			return upvalue:GetValue()
@@ -176,7 +178,7 @@ local TEST_GARBAGE = _G.TEST_GARBAGE--[[# as any]]
 				return self:Error(error_messages.const_assignment(key))
 			end
 
-			self:MutateUpvalue(upvalue, val, nil, nil, tuple_source)
+			MutateUpvalue(self, upvalue, val, nil, nil, tuple_source)
 			upvalue:SetValue(val)
 			return upvalue
 		end

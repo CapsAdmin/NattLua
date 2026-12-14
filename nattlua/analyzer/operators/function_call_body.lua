@@ -6,6 +6,8 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = ipairs
 local table = _G.table
+local GetMutatedTableValue = require("nattlua.analyzer.mutator_helpers").GetMutatedTableValue
+local MutateTable = require("nattlua.analyzer.mutator_helpers").MutateTable
 local error_messages = require("nattlua.error_messages")
 local tablex = require("nattlua.other.tablex")
 local Tuple = require("nattlua.types.tuple").Tuple
@@ -44,7 +46,7 @@ local function pop_receiver_contracts(self--[[#: Analyzer]])
 			-- what the method wrote is only known as its contract says
 			for _, key in ipairs(written) do
 				local declared = contract:Get(key)
-				self:MutateTable(arg, key, declared and self:NewValueOfType(declared) or Any())
+				MutateTable(self, arg, key, declared and self:NewValueOfType(declared) or Any())
 			end
 		else
 			-- the method only looked at it
@@ -798,7 +800,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					local tbl = Table()
 
 					for _, kv in ipairs(v:GetData()) do
-						tbl:Set(kv.key, self:GetMutatedTableValue(v, kv.key))
+						tbl:Set(kv.key, GetMutatedTableValue(self, v, kv.key))
 					end
 
 					-- objects returned by a constructor must keep their methods

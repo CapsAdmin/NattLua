@@ -14,6 +14,8 @@ local table_remove = _G.table.remove
 local pcall = _G.pcall
 local setmetatable = _G.setmetatable
 local rawset = _G.rawset
+local MutateTable = require("nattlua.analyzer.mutator_helpers").MutateTable
+local MutateUpvalue = require("nattlua.analyzer.mutator_helpers").MutateUpvalue
 local refinement = require("nattlua.analyzer.refinement")
 local shared = require("nattlua.types.shared")
 local ConstString = require("nattlua.types.string").ConstString
@@ -713,12 +715,12 @@ local function apply(
 			if obj.Type == "union" then obj = obj:Copy() end
 
 			if after then
-				analyzer:MutateUpvalue(path.upvalue, obj, false, true)
+				MutateUpvalue(analyzer, path.upvalue, obj, false, true)
 				local function_scope = analyzer:GetScope():GetNearestFunctionScope()
 				function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
 				table_insert(function_scope.persistent_narrowing, {obj = path.upvalue, scope = analyzer:GetScope()})
 			else
-				analyzer:MutateUpvalue(path.upvalue, obj, true)
+				MutateUpvalue(analyzer, path.upvalue, obj, true)
 
 			end
 		else
@@ -792,7 +794,7 @@ local function apply(
 						copied_roots = copied_roots or {}
 						table_insert(copied_roots, path.parent)
 					else
-						analyzer:MutateTable(member, path.key, kept, true)
+						MutateTable(analyzer, member, path.key, kept, true)
 					end
 
 				end
@@ -825,12 +827,12 @@ local function apply(
 
 				if not root.parent then
 					if after then
-						analyzer:MutateUpvalue(root.upvalue, narrowed, false, true)
+						MutateUpvalue(analyzer, root.upvalue, narrowed, false, true)
 						local function_scope = analyzer:GetScope():GetNearestFunctionScope()
 						function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
 						table_insert(function_scope.persistent_narrowing, {obj = root.upvalue, scope = analyzer:GetScope()})
 					else
-						analyzer:MutateUpvalue(root.upvalue, narrowed, true)
+						MutateUpvalue(analyzer, root.upvalue, narrowed, true)
 					end
 				else
 					local above = refinement.TypeOf(state.ctx, env, root.parent)
@@ -858,7 +860,7 @@ local function apply(
 								)
 								table_insert(copied_roots, root.parent)
 							else
-								analyzer:MutateTable(member, root.key, narrowed, true)
+								MutateTable(analyzer, member, root.key, narrowed, true)
 							end
 						end
 					end

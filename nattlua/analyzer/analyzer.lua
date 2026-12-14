@@ -11,7 +11,13 @@ local META = require("nattlua.analyzer.meta")
 require("nattlua.other.context_mixin")(META)
 require("nattlua.analyzer.base.base_analyzer")(META)
 require("nattlua.analyzer.control_flow")(META)
-require("nattlua.analyzer.mutator_helpers")(META)
+do
+	local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
+	META.GetArrayLengthFromTable = mutator_helpers.GetArrayLengthFromTable
+	META.GetMutatedTableValue = mutator_helpers.GetMutatedTableValue
+	META.GetMutatedUpvalue = mutator_helpers.GetMutatedUpvalue
+	META.MutateTable = mutator_helpers.MutateTable
+end
 require("nattlua.analyzer.operators.index").Index(META)
 require("nattlua.analyzer.operators.newindex").NewIndex(META)
 require("nattlua.analyzer.operators.call").Call(META)

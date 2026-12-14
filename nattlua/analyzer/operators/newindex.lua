@@ -4,6 +4,7 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = ipairs
 local tostring = tostring
+local MutateTable = require("nattlua.analyzer.mutator_helpers").MutateTable
 local LString = require("nattlua.types.string").LString
 local Any = require("nattlua.types.any").Any
 local Union = require("nattlua.types.union").Union
@@ -62,7 +63,7 @@ return {
 
 				if not ok then return false, reason end
 
-				analyzer:MutateTable(obj, key, val)
+				MutateTable(analyzer, obj, key, val)
 				return true
 			end
 
@@ -79,7 +80,7 @@ return {
 
 					if obj == contract then
 						if obj:GetMetaTable() then
-							analyzer:MutateTable(obj, key, val)
+							MutateTable(analyzer, obj, key, val)
 							return (obj--[[# as TTable]]):SetExplicit(key, val)
 						else
 							existing = (obj--[[# as TTable]]):GetMutatedValue(key, analyzer:GetScope())
@@ -117,7 +118,7 @@ return {
 
 						if ok then
 							if obj == contract then
-								analyzer:MutateTable(obj, key, val)
+								MutateTable(analyzer, obj, key, val)
 								return true
 							end
 
@@ -152,7 +153,7 @@ return {
 						analyzer:Error(err)
 
 						if obj == contract then
-							analyzer:MutateTable(obj, key, val)
+							MutateTable(analyzer, obj, key, val)
 							;(obj--[[# as TTable]]):SetExplicit(key, val)
 						end
 					end
@@ -169,7 +170,7 @@ return {
 				end
 			end
 
-			analyzer:MutateTable(obj, key, val)
+			MutateTable(analyzer, obj, key, val)
 
 			if not obj:GetContract() then return obj:Set(key, val, allow_nil_set) end
 
@@ -245,7 +246,7 @@ return {
 
 				for _, k in ipairs(keys) do
 					local current = (obj--[[# as TTable]]):GetMutatedValue(k, self:GetScope()) or Nil()
-					self:MutateTable(obj, k, Union({current, val}))
+					MutateTable(self, obj, k, Union({current, val}))
 				end
 			end
 

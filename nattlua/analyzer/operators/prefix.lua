@@ -7,6 +7,7 @@ local ipairs = ipairs
 local error = error
 local tostring = tostring
 local math_huge = math.huge
+local GetArrayLengthFromTable = require("nattlua.analyzer.mutator_helpers").GetArrayLengthFromTable
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
 local error_messages = require("nattlua.error_messages")
@@ -104,7 +105,7 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Nodes["expression_pr
 
 			if res then return res end
 
-			local len = analyzer:GetArrayLengthFromTable(r)
+			local len = GetArrayLengthFromTable(analyzer, r)
 
 			if len.Type == "number" or len.Type == "range" then
 				-- Tag with the contract table if it exists, since Get() is called on the contract
