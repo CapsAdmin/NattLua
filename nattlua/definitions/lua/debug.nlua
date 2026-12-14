@@ -40,9 +40,9 @@ type debug = {
 analyzer function debug.setfenv(val: Function, table: Table)
 	if val and (val:IsLiteral() or val.Type == "function") then
 		if val.Type == "number" then
-			analyzer:SetEnvironmentOverride(analyzer.environment_nodes[val:GetData()], table, "runtime")
+			environment.SetEnvironmentOverride(analyzer, analyzer.environment_nodes[val:GetData()], table, "runtime")
 		elseif val:GetFunctionBodyNode() then
-			analyzer:SetEnvironmentOverride(val:GetFunctionBodyNode(), table, "runtime")
+			environment.SetEnvironmentOverride(analyzer, val:GetFunctionBodyNode(), table, "runtime")
 		end
 	end
 end
@@ -50,10 +50,10 @@ end
 -- func can also be a stack level, which can't be resolved to a function while analyzing
 analyzer function debug.getfenv(func: Function | number | nil)
 	if not func or func.Type == "number" then
-		return analyzer:GetDefaultEnvironment("typesystem")
+		return environment.GetDefaultEnvironment(analyzer, "typesystem")
 	end
 
-	return analyzer:GetGlobalEnvironmentOverride(func:GetFunctionBodyNode() or func, "runtime")
+	return environment.GetGlobalEnvironmentOverride(analyzer, func:GetFunctionBodyNode() or func, "runtime")
 end
 
 type getfenv = debug.getfenv

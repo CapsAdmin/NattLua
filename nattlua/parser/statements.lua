@@ -614,9 +614,27 @@ return function(META--[[#: ref any]])
 			locals = locals .. "local " .. tostring(key) .. "=_G." .. key .. ";"
 		end
 
+		-- the modules of the analyzer that the code of an analyzer function can call, as locals when it mentions them
+		local analyzer_modules = {
+			{key = "analysis", path = "nattlua.analyzer.base.analysis"},
+			{key = "analyzer_state", path = "nattlua.analyzer.base.analyzer_state"},
+			{key = "call_operator", path = "nattlua.analyzer.operators.call"},
+			{key = "call_stack", path = "nattlua.analyzer.call_stack"},
+			{key = "control_flow", path = "nattlua.analyzer.control_flow"},
+			{key = "current_environment", path = "nattlua.analyzer.base.current_environment"},
+			{key = "environment", path = "nattlua.analyzer.base.environment"},
+			{key = "error_handling", path = "nattlua.analyzer.base.error_handling"},
+			{key = "index_operator", path = "nattlua.analyzer.operators.index"},
+			{key = "lua_functions", path = "nattlua.analyzer.base.lua_functions"},
+			{key = "mutator_helpers", path = "nattlua.analyzer.mutator_helpers"},
+			{key = "newindex_operator", path = "nattlua.analyzer.operators.newindex"},
+			{key = "scopes", path = "nattlua.analyzer.base.scopes"},
+			{key = "type_values", path = "nattlua.analyzer.type_values"},
+			{key = "variables", path = "nattlua.analyzer.base.variables"},
+		}
 		local runtime_injection = {
 			[[local analyzer = assert(context:GetCurrentAnalyzer(), "no analyzer in context")]],
-			[[local env = analyzer:GetScopeHelper(assert(analyzer.function_scope, "no function scope in context"))]],
+			[[local env = lua_functions.GetScopeHelper(analyzer, assert(analyzer.function_scope, "no function scope in context"))]],
 		}
 		runtime_injection = table.concat(runtime_injection, ";") .. ";"
 
@@ -637,6 +655,16 @@ return function(META--[[#: ref any]])
 			end
 
 			code = locals .. code
+
+			for _, mod in ipairs(analyzer_modules) do
+				if mod.key == "lua_functions" or code:find("%f[%w_]" .. mod.key .. "%f[^%w_]") then
+					if _G.BUNDLE then
+						code = "local " .. mod.key .. "=IMPORTS[\"" .. mod.path .. "\"](\"" .. mod.path .. "\");" .. code
+					else
+						code = "local " .. mod.key .. "=require(\"" .. mod.path .. "\");" .. code
+					end
+				end
+			end
 			-- append newlines so that potential runtime line errors are correct
 			local line = node.Code:SubPosToLineChar(node.code_start, node.code_stop).line_start
 			code = ("\n"):rep(line - 1) .. code

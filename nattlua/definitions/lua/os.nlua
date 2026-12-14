@@ -14,12 +14,12 @@ type os = {
 	rename = function=(oldname: string, newname: string)>(boolean | nil, string, number | nil),
 	getenv = function=(varname: string)>(string | nil),
 	exit = analyzer function(code: boolean | number | nil, close: boolean | nil)
-		if not analyzer:IsDefinetlyReachable() then
-			analyzer:ThrowSilentError()
+		if not control_flow.IsDefinetlyReachable(analyzer) then
+			control_flow.ThrowSilentError(analyzer)
 			return
 		end
 
-		analyzer:ThrowError("os.exit called from " .. tostring(analyzer:GetCurrentExpression()))
+		control_flow.ThrowError(analyzer, "os.exit called from " .. tostring(analyzer_state.GetCurrentExpression(analyzer)))
 	end,
 	remove = function=(filename: string)>(boolean | nil, string, number | nil),
 	setlocale = function=(locale: string, category: string)>(string | nil) | function=(locale: string)>(string | nil),

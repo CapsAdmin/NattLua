@@ -46,7 +46,7 @@ do -- Basic table manipulation functions
 
 			if not val then
 				val = pos
-				pos = analyzer:GetArrayLengthFromTable(tbl):BinaryOperator(types.LNumber(1), "+")
+				pos = mutator_helpers.GetArrayLengthFromTable(analyzer, tbl):BinaryOperator(types.LNumber(1), "+")
 			end
 
 			local contract = tbl:GetContract()
@@ -55,12 +55,12 @@ do -- Basic table manipulation functions
 			if contract and contract.Type == "table" then
 				local values = contract:GetValueUnion()
 				values:RemoveType(types.Nil())
-				analyzer:ErrorIfFalse(shared.IsSubsetOf(val, values))
+				error_handling.ErrorIfFalse(analyzer, shared.IsSubsetOf(val, values))
 			end
 
 			if not tbl:HasLiteralKeys() then return end
 
-			analyzer:NewIndexOperator(tbl, pos, val)
+			newindex_operator.NewIndexOperator(analyzer, tbl, pos, val)
 		end
 
 		-- it is one of the tables that it is inserted in
@@ -79,16 +79,16 @@ do -- Basic table manipulation functions
 	SetPreventInputExpansionOnFunction<|table.insert, true|>
 
 	analyzer function table.remove(tbl: List<|any|>, index: number | nil)
-		local len_obj = analyzer:GetArrayLengthFromTable(tbl)
+		local len_obj = mutator_helpers.GetArrayLengthFromTable(analyzer, tbl)
 		local pos = index or len_obj
-		local val = analyzer:IndexOperator(tbl, pos)
+		local val = index_operator.IndexOperator(analyzer, tbl, pos)
 
 		if len_obj:IsLiteral() and pos:IsLiteral() then
 			for i = pos:GetData(), len_obj:GetData() - 1 do
-				analyzer:NewIndexOperator(tbl, types.LNumber(i), analyzer:IndexOperator(tbl, types.LNumber(i + 1)))
+				newindex_operator.NewIndexOperator(analyzer, tbl, types.LNumber(i), index_operator.IndexOperator(analyzer, tbl, types.LNumber(i + 1)))
 			end
 
-			analyzer:NewIndexOperator(tbl, len_obj, types.Nil())
+			newindex_operator.NewIndexOperator(analyzer, tbl, len_obj, types.Nil())
 		end
 
 		return val
@@ -117,7 +117,7 @@ do -- Basic table manipulation functions
 				local target_key = types.LNumber(target_start + (i - from))
 				local value = a1:Get(source_key)
 
-				if value then analyzer:NewIndexOperator(target, target_key, value) end
+				if value then newindex_operator.NewIndexOperator(analyzer, target, target_key, value) end
 			end
 		end
 
@@ -163,7 +163,7 @@ do -- Array manipulation functions
 		if tbl:IsLiteral() then
 			if func then
 				table.sort(tbl:GetData(), function(a, b)
-					local b = analyzer:Call(func, types.Tuple{a.val, b.val}):GetWithNumber(1)
+					local b = call_operator.Call(analyzer, func, types.Tuple{a.val, b.val}):GetWithNumber(1)
 
 					if b:IsCertainlyTrue() then return true end
 
@@ -218,11 +218,11 @@ end
 
 do -- Size functions
 	analyzer function table.getn(tbl: List<|any|>)
-		return analyzer:GetArrayLengthFromTable(tbl)
+		return mutator_helpers.GetArrayLengthFromTable(analyzer, tbl)
 	end
 
 	analyzer function table.maxn(tbl: List<|any|>)
-		return analyzer:GetArrayLengthFromTable(tbl)
+		return mutator_helpers.GetArrayLengthFromTable(analyzer, tbl)
 	end
 end
 

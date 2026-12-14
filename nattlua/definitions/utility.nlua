@@ -61,7 +61,7 @@ end
 
 analyzer function return_type(func: Function, i: number | nil)
 	local i = i and i:GetData() or nil
-	return {analyzer:AssertFallback(types.Nil(), func:GetOutputSignature():Slice(i, i))}
+	return {error_handling.AssertFallback(analyzer, types.Nil(), func:GetOutputSignature():Slice(i, i))}
 end
 
 analyzer function set_return_type(func: Function, tup: any)
@@ -72,7 +72,7 @@ end
 
 analyzer function argument_type(func: Function, i: number | nil)
 	local i = i and i:GetData() or nil
-	return {analyzer:AssertFallback(types.Nil(), func:GetInputSignature():Slice(i, i))}
+	return {error_handling.AssertFallback(analyzer, types.Nil(), func:GetInputSignature():Slice(i, i))}
 end
 
 analyzer function SetPreventInputExpansionOnFunction(func: AnyFunction, b: boolean)
@@ -88,14 +88,14 @@ end
 analyzer function enum(tbl: Table)
 	assert(tbl:IsLiteral())
 	local union = types.Union()
-	analyzer:PushAnalyzerEnvironment("typesystem")
+	current_environment.PushAnalyzerEnvironment(analyzer, "typesystem")
 
 	for _, keyval in ipairs(tbl:GetData()) do
-		analyzer:SetLocalOrGlobalValue(keyval.key, keyval.val)
+		variables.SetLocalOrGlobalValue(analyzer, keyval.key, keyval.val)
 		union:AddType(keyval.val)
 	end
 
-	analyzer:PopAnalyzerEnvironment()
+	current_environment.PopAnalyzerEnvironment(analyzer)
 	return union
 end
 
@@ -286,9 +286,9 @@ end
 
 analyzer function ReturnType(func: Function)
 	if not func:IsCalled() and not func:IsExplicitOutputSignature() then
-		analyzer:PushAnalyzerEnvironment("runtime")
-		analyzer:CrawlFunctionWithoutOrigin(func)
-		analyzer:PopAnalyzerEnvironment()
+		current_environment.PushAnalyzerEnvironment(analyzer, "runtime")
+		analysis.CrawlFunctionWithoutOrigin(analyzer, func)
+		current_environment.PopAnalyzerEnvironment(analyzer)
 	end
 
 	return func:GetOutputSignature():Copy():ToTable()
@@ -317,7 +317,7 @@ end
 analyzer function PushTypeEnvironment(obj: any)
 	local tbl = types.Table()
 	tbl:Set(types.ConstString("_G"), tbl)
-	local g = analyzer:GetGlobalEnvironment("typesystem")
+	local g = environment.GetGlobalEnvironment(analyzer, "typesystem")
 	tbl:Set(
 		types.ConstString("__index"),
 		types.LuaTypeFunction(
@@ -326,7 +326,7 @@ analyzer function PushTypeEnvironment(obj: any)
 
 				if ok then return ok end
 
-				local val, err = analyzer:IndexOperator(g, key)
+				local val, err = index_operator.IndexOperator(analyzer, g, key)
 
 				if val then return val end
 
@@ -336,7 +336,7 @@ analyzer function PushTypeEnvironment(obj: any)
 					return analyzer.stem_types[key:GetData()]
 				end
 
-				analyzer:Error(err)
+				error_handling.Error(analyzer, err)
 				return types.Nil()
 			end,
 			{types.Any(), types.Any()},
@@ -363,20 +363,20 @@ analyzer function PushTypeEnvironment(obj: any)
 					end
 				end
 
-				return analyzer:Assert(obj:Set(key, val))
+				return error_handling.Assert(analyzer, obj:Set(key, val))
 			end,
 			{types.Any(), types.Any(), types.Any()},
 			{}
 		)
 	)
 	tbl:SetMetaTable(tbl)
-	analyzer:PushGlobalEnvironment(analyzer:GetCurrentStatement(), tbl, "typesystem")
-	analyzer:PushAnalyzerEnvironment("typesystem")
+	environment.PushGlobalEnvironment(analyzer, analyzer_state.GetCurrentStatement(analyzer), tbl, "typesystem")
+	current_environment.PushAnalyzerEnvironment(analyzer, "typesystem")
 end
 
 analyzer function PopTypeEnvironment()
-	analyzer:PopAnalyzerEnvironment("typesystem")
-	analyzer:PopGlobalEnvironment("typesystem")
+	current_environment.PopAnalyzerEnvironment(analyzer, "typesystem")
+	environment.PopGlobalEnvironment(analyzer, "typesystem")
 end
 
 analyzer function CurrentType(what: "table" | "tuple" | "function" | "union", level: nil | number)

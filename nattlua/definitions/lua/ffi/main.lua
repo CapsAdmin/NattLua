@@ -12,6 +12,14 @@ local select = _G.select
 local table = _G.table
 local jit = _G.jit
 local cparser = {}
+local analysis = require("nattlua.analyzer.base.analysis")
+local call_operator = require("nattlua.analyzer.operators.call")
+local current_environment = require("nattlua.analyzer.base.current_environment")
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local lua_functions = require("nattlua.analyzer.base.lua_functions")
+local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
+local newindex_operator = require("nattlua.analyzer.operators.newindex")
+local scopes = require("nattlua.analyzer.base.scopes")
 local Function = require("nattlua.types.function").Function
 local LuaTypeFunction = require("nattlua.types.function").LuaTypeFunction
 local LNumber = require("nattlua.types.number").LNumber
@@ -40,12 +48,12 @@ local analyzer_context = require("nattlua.analyzer.context")
 
 local function C_DECLARATIONS()
 	local analyzer = assert(analyzer_context:GetCurrentAnalyzer(), "no analyzer in context")
-	local env = analyzer:GetScopeHelper(analyzer.function_scope)
+	local env = lua_functions.GetScopeHelper(analyzer, analyzer.function_scope)
 	local C, err = env.runtime.ffi:Get(ConstString("C"))
 
 	if not C then
 		print(err)
-		analyzer:FatalError("cannot find C declarations")
+		error_handling.FatalError(analyzer, "cannot find C declarations")
 	end
 
 	return C
@@ -72,7 +80,7 @@ local function gen(parser, ...)
 
 			for i, obj in ipairs(ct:GetData()) do
 				if obj.Type == "table" then
-					u[i] = analyzer:Assert(obj:Get(LString("T")))
+					u[i] = error_handling.Assert(analyzer, obj:Get(LString("T")))
 				else
 					u[i] = obj
 				end
@@ -81,7 +89,7 @@ local function gen(parser, ...)
 			ct = Union(u)
 		end
 
-		if ct.Type == "table" then ct = analyzer:Assert(ct:Get(LString("T"))) end
+		if ct.Type == "table" then ct = error_handling.Assert(analyzer, ct:Get(LString("T"))) end
 
 		table.insert(new, ct)
 	end
@@ -91,14 +99,14 @@ end
 
 local function TCType(obj)
 	local analyzer = analyzer_context:GetCurrentAnalyzer()
-	local env = analyzer:GetScopeHelper(analyzer.function_scope)
-	return analyzer:Call(env.typesystem.TCType, Tuple({obj})):GetFirstValue()
+	local env = lua_functions.GetScopeHelper(analyzer, analyzer.function_scope)
+	return call_operator.Call(analyzer, env.typesystem.TCType, Tuple({obj})):GetFirstValue()
 end
 
 local function TCData(obj, ...)
 	local analyzer = analyzer_context:GetCurrentAnalyzer()
-	local env = analyzer:GetScopeHelper(analyzer.function_scope)
-	return analyzer:Call(env.typesystem.TCData, Tuple({obj, ...})):GetFirstValue()
+	local env = lua_functions.GetScopeHelper(analyzer, analyzer.function_scope)
+	return call_operator.Call(analyzer, env.typesystem.TCData, Tuple({obj, ...})):GetFirstValue()
 end
 
 local function process_arg(obj)
@@ -177,9 +185,9 @@ local function process_type(key, obj, is_typedef, mode)
 
 	local analyzer = assert(analyzer_context:GetCurrentAnalyzer(), "no analyzer in context")
 
-	if analyzer:IsRuntime() then
+	if current_environment.IsRuntime(analyzer) then
 		if mode == "cdef" and not is_typedef then
-			analyzer:NewIndexOperator(C_DECLARATIONS(), key, obj)
+			newindex_operator.NewIndexOperator(analyzer, C_DECLARATIONS(), key, obj)
 		end
 	end
 
@@ -255,9 +263,9 @@ function cparser.reset()
 	variables = Table()
 	types = Table()
 	local analyzer = assert(analyzer_context:GetCurrentAnalyzer(), "no analyzer in context")
-	local env = analyzer:GetScopeHelper(analyzer.function_scope)
+	local env = lua_functions.GetScopeHelper(analyzer, analyzer.function_scope)
 	env.runtime.ffi.mutator:Clear()
-	analyzer:ErrorIfFalse(env.runtime.ffi:Set(ConstString("C"), Table()))
+	error_handling.ErrorIfFalse(analyzer, env.runtime.ffi:Set(ConstString("C"), Table()))
 end
 
 function cparser.cast(cdecl, src)
@@ -482,8 +490,8 @@ local function write(analyzer, self, key, decl, stored)
 		end
 
 		for _, k in ipairs(keys) do
-			local current = self:GetMutatedValue(k, analyzer:GetScope())
-			analyzer:MutateTable(self, k, current and Union({current, stored}) or stored)
+			local current = self:GetMutatedValue(k, scopes.GetScope(analyzer))
+			mutator_helpers.MutateTable(analyzer, self, k, current and Union({current, stored}) or stored)
 		end
 	end
 
@@ -494,16 +502,16 @@ local function write(analyzer, self, key, decl, stored)
 	-- what the field is before it is written to is what it is declared as, and not what the table that is
 	-- the cdata has (nothing)
 	if not (buckets and buckets[hash]) then
-		self:Mutate(key, cparser.element(decl), self:GetCreationScope() or analyzer:GetScope())
+		self:Mutate(key, cparser.element(decl), self:GetCreationScope() or scopes.GetScope(analyzer))
 	end
 
 	-- what it is filled in with when it is made is written when it is made
 	if self.cdata_initializing then
-		self:Mutate(key, stored, self:GetCreationScope() or analyzer:GetScope())
+		self:Mutate(key, stored, self:GetCreationScope() or scopes.GetScope(analyzer))
 		return
 	end
 
-	analyzer:MutateTable(self, key, stored)
+	mutator_helpers.MutateTable(analyzer, self, key, stored)
 end
 
 -- cdata[key] = value, what is read after it is what was written, converted to what the field is
@@ -511,14 +519,14 @@ function cparser.newindex(self, key, value)
 	local analyzer = analyzer_context:GetCurrentAnalyzer()
 
 	if self:GetNullPointer() == true then
-		analyzer:Error("attempt to index null cdata")
+		error_handling.Error(analyzer, "attempt to index null cdata")
 		return
 	end
 
 	local T = self:Get(ConstString("T"))
 
 	if not T or T.Type ~= "table" then
-		analyzer:Error("non indexable cdata")
+		error_handling.Error(analyzer, "non indexable cdata")
 		return
 	end
 
@@ -531,7 +539,7 @@ function cparser.newindex(self, key, value)
 				local stored = convert(decl, value)
 
 				if stored then
-					local current = self:GetMutatedValue(k, analyzer:GetScope())
+					local current = self:GetMutatedValue(k, scopes.GetScope(analyzer))
 
 					if current and is_nil(current) then current = cparser.element(decl) end
 
@@ -546,14 +554,14 @@ function cparser.newindex(self, key, value)
 	local decl = field_decl(T, key)
 
 	if not decl then
-		analyzer:Error({"cdata has no member named ", key})
+		error_handling.Error(analyzer, {"cdata has no member named ", key})
 		return
 	end
 
 	local stored, err = convert(decl, value)
 
 	if not stored then
-		analyzer:Error(err)
+		error_handling.Error(analyzer, err)
 		return
 	end
 
@@ -622,7 +630,7 @@ function cparser.fill(obj, T, args)
 			size = kv.key:GetData() + 1
 		end
 
-		if #values > size then analyzer:Error("too many initializers") end
+		if #values > size then error_handling.Error(analyzer, "too many initializers") end
 
 		for i, v in ipairs(values) do
 			cparser.newindex(obj, LNumber(i - 1), v)
@@ -683,7 +691,7 @@ function cparser.reset_cdata(obj, visited)
 		local decl = field_decl(T, key)
 
 		if decl then
-			local current = obj:GetMutatedValue(key, analyzer:GetScope())
+			local current = obj:GetMutatedValue(key, scopes.GetScope(analyzer))
 			local keep = false
 
 			if current then
@@ -696,7 +704,7 @@ function cparser.reset_cdata(obj, visited)
 				end
 			end
 
-			if not keep then analyzer:MutateTable(obj, key, cparser.element(decl)) end
+			if not keep then mutator_helpers.MutateTable(analyzer, obj, key, cparser.element(decl)) end
 		end
 	end
 end
@@ -759,9 +767,9 @@ function cparser.metatype(ctype, meta)
 		local new_func = LuaTypeFunction(
 			function(self, ...)
 				local analyzer = analyzer_context:GetCurrentAnalyzer()
-				local val = analyzer:Assert(analyzer:Call(new, Tuple({ctype, ...}))):GetFirstValue()
+				local val = error_handling.Assert(analyzer, call_operator.Call(analyzer, new, Tuple({ctype, ...}))):GetFirstValue()
 
-				if analyzer:IsRuntime() then
+				if current_environment.IsRuntime(analyzer) then
 					meta.potential_self = meta.potential_self or Union()
 					meta.potential_self:AddType(val)
 				end
@@ -772,7 +780,7 @@ function cparser.metatype(ctype, meta)
 			new:GetOutputSignature():GetData()
 		)
 		meta:Set(ConstString("__call"), new_func)
-		analyzer:AddToUnreachableCodeAnalysis(new_func)
+		analysis.AddToUnreachableCodeAnalysis(analyzer, new_func)
 	end
 
 	return ctype

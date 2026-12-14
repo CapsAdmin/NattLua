@@ -27,7 +27,7 @@ analyzer function coroutine.resume(thread: any, ...: ...any)
 		analyzer.current_thread = thread
 		thread.yields = {}
 		thread.index = 0
-		local ret = analyzer:Call(thread.co_func, types.Tuple({...}))
+		local ret = call_operator.Call(analyzer, thread.co_func, types.Tuple({...}))
 
 		if ret and ret.Type == "tuple" then
 			table.insert(thread.yields, (ret as any):ToTable())
@@ -67,7 +67,7 @@ analyzer function coroutine.wrap(func: any, ...: ...any)
 			analyzer.current_thread = thread
 			thread.yields = {}
 			thread.index = 0
-			local ret = analyzer:Call(thread.co_func, types.Tuple({...}))
+			local ret = call_operator.Call(analyzer, thread.co_func, types.Tuple({...}))
 
 			if ret and ret.Type == "tuple" then
 				table.insert(thread.yields, (ret as any):ToTable())

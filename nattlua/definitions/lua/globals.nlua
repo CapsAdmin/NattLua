@@ -12,7 +12,7 @@ type newproxy = function=(arg: boolean | userdata | nil)>(userdata)
 -- print<|x|> prints a type while analyzing. The print of the program prints at runtime and not while it is analyzed, unless
 -- attest.print_runtime<|true|> turns that on. attest.print prints what a value is to the analyzer
 analyzer function print(...: ...any)
-	if analyzer:IsTypesystem() or analyzer.print_runtime then analyzer:PrintValues({...}) end
+	if current_environment.IsTypesystem(analyzer) or analyzer.print_runtime then control_flow.PrintValues(analyzer, {...}) end
 end
 
 SetPreventInputExpansionOnFunction<|print, true|>
@@ -26,7 +26,7 @@ analyzer function next(t: Map<|any, any|>, k: any)
 	-- the first key of a table that has the keys that are known, an entry that was added where it is not known if it was
 	-- (in an if, in a loop that may not run) is only maybe there, and what is there is what the table has when it is looked at
 	if
-		analyzer:IsRuntime() and
+		current_environment.IsRuntime(analyzer) and
 		t.Type == "table" and
 		t:HasLiteralKeys() and
 		(not k or (k.Type == "symbol" and k:IsNil()))
@@ -35,7 +35,7 @@ analyzer function next(t: Map<|any, any|>, k: any)
 		local maybe_vals = types.Union()
 
 		for _, kv in ipairs(t:GetData()) do
-			local val = analyzer:GetMutatedTableValue(t, kv.key) or kv.val
+			local val = mutator_helpers.GetMutatedTableValue(analyzer, t, kv.key) or kv.val
 
 			if val:IsCertainlyNil() then
 			-- it was removed
@@ -105,13 +105,13 @@ analyzer function next(t: Map<|any, any|>, k: any)
 			else
 				k:AddType(kv.key)
 				-- a value of what is declared, not the class types it is made of
-				v:AddType(analyzer:IsRuntime() and analyzer:ValueOfDeclaredType(kv.val) or kv.val)
+				v:AddType(current_environment.IsRuntime(analyzer) and type_values.ValueOfDeclaredType(analyzer, kv.val) or kv.val)
 			end
 		end
 	end
 
 	-- a table that has keys that are not known (a string, a number) can have none
-	if analyzer:IsRuntime() and not k:IsEmpty() then
+	if current_environment.IsRuntime(analyzer) and not k:IsEmpty() then
 		k:AddType(types.Nil())
 		v:AddType(types.Nil())
 	end
@@ -120,7 +120,7 @@ analyzer function next(t: Map<|any, any|>, k: any)
 end
 
 analyzer function pairs(tbl: AnyTable)
-	if tbl.Type == "table" and (tbl:HasLiteralKeys() or analyzer:IsTypesystem()) then
+	if tbl.Type == "table" and (tbl:HasLiteralKeys() or current_environment.IsTypesystem(analyzer)) then
 		local i = 1
 		return function()
 			local kv = tbl:GetData()[i]
@@ -128,15 +128,15 @@ analyzer function pairs(tbl: AnyTable)
 			if not kv then return nil end
 
 			i = i + 1
-			local o = analyzer:IsRuntime() and analyzer:GetMutatedTableValue(tbl, kv.key)
+			local o = current_environment.IsRuntime(analyzer) and mutator_helpers.GetMutatedTableValue(analyzer, tbl, kv.key)
 			return kv.key, o or kv.val
 		end
 	end
 
-	analyzer:PushAnalyzerEnvironment("typesystem")
-	local next = analyzer:GetLocalOrGlobalValue(types.ConstString("next"))
-	analyzer:PopAnalyzerEnvironment()
-	local k, v = analyzer:CallLuaTypeFunction(next:GetAnalyzerFunction(), analyzer:GetScope(), {tbl})
+	current_environment.PushAnalyzerEnvironment(analyzer, "typesystem")
+	local next = variables.GetLocalOrGlobalValue(analyzer, types.ConstString("next"))
+	current_environment.PopAnalyzerEnvironment(analyzer)
+	local k, v = lua_functions.CallLuaTypeFunction(analyzer, next:GetAnalyzerFunction(), scopes.GetScope(analyzer), {tbl})
 	local done = 1
 
 	if k and k.Type == "union" then k:RemoveType(types.Nil()) end
@@ -165,7 +165,7 @@ analyzer function ipairs(tbl: AnyList)
 	end
 
 	if tbl.Type == "table" and not tbl:IsNumericallyIndexed() then
-		analyzer:Warning({tbl, " is not numerically indexed"})
+		error_handling.Warning(analyzer, {tbl, " is not numerically indexed"})
 		local done = 1
 		return function()
 			if done == 3 then return nil end
@@ -175,10 +175,10 @@ analyzer function ipairs(tbl: AnyList)
 		end
 	end
 
-	analyzer:PushAnalyzerEnvironment("typesystem")
-	local next = analyzer:GetLocalOrGlobalValue(types.ConstString("next"))
-	analyzer:PopAnalyzerEnvironment()
-	local k, v = analyzer:CallLuaTypeFunction(next:GetAnalyzerFunction(), analyzer:GetScope(), {tbl})
+	current_environment.PushAnalyzerEnvironment(analyzer, "typesystem")
+	local next = variables.GetLocalOrGlobalValue(analyzer, types.ConstString("next"))
+	current_environment.PopAnalyzerEnvironment(analyzer)
+	local k, v = lua_functions.CallLuaTypeFunction(analyzer, next:GetAnalyzerFunction(), scopes.GetScope(analyzer), {tbl})
 	local done = 1
 	return function()
 		if done == 3 then return nil end
@@ -199,27 +199,27 @@ analyzer function require(name: string)
 
 	local str = name
 	local key = str:GetData()
-	local base_environment = analyzer:GetDefaultEnvironment("typesystem")
+	local base_environment = environment.GetDefaultEnvironment(analyzer, "typesystem")
 
 	local function is_nil(obj)
 		return obj and obj.Type == "symbol" and obj:IsNil()
 	end
 
 	local function get_package_loaded()
-		local package_value = analyzer:GetLocalOrGlobalValue(types.ConstString("package"))
+		local package_value = variables.GetLocalOrGlobalValue(analyzer, types.ConstString("package"))
 
 		if not package_value then return end
 
-		package_value = analyzer:GetFirstValue(package_value)
+		package_value = error_handling.GetFirstValue(analyzer, package_value)
 
 		if not package_value or package_value.Type ~= "table" then return end
 
-		local loaded = analyzer:IndexOperator(package_value, types.ConstString("loaded"))
+		local loaded = index_operator.IndexOperator(analyzer, package_value, types.ConstString("loaded"))
 
 		if loaded and loaded.Type == "table" then return loaded end
 
 		loaded = types.Table()
-		analyzer:NewIndexOperator(package_value, types.ConstString("loaded"), loaded)
+		newindex_operator.NewIndexOperator(analyzer, package_value, types.ConstString("loaded"), loaded)
 		return loaded
 	end
 
@@ -247,8 +247,8 @@ analyzer function require(name: string)
 		if val then return val end
 	end
 
-	if analyzer:GetLocalOrGlobalValue(str) then
-		return analyzer:GetLocalOrGlobalValue(str)
+	if variables.GetLocalOrGlobalValue(analyzer, str) then
+		return variables.GetLocalOrGlobalValue(analyzer, str)
 	end
 
 	do
@@ -271,11 +271,11 @@ analyzer function require(name: string)
 
 					if path:sub(1, 2) == "./" then path = path:sub(3) end
 
-					local res = analyzer:GetFirstValue(analyzer:AnalyzeRootStatement(analyzer:ParseFile(path), str))
+					local res = error_handling.GetFirstValue(analyzer, analysis.AnalyzeRootStatement(analyzer, analysis.ParseFile(analyzer, path), str))
 
 					if is_nil(res) then res = types.True() end
 
-					analyzer:NewIndexOperator(get_package_loaded(), types.ConstString(key), res, true)
+					newindex_operator.NewIndexOperator(analyzer, get_package_loaded(), types.ConstString(key), res, true)
 					analyzer.loaded_modules[key] = res
 					analyzer.loading_modules[key] = nil
 					return res
@@ -285,7 +285,7 @@ analyzer function require(name: string)
 	end
 
 	analyzer.loading_modules[key] = nil
-	analyzer:ThrowError("module '" .. key .. "' not found")
+	control_flow.ThrowError(analyzer, "module '" .. key .. "' not found")
 	return types.Any()
 end
 
@@ -314,7 +314,7 @@ analyzer function load(
 	code.lua_compiler = compiler
 
 	f:SetAnalyzerFunction(function(...)
-		return analyzer:AnalyzeRootStatement(compiler.SyntaxTree, ...)
+		return analysis.AnalyzeRootStatement(analyzer, compiler.SyntaxTree, ...)
 	end)
 
 	f:SetInputSignature(types.VarArg(types.Any()))
@@ -327,55 +327,55 @@ type loadstring = load
 analyzer function dofile(path: string)
 	if not path:IsLiteral() then return types.Any() end
 
-	return analyzer:AnalyzeRootStatement(analyzer:ParseFile(path:GetData()))
+	return analysis.AnalyzeRootStatement(analyzer, analysis.ParseFile(analyzer, path:GetData()))
 end
 
 analyzer function loadfile(path: string)
 	if not path:IsLiteral() then return types.Any() end
 
 	path = path:GetData()
-	local root = analyzer:ParseFile(path)
+	local root = analysis.ParseFile(analyzer, path)
 	local f = types.AnyFunction()
 
 	f:SetAnalyzerFunction(function(a, b, c, d, e, f)
-		return analyzer:AnalyzeRootStatement(root, a, b, c, d, e, f)
+		return analysis.AnalyzeRootStatement(analyzer, root, a, b, c, d, e, f)
 	end)
 
 	return f
 end
 
 analyzer function rawset(tbl: {[any] = any} | {}, key: any, val: any)
-	if analyzer:IsTypesystem() then
+	if current_environment.IsTypesystem(analyzer) then
 		tbl:Set(key, val)
 		return
 	end
 
-	analyzer:NewIndexOperator(tbl, key, val, true)
+	newindex_operator.NewIndexOperator(analyzer, tbl, key, val, true)
 end
 
 analyzer function rawget(tbl: {[any] = any} | {}, key: any)
-	if analyzer:IsTypesystem() then return tbl:Get(key) or types.Nil() end
+	if current_environment.IsTypesystem(analyzer) then return tbl:Get(key) or types.Nil() end
 
-	return analyzer:AssertFallback(types.Nil(), analyzer:IndexOperator(tbl, key, true))
+	return error_handling.AssertFallback(analyzer, types.Nil(), index_operator.IndexOperator(analyzer, tbl, key, true))
 end
 
 analyzer function assert(...: ...any)
 	local obj = select(1, ...)
 
 	if not obj then
-		analyzer:ThrowError("value expected!")
+		control_flow.ThrowError(analyzer, "value expected!")
 		return ...
 	end
 
-	if obj:IsCertainlyFalse() then analyzer:Warning({"redundant assertion"}) end
+	if obj:IsCertainlyFalse() then error_handling.Warning(analyzer, {"redundant assertion"}) end
 
 	local potential_msg = select(2, ...)
 
-	analyzer:ThrowSilentError(obj)
+	control_flow.ThrowSilentError(analyzer, obj)
 	-- the code after it is run when what it is given is true
-	analyzer:NarrowByAssertion()
+	control_flow.NarrowByAssertion(analyzer)
 
-	if not analyzer:IsDefinetlyReachable() then
+	if not control_flow.IsDefinetlyReachable(analyzer) then
 		if obj.Type == "union" then return obj:RemoveCertainlyFalsy(), select(2, ...) end
 
 		return ...
@@ -392,8 +392,7 @@ analyzer function assert(...: ...any)
 	end
 
 	if obj:IsFalsy() then
-		analyzer:AssertError(
-			obj,
+		control_flow.AssertError(analyzer, obj,
 			error_messages.plain_error(potential_msg and potential_msg:GetData() or "assertion failed!"),
 			nil,
 			obj:IsTruthy()
@@ -406,8 +405,8 @@ analyzer function assert(...: ...any)
 end
 
 analyzer function error(msg: any | nil, level: number | nil)
-	if not analyzer:IsDefinetlyReachable() then
-		analyzer:ThrowSilentError()
+	if not control_flow.IsDefinetlyReachable(analyzer) then
+		control_flow.ThrowSilentError(analyzer)
 
 		if analyzer.LEFT_SIDE_OR then
 			local obj = analyzer.LEFT_SIDE_OR:GetFirstValue()
@@ -419,26 +418,26 @@ analyzer function error(msg: any | nil, level: number | nil)
 	end
 
 	if msg and msg.Type == "string" and msg:IsLiteral() then
-		analyzer:ThrowError(msg:GetData(), level and level:GetData() or nil)
+		control_flow.ThrowError(analyzer, msg:GetData(), level and level:GetData() or nil)
 	else
-		analyzer:ThrowError("error thrown from expression " .. tostring(analyzer:GetCurrentExpression()))
+		control_flow.ThrowError(analyzer, "error thrown from expression " .. tostring(analyzer_state.GetCurrentExpression(analyzer)))
 	end
 end
 
 analyzer function type_error(msg: LiteralString, level: number | nil)
 	if analyzer.processing_deferred_calls then return end
 
-	analyzer:ThrowError(msg:GetData(), level and level:GetData() or nil)
+	control_flow.ThrowError(analyzer, msg:GetData(), level and level:GetData() or nil)
 end
 
 type pcall = ReturnIfNonLiteral<|
 	analyzer function(callable: Function, ...: ...any): (boolean,
 	...any)
-		local diagnostics_index = #analyzer:GetDiagnostics()
-		analyzer:PushProtectedCall()
-		local tuple = analyzer:Assert(analyzer:Call(callable, types.Tuple({...})))
-		analyzer:PopProtectedCall()
-		local diagnostics = analyzer:GetDiagnostics()
+		local diagnostics_index = #error_handling.GetDiagnostics(analyzer)
+		error_handling.PushProtectedCall(analyzer)
+		local tuple = error_handling.Assert(analyzer, call_operator.Call(analyzer, callable, types.Tuple({...})))
+		error_handling.PopProtectedCall(analyzer)
+		local diagnostics = error_handling.GetDiagnostics(analyzer)
 
 		do
 			local errors = {}
@@ -470,11 +469,11 @@ type pcall = ReturnIfNonLiteral<|
 type xpcall = ReturnIfNonLiteral<|
 	analyzer function(callable: Function, error_cb: function=(any)>(...any), ...: ...any): (boolean,
 	...any)
-		local diagnostics_index = #analyzer:GetDiagnostics()
-		analyzer:PushProtectedCall()
-		local tuple = analyzer:Assert(analyzer:Call(callable, types.Tuple({...})))
-		analyzer:PopProtectedCall()
-		local diagnostics = analyzer:GetDiagnostics()
+		local diagnostics_index = #error_handling.GetDiagnostics(analyzer)
+		error_handling.PushProtectedCall(analyzer)
+		local tuple = error_handling.Assert(analyzer, call_operator.Call(analyzer, callable, types.Tuple({...})))
+		error_handling.PopProtectedCall(analyzer)
+		local diagnostics = error_handling.GetDiagnostics(analyzer)
 
 		do
 			local errors = {}
@@ -483,7 +482,7 @@ type xpcall = ReturnIfNonLiteral<|
 				local d = diagnostics[i]
 
 				if d.severity == "error" then
-					local _, res = analyzer:Call(error_cb, types.Tuple{types.LString(d.msg)})
+					local _, res = call_operator.Call(analyzer, error_cb, types.Tuple{types.LString(d.msg)})
 
 					if res then
 						if res.Type == "tuple" then return false, res:Get(1) end
@@ -524,7 +523,7 @@ type select = analyzer function(index: number | "#", ...: ...any): ...any
 
 	-- there is no index zero, what is not known is not zero as far as is known
 	if index:GetData() == 0 then
-		analyzer:Error("bad argument #1 to 'select' (index out of range)")
+		error_handling.Error(analyzer, "bad argument #1 to 'select' (index out of range)")
 		return types.Any()
 	end
 
@@ -608,7 +607,7 @@ analyzer function setmetatable(tbl: Table, meta: Table | nil)
 		local meta = tbl:GetMetaTable()
 
 		if meta and meta:Get(types.ConstString("__metatable")) then
-			analyzer:ThrowError("cannot change a protected metatable")
+			control_flow.ThrowError(analyzer, "cannot change a protected metatable")
 			return
 		end
 	end
@@ -628,7 +627,7 @@ analyzer function setmetatable2(tbl: Table, meta: Table | nil)
 		local meta = tbl:GetMetaTable()
 
 		if meta and meta:Get(types.ConstString("__metatable")) then
-			analyzer:ThrowError("cannot change a protected metatable")
+			control_flow.ThrowError(analyzer, "cannot change a protected metatable")
 			return
 		end
 	end
@@ -654,7 +653,7 @@ analyzer function getmetatable(tbl: Table)
 end
 
 analyzer function tostring(val: any)
-	if analyzer:IsTypesystem() then return tostring(val) end
+	if current_environment.IsTypesystem(analyzer) then return tostring(val) end
 
 	if val.Type == "function" then return "function: 0x000000000000" end
 
@@ -667,7 +666,7 @@ analyzer function tostring(val: any)
 			local func = val:GetMetaTable():Get(types.ConstString("__tostring"))
 
 			if func then
-				return analyzer:Assert(analyzer:Call(func, types.Tuple({val})))
+				return error_handling.Assert(analyzer, call_operator.Call(analyzer, func, types.Tuple({val})))
 			end
 		end
 

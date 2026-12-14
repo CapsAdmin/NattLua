@@ -230,7 +230,7 @@ do -- Pattern matching functions
 					str,
 					pattern,
 					function(...)
-						local ret = analyzer:Assert(analyzer:Call(replacement, require("nattlua.analyzer.base.lua_functions").LuaTypesToTuple({...})))
+						local ret = error_handling.Assert(analyzer, call_operator.Call(analyzer, replacement, require("nattlua.analyzer.base.lua_functions").LuaTypesToTuple({...})))
 						local out = {}
 
 						for _, val in ipairs(ret:GetData()) do

@@ -4,8 +4,7 @@ analyzer function attest.equal(A: any, B: any, level: nil | 0 .. inf)
 	local ok, reason = shared.Equal(A, B)
 
 	if not ok then
-		analyzer:ThrowError(
-			"expected " .. tostring(B) .. " got " .. tostring(A) .. ": " .. tostring(reason),
+		control_flow.ThrowError(analyzer, "expected " .. tostring(B) .. " got " .. tostring(A) .. ": " .. tostring(reason),
 			level and level:GetData() or 2
 		)
 		return
@@ -17,17 +16,17 @@ end
 SetPreventInputExpansionOnFunction<|attest.equal, true|>
 
 analyzer function attest.literal(A: any)
-	analyzer:AssertFatal(A:IsLiteral())
+	error_handling.AssertFatal(analyzer, A:IsLiteral())
 	return A
 end
 
 analyzer function attest.superset_of(A: any, B: any)
-	analyzer:AssertFatal(shared.IsSubsetOf(B, A))
+	error_handling.AssertFatal(analyzer, shared.IsSubsetOf(B, A))
 	return A
 end
 
 analyzer function attest.subset_of(A: any, B: any)
-	analyzer:AssertFatal(shared.IsSubsetOf(A, B))
+	error_handling.AssertFatal(analyzer, shared.IsSubsetOf(A, B))
 	return A
 end
 
@@ -46,17 +45,17 @@ analyzer function attest.expect_diagnostic(severity: "warning" | "error", msg: s
 			msg = require("nattlua.error_messages").ExpandPhrases(msg:GetData()),
 			severity = severity:GetData(),
 			-- it is for the statement after this one, see AnalyzeStatements
-			after = analyzer:GetCurrentStatement(),
+			after = analyzer_state.GetCurrentStatement(analyzer),
 		}
 	)
 end
 
 analyzer function attest.pcall(callable: Function, ...: ...any)
-	local diagnostics_index = #analyzer:GetDiagnostics()
-	analyzer:PushProtectedCall()
-	local tuple = analyzer:Assert(analyzer:Call(callable, types.Tuple({...})))
-	analyzer:PopProtectedCall()
-	local diagnostics = analyzer:GetDiagnostics()
+	local diagnostics_index = #error_handling.GetDiagnostics(analyzer)
+	error_handling.PushProtectedCall(analyzer)
+	local tuple = error_handling.Assert(analyzer, call_operator.Call(analyzer, callable, types.Tuple({...})))
+	error_handling.PopProtectedCall(analyzer)
+	local diagnostics = error_handling.GetDiagnostics(analyzer)
 
 	do
 		local errors = {}
@@ -75,7 +74,7 @@ end
 
 -- what the values are to the analyzer where it is called, with the narrowing there, printed while analyzing
 analyzer function attest.print(...: ...any)
-	analyzer:PrintValues({...})
+	control_flow.PrintValues(analyzer, {...})
 end
 
 SetPreventInputExpansionOnFunction<|attest.print, true|>
