@@ -8,6 +8,7 @@
 
 local ipairs = ipairs
 local tostring = tostring
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
@@ -42,7 +43,7 @@ local function newindex_tuple(
 	key--[[#: TypeObject]],
 	val--[[#: TypeObject]]
 )--[[#: (true, nil) | (false, Reason)]]
-	if analyzer_state.IsRuntime(analyzer) then
+	if current_environment.IsRuntime(analyzer) then
 		-- get().x = 1 sets x on the first value that is returned, not on the tuple
 		newindex_operator.NewIndexOperator(analyzer, error_handling.GetFirstValue(analyzer, obj), key, val)
 		return true
@@ -78,7 +79,7 @@ local function newindex_table(
 
 	-- a class type is what values of it are, a write to it is a write to such a value, which can't add to
 	-- or change what the class is. What is written is known where it is written
-	if analyzer_state.IsRuntime(analyzer) and obj:IsClassType() then
+	if current_environment.IsRuntime(analyzer) and obj:IsClassType() then
 		local keyval, reason = obj:FindKeyValWide(key)
 
 		if not keyval then return false, reason end
@@ -94,7 +95,7 @@ local function newindex_table(
 	local contract = obj:GetContract()
 
 	if contract then
-		if analyzer_state.IsRuntime(analyzer) then
+		if current_environment.IsRuntime(analyzer) then
 			if contract.Type == "table" and (contract--[[# as TTable]]):IsReadOnlyKey(key) then
 				error_handling.Error(analyzer, error_messages.readonly_field(key))
 			end
@@ -194,12 +195,12 @@ local function newindex_table(
 					(obj--[[# as TTable]]):SetExplicit(key, val)
 				end
 			end
-		elseif analyzer_state.IsTypesystem(analyzer) and contract.Type == "table" then
+		elseif current_environment.IsTypesystem(analyzer) and contract.Type == "table" then
 			return contract:SetExplicit(key, val)
 		end
 	end
 
-	if analyzer_state.IsTypesystem(analyzer) then
+	if current_environment.IsTypesystem(analyzer) then
 		if val.Type ~= "symbol" or not val:IsNil() then
 			return (obj--[[# as TTable]]):SetExplicit(key, val)
 		else
@@ -261,7 +262,7 @@ function newindex_operator.NewIndexOperator(
 	if obj.Type == "any" then return true end
 
 	-- t[k] = v with k being "a" | "b" sets one of them, each of them is v or what it was
-	local expanded = obj.Type == "table" and analyzer_state.IsRuntime(self) and expand_key(key)
+	local expanded = obj.Type == "table" and current_environment.IsRuntime(self) and expand_key(key)
 
 	if expanded then
 		for _, k in ipairs(expanded--[[# as List<|any|>]]) do
@@ -277,7 +278,7 @@ function newindex_operator.NewIndexOperator(
 	-- what was read or written of a key that the range has can be what is written now
 	if
 		obj.Type == "table" and
-		analyzer_state.IsRuntime(self) and
+		current_environment.IsRuntime(self) and
 		key.Type == "range" and
 		obj.mutator:Get()
 	then

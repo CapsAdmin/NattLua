@@ -3,7 +3,7 @@
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
-local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
 local scopes = require("nattlua.analyzer.base.scopes")
@@ -36,12 +36,12 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 	-- a type that was declared before what it is (local type T = deferred) is what it is when it is known
 	if obj and obj.Type == "deferred" and obj:IsResolved() then obj = obj:Unwrap() end
 
-	if analyzer_state.IsTypesystem(self) then
+	if current_environment.IsTypesystem(self) then
 		-- we fallback to runtime if we can't find the value in the typesystem
 		if not obj then
-			analyzer_state.PushAnalyzerEnvironment(self, "runtime")
+			current_environment.PushAnalyzerEnvironment(self, "runtime")
 			obj, err = variables.GetLocalOrGlobalValue(self, key)
-			analyzer_state.PopAnalyzerEnvironment(self, "runtime")
+			current_environment.PopAnalyzerEnvironment(self, "runtime")
 
 			-- when in the typesystem we want to see the objects contract, not its runtime value
 			if obj and obj:GetContract() then obj = obj:GetContract() end
@@ -54,9 +54,9 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 		end
 	else
 		if not obj or (obj.Type == "symbol" and obj:IsNil()) then
-			analyzer_state.PushAnalyzerEnvironment(self, "typesystem")
+			current_environment.PushAnalyzerEnvironment(self, "typesystem")
 			local objt, errt = variables.GetLocalOrGlobalValue(self, key)
-			analyzer_state.PopAnalyzerEnvironment(self)
+			current_environment.PopAnalyzerEnvironment(self)
 
 			if objt then obj, err = objt, errt end
 		end
@@ -139,7 +139,7 @@ return {
 		elseif tk.type == "letter" then
 			if node.standalone_letter then
 				-- standalone_letter means it's the first part of something, either >true<, >foo<.bar, >foo<()
-				if analyzer_state.IsTypesystem(self) then
+				if current_environment.IsTypesystem(self) then
 					local current_table = self:GetCurrentTypeTable()
 
 					if current_table then

@@ -8,7 +8,7 @@ local tostring = tostring
 local ipairs = ipairs
 local tonumber = tonumber
 local table = _G.table
-local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local LStringConcat = require("nattlua.types.string").LStringConcat
@@ -357,14 +357,14 @@ function Binary(
 		if l.Type ~= r.Type then return is_not_equal and True() or False() end
 
 		if is_not_equal then
-			local val, err = shared.LogicalComparison(l, r, "==", analyzer_state.GetCurrentAnalyzerEnvironment(self))
+			local val, err = shared.LogicalComparison(l, r, "==", current_environment.GetCurrentAnalyzerEnvironment(self))
 
 			if val ~= nil then val = not val end
 
 			return logical_cmp_cast(val, err)
 		end
 
-		return logical_cmp_cast(shared.LogicalComparison(l, r, op, analyzer_state.GetCurrentAnalyzerEnvironment(self)))
+		return logical_cmp_cast(shared.LogicalComparison(l, r, op, current_environment.GetCurrentAnalyzerEnvironment(self)))
 	elseif op == "." or op == ":" then
 		return self:IndexOperator(l, r)
 	elseif op == "?." then
@@ -502,7 +502,7 @@ local function BinaryWithUnion(
 	op--[[#: string]]
 )--[[#: (TypeObject, nil) | (false, Reason | string)]]
 	if l.Type == "any" or r.Type == "any" then
-		if analyzer_state.IsRuntime(self) then
+		if current_environment.IsRuntime(self) then
 			if op == "==" or op == "~=" or op == "!=" then return Boolean() end
 
 			if op == "and" and r.Type ~= "any" then return Union({Nil(), False(), r}) end
@@ -515,7 +515,7 @@ local function BinaryWithUnion(
 
 	if r.Type == "deferred" then r = r:Unwrap() end
 
-	if analyzer_state.IsTypesystem(self) then
+	if current_environment.IsTypesystem(self) then
 		if op == "==" then
 			return shared.Equal(l, r) and True() or False()
 		elseif op == "~" then
@@ -678,7 +678,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 	local l = nil--[[# as TypeObject | nil]]
 	local r = nil--[[# as TypeObject | nil]]
 
-	if op == "|" and analyzer_state.IsTypesystem(self) then
+	if op == "|" and current_environment.IsTypesystem(self) then
 		local cur_union = Union()
 		self:PushCurrentTypeUnion(cur_union)
 		local l = self:AnalyzeExpression(node.left)
@@ -748,7 +748,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 		end
 	end
 
-	if analyzer_state.IsRuntime(self) then
+	if current_environment.IsRuntime(self) then
 		if l.Type == "tuple" then l = error_handling.GetFirstValue(self, l) or Nil() end
 
 		if r.Type == "tuple" then r = error_handling.GetFirstValue(self, r) or Nil() end

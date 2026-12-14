@@ -4,36 +4,12 @@
 
 local ipairs = ipairs
 local type = _G.type
+local table = _G.table
 local Tuple = require("nattlua.types.tuple").Tuple
 local Table = require("nattlua.types.table").Table
 local Union = require("nattlua.types.union").Union
-local table = _G.table
 local META = require("nattlua.analyzer.meta")
 local analyzer_state = {}
-
-do
-	local push, get, get_offset, pop = META:SetupContextValue("analyzer_environment")
-
-	function analyzer_state.GetCurrentAnalyzerEnvironment(self--[[#: Analyzer]])--[[#: "runtime" | "typesystem"]]
-		return get(self) or "runtime"
-	end
-
-	function analyzer_state.PushAnalyzerEnvironment(self--[[#: Analyzer]], env--[[#: "typesystem" | "runtime"]])
-		push(self, env)
-	end
-
-	function analyzer_state.PopAnalyzerEnvironment(self--[[#: Analyzer]])
-		pop(self)
-	end
-
-	function analyzer_state.IsTypesystem(self--[[#: Analyzer]])
-		return analyzer_state.GetCurrentAnalyzerEnvironment(self) == "typesystem"
-	end
-
-	function analyzer_state.IsRuntime(self--[[#: Analyzer]])
-		return analyzer_state.GetCurrentAnalyzerEnvironment(self) == "runtime"
-	end
-end
 
 do
 	local push, get, pop = META:SetupContextRef("global_access_allowed")

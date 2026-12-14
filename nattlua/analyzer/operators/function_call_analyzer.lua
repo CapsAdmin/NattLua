@@ -11,7 +11,7 @@ local math = _G.math
 local table = _G.table
 local debug = _G.debug
 local assert = _G.assert
-local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local lua_functions = require("nattlua.analyzer.base.lua_functions")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
@@ -178,7 +178,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 	do
 		local new_tup, errors
 
-		if analyzer_state.IsTypesystem(analyzer) then
+		if current_environment.IsTypesystem(analyzer) then
 			new_tup, errors = input:SubsetOrFallbackWithTuple(input_signature)
 		else
 			new_tup, errors = input:SubsetWithoutExpansionOrFallbackWithTuple(input_signature)
@@ -200,7 +200,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 		end
 	end
 
-	if analyzer_state.IsTypesystem(analyzer) then
+	if current_environment.IsTypesystem(analyzer) then
 		return analyzer:LuaTypesToTuple{
 			lua_functions.CallLuaTypeFunction(analyzer, 
 				(obj--[[# as TFunction]]):GetAnalyzerFunction(),

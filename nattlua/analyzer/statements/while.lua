@@ -1,5 +1,6 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
@@ -97,7 +98,7 @@ return {
 					ended_by_break = true
 					control_flow.ClearBreak(self)
 
-					if analyzer_state.IsRuntime(self) and count == 1 then
+					if current_environment.IsRuntime(self) and count == 1 then
 						analyzer_state.PushCurrentExpression(self, statement.expression)
 						error_handling.ConstantIfExpressionWarning(self, error_messages.useless_while_loop())
 						analyzer_state.PopCurrentExpression(self)
@@ -108,7 +109,7 @@ return {
 					ended_by_break = true
 					control_flow.ClearBreak(self)
 
-					if analyzer_state.IsRuntime(self) then
+					if current_environment.IsRuntime(self) then
 						analyzer_state.PushCurrentExpression(self, statement.expression)
 						error_handling.ConstantIfExpressionWarning(self)
 						analyzer_state.PopCurrentExpression(self)
@@ -120,7 +121,7 @@ return {
 
 					break
 				elseif break_reason == "certain_return" then
-					if analyzer_state.IsRuntime(self) and count == 1 then
+					if current_environment.IsRuntime(self) and count == 1 then
 						analyzer_state.PushCurrentExpression(self, statement.expression)
 						error_handling.ConstantIfExpressionWarning(self, error_messages.useless_while_loop())
 						analyzer_state.PopCurrentExpression(self)
@@ -134,7 +135,7 @@ return {
 			obj = self:AnalyzeConditionalExpression(statement.expression)
 
 			if obj:IsCertainlyFalse() then
-				if analyzer_state.IsRuntime(self) and count == 0 then
+				if current_environment.IsRuntime(self) and count == 0 then
 					analyzer_state.PushCurrentExpression(self, statement.expression)
 					error_handling.ConstantIfExpressionWarning(self, error_messages.useless_while_loop())
 					analyzer_state.PopCurrentExpression(self)
@@ -157,7 +158,7 @@ return {
 			-- do that again, as it does for a break that is not certain
 			if #returns > return_count then break end
 
-			if i == max_iterations and analyzer_state.IsRuntime(self) then
+			if i == max_iterations and current_environment.IsRuntime(self) then
 				error_handling.Warning(self, error_messages.too_many_iterations())
 			end
 

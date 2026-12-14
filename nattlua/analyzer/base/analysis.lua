@@ -22,6 +22,7 @@ local path_util = require("nattlua.other.path")
 local table = _G.table
 local table_insert = table.insert
 local math = _G.math
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local analysis = {}
 
@@ -53,7 +54,7 @@ function analysis.AnalyzeRootStatement(
 	)
 	local g = environment.GetGlobalEnvironment(self, "typesystem")
 	g:Set(ConstString("_G"), g)
-	analyzer_state.PushAnalyzerEnvironment(self, "runtime")
+	current_environment.PushAnalyzerEnvironment(self, "runtime")
 	variables.CreateLocalValue(self, "...", argument_tuple)
 	local ret = control_flow.AnalyzeStatementsAndCollectOutputSignatures(self, statement)
 	local union = Union()
@@ -71,7 +72,7 @@ function analysis.AnalyzeRootStatement(
 	end
 
 	local analyzed_return = union:Simplify()
-	analyzer_state.PopAnalyzerEnvironment(self)
+	current_environment.PopAnalyzerEnvironment(self)
 	environment.PopGlobalEnvironment(self, "runtime")
 	environment.PopGlobalEnvironment(self, "typesystem")
 	scopes.PopScope(self)

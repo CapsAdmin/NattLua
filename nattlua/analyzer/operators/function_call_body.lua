@@ -8,6 +8,7 @@ local ipairs = ipairs
 local table = _G.table
 local type_values = require("nattlua.analyzer.type_values")
 local analysis = require("nattlua.analyzer.base.analysis")
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local control_flow = require("nattlua.analyzer.control_flow")
 local call_stack = require("nattlua.analyzer.call_stack")
@@ -103,7 +104,7 @@ local function new_view(self--[[#: Analyzer]], arg--[[#: TTable]], contract--[[#
 	local view = contract.Type == "table" and contract:NewInstance() or Table()
 	view:SetContract(contract)
 	-- the argument of a function that is not called is the type, what the body sees of it is a value
-	view:SetAnalyzerEnvironment(analyzer_state.GetCurrentAnalyzerEnvironment(self))
+	view:SetAnalyzerEnvironment(current_environment.GetCurrentAnalyzerEnvironment(self))
 	view.ViewOf = arg
 
 	if contract.Type == "table" then arg:AddGivenAs(contract) end
@@ -149,7 +150,7 @@ local function get_argument_value(self--[[#: Analyzer]], arg--[[#: TypeObject | 
 	if
 		first.Type == "union" and
 		first:HasClassType() or
-		analyzer_state.IsRuntime(self) and
+		current_environment.IsRuntime(self) and
 		(
 			first.Type == "table" or
 			first.Type == "union" and
@@ -293,7 +294,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	-- before we call the function we have to compute the new input signature
 	if (obj--[[# as TFunction]]):IsExplicitInputSignature() then
 		scopes.CreateAndPushFunctionScope(self, obj)
-		analyzer_state.PushAnalyzerEnvironment(self, "typesystem")
+		current_environment.PushAnalyzerEnvironment(self, "typesystem")
 
 		if is_type_function then
 			if is_generic_function then
@@ -481,7 +482,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 			end
 		end
 
-		analyzer_state.PopAnalyzerEnvironment(self)
+		current_environment.PopAnalyzerEnvironment(self)
 		scopes.PopScope(self)
 
 		-- finally check the input against the generated signature
@@ -499,7 +500,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				end
 			end
 
-			if analyzer_state.IsTypesystem(self) then
+			if current_environment.IsTypesystem(self) then
 				arg = input:GetWithoutExpansion(i)
 				contract = (signature_override[i] or input_signature:GetWithoutExpansion(i))--[[# as TypeObject]]
 			else
@@ -517,7 +518,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 			if not ok then error_handling.Error(self, reason, error_handling.GetArgumentNode(self, i)) end
 
-			if analyzer_state.IsTypesystem(self) then
+			if current_environment.IsTypesystem(self) then
 				if is_generic_function then
 					--[[
 						local function test<|T: any|>(val: T): T
@@ -600,8 +601,8 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	obj.scope = scope
 	environment.PushGlobalEnvironment(self, 
 		function_node,
-		environment.GetDefaultEnvironment(self, analyzer_state.GetCurrentAnalyzerEnvironment(self)),
-		analyzer_state.GetCurrentAnalyzerEnvironment(self)
+		environment.GetDefaultEnvironment(self, current_environment.GetCurrentAnalyzerEnvironment(self)),
+		current_environment.GetCurrentAnalyzerEnvironment(self)
 	)
 	local output_signature
 
@@ -635,9 +636,9 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 							end
 						end
 
-						analyzer_state.PushAnalyzerEnvironment(self, "typesystem")
+						current_environment.PushAnalyzerEnvironment(self, "typesystem")
 						variables.CreateLocalValue(self, "self", self_arg_contract)
-						analyzer_state.PopAnalyzerEnvironment(self)
+						current_environment.PopAnalyzerEnvironment(self)
 					end
 				end
 			end
@@ -673,7 +674,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 			else
 				local val
 
-				if analyzer_state.IsTypesystem(self) then
+				if current_environment.IsTypesystem(self) then
 					-- pure typesystem function, generics are not used here
 					-- function foo<|T|> end
 					val = input:GetWithoutExpansion(argi) or Nil()
@@ -696,19 +697,19 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 		-- from the output type
 		-- ie function foo<|T|>(): T end
 		if function_node.return_types then
-			analyzer_state.PushAnalyzerEnvironment(self, "typesystem")
+			current_environment.PushAnalyzerEnvironment(self, "typesystem")
 			output_signature = Tuple(analysis.AnalyzeExpressions(self, function_node.return_types))
-			analyzer_state.PopAnalyzerEnvironment(self)
+			current_environment.PopAnalyzerEnvironment(self)
 		end
 	end
 
-	if is_type_function then analyzer_state.PushAnalyzerEnvironment(self, "typesystem") end
+	if is_type_function then current_environment.PushAnalyzerEnvironment(self, "typesystem") end
 
 	local returns = control_flow.AnalyzeStatementsAndCollectOutputSignatures(self, function_node)
 
-	if is_type_function then analyzer_state.PopAnalyzerEnvironment(self) end
+	if is_type_function then current_environment.PopAnalyzerEnvironment(self) end
 
-	environment.PopGlobalEnvironment(self, analyzer_state.GetCurrentAnalyzerEnvironment(self))
+	environment.PopGlobalEnvironment(self, current_environment.GetCurrentAnalyzerEnvironment(self))
 	scopes.PopScope(self)
 	self.narrowing:RemovePersistentNarrowing(scope)
 
@@ -836,7 +837,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 		local output_signature = output_signature--[[# as any]]
 		local function_node = ret.node
 
-		if analyzer_state.IsTypesystem(self) then
+		if current_environment.IsTypesystem(self) then
 			-- in the typesystem we must not unpack tuples when checking
 			local new_tup, err = output:SubsetWithoutExpansionOrFallbackWithTuple(output_signature)
 

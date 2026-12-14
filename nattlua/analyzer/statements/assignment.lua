@@ -7,6 +7,7 @@ local ipairs = ipairs
 local tostring = tostring
 local table = _G.table
 local type_values = require("nattlua.analyzer.type_values")
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
@@ -125,7 +126,7 @@ return {
 				end
 
 				if obj.Type == "tuple" then
-					if analyzer_state.IsRuntime(self) then
+					if current_environment.IsRuntime(self) then
 						local source = false
 
 						if #statement.left > 1 then
@@ -142,7 +143,7 @@ return {
 						end
 					end
 
-					if analyzer_state.IsTypesystem(self) then
+					if current_environment.IsTypesystem(self) then
 						if obj:HasTuples() then
 							-- if we have a tuple with, plainly unpack the tuple while preserving the tuples inside
 							for i = 1, #statement.left do
@@ -169,7 +170,7 @@ return {
 					else
 						local source = false
 
-						if analyzer_state.IsRuntime(self) and #statement.left > 1 then
+						if current_environment.IsRuntime(self) and #statement.left > 1 then
 							tuple_source_id = tuple_source_id + 1
 							source = {tuples = {}, id = tuple_source_id}
 
@@ -199,7 +200,7 @@ return {
 
 				-- a, b = f() where f gives one value, b is nil from the same call
 				if
-					analyzer_state.IsRuntime(self) and
+					current_environment.IsRuntime(self) and
 					#statement.right == 1 and
 					#statement.left > 1 and
 					not tuple_sources[1]
@@ -234,7 +235,7 @@ return {
 			end
 
 			-- a, b = x, y gives them together as much as a, b = f() does
-			if analyzer_state.IsRuntime(self) and #statement.right > 1 and #statement.left > 1 then
+			if current_environment.IsRuntime(self) and #statement.right > 1 and #statement.left > 1 then
 				local values = {}
 
 				for i = 1, #statement.left do
@@ -260,7 +261,7 @@ return {
 				not val and
 				self.TealCompat and
 				not exp_key.type_expression and
-				analyzer_state.GetCurrentAnalyzerEnvironment(self) == "typesystem" and
+				current_environment.GetCurrentAnalyzerEnvironment(self) == "typesystem" and
 				statement.Type == "statement_local_assignment"
 			then
 				-- only made when there is no type expression, and the contract is only set when there is one
@@ -272,9 +273,9 @@ return {
 			-- do we have a type expression? 
 			-- local a: >>number<< = 1
 			if exp_key.type_expression then
-				analyzer_state.PushAnalyzerEnvironment(self, "typesystem")
+				current_environment.PushAnalyzerEnvironment(self, "typesystem")
 				local contract = self:AnalyzeExpression(exp_key.type_expression)
-				analyzer_state.PopAnalyzerEnvironment(self)
+				current_environment.PopAnalyzerEnvironment(self)
 
 				-- local b: T = a, b is the table that a is, seen through T
 				local lens = false
@@ -353,7 +354,7 @@ return {
 					-- so the value can change independently from the contract
 					-- a class type is not a value, a copy of a union keeps the class types in it
 					if
-						analyzer_state.IsRuntime(self) and
+						current_environment.IsRuntime(self) and
 						(
 							contract.Type == "table" and
 							contract:IsClassType() or
@@ -375,7 +376,7 @@ return {
 			exp_key:AssociateType(val)
 
 			if val.Type == "table" then
-				val:SetAnalyzerEnvironment(analyzer_state.GetCurrentAnalyzerEnvironment(self))
+				val:SetAnalyzerEnvironment(current_environment.GetCurrentAnalyzerEnvironment(self))
 			end
 
 			-- if all is well, create or mutate the value
@@ -473,7 +474,7 @@ return {
 						-- Analyze the object once
 						local obj = self:AnalyzeExpression(obj_expr)
 
-						if analyzer_state.IsRuntime(self) then idx_key = error_handling.GetFirstValue(self, idx_key) or Nil() end
+						if current_environment.IsRuntime(self) then idx_key = error_handling.GetFirstValue(self, idx_key) or Nil() end
 
 						-- Read current value at obj[idx_key]
 						local current_val = error_handling.Assert(self, self:IndexOperator(obj, idx_key))
@@ -537,7 +538,7 @@ return {
 					analyzer_state.MapTypeToNode(self, val, exp_key)
 				elseif exp_key.Type == "expression_value" then
 					-- plain assignment: a = 1
-					if analyzer_state.IsRuntime(self) then -- check for any previous upvalues
+					if current_environment.IsRuntime(self) then -- check for any previous upvalues
 						-- what the variable was declared with says what it can be, not what it is narrowed to here
 						local upvalue = variables.FindLocalUpvalue(self, key)
 						local contract
@@ -597,7 +598,7 @@ return {
 
 					-- local type T = deferred declares T before what it is, which this says. What was made with T
 					-- before has the deferred, which is what it says from now on
-					if analyzer_state.IsTypesystem(self) then
+					if current_environment.IsTypesystem(self) then
 						local declared = variables.FindLocalUpvalue(self, key)
 						local existing = declared and declared:GetValue()
 
@@ -630,7 +631,7 @@ return {
 					-- index assignment: foo[a] = 1
 					local obj = self:AnalyzeExpression(exp_key.left)
 
-					if analyzer_state.IsRuntime(self) then key = error_handling.GetFirstValue(self, key) or Nil() end
+					if current_environment.IsRuntime(self) then key = error_handling.GetFirstValue(self, key) or Nil() end
 
 					analyzer_state.PushCurrentExpression(self, exp_key)
 					self:NewIndexOperator(obj, key, val)

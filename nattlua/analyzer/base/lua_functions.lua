@@ -29,6 +29,7 @@ local error_messages = require("nattlua.error_messages")
 local formating = require("nattlua.other.formating")
 local callstack = require("nattlua.other.callstack")
 local table = _G.table
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local lua_functions = {}
 
@@ -188,22 +189,22 @@ do
 			-- TODO
 			-- this is very internal-ish code
 			-- not sure what a nice interface for this really should be yet
-			analyzer_state.PushAnalyzerEnvironment(self, "typesystem")
+			current_environment.PushAnalyzerEnvironment(self, "typesystem")
 			local generics_func = variables.GetLocalOrGlobalValue(self, name)
 
 			if not generics_func then
-				analyzer_state.PopAnalyzerEnvironment(self)
+				current_environment.PopAnalyzerEnvironment(self)
 				error("cannot find typesystem function " .. name:GetData())
 			end
 
 			if generics_func.Type ~= "function" then
-				analyzer_state.PopAnalyzerEnvironment(self)
+				current_environment.PopAnalyzerEnvironment(self)
 				error("cannot find typesystem function " .. name:GetData())
 			end
 
 			local argument_tuple = Tuple{a, b, c, d, e, f}
 			local returned_tuple, err = self:Call(generics_func, argument_tuple)
-			analyzer_state.PopAnalyzerEnvironment(self)
+			current_environment.PopAnalyzerEnvironment(self)
 
 			if not returned_tuple then error(err) end
 

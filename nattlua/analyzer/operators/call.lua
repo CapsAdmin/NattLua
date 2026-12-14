@@ -5,6 +5,7 @@
 --[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local type_values = require("nattlua.analyzer.type_values")
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local control_flow = require("nattlua.analyzer.control_flow")
 local call_stack = require("nattlua.analyzer.call_stack")
@@ -55,7 +56,7 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 		local truthy_union = Union()
 
 		for _, v in ipairs(self.Data) do
-			if analyzer_state.IsRuntime(analyzer) then
+			if current_environment.IsRuntime(analyzer) then
 				if v.Type == "tuple" then v = error_handling.GetFirstValue(self, v) end
 			end
 
@@ -249,7 +250,7 @@ do
 		-- an analyzer function does to its arguments what it says it does, and a call that is not written in
 		-- the code (a metamethod) is not given the table, it belongs to it
 		if
-			not analyzer_state.IsRuntime(analyzer) or
+			not current_environment.IsRuntime(analyzer) or
 			func:GetAnalyzerFunction() or
 			not call_node or
 			call_node.Type ~= "expression_postfix_call"
@@ -343,7 +344,7 @@ do
 
 	function function_call_inner(self--[[#: TFunction]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]], not_recursive_call--[[#: boolean | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 		if
-			analyzer_state.IsRuntime(analyzer) and
+			current_environment.IsRuntime(analyzer) and
 			self:IsCalled() and
 			not self:HasReferenceTypes()
 			and
@@ -361,7 +362,7 @@ do
 		end
 
 		if
-			analyzer_state.IsRuntime(analyzer) and
+			current_environment.IsRuntime(analyzer) and
 			self:IsCalled() and
 			not self:HasReferenceTypes()
 			and
@@ -400,11 +401,11 @@ do
 				function_node.Type == "expression_type_function"
 			)
 
-		if is_type_function then analyzer_state.PushAnalyzerEnvironment(analyzer, "typesystem") end
+		if is_type_function then current_environment.PushAnalyzerEnvironment(analyzer, "typesystem") end
 
 		local ok, err = call_function_internal(analyzer, self, input)
 
-		if is_type_function then analyzer_state.PopAnalyzerEnvironment(analyzer) end
+		if is_type_function then current_environment.PopAnalyzerEnvironment(analyzer) end
 
 		call_stack.PopCallFrame(analyzer)
 		return ok, err

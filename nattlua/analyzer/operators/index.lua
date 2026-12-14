@@ -6,6 +6,7 @@
 local ipairs = _G.ipairs
 local timeout = require("nattlua.analyzer.base.timeout")
 local type_values = require("nattlua.analyzer.type_values")
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
@@ -25,7 +26,7 @@ local function is_made_outside_function(analyzer--[[#: Analyzer]], tbl--[[#: TTa
 	local creation = tbl:GetCreationScope()
 	local scope = scopes.GetScope(analyzer)
 
-	if not analyzer_state.IsRuntime(analyzer) or not creation or not scope then return false end
+	if not current_environment.IsRuntime(analyzer) or not creation or not scope then return false end
 
 	local func = scope:GetNearestFunctionScope()
 	return func ~= scope:GetRoot() and creation:GetNearestFunctionScope() ~= func
@@ -173,7 +174,7 @@ local function index_table(
 		end
 	end
 
-	if analyzer_state.IsTypesystem(analyzer) then
+	if current_environment.IsTypesystem(analyzer) then
 		if analyzer_state.IsNilAccessAllowed(analyzer) and not self:FindKeyValExact(key) then
 			return Nil()
 		end
@@ -342,7 +343,7 @@ local function index_string(analyzer--[[#: Analyzer]], obj--[[#: TString]], key-
 end
 
 local function index_tuple(analyzer--[[#: Analyzer]], obj--[[#: TTuple]], key--[[#: TypeObject]])--[[#: (TypeObject, nil) | (false, Reason)]]
-	if analyzer_state.IsRuntime(analyzer) then
+	if current_environment.IsRuntime(analyzer) then
 		return index_operator.IndexOperator(analyzer, error_handling.GetFirstValue(analyzer, obj), key)
 	end
 
@@ -352,7 +353,7 @@ end
 	function index_operator.IndexOperator(self--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], raw--[[#: boolean | nil]])--[[#: (TypeObject, nil) | (false, Reason)]]
 		timeout.CheckTimeout(self)
 
-		if analyzer_state.IsRuntime(self) then
+		if current_environment.IsRuntime(self) then
 			obj = error_handling.GetFirstValue(self, obj)
 			key = error_handling.GetFirstValue(self, key)
 		end

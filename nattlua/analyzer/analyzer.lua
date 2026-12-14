@@ -4,6 +4,7 @@
 local timeout = require("nattlua.analyzer.base.timeout")
 local type_values = require("nattlua.analyzer.type_values")
 local analysis = require("nattlua.analyzer.base.analysis")
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local lua_functions = require("nattlua.analyzer.base.lua_functions")
 local control_flow = require("nattlua.analyzer.control_flow")
@@ -54,22 +55,22 @@ META.MutateTable = mutator_helpers.MutateTable
 META.IndexOperator = index_operator.IndexOperator
 META.NewIndexOperator = newindex_operator.NewIndexOperator
 META.Call = call_operator.Call
+META.GetCurrentAnalyzerEnvironment = current_environment.GetCurrentAnalyzerEnvironment
+META.LuaTypesToTuple = lua_functions.LuaTypesToTuple
 META.ValueOfDeclaredType = type_values.ValueOfDeclaredType
 META.PrintValues = control_flow.PrintValues
 META.AddToUnreachableCodeAnalysis = analysis.AddToUnreachableCodeAnalysis
 META.AnalyzeRootStatement = analysis.AnalyzeRootStatement
 META.CallLuaTypeFunction = lua_functions.CallLuaTypeFunction
 META.CrawlFunctionWithoutOrigin = analysis.CrawlFunctionWithoutOrigin
-META.GetCurrentAnalyzerEnvironment = analyzer_state.GetCurrentAnalyzerEnvironment
 META.GetCurrentExpression = analyzer_state.GetCurrentExpression
 META.GetCurrentStatement = analyzer_state.GetCurrentStatement
 META.GetScopeHelper = lua_functions.GetScopeHelper
-META.IsRuntime = analyzer_state.IsRuntime
-META.IsTypesystem = analyzer_state.IsTypesystem
-META.LuaTypesToTuple = lua_functions.LuaTypesToTuple
+META.IsRuntime = current_environment.IsRuntime
+META.IsTypesystem = current_environment.IsTypesystem
 META.ParseFile = analysis.ParseFile
-META.PopAnalyzerEnvironment = analyzer_state.PopAnalyzerEnvironment
-META.PushAnalyzerEnvironment = analyzer_state.PushAnalyzerEnvironment
+META.PopAnalyzerEnvironment = current_environment.PopAnalyzerEnvironment
+META.PushAnalyzerEnvironment = current_environment.PushAnalyzerEnvironment
 
 do
 	local Union = require("nattlua.types.union").Union
@@ -176,7 +177,7 @@ do
 
 		timeout.CheckTimeout(self)
 		analyzer_state.PushCurrentStatement(self, node)
-		analyzer_state.PushAnalyzerEnvironment(self, node.environment or "runtime")
+		current_environment.PushAnalyzerEnvironment(self, node.environment or "runtime")
 
 		if node.Type == "statement_assignment" or node.Type == "statement_local_assignment" then
 			AnalyzeAssignment(self, node)
@@ -210,20 +211,20 @@ do
 			node.Type == "statement_local_analyzer_function" or
 			node.Type == "statement_local_type_function"
 		then
-			analyzer_state.PushAnalyzerEnvironment(self, node.Type == "statement_local_function" and "runtime" or "typesystem")
+			current_environment.PushAnalyzerEnvironment(self, node.Type == "statement_local_function" and "runtime" or "typesystem")
 			local val = AnalyzeFunction(self, node)
 			local ident_token = node.tokens["identifier"]
 			local upvalue = variables.CreateLocalValue(self, ident_token:GetValueString(), val, false, ident_token)
 			analyzer_state.MapTypeToNode(self, val, ident_token)
 			analyzer_state.MapTypeToNode(self, upvalue, ident_token)
-			analyzer_state.PopAnalyzerEnvironment(self)
+			current_environment.PopAnalyzerEnvironment(self)
 		elseif
 			node.Type == "statement_function" or
 			node.Type == "statement_analyzer_function" or
 			node.Type == "statement_type_function"
 		then
 			local key_node = node.expression
-			analyzer_state.PushAnalyzerEnvironment(self, node.Type == "statement_function" and "runtime" or "typesystem")
+			current_environment.PushAnalyzerEnvironment(self, node.Type == "statement_function" and "runtime" or "typesystem")
 
 			if key_node.Type == "expression_binary_operator" then
 				local obj = self:AnalyzeExpression(key_node.left)
@@ -238,7 +239,7 @@ do
 				analyzer_state.MapTypeToNode(self, val, key_node)
 			end
 
-			analyzer_state.PopAnalyzerEnvironment(self)
+			current_environment.PopAnalyzerEnvironment(self)
 		elseif node.Type == "statement_generic_for" then
 			AnalyzeGenericFor(self, node)
 		elseif node.Type == "statement_numeric_for" then
@@ -258,7 +259,7 @@ do
 		end
 
 		node.scope = scopes.GetScope(self)
-		analyzer_state.PopAnalyzerEnvironment(self)
+		current_environment.PopAnalyzerEnvironment(self)
 		analyzer_state.PopCurrentStatement(self)
 	end
 end
@@ -338,9 +339,9 @@ do
 	end
 
 	function META:AnalyzeTypeExpression(node--[[#: Node]], parent_obj--[[#: TypeObject]], new_table--[[#: boolean]])--[[#: TypeObject]]
-		analyzer_state.PushAnalyzerEnvironment(self, "typesystem")
+		current_environment.PushAnalyzerEnvironment(self, "typesystem")
 		local obj = self:AnalyzeExpression(node)
-		analyzer_state.PopAnalyzerEnvironment(self)
+		current_environment.PopAnalyzerEnvironment(self)
 
 		if obj.Type == "table" then
 			local first = parent_obj.Type == "tuple" and parent_obj:HasOneValue() and parent_obj:GetData()[1] or parent_obj
@@ -361,7 +362,7 @@ do
 		end
 
 		-- what is not a table becomes a value of the type
-		if analyzer_state.IsRuntime(self) then return type_values.NewValueOfType(self, obj) end
+		if current_environment.IsRuntime(self) then return type_values.NewValueOfType(self, obj) end
 
 		return obj
 	end
@@ -409,7 +410,7 @@ do
 		node:AssociateType(obj)
 		node.scope = scopes.GetScope(self)
 
-		if self.type_report and analyzer_state.IsRuntime(self) then type_report.Record(self, node, before, obj) end
+		if self.type_report and current_environment.IsRuntime(self) then type_report.Record(self, node, before, obj) end
 
 		-- what a comparison in the condition of an if is compared with, for its refinements (see narrowing.lua)
 		local values = self.narrowing.values

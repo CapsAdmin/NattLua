@@ -4,6 +4,7 @@
 local table = _G.table
 local ipairs = ipairs
 local analysis = require("nattlua.analyzer.base.analysis")
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
@@ -100,7 +101,7 @@ return {
 			for i, identifier in ipairs(statement.identifiers) do
 				local obj = error_handling.Assert(self, values:GetWithNumber(i))
 
-				if analyzer_state.IsRuntime(self) then
+				if current_environment.IsRuntime(self) then
 					if obj.Type == "union" then obj = obj:Copy():RemoveType(Nil()) end
 				end
 
@@ -153,7 +154,7 @@ return {
 
 			if brk then break end
 
-			if i == (self.max_iterations or 1000) and analyzer_state.IsRuntime(self) then
+			if i == (self.max_iterations or 1000) and current_environment.IsRuntime(self) then
 				error_handling.Error(self, error_messages.too_many_iterations())
 			end
 		end

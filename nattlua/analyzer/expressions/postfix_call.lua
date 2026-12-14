@@ -6,6 +6,7 @@ local table = _G.table
 local math_huge = _G.math.huge
 local ipairs = _G.ipairs
 local analysis = require("nattlua.analyzer.base.analysis")
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local AnalyzeImport = require("nattlua.analyzer.expressions.import").AnalyzeImport
 local AnalyzeRequire = require("nattlua.analyzer.expressions.require").AnalyzeRequire
@@ -16,7 +17,7 @@ local Nil = require("nattlua.types.symbol").Nil
 local Any = require("nattlua.types.any").Any
 
 local function normalize_tuples(self--[[#: Analyzer]], callable--[[#: any]], types--[[#: any]])
-	local is_typesystem = analyzer_state.IsTypesystem(self)
+	local is_typesystem = current_environment.IsTypesystem(self)
 
 	if
 		#types == 1 and
@@ -116,12 +117,12 @@ return {
 			return AnalyzeImport(self, node, node.path)
 		end
 
-		analyzer_state.PushAnalyzerEnvironment(self, node.type_call and "typesystem" or "runtime")
+		current_environment.PushAnalyzerEnvironment(self, node.type_call and "typesystem" or "runtime")
 		local callable = self:AnalyzeExpression(node.left)
 
 		-- Handle safe navigation: if callable is certainly nil, return nil immediately
 		if node.safe_navigation and callable:IsCertainlyNil() then
-			analyzer_state.PopAnalyzerEnvironment(self)
+			current_environment.PopAnalyzerEnvironment(self)
 			return Nil()
 		end
 
@@ -134,7 +135,7 @@ return {
 		then
 			self_arg = table.remove(self.self_arg_stack)
 
-			if analyzer_state.IsRuntime(self) then self_arg = error_handling.GetFirstValue(self, self_arg) end
+			if current_environment.IsRuntime(self) then self_arg = error_handling.GetFirstValue(self, self_arg) end
 		end
 
 		local returned_tuple = nil--[[# as any]]
@@ -177,7 +178,7 @@ return {
 			returned_tuple = val
 		end
 
-		analyzer_state.PopAnalyzerEnvironment(self)
+		current_environment.PopAnalyzerEnvironment(self)
 
 		-- TUPLE UNPACK MESS
 		if node.tokens["("] and node.tokens[")"] and returned_tuple.Type == "tuple" then
@@ -185,7 +186,7 @@ return {
 			returned_tuple = (returned_tuple--[[# as TTuple]]):GetWithNumber(1) or Nil()
 		end
 
-		if analyzer_state.IsTypesystem(self) then
+		if current_environment.IsTypesystem(self) then
 			if
 				returned_tuple and
 				returned_tuple.Type == "tuple" and

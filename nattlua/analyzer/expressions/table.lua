@@ -1,6 +1,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 local tostring = tostring
 local ipairs = ipairs
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
@@ -46,7 +47,7 @@ return {
 	AnalyzeTable = function(self--[[#: Analyzer]], tree--[[#: any]])
 		local tbl = Table()
 
-		if analyzer_state.IsRuntime(self) then tbl:SetReferenceId(tostring(tbl:GetData())) end
+		if current_environment.IsRuntime(self) then tbl:SetReferenceId(tostring(tbl:GetData())) end
 
 		self:PushCurrentTypeTable(tbl)
 		tbl:SetCreationScope(scopes.GetScope(self))
@@ -63,9 +64,9 @@ return {
 				end
 
 				if node.type_expression then
-					analyzer_state.PushAnalyzerEnvironment(self, "typesystem")
+					current_environment.PushAnalyzerEnvironment(self, "typesystem")
 					local contract = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.type_expression)) or Nil()
-					analyzer_state.PopAnalyzerEnvironment(self)
+					current_environment.PopAnalyzerEnvironment(self)
 
 					if node.value_expression then
 						local val = node.value_expression and
@@ -84,9 +85,9 @@ return {
 				local key = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.key_expression))
 
 				if node.type_expression then
-					analyzer_state.PushAnalyzerEnvironment(self, "typesystem")
+					current_environment.PushAnalyzerEnvironment(self, "typesystem")
 					local contract = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.type_expression)) or Nil()
-					analyzer_state.PopAnalyzerEnvironment(self)
+					current_environment.PopAnalyzerEnvironment(self)
 
 					if node.value_expression then
 						local val = node.value_expression and
@@ -164,7 +165,7 @@ return {
 
 		end
 
-		if analyzer_state.IsRuntime(self) then tbl:RemoveRedundantNilValues() end
+		if current_environment.IsRuntime(self) then tbl:RemoveRedundantNilValues() end
 
 		self:PopCurrentTypeTable()
 		return tbl

@@ -4,6 +4,7 @@
 --[[#local type FunctionNode = Nodes["expression_function"] | Nodes["expression_short_function"] | Nodes["expression_analyzer_function"] | Nodes["expression_type_function"] | Nodes["expression_function_signature"] | Nodes["statement_local_function"] | Nodes["statement_local_analyzer_function"] | Nodes["statement_local_type_function"] | Nodes["statement_function"] | Nodes["statement_analyzer_function"] | Nodes["statement_type_function"] ]]
 local tostring = tostring
 local analysis = require("nattlua.analyzer.base.analysis")
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
@@ -49,9 +50,9 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 		node.expression and
 		node.expression.Type == "expression_binary_operator"
 	then
-		analyzer_state.PushAnalyzerEnvironment(self, "runtime")
+		current_environment.PushAnalyzerEnvironment(self, "runtime")
 		local val = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.expression.left))
-		analyzer_state.PopAnalyzerEnvironment(self)
+		current_environment.PopAnalyzerEnvironment(self)
 
 		if val then
 			if val:GetContract() then
@@ -257,11 +258,11 @@ return {
 		obj:SetInputIdentifiers(node.identifiers)
 		self:PushCurrentTypeFunction(obj)
 		scopes.CreateAndPushFunctionScope(self, obj)
-		analyzer_state.PushAnalyzerEnvironment(self, "typesystem")
+		current_environment.PushAnalyzerEnvironment(self, "typesystem")
 		local input_signature, typed_self = analyze_arguments(self, node, obj)
 		obj:SetInputSignature(input_signature)
 		obj:SetOutputSignature(analyze_return_types(self, node, obj))
-		analyzer_state.PopAnalyzerEnvironment(self)
+		current_environment.PopAnalyzerEnvironment(self)
 		scopes.PopScope(self)
 		self:PopCurrentTypeFunction()
 
@@ -294,7 +295,7 @@ return {
 		)
 		obj:SetExplicitOutputSignature(has_explicit_return_type(node))
 
-		if analyzer_state.IsRuntime(self) then analysis.AddToUnreachableCodeAnalysis(self, obj) end
+		if current_environment.IsRuntime(self) then analysis.AddToUnreachableCodeAnalysis(self, obj) end
 
 		return obj
 	end,
