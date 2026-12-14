@@ -14,6 +14,10 @@ local cases = {
 		main = "local t = {}\nt[$\"x\"] = 1\nprint(t.^x)\n",
 	},
 	{
+		name = "a name that is made of a string is where the string is written",
+		main = "local META = {}\nMETA.__index = META\nlocal function GetSet(meta, name, default)\n\tmeta[name] = default\n\tmeta[\"Get\" .. name] = function(self) return self[name] end\nend\nGetSet(META, $\"Origin\", false)\nlocal obj = setmetatable({}, META)\nprint(obj:^GetOrigin())\n",
+	},
+	{
 		name = "the name of a field in a constructor, and not the value of it",
 		main = "local t = {$foo = 1}\nprint(t.^foo)\n",
 	},

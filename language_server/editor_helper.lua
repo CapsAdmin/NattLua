@@ -1986,11 +1986,17 @@ do
 		return tables
 	end
 
-	function META:GetFieldNames(token--[[#: Token]])--[[#: List<|{token = Token, path = string}|>]]
-		local _, name = field_of(token)
+	-- the places that name the field, from the token that names it, or from the tables that it is a field of
+	local function find_fields(
+		self--[[#: META.@SelfArgument]],
+		name--[[#: string]],
+		seed_token--[[#: Token | nil]],
+		seed_tables--[[#: List<|any|> | nil]]
+	)--[[#: List<|{token = Token, path = string}|>, List<|any|>]]
 		local name_key = LString(name)
 		local parents = {}
 		local seen = {}
+		local registered = {}--[[# as List<|any|>]]
 
 		-- a table and everything that is the same table as it is the one
 		local function register(tbl--[[#: any]], depth--[[#: number]])--[[#: any]]
@@ -2000,6 +2006,7 @@ do
 			if seen[tbl] or depth > 6 then return key end
 
 			seen[tbl] = true
+			table.insert(registered, tbl)
 
 			for _, related in ipairs{tbl.Contract, tbl.ViewOf, tbl.LensOf, tbl.Origin} do
 				if related and related.Type == "table" then
@@ -2030,18 +2037,21 @@ do
 			return key
 		end
 
-		local candidates = {}--[[# as List<|{token = Token, path = string, owners = List<|any|>}|>]]
+		local candidates = {}--[[# as List<|{token = Token, path = string, owners = List<|any|>, tables = List<|any|>}|>]]
 
 		for path, data in pairs(self.LoadedFiles) do
 			for _, other in ipairs(data.tokens) do
 				if (other.type == "letter" or other.type == "string") and select(2, field_of(other)) == name then
 					local owners = {}
+					local tables = {}
 
 					for _, tbl in ipairs(tables_of(other)) do
-						table.insert(owners, register(owner_of(tbl, name_key, 0), 0))
+						local owner = owner_of(tbl, name_key, 0)
+						table.insert(owners, register(owner, 0))
+						table.insert(tables, owner)
 					end
 
-					table.insert(candidates, {token = other, path = path, owners = owners})
+					table.insert(candidates, {token = other, path = path, owners = owners, tables = tables})
 				end
 			end
 		end
@@ -2050,16 +2060,38 @@ do
 		-- of the tables that these are fields of through a union
 		local reached = {}
 		local found = {}--[[# as List<|{token = Token, path = string}|>]]
+		local owner_tables = {}--[[# as List<|any|>]]
+		local owner_seen = {}
 		local included = {}
 
+		local function reach(owners--[[#: List<|any|>]], tables--[[#: List<|any|>]])
+			for _, owner in ipairs(owners) do
+				reached[find(parents, owner)] = true
+			end
+
+			for _, tbl in ipairs(tables) do
+				if not owner_seen[tbl] then
+					owner_seen[tbl] = true
+					table.insert(owner_tables, tbl)
+				end
+			end
+		end
+
+		if seed_tables then
+			local owners = {}
+
+			for _, tbl in ipairs(seed_tables) do
+				table.insert(owners, register(tbl, 0))
+			end
+
+			reach(owners, seed_tables)
+		end
+
 		for _, candidate in ipairs(candidates) do
-			if candidate.token == token then
+			if seed_token and candidate.token == seed_token then
 				included[candidate] = true
 				table.insert(found, candidate)
-
-				for _, owner in ipairs(candidate.owners) do
-					reached[find(parents, owner)] = true
-				end
+				reach(candidate.owners, candidate.tables)
 			end
 		end
 
@@ -2075,9 +2107,212 @@ do
 							included[candidate] = true
 							table.insert(found, candidate)
 							again = true
+							reach(candidate.owners, candidate.tables)
 
-							for _, other_owner in ipairs(candidate.owners) do
-								reached[find(parents, other_owner)] = true
+							break
+						end
+					end
+				end
+			end
+		end
+
+		-- the tables that are the tables that the field is of, or the same as them
+		local members = {}--[[# as List<|any|>]]
+
+		for _, tbl in ipairs(registered) do
+			if reached[find(parents, table_key(self, tbl))] then table.insert(members, tbl) end
+		end
+
+		return found, members
+	end
+
+	function META:GetFieldNames(token--[[#: Token]])--[[#: List<|{token = Token, path = string}|>]]
+		local _, name = field_of(token)
+		return (find_fields(self, name, token, nil))
+	end
+
+	-- where the text of a token is written is the same where the token is in another analysis of the same file
+	local function token_id(token--[[#: Token]])--[[#: string]]
+		local code = token.parent and token.parent.Code
+		return (code and code:GetName() or "?") .. ":" .. token.start
+	end
+
+	local function part_text(part--[[#: any]])--[[#: string]]
+		if type(part) == "string" then return part end
+
+		return part:GetStringValue()
+	end
+
+	local function parts_of(provenance--[[#: any]])--[[#: List<|any|>]]
+		if provenance.is_token then return {provenance} end
+
+		return provenance
+	end
+
+	-- a string that is written as a part of the text of a name, "Get" .. name, is of the code that makes the name,
+	-- and it is one for all of what it makes. A string that is given to the code is the name of one
+	local function is_given(token--[[#: Token]])--[[#: boolean]]
+		local parent = token.parent and token.parent.parent
+
+		return not (
+			parent and
+			parent.Type == "expression_binary_operator" and
+			parent.value and
+			parent.value.value == ".."
+		)
+	end
+
+	local function key_named(tbl--[[#: any]], name--[[#: string]])--[[#: any]]
+		for _, keyval in ipairs(tbl:GetData()) do
+			local key = keyval.key
+
+			if key.Type == "string" and key:GetData() == name then return key end
+		end
+	end
+
+	-- the names that are made of the same string as the field, and the tokens that name them: a field that is made
+	-- with a string that is written in the code is renamed by the string, as are the other names made with it
+	-- (META:GetSet("Name") makes the field Name, and SetName and GetName). newName is what the field is renamed
+	-- to, which is what the string is when it is not told which of the strings that it is made of is the one.
+	-- Returns the edits {token, path, from, to} that these are, and what could not be followed, and the string
+	function META:GetGeneratedNames(token--[[#: Token]], new_name--[[#: string | nil]])--[[#: List<|{token = Token, path = string, from = string, to = string | nil}|>, List<|string|>, Token | nil]]
+		local _, name = field_of(token)
+		local edits = {}--[[# as List<|{token = Token, path = string, from = string, to = string | nil}|>]]
+		local notes = {}--[[# as List<|string|>]]
+		local names, tables = find_fields(self, name, token, nil)
+		local key
+
+		for _, tbl in ipairs(tables) do
+			local candidate = key_named(tbl, name)
+
+			if candidate and candidate.Provenance then
+				key = candidate
+
+				break
+			end
+		end
+
+		if not key then return edits, notes end
+
+		local parts = parts_of(key.Provenance)
+		local literal, new_literal
+
+		if #parts == 1 and type(parts[1]) ~= "string" then
+			if not is_given(parts[1]) then return edits, notes end
+
+			literal = parts[1]
+			new_literal = new_name
+		elseif new_name then
+			-- the name is made of strings, and only one of them is what changes when the name does
+			local common = 0
+
+			while common < #name and common < #new_name and name:byte(common + 1) == new_name:byte(common + 1) do
+				common = common + 1
+			end
+
+			local suffix = 0
+
+			while
+				suffix < #name - common and
+				suffix < #new_name - common and
+				name:byte(#name - suffix) == new_name:byte(#new_name - suffix)
+			do
+				suffix = suffix + 1
+			end
+
+			local from_index, to_index = common + 1, #name - suffix
+			local offset = 0
+
+			for _, part in ipairs(parts) do
+				local text = part_text(part)
+				local first, last = offset + 1, offset + #text
+
+				if
+					from_index <= to_index and
+					from_index >= first and
+					to_index <= last and
+					type(part) ~= "string" and
+					is_given(part)
+				then
+					literal = part
+					new_literal = text:sub(1, from_index - first) .. new_name:sub(common + 1, #new_name - suffix) .. text:sub(to_index - offset + 1)
+
+					break
+				end
+
+				offset = offset + #text
+			end
+
+			if not literal then
+				table.insert(
+					notes,
+					name .. " is made of more than one string, and what it is renamed to is not in only one of them, so only the names that are written were renamed"
+				)
+
+				return edits, notes
+			end
+		else
+			for i = #parts, 1, -1 do
+				if type(parts[i]) ~= "string" and is_given(parts[i]) then
+					literal = parts[i]
+
+					break
+				end
+			end
+		end
+
+		if not literal then return edits, notes end
+
+		local literal_path = absolute_path(self, (literal.parent.Code:GetName():gsub("^@", "")))
+
+		if not self.LoadedFiles[literal_path] or literal:GetValueString():sub(1, 1):find("[\"']") == nil then
+			table.insert(notes, name .. " is made of a string that is not written where it can be renamed")
+
+			return edits, notes, literal
+		end
+
+		local written = {}
+
+		for _, entry in ipairs(names) do
+			written[token_id(entry.token)] = true
+		end
+
+		if not written[token_id(literal)] then
+			table.insert(edits, {token = literal, path = literal_path, from = literal:GetStringValue(), to = new_literal})
+		end
+
+		-- the names that are made with the same string
+		local literal_id = token_id(literal)
+		local affected = {}
+		local order = {}
+
+		for _, tbl in ipairs(tables) do
+			for _, keyval in ipairs(tbl:GetData()) do
+				local other = keyval.key
+
+				if other.Type == "string" and other.Provenance and other:GetData() then
+					local other_parts = parts_of(other.Provenance)
+
+					for _, part in ipairs(other_parts) do
+						if type(part) ~= "string" and token_id(part) == literal_id then
+							local text = other:GetData()
+
+							if not affected[text] then
+								local replaced = {}
+
+								for _, other_part in ipairs(other_parts) do
+									replaced[#replaced + 1] = (
+											type(other_part) ~= "string" and
+											token_id(other_part) == literal_id
+										)
+										and
+										(new_literal or "")
+										or
+										part_text(other_part)
+								end
+
+								affected[text] = table.concat(replaced)
+								table.insert(order, text)
 							end
 
 							break
@@ -2087,11 +2322,24 @@ do
 			end
 		end
 
-		return found
+		for _, text in ipairs(order) do
+			if text ~= name then
+				for _, entry in ipairs((find_fields(self, text, nil, tables))) do
+					table.insert(
+						edits,
+						{token = entry.token, path = entry.path, from = text, to = new_literal and affected[text] or nil}
+					)
+				end
+			end
+		end
+
+		return edits, notes, literal
 	end
 end
 
-function META:GetRenameInstructions(path--[[#: string]], line--[[#: number]], character--[[#: number]], newName--[[#: string]])--[[#: List<|{start = number, stop = number, from = string | false, to = string}|> | nil]]
+-- group is what the edit is of: "references" for the places that name the field, "generated" for the strings and the
+-- names that the name of the field is made of, which are not as certain. Also returns what could not be followed
+function META:GetRenameInstructions(path--[[#: string]], line--[[#: number]], character--[[#: number]], newName--[[#: string]])--[[#: List<|{start = number, stop = number, from = string | false, to = string, path = string | nil, group = string | nil}|> | nil, List<|string|> | nil]]
 	local token, data = self:FindToken(path, line, character)
 
 	if not token then return end
@@ -2115,11 +2363,24 @@ function META:GetRenameInstructions(path--[[#: string]], line--[[#: number]], ch
 					from = field_name,
 					to = newName,
 					path = name.path,
+					group = "references",
 				}
 			)
 		end
 
-		if edits[1] then return edits end
+		local generated, notes = self:GetGeneratedNames(token, newName)
+
+		for _, entry in ipairs(generated) do
+			if entry.to then
+				local start, stop = field_name_range(entry.token)
+				table.insert(
+					edits,
+					{start = start, stop = stop, from = entry.from, to = entry.to, path = entry.path, group = "generated"}
+				)
+			end
+		end
+
+		if edits[1] then return edits, notes end
 	end
 
 	if not upvalue then
@@ -2231,6 +2492,14 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 		if best and best_rank < 3 then
 			local code = best.token.parent.Code
 			return create_source_node(code:GetName(), code:GetString(), best.token.start, best.token.stop)
+		end
+
+		-- a name that is made of strings is where the string of it is written
+		local _, _, literal = self:GetGeneratedNames(token, nil)
+
+		if literal then
+			local code = literal.parent.Code
+			return create_source_node(code:GetName(), code:GetString(), literal.start, literal.stop)
 		end
 	end
 
@@ -2806,6 +3075,10 @@ function META:GetReferences(
 
 		for _, name in ipairs(self:GetFieldNames(token)) do
 			table.insert(references, name.token)
+		end
+
+		for _, entry in ipairs((self:GetGeneratedNames(token, nil))) do
+			table.insert(references, entry.token)
 		end
 
 		if #references > 0 then return references end

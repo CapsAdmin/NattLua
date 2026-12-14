@@ -4,6 +4,8 @@ local fs = require("nattlua.other.fs")
 -- what is renamed when a field is: every place that is the field of the same table, which is what the table is
 -- wherever it was copied to, and what the type of it says. Each case is the text before, with the cursor at ^, and
 -- the text after the field is renamed to RENAMED, in the file that has the cursor and in the files it imports
+-- a field that is made by a function from a string that it is given, as GetSet is
+local HELPER = "local META = {}\nMETA.__index = META\nlocal function GetSet(meta, name, default)\n\tmeta[name] = default\n\tmeta[\"Get\" .. name] = function(self) return self[name] end\n\tmeta[\"Set\" .. name] = function(self, val) self[name] = val return self end\nend\nGetSet(META, \"Origin\", false)\nlocal obj = setmetatable({}, META)\n"
 local cases = {
 	{
 		name = "a string that is the key of a field is the same field as the name of it",
@@ -123,6 +125,37 @@ local cases = {
 		},
 	},
 	{
+		name = "a field that is made by a function from a string is renamed with the string and the names that are made of it",
+		files = {
+			["main.nlua"] = {
+				before = HELPER .. "print(obj.^Origin)\nprint(obj:GetOrigin())\nobj:SetOrigin(true)\n",
+				after = (HELPER:gsub("\"Origin\"", "\"RENAMED\"")) .. "print(obj.RENAMED)\nprint(obj:GetRENAMED())\nobj:SetRENAMED(true)\n",
+			},
+		},
+		new_name = "RENAMED",
+	},
+	{
+		name = "a name that is made of strings is renamed from the part of it that is the string it is given",
+		new_name = "GetFoo",
+		files = {
+			["main.nlua"] = {
+				before = HELPER .. "print(obj.Origin)\nprint(obj:^GetOrigin())\nobj:SetOrigin(true)\n",
+				after = (HELPER:gsub("\"Origin\"", "\"Foo\"")) .. "print(obj.Foo)\nprint(obj:GetFoo())\nobj:SetFoo(true)\n",
+			},
+		},
+	},
+	{
+		name = "a name that is renamed where the code that makes it has the text is renamed where it is written only",
+		new_name = "FetchOrigin",
+		files = {
+			["main.nlua"] = {
+				before = HELPER .. "print(obj.Origin)\nprint(obj:^GetOrigin())\nobj:SetOrigin(true)\n",
+				after = HELPER .. "print(obj.Origin)\nprint(obj:FetchOrigin())\nobj:SetOrigin(true)\n",
+			},
+		},
+		notes = true,
+	},
+	{
 		name = "a function of a module that is imported",
 		files = {
 			["lib.nlua"] = {
@@ -195,7 +228,10 @@ for _, case in ipairs(cases) do
 		end
 	end
 
-	local edits = assert(helper:GetRenameInstructions(main, cursor_line, cursor_character, "RENAMED"))
+	local edits, notes = helper:GetRenameInstructions(main, cursor_line, cursor_character, case.new_name or "RENAMED")
+	assert(edits)
+	-- what could not be followed is told, and nothing else is
+	assert((#notes > 0) == (case.notes == true), case.name .. ": " .. table.concat(notes, "; "))
 	local by_file = {}
 
 	for _, edit in ipairs(edits) do
