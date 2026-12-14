@@ -4,6 +4,7 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = _G.ipairs
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local LString = require("nattlua.types.string").LString
 local Nil = require("nattlua.types.symbol").Nil
 local Tuple = require("nattlua.types.tuple").Tuple
@@ -17,7 +18,7 @@ local ConstString = require("nattlua.types.string").ConstString
 -- what it was when it was made when the function is called, so a key it does not have is not known to be nil
 local function is_made_outside_function(analyzer--[[#: Analyzer]], tbl--[[#: TTable]])
 	local creation = tbl:GetCreationScope()
-	local scope = analyzer:GetScope()
+	local scope = GetScope(analyzer)
 
 	if not analyzer:IsRuntime() or not creation or not scope then return false end
 
@@ -137,7 +138,7 @@ local function index_table(
 					local buckets = self.mutator:Get()
 
 					if hash ~= nil and buckets and buckets[hash] then
-						local mutated = self:GetMutatedValue(key, analyzer:GetScope())
+						local mutated = self:GetMutatedValue(key, GetScope(analyzer))
 
 						if mutated and mutated.Type ~= "symbol" then return mutated end
 					end
@@ -215,7 +216,7 @@ local function index_table(
 		local contract_val = val
 
 		do
-			local val = self:GetMutatedValue(key, analyzer:GetScope())
+			local val = self:GetMutatedValue(key, GetScope(analyzer))
 
 			if val then
 				if val.Type == "union" then val = val:Copy() end
@@ -241,7 +242,7 @@ local function index_table(
 
 		--TODO: this seems wrong, but it's for deferred analysis maybe not clearing up muations?
 		if self.mutator:HasMutations() then
-			local tracked = self:GetMutatedValue(key, analyzer:GetScope())
+			local tracked = self:GetMutatedValue(key, GetScope(analyzer))
 
 			if tracked then
 				val = tracked
@@ -252,7 +253,7 @@ local function index_table(
 		return analyzer:ValueOfDeclaredType(val)
 	end
 
-	local val = self:GetMutatedValue(key, analyzer:GetScope())
+	local val = self:GetMutatedValue(key, GetScope(analyzer))
 
 	if
 		val and
@@ -280,7 +281,7 @@ local function index_table(
 		if val:GetCardinality() == 0 then val = nil end
 	end
 
-	if key:IsLiteral() and not is_narrowed_in(self, key, analyzer:GetScope()) then
+	if key:IsLiteral() and not is_narrowed_in(self, key, GetScope(analyzer)) then
 		local found_key = self:FindKeyValWide(key)
 
 		if

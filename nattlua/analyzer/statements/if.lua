@@ -10,6 +10,7 @@
 	scope = LexicalScope | nil,
 }]]
 local ipairs = _G.ipairs
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local Union = require("nattlua.types.union").Union
 local error_messages = require("nattlua.error_messages")
 local table_insert = _G.table.insert
@@ -168,7 +169,7 @@ return {
 		local last_scope
 
 		for i, block in ipairs(blocks) do
-			block.scope = self:GetScope()
+			block.scope = GetScope(self)
 			local scope = self:PushConditionalScope(statement, block.obj:IsTruthy(), block.obj:IsFalsy())
 			scope.IfExecution = execution
 

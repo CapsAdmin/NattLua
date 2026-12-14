@@ -11,6 +11,7 @@ local tostring = tostring
 local io = io
 local debug = debug
 local error = error
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local Any = require("nattlua.types.any").Any
 local error_messages = require("nattlua.error_messages")
 local callstack = require("nattlua.other.callstack")
@@ -399,7 +400,7 @@ return function(META--[[#: ref any]])
 	function META:ReportUnusedUpvalues(custom_scope--[[#: LexicalScope | nil]])--[[#: nil]]
 		if not self.config.remove_unused then return end
 
-		local scope = custom_scope or self:GetScope()
+		local scope = custom_scope or GetScope(self)
 		local unused = scope:FindUnusedUpvalues()
 
 		for _, upvalue in ipairs(unused) do

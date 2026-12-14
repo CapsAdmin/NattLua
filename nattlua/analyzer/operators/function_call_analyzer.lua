@@ -11,6 +11,7 @@ local math = _G.math
 local table = _G.table
 local debug = _G.debug
 local assert = _G.assert
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local Tuple = require("nattlua.types.tuple").Tuple
 local Table = require("nattlua.types.table").Table
 local Union = require("nattlua.types.union").Union
@@ -146,7 +147,7 @@ end
 
 local function call_and_collect(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], arguments--[[#: List<|TypeObject|>]], ret--[[#: TTuple]])--[[#: TTuple | nil]]
 	local tuple = analyzer:LuaTypesToTuple{
-		analyzer:CallLuaTypeFunction((obj--[[# as TFunction]]):GetAnalyzerFunction(), (obj--[[# as TFunction]]):GetScope() or analyzer:GetScope(), arguments),
+		analyzer:CallLuaTypeFunction((obj--[[# as TFunction]]):GetAnalyzerFunction(), (obj--[[# as TFunction]]):GetScope() or GetScope(analyzer), arguments),
 	}
 
 	if tuple:IsTooLongForSet() then return tuple end
@@ -200,7 +201,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 		return analyzer:LuaTypesToTuple{
 			analyzer:CallLuaTypeFunction(
 				(obj--[[# as TFunction]]):GetAnalyzerFunction(),
-				(obj--[[# as TFunction]]):GetScope() or analyzer:GetScope(),
+				(obj--[[# as TFunction]]):GetScope() or GetScope(analyzer),
 				input:ToTableWithoutExpansion()
 			),
 		}

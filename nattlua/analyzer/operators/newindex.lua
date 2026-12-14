@@ -4,6 +4,7 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = ipairs
 local tostring = tostring
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local MutateTable = require("nattlua.analyzer.mutator_helpers").MutateTable
 local LString = require("nattlua.types.string").LString
 local Any = require("nattlua.types.any").Any
@@ -83,7 +84,7 @@ return {
 							MutateTable(analyzer, obj, key, val)
 							return (obj--[[# as TTable]]):SetExplicit(key, val)
 						else
-							existing = (obj--[[# as TTable]]):GetMutatedValue(key, analyzer:GetScope())
+							existing = (obj--[[# as TTable]]):GetMutatedValue(key, GetScope(analyzer))
 						end
 					else
 						existing, err = contract:Get(key)
@@ -217,7 +218,7 @@ return {
 				for _, k in ipairs(expanded--[[# as List<|any|>]]) do
 					local merged = Union()
 					merged:AddType(val)
-					merged:AddType((obj--[[# as TTable]]):GetMutatedValue(k, self:GetScope()) or Nil())
+					merged:AddType((obj--[[# as TTable]]):GetMutatedValue(k, GetScope(self)) or Nil())
 					self:NewIndexOperator(obj, k, merged, raw, true)
 				end
 
@@ -245,7 +246,7 @@ return {
 				end
 
 				for _, k in ipairs(keys) do
-					local current = (obj--[[# as TTable]]):GetMutatedValue(k, self:GetScope()) or Nil()
+					local current = (obj--[[# as TTable]]):GetMutatedValue(k, GetScope(self)) or Nil()
 					MutateTable(self, obj, k, Union({current, val}))
 				end
 			end

@@ -1,6 +1,11 @@
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
+local CreateAndPushScope = require("nattlua.analyzer.base.scopes").CreateAndPushScope
+local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
+local PopScope = require("nattlua.analyzer.base.scopes").PopScope
+local SetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").SetLocalOrGlobalValue
 local class = require("nattlua.other.class")
 local tostring = tostring
 local error = error
@@ -8,7 +13,28 @@ local setmetatable = setmetatable
 local ipairs = ipairs
 require("nattlua.types.types").Initialize()
 local META = require("nattlua.analyzer.meta")
-require("nattlua.other.context_mixin")(META)
+do
+	local scopes = require("nattlua.analyzer.base.scopes")
+	META.CreateAndPushFunctionScope = scopes.CreateAndPushFunctionScope
+	META.CreateAndPushModuleScope = scopes.CreateAndPushModuleScope
+	META.GetScope = scopes.GetScope
+end
+do
+	local variables = require("nattlua.analyzer.base.variables")
+	META.FindLocalUpvalue = variables.FindLocalUpvalue
+	META.GetLocalOrGlobalValue = variables.GetLocalOrGlobalValue
+	META.SetLocalOrGlobalValue = variables.SetLocalOrGlobalValue
+end
+do
+	local environment = require("nattlua.analyzer.base.environment")
+	META.GetDefaultEnvironment = environment.GetDefaultEnvironment
+	META.GetGlobalEnvironment = environment.GetGlobalEnvironment
+	META.GetGlobalEnvironmentOverride = environment.GetGlobalEnvironmentOverride
+	META.PopGlobalEnvironment = environment.PopGlobalEnvironment
+	META.PushGlobalEnvironment = environment.PushGlobalEnvironment
+	META.SetDefaultEnvironment = environment.SetDefaultEnvironment
+	META.SetEnvironmentOverride = environment.SetEnvironmentOverride
+end
 require("nattlua.analyzer.base.base_analyzer")(META)
 require("nattlua.analyzer.control_flow")(META)
 do
@@ -136,9 +162,9 @@ do
 		elseif node.Type == "statement_while" then
 			AnalyzeWhile(self, node)
 		elseif node.Type == "statement_do" then
-			self:CreateAndPushScope():SetStatement(node)
+			CreateAndPushScope(self):SetStatement(node)
 			self:AnalyzeStatements(node.statements)
-			self:PopScope()
+			PopScope(self)
 		elseif node.Type == "statement_repeat" then
 			AnalyzeRepeat(self, node)
 		elseif node.Type == "statement_return" then
@@ -164,7 +190,7 @@ do
 			self:PushAnalyzerEnvironment(node.Type == "statement_local_function" and "runtime" or "typesystem")
 			local val = AnalyzeFunction(self, node)
 			local ident_token = node.tokens["identifier"]
-			local upvalue = self:CreateLocalValue(ident_token:GetValueString(), val, false, ident_token)
+			local upvalue = CreateLocalValue(self, ident_token:GetValueString(), val, false, ident_token)
 			self:MapTypeToNode(val, ident_token)
 			self:MapTypeToNode(upvalue, ident_token)
 			self:PopAnalyzerEnvironment()
@@ -185,7 +211,7 @@ do
 			else
 				local key = ConstString(key_node.value:GetValueString())
 				local val = AnalyzeFunction(self, node)
-				self:SetLocalOrGlobalValue(key, val, nil, key_node)
+				SetLocalOrGlobalValue(self, key, val, nil, key_node)
 				self:MapTypeToNode(val, key_node)
 			end
 
@@ -195,7 +221,7 @@ do
 		elseif node.Type == "statement_numeric_for" then
 			AnalyzeNumericFor(self, node)
 		elseif node.Type == "statement_analyzer_debug_code" then
-			self:CallLuaTypeFunction(node.compiled_function, self:GetScope(), {})
+			self:CallLuaTypeFunction(node.compiled_function, GetScope(self), {})
 		elseif
 			node.Type ~= "statement_end_of_file" and
 			node.Type ~= "statement_semicolon" and
@@ -208,7 +234,7 @@ do
 			self:FatalError("unhandled statement: " .. tostring(node))
 		end
 
-		node.scope = self:GetScope()
+		node.scope = GetScope(self)
 		self:PopAnalyzerEnvironment()
 		self:PopCurrentStatement()
 	end
@@ -426,7 +452,7 @@ do
 		end
 
 		node:AssociateType(obj)
-		node.scope = self:GetScope()
+		node.scope = GetScope(self)
 
 		if self.type_report and self:IsRuntime() then type_report.Record(self, node, before, obj) end
 

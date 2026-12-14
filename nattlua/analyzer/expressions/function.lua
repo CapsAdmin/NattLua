@@ -3,6 +3,11 @@
 -- the kinds of nodes that make a function
 --[[#local type FunctionNode = Nodes["expression_function"] | Nodes["expression_short_function"] | Nodes["expression_analyzer_function"] | Nodes["expression_type_function"] | Nodes["expression_function_signature"] | Nodes["statement_local_function"] | Nodes["statement_local_analyzer_function"] | Nodes["statement_local_type_function"] | Nodes["statement_function"] | Nodes["statement_analyzer_function"] | Nodes["statement_type_function"] ]]
 local tostring = tostring
+local CreateAndPushFunctionScope = require("nattlua.analyzer.base.scopes").CreateAndPushFunctionScope
+local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
+local IncrementUpvaluePosition = require("nattlua.analyzer.base.scopes").IncrementUpvaluePosition
+local PopScope = require("nattlua.analyzer.base.scopes").PopScope
 local Union = require("nattlua.types.union").Union
 local Table = require("nattlua.types.table").Table
 local Nil = require("nattlua.types.symbol").Nil
@@ -59,7 +64,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 				args[1] = Union({Any(), val})
 			end
 
-			self:MapTypeToNode(self:CreateLocalValue("self", args[1]), node.expression.left)
+			self:MapTypeToNode(CreateLocalValue(self, "self", args[1]), node.expression.left)
 		end
 	end
 
@@ -75,7 +80,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 			-- stem type so that we can allow
 			-- function(x: foo<x>): nil
 			local ident = key.value:GetValueString()
-			self:CreateLocalValue(ident, Any(), false, key)
+			CreateLocalValue(self, ident, Any(), false, key)
 
 			if key.type_expression then
 				if key.modifiers then
@@ -89,7 +94,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 				args[i] = Any()
 			end
 
-			self:CreateLocalValue(ident, assert(args[i]), false, key)
+			CreateLocalValue(self, ident, assert(args[i]), false, key)
 		end
 	elseif
 		node.Type == "statement_analyzer_function" or
@@ -105,14 +110,14 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 				if generic_type.identifier and not generic_type.identifier.sub_type == "..." then
 					self:MapTypeToNode(
 						self:GetFirstValue(
-							self:CreateLocalValue(generic_type.identifier:GetValueString(), self:AnalyzeExpression(generic_type)) or
+							CreateLocalValue(self, generic_type.identifier:GetValueString(), self:AnalyzeExpression(generic_type)) or
 								Nil()
 						),
 						generic_type
 					)
 				elseif generic_type.type_expression then
 					self:MapTypeToNode(
-						self:CreateLocalValue(generic_type.value:GetValueString(), Any()),
+						CreateLocalValue(self, generic_type.value:GetValueString(), Any()),
 						generic_type
 					)
 				end
@@ -138,11 +143,11 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 
 			if key.identifier and key.identifier.sub_type ~= "..." then
 				args[i] = self:GetFirstValue(self:AnalyzeExpression(key))
-				self:MapTypeToNode(self:CreateLocalValue(key.identifier:GetValueString(), args[i]), key)
+				self:MapTypeToNode(CreateLocalValue(self, key.identifier:GetValueString(), args[i]), key)
 			elseif key.Type == "expression_vararg" then
 				args[i] = self:AnalyzeExpression(key)
 			elseif key.type_expression then
-				self:MapTypeToNode(self:CreateLocalValue(key.value:GetValueString(), Any()), key)
+				self:MapTypeToNode(CreateLocalValue(self, key.value:GetValueString(), Any()), key)
 				args[i] = self:AnalyzeExpression(key.type_expression)
 			elseif key.Type == "expression_value" then
 				if node.Type == "expression_function_signature" then
@@ -247,17 +252,17 @@ end
 return {
 	AnalyzeFunction = function(self--[[#: Analyzer]], node--[[#: FunctionNode]])
 		local obj = Function()
-		obj:SetUpvaluePosition(self:IncrementUpvaluePosition())
-		obj:SetScope(self:GetScope())
+		obj:SetUpvaluePosition(IncrementUpvaluePosition(self))
+		obj:SetScope(GetScope(self))
 		obj:SetInputIdentifiers(node.identifiers)
 		self:PushCurrentTypeFunction(obj)
-		self:CreateAndPushFunctionScope(obj)
+		CreateAndPushFunctionScope(self, obj)
 		self:PushAnalyzerEnvironment("typesystem")
 		local input_signature, typed_self = analyze_arguments(self, node, obj)
 		obj:SetInputSignature(input_signature)
 		obj:SetOutputSignature(analyze_return_types(self, node, obj))
 		self:PopAnalyzerEnvironment()
-		self:PopScope()
+		PopScope(self)
 		self:PopCurrentTypeFunction()
 
 		if

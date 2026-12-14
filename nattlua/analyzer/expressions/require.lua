@@ -1,5 +1,6 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+local GetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").GetLocalOrGlobalValue
 local ConstString = require("nattlua.types.string").ConstString
 local Nil = require("nattlua.types.symbol").Nil
 local True = require("nattlua.types.symbol").True
@@ -10,7 +11,7 @@ local function is_nil(obj--[[#: any]])
 end
 
 local function get_package_loaded(self--[[#: Analyzer]])
-	local package_value = self:GetLocalOrGlobalValue(ConstString("package"))
+	local package_value = GetLocalOrGlobalValue(self, ConstString("package"))
 
 	if not package_value then return end
 

@@ -1,5 +1,6 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local Any = require("nattlua.types.any").Any
 local Nil = require("nattlua.types.symbol").Nil
 local Table = require("nattlua.types.table").Table
@@ -17,7 +18,7 @@ return {
 
 		do
 			self:PushCurrentTypeTable(tbl)
-			tbl:SetCreationScope(self:GetScope())
+			tbl:SetCreationScope(GetScope(self))
 
 			for _, node in ipairs(node.props) do
 				if node.Type == "sub_statement_table_key_value" then

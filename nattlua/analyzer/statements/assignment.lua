@@ -6,6 +6,11 @@
 local ipairs = ipairs
 local tostring = tostring
 local table = _G.table
+local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
+local FindLocalUpvalue = require("nattlua.analyzer.base.variables").FindLocalUpvalue
+local GetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").GetLocalOrGlobalValue
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
+local SetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").SetLocalOrGlobalValue
 local ConstString = require("nattlua.types.string").ConstString
 local refinement = require("nattlua.analyzer.refinement")
 local Union = require("nattlua.types.union").Union
@@ -390,7 +395,7 @@ return {
 				end
 
 				-- local assignment: local a = 1
-				local result_upvalue = self:CreateLocalValue(exp_key.value:GetValueString(), val, immutable, exp_key, tuple_sources[left_pos])
+				local result_upvalue = CreateLocalValue(self, exp_key.value:GetValueString(), val, immutable, exp_key, tuple_sources[left_pos])
 
 				if exp_key.type_expression then
 					result_upvalue:SetDeclaredContract(val:GetContract() or false)
@@ -528,19 +533,19 @@ return {
 					local result = self:AssertWithNode(bop, Binary(self, bop))
 					-- Assign the result back to the variable
 					val = result
-					self:SetLocalOrGlobalValue(key, val, nil, exp_key)
+					SetLocalOrGlobalValue(self, key, val, nil, exp_key)
 					self:MapTypeToNode(val, exp_key)
 				elseif exp_key.Type == "expression_value" then
 					-- plain assignment: a = 1
 					if self:IsRuntime() then -- check for any previous upvalues
 						-- what the variable was declared with says what it can be, not what it is narrowed to here
-						local upvalue = self:FindLocalUpvalue(key)
+						local upvalue = FindLocalUpvalue(self, key)
 						local contract
 
 						if upvalue then
 							contract = upvalue:GetDeclaredContract()
 						else
-							local existing_value = self:GetLocalOrGlobalValue(key)
+							local existing_value = GetLocalOrGlobalValue(self, key)
 							contract = existing_value and existing_value:GetContract()
 						end
 
@@ -593,7 +598,7 @@ return {
 					-- local type T = deferred declares T before what it is, which this says. What was made with T
 					-- before has the deferred, which is what it says from now on
 					if self:IsTypesystem() then
-						local declared = self:FindLocalUpvalue(key)
+						local declared = FindLocalUpvalue(self, key)
 						local existing = declared and declared:GetValue()
 
 						if existing and existing.Type == "deferred" and not existing:IsResolved() then
@@ -601,7 +606,7 @@ return {
 						end
 					end
 
-					local val = self:SetLocalOrGlobalValue(key, val, nil, exp_key, tuple_sources[left_pos])
+					local val = SetLocalOrGlobalValue(self, key, val, nil, exp_key, tuple_sources[left_pos])
 
 					if val and val.Type == "upvalue" and tuple_sources[left_pos] then
 						table.insert(tuple_members, {upvalue = val, source = tuple_sources[left_pos]})
@@ -615,9 +620,9 @@ return {
 					if false and val then
 						-- this is used for tracking function dependencies
 						if val.Type == "upvalue" then
-							self:GetScope():AddDependency(val)
+							GetScope(self):AddDependency(val)
 						else
-							self:GetScope():AddDependency{key = key, val = val}
+							GetScope(self):AddDependency{key = key, val = val}
 						end
 					end
 				else

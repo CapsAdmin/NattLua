@@ -2,6 +2,8 @@
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 local tostring = tostring
 local ipairs = ipairs
+local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
+local SetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").SetLocalOrGlobalValue
 local ConstString = require("nattlua.types.string").ConstString
 local Nil = require("nattlua.types.symbol").Nil
 local error_messages = require("nattlua.error_messages")
@@ -21,11 +23,11 @@ return {
 		if statement.default then
 			if statement.Type == "statement_local_destructure_assignment" then
 				self:MapTypeToNode(
-					self:CreateLocalValue(statement.default.value:GetValueString(), obj),
+					CreateLocalValue(self, statement.default.value:GetValueString(), obj),
 					statement.default
 				)
 			elseif statement.Type == "statement_destructure_assignment" then
-				self:SetLocalOrGlobalValue(
+				SetLocalOrGlobalValue(self, 
 					ConstString(statement.default.value:GetValueString()),
 					obj,
 					nil,
@@ -47,9 +49,9 @@ return {
 
 			if obj then
 				if statement.Type == "statement_local_destructure_assignment" then
-					self:MapTypeToNode(self:CreateLocalValue(node.value:GetValueString(), obj), node.value)
+					self:MapTypeToNode(CreateLocalValue(self, node.value:GetValueString(), obj), node.value)
 				elseif statement.Type == "statement_destructure_assignment" then
-					self:SetLocalOrGlobalValue(ConstString(node.value:GetValueString()), obj, nil, node)
+					SetLocalOrGlobalValue(self, ConstString(node.value:GetValueString()), obj, nil, node)
 				end
 			end
 		end

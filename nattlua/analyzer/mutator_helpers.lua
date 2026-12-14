@@ -7,6 +7,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 
 local ipairs = _G.ipairs
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local LNumber = require("nattlua.types.number").LNumber
 local LNumberRange = require("nattlua.types.range").LNumberRange
 local mutator_helpers = {}
@@ -16,7 +17,7 @@ local get_array_length--[[#: function=(any, any)>(any)]]
 -- can be added any number of times, so the length of it is at least what it is
 function mutator_helpers.GetArrayLengthFromTable(self--[[#: Analyzer]], tbl)
 	local len = get_array_length(self, tbl)
-	local scope = self:GetScope()
+	local scope = GetScope(self)
 
 	if
 		tbl.Type == "table" and
@@ -45,7 +46,7 @@ get_array_length = function(self--[[#: Analyzer]], tbl--[[#: any]])
 	end
 
 	local len_type = tbl:GetArrayLength()
-	local scope = self:GetScope()
+	local scope = GetScope(self)
 	local len = 0
 
 	-- a length that is a range (like the one of a list that is added to in a loop) is at least as long as the keys
@@ -124,7 +125,7 @@ get_array_length = function(self--[[#: Analyzer]], tbl--[[#: any]])
 end
 
 function mutator_helpers.GetMutatedTableValue(self--[[#: Analyzer]], tbl, key--[[#: TypeObject]])
-	return tbl:GetMutatedValue(key, self:GetScope())
+	return tbl:GetMutatedValue(key, GetScope(self))
 end
 
 function mutator_helpers.MutateTable(
@@ -134,7 +135,7 @@ function mutator_helpers.MutateTable(
 	val--[[#: TypeObject]],
 	from_tracking--[[#: boolean | nil]]
 )
-	local scope = self:GetScope()
+	local scope = GetScope(self)
 
 	if self:IsInUncertainLoop(scope) and tbl:GetCreationScope() then
 		if
@@ -158,7 +159,7 @@ function mutator_helpers.MutateTable(
 end
 
 function mutator_helpers.GetMutatedUpvalue(self--[[#: Analyzer]], upvalue)
-	return upvalue:GetMutatedValue(self:GetScope())
+	return upvalue:GetMutatedValue(GetScope(self))
 end
 
 function mutator_helpers.MutateUpvalue(
@@ -169,7 +170,7 @@ function mutator_helpers.MutateUpvalue(
 	narrowing--[[#: boolean | nil]],
 	tuple_source--[[#: TupleSource | nil]]
 )
-	local scope = self:GetScope()
+	local scope = GetScope(self)
 
 	-- what is assigned in a loop that runs any number of times is what it is for all of the times, narrowing is not
 	-- an assignment and says what the value is there

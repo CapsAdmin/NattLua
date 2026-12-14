@@ -77,4 +77,5 @@ local META = class.CreateTemplate("analyzer")
 	OnDiagnostic = any,
 }]]
 --[[#type META.Analyzer = META.@SelfArgument]]
+require("nattlua.other.context_mixin")(META)
 return META

@@ -3,6 +3,9 @@
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
+local FindLocalUpvalue = require("nattlua.analyzer.base.variables").FindLocalUpvalue
+local GetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").GetLocalOrGlobalValue
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local runtime_syntax = require("nattlua.syntax.runtime")
 local ConstString = require("nattlua.types.string").ConstString
 local LNumber = require("nattlua.types.number").LNumber
@@ -23,11 +26,11 @@ local error_messages = require("nattlua.error_messages")
 
 local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 	local key = ConstString(tk:GetValueString())
-	local upvalue = self:FindLocalUpvalue(key)
+	local upvalue = FindLocalUpvalue(self, key)
 
 	if upvalue then tk:AssociateType(upvalue) end
 
-	local obj, err = self:GetLocalOrGlobalValue(key)
+	local obj, err = GetLocalOrGlobalValue(self, key)
 
 	-- a type that was declared before what it is (local type T = deferred) is what it is when it is known
 	if obj and obj.Type == "deferred" and obj:IsResolved() then obj = obj:Unwrap() end
@@ -36,7 +39,7 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 		-- we fallback to runtime if we can't find the value in the typesystem
 		if not obj then
 			self:PushAnalyzerEnvironment("runtime")
-			obj, err = self:GetLocalOrGlobalValue(key)
+			obj, err = GetLocalOrGlobalValue(self, key)
 			self:PopAnalyzerEnvironment("runtime")
 
 			-- when in the typesystem we want to see the objects contract, not its runtime value
@@ -51,7 +54,7 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 	else
 		if not obj or (obj.Type == "symbol" and obj:IsNil()) then
 			self:PushAnalyzerEnvironment("typesystem")
-			local objt, errt = self:GetLocalOrGlobalValue(key)
+			local objt, errt = GetLocalOrGlobalValue(self, key)
 			self:PopAnalyzerEnvironment()
 
 			if objt then obj, err = objt, errt end
@@ -70,7 +73,7 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 		end
 	end
 
-	if obj:GetUpvalue() then self:GetScope():AddDependency(obj:GetUpvalue()) end
+	if obj:GetUpvalue() then GetScope(self):AddDependency(obj:GetUpvalue()) end
 
 	return obj
 end

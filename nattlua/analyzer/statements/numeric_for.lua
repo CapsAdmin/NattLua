@@ -5,6 +5,7 @@
 local ipairs = ipairs
 local math = math
 local assert = assert
+local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
 local True = require("nattlua.types.symbol").True
 local Number = require("nattlua.types.number").Number
 local LNumber = require("nattlua.types.number").LNumber
@@ -104,7 +105,7 @@ return {
 					i.LengthSourceTable = init.LengthSourceTable
 				end
 
-				local upvalue = self:CreateLocalValue(statement.identifiers[1].value:GetValueString(), i)
+				local upvalue = CreateLocalValue(self, statement.identifiers[1].value:GetValueString(), i)
 				upvalue:SetFromForLoop(true)
 				self:AnalyzeStatements(statement.statements)
 
@@ -152,7 +153,7 @@ return {
 			loop_scope.AnyNumberOfTimes = true
 			self:PushUncertainLoop(loop_scope)
 			self:PushBreakUncertainty(loop_scope, true)
-			self:CreateLocalValue(statement.identifiers[1].value:GetValueString(), init)
+			CreateLocalValue(self, statement.identifiers[1].value:GetValueString(), init)
 			self:AnalyzeStatements(statement.statements)
 			self:PopBreakUncertainty()
 			self:PopUncertainLoop()

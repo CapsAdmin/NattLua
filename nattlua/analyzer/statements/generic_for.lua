@@ -3,6 +3,9 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local table = _G.table
 local ipairs = ipairs
+local CreateAndPushScope = require("nattlua.analyzer.base.scopes").CreateAndPushScope
+local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
+local PopScope = require("nattlua.analyzer.base.scopes").PopScope
 local Tuple = require("nattlua.types.tuple").Tuple
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
@@ -103,12 +106,12 @@ return {
 					brk = true
 				end
 
-				local upvalue = self:CreateLocalValue(identifier.value:GetValueString(), obj)
+				local upvalue = CreateLocalValue(self, identifier.value:GetValueString(), obj)
 				upvalue:SetFromForLoop(true)
 				identifier:AssociateType(obj)
 			end
 
-			local inner_scope = self:CreateAndPushScope()
+			local inner_scope = CreateAndPushScope(self)
 			inner_scope:SetLoopIteration(i)
 			inner_scope:SetLoopScope(true)
 
@@ -127,7 +130,7 @@ return {
 
 			if widen then self:PopUncertainLoop() end
 
-			self:PopScope()
+			PopScope(self)
 
 			if self._continue_ then self._continue_ = nil end
 

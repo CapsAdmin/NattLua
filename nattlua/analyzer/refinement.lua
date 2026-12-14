@@ -10,6 +10,8 @@ local pairs = _G.pairs
 local tostring = _G.tostring
 local lua_type = _G.type
 local math_huge = math.huge
+local FindLocalUpvalue = require("nattlua.analyzer.base.variables").FindLocalUpvalue
+local GetGlobalEnvironment = require("nattlua.analyzer.base.environment").GetGlobalEnvironment
 local Union = require("nattlua.types.union").Union
 local Any = require("nattlua.types.any").Any
 local relational_ops = require("nattlua.analyzer.relational")
@@ -173,7 +175,7 @@ function M.PathOf(
 		end
 
 		local key = ConstString(tk:GetValueString())
-		local upvalue = analyzer:FindLocalUpvalue(key)
+		local upvalue = FindLocalUpvalue(analyzer, key)
 
 		if upvalue then return M.RootPath(upvalue) end
 
@@ -181,7 +183,7 @@ function M.PathOf(
 		if M.LiteralOf(node) then return nil end
 
 		-- a global the program sets is a field of the environment, one that only the typesystem declares is not
-		local env = analyzer:GetGlobalEnvironment(analyzer:GetCurrentAnalyzerEnvironment())
+		local env = GetGlobalEnvironment(analyzer, analyzer:GetCurrentAnalyzerEnvironment())
 
 		local written = env and env.mutator:Get()
 

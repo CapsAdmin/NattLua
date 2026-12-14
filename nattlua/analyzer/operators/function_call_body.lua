@@ -6,6 +6,13 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = ipairs
 local table = _G.table
+local CreateAndPushFunctionScope = require("nattlua.analyzer.base.scopes").CreateAndPushFunctionScope
+local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
+local GetDefaultEnvironment = require("nattlua.analyzer.base.environment").GetDefaultEnvironment
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
+local PopGlobalEnvironment = require("nattlua.analyzer.base.environment").PopGlobalEnvironment
+local PopScope = require("nattlua.analyzer.base.scopes").PopScope
+local PushGlobalEnvironment = require("nattlua.analyzer.base.environment").PushGlobalEnvironment
 local GetMutatedTableValue = require("nattlua.analyzer.mutator_helpers").GetMutatedTableValue
 local MutateTable = require("nattlua.analyzer.mutator_helpers").MutateTable
 local error_messages = require("nattlua.error_messages")
@@ -21,7 +28,7 @@ local shared = require("nattlua.types.shared")
 -- a method sees the table it is called on as its contract says while it runs, and what it writes is
 -- written to that table
 local function push_receiver_contract(self--[[#: Analyzer]], arg--[[#: TTable]], contract--[[#: TypeObject]])
-	local env = self:GetScope():GetNearestFunctionScope()
+	local env = GetScope(self):GetNearestFunctionScope()
 	arg:PushContract(contract)
 	table.insert(env.receiver_snapshots, arg.mutator:Snapshot())
 	arg.mutator:Clear()
@@ -29,7 +36,7 @@ local function push_receiver_contract(self--[[#: Analyzer]], arg--[[#: TTable]],
 end
 
 local function pop_receiver_contracts(self--[[#: Analyzer]])
-	local env = self:GetScope():GetNearestFunctionScope()
+	local env = GetScope(self):GetNearestFunctionScope()
 
 	if not env.receivers[1] then return end
 
@@ -284,7 +291,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 	-- before we call the function we have to compute the new input signature
 	if (obj--[[# as TFunction]]):IsExplicitInputSignature() then
-		self:CreateAndPushFunctionScope(obj)
+		CreateAndPushFunctionScope(self, obj)
 		self:PushAnalyzerEnvironment("typesystem")
 
 		if is_type_function then
@@ -305,7 +312,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 						call_expression.expressions_typesystem[i] or
 						identifier
 					local T = self:AnalyzeExpression(generic_type)
-					self:CreateLocalValue(identifier.value:GetValueString(), T)
+					CreateLocalValue(self, identifier.value:GetValueString(), T)
 				end
 			else
 				-- without generics we just check the input against the input signature
@@ -364,7 +371,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					)
 				then
 					-- this is for ref arguments or untyped functions
-					self:CreateLocalValue(identifier, arg)
+					CreateLocalValue(self, identifier, arg)
 
 					if arg.Type == "any" and arg.Type ~= contract.Type then arg = contract end
 
@@ -386,11 +393,11 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 							self:Error(error_messages.argument(i, err))
 						end
 					else
-						self:CreateLocalValue(identifier, Any())
+						CreateLocalValue(self, identifier, Any())
 						val = self:AnalyzeExpression(type_expression)
 					end
 
-					self:CreateLocalValue(identifier, val)
+					CreateLocalValue(self, identifier, val)
 					signature_override[i] = val
 				end
 
@@ -474,7 +481,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 		end
 
 		self:PopAnalyzerEnvironment()
-		self:PopScope()
+		PopScope(self)
 
 		-- finally check the input against the generated signature
 		for i = 1, input_signature_length do
@@ -584,15 +591,15 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 	-- crawl the function with the new arguments
 	-- return_result is either a union of tuples or a single tuple
-	local scope = self:CreateAndPushFunctionScope(obj)
+	local scope = CreateAndPushFunctionScope(self, obj)
 	-- a function with a declared signature is analyzed once for all of its calls, unless it takes something by ref
 	scope.AnalyzedPerCall = not (obj--[[# as TFunction]]):IsExplicitInputSignature() or
 		(obj--[[# as TFunction]]):HasReferenceTypes()
 	function_node.scope = scope
 	obj.scope = scope
-	self:PushGlobalEnvironment(
+	PushGlobalEnvironment(self, 
 		function_node,
-		self:GetDefaultEnvironment(self:GetCurrentAnalyzerEnvironment()),
+		GetDefaultEnvironment(self, self:GetCurrentAnalyzerEnvironment()),
 		self:GetCurrentAnalyzerEnvironment()
 	)
 	local output_signature
@@ -605,7 +612,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 		then
 			if function_node.self_call then
 				local arg = input:GetWithNumber(1) or Nil()
-				self:CreateLocalValue("self", arg)
+				CreateLocalValue(self, "self", arg)
 
 				-- if the meta table has @SelfArgument, also create a typesystem self
 				-- so that --[[#type]] blocks see the contract type instead of the concrete value
@@ -628,7 +635,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 						end
 
 						self:PushAnalyzerEnvironment("typesystem")
-						self:CreateLocalValue("self", self_arg_contract)
+						CreateLocalValue(self, "self", self_arg_contract)
 						self:PopAnalyzerEnvironment()
 					end
 				end
@@ -648,7 +655,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					call_expression.expressions_typesystem[i] or
 					identifier
 				local T = self:AnalyzeExpression(generic_expression)
-				self:CreateLocalValue(identifier.value:GetValueString(), T)
+				CreateLocalValue(self, identifier.value:GetValueString(), T)
 			end
 		end
 
@@ -661,7 +668,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 				if not val then return val, err end
 
-				self:CreateLocalValue(identifier.value:GetValueString(), val)
+				CreateLocalValue(self, identifier.value:GetValueString(), val)
 			else
 				local val
 
@@ -674,7 +681,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				end
 
 				-- this will error down the line if something is wrong with the input signature
-				local upvalue = self:CreateLocalValue(identifier.value:GetValueString(), val)
+				local upvalue = CreateLocalValue(self, identifier.value:GetValueString(), val)
 				upvalue:SetParameterNode(identifier)
 
 				if identifier.type_expression then
@@ -700,8 +707,8 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 	if is_type_function then self:PopAnalyzerEnvironment() end
 
-	self:PopGlobalEnvironment(self:GetCurrentAnalyzerEnvironment())
-	self:PopScope()
+	PopGlobalEnvironment(self, self:GetCurrentAnalyzerEnvironment())
+	PopScope(self)
 	self.narrowing:RemovePersistentNarrowing(scope)
 
 	pop_receiver_contracts(self)

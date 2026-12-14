@@ -15,6 +15,16 @@ local type = _G.type
 local io = io
 local xpcall = _G.xpcall
 local load = loadstring or load
+local CreateAndPushFunctionScope = require("nattlua.analyzer.base.scopes").CreateAndPushFunctionScope
+local CreateAndPushModuleScope = require("nattlua.analyzer.base.scopes").CreateAndPushModuleScope
+local CreateLocalValue = require("nattlua.analyzer.base.variables").CreateLocalValue
+local GetDefaultEnvironment = require("nattlua.analyzer.base.environment").GetDefaultEnvironment
+local GetGlobalEnvironment = require("nattlua.analyzer.base.environment").GetGlobalEnvironment
+local GetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").GetLocalOrGlobalValue
+local PopGlobalEnvironment = require("nattlua.analyzer.base.environment").PopGlobalEnvironment
+local PopScope = require("nattlua.analyzer.base.scopes").PopScope
+local PushGlobalEnvironment = require("nattlua.analyzer.base.environment").PushGlobalEnvironment
+local SetLocalOrGlobalValue = require("nattlua.analyzer.base.variables").SetLocalOrGlobalValue
 local LString = require("nattlua.types.string").LString
 local ConstString = require("nattlua.types.string").ConstString
 local Tuple = require("nattlua.types.tuple").Tuple
@@ -32,7 +42,6 @@ local table_insert = table.insert
 local table_remove = table.remove
 local math = _G.math
 return function(META--[[#: ref any]])
-	require("nattlua.analyzer.base.scopes")(META)
 	require("nattlua.analyzer.base.error_handling")(META)
 
 	function META:AnalyzeRootStatement(statement, a--[[#: TypeObject | nil]], b--[[#: TypeObject | nil]], c, d, e, f)
@@ -44,13 +53,13 @@ return function(META--[[#: ref any]])
 		local argument_tuple = a and
 			Tuple{a, b, c, d, e, f} or
 			Tuple{a, b, c, d, e, f}:AddRemainder(Tuple({Any()}):SetRepeat(math.huge))
-		self:CreateAndPushModuleScope()
-		self:PushGlobalEnvironment(statement, self:GetDefaultEnvironment("runtime"), "runtime")
-		self:PushGlobalEnvironment(statement, self:GetDefaultEnvironment("typesystem"), "typesystem")
-		local g = self:GetGlobalEnvironment("typesystem")
+		CreateAndPushModuleScope(self)
+		PushGlobalEnvironment(self, statement, GetDefaultEnvironment(self, "runtime"), "runtime")
+		PushGlobalEnvironment(self, statement, GetDefaultEnvironment(self, "typesystem"), "typesystem")
+		local g = GetGlobalEnvironment(self, "typesystem")
 		g:Set(ConstString("_G"), g)
 		self:PushAnalyzerEnvironment("runtime")
-		self:CreateLocalValue("...", argument_tuple)
+		CreateLocalValue(self, "...", argument_tuple)
 		local ret = self:AnalyzeStatementsAndCollectOutputSignatures(statement)
 		local union = Union()
 
@@ -68,9 +77,9 @@ return function(META--[[#: ref any]])
 
 		local analyzed_return = union:Simplify()
 		self:PopAnalyzerEnvironment()
-		self:PopGlobalEnvironment("runtime")
-		self:PopGlobalEnvironment("typesystem")
-		self:PopScope()
+		PopGlobalEnvironment(self, "runtime")
+		PopGlobalEnvironment(self, "typesystem")
+		PopScope(self)
 		context:PopCurrentAnalyzer()
 		self.analyzed_root_statements[statement] = analyzed_return
 		self:PopCurrentStatement()
@@ -116,7 +125,7 @@ return function(META--[[#: ref any]])
 				end
 			end
 			-- it is not called from anywhere, what it does is not done where it is analyzed
-			local scope = self:CreateAndPushFunctionScope(obj)
+			local scope = CreateAndPushFunctionScope(self, obj)
 			scope.CallerScope = false
 			scope.UncalledFunctionScope = true
 			self:PushCurrentStatement(obj:GetFunctionBodyNode())
@@ -124,7 +133,7 @@ return function(META--[[#: ref any]])
 			self:ErrorIfFalse(self:Call(obj, arguments, obj:GetFunctionBodyNode()))
 			table.remove(self.uncalled_functions)
 			self:PopCurrentStatement()
-			self:PopScope()
+			PopScope(self)
 		end
 
 		function META:AddToUnreachableCodeAnalysis(obj)
@@ -377,14 +386,14 @@ return function(META--[[#: ref any]])
 
 			function scope_meta.__index(self--[[#: any]], key--[[#: string]])
 				self.analyzer:PushAnalyzerEnvironment(self.env)
-				local val = self.analyzer:GetLocalOrGlobalValue(LString(key), self.scope)
+				local val = GetLocalOrGlobalValue(self.analyzer, LString(key), self.scope)
 				self.analyzer:PopAnalyzerEnvironment()
 				return val
 			end
 
 			function scope_meta.__newindex(self--[[#: any]], key--[[#: string]], val--[[#: TypeObject]])
 				self.analyzer:PushAnalyzerEnvironment(self.env)
-				self.analyzer:SetLocalOrGlobalValue(LString(key), val, self.scope)
+				SetLocalOrGlobalValue(self.analyzer, LString(key), val, self.scope)
 				self.analyzer:PopAnalyzerEnvironment()
 			end
 
@@ -409,7 +418,7 @@ return function(META--[[#: ref any]])
 				-- this is very internal-ish code
 				-- not sure what a nice interface for this really should be yet
 				self:PushAnalyzerEnvironment("typesystem")
-				local generics_func = self:GetLocalOrGlobalValue(name)
+				local generics_func = GetLocalOrGlobalValue(self, name)
 
 				if not generics_func then
 					self:PopAnalyzerEnvironment()

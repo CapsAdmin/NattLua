@@ -4,6 +4,7 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local MutateTable = require("nattlua.analyzer.mutator_helpers").MutateTable
 local Tuple = require("nattlua.types.tuple").Tuple
 local ConstString = require("nattlua.types.string").ConstString
@@ -285,7 +286,7 @@ do
 	-- a function does not say that it leaves what it is given as it was, what the contract of the parameter
 	-- allows it to write is what the table can be after the call
 	local function widen_key(analyzer--[[#: Analyzer]], arg--[[#: TTable]], key--[[#: TypeObject]], val--[[#: TypeObject]])
-		local current = arg:GetMutatedValue(key, analyzer:GetScope())
+		local current = arg:GetMutatedValue(key, GetScope(analyzer))
 
 		-- it is already as wide as the function could have made it
 		if current and shared.Equal(current, val) then return end

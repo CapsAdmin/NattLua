@@ -14,6 +14,10 @@ local table_remove = _G.table.remove
 local pcall = _G.pcall
 local setmetatable = _G.setmetatable
 local rawset = _G.rawset
+local FindLocalUpvalue = require("nattlua.analyzer.base.variables").FindLocalUpvalue
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
+local PopScope = require("nattlua.analyzer.base.scopes").PopScope
+local PushScope = require("nattlua.analyzer.base.scopes").PushScope
 local MutateTable = require("nattlua.analyzer.mutator_helpers").MutateTable
 local MutateUpvalue = require("nattlua.analyzer.mutator_helpers").MutateUpvalue
 local refinement = require("nattlua.analyzer.refinement")
@@ -118,7 +122,7 @@ do
 			local buckets = tbl.mutator:Get()
 
 			if buckets and buckets[hash] then
-				local mutated = tbl:GetMutatedValue(key, analyzer:GetScope())
+				local mutated = tbl:GetMutatedValue(key, GetScope(analyzer))
 
 				if mutated and mutated.Type ~= "symbol" then return mutated end
 			end
@@ -169,9 +173,9 @@ function Context.field(self--[[#: Context]], tbl--[[#: TypeObject]], key--[[#: T
 
 	if val == nil then
 		-- the field is read where the context is of, which can be before the if when it is read in a branch
-		self.analyzer:PushScope(self.scope)
+		PushScope(self.analyzer, self.scope)
 		val = read_field(self.analyzer, tbl, key)
-		self.analyzer:PopScope()
+		PopScope(self.analyzer)
 		-- a field that is not known yet can be when the condition has read it, see ObserveField
 		by_key[hash] = val
 	end
@@ -354,7 +358,7 @@ local function collect_assigned(statements--[[#: any]], out--[[#: Map<|string, t
 end
 
 function META:BeginIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"] ]])
-	local scope = analyzer:GetScope()
+	local scope = GetScope(analyzer)
 	local paths, seen = {}, {}
 
 	for _, exp in ipairs(statement.expressions) do
@@ -394,7 +398,7 @@ function META:BeginIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 			assigned = {}
 
 			for name in pairs(names) do
-				local upvalue = analyzer:FindLocalUpvalue(ConstString(name), scope)
+				local upvalue = FindLocalUpvalue(analyzer, ConstString(name), scope)
 
 				if upvalue then
 					assigned[name] = {
@@ -467,7 +471,7 @@ local function branch_index(statement--[[#: Nodes["statement_if"] ]], block--[[#
 end
 
 function META:Compare(analyzer--[[#: any]], state--[[#: any]], kind--[[#: string]], env--[[#: any]], modeled--[[#: boolean]], node--[[#: Node]], skip--[[#: nil | Map<|string, true|>]])
-	local old_ctx = context_at(analyzer, analyzer:GetScope())
+	local old_ctx = context_at(analyzer, GetScope(analyzer))
 	local counts = modeled and self.counts.modeled or self.counts.unmodeled
 	counts[kind] = counts[kind] or {}
 
@@ -656,7 +660,7 @@ local function apply(
 
 
 	local paths = {}
-	local old_ctx = context_at(analyzer, analyzer:GetScope())
+	local old_ctx = context_at(analyzer, GetScope(analyzer))
 
 	for path, obj in pairs(env) do
 		if not refinement.IsPath(path) then goto next_path end
@@ -716,9 +720,9 @@ local function apply(
 
 			if after then
 				MutateUpvalue(analyzer, path.upvalue, obj, false, true)
-				local function_scope = analyzer:GetScope():GetNearestFunctionScope()
+				local function_scope = GetScope(analyzer):GetNearestFunctionScope()
 				function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
-				table_insert(function_scope.persistent_narrowing, {obj = path.upvalue, scope = analyzer:GetScope()})
+				table_insert(function_scope.persistent_narrowing, {obj = path.upvalue, scope = GetScope(analyzer)})
 			else
 				MutateUpvalue(analyzer, path.upvalue, obj, true)
 
@@ -726,7 +730,7 @@ local function apply(
 		else
 			local parent = refinement.TypeOf(state.ctx, env, path.parent)
 
-			local scope = analyzer:GetScope()
+			local scope = GetScope(analyzer)
 
 			for _, member in ipairs(parent and (members(parent)) or {}) do
 				-- a field that is found in the __index of the metatable, like a method, is not one of the table
@@ -784,7 +788,7 @@ local function apply(
 						copy.mutator:Restart(
 							path.key:GetHashForMutationTracking(),
 							{
-								scope = analyzer:GetScope():GetRoot(),
+								scope = GetScope(analyzer):GetRoot(),
 								value = kept,
 								key = path.key,
 								contract = copy:GetContract(),
@@ -828,9 +832,9 @@ local function apply(
 				if not root.parent then
 					if after then
 						MutateUpvalue(analyzer, root.upvalue, narrowed, false, true)
-						local function_scope = analyzer:GetScope():GetNearestFunctionScope()
+						local function_scope = GetScope(analyzer):GetNearestFunctionScope()
 						function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
-						table_insert(function_scope.persistent_narrowing, {obj = root.upvalue, scope = analyzer:GetScope()})
+						table_insert(function_scope.persistent_narrowing, {obj = root.upvalue, scope = GetScope(analyzer)})
 					else
 						MutateUpvalue(analyzer, root.upvalue, narrowed, true)
 					end
@@ -838,7 +842,7 @@ local function apply(
 					local above = refinement.TypeOf(state.ctx, env, root.parent)
 
 					for _, member in ipairs(above and members(above) or {}) do
-						if member.Type == "table" and (member:Get(root.key) or member:GetMutatedValue(root.key, analyzer:GetScope())) then
+						if member.Type == "table" and (member:Get(root.key) or member:GetMutatedValue(root.key, GetScope(analyzer))) then
 							if copy_member(member, after) and not root.parent.global then
 								copies = copies or {}
 								local copy = copies[member]
@@ -851,7 +855,7 @@ local function apply(
 								copy.mutator:Restart(
 									root.key:GetHashForMutationTracking(),
 									{
-										scope = analyzer:GetScope():GetRoot(),
+										scope = GetScope(analyzer):GetRoot(),
 										value = narrowed,
 										key = root.key,
 										contract = copy:GetContract(),
@@ -901,7 +905,7 @@ function META:ApplyBranch(analyzer--[[#: any]], statement--[[#: Nodes["statement
 		end
 	end
 
-	analyzer:GetScope():SetRefinedValues(values)
+	GetScope(analyzer):SetRefinedValues(values)
 	apply(analyzer, state, branch.env, false, {})
 	-- what the condition says of variables together holds in the branch, which is the scope the fact is of
 	self:StoreFacts(analyzer, branch.env)
@@ -947,7 +951,7 @@ do
 	function META:ApplyAssertion(analyzer--[[#: any]], node--[[#: Node]])
 		if not analyzer.apply_refinements then return end
 
-		local ctx = context_at(analyzer, analyzer:GetScope())
+		local ctx = context_at(analyzer, GetScope(analyzer))
 		ctx.aliases = self.aliases
 		ctx.value = last_value
 		local when_true = refinement.Refine(analyzer, ctx, node, {})
@@ -974,7 +978,7 @@ function META:BeginExpression(analyzer--[[#: any]], node--[[#: Node]])--[[#: nil
 
 	if not paths[1] then return nil end
 
-	local ctx = context_at(analyzer, analyzer:GetScope())
+	local ctx = context_at(analyzer, GetScope(analyzer))
 
 	-- what the paths are before the condition is analyzed, which narrowing applied after it can't change
 	for _, path in ipairs(paths) do
@@ -1088,7 +1092,7 @@ function META:StoreFacts(analyzer--[[#: any]], env--[[#: Refinement]])
 
 	if not worlds then return end
 
-	local scope = analyzer:GetScope()
+	local scope = GetScope(analyzer)
 	local fact = {worlds = worlds, scope = scope, dead = false}
 	local by_scope = self.scope_facts[scope] or {}
 	self.scope_facts[scope] = by_scope
@@ -1117,7 +1121,7 @@ function META:StoreDerivedFact(
 	analyzer--[[#: any]],
 	derived--[[#: {node = Node, result = Path, left = Path | TypeObject, right = Path | TypeObject}]]
 )
-	local fact = {worlds = {}, derived = derived, scope = analyzer:GetScope(), dead = false}
+	local fact = {worlds = {}, derived = derived, scope = GetScope(analyzer), dead = false}
 
 	for _, path in ipairs({derived.result, derived.left, derived.right}) do
 		if refinement.IsPath(path) then
@@ -1162,7 +1166,7 @@ function META:StoreCopyFact(analyzer--[[#: any]], target--[[#: Path]], source_no
 
 	if not facts then return end
 
-	local scope = analyzer:GetScope()
+	local scope = GetScope(analyzer)
 
 	-- the facts that are stored here are of the source too, they are not copied again
 	for i = 1, #facts do
@@ -1272,7 +1276,7 @@ function META:JoinFacts(analyzer--[[#: any]], state--[[#: IfState]])
 
 	if not assigned then return end
 
-	local scope = analyzer:GetScope()
+	local scope = GetScope(analyzer)
 	local roots = {}
 	local outer = {}--[[# as List<|Fact|>]]
 	local seen = {}
@@ -1431,7 +1435,7 @@ do
 
 		if not path or path.parent then return nil, nil end
 
-		local val = read_variable(path.upvalue, analyzer:GetScope())
+		local val = read_variable(path.upvalue, GetScope(analyzer))
 
 		if not val then return nil, nil end
 
@@ -1557,7 +1561,7 @@ do
 	function META:CorrelatedPairs(analyzer--[[#: any]], l--[[#: TypeObject]], r--[[#: TypeObject]])--[[#: List<|{TypeObject, TypeObject, number}|> | nil, Fact | nil]]
 		if l:GetUpvalue() and l:GetUpvalue() == r:GetUpvalue() then return nil end
 
-		local scope = analyzer:GetScope()
+		local scope = GetScope(analyzer)
 
 		for _, fact in ipairs(find_fact(self, analyzer, l)) do
 			if
@@ -1604,7 +1608,7 @@ function META:Correlate(analyzer--[[#: any]], ctx--[[#: Context]], env--[[#: Ref
 
 	if not next(facts) then return end
 
-	local scope = analyzer:GetScope()
+	local scope = GetScope(analyzer)
 	local done = {}
 	local seen = {}
 	local pending = roots_of(env[refinement.WORLDS] or {}, roots_of({env}, {}))

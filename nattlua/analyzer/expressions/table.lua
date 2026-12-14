@@ -1,6 +1,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 local tostring = tostring
 local ipairs = ipairs
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
 local LNumber = require("nattlua.types.number").LNumber
 local LNumberRange = require("nattlua.types.range").LNumberRange
 local LString = require("nattlua.types.string").LString
@@ -46,7 +47,7 @@ return {
 		if self:IsRuntime() then tbl:SetReferenceId(tostring(tbl:GetData())) end
 
 		self:PushCurrentTypeTable(tbl)
-		tbl:SetCreationScope(self:GetScope())
+		tbl:SetCreationScope(GetScope(self))
 		-- where the table is made is what it is known by in other analyses of the same file
 		self:MapTypeToNode(tbl, tree)
 		local numerical_index = 0

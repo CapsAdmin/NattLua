@@ -6,6 +6,9 @@
 local ipairs = ipairs
 local table_remove = _G.table.remove
 local table_insert = _G.table.insert
+local CreateAndPushScope = require("nattlua.analyzer.base.scopes").CreateAndPushScope
+local GetScope = require("nattlua.analyzer.base.scopes").GetScope
+local PopScope = require("nattlua.analyzer.base.scopes").PopScope
 local Any = require("nattlua.types.any").Any
 local Nil = require("nattlua.types.symbol").Nil
 local Tuple = require("nattlua.types.tuple").Tuple
@@ -132,7 +135,7 @@ return function(META--[[#: ref any]])
 			if self:DidCertainBreak() then break end
 
 			if self._continue_ then
-				local scope = self:GetScope()
+				local scope = GetScope(self)
 
 				-- a branch that might not be taken goes on after it, the code after it is what runs when it is not
 				if
@@ -145,20 +148,20 @@ return function(META--[[#: ref any]])
 				return
 			end
 
-			if self:GetScope():DidCertainReturn() then
-				self:GetScope():ClearCertainReturn()
+			if GetScope(self):DidCertainReturn() then
+				GetScope(self):ClearCertainReturn()
 				return
 			end
 		end
 
-		if self:GetScope().uncertain_function_return == nil then
-			self:GetScope().uncertain_function_return = false
+		if GetScope(self).uncertain_function_return == nil then
+			GetScope(self).uncertain_function_return = false
 		end
 
 		if statements[1] then
-			self:GetScope().missing_return = statements[#statements].Type ~= "statement_return"
+			GetScope(self).missing_return = statements[#statements].Type ~= "statement_return"
 		else
-			self:GetScope().missing_return = true
+			GetScope(self).missing_return = true
 		end
 	end
 
@@ -168,7 +171,7 @@ return function(META--[[#: ref any]])
 
 		-- Enhanced Break function using context management
 		function META:Break()
-			local scope = self:GetScope()
+			local scope = GetScope(self)
 			local loop_scope = scope:GetNearestLoopScope()
 			-- Use context system to track break states
 			local break_state = {
@@ -193,7 +196,7 @@ return function(META--[[#: ref any]])
 
 		-- the code after a continue in a branch, or a goto to the end of the loop, runs when the branch was not taken
 		function META:Continue()
-			local scope = self:GetScope()
+			local scope = GetScope(self)
 			local loop_scope = scope:GetNearestLoopScope()
 
 			if not loop_scope then return end
@@ -331,11 +334,11 @@ return function(META--[[#: ref any]])
 
 			if uncertain_break then return false, "uncertain_break" end
 
-			if self:GetScope():DidCertainReturn() then
+			if GetScope(self):DidCertainReturn() then
 				return false, "certain_return"
 			end
 
-			if self:GetScope():DidUncertainReturn() then
+			if GetScope(self):DidUncertainReturn() then
 				return false, "uncertain_return"
 			end
 
@@ -373,7 +376,7 @@ return function(META--[[#: ref any]])
 	end
 
 	function META:AnalyzeStatementsAndCollectOutputSignatures(statement)
-		local scope = self:GetScope()
+		local scope = GetScope(self)
 		scope:MakeFunctionScope(statement)
 		self:AnalyzeStatements(statement.statements)
 
@@ -416,7 +419,7 @@ return function(META--[[#: ref any]])
 				self.LEFT_SIDE_OR:IsCertainlyTrue()
 			)
 
-		if certain then self:GetScope():End(self:GetScope():GetNearestFunctionScope()) end
+		if certain then GetScope(self):End(GetScope(self):GetNearestFunctionScope()) end
 
 		local frames = self:GetCallStack()
 		-- the function that is called throws to the one that calls it if it throws whichever way it is
@@ -437,10 +440,10 @@ return function(META--[[#: ref any]])
 				if not self.LEFT_SIDE_OR or self.LEFT_SIDE_OR:IsCertainlyTrue() then
 					if i >= throws_from then
 						function_scope.lua_silent_error = function_scope.lua_silent_error or {}
-						table_insert(function_scope.lua_silent_error, self:GetScope())
+						table_insert(function_scope.lua_silent_error, GetScope(self))
 
 						-- the call always throws, what comes after it where it is called is not run
-						if certain and self:GetScope():IsCertainFromScope(frame.scope) then
+						if certain and GetScope(self):IsCertainFromScope(frame.scope) then
 							frame.scope:End(function_scope)
 						end
 					end
@@ -458,7 +461,7 @@ return function(META--[[#: ref any]])
 	-- might not be run it only makes the function maybe end here. It is what a call to a function that always
 	-- throws does, and a loop that never ends
 	function META:EndFlow()
-		local scope = self:GetScope()
+		local scope = GetScope(self)
 		scope:End(scope:GetNearestFunctionScope())
 
 		-- the root scope of a function is certain, as it is for a return
@@ -476,9 +479,9 @@ return function(META--[[#: ref any]])
 		}
 
 		if obj:IsTruthy() then
-			self:GetScope():UncertainReturn()
+			GetScope(self):UncertainReturn()
 		else
-			self:GetScope():CertainReturn()
+			GetScope(self):CertainReturn()
 		end
 
 		if not no_report then
@@ -496,7 +499,7 @@ return function(META--[[#: ref any]])
 	end
 
 	function META:Return(node--[[#: Node]], types--[[#: List<|TypeObject|>]])
-		local scope = self:GetScope()
+		local scope = GetScope(self)
 		local function_scope = scope:GetNearestFunctionScope()
 
 		scope:End(function_scope)
@@ -533,7 +536,7 @@ return function(META--[[#: ref any]])
 
 			if
 				errored_scope and
-				self:GetScope():IsCertainFromScope(errored_scope) and
+				GetScope(self):IsCertainFromScope(errored_scope) and
 				errored_scope:IsCertain()
 			then
 				thrown = true
@@ -634,7 +637,7 @@ return function(META--[[#: ref any]])
 			local val = {
 				obj = obj,
 				call_node = call_node,
-				scope = self:GetScope(),
+				scope = GetScope(self),
 			}
 
 			if call_node then self.call_stack_map[call_node] = val end
@@ -659,7 +662,7 @@ return function(META--[[#: ref any]])
 			end
 		end
 
-		local scope = self:GetScope()
+		local scope = GetScope(self)
 		local function_scope = scope:GetNearestFunctionScope()
 
 		if not scope:IsCertain() then return false, "scope is uncertain" end
@@ -692,7 +695,7 @@ return function(META--[[#: ref any]])
 	end
 
 	function META:IsMaybeReachable()
-		local scope = self:GetScope()
+		local scope = GetScope(self)
 		local function_scope = scope:GetNearestFunctionScope()
 
 		if function_scope.lua_silent_error then
@@ -738,7 +741,7 @@ return function(META--[[#: ref any]])
 	end
 
 	function META:PushConditionalScope(statement--[[#: Node]], truthy--[[#: boolean | nil]], falsy--[[#: boolean | nil]])
-		local scope = self:CreateAndPushScope()
+		local scope = CreateAndPushScope(self)
 		scope:SetConditionalScope(true)
 		scope:SetStatement(statement)
 		scope:SetTruthy(truthy--[[# as boolean]])
@@ -747,6 +750,6 @@ return function(META--[[#: ref any]])
 	end
 
 	function META:PopConditionalScope()
-		self:PopScope()
+		PopScope(self)
 	end
 end
