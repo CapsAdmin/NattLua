@@ -149,7 +149,7 @@ local function unpack_union_tuples(obj--[[#: TypeObject]], input--[[#: TTuple]])
 end
 
 local function call_and_collect(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], arguments--[[#: List<|TypeObject|>]], ret--[[#: TTuple]])--[[#: TTuple | nil]]
-	local tuple = analyzer:LuaTypesToTuple{
+	local tuple = lua_functions.LuaTypesToTuple{
 		lua_functions.CallLuaTypeFunction(analyzer, (obj--[[# as TFunction]]):GetAnalyzerFunction(), (obj--[[# as TFunction]]):GetScope() or scopes.GetScope(analyzer), arguments),
 	}
 
@@ -201,7 +201,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 	end
 
 	if current_environment.IsTypesystem(analyzer) then
-		return analyzer:LuaTypesToTuple{
+		return lua_functions.LuaTypesToTuple{
 			lua_functions.CallLuaTypeFunction(analyzer, 
 				(obj--[[# as TFunction]]):GetAnalyzerFunction(),
 				(obj--[[# as TFunction]]):GetScope() or scopes.GetScope(analyzer),

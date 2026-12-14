@@ -14,6 +14,7 @@ local ConstString = require("nattlua.types.string").ConstString
 local Tuple = require("nattlua.types.tuple").Tuple
 local error_messages = require("nattlua.error_messages")
 local context = require("nattlua.analyzer.context")
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local table_sort = require("nattlua.other.sort")
 local Any = require("nattlua.types.any").Any
 local shared = require("nattlua.types.shared")
@@ -250,9 +251,9 @@ function META:__tostring()--[[#: string]]
 				-- what the text of a type says is not what the program being analyzed does, so it reports nothing
 				local suppressed = analyzer.SuppressDiagnostics
 				analyzer.SuppressDiagnostics = true
-				local str = (
-					analyzer
-				):GetFirstValue(call(analyzer, func, Tuple({self})))
+				-- the call is made with the reports of the analyzer off, so what it did not give is not told
+				local returned = call(analyzer, func, Tuple({self}))
+				local str = returned and returned:GetFirstValue()
 				analyzer.SuppressDiagnostics = suppressed
 				error_messages.type_string_limit = limit
 
@@ -843,12 +844,9 @@ function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType | nil]], no_delete-
 			key
 		):GetData():sub(1, 1) == "@"
 	then
-		if
-			context:GetCurrentAnalyzer() and
-			(
-				context:GetCurrentAnalyzer()
-			):GetCurrentAnalyzerEnvironment() == "typesystem"
-		then
+		local a = context:GetCurrentAnalyzer()
+
+		if a and current_environment.GetCurrentAnalyzerEnvironment(a) == "typesystem" then
 			-- the setter that is told by the name
 			local func = self["Set" .. key:GetData():sub(2)]--[[# as function=(any, any)>(any) | nil]]
 
@@ -924,7 +922,7 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 	then
 		local a = context:GetCurrentAnalyzer()
 
-		if a and a:GetCurrentAnalyzerEnvironment() == "typesystem" then
+		if a and current_environment.GetCurrentAnalyzerEnvironment(a) == "typesystem" then
 			-- the getter that is told by the name
 			local func = self["Get" .. key:GetData():sub(2)]--[[# as function=(any)>(any) | nil]]
 
@@ -932,7 +930,8 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 				return false, error_messages.unknown_special_field(key)
 			end
 
-			return a:LuaTypesToTuple{func(self) or Nil()}:GetFirstValue()
+			-- lua_functions requires the types, so it can not be required at the top
+			return require("nattlua.analyzer.base.lua_functions").LuaTypesToTuple({func(self) or Nil()}):GetFirstValue()
 		end
 	end
 

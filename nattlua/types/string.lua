@@ -104,13 +104,7 @@ function META.New(data--[[#: string | nil]], pattern--[[#: string | nil]])
 	local analyzer = context:GetCurrentAnalyzer()
 
 	if analyzer then
-		local default_environment = analyzer.default_environment
-
-		if default_environment then
-			self.MetaTable = default_environment.typesystem.string_metatable
-		else
-			self:SetMetaTable(analyzer:GetDefaultEnvironment("typesystem").string_metatable)
-		end
+		self.MetaTable = analyzer.default_environment.typesystem.string_metatable
 	end
 
 	return self

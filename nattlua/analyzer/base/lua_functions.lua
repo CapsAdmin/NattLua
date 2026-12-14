@@ -305,7 +305,7 @@ do
 	do
 		local cast_lua_types_to_types = require("nattlua.analyzer.cast")
 
-		function lua_functions.LuaTypesToTuple(self--[[#: Analyzer]], tps)
+		function lua_functions.LuaTypesToTuple(tps--[[#: List<|any|>]])
 			local tbl = cast_lua_types_to_types(tps)
 			local first = tbl[1]
 

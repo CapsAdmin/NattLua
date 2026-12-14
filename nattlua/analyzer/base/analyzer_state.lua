@@ -5,9 +5,6 @@
 local ipairs = ipairs
 local type = _G.type
 local table = _G.table
-local Tuple = require("nattlua.types.tuple").Tuple
-local Table = require("nattlua.types.table").Table
-local Union = require("nattlua.types.union").Union
 local META = require("nattlua.analyzer.meta")
 local analyzer_state = {}
 

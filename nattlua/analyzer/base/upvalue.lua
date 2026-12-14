@@ -1,4 +1,5 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local class = require("nattlua.other.class")
 local error_messages = require("nattlua.error_messages")
 local tostring = _G.tostring
@@ -53,7 +54,7 @@ local function increment_use_count(self--[[#: TUpvalue]])
 	local analyzer = context:GetCurrentAnalyzer()
 
 	if analyzer then
-		local env = analyzer:GetCurrentAnalyzerEnvironment()
+		local env = current_environment.GetCurrentAnalyzerEnvironment(analyzer)
 
 		if env == "runtime" then
 			self.RuntimeUseCount = self.RuntimeUseCount + 1
