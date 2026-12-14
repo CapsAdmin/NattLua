@@ -79,7 +79,7 @@ local jit = _G.jit--[[# as jit | nil]]
 --[[#type Position = {line = number, character = number}]]
 --[[#type LspRange = {start = Position, ["end"] = Position}]]
 -- the children of a symbol are symbols again, which a type can't say
---[[#type Symbol = {name = string, kind = string, range = LspRange, selectionRange = LspRange, children = List<|any|>}]]
+--[[#type Symbol = {name = string, kind = string, range = LspRange, selectionRange = LspRange, children = List<|any|>, searchable = boolean | nil}]]
 --[[#type KeyValue = {val = string, obj = any}]]
 -- a node of the syntax tree, or one that is made to point at a file that is not code, which has the same methods
 --[[#type SourceNode = {Code = Code, GetStartStop = function=()>(number, number), GetSourcePath = function=()>(string)}]]
@@ -112,6 +112,8 @@ local jit = _G.jit--[[# as jit | nil]]
 	-- which node made a type, it is made of the nodes of the base environment and what is analyzed
 	node_to_type = Map<|any, any|>,
 	workspace_config = nil | AnyTable,
+	-- what the files of the workspace give, by the path of the file, as it was when the text or the file was as it is
+	SymbolIndex = Map<|string, {stamp = string, symbols = List<|any|>}|>,
 }]]
 META:GetSet("WorkingDirectory", "./")
 local format_emitter_defaults = {
@@ -196,6 +198,7 @@ function META.New()
 			DirtySince = {}--[[# as Map<|string, number|>]],
 			OpenFiles = {}--[[# as Map<|string, boolean|>]],
 			FileVersions = {}--[[# as Map<|string, number|>]],
+			SymbolIndex = {}--[[# as Map<|string, {stamp = string, symbols = List<|any|>}|>]],
 			VisibleFiles = {}--[[# as Map<|string, boolean|>]],
 			PublishedDiagnostics = {}--[[# as Map<|string, boolean|>]],
 			PublishedSyntaxErrors = {}--[[# as Map<|string, boolean|>]],
@@ -1454,7 +1457,7 @@ end
 -- a file that was changed, created or deleted by something other than the editor. What an open document says is
 -- what is looked at, as the editor has the text of it and tells when it is changed
 function META:ChangedOnDisk(path--[[#: string]], created_or_deleted--[[#: boolean]])--[[#: nil]]
-	path = absolute_path(self, path)
+	path = absolute_path(self, path)	self.SymbolIndex[path] = nil
 	-- the config is read from disk, also when it is open in the editor
 	local is_config = path:match("[^/]*$") == "nlconfig.lua"
 
@@ -3316,7 +3319,7 @@ do
 					child.Type == "statement_assignment"
 				then
 					if child.left then
-						for _, expr in ipairs(child.left) do
+						for index, expr in ipairs(child.left) do
 							-- the name of what is made, which is not its type or what is written of it when text can not
 							-- be read
 							local name = expr.Type == "expression_value" and expr.value and expr.value:GetValueString()
@@ -3327,6 +3330,22 @@ do
 							end
 
 							symbol = add_symbol(name, "Variable", child, current_symbols, expr)
+
+							-- what is looked for in all of the files is what the file gives, and not the locals that it has for
+							-- itself, local fs = require("fs"), unless they are tables, functions or types, which are what it is made of
+							if symbol then
+								local value = child.right and child.right[index]
+								symbol.searchable = child.Type ~= "statement_local_assignment" or
+									child.environment == "typesystem" or
+									(
+										type(value) == "table" and
+										(
+											value.Type == "expression_table" or
+											value.Type == "expression_function" or
+											value.Type == "expression_type_table"
+										)
+									)
+							end
 						end
 					end
 				elseif child.Type == "statement_local_type_function" then
@@ -3349,6 +3368,212 @@ do
 
 		walk(node, symbols)
 		return symbols
+	end
+
+	local SYMBOL_FILE_LIMIT = 2 * 1024 * 1024
+	local MAX_WORKSPACE_SYMBOLS = 500
+
+	-- what a file gives: what is not inside a function, and not the locals that are for the file itself
+	local function flatten_symbols(symbols--[[#: List<|Symbol|>]], container--[[#: string | nil]], out--[[#: List<|any|>]], text--[[#: string]])
+		for _, symbol in ipairs(symbols) do
+			if symbol.searchable ~= false then
+				table.insert(
+					out,
+					{
+						name = symbol.name,
+						kind = symbol.kind,
+						container = container,
+						range = positions.RangeToUnits(text, symbol.selectionRange),
+					}
+				)
+			end
+
+			if symbol.kind ~= "Function" and symbol.kind ~= "Method" then
+				flatten_symbols(symbol.children, symbol.name, out, text)
+			end
+		end
+	end
+
+	-- how well the name is what is looked for, which is lower the better. The letters of the query in the same order
+	-- are all that is needed for the last
+	local function match_score(name--[[#: string]], query--[[#: string]])--[[#: number | nil]]
+		if query == "" then return 4 end
+
+		local lower = name:lower()
+
+		if lower == query then return 0 end
+
+		if lower:sub(1, #query) == query then return 1 end
+
+		if lower:find(query, 1, true) then return 2 end
+
+		local at = 1
+
+		for i = 1, #query do
+			local found = lower:find(query:sub(i, i), at, true)
+
+			if not found then return nil end
+
+			at = found + 1
+		end
+
+		return 3
+	end
+
+	-- the files of the workspace that have code, and the ones that are open
+	function META:GetWorkspaceFiles()--[[#: List<|string|>]]
+		local root = self:GetWorkingDirectory()
+		local files = {}--[[# as List<|string|>]]
+		local seen = {}--[[# as Map<|string, boolean|>]]
+		-- the files that the project says are not part of it, which is told in the config and not only in what is for the compiler
+		local config = self.ConfigFunction(root .. "/x.lua") or {}
+		local project = self:GetProjectConfig("get-compiler-config", root .. "/x.lua")
+		local ignore = (project and project.ignorefiles) or config.ignorefiles or {}
+
+		local function wanted(file--[[#: string]])--[[#: boolean]]
+			if not (file:find("%.lua$") or file:find("%.nlua$")) then return false end
+
+			-- the patterns of the config are of paths from the directory of the project
+			local relative = "./" .. file:sub(#root + 2)
+
+			for _, pattern in ipairs(ignore) do
+				if file:find(pattern) or relative:find(pattern) then return false end
+			end
+
+			return true
+		end
+
+		if root ~= "" and fs.is_directory(root) then
+			local found = {[0] = 1}
+			local errors = {}
+
+			fs.walk(
+				root:gsub("/*$", "") .. "/",
+				found,
+				errors,
+				function(directory--[[#: string]])
+					local name = directory:match("[^/]*$")
+
+					return name:sub(1, 1) ~= "." and name ~= "node_modules"
+				end,
+				true
+			)
+
+			for i = 1, found[0] - 1 do
+				local file = normalize_path(found[i])
+
+				if file and wanted(file) and not seen[file] then
+					seen[file] = true
+					table.insert(files, file)
+				end
+			end
+		end
+
+		for open_path in pairs(self.OpenFiles) do
+			if not seen[open_path] then
+				seen[open_path] = true
+				table.insert(files, open_path)
+			end
+		end
+
+		table.sort(files)
+		return files
+	end
+
+	-- what the files of the workspace give, of the text that the editor has of the ones that are open and of what is
+	-- on disk of the others. A file is only looked at again when what it was looked at for is not what it is
+	function META:GetWorkspaceSymbols(query--[[#: string]])--[[#: List<|{name = string, kind = string, container = string | nil, path = string, range = LspRange}|>]]
+		local files = self:GetWorkspaceFiles()
+		local in_workspace = {}--[[# as Map<|string, boolean|>]]
+		local results = {}--[[# as List<|{name = string, kind = string, container = string | nil, path = string, range = LspRange, score = number, order = number}|>]]
+		query = query:lower()
+
+		for _, file in ipairs(files) do
+			in_workspace[file] = true
+			local text = self.TempFiles[file]
+			local stamp
+
+			if text then
+				stamp = text
+			else
+				local attributes = fs.get_attributes(file)
+
+				if attributes and attributes.size <= SYMBOL_FILE_LIMIT then
+					stamp = "file:" .. tostring(attributes.last_modified) .. ":" .. tostring(attributes.size)
+				end
+			end
+
+			local entry = self.SymbolIndex[file]
+
+			if stamp and (not entry or entry.stamp ~= stamp) then
+				self:Yield()
+				text = text or fs.read(file)
+				local symbols = {}--[[# as List<|any|>]]
+
+				if text then
+					local compiler = Compiler(text, "@" .. file, {parser = {skip_import = true}})
+
+					-- a file that can not be read is left as it was, which is what is wanted of one that is being typed in
+					if compiler:Lex() and compiler:Parse() then
+						flatten_symbols(build_nodes(self, compiler.Code, compiler.SyntaxTree), nil, symbols, text)
+					elseif entry then
+						symbols = entry.symbols
+					end
+				end
+
+				entry = {stamp = stamp, symbols = symbols}
+				self.SymbolIndex[file] = entry
+			end
+
+			if entry then
+				for _, symbol in ipairs(entry.symbols) do
+					-- the name of a field or a method is what is after the table that it is of, M:Method
+					local score = match_score(symbol.name, query)
+					local tail = match_score(symbol.name:match("[^%.:]*$"), query)
+
+					if tail and (not score or tail < score) then score = tail end
+
+					if score then
+						table.insert(
+							results,
+							{
+								name = symbol.name,
+								kind = symbol.kind,
+								container = symbol.container,
+								path = file,
+								range = symbol.range,
+								score = score,
+								order = #results,
+							}
+						)
+					end
+				end
+			end
+		end
+
+		-- what is not in the workspace any more is forgotten
+		for file in pairs(self.SymbolIndex) do
+			if not in_workspace[file] then self.SymbolIndex[file] = nil end
+		end
+
+		table.sort(results, function(a, b)
+			if a.score ~= b.score then return a.score < b.score end
+
+			-- what is looked for is the shorter name when more are like it, and nothing is looked for in the order of the files
+			if query == "" then return a.order < b.order end
+
+			if #a.name ~= #b.name then return #a.name < #b.name end
+
+			if a.name ~= b.name then return a.name < b.name end
+
+			return a.path < b.path
+		end)
+
+		while #results > MAX_WORKSPACE_SYMBOLS do
+			table.remove(results)
+		end
+
+		return results
 	end
 
 	-- what can be folded in a file: the blocks and the tables that are over more than one line, which fold from the line

@@ -578,6 +578,7 @@ lsp.methods["initialize"] = function(params--[[#: Params]])
 			},]]
 			documentSymbolProvider = true,
 			foldingRangeProvider = true,
+			workspaceSymbolProvider = true,
 			documentHighlightProvider = true,
 			signatureHelpProvider = {
 				triggerCharacters = {"(", ","},
@@ -971,6 +972,24 @@ do
 		end
 	end
 
+	-- the symbols of all of the files of the workspace that are like what is looked for
+	lsp.methods["workspace/symbol"] = function(params--[[#: Params]])
+		local symbols = {}
+
+		for _, symbol in ipairs(editor_helper:GetWorkspaceSymbols(params.query or "")) do
+			table.insert(
+				symbols,
+				{
+					name = symbol.name,
+					kind = symbol_kind[symbol.kind] or symbol_kind.Variable,
+					containerName = symbol.container,
+					location = {uri = to_lsp_path(symbol.path), range = symbol.range},
+				}
+			)
+		end
+
+		return symbols
+	end
 	lsp.methods["textDocument/foldingRange"] = function(params--[[#: Params]])
 		local path = to_fs_path(params.textDocument.uri)
 

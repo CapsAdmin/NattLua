@@ -111,6 +111,7 @@ test("everything the server says it can do is something it does", function()
 			},
 			documentSymbolProvider = {"textDocument/documentSymbol", {textDocument = text_document}},
 			foldingRangeProvider = {"textDocument/foldingRange", {textDocument = text_document}},
+			workspaceSymbolProvider = {"workspace/symbol", {query = ""}},
 			documentHighlightProvider = {
 				"textDocument/documentHighlight",
 				{textDocument = text_document, position = position},

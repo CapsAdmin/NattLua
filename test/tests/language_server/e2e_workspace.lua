@@ -463,6 +463,45 @@ test("a field of a type is renamed from the table that is given to a function of
 	end)
 end)
 
+test("the symbols of all of the files of the workspace are looked for, also the ones that are not open", function()
+	session(function(client)
+		client.workspace:Write("lib.nlua", "local lib = {}\nfunction lib.double(n: number) return n * 2 end\nfunction lib:Method() end\nreturn lib\n")
+		client.workspace:Write("other/util.lua", "function util_helper() end\nlocal private = 1\n")
+		assert(client.initialize_result.capabilities.workspaceSymbolProvider == true)
+		local open_text = "function in_the_editor() end\n"
+		client:Show(open(client, "main.nlua", open_text))
+
+		local function names(query)
+			local result, err = client:Request("workspace/symbol", {query = query})
+			assert(not err, json_of(err))
+			local list = {}
+
+			for _, symbol in ipairs(result) do
+				A.Uri(symbol.location.uri)
+				A.Range(symbol.location.range)
+				assert(type(symbol.kind) == "number" and symbol.kind >= 1 and symbol.kind <= 26, json_of(symbol))
+				list[#list + 1] = symbol.name .. "@" .. symbol.location.uri:match("[^/]*$")
+			end
+
+			return table.concat(list, ", "), result
+		end
+
+		-- all of the files that are not open, and the one that is as the editor has it
+		local all = names("")
+		assert(all:find("lib.double@lib.nlua", 1, true), all)
+		assert(all:find("util_helper@util.lua", 1, true), all)
+		assert(all:find("in_the_editor@main.nlua", 1, true), all)
+		assert(not all:find("private", 1, true), "a local that is for the file is not what it gives: " .. all)
+		-- what is looked for
+		local method, result = names("method")
+		assert(method == "lib:Method@lib.nlua", method)
+		-- a method is told from a function, and the place is the name of it
+		assert(result[1].kind == 6, json_of(result[1]))
+		assert(A.TextOfRange("function lib:Method() end", {start = {line = 0, character = result[1].location.range.start.character}, ["end"] = {line = 0, character = result[1].location.range["end"].character}}) == "lib:Method")
+		assert(names("zzz") == "")
+	end)
+end)
+
 test("a field that is a function is renamed, referenced and highlighted in all of the files that use it", function()
 	session(function(client)
 		client.workspace:Write("lib.nlua", LIB)

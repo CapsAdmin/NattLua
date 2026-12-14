@@ -16,6 +16,8 @@ A name that is built from literals (`META:GetSet("Name")` makes `Name`, `SetName
 
 `textDocument/foldingRange` (`GetFoldingRanges`) is made from the tokens of the syntax tree: a block folds from the line that opens it (`then`, `do`, the `)` of the arguments, `{`) to the line before the one that closes it, so that `end` stays seen. Comments of more than one line, and `--[[# ]]` blocks, fold too. Only nodes of the code of the file are walked, as the tree reaches the roots of what it imports.
 
+`workspace/symbol` (`GetWorkspaceSymbols`) looks in the files of the workspace folder, the open ones with the text of the editor: it walks the folder (not `.`-directories, `node_modules` or what the config `ignorefiles` say), parses each file that is not what it was last time (the text of an open one, the modified time and size of the others, which `ChangedOnDisk` also forgets) and keeps only the symbols of it. A file is not looked at when it is over 2 MB or when it can not be read, which keeps what it had. What it gives is what is not inside a function, without the locals that are for the file (`local fs = require()`, unless they are tables, functions or types). The best match first: the name or the part after the last `.` or `:`, what it starts with, what it has, then the letters in order; at most 500. The first query parses all of the files, which is seconds for a big project.
+
 ## Environment variables
 
 - `NATTLUA_LSP_NO_SESSION_LOG`: do not write `lsp_session_in.rpc` / `lsp_session_out.rpc` in the working directory (they grow without bound; the tests set it).
