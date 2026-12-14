@@ -29,6 +29,14 @@ local tablex = require("nattlua.other.tablex")
 local META = {}
 META.__index = META
 --[[#type META.@Name = "Narrowing"]]
+-- the refinements that variables are one of together, or what a variable is of others it was worked out of (derived)
+--[[#local type Fact = {
+	-- there is always one world at least
+	worlds = {[1] = Refinement, [number] = Refinement},
+	derived = nil | {node = Node, result = Path, left = Path | TypeObject, right = Path | TypeObject},
+	scope = any,
+	dead = boolean,
+}]]
 -- a branch of an if, and the else that is not written when it has none (implicit)
 --[[#local type Branch = {
 	env = Refinement,
@@ -53,14 +61,6 @@ META.__index = META
 	node = Node,
 	paths = List<|Path|>,
 	ctx = Context,
-}]]
--- the refinements that variables are one of together, or what a variable is of others it was worked out of (derived)
---[[#local type Fact = {
-	-- there is always one world at least
-	worlds = {[1] = Refinement, [number] = Refinement},
-	derived = nil | {node = Node, result = Path, left = Path | TypeObject, right = Path | TypeObject},
-	scope = any,
-	dead = boolean,
 }]]
 --[[#local type Counts = Map<|string, Map<|string, number|>|>]]
 --[[#type META.@SelfArgument = {

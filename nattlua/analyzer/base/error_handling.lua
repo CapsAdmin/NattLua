@@ -1,3 +1,5 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
@@ -16,6 +18,7 @@ local tostring = tostring
 local io = io
 local debug = debug
 local error = error
+local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local scopes = require("nattlua.analyzer.base.scopes")
 local Any = require("nattlua.types.any").Any
@@ -147,9 +150,11 @@ function error_handling.ReportDiagnostic(
 
 	local msg_str = error_messages.ErrorMessageToString(msg)
 
+	-- at runtime what is not there can be made in a way that is not seen, a type that is not there is a mistake
 	if
 		not _G.TEST and
 		severity == "error" and
+		current_environment.IsRuntime(self) and
 		(
 			msg_str:find(error_messages.phrases.does_not_exist, nil, true) or
 			msg_str:find(error_messages.phrases.no_key, nil, true) or

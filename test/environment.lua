@@ -188,8 +188,9 @@ end
 do
 	-- analyzes the code and returns what was reported, and the compiler. text is the highlighted source code
 	-- and line/column is where it starts, so tests can check that the right token is pointed at
-	function _G.diagnose(code, config)
-		_G.TEST = true
+	-- as_user reports with the severities the user of the checker sees, and not the ones of the tests
+	function _G.diagnose(code, config, as_user)
+		_G.TEST = not as_user
 		local compiler = nl.Compiler(code, nil, config, 3)
 		compiler:Lex()
 		compiler:Parse()

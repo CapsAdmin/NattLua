@@ -1247,3 +1247,13 @@ test("a table that does not fit a union says what differs from the member it nea
 	equal(msg:find("field \"x\"", 1, true), nil)
 	equal(msg:find("field \"kind\"", 1, true), nil)
 end)
+
+test("a type that is not there is an error, a global that is not there at runtime is a warning", function()
+	local function severity(code)
+		return diagnose(code, nil, true)[1].severity
+	end
+
+	equal(severity[[local a: UNKNOWN = true]], "error")
+	equal(severity[[local type a = UNKNOWN]], "error")
+	equal(severity[[local a = UNKNOWN_GLOBAL]], "warning")
+end)

@@ -1,3 +1,5 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+
 --[[#local type { TFunction } = import("~/nattlua/types/kinds.lua")]]
 
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]

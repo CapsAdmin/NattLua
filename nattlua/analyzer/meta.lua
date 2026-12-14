@@ -60,7 +60,6 @@ local META = class.CreateTemplate("analyzer")
 	diagnostics = {[1 .. inf] = Diagnostic},
 	diagnostics_map = false | Map<|string, true|>,
 	SuppressDiagnostics = boolean,
-	OnDiagnostic = false | function=(Analyzer, Code | nil, string, string, number, number, Node | nil, number | nil)>(),
 	expect_diagnostic = false | List<|ExpectedDiagnostic|>,
 	-- the function bodies an error was reported in, as the errors after the first in one are mostly caused by it
 	functions_with_error = Map<|Node, true|>,
@@ -115,6 +114,7 @@ local META = class.CreateTemplate("analyzer")
 	stem_types = any,
 }]]
 --[[#type META.Analyzer = META.@SelfArgument]]
+--[[#type META.@SelfArgument.OnDiagnostic = false | function=(META.Analyzer, Code | nil, string, string, number, number, Node | nil, number | nil)>()]]
 --[[#type META.CurrentTypeKind = CurrentTypeKind]]
 -- how deep calls can go before the analysis of one is cut off
 	META.max_callstack = 100
