@@ -6,6 +6,24 @@ local fs = require("nattlua.other.fs")
 -- the text after the field is renamed to RENAMED, in the file that has the cursor and in the files it imports
 local cases = {
 	{
+		name = "a string that is the key of a field is the same field as the name of it",
+		files = {
+			["main.nlua"] = {
+				before = "local t = {[\"foo\"] = 1}\nprint(t[\"foo\"], t.^foo)\nt[\"foo\"] = 2\nlocal k = \"foo\"\nprint(t[k])\n",
+				after = "local t = {[\"RENAMED\"] = 1}\nprint(t[\"RENAMED\"], t.RENAMED)\nt[\"RENAMED\"] = 2\nlocal k = \"foo\"\nprint(t[k])\n",
+			},
+		},
+	},
+	{
+		name = "the name of a field is renamed from a string that is the key of it",
+		files = {
+			["main.nlua"] = {
+				before = "local t = {foo = 1}\nprint(t[\"^foo\"])\n",
+				after = "local t = {RENAMED = 1}\nprint(t[\"RENAMED\"])\n",
+			},
+		},
+	},
+	{
 		name = "a field of a constructor is the field of the variables that have the table",
 		files = {
 			["main.nlua"] = {

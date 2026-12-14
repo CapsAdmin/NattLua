@@ -6,6 +6,14 @@ local fs = require("nattlua.other.fs")
 -- file that has it, which is main.nlua if it is not said)
 local cases = {
 	{
+		name = "a string that is the key of a field in a constructor",
+		main = "local t = {[$\"foo\"] = 1}\nprint(t.^foo)\n",
+	},
+	{
+		name = "a string that is the key of a field when it is first written",
+		main = "local t = {}\nt[$\"x\"] = 1\nprint(t.^x)\n",
+	},
+	{
 		name = "the name of a field in a constructor, and not the value of it",
 		main = "local t = {$foo = 1}\nprint(t.^foo)\n",
 	},

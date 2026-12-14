@@ -1852,30 +1852,58 @@ end
 
 -- a word that is the name of a field: after a . or a :, the key in a table that is made, or the name of a
 -- function that is a field
-local function is_field_name(token--[[#: Token]])--[[#: boolean]]
-	if token.type ~= "letter" then return false end
-
+-- the node that has the types of the tables that the token names a field of, and the name of the field, when it
+-- does. It is the name after . or :, the name of a field of a table, and a string that is all of a key: t["name"],
+-- {["name"] = 1}. A string that is written with brackets is not renamed, as what is inside is not all of it
+local function field_of(token--[[#: Token]])--[[#: any, string | nil]]
 	local node = token.parent
 	local parent = node and node.parent
 
-	if
-		parent and
-		parent.Type == "expression_binary_operator" and
-		parent.right == node and
-		parent.value and
-		(
-			parent.value.value == "." or
-			parent.value.value == ":"
-		)
-	then
-		return true
-	end
+	if not parent then return end
 
-	if node and node.Type == "sub_statement_table_key_value" and node.tokens["identifier"] == token then
-		return true
-	end
+	if token.type == "letter" then
+		if
+			parent.Type == "expression_binary_operator" and
+			parent.right == node and
+			parent.value and
+			(
+				parent.value.value == "." or
+				parent.value.value == ":"
+			)
+		then
+			return parent.left, token:GetValueString()
+		end
 
-	return false
+		if node.Type == "sub_statement_table_key_value" and node.tokens["identifier"] == token then
+			return parent, token:GetValueString()
+		end
+	elseif token.type == "string" then
+		local quote = token:GetValueString():sub(1, 1)
+
+		if quote ~= "\"" and quote ~= "'" then return end
+
+		if parent.Type == "expression_postfix_expression_index" and parent.expression == node then
+			return parent.left, token:GetStringValue()
+		end
+
+		if
+			parent.Type == "sub_statement_table_expression_value" and
+			parent.key_expression == node
+		then
+			return parent.parent, token:GetStringValue()
+		end
+	end
+end
+
+local function is_field_name(token--[[#: Token]])--[[#: boolean]]
+	return field_of(token) ~= nil
+end
+
+-- the part of a token that is the name, which is what is inside the quotes of a string
+local function field_name_range(token--[[#: Token]])--[[#: number, number]]
+	if token.type == "string" then return token.start + 1, token.stop - 1 end
+
+	return token.start, token.stop
 end
 
 -- the places that name the same field as the token does. A field is the field of the table that has it, so it
@@ -1946,16 +1974,8 @@ do
 
 	-- the tables that a field is the field of, where it is named
 	local function tables_of(token--[[#: Token]])--[[#: List<|any|>]]
-		local node = token.parent
-		local parent = node.parent
 		local tables = {}--[[# as List<|any|>]]
-		local holder
-
-		if parent and parent.Type == "expression_binary_operator" and parent.right == node then
-			holder = parent.left
-		elseif node.Type == "sub_statement_table_key_value" then
-			holder = parent
-		end
+		local holder = field_of(token)
 
 		if holder and holder.GetAssociatedTypes then
 			for _, obj in ipairs(holder:GetAssociatedTypes()) do
@@ -1967,7 +1987,7 @@ do
 	end
 
 	function META:GetFieldNames(token--[[#: Token]])--[[#: List<|{token = Token, path = string}|>]]
-		local name = token:GetValueString()
+		local _, name = field_of(token)
 		local name_key = LString(name)
 		local parents = {}
 		local seen = {}
@@ -2014,7 +2034,7 @@ do
 
 		for path, data in pairs(self.LoadedFiles) do
 			for _, other in ipairs(data.tokens) do
-				if other.type == "letter" and other:GetValueString() == name and is_field_name(other) then
+				if (other.type == "letter" or other.type == "string") and select(2, field_of(other)) == name then
 					local owners = {}
 
 					for _, tbl in ipairs(tables_of(other)) do
@@ -2083,14 +2103,16 @@ function META:GetRenameInstructions(path--[[#: string]], line--[[#: number]], ch
 
 	if is_field then
 		local names = self:GetFieldNames(token)
+		local _, field_name = field_of(token)
 
 		for _, name in ipairs(names) do
+			local start, stop = field_name_range(name.token)
 			table.insert(
 				edits,
 				{
-					start = name.token.start,
-					stop = name.token.stop,
-					from = str,
+					start = start,
+					stop = stop,
+					from = field_name,
 					to = newName,
 					path = name.path,
 				}
@@ -2177,6 +2199,8 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 
 			if node.Type == "sub_statement_table_key_value" then
 				rank = node.parent.Type == "expression_type_table" and 0 or 1
+			elseif node.parent and node.parent.Type == "sub_statement_table_expression_value" then
+				rank = node.parent.parent.Type == "expression_type_table" and 0 or 1
 			else
 				local statement = node.parent and node.parent.parent
 
@@ -2410,13 +2434,13 @@ function META:GetUpvalueHighlightRanges(path--[[#: string]], line--[[#: number]]
 
 	if not token then return end
 
-	local upvalue = token_info.FindUpvalue(token)
+	-- a name that is a field is not the variable that the statement it is in is of, local t = {foo = 1}
+	local is_field = is_field_name(token)
+	local upvalue = not is_field and token_info.FindUpvalue(token)
 	local ranges = {}
 
-	if not upvalue then
-		-- a field is in the places in this file that name the same field
-		if not is_field_name(token) then return end
-
+	-- a field is in the places in this file that name the same field
+	if is_field then
 		for _, name in ipairs(self:GetFieldNames(token)) do
 			if normalize_path(name.path) == normalize_path(path) then
 				table.insert(ranges, self:GetCode(path):SubPosToLineChar(name.token.start, name.token.stop))
@@ -2425,6 +2449,8 @@ function META:GetUpvalueHighlightRanges(path--[[#: string]], line--[[#: number]]
 
 		return ranges
 	end
+
+	if not upvalue then return end
 
 	local declaration = declaration_of(upvalue)
 
