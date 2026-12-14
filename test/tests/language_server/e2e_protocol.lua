@@ -621,6 +621,76 @@ test("a compile that is over before anyone could read it is not told of", functi
 	end
 end)
 
+local function traces_since(client, mark)
+	local list = {}
+
+	for _, message in ipairs(client:Notifications("$/logTrace", mark)) do
+		table.insert(list, message.params)
+	end
+
+	return list
+end
+
+local function find_trace(list, text)
+	for _, params in ipairs(list) do
+		if params.message:find(text, 1, true) then return params end
+	end
+end
+
+test("the server says what it does when it is asked to", function()
+	session(function(client)
+		local document = client:Open("main.nlua", DEFAULT_CODE)
+		client:Show(document)
+		client:WaitForDiagnostics(document)
+		client:Settle()
+		local hover = {textDocument = {uri = document.uri}, position = {line = 2, character = 8}}
+		assert(#traces_since(client, 0) == 0, "the server traced when it was not asked to")
+		-- a value that is not a level is not one
+		client:Notify("$/setTrace", {value = "bogus"})
+		client:Request("textDocument/hover", hover)
+		assert(#traces_since(client, 0) == 0, "a value that is not a level turned the trace on")
+		client:Notify("$/setTrace", {value = "messages"})
+		local mark = client:Mark()
+		client:Request("textDocument/hover", hover)
+		local list = traces_since(client, mark)
+		local traced = find_trace(list, "textDocument/hover")
+		assert(traced and traced.message:find("took", 1, true), json_of(list))
+		assert(traced.verbose == nil, "the details were sent when only the messages were asked for")
+		-- a compile is told of with how long it took
+		mark = client:Mark()
+		client:Type(document, DEFAULT_CODE .. "local y = 1\n")
+		assert(find_trace(traces_since(client, mark), "main.nlua in"), json_of(traces_since(client, mark)))
+		client:Notify("$/setTrace", {value = "verbose"})
+		mark = client:Mark()
+		client:Request("textDocument/hover", hover)
+		traced = find_trace(traces_since(client, mark), "textDocument/hover")
+		assert(traced and traced.verbose and traced.verbose:find("textDocument/hover", 1, true), json_of(traced))
+		client:Notify("$/setTrace", {value = "off"})
+		client:Settle()
+		mark = client:Mark()
+		client:Request("textDocument/hover", hover)
+		assert(#traces_since(client, mark) == 0, json_of(traces_since(client, mark)))
+	end)
+end)
+
+test("the server traces from the start when the editor says so in initialize", function()
+	local client = LSP.New():Start()
+	local ok, err = xpcall(function()
+		client:Initialize({trace = "messages"})
+		local document = client:Open("main.nlua", DEFAULT_CODE)
+		client:Show(document)
+		client:WaitForDiagnostics(document)
+		client:Settle()
+		assert(find_trace(traces_since(client, 0), "main.nlua in"), json_of(traces_since(client, 0)))
+		assert(client:Stop() == 0)
+	end, debug.traceback)
+
+	if not ok then
+		client:Kill()
+		error(err, 0)
+	end
+end)
+
 test("the editor is not asked to refresh anything when it did not say that it can", function()
 	session(function(client)
 		local document = client:Open("main.nlua", DEFAULT_CODE)

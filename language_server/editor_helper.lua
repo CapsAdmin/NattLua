@@ -320,7 +320,7 @@ end
 -- what the language server does when a compile has gone on for a while, and when it is over
 function META:OnCompileProgress(path--[[#: string | nil]], elapsed--[[#: number]]) end
 
-function META:OnCompileEnd() end
+function META:OnCompileEnd(path--[[#: string | nil]], elapsed--[[#: number]], reason--[[#: string | nil]]) end
 
 function META:GetTime()--[[#: number]]
 	if self.Now then return self:Now() end
@@ -685,7 +685,7 @@ function META:Recompile(
 
 	if outermost then
 		self.Compiling = false
-		self:OnCompileEnd()
+		self:OnCompileEnd(path, self:GetTime() - started, reason)
 	end
 
 	self:ReleaseUnusedFiles()

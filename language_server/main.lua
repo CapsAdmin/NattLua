@@ -198,6 +198,8 @@ local function start_job(entry)
 	-- looking at what the person changed, when nothing else is asked
 	if entry.idle then
 		active_job = {
+			method = "refreshing what was changed",
+			started = lsp.editor_helper:GetTime(),
 			co = coroutine.create(function()
 				lsp.OnIdle()
 			end),
@@ -208,6 +210,9 @@ local function start_job(entry)
 
 	active_job = {
 		id = id,
+		method = type(entry.rpc) == "table" and entry.rpc.method or "?",
+		body = entry.body,
+		started = lsp.editor_helper:GetTime(),
 		co = coroutine.create(function()
 			local rpc = entry.rpc
 
@@ -246,6 +251,22 @@ local function finish_job(response)
 
 	-- a job that is cancelled, or that failed, was left in the middle of a compile
 	lsp.EndProgress()
+
+	if active_job and lsp.trace ~= "off" then
+		local error_code = type(response) == "table" and response.error and response.error.code
+
+		lsp.Trace(
+			string.format(
+				"%s%s took %.1fms%s",
+				active_job.method,
+				active_job.id ~= nil and (" #" .. tostring(active_job.id)) or "",
+				(lsp.editor_helper:GetTime() - active_job.started) * 1000,
+				error_code and (" and ended with the error " .. tostring(error_code)) or ""
+			),
+			active_job.body and active_job.body:sub(1, 2000)
+		)
+	end
+
 	active_job = nil
 end
 

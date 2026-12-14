@@ -442,6 +442,26 @@ function lsp.RequestRefresh()
 end
 
 do
+	local levels = {off = true, messages = true, verbose = true}
+	lsp.trace = "off"--[[# as string]]
+
+	function lsp.SetTrace(value--[[#: any]])
+		if levels[value] then lsp.trace = value end
+	end
+
+	-- what the server does, for the editor to show when it is asked to ($/setTrace). The details are only sent
+	-- when it asks for all of it
+	function lsp.Trace(message--[[#: string]], verbose--[[#: string | nil]])
+		if lsp.trace == "off" then return end
+
+		lsp.Call{
+			method = "$/logTrace",
+			params = {message = message, verbose = lsp.trace == "verbose" and verbose or nil},
+		}
+	end
+end
+
+do
 	-- how long a compile goes on before the person is told of it, as most are over before it can be read
 	local progress_delay = tonumber(os.getenv("NATTLUA_LSP_PROGRESS_DELAY") or "") or 0.5
 	local progress_token--[[# as string | nil]]
@@ -481,8 +501,13 @@ do
 		}
 	end
 
-	function editor_helper:OnCompileEnd()
+	function editor_helper:OnCompileEnd(path--[[#: string | nil]], elapsed--[[#: number]], reason--[[#: string | nil]])
 		lsp.EndProgress()
+
+		-- a project that has nothing to start from was not compiled
+		if reason ~= "no entry point" then
+			lsp.Trace(string.format("compiled %s in %.0fms", path or "the project", elapsed * 1000))
+		end
 	end
 end
 
@@ -502,6 +527,7 @@ end
 
 lsp.methods["initialize"] = function(params--[[#: Params]])
 	lsp.client_capabilities = params.capabilities or {}
+	lsp.SetTrace(params.trace)
 
 	-- what is seen when the server starts, which is before the documents that are open are sent, so that the ones
 	-- that are not seen are not looked at
@@ -1216,7 +1242,7 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 	}
 end
 lsp.methods["$/setTrace"] = function(params--[[#: Params]])
-	local value = params.value
+	lsp.SetTrace(params.value)
 end
 
 do

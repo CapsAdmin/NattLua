@@ -79,6 +79,17 @@
           },
           "description": "arguments for executable"
         },
+        "nattlua.trace.server": {
+          "scope": "window",
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Traces what is said between VS Code and the NattLua language server, and has the server say what it handles and how long it takes, in the output of the NattLua client."
+        },
         "nattlua.analyzeLuaFiles": {
           "type": "boolean",
           "default": true,
