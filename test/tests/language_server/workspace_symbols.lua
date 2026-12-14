@@ -85,4 +85,50 @@ fs.write(dir .. "/lib/u.lua", "local s = \"é€\"; function go_unicode() end\n"
 local symbol = helper:GetWorkspaceSymbols("go_unicode")[1]
 equal(25, symbol.range.start.character)
 equal(35, symbol.range["end"].character)
+
+-- the files are looked at a little at a time when nothing is asked, so that what is asked for is there already
+local indexer = EditorHelper.New()
+indexer:SetWorkingDirectory(dir)
+indexer.ConfigFunction = helper.ConfigFunction
+indexer:Initialize()
+local told
+function indexer:OnSymbolIndex(files, seconds) told = files end
+assert(not indexer:HasSymbolWork())
+indexer:StartSymbolIndex()
+assert(indexer:HasSymbolWork())
+local steps = 0
+
+-- no time is more than one file in a step, and which files there are is a step of its own
+while indexer:IndexWorkspaceStep(0) do
+	steps = steps + 1
+	assert(steps < 100, "the files are not all looked at")
+end
+
+local files = helper:GetWorkspaceFiles()
+assert(steps >= #files, steps .. " steps for " .. #files .. " files")
+assert(not indexer:HasSymbolWork() and told == #files, tostring(told))
+equal(#files, indexer.SymbolFilesParsed)
+-- what is asked for after is not read again
+local parsed = indexer.SymbolFilesParsed
+assert(#indexer:GetWorkspaceSymbols("") > 0)
+equal(parsed, indexer.SymbolFilesParsed)
+-- a file that is made is looked at when the files are told to be
+fs.write(dir .. "/lib/made_later.lua", "function made_later() end\n")
+indexer:ChangedOnDisk(dir .. "/lib/made_later.lua", true)
+assert(indexer:HasSymbolWork())
+
+while indexer:IndexWorkspaceStep(0) do
+end
+
+equal(parsed + 1, indexer.SymbolFilesParsed)
+equal("Function made_later lib/made_later.lua:1", (function()
+	local list = {}
+
+	for _, symbol in ipairs(indexer:GetWorkspaceSymbols("made_later")) do
+		list[#list + 1] = symbol.kind .. " " .. symbol.name .. " " .. symbol.path:sub(#dir + 2) .. ":" .. (symbol.range.start.line + 1)
+	end
+
+	return table.concat(list, ", ")
+end)())
+equal(parsed + 1, indexer.SymbolFilesParsed)
 os.execute("rm -rf " .. dir)

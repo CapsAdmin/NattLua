@@ -511,18 +511,46 @@ do
 	end
 end
 
--- the seconds until the server has something to do if it is not asked anything
-function lsp.GetIdleDelay()--[[#: number | nil]]
-	if lsp.shutdown_requested then return nil end
+do
+	-- how long it is quiet before the files of the workspace are looked at for symbols, as what the person opened is looked at first
+	local index_delay = tonumber(os.getenv("NATTLUA_LSP_INDEX_DELAY") or "") or 0.5
+	local steps = 0
+	-- how long a step is, which what is asked for waits for
+	local STEP_SECONDS = 0.05
 
-	return editor_helper:GetNextRefreshDelay()
-end
+	-- the seconds until the server has something to do if it is not asked anything
+	function lsp.GetIdleDelay()--[[#: number | nil]]
+		if lsp.shutdown_requested then return nil end
 
--- what the server does when it is not asked anything and the person has stopped typing
-function lsp.OnIdle()
-	if lsp.shutdown_requested then return end
+		local delay = editor_helper:GetNextRefreshDelay()
 
-	if editor_helper:RefreshDirtyFiles() then lsp.RequestRefresh() end
+		if delay then return delay end
+
+		-- the files are looked at one step after the other, once it has been quiet for the first
+		if editor_helper:HasSymbolWork() then return steps == 0 and index_delay or 0 end
+
+		return nil
+	end
+
+	-- what the server does when it is not asked anything and the person has stopped typing
+	function lsp.OnIdle()
+		if lsp.shutdown_requested then return end
+
+		if editor_helper:RefreshDirtyFiles() then
+			lsp.RequestRefresh()
+
+			return
+		end
+
+		if editor_helper:HasSymbolWork() then
+			steps = steps + 1
+			editor_helper:IndexWorkspaceStep(STEP_SECONDS)
+		end
+	end
+
+	function editor_helper:OnSymbolIndex(files--[[#: number]], seconds--[[#: number]])
+		lsp.Trace(string.format("indexed %d files for symbols in %.0fms", files, seconds * 1000))
+	end
 end
 
 lsp.methods["initialize"] = function(params--[[#: Params]])
@@ -592,6 +620,12 @@ lsp.methods["initialize"] = function(params--[[#: Params]])
 end
 lsp.methods["initialized"] = function(params--[[#: Params]])
 	editor_helper:Initialize()
+
+	-- what the files of the workspace give is looked for when it is quiet, and not when it is asked for
+	if not os.getenv("NATTLUA_LSP_NO_INDEX") and editor_helper:GetWorkingDirectory() ~= "./" then
+		editor_helper:StartSymbolIndex()
+	end
+
 	local watched = (lsp.client_capabilities.workspace or {}).didChangeWatchedFiles
 
 	-- the files of the project are changed by more than the editor: git, a formatter, another editor

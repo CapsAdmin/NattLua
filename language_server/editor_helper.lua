@@ -114,6 +114,15 @@ local jit = _G.jit--[[# as jit | nil]]
 	workspace_config = nil | AnyTable,
 	-- what the files of the workspace give, by the path of the file, as it was when the text or the file was as it is
 	SymbolIndex = Map<|string, {stamp = string, symbols = List<|any|>}|>,
+	-- the files that are to be looked at for symbols when nothing else is asked, and where in them it is
+	SymbolQueue = false | List<|string|>,
+	SymbolQueueIndex = number,
+	SymbolQueueListed = boolean,
+	-- when the files were first looked at, and how many were read, which is what is told when they have all been
+	SymbolQueueStarted = number,
+	SymbolFilesParsed = number,
+	-- whether the files are looked at when nothing else is asked, which they are from when they are started
+	SymbolIndexEnabled = boolean,
 }]]
 META:GetSet("WorkingDirectory", "./")
 local format_emitter_defaults = {
@@ -199,6 +208,12 @@ function META.New()
 			OpenFiles = {}--[[# as Map<|string, boolean|>]],
 			FileVersions = {}--[[# as Map<|string, number|>]],
 			SymbolIndex = {}--[[# as Map<|string, {stamp = string, symbols = List<|any|>}|>]],
+			SymbolQueue = false--[[# as false | List<|string|>]],
+			SymbolQueueIndex = 1--[[# as number]],
+			SymbolQueueListed = false--[[# as boolean]],
+			SymbolQueueStarted = 0--[[# as number]],
+			SymbolFilesParsed = 0--[[# as number]],
+			SymbolIndexEnabled = false--[[# as boolean]],
 			VisibleFiles = {}--[[# as Map<|string, boolean|>]],
 			PublishedDiagnostics = {}--[[# as Map<|string, boolean|>]],
 			PublishedSyntaxErrors = {}--[[# as Map<|string, boolean|>]],
@@ -1469,6 +1484,9 @@ function META:ChangedOnDisk(path--[[#: string]], created_or_deleted--[[#: boolea
 		forget_modules_of(path)
 		self:MarkImportersDirty(path)
 	end
+
+	-- the files that are looked at for symbols are not the ones that there are
+	if created_or_deleted and self.SymbolIndexEnabled then self:StartSymbolIndex() end
 
 	-- a file that is new may be what an import did not find, and a file that is gone is not one that is loaded
 	if created_or_deleted or is_config then
@@ -3452,7 +3470,7 @@ do
 		return symbols
 	end
 
-	local SYMBOL_FILE_LIMIT = 2 * 1024 * 1024
+	local SYMBOL_FILE_LIMIT = 1024 * 1024
 	local MAX_WORKSPACE_SYMBOLS = 500
 
 	-- what a file gives: what is not inside a function, and not the locals that are for the file itself
@@ -3562,6 +3580,107 @@ do
 		return files
 	end
 
+	-- what a file gives, which is looked for again when the text of it is not what it was looked for in, or the file is not
+	-- what it was on disk
+	local function update_symbols(self--[[#: META.@SelfArgument]], file--[[#: string]])--[[#: {stamp = string, symbols = List<|any|>} | nil]]
+		local text = self.TempFiles[file]
+		local stamp
+
+		if text then
+			stamp = text
+		else
+			local attributes = fs.get_attributes(file)
+
+			if attributes and attributes.size <= SYMBOL_FILE_LIMIT then
+				stamp = "file:" .. tostring(attributes.last_modified) .. ":" .. tostring(attributes.size)
+			end
+		end
+
+		local entry = self.SymbolIndex[file]
+
+		if stamp and (not entry or entry.stamp ~= stamp) then
+			self:Yield()
+			text = text or fs.read(file)
+			local symbols = {}--[[# as List<|any|>]]
+
+			if text then
+				self.SymbolFilesParsed = self.SymbolFilesParsed + 1
+				local compiler = Compiler(text, "@" .. file, {parser = {skip_import = true}})
+
+				-- a file that can not be read is left as it was, which is what is wanted of one that is being typed in
+				if compiler:Lex() and compiler:Parse() then
+					flatten_symbols(build_nodes(self, compiler.Code, compiler.SyntaxTree), nil, symbols, text)
+				elseif entry then
+					symbols = entry.symbols
+				end
+			end
+
+			entry = {stamp = stamp, symbols = symbols}
+			self.SymbolIndex[file] = entry
+		end
+
+		return entry
+	end
+
+	-- Looks at the files of the workspace for what they give, when nothing is asked, so that what is asked for is there
+	-- already. It is a little at a time, as what is asked for waits for it. The files are looked at from when it is
+	-- started, which it is again when files are made or taken away
+	function META:StartSymbolIndex()
+		self.SymbolIndexEnabled = true
+		-- which files there are is looked at in the first of the steps, and not when it is started
+		self.SymbolQueue = {}
+		self.SymbolQueueListed = false
+		self.SymbolQueueIndex = 1
+		self.SymbolQueueStarted = self:GetTime()
+	end
+
+	function META:HasSymbolWork()--[[#: boolean]]
+		return self.SymbolQueue ~= false
+	end
+
+	-- what is told when all of the files have been looked at
+	function META:OnSymbolIndex(files--[[#: number]], seconds--[[#: number]]) end
+
+	-- Looks at files for as long as the time is, and at least one. Returns true if there are more
+	function META:IndexWorkspaceStep(seconds--[[#: number]])--[[#: boolean]]
+		local queue = self.SymbolQueue
+
+		if not queue then return false end
+
+		if not self.SymbolQueueListed then
+			self.SymbolQueue = self:GetWorkspaceFiles()
+			self.SymbolQueueListed = true
+
+			return true
+		end
+
+		local started = self:GetTime()
+
+		while self.SymbolQueueIndex <= #queue do
+			update_symbols(self, queue[self.SymbolQueueIndex])
+			self.SymbolQueueIndex = self.SymbolQueueIndex + 1
+
+			if self:GetTime() - started >= seconds then break end
+		end
+
+		if self.SymbolQueueIndex <= #queue then return true end
+
+		-- what is not in the workspace any more is forgotten
+		local in_workspace = {}--[[# as Map<|string, boolean|>]]
+
+		for _, file in ipairs(queue) do
+			in_workspace[file] = true
+		end
+
+		for file in pairs(self.SymbolIndex) do
+			if not in_workspace[file] then self.SymbolIndex[file] = nil end
+		end
+
+		self.SymbolQueue = false
+		self:OnSymbolIndex(#queue, self:GetTime() - self.SymbolQueueStarted)
+		return false
+	end
+
 	-- what the files of the workspace give, of the text that the editor has of the ones that are open and of what is
 	-- on disk of the others. A file is only looked at again when what it was looked at for is not what it is
 	function META:GetWorkspaceSymbols(query--[[#: string]])--[[#: List<|{name = string, kind = string, container = string | nil, path = string, range = LspRange}|>]]
@@ -3572,40 +3691,7 @@ do
 
 		for _, file in ipairs(files) do
 			in_workspace[file] = true
-			local text = self.TempFiles[file]
-			local stamp
-
-			if text then
-				stamp = text
-			else
-				local attributes = fs.get_attributes(file)
-
-				if attributes and attributes.size <= SYMBOL_FILE_LIMIT then
-					stamp = "file:" .. tostring(attributes.last_modified) .. ":" .. tostring(attributes.size)
-				end
-			end
-
-			local entry = self.SymbolIndex[file]
-
-			if stamp and (not entry or entry.stamp ~= stamp) then
-				self:Yield()
-				text = text or fs.read(file)
-				local symbols = {}--[[# as List<|any|>]]
-
-				if text then
-					local compiler = Compiler(text, "@" .. file, {parser = {skip_import = true}})
-
-					-- a file that can not be read is left as it was, which is what is wanted of one that is being typed in
-					if compiler:Lex() and compiler:Parse() then
-						flatten_symbols(build_nodes(self, compiler.Code, compiler.SyntaxTree), nil, symbols, text)
-					elseif entry then
-						symbols = entry.symbols
-					end
-				end
-
-				entry = {stamp = stamp, symbols = symbols}
-				self.SymbolIndex[file] = entry
-			end
+			local entry = update_symbols(self, file)
 
 			if entry then
 				for _, symbol in ipairs(entry.symbols) do
@@ -3633,11 +3719,12 @@ do
 			end
 		end
 
-		-- what is not in the workspace any more is forgotten
+		-- what is not in the workspace any more is forgotten, and all of the files have been looked at
 		for file in pairs(self.SymbolIndex) do
 			if not in_workspace[file] then self.SymbolIndex[file] = nil end
 		end
 
+		self.SymbolQueue = false
 		table.sort(results, function(a, b)
 			if a.score ~= b.score then return a.score < b.score end
 

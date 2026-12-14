@@ -502,6 +502,29 @@ test("the symbols of all of the files of the workspace are looked for, also the 
 	end)
 end)
 
+test("the files of the workspace are looked at for symbols when nothing is asked, and told when it is done", function()
+	local client = LSP.New({env = {NATTLUA_LSP_INDEX_DELAY = "0.05"}}):Start()
+	local ok, err = xpcall(function()
+		client.workspace:Write("lib.nlua", "local lib = {}\nfunction lib.double(n: number) return n * 2 end\nreturn lib\n")
+		client.workspace:Write("other/util.lua", "function util_helper() end\n")
+		client:Initialize({trace = "messages"})
+		-- no one asked for anything
+		local traced = client:WaitForNotification("$/logTrace", function(params)
+			return params.message:find("indexed", 1, true) ~= nil
+		end, 10)
+		assert(traced, "the files were not looked at when nothing was asked")
+		assert(traced.params.message:find("indexed 2 files", 1, true), traced.params.message)
+		local result, request_err = client:Request("workspace/symbol", {query = "util_helper"})
+		assert(not request_err and #result == 1 and result[1].name == "util_helper", json_of(result))
+		assert(client:Stop() == 0)
+	end, debug.traceback)
+
+	if not ok then
+		client:Kill()
+		error(err, 0)
+	end
+end)
+
 test("a field that is a function is renamed, referenced and highlighted in all of the files that use it", function()
 	session(function(client)
 		client.workspace:Write("lib.nlua", LIB)

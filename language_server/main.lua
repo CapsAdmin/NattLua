@@ -198,7 +198,7 @@ local function start_job(entry)
 	-- looking at what the person changed, when nothing else is asked
 	if entry.idle then
 		active_job = {
-			method = "refreshing what was changed",
+			method = "idle work",
 			started = lsp.editor_helper:GetTime(),
 			co = coroutine.create(function()
 				lsp.OnIdle()
