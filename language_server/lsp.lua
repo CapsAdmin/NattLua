@@ -679,7 +679,8 @@ lsp.methods["textDocument/didClose"] = function(params--[[#: Params]])
 	editor_helper:CloseFile(path)
 end
 lsp.methods["textDocument/didChange"] = function(params--[[#: Params]])
-	editor_helper:UpdateFile(to_fs_path(params.textDocument.uri), params.contentChanges[1].text)
+	-- every change is the whole text, and they are applied in order
+	editor_helper:UpdateFile(to_fs_path(params.textDocument.uri), params.contentChanges[#params.contentChanges].text)
 end
 lsp.methods["textDocument/didSave"] = function(params--[[#: Params]])
 	editor_helper:SaveFile(to_fs_path(params.textDocument.uri))

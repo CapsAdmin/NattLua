@@ -107,6 +107,30 @@ test("a .lua file is analyzed without any configuration, as its own entry point"
 	end)
 end)
 
+test("a change that has more than one text is the last of them", function()
+	session(function(client)
+		local document = open(client, "main.nlua", "local a: string = 1\n")
+		assert(#document.diagnostics > 0)
+		document.since = #client.inbox
+		-- an editor can batch what was typed in one notification, and they are applied in order
+		client:Notify(
+			"textDocument/didChange",
+			{
+				textDocument = {uri = document.uri, version = 2},
+				contentChanges = {{text = "local a: string = 1\n"}, {text = "local a: string = \"x\"\n"}},
+			}
+		)
+		local diagnostics = client:WaitForDiagnostics(document, function(diagnostics)
+			for _, diagnostic in ipairs(diagnostics) do
+				if diagnostic.severity == 1 then return false end
+			end
+
+			return true
+		end, 8)
+		assert(diagnostics, "the first of the texts was what was analyzed")
+	end)
+end)
+
 test("a diagnostic message has no compiler stack trace unless it is asked for", function()
 	session(function(client)
 		local document = open(client, "main.nlua", "local b: string = 1\n")
