@@ -41,6 +41,8 @@ return function()
 	--[[#type META.@SelfArgument.last_newline_index = false | number]]
 	--[[#type META.@SelfArgument.force_newlines = false | List<|boolean|>]]
 	--[[#type META.@SelfArgument.during_comment_type = false | number]]
+	-- where the --[[# that was written last is, in out
+	--[[#type META.@SelfArgument.comment_type_opener = false | number]]
 	--[[#type META.@SelfArgument.is_call_expression = boolean]]
 	--[[#type META.@SelfArgument.inside_call_expression = boolean]]
 	--[[#type META.@SelfArgument.OnEmitStatement = false | Function]]
@@ -235,6 +237,11 @@ return function()
 			if index and line then self.out[index] = line:sub(2) end
 		end
 
+		-- --[[# and not the ]] that closes one, which are both whitespace
+		local function is_opening_escape(token--[[#: Token]])
+			return token.type == "comment_escape" and token:GetValueString():sub(1, 2) == "--"
+		end
+
 		function META:EmitToken(token--[[#: Token]], translate--[[#: any]])
 			if
 				self.config.extra_indent and
@@ -292,12 +299,36 @@ return function()
 
 			if token:HasWhitespace() then
 				local whitespace = token:GetWhitespace()
+				-- the comments above a --[[# are whitespace of the first token in it, so a --[[# that was just written is
+				-- taken back, and written again where the one of the source is
+				local reopen = false
+
+				if self.comment_type_opener == self.i - 1 then
+					local has_comment = false
+
+					for _, wtoken in ipairs(whitespace) do
+						if wtoken.type == "line_comment" or wtoken.type == "multiline_comment" then
+							has_comment = true
+						elseif is_opening_escape(wtoken) then
+							if has_comment then
+								reopen = true
+								self.i = self.i - 1
+							end
+
+							break
+						end
+					end
+				end
 
 				if self.config.pretty_print == true then
 					do
 						for i, wtoken in ipairs(whitespace) do
 							if not self:ShouldEmitComment(wtoken) then
 
+							elseif reopen and is_opening_escape(wtoken) then
+								reopen = false
+								self:EmitNonSpace("--[[#")
+								self.comment_type_opener = self.i - 1
 							elseif wtoken.type == "line_comment" then
 								local start = i
 
@@ -342,7 +373,11 @@ return function()
 					end
 				else
 					for _, wtoken in ipairs(whitespace) do
-						if wtoken.type ~= "comment_escape" and self:ShouldEmitComment(wtoken) then
+						if reopen and is_opening_escape(wtoken) then
+							reopen = false
+							self:EmitNonSpace("--[[#")
+							self.comment_type_opener = self.i - 1
+						elseif wtoken.type ~= "comment_escape" and self:ShouldEmitComment(wtoken) then
 							self:EmitWhitespace(wtoken)
 						end
 					end
@@ -435,6 +470,7 @@ return function()
 			"pre_toggle_level",
 			"emitting_function_signature",
 			"during_comment_type",
+			"comment_type_opener",
 		}
 
 		-- how long a node is when it is emitted on one line, which is only about the node and not about how
@@ -2361,7 +2397,8 @@ return function()
 			if self.config.comment_type_annotations then
 				if not self.during_comment_type or self.during_comment_type == 0 then
 					self:EmitNonSpace("--[[#")
-					emitted = #self.out
+					emitted = self.i - 1
+					self.comment_type_opener = emitted
 				end
 
 				self.during_comment_type = self.during_comment_type or 0
@@ -2373,6 +2410,10 @@ return function()
 
 		function META:StopEmittingInvalidLuaCode(emitted--[[#: false | number]])
 			if emitted then
+				-- it is not where it was written first when there were comments above it
+				emitted = self.comment_type_opener--[[# as number]]
+				self.comment_type_opener = false
+
 				if self:GetPrevChar() == B("]") then self:Emit(" ") end
 
 				local needs_escape = false
@@ -2712,6 +2753,7 @@ return function()
 				last_non_space_index = false,
 				force_newlines = false,
 				during_comment_type = false,
+				comment_type_opener = false,
 				during_comment_type = false,
 				is_call_expression = false,
 				inside_call_expression = false,

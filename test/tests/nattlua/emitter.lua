@@ -1196,3 +1196,14 @@ check(
 -- the do end of a short function with a block is kept
 check({pretty_print = true}, "foo(||-> do\n    return 1\nend)")
 check({type_annotations = true}, [[local type T = {readonly Type = string, readonly = number}]])
+
+do
+	-- the comments above a type block stay above it, and the ones in it stay in it
+	local config = {pretty_print = true, comment_type_annotations = true}
+	check(config, "-- a comment\n--[[#type x = number]]")
+	check(config, "local y = 2 -- a comment\n--[[#type x = number]]")
+	check(config, "--[[multi]]\n--[[#type x = number]]")
+	check(config, "-- a comment\n--[[#-- another\ntype x = number]]", "-- a comment\n--[[#-- another\ntype x = number]]")
+	check(config, "--[[#type x = number]]\n-- a comment\n--[[#type y = number]]")
+	check(config, "-- a comment\n--[=[#type x = \"]]\"]=]")
+end
