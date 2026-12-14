@@ -12,10 +12,6 @@ local table_insert = _G.table.insert
 local META = require("nattlua.analyzer.meta")
 local scopes = {}
 
-META:AddInitializer(function(self)
-	self.scope_stack = {}
-	self.upvalue_position = 0--[[# as number]]
-end)
 
 function scopes.PushScope(self--[[#: Analyzer]], scope--[[#: LexicalScope]])--[[#: LexicalScope]]
 	table_insert(self.scope_stack, self.scope)

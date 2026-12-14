@@ -76,7 +76,7 @@ return {
 			return
 		end
 
-		local max_iterations = self.max_loop_iterations or 32
+		local max_iterations = 32
 		local count = 0
 		local loop_scope = control_flow.PushLoopContext(self, statement, obj)
 

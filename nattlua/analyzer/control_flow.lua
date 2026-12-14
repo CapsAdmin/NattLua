@@ -507,11 +507,6 @@ function control_flow.AssertError(
 	level--[[#: number]],
 	no_report--[[#: boolean | nil]]
 )
-	self.lua_assert_error_thrown = {
-		msg = msg,
-		obj = obj,
-	}
-
 	if obj:IsTruthy() then
 		scopes.GetScope(self):UncertainReturn()
 	else
@@ -526,7 +521,6 @@ function control_flow.AssertError(
 end
 
 function control_flow.ThrowError(self--[[#: Analyzer]], msg, level--[[#: number]])
-	self.lua_error_thrown = msg
 	analyzer_state.PushCurrentExpression(
 		self,
 		(

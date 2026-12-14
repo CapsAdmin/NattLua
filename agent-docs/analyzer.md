@@ -12,7 +12,8 @@ Writes to tables and upvalues are not applied to the object directly; they are r
 
 The analyzer object is mostly state. What is done with it are module functions that take it, `function scopes.GetScope(self: Analyzer)`, imported as a module and called as `scopes.GetScope(self)`, so that each file can be checked alone. A function is added to the module it belongs to, not to the class.
 
-- The class (`meta.lua`) is made with the context values, and `analyzer.lua` requires the modules that add state to it. It keeps the dispatch of statements and expressions, and `Call`, `IndexOperator` and `NewIndexOperator`, which the types and the modules they require call back through `self` to not make a require cycle.
+- All state of the analyzer is declared and initialized in `meta.lua` (`META.New`), a module does not add fields of its own. The context value stacks are added by the module that pushes to them (`SetupContextValue`).
+- `analyzer.lua` keeps the dispatch of statements and expressions, and `Call`, `IndexOperator` and `NewIndexOperator`, which the types and the modules they require call back through `self` to not make a require cycle.
 - Type function code (`analyzer function`, `§`) gets the modules it mentions as locals, listed in `parser/statements.lua`.
 - What the types load early (`base/upvalue.lua`, `base/current_environment.lua`) can only require modules that do not require the types. A cycle there does not fail at runtime, the self-check reports `cannot index nil` in `types/`.
 

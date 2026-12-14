@@ -50,22 +50,6 @@ end
 
 local META = require("nattlua.analyzer.meta")
 local error_handling = {}
---[[#type META.diagnostics = {
-	[1 .. inf] = {
-		node = any,
-		start = number,
-		stop = number,
-		msg = string,
-		severity = "warning" | "error",
-		traceback = string,
-	},
-}]]
-
-META:AddInitializer(function(self)
-	self.diagnostics = {}
-	self.constant_expression_warnings = {}
-	self.constant_expression_warnings_ordered = {}
-end)
 
 function error_handling.Assert(
 	self--[[#: Analyzer]],

@@ -8,16 +8,6 @@ local Table = require("nattlua.types.table").Table
 local META = require("nattlua.analyzer.meta")
 local environment = {}
 
-META:AddInitializer(function(self)
-	self.default_environment = {
-		runtime = Table(),
-		typesystem = Table(),
-	}
-	self.environments = {runtime = {}, typesystem = {}}
-	self.environments_head = {runtime = {}, typesystem = {}}
-	self.environment_nodes = {}
-end)
-
 do -- environment
 	do
 		function environment.SetEnvironmentOverride(

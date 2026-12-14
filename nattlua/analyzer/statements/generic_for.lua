@@ -154,7 +154,7 @@ return {
 
 			if brk then break end
 
-			if i == (self.max_iterations or 1000) and current_environment.IsRuntime(self) then
+			if i == 1000 and current_environment.IsRuntime(self) then
 				error_handling.Error(self, error_messages.too_many_iterations())
 			end
 		end

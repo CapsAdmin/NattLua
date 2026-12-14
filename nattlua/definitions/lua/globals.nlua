@@ -551,7 +551,6 @@ end
 analyzer function type(obj: any)
 	-- what the type of it is compared to says what it is, any is any of them
 	if obj.Type == "any" or obj.Type == "union" then
-		analyzer.type_checked = obj
 		local copy = types.Union()
 		copy:SetUpvalue(obj:GetUpvalue())
 

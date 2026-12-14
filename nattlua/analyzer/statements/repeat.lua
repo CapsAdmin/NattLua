@@ -14,7 +14,7 @@ return {
 		-- the body is run at least once, and the until condition after it, which sees the locals of the body and only says
 		-- whether it is run again
 		local loop_scope = control_flow.PushLoopContext(self, statement, True())
-		local max_iterations = self.max_loop_iterations or 32
+		local max_iterations = 32
 		local count = 0
 
 		local returns = loop_scope:GetNearestFunctionScope().returns

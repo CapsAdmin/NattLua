@@ -38,12 +38,8 @@ type debug = {
 }
 
 analyzer function debug.setfenv(val: Function, table: Table)
-	if val and (val:IsLiteral() or val.Type == "function") then
-		if val.Type == "number" then
-			environment.SetEnvironmentOverride(analyzer, analyzer.environment_nodes[val:GetData()], table, "runtime")
-		elseif val:GetFunctionBodyNode() then
-			environment.SetEnvironmentOverride(analyzer, val:GetFunctionBodyNode(), table, "runtime")
-		end
+	if val and val.Type == "function" and val:GetFunctionBodyNode() then
+		environment.SetEnvironmentOverride(analyzer, val:GetFunctionBodyNode(), table, "runtime")
 	end
 end
 

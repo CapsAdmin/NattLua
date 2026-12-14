@@ -16,10 +16,6 @@ local debug_getinfo = _G.debug.getinfo
 local META = require("nattlua.analyzer.meta")
 local call_stack = {}
 
-META:AddInitializer(function(self)
-	self.call_stack_map = {}
-	self.recursively_called = {}
-end)
 
 do
 	local push, get, get_offset, pop, get_stack = META:SetupContextValue("call_stack")
@@ -32,7 +28,6 @@ do
 		return get_offset(self, level or 1)
 	end
 
-	META.max_callstack = 100
 	META.max_recursion_unrolls = 25
 
 	-- copies of a function (like the ones made when a table is passed to an any call) are the same function
