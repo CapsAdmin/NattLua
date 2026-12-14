@@ -1,1 +1,1 @@
-{"root":["./src/call_log.ts","./src/extension.ts","./src/folder_client.ts","./src/formatter.ts","./src/settings.ts","./src/vscode-variables.ts"],"version":"5.8.2"}
+{"root":["./src/call_log.ts","./src/check.ts","./src/extension.ts","./src/folder_client.ts","./src/formatter.ts","./src/server_state.test.ts","./src/server_state.ts","./src/settings.ts","./src/status_bar.ts","./src/vscode-variables.ts"],"version":"5.8.2"}

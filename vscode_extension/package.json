@@ -134,6 +134,36 @@
           "description": "Whether to automatically remove unused local variables and functions when saving a file."
         }
       }
+    },
+    "commands": [
+      {
+        "command": "nattlua.restartServer",
+        "title": "Restart Server",
+        "category": "NattLua"
+      },
+      {
+        "command": "nattlua.showOutput",
+        "title": "Show Output",
+        "category": "NattLua"
+      },
+      {
+        "command": "nattlua.checkFile",
+        "title": "Check Current File",
+        "category": "NattLua"
+      },
+      {
+        "command": "nattlua.showMenu",
+        "title": "Show Menu",
+        "category": "NattLua"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "nattlua.checkFile",
+          "when": "editorLangId == nattlua || editorLangId == lua"
+        }
+      ]
     }
   },
   "scripts": {
@@ -141,7 +171,7 @@
     "compile": "tsc -b",
     "watch": "tsc -b -w",
     "build": "yarn vsce package",
-    "test": "sh ./scripts/e2e.sh"
+    "test": "tsc -b && node --test out/*.test.js"
   },
   "dependencies": {
     "concat-map": "^0.0.2",

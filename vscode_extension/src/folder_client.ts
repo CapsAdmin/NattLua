@@ -1,5 +1,5 @@
 import {
-  CancellationToken, FormattingOptions, languages, OutputChannel, Range, TextDocument, window, WorkspaceFolder,
+  CancellationToken, EventEmitter, FormattingOptions, languages, OutputChannel, Range, TextDocument, window, WorkspaceFolder,
 } from "vscode";
 import {
   CloseAction,
@@ -14,6 +14,7 @@ import * as fs from "fs";
 import { CallLog } from "./call_log";
 import { formatDocumentWithProcess, FormatterMode } from "./formatter";
 import { getArguments, getConfig, getExecutable, getWorkingDirectory } from "./settings";
+import { ServerState, ServerStatus } from "./server_state";
 
 export type Outputs = {
   lsp: OutputChannel;
@@ -43,6 +44,10 @@ export class FolderClient {
   private restartTimer: NodeJS.Timeout | undefined;
   private startPromise: Promise<void> | undefined;
   private stopped = false;
+  private state: ServerState = "stopped";
+  private detail: string | undefined;
+  private readonly stateChanged = new EventEmitter<void>();
+  public readonly onDidChangeState = this.stateChanged.event;
   private readonly decorationType = window.createTextEditorDecorationType({
     backgroundColor: "rgba(255, 255, 0, 0.2)",
   });
@@ -51,6 +56,12 @@ export class FolderClient {
     const scope = { folder };
     this.label = folder ? `[${folder.name}] ` : "";
     this.callLog = new CallLog(outputs.calls, this.label);
+    // what the server works on is told by it, and it is only that while it is running
+    this.callLog.onProgress = (kind, message) => {
+      if (this.state === "ready" || this.state === "analyzing") {
+        this.setState(kind === "begin" ? "analyzing" : "ready", kind === "begin" ? message : undefined);
+      }
+    };
 
     const pattern = folder ? `${folder.uri.fsPath.replace(/\\/g, "/")}/**/*` : undefined;
     // the plain lua files are the ones of the language of another extension unless they are asked for
@@ -73,6 +84,7 @@ export class FolderClient {
       },
       closed: () => {
         this.log("LSP connection closed.");
+        this.setState("starting");
         this.scheduleRestart("connection closed");
         return { action: CloseAction.DoNotRestart };
       },
@@ -188,6 +200,29 @@ export class FolderClient {
     });
   }
 
+  private setState(state: ServerState, detail?: string) {
+    if (this.state === state && this.detail === detail) {
+      return;
+    }
+
+    this.state = state;
+    this.detail = detail;
+    this.stateChanged.fire();
+  }
+
+  public status(): ServerStatus {
+    return { name: this.folder?.name ?? "", state: this.state, detail: this.detail };
+  }
+
+  // whether the document is one of this server
+  public matches(document: TextDocument): boolean {
+    return languages.match(this.selector, document) > 0;
+  }
+
+  public showClientOutput() {
+    this.client.outputChannel.show(true);
+  }
+
   private log(message: string) {
     this.outputs.lsp.appendLine(`${this.label}${message}`);
   }
@@ -215,6 +250,7 @@ export class FolderClient {
     if (this.restartTimestamps.length >= MAX_SERVER_RESTARTS) {
       const message = `${this.label}NattLua server restart limit reached (${MAX_SERVER_RESTARTS} retries in ${SERVER_RESTART_WINDOW_MS / 1000} seconds).`;
       this.log(message);
+      this.setState("failed");
       window.showErrorMessage(message);
       return;
     }
@@ -243,11 +279,19 @@ export class FolderClient {
 
     this.startPromise = (async () => {
       this.log(`Starting NattLua server (${reason})`);
+      this.setState("starting");
 
       try {
         await this.client.start();
-        this.log(`NattLua server started successfully (${reason})`);
-        this.sendVisibleEditors();
+
+        // the start can be over after the connection was closed, and what is told of that is not that it is ready
+        if (this.client.isRunning() && this.state === "starting") {
+          this.log(`NattLua server started successfully (${reason})`);
+          this.setState("ready");
+          this.sendVisibleEditors();
+        } else {
+          this.log(`NattLua server was closed when it started (${reason})`);
+        }
       } catch (err: any) {
         const message = err?.message || String(err);
         this.log(`NattLua failed to start (${reason}): ${message}`);
@@ -269,6 +313,7 @@ export class FolderClient {
     }
 
     this.decorationType.dispose();
+    this.setState("stopped");
 
     try {
       if (this.client.isRunning()) {

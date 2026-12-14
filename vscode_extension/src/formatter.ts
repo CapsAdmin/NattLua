@@ -1,7 +1,6 @@
 import { CancellationToken, Range, TextDocument, TextEdit } from "vscode";
 import { ChildProcessWithoutNullStreams, spawn } from "child_process";
-import { basename } from "path";
-import { folderOf, getArguments, getConfig, getExecutable, getWorkingDirectory, resolve } from "./settings";
+import { deriveSubcommandArguments, folderOf, getArguments, getConfig, getExecutable, getWorkingDirectory, resolve } from "./settings";
 
 export type FormatterMode = "process" | "lsp" | "auto";
 
@@ -22,18 +21,12 @@ const deriveFormatterInvocation = (document: TextDocument): FormatterInvocation 
   const baseArgs = formatterArgumentsSetting.length > 0
     ? formatterArgumentsSetting.map(arg => resolve(arg, scope))
     : getArguments(scope);
-  const args = [...baseArgs];
+  const args = formatterArgumentsSetting.length > 0
+    ? [...baseArgs]
+    : deriveSubcommandArguments(baseArgs, executable, "fmt");
 
-  if (formatterArgumentsSetting.length === 0) {
-    const lspArgIndex = args.lastIndexOf("lsp");
-
-    if (lspArgIndex >= 0) {
-      args[lspArgIndex] = "fmt";
-    } else if (basename(executable).toLowerCase().includes("nattlua")) {
-      args.push("fmt");
-    } else {
-      return undefined;
-    }
+  if (!args) {
+    return undefined;
   }
 
   args.push("-");

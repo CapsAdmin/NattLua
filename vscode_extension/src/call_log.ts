@@ -62,6 +62,9 @@ export class CallLog {
   public readonly clientToServer = createMessageParser(message => this.log("client->server", message));
   public readonly serverToClient = createMessageParser(message => this.log("server->client", message));
 
+  // told when the server says that it begins and ends what it works on, which is what the status bar shows
+  public onProgress: ((kind: "begin" | "end", message?: string) => void) | undefined;
+
   constructor(private readonly output: OutputChannel, private readonly label: string) {}
 
   private line(text: string) {
@@ -114,6 +117,14 @@ export class CallLog {
         const method = pending?.method ? ` method=${pending.method}` : "";
         this.line(`[CANCEL] ${direction} id=${cancelledId ?? "?"}${method} bytes=${message.size}`);
         return;
+      }
+
+      if (direction === "server->client" && payload.method === "$/progress") {
+        const value = payload.params?.value;
+
+        if (value?.kind === "begin" || value?.kind === "end") {
+          this.onProgress?.(value.kind, value.message);
+        }
       }
 
       this.line(`[NOTIFY] ${direction} method=${payload.method} bytes=${message.size}`);
