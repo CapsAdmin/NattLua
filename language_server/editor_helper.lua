@@ -3204,7 +3204,7 @@ function META:GetReferences(
 end
 
 do
-	local function build_nodes(self--[[#: META.@SelfArgument]], path--[[#: string]], node--[[#: any]])--[[#: List<|Symbol|>]]
+	local function build_nodes(self--[[#: META.@SelfArgument]], code--[[#: Code]], node--[[#: any]])--[[#: List<|Symbol|>]]
 		if not node then return {} end
 
 		local symbols = {}
@@ -3236,8 +3236,6 @@ do
 			local start, stop = n:GetStartStop()
 
 			if not start then return end
-
-			local code = self:GetCode(path)
 
 			local function range_of(start--[[#: number]], stop--[[#: number]])
 				local range_data = code:SubPosToLineChar(start, stop)
@@ -3291,6 +3289,28 @@ do
 						current_symbols,
 						child.tokens["identifier"]
 					)
+				elseif child.Type == "statement_function" and child.expression then
+					local expression = child.expression
+					local ok, rendered = pcall(expression.Render, expression)
+					local is_method = expression.Type == "expression_binary_operator" and
+						expression.value and
+						expression.value.value == ":"
+					-- the name of a function that is a field of a table is all of it, a.b:c, and not what is of the last operator
+					local name_node = expression
+
+					if expression.Type == "expression_binary_operator" and expression.left and expression.right then
+						local leftmost = expression
+
+						while leftmost.left do
+							leftmost = leftmost.left
+						end
+
+						local name_start = leftmost:GetStartStop()
+						local _, name_stop = expression.right:GetStartStop()
+						name_node = {start = name_start, stop = name_stop}
+					end
+
+					symbol = add_symbol(ok and rendered or nil, is_method and "Method" or "Function", child, current_symbols, name_node)
 				elseif
 					child.Type == "statement_local_assignment" or
 					child.Type == "statement_assignment"
@@ -3501,7 +3521,7 @@ do
 
 		if not root_node then return {} end
 
-		return build_nodes(self, path, root_node)
+		return build_nodes(self, self:GetCode(path), root_node)
 	end
 end
 
