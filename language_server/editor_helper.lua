@@ -2166,6 +2166,50 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 		return nil
 	end
 
+	-- a field is declared where it is said what it is: in the type of the table, or in the table when it is made, or
+	-- where it is first written
+	if is_field_name(token) then
+		local best, best_rank
+
+		for _, name in ipairs(self:GetFieldNames(token)) do
+			local node = name.token.parent
+			local rank = 3
+
+			if node.Type == "sub_statement_table_key_value" then
+				rank = node.parent.Type == "expression_type_table" and 0 or 1
+			else
+				local statement = node.parent and node.parent.parent
+
+				if statement and statement.Type == "statement_function" then
+					rank = 2
+				elseif statement and statement.Type == "statement_assignment" then
+					for _, left in ipairs(statement.left) do
+						if left == node.parent then rank = 2 end
+					end
+				end
+			end
+
+			if
+				not best or
+				rank < best_rank or
+				(
+					rank == best_rank and
+					name.path == best.path and
+					name.token.start < best.token.start
+				)
+			then
+				best = name
+				best_rank = rank
+			end
+		end
+
+		-- a field that is only read in the code that is looked at is declared elsewhere, like in what is built in
+		if best and best_rank < 3 then
+			local code = best.token.parent.Code
+			return create_source_node(code:GetName(), code:GetString(), best.token.start, best.token.stop)
+		end
+	end
+
 	-- a variable is made where it is declared, which is told by the variable and not by the type that
 	-- it has, as the type of many variables is the same
 	if token.type == "letter" then
