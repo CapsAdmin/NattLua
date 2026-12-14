@@ -1081,27 +1081,104 @@ lsp.methods["textDocument/rename"] = function(params--[[#: Params]])
 
 	local lsp_path = to_lsp_path(params.textDocument.uri)
 	local line, character = byte_position(fs_path, params.position)
-	local instructions = editor_helper:GetRenameInstructions(fs_path, line, character, params.newName)
+	local instructions, notes = editor_helper:GetRenameInstructions(fs_path, line, character, params.newName)
 
 	if not instructions then return {} end
 
+	notes = notes or {}
+	-- what is generated, the strings and the names that the name is made of, is not as certain as the places that
+	-- name it. A client that can ask whether to make these changes is given them to ask about, and one that can not
+	-- is not given them
+	local workspace_edit = (lsp.client_capabilities.workspace or {}).workspaceEdit or {}
+	local can_confirm = workspace_edit.documentChanges and workspace_edit.changeAnnotationSupport
 	-- a field is in the files that use it, a variable is in the file that has it
-	local changes = {}
+	local files = {}
+	local order = {}
+	local skipped = {}
 
 	for _, edit in ipairs(instructions) do
-		local target = edit.path and to_lsp_path(edit.path) or lsp_path
-		local code = editor_helper:GetCode(edit.path or fs_path)
-		changes[target] = changes[target] or {}
+		local generated = edit.group == "generated"
+		local source = edit.path or fs_path
+		local code = editor_helper:GetCode(source)
+		local range = get_range(code, edit.start, edit.stop)
+
+		if generated and not can_confirm then
+			table.insert(skipped, (source:match("[^/]*$")) .. ":" .. (range.start.line + 1))
+		else
+			local target = edit.path and to_lsp_path(edit.path) or lsp_path
+
+			if not files[target] then
+				files[target] = {path = source, edits = {}}
+				table.insert(order, target)
+			end
+
+			table.insert(
+				files[target].edits,
+				{range = range, newText = edit.to, annotationId = generated and "generated" or nil}
+			)
+		end
+	end
+
+	if skipped[1] then
+		table.sort(skipped)
+		local shown = {}
+
+		for i = 1, math.min(#skipped, 5) do
+			shown[i] = skipped[i]
+		end
+
 		table.insert(
-			changes[target],
+			notes,
+			#skipped .. " places that are made of the same string as this name were not renamed: " .. table.concat(shown, ", ") .. (#skipped > #shown and (" and " .. (#skipped - #shown) .. " more") or "")
+		)
+	end
+
+	for _, note in ipairs(notes) do
+		lsp.ShowMessage("warning", "NattLua rename: " .. note)
+	end
+
+	if not can_confirm then
+		local changes = {}
+
+		for _, target in ipairs(order) do
+			changes[target] = files[target].edits
+		end
+
+		return {changes = changes}
+	end
+
+	local document_changes = {}
+	local has_generated = false
+
+	for _, target in ipairs(order) do
+		for _, edit in ipairs(files[target].edits) do
+			if edit.annotationId then has_generated = true end
+		end
+
+		table.insert(
+			document_changes,
 			{
-				range = get_range(code, edit.start, edit.stop),
-				newText = edit.to,
+				textDocument = {
+					uri = target,
+					version = editor_helper.FileVersions[path_normalize(files[target].path)] or json.null,
+				},
+				edits = files[target].edits,
 			}
 		)
 	end
 
-	return {changes = changes}
+	return {
+		documentChanges = document_changes,
+		changeAnnotations = has_generated and
+			{
+				generated = {
+					label = "Names that are made of the same string",
+					description = "A string and the names that are made with it, like the SetName and GetName of GetSet(\"Name\")",
+					needsConfirmation = true,
+				},
+			} or
+			nil,
+	}
 end
 lsp.methods["textDocument/definition"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)

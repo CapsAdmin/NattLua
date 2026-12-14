@@ -368,6 +368,75 @@ test("a file with a name that has spaces and characters of more than a byte is a
 	end)
 end)
 
+-- a field that is made by a function from a string that it is given, as GetSet is
+local HELPER = "local META = {}\nMETA.__index = META\nlocal function GetSet(meta, name, default)\n\tmeta[name] = default\n\tmeta[\"Get\" .. name] = function(self) return self[name] end\nend\nGetSet(META, \"Origin\", false)\nlocal obj = setmetatable({}, META)\n"
+local HELPER_USES = "print(obj.Origin)\nprint(obj:GetOrigin())\n"
+
+test("what is made of the same string as a field is asked about when it is renamed, if the editor can ask", function()
+	local client = LSP.New():Start()
+	local ok, err = xpcall(function()
+		client:Initialize({
+			capabilities = {
+				workspace = {workspaceEdit = {documentChanges = true, changeAnnotationSupport = {groupsOnLabel = false}}},
+			},
+		})
+		local text = HELPER .. HELPER_USES
+		local document = client:Open("main.nlua", text, {version = 4})
+		client:Show(document)
+		client:WaitForDiagnostics(document)
+		local result, rename_err = client:Request(
+			"textDocument/rename",
+			{textDocument = {uri = document.uri}, position = A.PositionOf(text, "obj.|Origin"), newName = "Source"}
+		)
+		assert(not rename_err, json_of(rename_err))
+		assert(result.changes == nil, "the editor said that it asks, and was given changes: " .. json_of(result))
+		assert(result.changeAnnotations.generated.needsConfirmation == true, json_of(result.changeAnnotations))
+		local change = result.documentChanges[1]
+		assert(change.textDocument.uri == document.uri and change.textDocument.version == 4, json_of(change.textDocument))
+		local asked, certain = 0, 0
+
+		for _, edit in ipairs(change.edits) do
+			if edit.annotationId == "generated" then
+				asked = asked + 1
+			else
+				certain = certain + 1
+			end
+		end
+
+		-- the place that names the field is certain, and the string and the name that is made of it are asked about
+		assert(certain == 1 and asked == 2, "certain " .. certain .. ", asked " .. asked .. ": " .. json_of(change.edits))
+		local renamed = A.ApplyEdits(text, change.edits)
+		assert(renamed == (text:gsub("Origin", "Source")), "all of them are renamed when they are all said yes to:\n" .. renamed)
+		assert(client:Stop() == 0)
+	end, debug.traceback)
+
+	if not ok then
+		client:Kill()
+		error(err, 0)
+	end
+end)
+
+test("what is made of the same string as a field is not renamed when the editor can not ask, and it is told", function()
+	session(function(client)
+		local text = HELPER .. HELPER_USES
+		local document = open(client, "main.nlua", text)
+		local mark = client:Mark()
+		local result, rename_err = client:Request(
+			"textDocument/rename",
+			{textDocument = {uri = document.uri}, position = A.PositionOf(text, "obj.|Origin"), newName = "Source"}
+		)
+		assert(not rename_err, json_of(rename_err))
+		assert(result.documentChanges == nil and result.changeAnnotations == nil, json_of(result))
+		local renamed = A.ApplyEdits(text, result.changes[document.uri])
+		assert(renamed == (text:gsub("obj%.Origin", "obj.Source")), "only the place that names the field is renamed:\n" .. renamed)
+		client:Settle()
+		local messages = client:Notifications("window/showMessage", mark)
+		assert(#messages == 1, json_of(messages))
+		assert(messages[1].params.type == 2, "the message is a warning: " .. json_of(messages[1]))
+		assert(messages[1].params.message:find("2 places", 1, true) and messages[1].params.message:find("not renamed", 1, true), json_of(messages[1]))
+	end)
+end)
+
 test("a field of a type is renamed from the table that is given to a function of the file that has the type", function()
 	session(function(client)
 		local lib_text = "local lib = {}\ntype lib.Config = {size = number}\nfunction lib.make(c: lib.Config) return c.size end\nreturn lib\n"
