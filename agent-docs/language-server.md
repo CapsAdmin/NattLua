@@ -31,7 +31,7 @@ A document with a big import graph costs hundreds of megabytes to a gigabyte (pa
 - Caches keyed by document version (positions, semantic token results) must be bounded.
 - RSS stays at its high-water mark after memory is freed; compare the Lua heap (`NATTLUA_LSP_TRACE_MEMORY`) instead.
 - What a document `require`s is analyzed once and kept in `package.loaded` of the shared base environment, so the next document does not analyze it again. A change to a file that was analyzed as a module takes all of those modules away (`forget_modules_of`), as a module that required it is stale too. Files that are read through imports are keyed by their absolute path (`absolute_path`), as a relative key keeps the first text of a file and shadows the text of the editor.
-- The base environment is shared between documents: a global `type X` or `string.x = ...` from one document is visible in documents compiled later.
+- Each compile gets its own copy of the base environment's entries (`NewEnvironment`), so a global or a type that a document declares is gone from the analysis when its declaration is taken away, and is not seen by other documents. The entries themselves are shared, so what is added to a library table (`string.x = ...`) and the required modules in `package.loaded` are shared between documents.
 
 ## Formatter
 

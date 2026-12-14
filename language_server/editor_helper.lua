@@ -596,6 +596,17 @@ function META:GetEnvironment()
 	return runtime_env, typesystem_env
 end
 
+-- what a document declares as a global, or as a type, is declared in an environment of its own, as it would be
+-- in the one of every document analyzed after it, and be kept when the declaration is taken away. The entries are
+-- the ones of the base environment, so what a library table is given is still shared (string.x = 1)
+function META:NewEnvironment()
+	local runtime = runtime_env:ShallowCopy()
+	local typesystem = typesystem_env:ShallowCopy()
+	-- the types of strings find their methods in this, and it is not one of the entries
+	typesystem.string_metatable = typesystem_env.string_metatable
+	return runtime, typesystem
+end
+
 function META:OnDiagnostics(name--[[#: string]], data--[[#: List<|Diagnostic|>]]) end
 
 function META:OnClearDiagnostics(name--[[#: string]]) end
@@ -728,7 +739,7 @@ function META:CompileFile(
 		compiler = Compiler([[return import("]] .. entry_point .. [[")]], entry_point, cfg)
 	end
 
-	compiler:SetEnvironments(self:GetEnvironment())
+	compiler:SetEnvironments(self:NewEnvironment())
 
 	function compiler.OnDiagnostic(
 		_--[[#: any]],
