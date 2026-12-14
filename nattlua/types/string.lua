@@ -1,5 +1,7 @@
 --ANALYZE
 local tostring = tostring
+local ipairs = _G.ipairs
+local table = _G.table
 local setmetatable = _G.setmetatable
 local jit = _G.jit
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
@@ -16,6 +18,11 @@ META.Type = "string"
 --[[#local type TString = META.@SelfArgument]]
 --[[#type TString.Type = "string"]]
 --[[#type TString.lua_compiler = false | string]]
+-- where the text of a literal string is written: the token of it, or when it is made of the text of more, a list
+-- of the tokens and the text that has no token (a number, or a string that was not written). It is what a name
+-- that is built from strings is renamed by. It is not part of what a string is, which does not know about it when
+-- it is compared
+--[[#type TString.Provenance = false | any]]
 META:GetSet("Data", false--[[# as string | false]])
 META:GetSet("Hash", false--[[# as string]])
 META:GetSet("PatternContract", false--[[# as false | string]])
@@ -48,6 +55,7 @@ function META:Copy()--[[#: TString]]
 	copy.MetaTable = self:GetMetaTable()
 	copy:CopyInternalsFrom(self)
 	copy.lua_compiler = self.lua_compiler
+	copy.Provenance = self.Provenance
 	return copy
 end
 
@@ -74,6 +82,7 @@ function new(data--[[#: string | nil]], pattern--[[#: string | nil]])
 		MetaTable = false,
 		Hash = compute_hash(data, pattern),
 		lua_compiler = false,
+		Provenance = false,
 	}
 end
 
@@ -131,11 +140,27 @@ function META:CopyLiteralness(obj--[[#: TBaseType]])--[[#: TString]]
 
 		if not obj:IsLiteral() then
 			self.Data = false
+			self.Provenance = false
 			self.Hash = compute_hash(nil, self.PatternContract or nil)
 		end
 	end
 
 	return self
+end
+
+-- the parts of the text of a string, which are the tokens it is written by when it is, and its text when it is not
+local function add_parts(obj--[[#: any]], text--[[#: string]], parts--[[#: List<|any|>]])
+	local provenance = obj.Provenance
+
+	if not provenance then
+		table.insert(parts, text)
+	elseif provenance.is_token then
+		table.insert(parts, provenance)
+	else
+		for _, part in ipairs(provenance) do
+			table.insert(parts, part)
+		end
+	end
 end
 
 local cache--[[#: Map<|string, TBaseType|>]] = {}
@@ -149,6 +174,19 @@ return {
 	end,
 	StringPattern = function(str--[[#: string]])
 		return META.New(nil, str)
+	end,
+	-- the string that is the text of two that are known, where the text of each is written is where it is of the new
+	LStringConcat = function(l--[[#: any]], r--[[#: any]], left--[[#: string | number]], right--[[#: string | number]])
+		local str = META.New(left .. right)
+
+		if l.Provenance or r.Provenance then
+			local parts = {}
+			add_parts(l, left .. "", parts)
+			add_parts(r, right .. "", parts)
+			str.Provenance = parts
+		end
+
+		return str
 	end,
 	ConstString = function(str--[[#: string]])
 		if cache[str] then return cache[str] end

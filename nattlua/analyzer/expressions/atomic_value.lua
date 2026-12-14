@@ -123,7 +123,9 @@ return {
 
 			return num
 		elseif tk.type == "string" then
-			return LString(tk:GetStringValue())
+			local str = LString(tk:GetStringValue())
+			str.Provenance = tk
+			return str
 		end
 
 		if node.force_upvalue then

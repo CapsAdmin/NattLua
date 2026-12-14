@@ -8,7 +8,7 @@ local tostring = tostring
 local ipairs = ipairs
 local tonumber = tonumber
 local table = _G.table
-local LString = require("nattlua.types.string").LString
+local LStringConcat = require("nattlua.types.string").LStringConcat
 local ConstString = require("nattlua.types.string").ConstString
 local String = require("nattlua.types.string").String
 local Any = require("nattlua.types.any").Any
@@ -412,7 +412,7 @@ function Binary(
 			local lv = l.Type ~= "range" and l:GetData()
 			local rv = r.Type ~= "range" and r:GetData()
 
-			if lv and rv then return LString(lv .. rv) end
+			if lv and rv then return LStringConcat(l, r, lv, rv) end
 
 			return String()
 		end
@@ -537,7 +537,7 @@ local function BinaryWithUnion(
 			elseif l.Type == "string" and r.Type == "string" then
 				local lv, rv = l:GetData(), r:GetData()
 
-				if lv and rv then return LString(lv .. rv) end
+				if lv and rv then return LStringConcat(l, r, lv, rv) end
 
 				return false, error_messages.binary(op, l, r)
 			elseif l.Type == "number" and r.Type == "number" then
