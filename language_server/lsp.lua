@@ -480,14 +480,9 @@ lsp.methods["initialize"] = function(params--[[#: Params]])
 				range = false,
 			},
 			hoverProvider = true,
-			publishDiagnostics = {
-				relatedInformation = true,
-				tagSupport = {1, 2},
-			},
 			inlayHintProvider = true,
 			definitionProvider = true,
 			renameProvider = true,
-			definitionProvider = true,
 			referencesProvider = true,
 			completionProvider = {
 				resolveProvider = false,

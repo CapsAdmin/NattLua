@@ -60,6 +60,26 @@ test("initialize says what the server can do", function()
 			type(result.capabilities.semanticTokensProvider.legend.tokenTypes) == "table",
 			"the legend of the semantic tokens is not told"
 		)
+		-- what the server says it can do is what a server can do, and not what an editor can
+		local known = {
+			positionEncoding = true, textDocumentSync = true, notebookDocumentSync = true,
+			completionProvider = true, hoverProvider = true, signatureHelpProvider = true,
+			declarationProvider = true, definitionProvider = true, typeDefinitionProvider = true,
+			implementationProvider = true, referencesProvider = true, documentHighlightProvider = true,
+			documentSymbolProvider = true, codeActionProvider = true, codeLensProvider = true,
+			documentLinkProvider = true, colorProvider = true, documentFormattingProvider = true,
+			documentRangeFormattingProvider = true, documentOnTypeFormattingProvider = true,
+			renameProvider = true, foldingRangeProvider = true, selectionRangeProvider = true,
+			executeCommandProvider = true, callHierarchyProvider = true, linkedEditingRangeProvider = true,
+			semanticTokensProvider = true, monikerProvider = true, typeHierarchyProvider = true,
+			inlineValueProvider = true, inlayHintProvider = true, diagnosticProvider = true,
+			workspaceSymbolProvider = true, workspace = true, experimental = true,
+		}
+
+		for name in pairs(result.capabilities) do
+			assert(known[name], "the server says it has a capability that is not one of a server: " .. name)
+		end
+
 		-- a server is told by what it is as serverInfo
 		assert(
 			result.serverInfo == nil or type(result.serverInfo.name) == "string",
