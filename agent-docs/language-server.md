@@ -12,6 +12,7 @@
 - `NATTLUA_LSP_REFRESH_DELAY`: seconds after a change before the document is compiled again.
 - `NATTLUA_LSP_DIAGNOSTIC_TRACE` (or the `nattlua.diagnosticTraces` setting): append the compiler stack trace of where it was reported to each diagnostic message. Off by default.
 - `NATTLUA_LSP_DEBUG_HOVER` (or the `nattlua.debugHover` setting): add upvalue mutations, scopes and parent nodes to hovers. Off by default.
+- `NATTLUA_LSP_PROGRESS_DELAY`: seconds a compile goes on before the editor is told of it as work done progress (0.5). Only a client that says `window.workDoneProgress` is told, and the progress is ended when the compile is, or when the job is cancelled or fails (`finish_job` in `main.lua`).
 - `NATTLUA_LSP_TRACE_JOBS`: print each job the server runs.
 - `NATTLUA_LSP_TRACE_MEMORY`: print the Lua heap after each job.
 

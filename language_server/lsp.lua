@@ -441,6 +441,51 @@ function lsp.RequestRefresh()
 	end
 end
 
+do
+	-- how long a compile goes on before the person is told of it, as most are over before it can be read
+	local progress_delay = tonumber(os.getenv("NATTLUA_LSP_PROGRESS_DELAY") or "") or 0.5
+	local progress_token--[[# as string | nil]]
+
+	function lsp.EndProgress()
+		if not progress_token then return end
+
+		lsp.Call{method = "$/progress", params = {token = progress_token, value = {kind = "end"}}}
+		progress_token = nil
+	end
+
+	function editor_helper:OnCompileProgress(path--[[#: string | nil]], elapsed--[[#: number]])
+		if progress_token or elapsed < progress_delay then return end
+
+		local window = lsp.client_capabilities.window
+
+		if not (window and window.workDoneProgress) then return end
+
+		server_request_id = server_request_id + 1
+		progress_token = "nattlua-progress-" .. server_request_id
+		lsp.Call{
+			id = "nattlua-" .. server_request_id,
+			method = "window/workDoneProgress/create",
+			params = {token = progress_token},
+		}
+		lsp.Call{
+			method = "$/progress",
+			params = {
+				token = progress_token,
+				value = {
+					kind = "begin",
+					title = "NattLua",
+					message = "Analyzing " .. (path and path:match("[^/]*$") or "the project"),
+					cancellable = false,
+				},
+			},
+		}
+	end
+
+	function editor_helper:OnCompileEnd()
+		lsp.EndProgress()
+	end
+end
+
 -- the seconds until the server has something to do if it is not asked anything
 function lsp.GetIdleDelay()--[[#: number | nil]]
 	if lsp.shutdown_requested then return nil end

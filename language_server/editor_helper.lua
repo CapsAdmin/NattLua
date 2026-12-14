@@ -101,6 +101,8 @@ local jit = _G.jit--[[# as jit | nil]]
 	InteractiveRefreshDelay = number,
 	-- the language server sets what it wants done while a long task is running, and the time it uses
 	OnYield = false | function=(any)>(any),
+	-- the file that is compiled and when it was started, which what is slow is told of while it goes on
+	Compiling = false | {path = string | nil, started = number},
 	Now = nil | function=(any)>(number),
 	debug = boolean,
 	-- what the language server does with what the helper finds, it sets them
@@ -201,6 +203,7 @@ function META.New()
 			UseVisibleFilesForOpen = false--[[# as boolean]],
 			InteractiveRefreshDelay = 0.25--[[# as number]],
 			OnYield = false--[[# as false | function=(any)>(any)]],
+			Compiling = false--[[# as false | {path = string | nil, started = number}]],
 			debug = false--[[# as boolean]],
 			node_to_type = node_to_type,
 		},
@@ -307,8 +310,17 @@ function META:DebugLog(str--[[#: string]])--[[#: nil]]
 end
 
 function META:Yield()--[[#: any]]
+	local compiling = self.Compiling
+
+	if compiling then self:OnCompileProgress(compiling.path, self:GetTime() - compiling.started) end
+
 	if self.OnYield then return self:OnYield() end
 end
+
+-- what the language server does when a compile has gone on for a while, and when it is over
+function META:OnCompileProgress(path--[[#: string | nil]], elapsed--[[#: number]]) end
+
+function META:OnCompileEnd() end
 
 function META:GetTime()--[[#: number]]
 	if self.Now then return self:Now() end
@@ -661,7 +673,21 @@ function META:Recompile(
 	target_state--[[#: string | nil]]
 )--[[#: boolean, string | nil]]
 	local started = self:GetTime()
+	-- a compile can start another one, which is part of the first
+	local outermost = not self.Compiling
+
+	if outermost then
+		self.Compiling = {path = path, started = started}
+		self:OnCompileProgress(path, 0)
+	end
+
 	local ok, reason = self:CompileFile(path, lol, diagnostics, on_save_path, target_state)
+
+	if outermost then
+		self.Compiling = false
+		self:OnCompileEnd()
+	end
+
 	self:ReleaseUnusedFiles()
 
 	if self:GetTime() - started > SLOW_RECOMPILE_SECONDS then

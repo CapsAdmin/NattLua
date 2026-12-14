@@ -244,6 +244,8 @@ local function finish_job(response)
 		lsp.ClearCancelledRequest(active_job.id)
 	end
 
+	-- a job that is cancelled, or that failed, was left in the middle of a compile
+	lsp.EndProgress()
 	active_job = nil
 end
 

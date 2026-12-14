@@ -530,6 +530,97 @@ test("the editor is asked to ask again when the server looked at the text, if it
 	if not ok then error(err, 0) end
 end)
 
+-- the messages of progress the server sent, in the order they came
+local function progress_of(client)
+	local list = {}
+
+	for _, message in ipairs(client.inbox) do
+		if message.method == "window/workDoneProgress/create" then
+			table.insert(list, "create " .. tostring(message.params.token))
+		elseif message.method == "$/progress" then
+			table.insert(list, message.params.value.kind .. " " .. tostring(message.params.token))
+		end
+	end
+
+	return list
+end
+
+test("the editor is told of a compile that takes a while, if it can show it", function()
+	local client = LSP.New({env = {NATTLUA_LSP_PROGRESS_DELAY = "0"}}):Start()
+	local ok, err = xpcall(function()
+		client:Initialize({capabilities = {window = {workDoneProgress = true}}})
+		local document = client:Open("main.nlua", DEFAULT_CODE)
+		client:Show(document)
+		client:WaitForDiagnostics(document)
+		client:Settle()
+		local list = progress_of(client)
+		local token = list[1] and list[1]:match("^create (.+)$")
+		assert(token, "the editor was not asked to make progress: " .. table.concat(list, ", "))
+		assert(list[2] == "begin " .. token, table.concat(list, ", "))
+		-- every compile that was told of is told to be over, also the last
+		assert(list[#list]:find("^end "), table.concat(list, ", "))
+		local begun, ended = 0, 0
+
+		for _, entry in ipairs(list) do
+			if entry:find("^begin ") then begun = begun + 1 end
+
+			if entry:find("^end ") then ended = ended + 1 end
+		end
+
+		assert(begun == ended, "a progress was never ended: " .. table.concat(list, ", "))
+		local message
+
+		for _, m in ipairs(client.inbox) do
+			if m.method == "$/progress" and m.params.value.kind == "begin" then message = m.params.value end
+		end
+
+		assert(message.title == "NattLua" and message.message:find("main.nlua", 1, true), json_of(message))
+		assert(client:Stop() == 0)
+		assert(#client.protocol_errors == 0, table.concat(client.protocol_errors, "\n"))
+	end, debug.traceback)
+
+	if not ok then
+		client:Kill()
+		error(err, 0)
+	end
+end)
+
+test("the editor is not told of progress when it did not say that it can show it", function()
+	local client = LSP.New({env = {NATTLUA_LSP_PROGRESS_DELAY = "0"}}):Start()
+	local ok, err = xpcall(function()
+		client:Initialize()
+		local document = client:Open("main.nlua", DEFAULT_CODE)
+		client:Show(document)
+		client:WaitForDiagnostics(document)
+		client:Settle()
+		assert(#progress_of(client) == 0, table.concat(progress_of(client), ", "))
+		assert(client:Stop() == 0)
+	end, debug.traceback)
+
+	if not ok then
+		client:Kill()
+		error(err, 0)
+	end
+end)
+
+test("a compile that is over before anyone could read it is not told of", function()
+	local client = LSP.New():Start()
+	local ok, err = xpcall(function()
+		client:Initialize({capabilities = {window = {workDoneProgress = true}}})
+		local document = client:Open("main.nlua", DEFAULT_CODE)
+		client:Show(document)
+		client:WaitForDiagnostics(document)
+		client:Settle()
+		assert(#progress_of(client) == 0, table.concat(progress_of(client), ", "))
+		assert(client:Stop() == 0)
+	end, debug.traceback)
+
+	if not ok then
+		client:Kill()
+		error(err, 0)
+	end
+end)
+
 test("the editor is not asked to refresh anything when it did not say that it can", function()
 	session(function(client)
 		local document = client:Open("main.nlua", DEFAULT_CODE)
