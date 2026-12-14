@@ -280,9 +280,9 @@ do
 			return error_handling.Assert(self, AnalyzeTernary(self, node))
 		elseif node.Type == "expression_tuple" then
 			local tup = Tuple():SetUnpackable(true)
-			self:PushCurrentTypeTuple(tup)
+			analyzer_state.PushCurrentType(self, "tuple", tup)
 			tup:SetTable(analysis.AnalyzeExpressions(self, node.expressions))
-			self:PopCurrentTypeTuple()
+			analyzer_state.PopCurrentType(self, "tuple")
 			return tup
 		elseif node.Type == "expression_lsx" then
 			return AnalyzeLSX(self, node)
@@ -314,7 +314,7 @@ do
 			end
 
 			-- self in a table constructor is that table, not a type
-			if obj == self:GetCurrentTypeTable() then return obj end
+			if obj == analyzer_state.GetCurrentType(self, "table") then return obj end
 		end
 
 		-- what is not a table becomes a value of the type

@@ -3,6 +3,7 @@
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
@@ -140,7 +141,7 @@ return {
 			if node.standalone_letter then
 				-- standalone_letter means it's the first part of something, either >true<, >foo<.bar, >foo<()
 				if current_environment.IsTypesystem(self) then
-					local current_table = self:GetCurrentTypeTable()
+					local current_table = analyzer_state.GetCurrentType(self, "table")
 
 					if current_table then
 						if tk.sub_type == "self" then

@@ -48,7 +48,6 @@ local function enclosing_function(node--[[#: Node]])--[[#: Node | nil]]
 	return nil
 end
 
-local META = require("nattlua.analyzer.meta")
 local error_handling = {}
 
 function error_handling.Assert(
@@ -230,20 +229,16 @@ function error_handling.ReportDiagnostic(
 	)
 end
 
-do
-	local push, get, pop = META:SetupContextRef("type_protected_call")
+function error_handling.PushProtectedCall(self--[[#: Analyzer]])--[[#: nil]]
+	self.type_protected_call_depth = self.type_protected_call_depth + 1
+end
 
-	function error_handling.PushProtectedCall(self--[[#: Analyzer]])--[[#: nil]]
-		push(self)
-	end
+function error_handling.PopProtectedCall(self--[[#: Analyzer]])--[[#: nil]]
+	self.type_protected_call_depth = self.type_protected_call_depth - 1
+end
 
-	function error_handling.PopProtectedCall(self--[[#: Analyzer]])--[[#: nil]]
-		pop(self)
-	end
-
-	function error_handling.IsTypeProtectedCall(self--[[#: Analyzer]])--[[#: boolean]]
-		return get(self)
-	end
+function error_handling.IsTypeProtectedCall(self--[[#: Analyzer]])--[[#: boolean]]
+	return self.type_protected_call_depth > 0
 end
 
 -- the expression that provided the i:th argument of the call being analyzed, so a mismatch
@@ -306,7 +301,9 @@ function error_handling.Error(
 		node = level_or_node
 	end
 
-	node = node or analyzer_state.GetCurrentExpression(self) or analyzer_state.GetCurrentStatement(self)
+	node = node or
+		analyzer_state.GetCurrentExpression(self) or
+		analyzer_state.GetCurrentStatement(self)
 	local start, stop = 0, 0
 
 	if node then start, stop = (node--[[# as Node]]):GetStartStop() end
@@ -328,7 +325,9 @@ function error_handling.Warning(
 		node = level_or_node
 	end
 
-	node = node or analyzer_state.GetCurrentExpression(self) or analyzer_state.GetCurrentStatement(self)
+	node = node or
+		analyzer_state.GetCurrentExpression(self) or
+		analyzer_state.GetCurrentStatement(self)
 	local start, stop = 0, 0
 
 	if node then start, stop = (node--[[# as Node]]):GetStartStop() end
@@ -350,7 +349,9 @@ function error_handling.FatalError(
 		node = level_or_node
 	end
 
-	local node = node or analyzer_state.GetCurrentExpression(self) or analyzer_state.GetCurrentStatement(self)
+	local node = node or
+		analyzer_state.GetCurrentExpression(self) or
+		analyzer_state.GetCurrentStatement(self)
 	local start, stop = 0, 0
 
 	if node then start, stop = (node--[[# as Node]]):GetStartStop() end
@@ -364,7 +365,8 @@ function error_handling.GetDiagnostics(self--[[#: Analyzer]])--[[#: List<|any|>]
 end
 
 function error_handling.ConstantIfExpressionWarning(self--[[#: Analyzer]], msg--[[#: Reason | string | nil]], extra_key--[[#: any]])--[[#: nil]]
-	local node = analyzer_state.GetCurrentExpression(self) or analyzer_state.GetCurrentStatement(self)
+	local node = analyzer_state.GetCurrentExpression(self) or
+		analyzer_state.GetCurrentStatement(self)
 	assert(node)
 
 	-- a condition that was cast, if x as true then, is constant because it was said to be

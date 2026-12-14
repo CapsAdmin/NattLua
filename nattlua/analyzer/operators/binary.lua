@@ -8,6 +8,7 @@ local tostring = tostring
 local ipairs = ipairs
 local tonumber = tonumber
 local table = _G.table
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
@@ -680,10 +681,10 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 
 	if op == "|" and current_environment.IsTypesystem(self) then
 		local cur_union = Union()
-		self:PushCurrentTypeUnion(cur_union)
+		analyzer_state.PushCurrentType(self, "union", cur_union)
 		local l = self:AnalyzeExpression(node.left)
 		local r = self:AnalyzeExpression(node.right)
-		self:PopCurrentTypeUnion()
+		analyzer_state.PopCurrentType(self, "union")
 		cur_union:AddType(l)
 		cur_union:AddType(r)
 		return cur_union

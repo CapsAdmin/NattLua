@@ -49,7 +49,7 @@ return {
 
 		if current_environment.IsRuntime(self) then tbl:SetReferenceId(tostring(tbl:GetData())) end
 
-		self:PushCurrentTypeTable(tbl)
+		analyzer_state.PushCurrentType(self, "table", tbl)
 		tbl:SetCreationScope(scopes.GetScope(self))
 		-- where the table is made is what it is known by in other analyses of the same file
 		analyzer_state.MapTypeToNode(self, tbl, tree)
@@ -167,7 +167,7 @@ return {
 
 		if current_environment.IsRuntime(self) then tbl:RemoveRedundantNilValues() end
 
-		self:PopCurrentTypeTable()
+		analyzer_state.PopCurrentType(self, "table")
 		return tbl
 	end,
 }

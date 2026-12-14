@@ -13,22 +13,18 @@ local Tuple = require("nattlua.types.tuple").Tuple
 local math_huge = math.huge
 local error_messages = require("nattlua.error_messages")
 local debug_getinfo = _G.debug.getinfo
-local META = require("nattlua.analyzer.meta")
+local table_insert = _G.table.insert
+local table_remove = _G.table.remove
 local call_stack = {}
 
-
 do
-	local push, get, get_offset, pop, get_stack = META:SetupContextValue("call_stack")
-
 	function call_stack.GetCallStack(self--[[#: Analyzer]])
-		return get_stack(self) or {}
+		return self.call_stack
 	end
 
 	function call_stack.GetCallFrame(self--[[#: Analyzer]], level)
-		return get_offset(self, level or 1)
+		return self.call_stack[#self.call_stack - (level or 1) + 1]
 	end
-
-	META.max_recursion_unrolls = 25
 
 	-- copies of a function (like the ones made when a table is passed to an any call) are the same function
 	local function get_function_key(obj--[[#: TypeObject]])
@@ -113,12 +109,12 @@ do
 
 		if call_node then self.call_stack_map[call_node] = val end
 
-		push(self, val)
+		table_insert(self.call_stack, val)
 	end
 
 	function call_stack.PopCallFrame(self--[[#: Analyzer]])
 		local val = call_stack.GetCallFrame(self)
-		pop(self)
+		table_remove(self.call_stack)
 
 		if val.call_node then self.call_stack_map[val.call_node] = nil end
 	end

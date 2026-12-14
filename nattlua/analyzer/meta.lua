@@ -26,6 +26,14 @@ local META = class.CreateTemplate("analyzer")
 	statement = nil | Node,
 }]]
 --[[#local type ConstantWarning = {msg = any, node = Node, key = any}]]
+--[[#local type CallFrame = {obj = TFunction, call_node = nil | Node, scope = LexicalScope}]]
+--[[#local type BreakState = {
+	break_scope = LexicalScope,
+	loop_scope = LexicalScope | nil,
+	is_certain = boolean,
+	is_uncertain = boolean,
+}]]
+--[[#local type CurrentTypeKind = "function" | "table" | "tuple" | "union"]]
 --[[#type META.@SelfArgument = {
 	config = AnalyzerConfig,
 	-- compiler.lua, narrowing.lua and type_report.lua require modules that require this file, so their types can
@@ -59,7 +67,22 @@ local META = class.CreateTemplate("analyzer")
 	suppressed_error_count = number,
 	constant_expression_warnings = Map<|any, false | ConstantWarning|>,
 	constant_expression_warnings_ordered = List<|ConstantWarning|>,
-	call_stack_map = Map<|Node, TypeObject|>,
+	call_stack = List<|CallFrame|>,
+	call_stack_map = Map<|Node, CallFrame|>,
+	-- the loops that are being analyzed, false for one that runs a known number of times
+	uncertain_loops = List<|false | LexicalScope|>,
+	break_states = List<|BreakState|>,
+	break_uncertainties = List<|{loop_scope = LexicalScope, is_uncertain = boolean}|>,
+	current_statements = List<|Node|>,
+	-- false for a call that has no node
+	current_expressions = List<|false | Node|>,
+	-- the functions, tables, tuples and unions that are being made, the last one is the innermost
+	current_types = {[CurrentTypeKind] = List<|false | TypeObject|>},
+	global_environments = {runtime = List<|TTable|>, typesystem = List<|TTable|>},
+	-- the nodes the global environments were pushed for, which setfenv can override
+	global_environment_nodes = List<|Node|>,
+	nil_access_allowed_depth = number,
+	type_protected_call_depth = number,
 	-- what a function that calls itself gives, by what it is told apart by
 	recursively_called = Map<|any, TTuple|>,
 	self_arg_stack = false | List<|TypeObject|>,
@@ -92,9 +115,11 @@ local META = class.CreateTemplate("analyzer")
 	stem_types = any,
 }]]
 --[[#type META.Analyzer = META.@SelfArgument]]
-require("nattlua.other.context_mixin")(META)
+--[[#type META.CurrentTypeKind = CurrentTypeKind]]
 -- how deep calls can go before the analysis of one is cut off
 	META.max_callstack = 100
+-- how many times the same function, or call, can be in the calls before it is cut off
+META.max_recursion_unrolls = 25
 
 function META.New(config--[[#: {[string] = any} | nil]])
 	config = config or {}
@@ -138,7 +163,18 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			check_count = 0,
 			last_checkpoint_count = 0,
 			last_checkpoint_time = false,
+			call_stack = {},
 			call_stack_map = {},
+			uncertain_loops = {},
+			break_states = {},
+			break_uncertainties = {},
+			current_statements = {},
+			current_expressions = {},
+			current_types = {["function"] = {}, table = {}, tuple = {}, union = {}},
+			global_environments = {runtime = {}, typesystem = {}},
+			global_environment_nodes = {},
+			nil_access_allowed_depth = 0,
+			type_protected_call_depth = 0,
 			recursively_called = {},
 			scope_stack = {},
 			environment_stack = {},
@@ -148,8 +184,6 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			constant_expression_warnings = {},
 			constant_expression_warnings_ordered = {},
 			LEFT_SIDE_OR = false,
-			context_values = {},
-			context_ref = {},
 			statement_count = 0,
 			analyzed_statements = config.count_statements and {} or false,
 			type_report = config.type_report and type_report.New() or false,

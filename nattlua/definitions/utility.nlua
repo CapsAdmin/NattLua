@@ -380,8 +380,8 @@ analyzer function PopTypeEnvironment()
 end
 
 analyzer function CurrentType(what: "table" | "tuple" | "function" | "union", level: nil | number)
-	assert(analyzer["GetCurrentType_" .. what:GetData()])
-	local obj = analyzer["GetCurrentType_" .. what:GetData()](analyzer, level and level:GetData())
+	assert(analyzer.current_types[what:GetData()])
+	local obj = analyzer_state.GetCurrentType(analyzer, what:GetData(), level and level:GetData())
 
 	if not obj then error("no current " .. what:GetData() .. " type", 2) end
 

@@ -256,7 +256,7 @@ return {
 		obj:SetUpvaluePosition(scopes.IncrementUpvaluePosition(self))
 		obj:SetScope(scopes.GetScope(self))
 		obj:SetInputIdentifiers(node.identifiers)
-		self:PushCurrentTypeFunction(obj)
+		analyzer_state.PushCurrentType(self, "function", obj)
 		scopes.CreateAndPushFunctionScope(self, obj)
 		current_environment.PushAnalyzerEnvironment(self, "typesystem")
 		local input_signature, typed_self = analyze_arguments(self, node, obj)
@@ -264,7 +264,7 @@ return {
 		obj:SetOutputSignature(analyze_return_types(self, node, obj))
 		current_environment.PopAnalyzerEnvironment(self)
 		scopes.PopScope(self)
-		self:PopCurrentTypeFunction()
+		analyzer_state.PopCurrentType(self, "function")
 
 		if
 			node.Type == "expression_analyzer_function" or

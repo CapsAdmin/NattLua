@@ -1,96 +1,87 @@
+--[[#local type { CurrentTypeKind } = import("~/nattlua/analyzer/meta.lua")]]
+
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
+
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 
-local ipairs = ipairs
 local type = _G.type
-local table = _G.table
-local META = require("nattlua.analyzer.meta")
+local table_insert = _G.table.insert
+local table_remove = _G.table.remove
 local analyzer_state = {}
 
-do
-	local push, get, pop = META:SetupContextRef("global_access_allowed")
-
-	function analyzer_state.PushNilAccessAllowed(self--[[#: Analyzer]])
-		push(self)
-	end
-
-	function analyzer_state.PopNilAccessAllowed(self--[[#: Analyzer]])
-		pop(self)
-	end
-
-	function analyzer_state.IsNilAccessAllowed(self--[[#: Analyzer]])
-		return get(self)
-	end
+function analyzer_state.PushNilAccessAllowed(self--[[#: Analyzer]])
+	self.nil_access_allowed_depth = self.nil_access_allowed_depth + 1
 end
 
-do
-	local push, get, get_offset, pop = META:SetupContextValue("in_loop")
-
-	function analyzer_state.IsInUncertainLoop(self--[[#: Analyzer]], scope)
-		local b = get(self)
-
-		if b == false or b == nil then return false end
-
-		return b == scope:GetNearestLoopScope()
-	end
-
-	function analyzer_state.PushUncertainLoop(self--[[#: Analyzer]], scope)
-		push(self, scope or false)
-	end
-
-	function analyzer_state.PopUncertainLoop(self--[[#: Analyzer]])
-		pop(self)
-	end
+function analyzer_state.PopNilAccessAllowed(self--[[#: Analyzer]])
+	self.nil_access_allowed_depth = self.nil_access_allowed_depth - 1
 end
 
-do
-	for _, type in ipairs{"Function", "Table", "Tuple", "Union"} do
-		local push, get, get_offset, pop = META:SetupContextValue("current_type_" .. type)
-		-- nil is that there is none, as in what __index is called for while a table is made
-		META["PushCurrentType" .. type] = function(self, obj--[[#: TypeObject | nil]])
-			push(self, obj)
-		end
-		META["PopCurrentType" .. type] = function(self--[[#: Analyzer]])
-			pop(self)
-		end
-		META["GetCurrentType" .. type] = function(self, offset--[[#: number | nil]])
-			return get_offset(self, offset or 1)
-		end
-		META["GetCurrentType_" .. type:lower()] = META["GetCurrentType" .. type]
-	end
+function analyzer_state.IsNilAccessAllowed(self--[[#: Analyzer]])--[[#: boolean]]
+	return self.nil_access_allowed_depth > 0
 end
 
-do
-	local push, get, get_offset, pop = META:SetupContextValue("current_statement")
+function analyzer_state.IsInUncertainLoop(self--[[#: Analyzer]], scope--[[#: LexicalScope]])--[[#: boolean]]
+	local loop_scope = self.uncertain_loops[#self.uncertain_loops]
 
-	function analyzer_state.PushCurrentStatement(self--[[#: Analyzer]], node)
-		push(self, node)
-	end
+	if not loop_scope then return false end
 
-	function analyzer_state.PopCurrentStatement(self--[[#: Analyzer]])
-		pop(self)
-	end
-
-	function analyzer_state.GetCurrentStatement(self--[[#: Analyzer]])
-		return get(self)
-	end
+	return loop_scope == scope:GetNearestLoopScope()
 end
 
-do
-	local push, get, get_offset, pop = META:SetupContextValue("current_expression")
+-- false is a loop that runs a known number of times
+function analyzer_state.PushUncertainLoop(self--[[#: Analyzer]], scope--[[#: LexicalScope | false]])
+	table_insert(self.uncertain_loops, scope)
+end
 
-	function analyzer_state.PushCurrentExpression(self--[[#: Analyzer]], node)
-		push(self, node)
-	end
+function analyzer_state.PopUncertainLoop(self--[[#: Analyzer]])
+	table_remove(self.uncertain_loops)
+end
 
-	function analyzer_state.PopCurrentExpression(self--[[#: Analyzer]])
-		pop(self)
-	end
+-- what is being made or called, nil is that there is none, as in what __index is called for while a table is made
+function analyzer_state.PushCurrentType(
+	self--[[#: Analyzer]],
+	kind--[[#: CurrentTypeKind]],
+	obj--[[#: TypeObject | nil]]
+)
+	table_insert(self.current_types[kind], obj or false)
+end
 
-	function analyzer_state.GetCurrentExpression(self--[[#: Analyzer]])
-		return get(self)
-	end
+function analyzer_state.PopCurrentType(self--[[#: Analyzer]], kind--[[#: CurrentTypeKind]])
+	table_remove(self.current_types[kind])
+end
+
+-- offset 1 is the innermost one
+function analyzer_state.GetCurrentType(self--[[#: Analyzer]], kind--[[#: CurrentTypeKind]], offset--[[#: number | nil]])--[[#: TypeObject | nil]]
+	local stack = self.current_types[kind]
+	return stack[#stack - (offset or 1) + 1] or nil
+end
+
+function analyzer_state.PushCurrentStatement(self--[[#: Analyzer]], node--[[#: Node]])
+	table_insert(self.current_statements, node)
+end
+
+function analyzer_state.PopCurrentStatement(self--[[#: Analyzer]])
+	table_remove(self.current_statements)
+end
+
+function analyzer_state.GetCurrentStatement(self--[[#: Analyzer]])--[[#: Node | nil]]
+	return self.current_statements[#self.current_statements]
+end
+
+-- a call the analyzer makes has no node, which is pushed as false to be popped like the others
+function analyzer_state.PushCurrentExpression(self--[[#: Analyzer]], node--[[#: Node | nil]])
+	table_insert(self.current_expressions, node or false)
+end
+
+function analyzer_state.PopCurrentExpression(self--[[#: Analyzer]])
+	table_remove(self.current_expressions)
+end
+
+function analyzer_state.GetCurrentExpression(self--[[#: Analyzer]])--[[#: Node | nil]]
+	return self.current_expressions[#self.current_expressions] or nil
 end
 
 function analyzer_state.MapTypeToNode(self--[[#: Analyzer]], typ, node--[[#: Node]])

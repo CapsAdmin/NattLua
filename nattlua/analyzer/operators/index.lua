@@ -150,9 +150,9 @@ local function index_table(
 					end
 				end
 
-				analyzer:PushCurrentTypeTable(nil)
+				analyzer_state.PushCurrentType(analyzer, "table", nil)
 				local obj, err = analyzer:Call(index, Tuple({self, key}), analyzer_state.GetCurrentStatement(analyzer)--[[# as Node]])
-				analyzer:PopCurrentTypeTable()
+				analyzer_state.PopCurrentType(analyzer, "table")
 
 				if not obj then return obj, err end
 

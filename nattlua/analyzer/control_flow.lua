@@ -24,7 +24,6 @@ local error_messages = require("nattlua.error_messages")
 local debug_getinfo = _G.debug.getinfo
 -- this turns out to be really hard so I'm trying 
 -- naive approaches while writing tests
-local META = require("nattlua.analyzer.meta")
 local lua_functions = require("nattlua.analyzer.base.lua_functions")
 local control_flow = {}
 
@@ -171,229 +170,207 @@ function control_flow.AnalyzeStatements(self--[[#: Analyzer]], statements)
 	end
 end
 
-do
-	local push_break_state, get_break_state, get_offset, pop_break_state = META:SetupContextValue("break_state")
-	local push_break_uncertainty, get_break_uncertainty, get_break_uncertainty_offset, pop_break_uncertainty = META:SetupContextValue("break_uncertainty")
+-- Enhanced Break function using context management
+function control_flow.Break(self--[[#: Analyzer]])
+	local scope = scopes.GetScope(self)
+	local loop_scope = scope:GetNearestLoopScope()
+	-- Use context system to track break states
+	local break_state = {
+		break_scope = scope,
+		loop_scope = loop_scope,
+		is_certain = scope:IsCertain(),
+		is_uncertain = scope:IsUncertain(),
+	}
+	table_insert(self.break_states, break_state)
+	scope:End(loop_scope)
 
-	-- Enhanced Break function using context management
-	function control_flow.Break(self--[[#: Analyzer]])
-		local scope = scopes.GetScope(self)
-		local loop_scope = scope:GetNearestLoopScope()
-		-- Use context system to track break states
-		local break_state = {
-			break_scope = scope,
-			loop_scope = loop_scope,
-			is_certain = scope:IsCertain(),
-			is_uncertain = scope:IsUncertain(),
-		}
-		push_break_state(self, break_state)
-		scope:End(loop_scope)
+	-- the scopes that always break, up to the branch that does, are left for after the loop
+	for _, left in ipairs(scope.ParentList) do
+		if left == loop_scope then break end
 
-		-- the scopes that always break, up to the branch that does, are left for after the loop
-		for _, left in ipairs(scope.ParentList) do
-			if left == loop_scope then break end
+		left.broke_out_of = loop_scope
 
-			left.broke_out_of = loop_scope
+		if left:IsUncertain() then break end
+	end
+end
 
-			if left:IsUncertain() then break end
-		end
+-- the code after a continue in a branch, or a goto to the end of the loop, runs when the branch was not taken
+function control_flow.Continue(self--[[#: Analyzer]])
+	local scope = scopes.GetScope(self)
+	local loop_scope = scope:GetNearestLoopScope()
+
+	if not loop_scope then return end
+
+	scope:End(loop_scope)
+	self._continue_ = {loop_scope = loop_scope}
+end
+
+function control_flow.DidCertainBreak(self--[[#: Analyzer]])
+	local break_state = self.break_states[#self.break_states]
+	return break_state and break_state.is_certain or false
+end
+
+function control_flow.DidUncertainBreak(self--[[#: Analyzer]])
+	local break_state = self.break_states[#self.break_states]
+	return break_state and break_state.is_uncertain or false
+end
+
+-- a loop in a loop that may have broken out is analyzed as if it runs any number of times, but not a loop of a
+-- function that is called there, the break is of the loop of the caller
+function control_flow.DidUncertainBreakAround(self--[[#: Analyzer]], loop_scope--[[#: LexicalScope]])--[[#: boolean]]
+	local break_state = self.break_states[#self.break_states]
+
+	if not break_state or not break_state.is_uncertain then return false end
+
+	return break_state.loop_scope == loop_scope or
+		break_state.loop_scope:Contains(loop_scope)
+end
+
+-- Get the current break scope (for debugging/inspection)
+function control_flow.GetBreakScope(self--[[#: Analyzer]])
+	local break_state = self.break_states[#self.break_states]
+	return break_state and break_state.break_scope or nil
+end
+
+function control_flow.ClearBreak(self--[[#: Analyzer]])
+	if self.break_states[#self.break_states] then
+		table_remove(self.break_states)
+	end
+end
+
+-- Enhanced uncertainty management using context system
+function control_flow.PushBreakUncertainty(
+	self--[[#: Analyzer]],
+	loop_scope--[[#: LexicalScope]],
+	is_uncertain--[[#: boolean]]
+)
+	table_insert(self.break_uncertainties, {loop_scope = loop_scope, is_uncertain = is_uncertain})
+end
+
+function control_flow.PopBreakUncertainty(self--[[#: Analyzer]])
+	table_remove(self.break_uncertainties)
+end
+
+function control_flow.IsInBreakUncertainty(self--[[#: Analyzer]], target_scope)
+	local uncertainty_state = self.break_uncertainties[#self.break_uncertainties]
+
+	if not uncertainty_state then return false end
+
+	if target_scope then
+		return uncertainty_state.loop_scope == target_scope and uncertainty_state.is_uncertain
 	end
 
-	-- the code after a continue in a branch, or a goto to the end of the loop, runs when the branch was not taken
-	function control_flow.Continue(self--[[#: Analyzer]])
-		local scope = scopes.GetScope(self)
-		local loop_scope = scope:GetNearestLoopScope()
+	return uncertainty_state.is_uncertain
+end
 
-		if not loop_scope then return end
-
-		scope:End(loop_scope)
-		self._continue_ = {loop_scope = loop_scope}
-	end
-
-	function control_flow.DidCertainBreak(self--[[#: Analyzer]])
-		local break_state = get_break_state(self)
-		return break_state and break_state.is_certain or false
-	end
-
-	function control_flow.DidUncertainBreak(self--[[#: Analyzer]])
-		local break_state = get_break_state(self)
-		return break_state and break_state.is_uncertain or false
-	end
-
-	-- a loop in a loop that may have broken out is analyzed as if it runs any number of times, but not a loop of a
-	-- function that is called there, the break is of the loop of the caller
-	function control_flow.DidUncertainBreakAround(self--[[#: Analyzer]], loop_scope--[[#: LexicalScope]])--[[#: boolean]]
-		local break_state = get_break_state(self)
-
-		if not break_state or not break_state.is_uncertain then return false end
-
-		return break_state.loop_scope == loop_scope or
-			break_state.loop_scope:Contains(loop_scope)
-	end
-
-	-- Get the current break scope (for debugging/inspection)
-	function control_flow.GetBreakScope(self--[[#: Analyzer]])
-		local break_state = get_break_state(self)
-		return break_state and break_state.break_scope or nil
-	end
-
-	function control_flow.ClearBreak(self--[[#: Analyzer]])
-		if get_break_state(self) then pop_break_state(self) end
-	end
-
-	-- Enhanced uncertainty management using context system
-	function control_flow.PushBreakUncertainty(
-		self--[[#: Analyzer]],
-		loop_scope--[[#: LexicalScope]],
-		is_uncertain--[[#: boolean]]
+-- Enhanced loop entry using existing patterns
+function control_flow.EnterLoop(
+	self--[[#: Analyzer]],
+	statement--[[#: Node]],
+	condition_obj--[[#: TypeObject | nil]]
+)
+	local loop_scope = control_flow.PushConditionalScope(
+		self,
+		statement,
+		condition_obj and condition_obj:IsTruthy() or nil,
+		condition_obj and condition_obj:IsFalsy() or nil
 	)
-		local uncertainty_state = {
-			loop_scope = loop_scope,
-			is_uncertain = is_uncertain,
-			previous_uncertain = control_flow.IsInBreakUncertainty(self),
-		}
-		push_break_uncertainty(self, uncertainty_state)
+	loop_scope:SetLoopScope(true)
+	-- Use existing uncertain loop context management but enhance it
+	local has_uncertain_condition = condition_obj and condition_obj:IsTruthy() and condition_obj:IsFalsy()
+	local has_uncertain_break = control_flow.DidUncertainBreakAround(self, loop_scope)
+
+	if has_uncertain_condition or has_uncertain_break then
+		loop_scope.AnyNumberOfTimes = true
+		analyzer_state.PushUncertainLoop(self, loop_scope)
+		control_flow.PushBreakUncertainty(self, loop_scope, true)
+	else
+		analyzer_state.PushUncertainLoop(self, false)
+		control_flow.PushBreakUncertainty(self, loop_scope, false)
 	end
 
-	function control_flow.PopBreakUncertainty(self--[[#: Analyzer]])
-		if get_break_uncertainty(self) then pop_break_uncertainty(self) end
+	return loop_scope
+end
+
+-- Enhanced loop exit using existing patterns
+function control_flow.ExitLoop(self--[[#: Analyzer]], loop_scope)
+	control_flow.PopBreakUncertainty(self)
+	analyzer_state.PopUncertainLoop(self)
+	control_flow.PopConditionalScope(self)
+	-- Clear any breaks that were resolved by this loop level
+	local break_state = self.break_states[#self.break_states]
+
+	if break_state and break_state.loop_scope == loop_scope then
+		control_flow.ClearBreak(self)
+	end
+end
+
+-- Enhanced widening that works with context system
+function control_flow.WidenForUncertainty(self--[[#: Analyzer]], obj, loop_scope--[[#: LexicalScope]])
+	if
+		control_flow.IsInBreakUncertainty(self, loop_scope) or
+		analyzer_state.IsInUncertainLoop(self, loop_scope) or
+		control_flow.DidUncertainBreakAround(self, loop_scope)
+	then
+		return obj:Widen()
 	end
 
-	function control_flow.IsInBreakUncertainty(self--[[#: Analyzer]], target_scope)
-		local uncertainty_state = get_break_uncertainty(self)
+	return obj
+end
 
-		if not uncertainty_state then return false end
+-- Enhanced break checking that respects loop boundaries
+function control_flow.DidBreakForLoop(self--[[#: Analyzer]], loop_scope--[[#: LexicalScope]])--[[#: boolean, boolean]]
+	local break_state = self.break_states[#self.break_states]
 
-		if target_scope then
-			return uncertainty_state.loop_scope == target_scope and uncertainty_state.is_uncertain
-		end
+	if not break_state then return false, false end
 
-		return uncertainty_state.is_uncertain
+	-- Check if the break applies to this specific loop
+	local applies_to_loop = break_state.loop_scope == loop_scope or
+		loop_scope:Contains(break_state.loop_scope)
+
+	if not applies_to_loop then return false, false end
+
+	return break_state.is_certain, break_state.is_uncertain
+end
+
+-- Helper to check if we should continue loop iteration
+function control_flow.ShouldContinueLoop(self--[[#: Analyzer]], loop_scope)--[[#: boolean, "certain_break" | "uncertain_break" | "certain_return" | "uncertain_return" | nil]]
+	local certain_break, uncertain_break = control_flow.DidBreakForLoop(self, loop_scope)
+
+	if certain_break then return false, "certain_break" end
+
+	if uncertain_break then return false, "uncertain_break" end
+
+	if scopes.GetScope(self):DidCertainReturn() then
+		return false, "certain_return"
 	end
 
-	-- Enhanced loop entry using existing patterns
-	function control_flow.EnterLoop(
-		self--[[#: Analyzer]],
-		statement--[[#: Node]],
-		condition_obj--[[#: TypeObject | nil]]
-	)
-		local loop_scope = control_flow.PushConditionalScope(
-			self,
-			statement,
-			condition_obj and condition_obj:IsTruthy() or nil,
-			condition_obj and condition_obj:IsFalsy() or nil
-		)
-		loop_scope:SetLoopScope(true)
-		-- Use existing uncertain loop context management but enhance it
-		local has_uncertain_condition = condition_obj and condition_obj:IsTruthy() and condition_obj:IsFalsy()
-		local has_uncertain_break = control_flow.DidUncertainBreakAround(self, loop_scope)
-
-		if has_uncertain_condition or has_uncertain_break then
-			loop_scope.AnyNumberOfTimes = true
-			analyzer_state.PushUncertainLoop(self, loop_scope)
-			control_flow.PushBreakUncertainty(self, loop_scope, true)
-		else
-			analyzer_state.PushUncertainLoop(self, false)
-			control_flow.PushBreakUncertainty(self, loop_scope, false)
-		end
-
-		return loop_scope
+	if scopes.GetScope(self):DidUncertainReturn() then
+		return false, "uncertain_return"
 	end
 
-	-- Enhanced loop exit using existing patterns
-	function control_flow.ExitLoop(self--[[#: Analyzer]], loop_scope)
-		control_flow.PopBreakUncertainty(self)
-		analyzer_state.PopUncertainLoop(self)
-		control_flow.PopConditionalScope(self)
-		-- Clear any breaks that were resolved by this loop level
-		local break_state = get_break_state(self)
+	return true, nil
+end
 
-		if break_state and break_state.loop_scope == loop_scope then
-			control_flow.ClearBreak(self)
-		end
+-- Context-aware break state management for nested loops
+function control_flow.PushLoopContext(
+	self--[[#: Analyzer]],
+	statement--[[#: Node]],
+	condition_obj--[[#: TypeObject | nil]]
+)
+	-- a break of an outer loop is not one of the loop that is entered
+	local current_break = self.break_states[#self.break_states]
+
+	-- Clear break state for the new loop level
+	if current_break then
+		table_remove(self.break_states)
 	end
 
-	-- Enhanced widening that works with context system
-	function control_flow.WidenForUncertainty(self--[[#: Analyzer]], obj, loop_scope--[[#: LexicalScope]])
-		if
-			control_flow.IsInBreakUncertainty(self, loop_scope) or
-			analyzer_state.IsInUncertainLoop(self, loop_scope) or
-			control_flow.DidUncertainBreakAround(self, loop_scope)
-		then
-			return obj:Widen()
-		end
+	return control_flow.EnterLoop(self, statement, condition_obj)
+end
 
-		return obj
-	end
-
-	-- Enhanced break checking that respects loop boundaries
-	function control_flow.DidBreakForLoop(self--[[#: Analyzer]], loop_scope--[[#: LexicalScope]])--[[#: boolean, boolean]]
-		local break_state = get_break_state(self)
-
-		if not break_state then return false, false end
-
-		-- Check if the break applies to this specific loop
-		local applies_to_loop = break_state.loop_scope == loop_scope or
-			loop_scope:Contains(break_state.loop_scope)
-
-		if not applies_to_loop then return false, false end
-
-		return break_state.is_certain, break_state.is_uncertain
-	end
-
-	-- Helper to check if we should continue loop iteration
-	function control_flow.ShouldContinueLoop(self--[[#: Analyzer]], loop_scope)--[[#: boolean, "certain_break" | "uncertain_break" | "certain_return" | "uncertain_return" | nil]]
-		local certain_break, uncertain_break = control_flow.DidBreakForLoop(self, loop_scope)
-
-		if certain_break then return false, "certain_break" end
-
-		if uncertain_break then return false, "uncertain_break" end
-
-		if scopes.GetScope(self):DidCertainReturn() then
-			return false, "certain_return"
-		end
-
-		if scopes.GetScope(self):DidUncertainReturn() then
-			return false, "uncertain_return"
-		end
-
-		return true, nil
-	end
-
-	-- Context-aware break state management for nested loops
-	function control_flow.PushLoopContext(
-		self--[[#: Analyzer]],
-		statement--[[#: Node]],
-		condition_obj--[[#: TypeObject | nil]]
-	)
-		-- Save the current break state before entering nested context
-		local current_break = get_break_state(self)
-
-		--	self:PushContextRef("saved_break_state", current_break)
-		-- Clear break state for the new loop level
-		if current_break then
-			pop_break_state(self)
-		end
-
-		return control_flow.EnterLoop(self, statement, condition_obj)
-	end
-
-	function control_flow.PopLoopContext(self--[[#: Analyzer]], loop_scope)
-		control_flow.ExitLoop(self, loop_scope)
-
-		do
-			return
-		end
-
-		-- Restore any saved break state from outer loops
-		local saved_break = self:GetContextValue("saved_break_state")
-
-		if saved_break then
-			self:PopContextValue("saved_break_state")
-
-			if saved_break ~= nil then push_break_state(self, saved_break) end
-		end
-	end
+function control_flow.PopLoopContext(self--[[#: Analyzer]], loop_scope)
+	control_flow.ExitLoop(self, loop_scope)
 end
 
 function control_flow.AnalyzeStatementsAndCollectOutputSignatures(self--[[#: Analyzer]], statement)

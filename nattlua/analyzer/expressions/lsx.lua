@@ -20,7 +20,7 @@ return {
 		local tbl = Table()
 
 		do
-			self:PushCurrentTypeTable(tbl)
+			analyzer_state.PushCurrentType(self, "table", tbl)
 			tbl:SetCreationScope(scopes.GetScope(self))
 
 			for _, node in ipairs(node.props) do
@@ -38,7 +38,7 @@ return {
 			end
 
 			self:NewIndexOperator(tbl, ConstString("children"), children)
-			self:PopCurrentTypeTable()
+			analyzer_state.PopCurrentType(self, "table")
 		end
 
 		analyzer_state.PushCurrentExpression(self, node)
