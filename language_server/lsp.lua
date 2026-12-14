@@ -365,11 +365,12 @@ editor_helper:SetConfigFunction(function(path--[[#: string | nil]])
 	end
 end)
 
-function editor_helper:OnClearDiagnostics(path--[[#: string]])
+function editor_helper:OnClearDiagnostics(path--[[#: string]], version--[[#: number | nil]])
 	lsp.Call{
 		method = "textDocument/publishDiagnostics",
 		params = {
 			uri = to_lsp_path(path),
+			version = version,
 			diagnostics = {},
 		},
 	}
@@ -381,7 +382,7 @@ local function with_debug_hover()
 		(editor_helper.workspace_config and editor_helper.workspace_config.debugHover)
 end
 
-function editor_helper:OnDiagnostics(path--[[#: string]], data--[[#: List<|Diagnostic|>]])
+function editor_helper:OnDiagnostics(path--[[#: string]], data--[[#: List<|Diagnostic|>]], version--[[#: number | nil]])
 	local DiagnosticSeverity = {
 		error = 1,
 		fatal = 1, -- from lexer and parser
@@ -405,6 +406,7 @@ function editor_helper:OnDiagnostics(path--[[#: string]], data--[[#: List<|Diagn
 
 		diagnostics[i] = {
 			severity = DiagnosticSeverity[v.severity],
+			source = "nattlua",
 			range = range,
 			message = with_trace and (v.message .. "\n" .. (v.trace or "no trace")) or v.message,
 			tags = tags,
@@ -415,6 +417,7 @@ function editor_helper:OnDiagnostics(path--[[#: string]], data--[[#: List<|Diagn
 		method = "textDocument/publishDiagnostics",
 		params = {
 			uri = to_lsp_path(path),
+			version = version,
 			diagnostics = diagnostics,
 		},
 	}
@@ -671,6 +674,7 @@ lsp.methods["nattlua/visibleEditors"] = function(params--[[#: Params]])
 end
 lsp.methods["textDocument/didOpen"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
+	editor_helper:SetFileVersion(path, params.textDocument.version)
 	editor_helper:OpenFile(path, params.textDocument.text)
 end
 lsp.methods["textDocument/didClose"] = function(params--[[#: Params]])
@@ -679,8 +683,10 @@ lsp.methods["textDocument/didClose"] = function(params--[[#: Params]])
 	editor_helper:CloseFile(path)
 end
 lsp.methods["textDocument/didChange"] = function(params--[[#: Params]])
+	local path = to_fs_path(params.textDocument.uri)
+	editor_helper:SetFileVersion(path, params.textDocument.version)
 	-- every change is the whole text, and they are applied in order
-	editor_helper:UpdateFile(to_fs_path(params.textDocument.uri), params.contentChanges[#params.contentChanges].text)
+	editor_helper:UpdateFile(path, params.contentChanges[#params.contentChanges].text)
 end
 lsp.methods["textDocument/didSave"] = function(params--[[#: Params]])
 	editor_helper:SaveFile(to_fs_path(params.textDocument.uri))

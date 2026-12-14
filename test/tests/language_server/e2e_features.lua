@@ -107,6 +107,27 @@ test("a .lua file is analyzed without any configuration, as its own entry point"
 	end)
 end)
 
+test("diagnostics say where they are from and which version of the text they are for", function()
+	session(function(client)
+		local document = client:Open("main.nlua", "local b: string = 1\n", {version = 7})
+		client:Show(document)
+		local published = client:WaitForNotification("textDocument/publishDiagnostics", function(params)
+			return params.uri == document.uri and #params.diagnostics > 0
+		end, nil, document.since)
+		assert(published.params.version == 7, "the version is not the one the document was opened with: " .. json_of(published.params))
+
+		for _, diagnostic in ipairs(published.params.diagnostics) do
+			assert(diagnostic.source == "nattlua", json_of(diagnostic))
+		end
+
+		client:Change(document, "local b: string = 1\nlocal c: string = 2\n")
+		published = client:WaitForNotification("textDocument/publishDiagnostics", function(params)
+			return params.uri == document.uri and params.version == 8
+		end, nil, document.since)
+		assert(#published.params.diagnostics == 2, json_of(published.params))
+	end)
+end)
+
 test("a change that has more than one text is the last of them", function()
 	session(function(client)
 		local document = open(client, "main.nlua", "local a: string = 1\n")

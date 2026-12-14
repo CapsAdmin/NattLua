@@ -90,6 +90,8 @@ local jit = _G.jit--[[# as jit | nil]]
 	DirtyFiles = Map<|string, boolean|>,
 	DirtySince = Map<|string, number|>,
 	OpenFiles = Map<|string, boolean|>,
+	-- the version that the editor gave the text of an open document, which diagnostics are published for
+	FileVersions = Map<|string, number|>,
 	VisibleFiles = Map<|string, boolean|>,
 	PublishedDiagnostics = Map<|string, boolean|>,
 	PublishedSyntaxErrors = Map<|string, boolean|>,
@@ -191,6 +193,7 @@ function META.New()
 			DirtyFiles = {}--[[# as Map<|string, boolean|>]],
 			DirtySince = {}--[[# as Map<|string, number|>]],
 			OpenFiles = {}--[[# as Map<|string, boolean|>]],
+			FileVersions = {}--[[# as Map<|string, number|>]],
 			VisibleFiles = {}--[[# as Map<|string, boolean|>]],
 			PublishedDiagnostics = {}--[[# as Map<|string, boolean|>]],
 			PublishedSyntaxErrors = {}--[[# as Map<|string, boolean|>]],
@@ -607,9 +610,14 @@ function META:NewEnvironment()
 	return runtime, typesystem
 end
 
-function META:OnDiagnostics(name--[[#: string]], data--[[#: List<|Diagnostic|>]]) end
+function META:SetFileVersion(path--[[#: string]], version--[[#: number | nil]])--[[#: nil]]
+	self.FileVersions[normalize_path(path) --[[# as string]]] = version
+end
 
-function META:OnClearDiagnostics(name--[[#: string]]) end
+-- version is the one of the text that was analyzed, if the editor told it
+function META:OnDiagnostics(name--[[#: string]], data--[[#: List<|Diagnostic|>]], version--[[#: number | nil]]) end
+
+function META:OnClearDiagnostics(name--[[#: string]], version--[[#: number | nil]]) end
 
 function META:OnResponse(response--[[#: any]]) end
 
@@ -653,6 +661,14 @@ function META:CompileFile(
 
 	local cfg = self:GetCompilerConfig(path)
 	diagnostics = diagnostics or {}
+	-- the text that is analyzed is the one of now, and what is published is for the version of it. The editor can
+	-- change the text while this yields
+	local versions = {}--[[# as Map<|string, number|>]]
+
+	for version_path, version in pairs(self.FileVersions) do
+		versions[version_path] = version
+	end
+
 	local light_lsp_mode = cfg.lsp and (cfg.lsp.analyze == false or cfg.lsp.parse_only)
 	local syntax_only = target_state == "syntax"
 
@@ -1178,9 +1194,9 @@ function META:CompileFile(
 				self.PublishedSyntaxErrors[key] = has_syntax_error or nil
 
 				if #data > 0 then
-					self:OnDiagnostics(name, data)
+					self:OnDiagnostics(name, data, versions[key])
 				else
-					self:OnClearDiagnostics(name)
+					self:OnClearDiagnostics(name, versions[key])
 				end
 			end
 		end
@@ -1300,6 +1316,7 @@ end
 
 function META:CloseFile(path--[[#: string]])--[[#: nil]]
 	path = path_util.Normalize(path)
+	self.FileVersions[path] = nil
 	forget_modules_of(path)
 	self.OpenFiles[path] = nil
 	self.PublishedDiagnostics[path] = nil
