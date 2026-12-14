@@ -2,6 +2,10 @@
 
 `luajit nattlua.lua lsp` (`language_server/main.lua`) reads requests on stdin and writes LSP frames on **stderr**; `print` goes to stdout. `language_server/lsp.lua` maps LSP methods to `language_server/editor_helper.lua`, which owns the compiled documents. Positions are UTF-16 (`language_server/positions.lua`).
 
+## The VS Code extension
+
+`vscode_extension/src`: `extension.ts` starts one `FolderClient` (`folder_client.ts`) for each folder of the workspace, so a project has the server, working directory and environment of its own. Documents are sent by the client's standard sync, and the documents that are shown are given in `initializationOptions.visibleUris` and then in `nattlua/visibleEditors`, as the server only looks at what is shown. Plain `.lua` files are attached through the document selector (`nattlua.analyzeLuaFiles`) and not by claiming them for the `nattlua` language, which is `.nlua` only. A change of `executable`, `workingDirectory`, `arguments` or `analyzeLuaFiles` starts the servers again. To try it in a window, start `code` with `--extensionDevelopmentPath=vscode_extension` and `--remote-debugging-port` and drive it over the DevTools protocol; use the built `build_output.lua` as the executable, as a checkout needs its own directory as the working directory.
+
 ## Environment variables
 
 - `NATTLUA_LSP_NO_SESSION_LOG`: do not write `lsp_session_in.rpc` / `lsp_session_out.rpc` in the working directory (they grow without bound; the tests set it).

@@ -6,9 +6,12 @@ export function resolveVariables(string: string, recursive = false) {
     return resolveVariablesForDocument(string, vscode.window.activeTextEditor?.document, recursive);
 }
 
-export function resolveVariablesForDocument(string: string, document?: vscode.TextDocument, recursive = false) {
+export function resolveVariablesForDocument(string: string, document?: vscode.TextDocument, recursive = false, folder?: vscode.WorkspaceFolder) {
     const workspaces = vscode.workspace.workspaceFolders || [];
-    const workspace = workspaces.length ? workspaces[0] : null;
+    // the folder of what is resolved for, and not the first of the folders of a workspace that has more than one
+    const workspace = folder
+        || (document && vscode.workspace.getWorkspaceFolder(document.uri))
+        || (workspaces.length ? workspaces[0] : null);
     const activeEditor = vscode.window.activeTextEditor;
     const editorForDocument = document
         ? vscode.window.visibleTextEditors.find(editor => editor.document.uri.toString() === document.uri.toString())
@@ -66,7 +69,7 @@ export function resolveVariablesForDocument(string: string, document?: vscode.Te
     });
 
     if (recursive && string.match(/\${(workspaceFolder|workspaceFolderBasename|fileWorkspaceFolder|relativeFile|fileBasename|fileBasenameNoExtension|fileExtname|fileDirname|cwd|pathSeparator|lineNumber|selectedText|env:(.*?)|config:(.*?))}/)) {
-        string = resolveVariablesForDocument(string, document, recursive);
+        string = resolveVariablesForDocument(string, document, recursive, folder);
     }
 
     return string;

@@ -31,14 +31,16 @@
     "configurationDefaults": {
       "[nattlua]": {
         "editor.semanticHighlighting.enabled": true
+      },
+      "[lua]": {
+        "editor.semanticHighlighting.enabled": true
       }
     },
     "languages": [
       {
         "id": "nattlua",
         "extensions": [
-          ".nlua",
-          ".lua"
+          ".nlua"
         ],
         "configuration": "./language-configuration.json"
       }
@@ -76,6 +78,11 @@
             "type": "string"
           },
           "description": "arguments for executable"
+        },
+        "nattlua.analyzeLuaFiles": {
+          "type": "boolean",
+          "default": true,
+          "description": "Also analyze plain .lua files, which are of the lua language and not of nattlua. Turn this off to leave them to another Lua extension. The server is started again when this changes."
         },
         "nattlua.formattingMode": {
           "type": "string",
