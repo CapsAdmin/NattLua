@@ -181,6 +181,30 @@ test("a file that is created is seen by a document that imported it before it wa
 	end)
 end)
 
+test("the documents that are seen when the server starts are the only ones looked at when they are opened", function()
+	local client = LSP.New():Start()
+	local ok, err = xpcall(function()
+		client:Initialize({
+			initializationOptions = {visibleUris = {client:Uri("seen.nlua")}},
+		})
+		-- an editor sends every document that is open, before it says anything else
+		local hidden = client:Open("hidden.nlua", "local b: string = 1\n")
+		local seen = client:Open("seen.nlua", "local b: string = 1\n")
+		assert(client:WaitForDiagnostics(seen, nil, 8), "the document that is seen was not looked at")
+		client:Settle()
+		assert(
+			#client:Notifications("textDocument/publishDiagnostics", hidden.since) == 1,
+			"the document that is not seen was looked at: " .. json_of(client:Notifications("textDocument/publishDiagnostics", hidden.since))
+		)
+		assert(client:Stop() == 0)
+	end, debug.traceback)
+
+	if not ok then
+		client:Kill()
+		error(err, 0)
+	end
+end)
+
 test("saving a document keeps the errors it has", function()
 	session(function(client)
 		local text = "local b: string = 1\n"

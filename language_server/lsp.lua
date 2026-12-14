@@ -458,6 +458,20 @@ end
 lsp.methods["initialize"] = function(params--[[#: Params]])
 	lsp.client_capabilities = params.capabilities or {}
 
+	-- what is seen when the server starts, which is before the documents that are open are sent, so that the ones
+	-- that are not seen are not looked at
+	local visible = params.initializationOptions and params.initializationOptions.visibleUris
+
+	if visible then
+		local paths = {}--[[# as List<|string|>]]
+
+		for i, uri in ipairs(visible) do
+			paths[i] = to_fs_path(uri)
+		end
+
+		editor_helper:SetVisibleFiles(paths)
+	end
+
 	if params.workspaceFolders and params.workspaceFolders[1] then
 		editor_helper:SetWorkingDirectory(to_fs_path(params.workspaceFolders[1].uri))
 	elseif params.rootUri then
