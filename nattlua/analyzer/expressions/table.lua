@@ -51,7 +51,7 @@ return {
 		self:PushCurrentTypeTable(tbl)
 		tbl:SetCreationScope(scopes.GetScope(self))
 		-- where the table is made is what it is known by in other analyses of the same file
-		self:MapTypeToNode(tbl, tree)
+		analyzer_state.MapTypeToNode(self, tbl, tree)
 		local numerical_index = 0
 
 		for _, node in ipairs(tree.children) do
@@ -77,7 +77,7 @@ return {
 					self:NewIndexOperator(tbl, key, contract)
 				else
 					local val = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or Nil()
-					self:MapTypeToNode(val, node.value_expression)
+					analyzer_state.MapTypeToNode(self, val, node.value_expression)
 					self:NewIndexOperator(tbl, key, val)
 				end
 			elseif node.Type == "sub_statement_table_expression_value" then

@@ -23,7 +23,7 @@ return {
 
 		if statement.default then
 			if statement.Type == "statement_local_destructure_assignment" then
-				self:MapTypeToNode(
+				analyzer_state.MapTypeToNode(self, 
 					variables.CreateLocalValue(self, statement.default.value:GetValueString(), obj),
 					statement.default
 				)
@@ -50,7 +50,7 @@ return {
 
 			if obj then
 				if statement.Type == "statement_local_destructure_assignment" then
-					self:MapTypeToNode(variables.CreateLocalValue(self, node.value:GetValueString(), obj), node.value)
+					analyzer_state.MapTypeToNode(self, variables.CreateLocalValue(self, node.value:GetValueString(), obj), node.value)
 				elseif statement.Type == "statement_destructure_assignment" then
 					variables.SetLocalOrGlobalValue(self, ConstString(node.value:GetValueString()), obj, nil, node)
 				end

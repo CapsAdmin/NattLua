@@ -49,7 +49,7 @@ function variables.CreateLocalValue(
 	mutator_helpers.MutateUpvalue(self, upvalue, obj, nil, nil, tuple_source)
 	upvalue:SetImmutable(const or false)
 
-	if node then self:MapTypeToNode(upvalue, node) end
+	if node then analyzer_state.MapTypeToNode(self, upvalue, node) end
 
 	return upvalue
 end

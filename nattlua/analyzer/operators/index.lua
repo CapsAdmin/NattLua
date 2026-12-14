@@ -4,6 +4,8 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = _G.ipairs
+local timeout = require("nattlua.analyzer.base.timeout")
+local type_values = require("nattlua.analyzer.type_values")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
@@ -234,7 +236,7 @@ local function index_table(
 
 		-- a value of what the field is declared as, and not the tables that are declared
 		if val.Type == "union" or val.Type == "deferred" then
-			local made = analyzer:NewValueOfType(val)
+			local made = type_values.NewValueOfType(analyzer, val)
 
 			if made ~= val then
 				val = made
@@ -348,7 +350,7 @@ local function index_tuple(analyzer--[[#: Analyzer]], obj--[[#: TTuple]], key--[
 end
 
 	function index_operator.IndexOperator(self--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], raw--[[#: boolean | nil]])--[[#: (TypeObject, nil) | (false, Reason)]]
-		self:CheckTimeout()
+		timeout.CheckTimeout(self)
 
 		if analyzer_state.IsRuntime(self) then
 			obj = error_handling.GetFirstValue(self, obj)

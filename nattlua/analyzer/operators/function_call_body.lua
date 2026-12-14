@@ -6,6 +6,7 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = ipairs
 local table = _G.table
+local type_values = require("nattlua.analyzer.type_values")
 local analysis = require("nattlua.analyzer.base.analysis")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local control_flow = require("nattlua.analyzer.control_flow")
@@ -53,7 +54,7 @@ local function pop_receiver_contracts(self--[[#: Analyzer]])
 			-- what the method wrote is only known as its contract says
 			for _, key in ipairs(written) do
 				local declared = contract:Get(key)
-				mutator_helpers.MutateTable(self, arg, key, declared and self:NewValueOfType(declared) or Any())
+				mutator_helpers.MutateTable(self, arg, key, declared and type_values.NewValueOfType(self, declared) or Any())
 			end
 		else
 			-- the method only looked at it
@@ -155,7 +156,7 @@ local function get_argument_value(self--[[#: Analyzer]], arg--[[#: TypeObject | 
 			first:HasType("table")
 		)
 	then
-		local val = self:NewValueOfType(first)
+		local val = type_values.NewValueOfType(self, first)
 		val:SetContract(contract)
 		return val
 	end
@@ -564,7 +565,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				then
 					-- a method that is analyzed with its self type, and not a table of it, would write to the type. A self
 					-- type that is one of several tables is a value of one of them
-					input:Set(i, self:NewValueOfType(arg))
+					input:Set(i, type_values.NewValueOfType(self, arg))
 				end
 			else
 				-- the missing arguments were added
@@ -583,7 +584,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				then
 					-- a function that is analyzed with the type of a parameter that takes what it is given as it is would write
 					-- to the class type
-					input:Set(i, self:NewValueOfType(argument))
+					input:Set(i, type_values.NewValueOfType(self, argument))
 				end
 			end
 		end

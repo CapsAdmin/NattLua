@@ -1,0 +1,93 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+
+local ipairs = ipairs
+local pairs = pairs
+local tostring = tostring
+local io = io
+local table = _G.table
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
+local error_handling = require("nattlua.analyzer.base.error_handling")
+local error_messages = require("nattlua.error_messages")
+local timeout = {}
+local default_max_iterations = 200000
+local default_max_time_seconds = 20
+local checkpoint_iterations = 1024
+local checkpoint_seconds = 0.01
+
+local function sort(a, b)
+	return a.count > b.count
+end
+
+local os_clock = os.clock
+
+function timeout.CheckTimeout(self--[[#: Analyzer]])
+	local start_prof = os_clock()
+
+	if not self.start_time then
+		self.start_time = start_prof
+		self.last_checkpoint_time = start_prof
+	end
+
+	-- how much work is too much depends on what is analyzed, the whole project is a lot more
+	-- than a file
+	local max_iterations = self.config.max_iterations or default_max_iterations
+	local max_time_seconds = self.config.max_time_seconds or default_max_time_seconds
+	self.check_count = (self.check_count or 0) + 1
+	local count = self.check_count
+	local elapsed = start_prof - self.start_time
+	local callback = (
+			self.config and
+			self.config.check_timeout
+		)--[[# as function=(any, number, number)>(nil) | nil]]
+
+	if
+		callback and
+		(
+			count - (
+				self.last_checkpoint_count or
+				0
+			) >= checkpoint_iterations or
+			start_prof - (
+				self.last_checkpoint_time or
+				start_prof
+			) >= checkpoint_seconds
+		)
+	then
+		self.last_checkpoint_count = count
+		self.last_checkpoint_time = start_prof
+		callback(self, count, elapsed)
+	end
+
+	if count < max_iterations and elapsed < max_time_seconds then return end
+
+	self.timeout = self.timeout or {}
+	local node = analyzer_state.GetCurrentStatement(self)
+
+	if not node then return end
+
+	self.timeout[node] = (self.timeout[node] or 0) + 1
+
+	if count < max_iterations and elapsed < max_time_seconds then return end
+
+	local top = {}
+
+	for node, count in pairs(self.timeout) do
+		if count > 5 then table.insert(top, {node = node, count = count}) end
+	end
+
+	table.sort(top, sort)
+
+	for i, info in ipairs(top) do
+		if i > 10 then break end
+
+		error_handling.Warning(self, error_messages.analyzer_timeout(info.count, info.node))
+		io.write(tostring(info.node), " was crawled ", info.count, " times\n")
+	end
+
+	error_handling.FatalError(
+		self,
+		"too many iterations (" .. count .. ") or timeout (" .. elapsed .. "s > " .. max_time_seconds .. "s), stopping execution"
+	)
+end
+
+return timeout

@@ -6,6 +6,7 @@
 local ipairs = ipairs
 local tostring = tostring
 local table = _G.table
+local type_values = require("nattlua.analyzer.type_values")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
@@ -305,7 +306,7 @@ return {
 										contract:HasType("any")
 									)
 								then
-						val = self:NewValueOfType(contract)
+						val = type_values.NewValueOfType(self, contract)
 					-- we copy the literalness of the contract so that
 					-- local a: number = 1
 					-- becomes
@@ -360,7 +361,7 @@ return {
 							contract:HasClassType()
 						)
 					then
-						val = self:NewValueOfType(contract)
+						val = type_values.NewValueOfType(self, contract)
 					else
 						-- the tables of it too, what is written to the value is not written to what it is declared as
 						val = contract:Copy(nil, true)
@@ -533,7 +534,7 @@ return {
 					-- Assign the result back to the variable
 					val = result
 					variables.SetLocalOrGlobalValue(self, key, val, nil, exp_key)
-					self:MapTypeToNode(val, exp_key)
+					analyzer_state.MapTypeToNode(self, val, exp_key)
 				elseif exp_key.Type == "expression_value" then
 					-- plain assignment: a = 1
 					if analyzer_state.IsRuntime(self) then -- check for any previous upvalues
@@ -576,7 +577,7 @@ return {
 										contract:HasType("any")
 									)
 								then
-									val = self:NewValueOfType(contract)
+									val = type_values.NewValueOfType(self, contract)
 								elseif not lens then
 									val = val:CopyLiteralness(contract)
 								end
@@ -614,7 +615,7 @@ return {
 					if val and val.Type == "upvalue" and statement.right and statement.right[left_pos] then
 						self.narrowing:StoreCopyFact(self, refinement.RootPath(val), statement.right[left_pos])
 					end
-					self:MapTypeToNode(val, exp_key)
+					analyzer_state.MapTypeToNode(self, val, exp_key)
 
 					if false and val then
 						-- this is used for tracking function dependencies

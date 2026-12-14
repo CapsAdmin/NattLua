@@ -25,6 +25,7 @@ local debug_getinfo = _G.debug.getinfo
 -- this turns out to be really hard so I'm trying 
 -- naive approaches while writing tests
 local META = require("nattlua.analyzer.meta")
+local lua_functions = require("nattlua.analyzer.base.lua_functions")
 local control_flow = {}
 
 -- attest.expect_diagnostic says that the statement after it reports the diagnostic. It is the one that comes after
@@ -348,9 +349,13 @@ do
 
 		if uncertain_break then return false, "uncertain_break" end
 
-		if scopes.GetScope(self):DidCertainReturn() then return false, "certain_return" end
+		if scopes.GetScope(self):DidCertainReturn() then
+			return false, "certain_return"
+		end
 
-		if scopes.GetScope(self):DidUncertainReturn() then return false, "uncertain_return" end
+		if scopes.GetScope(self):DidUncertainReturn() then
+			return false, "uncertain_return"
+		end
 
 		return true, nil
 	end
@@ -438,7 +443,9 @@ function control_flow.ThrowSilentError(self--[[#: Analyzer]], assert_expression)
 			self.LEFT_SIDE_OR:IsCertainlyTrue()
 		)
 
-	if certain then scopes.GetScope(self):End(scopes.GetScope(self):GetNearestFunctionScope()) end
+	if certain then
+		scopes.GetScope(self):End(scopes.GetScope(self):GetNearestFunctionScope())
+	end
 
 	local frames = call_stack.GetCallStack(self)
 	-- the function that is called throws to the one that calls it if it throws whichever way it is
@@ -520,7 +527,13 @@ end
 
 function control_flow.ThrowError(self--[[#: Analyzer]], msg, level--[[#: number]])
 	self.lua_error_thrown = msg
-	analyzer_state.PushCurrentExpression(self, (call_stack.GetCallFrame(self, level) or call_stack.GetCallFrame(self, 1)).call_node)
+	analyzer_state.PushCurrentExpression(
+		self,
+		(
+				call_stack.GetCallFrame(self, level) or
+				call_stack.GetCallFrame(self, 1)
+			).call_node
+	)
 	error_handling.Error(self, error_messages.plain_error(msg))
 	analyzer_state.PopCurrentExpression(self)
 end
@@ -686,6 +699,28 @@ end
 
 function control_flow.PopConditionalScope(self--[[#: Analyzer]])
 	scopes.PopScope(self)
+end
+
+-- the values printed with where in the code they are printed from, for print<|x|> and attest.print(x)
+function control_flow.PrintValues(self--[[#: Analyzer]], values--[[#: List<|TypeObject|>]])--[[#: nil]]
+	local str = {}
+
+	for i, v in ipairs(values) do
+		str[i] = tostring(v)
+	end
+
+	local line = table.concat(str, "\t") .. "\n"
+	local info = lua_functions.GetCallInfo(self, 1)
+
+	if info then
+		local name = info.source
+
+		if name:sub(1, 1) == "@" then name = name:sub(2) end
+
+		line = string.format("%s:%d:%d: %s", name, info.line, info.col, line)
+	end
+
+	io.write(require("nattlua.cli.colors").green(line))
 end
 
 return control_flow

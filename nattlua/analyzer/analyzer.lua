@@ -1,6 +1,8 @@
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
+local timeout = require("nattlua.analyzer.base.timeout")
+local type_values = require("nattlua.analyzer.type_values")
 local analysis = require("nattlua.analyzer.base.analysis")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local lua_functions = require("nattlua.analyzer.base.lua_functions")
@@ -21,10 +23,7 @@ local setmetatable = setmetatable
 local ipairs = ipairs
 require("nattlua.types.types").Initialize()
 local META = require("nattlua.analyzer.meta")
-META.CreateAndPushFunctionScope = scopes.CreateAndPushFunctionScope
-META.CreateAndPushModuleScope = scopes.CreateAndPushModuleScope
 META.GetScope = scopes.GetScope
-META.FindLocalUpvalue = variables.FindLocalUpvalue
 META.GetLocalOrGlobalValue = variables.GetLocalOrGlobalValue
 META.SetLocalOrGlobalValue = variables.SetLocalOrGlobalValue
 META.GetDefaultEnvironment = environment.GetDefaultEnvironment
@@ -32,7 +31,6 @@ META.GetGlobalEnvironment = environment.GetGlobalEnvironment
 META.GetGlobalEnvironmentOverride = environment.GetGlobalEnvironmentOverride
 META.PopGlobalEnvironment = environment.PopGlobalEnvironment
 META.PushGlobalEnvironment = environment.PushGlobalEnvironment
-META.SetDefaultEnvironment = environment.SetDefaultEnvironment
 META.SetEnvironmentOverride = environment.SetEnvironmentOverride
 META.Assert = error_handling.Assert
 META.AssertFallback = error_handling.AssertFallback
@@ -44,31 +42,40 @@ META.GetDiagnostics = error_handling.GetDiagnostics
 META.GetFirstValue = error_handling.GetFirstValue
 META.PopProtectedCall = error_handling.PopProtectedCall
 META.PushProtectedCall = error_handling.PushProtectedCall
-META.ReportUnusedUpvalues = error_handling.ReportUnusedUpvalues
 META.Warning = error_handling.Warning
-META.GetCallStack = call_stack.GetCallStack
 META.AssertError = control_flow.AssertError
 META.IsDefinetlyReachable = control_flow.IsDefinetlyReachable
-META.IsInBreakUncertainty = control_flow.IsInBreakUncertainty
 META.NarrowByAssertion = control_flow.NarrowByAssertion
-META.Print = control_flow.Print
 META.ThrowError = control_flow.ThrowError
 META.ThrowSilentError = control_flow.ThrowSilentError
 META.GetArrayLengthFromTable = mutator_helpers.GetArrayLengthFromTable
 META.GetMutatedTableValue = mutator_helpers.GetMutatedTableValue
-META.GetMutatedUpvalue = mutator_helpers.GetMutatedUpvalue
 META.MutateTable = mutator_helpers.MutateTable
 META.IndexOperator = index_operator.IndexOperator
 META.NewIndexOperator = newindex_operator.NewIndexOperator
 META.Call = call_operator.Call
-META.AddToUnreachableCodeAnalysis = analysis.AddToUnreachableCodeAnalysis
+META.CreateAndPushFunctionScope = scopes.CreateAndPushFunctionScope
+META.CreateAndPushModuleScope = scopes.CreateAndPushModuleScope
+META.FindLocalUpvalue = variables.FindLocalUpvalue
+META.SetDefaultEnvironment = environment.SetDefaultEnvironment
+META.ReportUnusedUpvalues = error_handling.ReportUnusedUpvalues
+META.GetCallStack = call_stack.GetCallStack
+META.IsInBreakUncertainty = control_flow.IsInBreakUncertainty
+META.Print = control_flow.Print
+META.GetMutatedUpvalue = mutator_helpers.GetMutatedUpvalue
+META.CheckTimeout = timeout.CheckTimeout
+META.GetTypeToNodeMap = analyzer_state.GetTypeToNodeMap
+META.TestFunctionAssertDiagnosticCount = analysis.TestFunctionAssertDiagnosticCount
 META.AnalyzeExpressions = analysis.AnalyzeExpressions
-META.AnalyzeRootStatement = analysis.AnalyzeRootStatement
 META.AnalyzeUnreachableCode = analysis.AnalyzeUnreachableCode
-META.CallLuaTypeFunction = lua_functions.CallLuaTypeFunction
 META.CallTypesystemUpvalue = lua_functions.CallTypesystemUpvalue
-META.CrawlFunctionWithoutOrigin = analysis.CrawlFunctionWithoutOrigin
 META.DebugStateToString = lua_functions.DebugStateToString
+META.ValueOfDeclaredType = type_values.ValueOfDeclaredType
+META.PrintValues = control_flow.PrintValues
+META.AddToUnreachableCodeAnalysis = analysis.AddToUnreachableCodeAnalysis
+META.AnalyzeRootStatement = analysis.AnalyzeRootStatement
+META.CallLuaTypeFunction = lua_functions.CallLuaTypeFunction
+META.CrawlFunctionWithoutOrigin = analysis.CrawlFunctionWithoutOrigin
 META.GetCurrentAnalyzerEnvironment = analyzer_state.GetCurrentAnalyzerEnvironment
 META.GetCurrentExpression = analyzer_state.GetCurrentExpression
 META.GetCurrentStatement = analyzer_state.GetCurrentStatement
@@ -183,7 +190,7 @@ do
 
 		if self.analyzed_statements then self.analyzed_statements[node] = true end
 
-		self:CheckTimeout()
+		timeout.CheckTimeout(self)
 		analyzer_state.PushCurrentStatement(self, node)
 		analyzer_state.PushAnalyzerEnvironment(self, node.environment or "runtime")
 
@@ -223,8 +230,8 @@ do
 			local val = AnalyzeFunction(self, node)
 			local ident_token = node.tokens["identifier"]
 			local upvalue = variables.CreateLocalValue(self, ident_token:GetValueString(), val, false, ident_token)
-			self:MapTypeToNode(val, ident_token)
-			self:MapTypeToNode(upvalue, ident_token)
+			analyzer_state.MapTypeToNode(self, val, ident_token)
+			analyzer_state.MapTypeToNode(self, upvalue, ident_token)
 			analyzer_state.PopAnalyzerEnvironment(self)
 		elseif
 			node.Type == "statement_function" or
@@ -239,12 +246,12 @@ do
 				local key = self:AnalyzeExpression(key_node.right)
 				local val = AnalyzeFunction(self, node)
 				self:NewIndexOperator(obj, key, val)
-				self:MapTypeToNode(val, key_node.right)
+				analyzer_state.MapTypeToNode(self, val, key_node.right)
 			else
 				local key = ConstString(key_node.value:GetValueString())
 				local val = AnalyzeFunction(self, node)
 				variables.SetLocalOrGlobalValue(self, key, val, nil, key_node)
-				self:MapTypeToNode(val, key_node)
+				analyzer_state.MapTypeToNode(self, val, key_node)
 			end
 
 			analyzer_state.PopAnalyzerEnvironment(self)
@@ -370,80 +377,12 @@ do
 		end
 
 		-- what is not a table becomes a value of the type
-		if analyzer_state.IsRuntime(self) then return self:NewValueOfType(obj) end
+		if analyzer_state.IsRuntime(self) then return type_values.NewValueOfType(self, obj) end
 
 		return obj
 	end
 
-	-- a value of a type, and not the type itself, which what is written to the value would change
-	-- what is read of a field declared as a type is a value of it: a type that is declared before what it is (local type
-	-- T = deferred) is what it is, and a class type is a value of the class, not the type others are of too
-	function META:ValueOfDeclaredType(val--[[#: TypeObject]])--[[#: TypeObject]]
-		local from_deferred = false
 
-		if val.Type == "deferred" then
-			if not val:IsResolved() then return val end
-
-			val = val:Unwrap()
-			from_deferred = true
-		end
-
-		if val.Type == "table" then return val:IsClassType() and val:NewInstance() or val end
-
-		if val.Type ~= "union" then return val end
-
-		local members = val:GetResolvedData()
-		local has_class = false
-
-		for _, member in ipairs(members) do
-			if member.Type == "table" and member:IsClassType() then
-				has_class = true
-
-				break
-			end
-		end
-
-		if not has_class then return from_deferred and val:Copy() or val end
-
-		local union = Union()
-
-		for _, member in ipairs(members) do
-			union:AddType(member.Type == "table" and member:IsClassType() and member:NewInstance() or member)
-		end
-
-		return union
-	end
-
-	function META:NewValueOfType(obj--[[#: TypeObject]])--[[#: TypeObject]]
-		if obj.Type == "deferred" and obj:IsResolved() then obj = obj:Unwrap() end
-
-		if obj.Type == "table" then return obj:NewInstance() end
-
-		if obj.Type == "union" then
-			local members = obj:GetResolvedData()
-			local has_table = false
-
-			for _, member in ipairs(members) do
-				if member.Type == "table" then
-					has_table = true
-
-					break
-				end
-			end
-
-			if has_table then
-				local union = Union()
-
-				for _, member in ipairs(members) do
-					union:AddType(member.Type == "table" and member:NewInstance() or member)
-				end
-
-				return union
-			end
-		end
-
-		return obj
-	end
 
 	-- what could not be analyzed is reported here and is any after it
 	function META:AnalyzeExpression(node--[[#: Node]])--[[#: TypeObject]]
@@ -496,36 +435,7 @@ do
 		return obj
 	end
 
-	-- the values printed with where in the code they are printed from, for print<|x|> and attest.print(x)
-	function META:PrintValues(values--[[#: List<|TypeObject|>]])--[[#: nil]]
-		local str = {}
 
-		for i, v in ipairs(values) do
-			str[i] = tostring(v)
-		end
-
-		local line = table.concat(str, "\t") .. "\n"
-		local info = lua_functions.GetCallInfo(self, 1)
-
-		if info then
-			local name = info.source
-
-			if name:sub(1, 1) == "@" then name = name:sub(2) end
-
-			line = string.format("%s:%d:%d: %s", name, info.line, info.col, line)
-		end
-
-		io.write(require("nattlua.cli.colors").green(line))
-	end
-
-	function META:TestFunctionAssertDiagnosticCount(count--[[#: number | nil]])--[[#: nil]]
-		count = count or 0
-		analysis.AnalyzeUnreachableCode(self)
-
-		if #error_handling.GetDiagnostics(self) ~= count then
-			error("expected no diagnostics reported", 2)
-		end
-	end
 
 	function META:AnalyzeConditionalExpression(exp--[[#: Node]])--[[#: TypeObject]]
 		analyzer_state.PushCurrentExpression(self, exp)
@@ -534,95 +444,10 @@ do
 		return obj
 	end
 
-	local default_max_iterations = 200000
-	local default_max_time_seconds = 20
-	local checkpoint_iterations = 1024
-	local checkpoint_seconds = 0.01
 
-	local function sort(a, b)
-		return a.count > b.count
-	end
-
-	local os_clock = os.clock
-
-	function META:CheckTimeout()
-		local start_prof = os_clock()
-
-		if not self.start_time then
-			self.start_time = start_prof
-			self.last_checkpoint_time = start_prof
-		end
-
-		-- how much work is too much depends on what is analyzed, the whole project is a lot more
-		-- than a file
-		local max_iterations = self.config.max_iterations or default_max_iterations
-		local max_time_seconds = self.config.max_time_seconds or default_max_time_seconds
-		self.check_count = (self.check_count or 0) + 1
-		local count = self.check_count
-		local elapsed = start_prof - self.start_time
-		local callback = (self.config and self.config.check_timeout)--[[# as function=(any, number, number)>(nil) | nil]]
-
-		if
-			callback and
-			(
-				count - (
-					self.last_checkpoint_count or
-					0
-				) >= checkpoint_iterations or
-				start_prof - (
-					self.last_checkpoint_time or
-					start_prof
-				) >= checkpoint_seconds
-			)
-		then
-			self.last_checkpoint_count = count
-			self.last_checkpoint_time = start_prof
-			callback(self, count, elapsed)
-		end
-
-		if count < max_iterations and elapsed < max_time_seconds then return end
-
-		self.timeout = self.timeout or {}
-		local node = analyzer_state.GetCurrentStatement(self)
-
-		if not node then return end
-
-		self.timeout[node] = (self.timeout[node] or 0) + 1
-
-		if count < max_iterations and elapsed < max_time_seconds then return end
-
-		local top = {}
-
-		for node, count in pairs(self.timeout) do
-			if count > 5 then table.insert(top, {node = node, count = count}) end
-		end
-
-		table.sort(top, sort)
-
-		for i, info in ipairs(top) do
-			if i > 10 then break end
-
-			error_handling.Warning(self, error_messages.analyzer_timeout(info.count, info.node))
-			io.write(tostring(info.node), " was crawled ", info.count, " times\n")
-		end
-
-		error_handling.FatalError(self, 
-			"too many iterations (" .. count .. ") or timeout (" .. elapsed .. "s > " .. max_time_seconds .. "s), stopping execution"
-		)
-	end
 end
 
-function META:MapTypeToNode(typ, node--[[#: Node]])
-	if not typ or not node then return end
 
-	self.type_to_node[typ] = node
-
-	if node.AssociateType then node:AssociateType(typ) end
-end
-
-function META:GetTypeToNodeMap()
-	return self.type_to_node
-end
 
 function META:__tostring()
 	return ("analyzer[%p][%s]"):format(self, self.config.file_path or self.config.file_name)

@@ -64,7 +64,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 				args[1] = Union({Any(), val})
 			end
 
-			self:MapTypeToNode(variables.CreateLocalValue(self, "self", args[1]), node.expression.left)
+			analyzer_state.MapTypeToNode(self, variables.CreateLocalValue(self, "self", args[1]), node.expression.left)
 		end
 	end
 
@@ -108,7 +108,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 		if node.identifiers_typesystem then
 			for i, generic_type in ipairs(node.identifiers_typesystem) do
 				if generic_type.identifier and not generic_type.identifier.sub_type == "..." then
-					self:MapTypeToNode(
+					analyzer_state.MapTypeToNode(self, 
 						error_handling.GetFirstValue(self, 
 							variables.CreateLocalValue(self, generic_type.identifier:GetValueString(), self:AnalyzeExpression(generic_type)) or
 								Nil()
@@ -116,7 +116,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 						generic_type
 					)
 				elseif generic_type.type_expression then
-					self:MapTypeToNode(
+					analyzer_state.MapTypeToNode(self, 
 						variables.CreateLocalValue(self, generic_type.value:GetValueString(), Any()),
 						generic_type
 					)
@@ -143,11 +143,11 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 
 			if key.identifier and key.identifier.sub_type ~= "..." then
 				args[i] = error_handling.GetFirstValue(self, self:AnalyzeExpression(key))
-				self:MapTypeToNode(variables.CreateLocalValue(self, key.identifier:GetValueString(), args[i]), key)
+				analyzer_state.MapTypeToNode(self, variables.CreateLocalValue(self, key.identifier:GetValueString(), args[i]), key)
 			elseif key.Type == "expression_vararg" then
 				args[i] = self:AnalyzeExpression(key)
 			elseif key.type_expression then
-				self:MapTypeToNode(variables.CreateLocalValue(self, key.value:GetValueString(), Any()), key)
+				analyzer_state.MapTypeToNode(self, variables.CreateLocalValue(self, key.value:GetValueString(), Any()), key)
 				args[i] = self:AnalyzeExpression(key.type_expression)
 			elseif key.Type == "expression_value" then
 				if node.Type == "expression_function_signature" then

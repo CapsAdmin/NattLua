@@ -4,6 +4,7 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
+local type_values = require("nattlua.analyzer.type_values")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local control_flow = require("nattlua.analyzer.control_flow")
 local call_stack = require("nattlua.analyzer.call_stack")
@@ -297,7 +298,7 @@ do
 		if current and shared.Equal(current, val) then return end
 
 		-- what it is declared as is what it can be, and not the tables that are declared
-		mutator_helpers.MutateTable(analyzer, arg, key, analyzer:NewValueOfType(val))
+		mutator_helpers.MutateTable(analyzer, arg, key, type_values.NewValueOfType(analyzer, val))
 	end
 
 	local function widen_table_arguments(analyzer--[[#: Analyzer]], args--[[#: List<|any|>]])

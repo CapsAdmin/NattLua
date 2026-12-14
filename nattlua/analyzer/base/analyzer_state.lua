@@ -120,4 +120,16 @@ do
 	end
 end
 
+function analyzer_state.MapTypeToNode(self--[[#: Analyzer]], typ, node--[[#: Node]])
+	if not typ or not node then return end
+
+	self.type_to_node[typ] = node
+
+	if node.AssociateType then node:AssociateType(typ) end
+end
+
+function analyzer_state.GetTypeToNodeMap(self--[[#: Analyzer]])
+	return self.type_to_node
+end
+
 return analyzer_state
