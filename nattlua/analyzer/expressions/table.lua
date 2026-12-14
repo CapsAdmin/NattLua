@@ -47,6 +47,8 @@ return {
 
 		self:PushCurrentTypeTable(tbl)
 		tbl:SetCreationScope(self:GetScope())
+		-- where the table is made is what it is known by in other analyses of the same file
+		self:MapTypeToNode(tbl, tree)
 		local numerical_index = 0
 
 		for _, node in ipairs(tree.children) do

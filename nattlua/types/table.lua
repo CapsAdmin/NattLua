@@ -62,7 +62,32 @@ META:GetSet("NullPointer", nil--[[# as nil | boolean]])
 META:GetSet("ViewOf", false--[[# as false | TTable]])
 
 -- the table that this one is a lens of, local b: T = a: the same table seen through another contract, see NewLens
-META:GetSet("LensOf", false--[[# as false | TTable]])
+META:GetSet("LensOf", false--[[# as false | TTable]])-- the types that this table was given as, in the arguments of a call to a function that says what it takes. It is
+-- the table of the type, which is what the fields of it are the fields of
+META:GetSet("GivenAs", false--[[# as false | List<|TBaseType|>]])
+
+function META:AddGivenAs(contract--[[#: TBaseType]])
+	local given = self.GivenAs
+
+	if not given then
+		given = {}
+		self.GivenAs = given
+	end
+
+	for _, other in ipairs(given) do
+		if other == contract then return end
+	end
+
+	table.insert(given, contract)
+end
+
+-- the table that this was made from by copying, which every copy of a table has in common (nil when it is not a
+-- copy), so a table is known as the same one wherever the analysis copied it to. See GetOrigin
+META:GetSet("Origin", false--[[# as false | TTable]])
+
+function META:GetOrigin()--[[#: TTable]]
+	return self.Origin or self
+end
 
 -- the entries of an instance are those of its type until it is written to, see NewInstance
 local function own_data(self--[[#: TTable]])
@@ -96,6 +121,7 @@ function META:NewLens(contract--[[#: TBaseType]])--[[#: TTable]]
 	lens.CreationScope = root.CreationScope
 	lens.AnalyzerEnvironment = root.AnalyzerEnvironment
 	lens.ReferenceId = root.ReferenceId
+	lens.Origin = root:GetOrigin()
 	lens.Contract = contract
 	lens.LensOf = root
 	return lens
@@ -125,6 +151,7 @@ function META:NewInstance()--[[#: TTable]]
 	instance.Name = self.Name
 	instance.TypeOverride = self.TypeOverride
 	instance.ReferenceId = self.ReferenceId
+	instance.Origin = self:GetOrigin()
 	instance.MutationLimit = self.MutationLimit
 	instance.NullPointer = self.NullPointer
 	-- an instance of a class is not the class, the class is what its methods are analyzed with as self
@@ -1215,6 +1242,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	copy.Name = self.Name
 	copy.TypeOverride = self.TypeOverride
 	copy.ReferenceId = self.ReferenceId
+	copy.Origin = self:GetOrigin()
 	copy.MutationLimit = self.MutationLimit
 	copy.NullPointer = self.NullPointer
 
@@ -1303,6 +1331,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TTable]]
 	copy.Name = self.Name
 	copy.TypeOverride = self.TypeOverride
 	copy.ReferenceId = false
+	copy.Origin = self:GetOrigin()
 	copy.MutationLimit = self.MutationLimit
 	copy.NullPointer = self.NullPointer
 
@@ -1718,6 +1747,8 @@ function META.New()--[[#: TTable]]
 		co_func = false,
 		func = false,
 		ReferenceId = false,
+		Origin = false,
+		GivenAs = false,
 		MetaTable = false,
 		Contract = false,
 		ViewOf = false,

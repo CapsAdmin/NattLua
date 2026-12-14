@@ -95,6 +95,9 @@ local function new_view(self--[[#: Analyzer]], arg--[[#: TTable]], contract--[[#
 	-- the argument of a function that is not called is the type, what the body sees of it is a value
 	view:SetAnalyzerEnvironment(self:GetCurrentAnalyzerEnvironment())
 	view.ViewOf = arg
+
+	if contract.Type == "table" then arg:AddGivenAs(contract) end
+
 	return view
 end
 
@@ -219,9 +222,14 @@ local function check_input(self--[[#: Analyzer]], obj--[[#: TypeObject]], input-
 			if shrunk then contract = shrunk end
 		end
 
-		local ok, reason = check_argument_against_contract(self, input:GetWithNumber(i), contract, i)
+		local arg = input:GetWithNumber(i)
+		local ok, reason = check_argument_against_contract(self, arg, contract, i)
 
-		if not ok then self:Error(reason, self:GetArgumentNode(i)) end
+		if not ok then
+			self:Error(reason, self:GetArgumentNode(i))
+		elseif arg and arg.Type == "table" then
+			arg:AddGivenAs(contract)
+		end
 	end
 end
 

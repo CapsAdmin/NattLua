@@ -51,3 +51,25 @@ test("a table misses a key of a contract that comes after a key that can be nil"
 	assert(tbl:Set(LString("b"), LNumber(1)))
 	equal(true, (tbl:ContainsAllKeysIn(contract)))
 end)
+
+test("a copy of a table has the table it is a copy of as its origin", function()
+	local tbl = Table()
+	equal(tbl, tbl:GetOrigin())
+	local copy = tbl:Copy()
+	equal(tbl, copy:GetOrigin())
+	-- also a copy of a copy, and what is made of a class
+	equal(tbl, copy:Copy():GetOrigin())
+	equal(tbl, tbl:NewInstance():GetOrigin())
+	equal(tbl, tbl:CopyForReturn():GetOrigin())
+	-- two tables that are made apart are not copies of each other
+	assert(Table():GetOrigin() ~= tbl)
+end)
+
+test("a table says which types it was given as", function()
+	local tbl = Table()
+	local contract = Table()
+	tbl:AddGivenAs(contract)
+	tbl:AddGivenAs(contract)
+	equal(1, #tbl:GetGivenAs())
+	equal(contract, tbl:GetGivenAs()[1])
+end)
