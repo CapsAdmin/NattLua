@@ -6,6 +6,10 @@
 
 `vscode_extension/src`: `extension.ts` starts one `FolderClient` (`folder_client.ts`) for each folder of the workspace, so a project has the server, working directory and environment of its own. Documents are sent by the client's standard sync, and the documents that are shown are given in `initializationOptions.visibleUris` and then in `nattlua/visibleEditors`, as the server only looks at what is shown. Plain `.lua` files are attached through the document selector (`nattlua.analyzeLuaFiles`) and not by claiming them for the `nattlua` language, which is `.nlua` only. A change of `executable`, `workingDirectory`, `arguments` or `analyzeLuaFiles` starts the servers again. To try it in a window, start `code` with `--extensionDevelopmentPath=vscode_extension` and `--remote-debugging-port` and drive it over the DevTools protocol; use the built `build_output.lua` as the executable, as a checkout needs its own directory as the working directory.
 
+## Rename and references of a field
+
+A field is the field of the table that has it (`GetFieldNames` in `editor_helper.lua`), not of a value that happens to be the same: the table of the token is found from the types the analysis gave the nodes of the tokens (the left side of `.` and `:`, the constructor or type table of a key). Tables that are the same table are joined: a copy (`Origin`), the type it was given (`Contract`, `GivenAs`), what it is a view or a lens of, and the class of a value with a metatable. A field a table gets from its metatable is the field of the table that has it, and a union of tables makes their fields one. A table is known by the node that made it (`MapTypeToNode`), so the analyses of the same file for different documents agree. Not followed: `t["name"]`, fields made by strings (`GetSet("Name")`), and values that are `any`.
+
 ## Environment variables
 
 - `NATTLUA_LSP_NO_SESSION_LOG`: do not write `lsp_session_in.rpc` / `lsp_session_out.rpc` in the working directory (they grow without bound; the tests set it).

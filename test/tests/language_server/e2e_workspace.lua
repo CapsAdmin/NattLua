@@ -368,6 +368,32 @@ test("a file with a name that has spaces and characters of more than a byte is a
 	end)
 end)
 
+test("a field of a type is renamed from the table that is given to a function of the file that has the type", function()
+	session(function(client)
+		local lib_text = "local lib = {}\ntype lib.Config = {size = number}\nfunction lib.make(c: lib.Config) return c.size end\nreturn lib\n"
+		local main_text = "local lib = import(\"./lib.nlua\")\nprint(lib.make({size = 3}))\n"
+		client.workspace:Write("lib.nlua", lib_text)
+		local main = open(client, "main.nlua", main_text)
+		local lib = client:Open("lib.nlua", lib_text, {write = false})
+		client:Show(main, lib)
+		client:Settle()
+		local params = {
+			textDocument = {uri = main.uri},
+			position = A.PositionOf(main_text, "{|size = 3}"),
+			newName = "length",
+		}
+		local result, err = client:Request("textDocument/rename", params)
+		assert(not err, json_of(err))
+		assert(result.changes[client:Uri("lib.nlua")], "no edits in lib: " .. json_of(result))
+		assert(A.ApplyEdits(main_text, result.changes[client:Uri("main.nlua")]) == main_text:gsub("size", "length"))
+		assert(A.ApplyEdits(lib_text, result.changes[client:Uri("lib.nlua")]) == lib_text:gsub("size", "length"))
+		params.newName = nil
+		params.context = {includeDeclaration = true}
+		local references = client:Request("textDocument/references", params)
+		assert(#references == 3, "three places are expected: " .. json_of(references))
+	end)
+end)
+
 test("a field that is a function is renamed, referenced and highlighted in all of the files that use it", function()
 	session(function(client)
 		client.workspace:Write("lib.nlua", LIB)

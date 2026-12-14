@@ -1878,57 +1878,197 @@ local function is_field_name(token--[[#: Token]])--[[#: boolean]]
 	return false
 end
 
--- the places that name the same field as the token does: a field is the same when it has the same name and the
--- value of it is the same value, as the value is what is read from it wherever the table is. Returns the
--- tokens and the path of the file each is in
-function META:GetFieldNames(token--[[#: Token]])--[[#: List<|{token = Token, path = string}|>]]
-	-- what a value is made by is where it is in the file, as a file that is analyzed for two documents has the
-	-- value of it twice, and they are not the same value
-	local function key_of(obj--[[#: any]])--[[#: any]]
-		local node
+-- the places that name the same field as the token does. A field is the field of the table that has it, so it
+-- is the same one where the same table is meant: a table that was copied by the analysis (to a variable with a type,
+-- to a call), seen through the type that it is given or the parameter that is given it, is the same table, and
+-- so is the type of it. A field that a table gets from its metatable is the field of the table that has it.
+-- A field that is read through a union of tables is one with the fields of all of them, as it is not the field
+-- of only one when it is renamed. Returns the tokens and the path of the file each is in
+do
+	local function find(parents--[[#: any]], key--[[#: any]])--[[#: any]]
+		local parent = parents[key]
 
-		if obj.Type == "function" then node = obj:GetFunctionBodyNode() end
+		if parent == nil or parent == key then
+			parents[key] = key
+			return key
+		end
 
-		node = node or self:NodeToType(obj)
+		local root = find(parents, parent)
+		parents[key] = root
+		return root
+	end
+
+	local function unite(parents--[[#: any]], a--[[#: any]], b--[[#: any]])
+		local root_a = find(parents, a)
+		local root_b = find(parents, b)
+
+		if root_a ~= root_b then parents[root_a] = root_b end
+	end
+
+	-- where the table is made is what it is known by, as it is the same place in the analyses of the same file
+	local function table_key(self--[[#: META.@SelfArgument]], tbl--[[#: any]])--[[#: any]]
+		local origin = tbl:GetOrigin()
+		local node = self:NodeToType(origin)
 
 		if node and node.GetStartStop and node.GetSourcePath then
 			return (node:GetSourcePath() or "") .. ":" .. node:GetStartStop()
 		end
 
-		return obj
+		return origin
 	end
 
-	local target
+	-- the table that has the field: the table, or what its metatable gives it when it does not have it
+	local function owner_of(tbl--[[#: any]], name--[[#: any]], depth--[[#: number]])--[[#: any]]
+		if depth > 8 or tbl:HasKey(name) then return tbl end
 
-	for _, obj in ipairs((token_info.FindType(token))) do
-		if obj.Type ~= "upvalue" then
-			target = key_of(obj)
+		local meta = tbl:GetMetaTable()
 
-			break
+		if not meta or meta.Type ~= "table" then return tbl end
+
+		local index = meta:Get(LString("__index"))
+
+		if not index or index.Type ~= "table" or index == tbl then return tbl end
+
+		return owner_of(index, name, depth + 1)
+	end
+
+	local function collect_tables(obj--[[#: any]], out--[[#: List<|any|>]])
+		if obj.Type == "table" then
+			table.insert(out, obj)
+		elseif obj.Type == "union" then
+			for _, member in ipairs(obj:GetData()) do
+				collect_tables(member, out)
+			end
+		elseif obj.Type == "tuple" and obj:HasOneValue() then
+			collect_tables(obj:GetFirstValue(), out)
 		end
 	end
 
-	local found = {}--[[# as List<|{token = Token, path = string}|>]]
+	-- the tables that a field is the field of, where it is named
+	local function tables_of(token--[[#: Token]])--[[#: List<|any|>]]
+		local node = token.parent
+		local parent = node.parent
+		local tables = {}--[[# as List<|any|>]]
+		local holder
 
-	if not target then return found end
+		if parent and parent.Type == "expression_binary_operator" and parent.right == node then
+			holder = parent.left
+		elseif node.Type == "sub_statement_table_key_value" then
+			holder = parent
+		end
 
-	local name = token:GetValueString()
+		if holder and holder.GetAssociatedTypes then
+			for _, obj in ipairs(holder:GetAssociatedTypes()) do
+				collect_tables(obj, tables)
+			end
+		end
 
-	for path, data in pairs(self.LoadedFiles) do
-		for _, other in ipairs(data.tokens) do
-			if other.type == "letter" and other:GetValueString() == name and is_field_name(other) then
-				for _, obj in ipairs((token_info.FindType(other))) do
-					if obj.Type ~= "upvalue" and key_of(obj) == target then
-						table.insert(found, {token = other, path = path})
+		return tables
+	end
 
-						break
+	function META:GetFieldNames(token--[[#: Token]])--[[#: List<|{token = Token, path = string}|>]]
+		local name = token:GetValueString()
+		local name_key = LString(name)
+		local parents = {}
+		local seen = {}
+
+		-- a table and everything that is the same table as it is the one
+		local function register(tbl--[[#: any]], depth--[[#: number]])--[[#: any]]
+			local key = table_key(self, tbl)
+			find(parents, key)
+
+			if seen[tbl] or depth > 6 then return key end
+
+			seen[tbl] = true
+
+			for _, related in ipairs{tbl.Contract, tbl.ViewOf, tbl.LensOf, tbl.Origin} do
+				if related and related.Type == "table" then
+					unite(parents, key, register(related, depth + 1))
+				end
+			end
+
+			for _, given in ipairs(tbl.GivenAs or {}) do
+				local members = {}--[[# as List<|any|>]]
+				collect_tables(given, members)
+
+				for _, member in ipairs(members) do
+					unite(parents, key, register(member, depth + 1))
+				end
+			end
+
+			-- a value of a class has the fields that the methods of the class give to self
+			local meta = tbl:GetMetaTable()
+
+			if meta and meta.Type == "table" then
+				local index = meta:Get(LString("__index"))
+
+				if index and index.Type == "table" and index ~= tbl then
+					unite(parents, key, register(index, depth + 1))
+				end
+			end
+
+			return key
+		end
+
+		local candidates = {}--[[# as List<|{token = Token, path = string, owners = List<|any|>}|>]]
+
+		for path, data in pairs(self.LoadedFiles) do
+			for _, other in ipairs(data.tokens) do
+				if other.type == "letter" and other:GetValueString() == name and is_field_name(other) then
+					local owners = {}
+
+					for _, tbl in ipairs(tables_of(other)) do
+						table.insert(owners, register(owner_of(tbl, name_key, 0), 0))
+					end
+
+					table.insert(candidates, {token = other, path = path, owners = owners})
+				end
+			end
+		end
+
+		-- the tokens that name a field of a table that the field of the token is the field of, and then the ones
+		-- of the tables that these are fields of through a union
+		local reached = {}
+		local found = {}--[[# as List<|{token = Token, path = string}|>]]
+		local included = {}
+
+		for _, candidate in ipairs(candidates) do
+			if candidate.token == token then
+				included[candidate] = true
+				table.insert(found, candidate)
+
+				for _, owner in ipairs(candidate.owners) do
+					reached[find(parents, owner)] = true
+				end
+			end
+		end
+
+		local again = true
+
+		while again do
+			again = false
+
+			for _, candidate in ipairs(candidates) do
+				if not included[candidate] then
+					for _, owner in ipairs(candidate.owners) do
+						if reached[find(parents, owner)] then
+							included[candidate] = true
+							table.insert(found, candidate)
+							again = true
+
+							for _, other_owner in ipairs(candidate.owners) do
+								reached[find(parents, other_owner)] = true
+							end
+
+							break
+						end
 					end
 				end
 			end
 		end
-	end
 
-	return found
+		return found
+	end
 end
 
 function META:GetRenameInstructions(path--[[#: string]], line--[[#: number]], character--[[#: number]], newName--[[#: string]])--[[#: List<|{start = number, stop = number, from = string | false, to = string}|> | nil]]
@@ -1937,10 +2077,11 @@ function META:GetRenameInstructions(path--[[#: string]], line--[[#: number]], ch
 	if not token then return end
 
 	local str = token:GetValueString()
-	local upvalue = token_info.FindUpvalue(token)
+	local is_field = is_field_name(token)
+	local upvalue = not is_field and token_info.FindUpvalue(token)
 	local edits = {}
 
-	if not upvalue and is_field_name(token) then
+	if is_field then
 		local names = self:GetFieldNames(token)
 
 		for _, name in ipairs(names) do
@@ -2554,7 +2695,9 @@ function META:GetReferences(
 
 	if not token then return {} end
 
-	local upvalue = token_info.FindUpvalue(token)
+	-- a name that is a field is not the variable that the statement it is in is of, local t = {foo = 1}
+	local is_field = is_field_name(token)
+	local upvalue = not is_field and token_info.FindUpvalue(token)
 
 	if upvalue then
 		local references = {}--[[# as List<|Token|>]]
@@ -2588,7 +2731,7 @@ function META:GetReferences(
 		if #references > 0 then return references end
 	end
 
-	if not upvalue and is_field_name(token) then
+	if is_field then
 		local references = {}--[[# as List<|Token|>]]
 
 		for _, name in ipairs(self:GetFieldNames(token)) do
