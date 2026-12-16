@@ -18,7 +18,6 @@ local refinement = require("nattlua.analyzer.refinement")
 local Union = require("nattlua.types.union").Union
 local Tuple = require("nattlua.types.tuple").Tuple
 local Nil = require("nattlua.types.symbol").Nil
-local Deferred = require("nattlua.types.deferred").Deferred
 local shared = require("nattlua.types.shared")
 local binary_ops = require("nattlua.analyzer.operators.binary")
 local Binary = binary_ops.Binary
@@ -265,17 +264,6 @@ return {
 		-- here we check the types
 		for left_pos, exp_key in ipairs(statement.left) do
 			local val = right[left_pos]
-
-			if
-				not val and
-				self.TealCompat and
-				not exp_key.type_expression and
-				current_environment.GetCurrentAnalyzerEnvironment(self) == "typesystem" and
-				statement.Type == "statement_local_assignment"
-			then
-				-- only made when there is no type expression, and the contract is only set when there is one
-				val = Deferred(exp_key.value:GetValueString())--[[# as TypeObject]]
-			end
 
 			val = val or Nil()
 

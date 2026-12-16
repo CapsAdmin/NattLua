@@ -4,6 +4,26 @@ local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
 
 --[[#local type NodeType = "expression" | "statement"]]
+--[[#local type TealType = deferred]]
+--[[#local type TealTypeArg = {name = string, constraint = TealType | nil}]]
+--[[#local type TealArgument = {name = string | nil, type = TealType, optional = boolean, vararg = boolean}]]
+--[[#type TealType = {
+	kind = "nominal" | "array" | "map" | "tuple" | "function" | "union" | "nil" | "table" | "type_list" | "vararg" | "optional",
+	names = List<|string|> | nil,
+	token = Token | nil,
+	args = List<|TealType|> | nil,
+	element = TealType | nil,
+	key = TealType | nil,
+	value = TealType | nil,
+	types = List<|TealType|> | nil,
+	typeargs = List<|TealTypeArg|> | nil,
+	arguments = List<|TealArgument|> | nil,
+	returns = List<|TealType|> | nil,
+	returns_vararg = boolean | nil,
+	any = boolean | nil,
+	type = TealType | nil,
+}]]
+--[[#local type TealRecordField = {name = string, type = any, metamethod = boolean, macroexp = any}]]
 local ipairs = _G.ipairs
 local setmetatable = _G.setmetatable
 local type = _G.type
@@ -568,6 +588,7 @@ local all_nodes = {
 			modifiers = false--[[# as false | nil | {[number | string] = Token}]],
 			standalone_letter = false--[[# as boolean | Node]],
 			attribute = false--[[# as false | Token]],
+			teal_optional = false--[[# as boolean]],
 			is_identifier = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
 			value = false--[[# as Token]],
@@ -1108,6 +1129,103 @@ local all_nodes = {
 			tokens = {
 				["end"] = false--[[# as Token]],
 				["do"] = false--[[# as Token]],
+				["table"] = false,
+			},
+		}
+	end,
+	-- Teal syntax, until nattlua/parser/teal_translate.lua makes NattLua of it
+	["expression_teal_type"] = function()
+		return {
+			Type = false--[[# as NodeKind]],
+			environment = false--[[# as "typesystem" | "runtime"]],
+			code_start = false--[[# as number]],
+			code_stop = false--[[# as number]],
+			parent = false--[[# as false | Node]],
+			Code = false--[[# as Code]],
+			is_expression = true,
+			teal = false--[[# as TealType]],
+			tokens = {
+				["table"] = false,
+			},
+		}
+	end,
+	["expression_teal_is"] = function()
+		return {
+			Type = false--[[# as NodeKind]],
+			environment = false--[[# as "typesystem" | "runtime"]],
+			code_start = false--[[# as number]],
+			code_stop = false--[[# as number]],
+			parent = false--[[# as false | Node]],
+			Code = false--[[# as Code]],
+			is_expression = true,
+			left = false--[[# as Node]],
+			right = false--[[# as Node]],
+			tokens = {
+				["is"] = false--[[# as Token]],
+				["table"] = false,
+			},
+		}
+	end,
+	["statement_teal_type"] = function()
+		return {
+			Type = false--[[# as NodeKind]],
+			environment = false--[[# as "typesystem" | "runtime"]],
+			code_start = false--[[# as number]],
+			code_stop = false--[[# as number]],
+			parent = false--[[# as false | Node]],
+			Code = false--[[# as Code]],
+			is_statement = true,
+			scope = false--[[# as "local" | "global" | "field"]],
+			kind = false--[[# as "record" | "interface" | "enum" | "alias" | "require" | "declaration"]],
+			name = false--[[# as string]],
+			typeargs = false--[[# as false | List<|TealTypeArg|>]],
+			-- what an alias is, or what require gives
+			type = false--[[# as false | Node]],
+			expression = false--[[# as false | Node]],
+			values = false--[[# as false | List<|Token|>]],
+			-- the fields and nested declarations of a record, in order
+			items = false--[[# as false | List<|TealRecordField | Node|>]],
+			interfaces = false--[[# as false | List<|TealType|>]],
+			array = false--[[# as false | TealType]],
+			where = false--[[# as false | Node]],
+			userdata = false--[[# as boolean]],
+			tokens = {
+				["table"] = false,
+			},
+		}
+	end,
+	["statement_teal_macroexp"] = function()
+		return {
+			Type = false--[[# as NodeKind]],
+			environment = false--[[# as "typesystem" | "runtime"]],
+			code_start = false--[[# as number]],
+			code_stop = false--[[# as number]],
+			parent = false--[[# as false | Node]],
+			Code = false--[[# as Code]],
+			is_statement = true,
+			name = false--[[# as false | string]],
+			identifiers = false--[[# as List<|Node|>]],
+			identifiers_typesystem = false--[[# as false | List<|Node|>]],
+			return_types = false--[[# as false | List<|Node|>]],
+			expression = false--[[# as Node]],
+			tokens = {
+				["macroexp"] = false--[[# as Token]],
+				["table"] = false,
+			},
+		}
+	end,
+	["statement_teal_global"] = function()
+		return {
+			Type = false--[[# as NodeKind]],
+			environment = false--[[# as "typesystem" | "runtime"]],
+			code_start = false--[[# as number]],
+			code_stop = false--[[# as number]],
+			parent = false--[[# as false | Node]],
+			Code = false--[[# as Code]],
+			is_statement = true,
+			left = false--[[# as List<|Node|>]],
+			right = false--[[# as false | List<|Node|>]],
+			tokens = {
 				["table"] = false,
 			},
 		}
@@ -1838,6 +1956,8 @@ end
 --[[#type META.StatementKind = StatementKind]]
 --[[#type META.Node = Node]]
 --[[#type META.Nodes = Nodes]]
+--[[#type META.TealType = TealType]]
+--[[#type META.TealTypeArg = TealTypeArg]]
 --[[#type META.expression = Map<|string, Node|>]]
 --[[#type META.statement = Map<|string, Node|>]]
 return META

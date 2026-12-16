@@ -1012,6 +1012,16 @@ return function(META--[[#: ref any]])
 		function META:ParseCallSubExpression(left_node--[[#: Node]], primary_node--[[#: Node]])--[[#: Node | nil]]
 			if not self:IsCallExpression(0) then return end
 
+			-- in Teal a ( on a new line starts a new statement
+			if self.TealCompat and self:IsToken("(") then
+				local prev = self:GetTokenOffset(-1)
+
+				if self.Code:GetStringSlice(prev.stop + 1, self:GetToken().start - 1):find("\n") then
+					self.teal_used = true
+					return
+				end
+			end
+
 			if primary_node and primary_node.Type == "expression_function" then
 				if not primary_node.tokens[")"] then return end
 			end
@@ -1133,6 +1143,11 @@ return function(META--[[#: ref any]])
 				elseif self:IsToken("as") then
 					node.tokens["as"] = self:ExpectToken("as")
 					node.type_expression = self:ExpectTypeExpression(0)
+				elseif self.TealCompat and self:IsTokenValue("is") then
+					-- x is T in Teal binds like a call, not t is T is not (t is T)
+					node = self:ParseTealIsExpression(node)
+
+					break
 				end
 
 				local found = self:ParseSafeNavigationIndexSubExpression(left_node) or

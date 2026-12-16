@@ -163,6 +163,7 @@ do -- custom commands specific for nattlua
 				["other/utf8.lua"] = "a polyfill utf8 library",
 				["other/bit.lua"] = "a polyfill bit library",
 				["nattlua/parser/teal.lua"] = "parser code for dealing with teal syntax, not very relevant",
+				["nattlua/parser/teal_translate.lua"] = "translates parsed teal code to nattlua, not very relevant",
 				["nattlua/definitions/glua.nlua"] = "garry's mode lua type defintions, not very relevant",
 				["nattlua/cli/"] = "code for handling command line arguments, not very relevant",
 				["nattlua/lexer/"] = "tokenizes the code into a table",

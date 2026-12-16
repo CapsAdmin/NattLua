@@ -25,6 +25,7 @@ local META = require("nattlua.parser.base")()
 require("nattlua.parser.expressions")(META)
 require("nattlua.parser.statements")(META)
 require("nattlua.parser.teal")(META)
+local teal_translate = require("nattlua.parser.teal_translate")
 require("nattlua.parser.lsx")(META)
 
 -- the words that start a statement or end a block, which a modifier is not followed by. The function of
@@ -123,6 +124,12 @@ function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifier
 			node.attribute = self:ExpectTokenType("letter")
 			node.tokens[">"] = self:ExpectToken(">")
 		end
+
+		-- x?: T in Teal is x: T | nil
+		if self.TealCompat and self:IsToken("?") then
+			self:ExpectToken("?")
+			node.teal_optional = true
+		end
 	end
 
 	if expect_type ~= false then
@@ -144,6 +151,10 @@ function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifier
 			end
 
 			node.type_expression = self:ExpectTypeExpression(0)
+
+			if node.teal_optional then
+				node.type_expression.teal = {kind = "optional", type = node.type_expression.teal}
+			end
 		end
 	end
 
@@ -196,12 +207,10 @@ function META:ParseFunctionBody(
 		node.tokens["arguments_typesystem("] = self:ExpectToken("<|")
 		node.identifiers_typesystem = self:ParseMultipleValues(self.ParseIdentifier, true)
 		node.tokens["arguments_typesystem)"] = self:ExpectToken("|>")
-	elseif self.TealCompat then
-		if self:IsToken("<") then
-			node.tokens["arguments_typesystem("] = self:ExpectToken("<")
-			node.identifiers_typesystem = self:ParseMultipleValues(self.ParseIdentifier) or false
-			node.tokens["arguments_typesystem)"] = self:ExpectToken(">")
-		end
+	elseif self.TealCompat and self:IsToken("<") then
+		node.tokens["arguments_typesystem("] = self:NewToken("symbol", "<|")
+		node.identifiers_typesystem = self:ParseTealFunctionTypeArguments()
+		node.tokens["arguments_typesystem)"] = self:NewToken("symbol", "|>")
 	end
 
 	node.tokens["arguments("] = self:ExpectToken("(")
@@ -211,7 +220,13 @@ function META:ParseFunctionBody(
 	if self:IsToken(":") then
 		node.tokens["return:"] = self:ExpectToken(":")
 		self:PushParserEnvironment("typesystem")
-		node.return_types = self:ParseMultipleValues(self.ParseReturnTypeWithPotentialModifier, 0)
+
+		if self.TealCompat then
+			node.return_types = self:ParseTealReturnTypes()
+		else
+			node.return_types = self:ParseMultipleValues(self.ParseReturnTypeWithPotentialModifier, 0)
+		end
+
 		self:PopParserEnvironment()
 	end
 
@@ -491,6 +506,10 @@ function META:ParseRootNode()--[[#: Node]]
 		node.tokens["eof"] = eof.tokens["end_of_file"]
 	end
 
+	if self.teal_used and not self.config.skip_teal_translate then
+		teal_translate.Translate(node, self)
+	end
+
 	node = self:EndNode(node)
 	return node
 end
@@ -506,6 +525,7 @@ function META:ParseStatement()--[[#: Node | false]]
 		self:ParseGotoStatement() or
 		self:ParseGotoLabelStatement() or
 		self:ParseRepeatStatement() or
+		self:ParseTealStatement() or
 		self:ParseAnalyzerFunctionStatement() or
 		self:ParseFunctionStatement() or
 		self:ParseLocalTypeFunctionStatement() or
@@ -513,16 +533,6 @@ function META:ParseStatement()--[[#: Node | false]]
 		self:ParseLocalAnalyzerFunctionStatement() or
 		self:ParseLocalTypeAssignmentStatement() or
 		self:ParseLocalDestructureAssignmentStatement() or
-		(
-			self.TealCompat and
-			self:ParseLocalTealRecord()
-		)
-		or
-		(
-			self.TealCompat and
-			self:ParseLocalTealEnumStatement()
-		)
-		or
 		self:ParseLocalAssignmentStatement() or
 		self:ParseTypeAssignmentStatement() or
 		self:ParseDoStatement() or

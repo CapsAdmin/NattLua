@@ -1,509 +1,560 @@
---[[#local type { Node, Nodes, statement } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 
---[[#local type { Token, TokenType } = import("~/nattlua/lexer/token.lua")]]
+--[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 
-local runtime_syntax = require("nattlua.syntax.runtime")
-local typesystem_syntax = require("nattlua.syntax.typesystem")
-local math_huge = math.huge
-local table_insert = table.insert
-local tostring = tostring
+-- Teal syntax, parsed as it is written: types are expression_teal_type nodes that hold a TealType, declarations
+-- are statement_teal_type, statement_teal_macroexp and statement_teal_global, x is T is expression_teal_is.
+-- nattlua/parser/teal_translate.lua turns them into NattLua.
+--[[#local type { TealType, TealTypeArg } = import("~/nattlua/parser/node.lua")]]
+local table_insert = _G.table.insert
+local ipairs = _G.ipairs
+local record_keywords = {record = true, interface = true, enum = true}
 return function(META--[[#: ref any]])
-	function META:ParseTealFunctionArgument(expect_type--[[#: nil | boolean]])--[[#: Node | nil]]
-		if
-			expect_type or
-			(
-				self:IsTokenType("letter") or
-				self:IsToken("...")
-			) and
-			self:IsTokenOffset(":", 1)
-		then
-			if self:IsToken("...") then
-				local node = self:StartNode("expression_vararg")
-				node.tokens["..."] = self:ExpectToken("...")
-				node.tokens[":"] = self:ExpectToken(":")
-				node.value = self:ParseValueExpressionType("letter")
-				node = self:EndNode(node)
-				return node
-			end
-
-			local identifier = self:ParseToken()
-			local token = self:ExpectToken(":")
-			local exp = self:ExpectTealExpression(0)
-			exp.tokens[":"] = token
-			exp.identifier = identifier
-			return exp
+	-- <A<B>> is lexed as < A < B >>, the first > of >> closes B
+	function META:ExpectTealClosingAngle()
+		if self:IsToken(">>") then
+			local tk = self:GetToken()
+			tk:ReplaceValue(">")
+			return
 		end
 
-		return self:ParseTealExpression(0)
+		self:ExpectToken(">")
 	end
 
-	function META:ParseTealFunctionSignature()--[[#: Node | nil]]
-		if not self:IsToken("function") then return nil end
+	function META:IsTealClosingAngle()
+		return self:IsToken(">") or self:IsToken(">>")
+	end
 
-		local node = self:StartNode("expression_function_signature")
-		node.tokens["function"] = self:ExpectToken("function")
+	function META:ReadTealTypeArguments()--[[#: List<|TealTypeArg|>]]
+		local list = {}
+		self:ExpectToken("<")
+
+		for _ = self:GetPosition(), self:GetLength() do
+			local name = self:ExpectTokenType("letter"):GetValueString()
+			local constraint
+
+			if self:IsTokenValue("is") then
+				self:ExpectTokenValue("is")
+				constraint = self:ReadTealNominal()
+			end
+
+			table_insert(list, {name = name, constraint = constraint})
+
+			if not self:IsToken(",") then break end
+
+			self:ExpectToken(",")
+		end
+
+		self:ExpectTealClosingAngle()
+		return list
+	end
+
+	function META:ReadTealNominal()--[[#: TealType]]
+		local token = self:GetToken()
+		local names = {self:ExpectTokenType("letter"):GetValueString()}
+
+		while self:IsToken(".") and self:IsTokenTypeOffset("letter", 1) do
+			self:ExpectToken(".")
+			table_insert(names, self:ExpectTokenType("letter"):GetValueString())
+		end
+
+		local args
 
 		if self:IsToken("<") then
-			node.tokens["<"] = self:ExpectToken("<")
-			node.identifiers_typesystem = self:ParseMultipleValues(self.ParseTealFunctionArgument, false) or false
-			node.tokens[">"] = self:ExpectToken(">")
-		end
-
-		node.tokens["="] = self:NewToken("symbol", "=")
-		node.tokens["arguments("] = self:ExpectToken("(")
-		node.identifiers = self:ParseMultipleValues(self.ParseTealFunctionArgument)
-		node.tokens["arguments)"] = self:ExpectToken(")")
-		node.tokens[">"] = self:NewToken("symbol", ">")
-		node.tokens["return("] = self:NewToken("symbol", "(")
-
-		if self:IsToken(":") then
-			node.tokens[":"] = self:ExpectToken(":")
-			node.return_types = self:ParseMultipleValues(self.ParseTealExpression, 0)
-		else
-			node.tokens[":"] = self:NewToken("symbol", ":")
-			node.return_types = {}
-		end
-
-		node.tokens["return)"] = self:NewToken("symbol", ")")
-		node = self:EndNode(node)
-		return node
-	end
-
-	function META:ParseTealKeywordValueExpression()--[[#: Node | nil]]
-		local token = self:GetToken()
-
-		if not typesystem_syntax:IsValue(token) then return end
-
-		local node = self:StartNode("expression_value")
-		node.value = self:ParseToken()
-		node = self:EndNode(node)
-		return node
-	end
-
-	function META:ParseTealVarargExpression()--[[#: Node | nil]]
-		if not self:IsTokenOffset("...", 1) then return end
-
-		local node = self:StartNode("expression_vararg")
-		node.value = self:ParseValueExpressionType("letter")
-		node.tokens["..."] = self:ExpectToken("...")
-		node = self:EndNode(node)
-		return node
-	end
-
-	function META:ParseTealTable()--[[#: Node | nil]]
-		if not self:IsToken("{") then return nil end
-
-		return self:ReadTealTable()
-	end
-
-	-- the table type that starts at the { the parser is at
-	function META:ReadTealTable()--[[#: Node]]
-		local node = self:StartNode("expression_type_table")
-		node.tokens["{"] = self:ExpectToken("{")
-		node.tokens["separators"] = {}
-		node.children = {}
-
-		if
-			self:IsTokenOffset(":", 1) or
-			self:IsToken("(") or
-			(
-				self:IsToken("{") and
-				self:IsTokenOffset(":", 2) and
-				self:IsTokenOffset(":", 5)
-			)
-		then
-			local kv = self:StartNode("sub_statement_table_expression_value")
-
-			if self:IsToken("(") then
-				kv.tokens["["] = self:ExpectValueTranslate("(", "[")
-				kv.key_expression = self:ExpectTealExpression(0)
-				kv.tokens["]"] = self:ExpectValueTranslate(")", "]")
-			elseif self:IsToken("{") then
-				kv.tokens["["] = self:NewToken("symbol", "[")
-				kv.key_expression = self:ReadTealTable()
-
-				if self:IsToken("}") then
-					kv = self:EndNode(kv)
-					node.children = {kv}
-					node.tokens["}"] = self:ExpectToken("}")
-					node = self:EndNode(node)
-					return node
-				end
-
-				kv.tokens["]"] = self:NewToken("symbol", "]")
-			else
-				kv.tokens["["] = self:NewToken("symbol", "[")
-				kv.key_expression = self:ParseValueExpressionType("letter")
-				kv.key_expression.standalone_letter = true
-				kv.tokens["]"] = self:NewToken("symbol", "]")
-			end
-
-			kv.tokens["="] = self:ExpectValueTranslate(":", "=")
-			kv.value_expression = self:ExpectTealExpression(0)
-			kv = self:EndNode(kv)
-			node.children = {kv}
-		else
-			local i = 1--[[# as number]]
+			self:ExpectToken("<")
+			args = {}
 
 			for _ = self:GetPosition(), self:GetLength() do
-				local kv = self:StartNode("sub_statement_table_expression_value")
-				kv.tokens["["] = self:NewToken("symbol", "[")
-				local key = self:StartNode("expression_value")
-				key.value = self:NewToken("letter", "number")
-				key.standalone_letter = key
-				key = self:EndNode(key)
-				kv.key_expression = key
-				kv.tokens["]"] = self:NewToken("symbol", "]")
-				kv.tokens["="] = self:NewToken("symbol", "=")
-				kv.value_expression = self:ExpectTealExpression(0)
-				kv = self:EndNode(kv)
-				table_insert(node.children, kv)
+				table_insert(args, self:ReadTealType())
 
-				if not self:IsToken(",") then
-					if i > 1 then key.value = self:NewToken("number", tostring(i)) end
+				if not self:IsToken(",") then break end
+
+				self:ExpectToken(",")
+			end
+
+			self:ExpectTealClosingAngle()
+		end
+
+		return {kind = "nominal", names = names, args = args, token = token}
+	end
+
+	-- the types after : of a function, the last can be T... for any number of T
+	function META:ReadTealReturnTypes()--[[#: List<|TealType|>, boolean]]
+		local list = {}
+		local vararg = false
+		local paren = false
+
+		if self:IsToken("(") then
+			self:ExpectToken("(")
+			paren = true
+		end
+
+		if not (paren and self:IsToken(")")) then
+			for _ = self:GetPosition(), self:GetLength() do
+				table_insert(list, self:ReadTealType())
+
+				if self:IsToken("...") then
+					self:ExpectToken("...")
+					vararg = true
 
 					break
 				end
 
-				key.value = self:NewToken("number", tostring(i))
-				i = i + 1
-				table_insert(node.tokens["separators"], self:ExpectToken(","))
+				if not self:IsToken(",") then break end
+
+				self:ExpectToken(",")
 			end
 		end
 
-		node.tokens["}"] = self:ExpectToken("}")
+		if paren then self:ExpectToken(")") end
+
+		return list, vararg
+	end
+
+	function META:ReadTealFunctionType()--[[#: TealType]]
+		self:ExpectToken("function")
+		local typ = {kind = "function"}
+
+		if self:IsToken("<") then typ.typeargs = self:ReadTealTypeArguments() end
+
+		if not self:IsToken("(") then
+			typ.any = true
+			return typ
+		end
+
+		self:ExpectToken("(")
+		typ.arguments = {}
+
+		if not self:IsToken(")") then
+			for _ = self:GetPosition(), self:GetLength() do
+				local arg = {optional = false, vararg = false}
+
+				if self:IsTokenType("letter") and self:IsTokenOffset("?", 1) then
+					arg.name = self:ExpectTokenType("letter"):GetValueString()
+					self:ExpectToken("?")
+					arg.optional = true
+
+					if self:IsToken(":") then self:ExpectToken(":") end
+				elseif self:IsTokenType("letter") and self:IsTokenOffset(":", 1) then
+					arg.name = self:ExpectTokenType("letter"):GetValueString()
+					self:ExpectToken(":")
+				elseif self:IsToken("?") then
+					self:ExpectToken("?")
+					arg.optional = true
+				elseif self:IsToken("...") then
+					self:ExpectToken("...")
+
+					if self:IsTokenType("letter") and self:IsTokenOffset(":", 1) then
+						arg.name = self:ExpectTokenType("letter"):GetValueString()
+					end
+
+					self:ExpectToken(":")
+					arg.vararg = true
+				end
+
+				arg.type = self:ReadTealType()
+
+				if self:IsToken("...") then
+					self:ExpectToken("...")
+					arg.vararg = true
+				end
+
+				table_insert(typ.arguments, arg)
+
+				if not self:IsToken(",") then break end
+
+				self:ExpectToken(",")
+			end
+		end
+
+		self:ExpectToken(")")
+		typ.returns = {}
+
+		if self:IsToken(":") then
+			self:ExpectToken(":")
+			typ.returns, typ.returns_vararg = self:ReadTealReturnTypes()
+		end
+
+		return typ
+	end
+
+	function META:ReadTealBaseType()--[[#: TealType]]
+		if self:IsToken("function") then return self:ReadTealFunctionType() end
+
+		if self:IsToken("nil") then
+			self:ExpectToken("nil")
+			return {kind = "nil"}
+		end
+
+		if self:IsTokenValue("table") and not self:IsTokenOffset(".", 1) then
+			self:ExpectTokenValue("table")
+			return {kind = "table"}
+		end
+
+		if self:IsTokenType("letter") then return self:ReadTealNominal() end
+
+		if self:IsToken("{") then
+			self:ExpectToken("{")
+			local first = self:ReadTealType()
+
+			if self:IsToken(":") then
+				self:ExpectToken(":")
+				local value = self:ReadTealType()
+				self:ExpectToken("}")
+				return {kind = "map", key = first, value = value}
+			end
+
+			if self:IsToken(",") then
+				local types = {first}
+
+				while self:IsToken(",") do
+					self:ExpectToken(",")
+					table_insert(types, self:ReadTealType())
+				end
+
+				self:ExpectToken("}")
+				return {kind = "tuple", types = types}
+			end
+
+			self:ExpectToken("}")
+			return {kind = "array", element = first}
+		end
+
+		self:ErrorExpected("a type")
+		self:Advance(1)
+		return {kind = "nominal", names = {"any"}}
+	end
+
+	function META:ReadTealType()--[[#: TealType]]
+		if self:IsToken("(") then
+			self:ExpectToken("(")
+			local typ = self:ReadTealType()
+
+			if self:IsToken(",") then
+				local types = {typ}
+
+				while self:IsToken(",") do
+					self:ExpectToken(",")
+					table_insert(types, self:ReadTealType())
+				end
+
+				typ = {kind = "type_list", types = types}
+			end
+
+			self:ExpectToken(")")
+			return typ
+		end
+
+		local typ = self:ReadTealBaseType()
+
+		if self:IsToken("|") then
+			local types = {typ}
+
+			while self:IsToken("|") do
+				self:ExpectToken("|")
+				table_insert(types, self:ReadTealBaseType())
+			end
+
+			typ = {kind = "union", types = types}
+		end
+
+		return typ
+	end
+
+	function META:NewTealTypeNode(typ--[[#: TealType]], start--[[#: Token]])--[[#: Node]]
+		self.teal_used = true
+		local node = self:StartNode("expression_teal_type")
+		node.teal = typ
+		node.code_start = start.start
 		node = self:EndNode(node)
 		return node
 	end
 
-	function META:ParseTealTuple()--[[#: Node | nil]]
-		if not self:IsToken("(") then return nil end
+	function META:ParseTealExpression()--[[#: Node]]
+		local start = self:GetToken()
+		return self:NewTealTypeNode(self:ReadTealType(), start)
+	end
 
-		local node = self:StartNode("expression_tuple")
-		node.tokens["("] = self:ExpectToken("(")
-		node.expressions = self:ParseMultipleValues(self.ParseTealExpression, 0)
-		node.tokens[")"] = self:ExpectToken(")")
+	function META:ExpectTealExpression()--[[#: Node]]
+		return self:ParseTealExpression()
+	end
+
+	-- the generic parameters of a function, as the identifiers of a NattLua generic function
+	function META:ParseTealFunctionTypeArguments()--[[#: List<|Node|>]]
+		local out = {}
+		local start = self:GetToken()
+
+		for _, arg in ipairs(self:ReadTealTypeArguments()) do
+			local node = self:StartNode("expression_value")
+			node.is_identifier = true
+			node.value = self:NewToken("letter", arg.name)
+			node.tokens[":"] = self:NewToken("symbol", ":")
+			node.type_expression = self:NewTealTypeNode(arg.constraint or {kind = "nominal", names = {"any"}}, start)
+			node = self:EndNode(node)
+
+			if out[1] then out[#out].tokens[","] = self:NewToken("symbol", ",") end
+
+			table_insert(out, node)
+		end
+
+		return out
+	end
+
+	function META:ParseTealReturnTypes()--[[#: List<|Node|>]]
+		local start = self:GetToken()
+		local list, vararg = self:ReadTealReturnTypes()
+		local out = {}
+
+		for i, typ in ipairs(list) do
+			if vararg and i == #list then typ = {kind = "vararg", type = typ} end
+
+			if out[1] then out[#out].tokens[","] = self:NewToken("symbol", ",") end
+
+			table_insert(out, self:NewTealTypeNode(typ, start))
+		end
+
+		return out
+	end
+
+	function META:ParseTealIsExpression(left--[[#: Node]])--[[#: Node]]
+		self.teal_used = true
+		local node = self:StartNode("expression_teal_is", left)
+		node.tokens["is"] = self:ExpectTokenValue("is")
+		node.left = left
+		left.parent = node
+		local start = self:GetToken()
+		node.right = self:NewTealTypeNode(self:ReadTealType(), start)
 		node = self:EndNode(node)
 		return node
 	end
 
-	function META:ParseTealCallSubExpression()--[[#: Node | nil]]
-		if not self:IsToken("<") then return end
+	function META:ReadTealEnumBody(node--[[#: Node]])
+		node.values = {}
 
-		local node = self:StartNode("expression_postfix_call")
-		node.tokens["call("] = self:ExpectValueTranslate("<", "<|")
-		node.expressions = self:ParseMultipleValues(self.ParseTealExpression, 0)
-		node.tokens["call)"] = self:ExpectValueTranslate(">", "|>")
-		node.type_call = true
+		while not self:IsToken("end") and not self:IsTokenType("end_of_file") do
+			table_insert(node.values, self:ExpectTokenType("string"))
+		end
+
+		self:ExpectToken("end")
+	end
+
+	function META:ReadTealRecordBody(node--[[#: Node]])
+		node.items = {}
+		node.interfaces = {}
+
+		if self:IsToken("<") then node.typeargs = self:ReadTealTypeArguments() end
+
+		if self:IsToken("{") then node.array = self:ReadTealBaseType() end
+
+		if self:IsTokenValue("is") then
+			self:ExpectTokenValue("is")
+
+			for _ = self:GetPosition(), self:GetLength() do
+				if self:IsToken("{") then
+					node.array = self:ReadTealBaseType()
+				elseif self:IsTokenValue("userdata") then
+					self:ExpectTokenValue("userdata")
+					node.userdata = true
+				else
+					table_insert(node.interfaces, self:ReadTealNominal())
+				end
+
+				if not self:IsToken(",") then break end
+
+				self:ExpectToken(",")
+			end
+		end
+
+		if self:IsTokenValue("where") then
+			self:ExpectTokenValue("where")
+			node.where = self:ExpectRuntimeExpression(0)
+		end
+
+		while not self:IsToken("end") and not self:IsTokenType("end_of_file") do
+			if self:IsTokenValue("userdata") and not self:IsTokenOffset(":", 1) then
+				self:ExpectTokenValue("userdata")
+				node.userdata = true
+			elseif self:IsToken("type") and not self:IsTokenOffset(":", 1) then
+				local nested = self:StartNode("statement_teal_type")
+				nested.scope = "field"
+				nested.kind = "alias"
+				self:ExpectToken("type")
+				self:ReadTealTypeDeclaration(nested)
+				nested = self:EndNode(nested)
+				table_insert(node.items, nested)
+			elseif self:IsTokenType("letter") and record_keywords[self:GetToken():GetValueString()] and not self:IsTokenOffset(":", 1) then
+				local nested = self:StartNode("statement_teal_type")
+				nested.scope = "field"
+				nested.kind = self:ParseToken():GetValueString()
+				nested.name = self:ExpectTokenType("letter"):GetValueString()
+
+				if nested.kind == "enum" then
+					self:ReadTealEnumBody(nested)
+				else
+					self:ReadTealRecordBody(nested)
+				end
+
+				nested = self:EndNode(nested)
+				table_insert(node.items, nested)
+			else
+				local field = {metamethod = false}
+
+				if self:IsTokenValue("metamethod") and not self:IsTokenOffset(":", 1) then
+					self:ExpectTokenValue("metamethod")
+					field.metamethod = true
+				end
+
+				if self:IsToken("[") then
+					self:ExpectToken("[")
+					field.name = self:ExpectTokenType("string"):GetStringValue()
+					self:ExpectToken("]")
+				else
+					field.name = self:ExpectTokenType("letter"):GetValueString()
+				end
+
+				self:ExpectToken(":")
+				local start = self:GetToken()
+				field.type = self:NewTealTypeNode(self:ReadTealType(), start)
+
+				if self:IsToken("=") and self:IsTokenValueOffset("macroexp", 1) then
+					self:ExpectToken("=")
+					field.macroexp = self:ParseTealMacroexpBody(self:StartNode("statement_teal_macroexp"))
+				end
+
+				table_insert(node.items, field)
+			end
+		end
+
+		self:ExpectToken("end")
+	end
+
+	-- type Name<T> = ..., after the keyword
+	function META:ReadTealTypeDeclaration(node--[[#: Node]])
+		node.name = self:ExpectTokenType("letter"):GetValueString()
+
+		if self:IsToken("<") then node.typeargs = self:ReadTealTypeArguments() end
+
+		if node.scope == "global" and not self:IsToken("=") then
+			node.kind = "declaration"
+			return
+		end
+
+		self:ExpectToken("=")
+
+		if self:IsToken("require") then
+			node.kind = "require"
+			node.expression = self:ExpectRuntimeExpression(0)
+		elseif self:IsTokenType("letter") and record_keywords[self:GetToken():GetValueString()] then
+			node.kind = self:ParseToken():GetValueString()
+
+			if node.kind == "enum" then
+				self:ReadTealEnumBody(node)
+			else
+				self:ReadTealRecordBody(node)
+			end
+		else
+			local start = self:GetToken()
+			node.type = self:NewTealTypeNode(self:ReadTealType(), start)
+		end
+	end
+
+	function META:ParseTealMacroexpBody(node--[[#: Node]])--[[#: Node]]
+		node.tokens["macroexp"] = self:ExpectTokenValue("macroexp")
+
+		if self:IsTokenType("letter") then
+			node.name = self:ExpectTokenType("letter"):GetValueString()
+		end
+
+		if self:IsToken("<") then
+			node.identifiers_typesystem = self:ParseTealFunctionTypeArguments()
+		end
+
+		self:ExpectToken("(")
+		node.identifiers = self:ParseMultipleValues(self.ParseIdentifier, nil, true)
+		self:ExpectToken(")")
+
+		if self:IsToken(":") then
+			self:ExpectToken(":")
+			node.return_types = self:ParseTealReturnTypes()
+		end
+
+		self:ExpectToken("return")
+		node.expression = self:ExpectRuntimeExpression(0)
+		self:ExpectToken("end")
 		node = self:EndNode(node)
 		return node
 	end
 
-	function META:ParseTealSubExpression(node--[[#: Node]])--[[#: Node | nil]]
-		for _ = self:GetPosition(), self:GetLength() do
-			local left_node = node
-			local found--[[#: any]] = self:ParseIndexSubExpression(left_node) or
-				--self:ParseSelfCallSubExpression() or
-				--self:ParsePostfixTypeOperatorSubExpression() or
-				self:ParseTealCallSubExpression() --or
-			--self:ParsePostfixTypeIndexExpressionSubExpression() or
-			--self:ParseAsSubExpression(left_node)
-			if not found then break end
+	function META:ParseTealStatement()--[[#: Node | nil]]
+		if not self.TealCompat then return end
 
-			found.left = left_node
+		local scope = self:IsToken("local") and "local" or self:IsTokenValue("global") and "global"
 
-			if left_node.value and left_node.value.sub_type == ":" then
-				found.parser_call = true
+		if not scope then return end
+
+		self.teal_used = true
+
+		local keyword = self:GetTokenOffset(1)
+		local word = keyword.type == "letter" and keyword:GetValueString()
+
+		if (word == "type" or record_keywords[word]) and self:IsTokenTypeOffset("letter", 2) then
+			local node = self:StartNode("statement_teal_type")
+			node.scope = scope
+			self:Advance(2)
+
+			if word == "type" then
+				node.kind = "alias"
+				self:ReadTealTypeDeclaration(node)
+			else
+				node.kind = word
+				node.name = self:ExpectTokenType("letter"):GetValueString()
+
+				if word == "enum" then
+					self:ReadTealEnumBody(node)
+				else
+					self:ReadTealRecordBody(node)
+				end
 			end
 
-			node = found
-		end
-
-		return node
-	end
-
-	function META:ExpectTealExpression(priority--[[#: number | nil]])--[[#: Node]]
-		local node = self:ParseTealExpression(priority)
-
-		if not node then
-			self:ErrorExpected("a type")
-			return self:ErrorExpression()
-		end
-
-		return node
-	end
-
-	function META:ParseTealExpression(priority--[[#: number | nil]])--[[#: Node | nil]]
-		priority = priority or 0
-		self:PushParserEnvironment("typesystem")
-		local node--[[#: any]] = self:ParseTealFunctionSignature() or
-			self:ParseTealVarargExpression() or
-			self:ParseTealKeywordValueExpression() or
-			self:ParseTealTable() or
-			self:ParseTealTuple()
-		local first = node
-
-		if first then
-			node = self:ParseTealSubExpression(first)
-
-			if
-				first.Type == "expression_value" and
-				(
-					first.value.type == "letter" or
-					first.value.sub_type == "..."
-				)
-			then
-				first.standalone_letter = node
-			end
-		end
-
-		if self.TealCompat and self:IsToken(">") then
-			self:PopParserEnvironment()
+			node = self:EndNode(node)
 			return node
 		end
 
-		for _ = self:GetPosition(), self:GetLength() do
-			local info = typesystem_syntax:GetBinaryOperatorInfo(self:GetToken())
-
-			if not info then break end
-
-			if info.left_priority <= priority then break end
-
-			local left_node = node
-			node = self:StartNode("expression_binary_operator")
-			node.value = self:ParseToken()
-			node.left = left_node
-			node.right = self:ExpectTealExpression(info.right_priority)
-			node = self:EndNode(node)
+		if word == "macroexp" and scope == "local" and self:IsTokenTypeOffset("letter", 2) then
+			local node = self:StartNode("statement_teal_macroexp")
+			self:ExpectToken("local")
+			return self:ParseTealMacroexpBody(node)
 		end
 
-		self:PopParserEnvironment()
-		return node
-	end
+		if scope == "global" and keyword.type == "letter" then
+			-- global function f() is function f()
+			if word == "function" then
+				self:ExpectTokenValue("global")
+				return self:ParseFunctionStatement()
+			end
 
-	function META:ParseTealAssignment()--[[#: Node | nil]]
-		if not self:IsToken("type") or not self:IsTokenTypeOffset("letter", 1) then
-			return nil
-		end
+			local node = self:StartNode("statement_teal_global")
+			self:ExpectTokenValue("global")
+			node.left = self:ParseMultipleValues(self.ParseIdentifier, false)
 
-		local kv = self:StartNode("statement_assignment")
-		kv.tokens["type"] = self:ExpectToken("type")
-		kv.left = {self:ParseValueExpressionToken()}
-		kv.tokens["="] = self:ExpectToken("=")
-		kv.right = {self:ExpectTealExpression(0)}
-		kv = self:EndNode(kv)
-		return kv
-	end
+			if self:IsToken(":") then
+				self:ExpectToken(":")
+				local start = self:GetToken()
 
-	function META:ParseTealRecordKeyVal()--[[#: Node | nil]]
-		if not self:IsTokenType("letter") or not self:IsTokenOffset(":", 1) then
-			return nil
-		end
-
-		local kv = self:StartNode("statement_assignment")
-		kv.tokens["type"] = self:NewToken("letter", "type")
-		kv.left = {self:ParseValueExpressionToken()}
-		kv.tokens["="] = self:ExpectValueTranslate(":", "=")
-		kv.right = {self:ExpectTealExpression(0)}
-		return kv
-	end
-
-	function META:ParseTealRecordArray()--[[#: Node | nil]]
-		if not self:IsToken("{") then return nil end
-
-		local kv = self:StartNode("statement_assignment")
-		kv.tokens["type"] = self:ExpectValueTranslate("{", "type")
-		kv.left = {parse_constant(self, "_G[number] = 1").statements[1].left[1]}
-		kv.tokens["="] = self:NewToken("symbol", "=")
-		kv.right = {self:ExpectTealExpression(0)}
-		self:Advance(1) -- }
-		kv = self:EndNode(kv)
-		return kv
-	end
-
-	function META:ParseTealRecordMetamethod()--[[#: Node | nil]]
-		if
-			not self:IsTokenValue("metamethod") or
-			not self:IsTokenTypeOffset("letter", 1)
-			or
-			not self:IsTokenOffset(":", 2)
-		then
-			return nil
-		end
-
-		local kv = self:StartNode("statement_assignment")
-		kv.tokens["type"] = self:ExpectValueTranslate("metamethod", "type")
-		kv.left = {self:ParseValueExpressionToken()}
-		kv.tokens["="] = self:ExpectValueTranslate(":", "=")
-		kv.right = {self:ExpectTealExpression(0)}
-		return kv
-	end
-
-	-- the code that is parsed to make nodes is written here, so it parses
-	local function parse_constant(self--[[#: ref any]], code--[[#: string]])--[[#: any]]
-		return (self:ParseString(code))
-	end
-
-	-- a record is a node, or a list of nodes if it has no type arguments
-	local function ParseRecordBody(
-		self--[[#: META.@SelfArgument]],
-		assignment--[[#: any]]
-	)--[[#: any]]
-		local func--[[#: false | Nodes["statement_local_type_function"] ]] = false
-
-		if self:IsToken("<") then
-			func = self:StartNode("statement_local_type_function")
-			func.tokens["local"] = self:NewToken("letter", "local")
-			func.tokens["identifier"] = assignment.left[1].value
-			func.tokens["function"] = self:NewToken("letter", "function")
-			func.tokens["arguments("] = self:ExpectValueTranslate("<", "<|")
-			func.identifiers = self:ParseMultipleValues(self.ParseValueExpressionToken)
-			func.tokens["arguments)"] = self:ExpectValueTranslate(">", "|>")
-			func.statements = {}
-		end
-
-		local name = func and "__env" or assignment.left[1].value:GetValueString()
-		assignment.left[1].value = self:NewToken("letter", name)
-		local tbl = self:StartNode("expression_type_table")
-		tbl.tokens["{"] = self:NewToken("symbol", "{")
-		tbl.tokens["}"] = self:NewToken("symbol", "}")
-		tbl.children = {}
-		tbl = self:EndNode(tbl)
-		assignment.right = {tbl}
-		assignment = self:EndNode(assignment)
-		local block = self:StartNode("statement_do")
-		block.tokens["do"] = self:NewToken("letter", "do")
-		block.statements = {}
-		table_insert(
-			block.statements,
-			parse_constant(self, "PushTypeEnvironment<|" .. name .. "|>").statements[1]
-		)
-
-		for _ = self:GetPosition(), self:GetLength() do
-			local node = (
-					self:ParseTealEnumStatement() or
-					self:ParseTealAssignment() or
-					self:ParseTealRecord() or
-					self:ParseTealRecordMetamethod() or
-					self:ParseTealRecordKeyVal() or
-					self:ParseTealRecordArray()
-				)--[[# as any]]
-
-			if not node then break end
-
-			if #node > 0 then
-				for _, node in ipairs(node) do
-					table_insert(block.statements, node)
+				for i, typ in ipairs(self:ReadTealReturnTypes()) do
+					if node.left[i] then
+						node.left[i].type_expression = self:NewTealTypeNode(typ, start)
+					end
 				end
-			else
-				table_insert(block.statements, node)
-			end
-		end
-
-		table_insert(block.statements, parse_constant(self, "PopTypeEnvironment<||>").statements[1])
-		block.tokens["end"] = self:ExpectToken("end")
-		block = self:EndNode(block)
-		self:PopParserEnvironment()
-
-		if func then
-			table_insert(func.statements, assignment)
-			table_insert(func.statements, block)
-			table_insert(func.statements, parse_constant(self, "return " .. name).statements[1])
-			func.tokens["end"] = self:NewToken("letter", "end")
-			func = self:EndNode(func)
-			return func
-		end
-
-		return {assignment, block}
-	end
-
-	function META:ParseTealRecord()--[[#: Node | nil]]
-		if not self:IsTokenValue("record") or not self:IsTokenTypeOffset("letter", 1) then
-			return nil
-		end
-
-		self:PushParserEnvironment("typesystem")
-		local assignment = self:StartNode("statement_assignment")
-		assignment.tokens["type"] = self:ExpectValueTranslate("record", "type")
-		assignment.tokens["="] = self:NewToken("symbol", "=")
-		assignment.left = {self:ParseValueExpressionToken()}
-		return ParseRecordBody(self, assignment)
-	end
-
-	function META:ParseLocalTealRecord()--[[#: Node | nil]]
-		if
-			not self:IsToken("local") or
-			not self:IsTokenValueOffset("record", 1)
-			or
-			not self:IsTokenTypeOffset("letter", 2)
-		then
-			return nil
-		end
-
-		self:PushParserEnvironment("typesystem")
-		local assignment = self:StartNode("statement_local_assignment")
-		assignment.tokens["local"] = self:ExpectToken("local")
-		assignment.tokens["type"] = self:ExpectValueTranslate("record", "type")
-		assignment.tokens["="] = self:NewToken("symbol", "=")
-		assignment.left = {self:ParseValueExpressionToken()}
-		return ParseRecordBody(self, assignment)
-	end
-
-	do
-		local function ParseBody(
-			self--[[#: META.@SelfArgument]],
-			assignment--[[#: Node]]
-		)
-			assignment.tokens["type"] = self:ExpectValueTranslate("enum", "type")
-			assignment.left = {self:ParseValueExpressionToken()}
-			assignment.tokens["="] = self:NewToken("symbol", "=")
-			local bnode = self:ParseValueExpressionType("string")
-
-			for _ = self:GetPosition(), self:GetLength() do
-				if self:IsTokenType("letter") and self:IsToken("end") then break end
-
-				local left = bnode
-				bnode = self:StartNode("expression_binary_operator")
-				bnode.value = self:NewToken("symbol", "|")
-				bnode.right = self:ParseValueExpressionType("string")
-				bnode.left = left
-				bnode = self:EndNode(bnode)
 			end
 
-			assignment.right = {bnode}
-			self:ExpectToken("end")
-		end
-
-		function META:ParseTealEnumStatement()--[[#: Node | nil]]
-			if not self:IsTokenValue("enum") or not self:IsTokenTypeOffset("letter", 1) then
-				return nil
+			if self:IsToken("=") then
+				self:ExpectToken("=")
+				node.right = self:ParseMultipleValues(self.ExpectRuntimeExpression, 0)
 			end
 
-			self:PushParserEnvironment("typesystem")
-			local assignment = self:StartNode("statement_assignment")
-			ParseBody(self, assignment)
-			assignment = self:EndNode(assignment)
-			self:PopParserEnvironment()
-			return assignment
-		end
-
-		function META:ParseLocalTealEnumStatement()--[[#: Node | nil]]
-			if
-				not self:IsToken("local") or
-				not self:IsTokenValueOffset("enum", 1)
-				or
-				not self:IsTokenTypeOffset("letter", 2)
-			then
-				return nil
-			end
-
-			self:PushParserEnvironment("typesystem")
-			local assignment = self:StartNode("statement_local_assignment")
-			assignment.tokens["local"] = self:ExpectToken("local")
-			ParseBody(self, assignment)
-			assignment = self:EndNode(assignment)
-			self:PopParserEnvironment()
-			return assignment
+			node = self:EndNode(node)
+			return node
 		end
 	end
 end

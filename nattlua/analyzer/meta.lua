@@ -112,7 +112,6 @@ local META = class.CreateTemplate("analyzer")
 	-- see AnalyzerConfig.print_runtime, which attest.print_runtime<|true|> turns on for the rest of the analysis
 	print_runtime = boolean,
 	enable_random_functions = boolean,
-	TealCompat = boolean,
 	-- what type functions keep between calls, which only they know the shape of
 	vars_table = any,
 	type_table = any,
@@ -205,7 +204,6 @@ function META.New(config--[[#: {[string] = any} | nil]])
 					false
 			),
 			apply_refinements = config.apply_refinements ~= false and os.getenv("NATTLUA_REFINEMENTS") ~= "0",
-			TealCompat = false,
 			print_runtime = config.print_runtime or false,
 			functions_with_error = {},
 			suppressed_error_count = 0,

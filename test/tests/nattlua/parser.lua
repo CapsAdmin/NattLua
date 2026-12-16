@@ -281,13 +281,6 @@ test("types", function()
 	check("local type a = | 1", "--[[#local type a = 1]]")
 end)
 
-test("teal", function()
-	local check = function(code, eq)
-		return check("£parser.TealCompat=true\n" .. code, eq)
-	end
--- check("local function foo<T>(a: Foo<T>) end", "syntax.SymbolCharacters = {}")
-end)
-
 test("a type in a comment ends where the comment does", function()
 	local c = parse("local x = y--[[# as number | nil]] or 1\nlocal z = y--[[# as string]] == \"a\"")
 	equal(c:Emit({type_annotations = false}), "local x = y or 1\nlocal z = y == \"a\"")

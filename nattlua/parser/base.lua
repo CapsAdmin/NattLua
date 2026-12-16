@@ -38,6 +38,8 @@ return function()
 		last_checkpoint_count = number,
 		last_checkpoint_time = false | number,
 		TealCompat = any,
+		-- Teal syntax was parsed, which nattlua/parser/teal_translate.lua makes NattLua of
+		teal_used = boolean,
 		dont_hoist_next_import = any,
 		imported = any,
 		statement_count = any,
@@ -72,6 +74,10 @@ return function()
 			root = nil | Node,
 			on_parsed_node = nil | function=(Parser, Node)>(Node | nil),
 			path = nil | string,
+			-- the code is Teal
+			teal = nil | boolean,
+			-- what is parsed as Teal is made NattLua of by the caller, with what it knows of other files
+			skip_teal_translate = nil | boolean,
 		}]]
 	)
 		return META.NewObject(
@@ -83,7 +89,8 @@ return function()
 				suppress_on_parsed_node = false,
 				RootStatement = false,
 				goto_blocks = {}--[[# as List<|{labels = Map<|string, boolean|>, gotos = List<|Node|>}|>]],
-				TealCompat = false,
+				TealCompat = config and config.teal or false,
+				teal_used = false,
 				dont_hoist_next_import = false,
 				imported = false,
 				statement_count = false,
