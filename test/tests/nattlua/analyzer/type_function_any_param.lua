@@ -141,13 +141,6 @@ analyze[[
 -- Chaining: generic function that calls another generic function
 -- internally, both using type function return types
 -- ============================================================
---[[ TODO: the code after a call to a function that has a type function in its return type used to not be
-analyzed at all, so it was never seen that map does not work as it is written. A function with <|T|> before
-its arguments is a type function, its body is run in the typesystem where nothing is narrowed, so
-if result.ok then
-	result.value
-end
-says that result has the member with ok = false. Whether such a function should narrow is not decided
 analyze[[
     local type function Wrapper<|T: any, E: any|>
         return {
@@ -178,12 +171,8 @@ analyze[[
     local r2 = map<|number, string, any|>(r, function(n: number): string
         return tostring(n)
     end)
-]] -- ============================================================
+]]
 -- collect: passing multiple generic function results in a table
--- (separate bug: ok<|number|> inside table literal gets confused 
---  with a result value — "has no key __call")
--- ============================================================
---[[ TODO: this is a separate bug to investigate
 analyze[[
     local type function Wrapper<|T: any, E: any|>
         return {
@@ -200,9 +189,9 @@ analyze[[
     end
 
     local function collect<|T: any, E: any|>(
-        results: {[number] = Wrapper<|T, E|>}
-    ): Wrapper<|{[number] = T}, E|>
-        local values = {} as {[number] = T}
+        results: List<|Wrapper<|T, E|>|>
+    ): Wrapper<|List<|T|>, E|>
+        local values = {} as List<|T|>
         for i = 1, #results do
             local r = assert(results[i])
             if not r.ok then
@@ -210,7 +199,7 @@ analyze[[
             end
             values[i] = r.value
         end
-        return ok<|{[number] = T}|>(values)
+        return ok<|List<|T|>|>(values)
     end
 
     local batch = collect<|number, string|>({
@@ -218,5 +207,5 @@ analyze[[
         [2] = ok<|number|>(2),
         [3] = ok<|number|>(3),
     })
+    attest.equal(batch, _ as Wrapper<|List<|number|>, string|>)
 ]]
---]]

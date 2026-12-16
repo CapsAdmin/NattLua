@@ -238,3 +238,14 @@ analyze[[
     local c = _ as Cmp
     attest.equal(c(1, 2), _ as boolean)
 ]]
+analyze[[
+    -- f<|T|>(x) is a call in the code, x is code too
+    local function unwrap<|T: any|>(x: T | nil): T
+        if x then return x end
+        error("nil")
+    end
+    attest.equal(unwrap<|number|>(_ as number | nil), _ as number)
+    local t = {a = unwrap<|string|>(_ as string | nil), [2] = unwrap<|number|>(tonumber("1") or 0)}
+    attest.equal(t.a, _ as string)
+    attest.equal(t[2], _ as number)
+]]

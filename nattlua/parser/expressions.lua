@@ -938,8 +938,13 @@ return function(META--[[#: ref any]])
 
 				if self:IsToken("(") then
 					local lparen = self:ExpectToken("(")
-					local expressions = self:ParseMultipleValues(self.ParseTypeExpression, 0)
+					-- f<|T|>(x) in code is a call of a generic function with x, which is code
+					local runtime = self:GetCurrentParserEnvironment() == "runtime"
+					local expressions = self:ParseMultipleValues(runtime and self.ParseRuntimeExpression or self.ParseTypeExpression, 0)
 					local rparen = self:ExpectToken(")")
+
+					if runtime then node.type_call = false end
+
 					node.expressions_typesystem = node.expressions
 					node.expressions = expressions
 					node.tokens["call_typesystem("] = node.tokens["call("]
