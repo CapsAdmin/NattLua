@@ -581,7 +581,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 		scopes.CreateAndPushFunctionScope(self, obj)
 		current_environment.PushAnalyzerEnvironment(self, "typesystem")
 
-		if is_type_function then
+		if is_type_function or is_generic_function then
 			if is_generic_function then
 				-- if this is a generics we create upvalues based on the generic arguments
 				-- and the generic input signature, ie:

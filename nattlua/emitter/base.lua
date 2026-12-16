@@ -1897,7 +1897,12 @@ return function()
 		elseif node.Type == "statement_function" then
 			self:EmitFunction(node)
 		elseif node.Type == "statement_type_function" then
-			self:EmitInvalidLuaCode("EmitFunction", node)
+			-- function a.b<|T: any|>(x: T) is a generic function, which is code
+			if node.identifiers_typesystem then
+				self:EmitFunction(node)
+			else
+				self:EmitInvalidLuaCode("EmitFunction", node)
+			end
 		elseif node.Type == "statement_local_function" then
 			self:EmitLocalFunction(node)
 		elseif node.Type == "statement_local_analyzer_function" then
@@ -1908,8 +1913,6 @@ return function()
 			else
 				self:EmitInvalidLuaCode("EmitLocalTypeFunction", node)
 			end
-		elseif node.Type == "statement_type_function" then
-			self:EmitInvalidLuaCode("EmitTypeFunction", node)
 		elseif
 			node.Type == "statement_destructure_assignment" or
 			node.Type == "statement_local_destructure_assignment"

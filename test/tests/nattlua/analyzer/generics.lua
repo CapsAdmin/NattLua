@@ -249,3 +249,12 @@ analyze[[
     attest.equal(t.a, _ as string)
     attest.equal(t[2], _ as number)
 ]]
+analyze[[
+    -- function<|T|>(x: T) is a generic function too, as is function M.f<|T|>
+    local id = function<|T: any|>(x: T): T return x end
+    attest.equal(id(1), _ as number)
+    attest.equal(id("a"), _ as string)
+    local M = {}
+    function M.id<|T: any|>(x: T): T return x end
+    attest.equal(M.id(true), _ as boolean)
+]]

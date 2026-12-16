@@ -75,6 +75,13 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 		node.Type == "statement_function" or
 		node.Type == "statement_local_function"
 	then
+		-- the T of function<|T: any|>(x: T) is what a call says it is, the signature is of any T
+		if node.identifiers_typesystem then
+			for _, generic_type in ipairs(node.identifiers_typesystem) do
+				analyzer_state.MapTypeToNode(self, variables.CreateLocalValue(self, generic_type.value:GetValueString(), Any()), generic_type)
+			end
+		end
+
 		for i, key in ipairs(node.identifiers) do
 			if node.self_call then i = i + 1 end
 

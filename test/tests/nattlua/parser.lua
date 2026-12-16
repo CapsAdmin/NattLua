@@ -293,6 +293,11 @@ test("a type in a comment ends where the comment does", function()
 	equal(c:Emit({type_annotations = false}), "local x = y or 1\nlocal z = y == \"a\"")
 end)
 
+test("a generic function in a table is code", function()
+	local c = parse("function M.id<|T: any|>(x: T): T return x end")
+	equal(c:Emit({type_annotations = false, omit_invalid_code = true}), "function M.id(x) return x end")
+end)
+
 test("type comments", function()
 	local tree = parse("function foo(str: string, idx: number, msg: string) end").SyntaxTree
 	local func = tree.statements[1]

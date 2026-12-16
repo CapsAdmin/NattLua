@@ -191,7 +191,12 @@ end
 function META:ParseFunctionBody(
 	node--[[#: Nodes["expression_function"] | Nodes["statement_function"] | Nodes["statement_type_function"] | Nodes["statement_local_function"] ]]
 )
-	if self.TealCompat then
+	-- function<|T: any|>(x: T) is a generic function, like local function f<|T: any|>(x: T)
+	if self:IsToken("<|") then
+		node.tokens["arguments_typesystem("] = self:ExpectToken("<|")
+		node.identifiers_typesystem = self:ParseMultipleValues(self.ParseIdentifier, true)
+		node.tokens["arguments_typesystem)"] = self:ExpectToken("|>")
+	elseif self.TealCompat then
 		if self:IsToken("<") then
 			node.tokens["arguments_typesystem("] = self:ExpectToken("<")
 			node.identifiers_typesystem = self:ParseMultipleValues(self.ParseIdentifier) or false
