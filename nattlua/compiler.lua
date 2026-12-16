@@ -25,6 +25,7 @@ local class = require("nattlua.other.class")
 local Lexer = require("nattlua.lexer.lexer").New
 local Parser = require("nattlua.parser.parser").New
 local Analyzer = require("nattlua.analyzer.analyzer").New
+local context = require("nattlua.analyzer.context")
 local Emitter = require("nattlua.emitter.emitter").New
 local loadstring = require("nattlua.other.loadstring")
 local stringx = require("nattlua.other.string")
@@ -306,6 +307,7 @@ function META:Analyze(analyzer, ...--[[#: ...any]])
 	end
 
 	local args = {...}
+	local depth = context:GetAnalyzerDepth()
 	local ok, res = xpcall(function()
 		local res = analysis.AnalyzeRootStatement(analyzer, self.SyntaxTree, table.unpack(args))
 		analysis.AnalyzeUnreachableCode(analyzer)
@@ -320,7 +322,10 @@ function META:Analyze(analyzer, ...--[[#: ...any]])
 	end)
 	self.AnalyzedResult = res
 
-	if not ok then return nil, res end
+	if not ok then
+		context:PopToAnalyzerDepth(depth)
+		return nil, res
+	end
 
 	if self.errors[1] then return nil, table.concat(self.errors, "\n") end
 

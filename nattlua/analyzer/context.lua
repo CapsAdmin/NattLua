@@ -17,6 +17,17 @@ function META:PopCurrentAnalyzer()
 	pop(self)
 end
 
+function META:GetAnalyzerDepth()--[[#: number]]
+	return self.context_value_analyzer_i
+end
+
+-- an analysis that is stopped by an error does not pop what it pushed, which would keep all of it alive
+function META:PopToAnalyzerDepth(depth--[[#: number]])
+	while self.context_value_analyzer_i > depth do
+		pop(self)
+	end
+end
+
 -- the values of the analyzer are made when it is made, they are here for what it is
 return META.NewObject(
 	{
