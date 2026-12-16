@@ -1,16 +1,4 @@
--- Bug: type parameter in return type annotation resolves to _G lookup
--- instead of the enclosing type function's scope.
---
--- When a generic function like ok<|T|> has a return type Result<|T, any|>,
--- where Result is a type function, the T parameter in the return type
--- annotation sometimes fails to resolve and the analyzer tries to look
--- it up in _G, producing "_G has no key T".
---
--- This seems to happen specifically when:
--- 1. The function is exported from a module (assigned to a table field)
--- 2. The function is called from another file / import context
--- 3. The type parameter appears inside a type function call in the
---    return type annotation
+-- generic functions whose return type is a type function of their type parameters, also through a module table
 -- ============================================================
 -- BASELINE: single file, direct call — should work
 -- ============================================================
@@ -83,12 +71,13 @@ analyze[[
     local keys = sorted_keys<|string, string|>({foo = "123", bar = "123", faz = "123"})
     attest.equal<|keys, {[number] = string}|>
 ]]
--- Test C: Bare T as return type — FAILS
+-- Test C: Bare T as return type
 analyze[[
     local function identity<|T: any|>(value: T): T
         return value
     end
     local x = identity(42)
+    attest.equal(x, _ as number)
 ]]
 -- Test D: Parenthesized (T) as return type
 analyze[[
@@ -96,6 +85,7 @@ analyze[[
         return value
     end
     local x = identity(42)
+    attest.equal(x, _ as number)
 ]]
 -- Test E: T inside a table in return type — like sorted_keys
 analyze[[
@@ -103,6 +93,7 @@ analyze[[
         return {v = value}
     end
     local x = wrap(42)
+    attest.equal(x.v, _ as number)
 ]]
 -- Test F: Multiple return values with T
 analyze[[
@@ -110,6 +101,8 @@ analyze[[
         return value, value
     end
     local x, y = dup(42)
+    attest.equal(x, _ as number)
+    attest.equal(y, _ as number)
 ]]
 -- ============================================================
 -- Multiple generic params, only some used in return type

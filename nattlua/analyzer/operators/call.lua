@@ -434,9 +434,11 @@ do
 				function_node.Type == "statement_type_function" or
 				function_node.Type == "expression_type_function"
 			)
+		-- a generic function, function<|T|>(x: T), is called in the runtime like any other
+		local is_typesystem_call = is_type_function and function_node.environment ~= "runtime"
 		local frame = false--[[# as false | TypeFunctionCall]]
 
-		if is_type_function then
+		if is_typesystem_call then
 			local pending = find_type_function_call(analyzer, self, input)
 
 			if pending then
@@ -456,11 +458,11 @@ do
 			return recursively_called
 		end
 
-		if is_type_function then current_environment.PushAnalyzerEnvironment(analyzer, "typesystem") end
+		if is_typesystem_call then current_environment.PushAnalyzerEnvironment(analyzer, "typesystem") end
 
 		local ok, err = call_function_internal(analyzer, self, input)
 
-		if is_type_function then current_environment.PopAnalyzerEnvironment(analyzer) end
+		if is_typesystem_call then current_environment.PopAnalyzerEnvironment(analyzer) end
 
 		call_stack.PopCallFrame(analyzer)
 

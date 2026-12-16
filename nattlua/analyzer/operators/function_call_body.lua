@@ -278,6 +278,271 @@ local function values_of_return_type(obj--[[#: TFunction]], output_signature--[[
 	return values
 end
 
+-- the type arguments of a call to a generic function that are not given, foo(1) for function foo<|T|>(x: T), are what the
+-- arguments are where the parameter types have them
+local infer_type_arguments
+
+do
+	local Boolean = require("nattlua.types.union").Boolean
+
+	local function has_ref_modifier(modifiers--[[#: List<|any|>]])--[[#: boolean]]
+		for _, mod in ipairs(modifiers) do
+			if mod.sub_type == "ref" then return true end
+		end
+
+		return false
+	end
+	--[[#local type Inference = {placeholders = Map<|TypeObject, string|>, found = Map<|string, TypeObject|>, visited = Map<|TypeObject, Map<|TypeObject, true|>|>}]]
+	local match
+
+	local function bind(state--[[#: Inference]], name--[[#: string]], arg--[[#: TypeObject]])
+		-- the first argument that says what it is is what it is, any says nothing
+		if arg.Type == "any" or state.found[name] then return end
+
+		if arg.Type == "table" then arg = arg:GetContract() or arg end
+
+		state.found[name] = arg
+	end
+
+	local function contains_placeholder(state--[[#: Inference]], obj--[[#: TypeObject]])--[[#: boolean]]
+		if state.placeholders[obj] then return true end
+
+		if obj.Type == "union" then
+			for _, member in ipairs(obj:GetData()) do
+				if state.placeholders[member] then return true end
+			end
+		end
+
+		return false
+	end
+
+	local function members_of(obj--[[#: TypeObject]])--[[#: List<|TypeObject|>]]
+		if obj.Type == "union" then return obj:GetResolvedData() end
+
+		return {obj}
+	end
+
+	local function match_union(state--[[#: Inference]], sig--[[#: TUnion]], arg--[[#: TypeObject]])
+		local placeholders = {}
+		local others = {}
+
+		for _, member in ipairs(sig:GetResolvedData()) do
+			if state.placeholders[member] then
+				table.insert(placeholders, member)
+			else
+				table.insert(others, member)
+			end
+		end
+
+		-- T | nil given number | nil is number: what the other members do not cover is the placeholder
+		local rest = {}
+
+		for _, a in ipairs(members_of(arg)) do
+			local covered = false
+
+			for _, other in ipairs(others) do
+				if a.Type == other.Type and (a.Type == "table" or a.Type == "function" or a.Type == "tuple") then
+					match(state, other, a)
+				end
+
+				if shared.IsSubsetOfWithoutReason(a, other) then
+					covered = true
+
+					break
+				end
+			end
+
+			if not covered then table.insert(rest, a) end
+		end
+
+		if placeholders[1] and rest[1] then
+			local val = rest[2] and Union(rest) or rest[1]
+
+			for _, placeholder in ipairs(placeholders) do
+				bind(state, state.placeholders[placeholder], val)
+			end
+		end
+	end
+
+	local function match_table(state--[[#: Inference]], sig--[[#: TTable]], arg--[[#: TTable]])
+		arg = arg:GetContract() or arg
+
+		for _, keyval in ipairs(sig:GetData()) do
+			if keyval.key:IsLiteral() and not contains_placeholder(state, keyval.key) then
+				local val = arg:Get(keyval.key)
+
+				if val then match(state, keyval.val, val) end
+			else
+				-- {[K] = V} given {[string] = number} is K = string and V = number, a literal key is its type
+				local keys = {}
+				local vals = {}
+				local all = contains_placeholder(state, keyval.key)
+
+				for _, akv in ipairs(arg:GetData()) do
+					if all or shared.IsSubsetOfWithoutReason(akv.key, keyval.key) then
+						table.insert(keys, akv.key)
+						table.insert(vals, akv.val)
+					end
+				end
+
+				if keys[1] then
+					match(state, keyval.key, keys[2] and Union(keys) or keys[1])
+					match(state, keyval.val, vals[2] and Union(vals) or vals[1])
+				end
+			end
+		end
+	end
+
+	local function match_tuple(state--[[#: Inference]], sig--[[#: TTuple]], arg--[[#: TTuple]])
+		for i = 1, math.max(#sig:GetData(), #arg:GetData()) do
+			local s = sig:GetWithNumber(i)
+			local a = arg:GetWithNumber(i)
+
+			if s and a then match(state, s, a) end
+		end
+	end
+
+	function match(state--[[#: Inference]], sig--[[#: TypeObject]], arg--[[#: TypeObject]])
+		if sig.Type == "deferred" then sig = sig:Unwrap() end
+
+		if arg.Type == "deferred" then arg = arg:Unwrap() end
+
+		local name = state.placeholders[sig]
+
+		if name then
+			bind(state, name, arg)
+			return
+		end
+
+		local seen = state.visited[sig]
+
+		if seen and seen[arg] then return end
+
+		seen = seen or {}
+		seen[arg] = true
+		state.visited[sig] = seen
+
+		if sig.Type == "union" then
+			match_union(state, sig--[[# as TUnion]], arg)
+		elseif sig.Type == "table" and arg.Type == "table" then
+			match_table(state, sig--[[# as TTable]], arg--[[# as TTable]])
+		elseif sig.Type == "tuple" and arg.Type == "tuple" then
+			match_tuple(state, sig--[[# as TTuple]], arg--[[# as TTuple]])
+		elseif sig.Type == "tuple" then
+			match(state, sig:GetWithNumber(1) or Nil(), arg)
+		elseif arg.Type == "tuple" then
+			match(state, sig, arg:GetWithNumber(1) or Nil())
+		elseif sig.Type == "function" and arg.Type == "function" then
+			-- the parameters of a function that were not typed say nothing
+			if not arg:IsArgumentsInferred() then
+				match_tuple(state, sig:GetInputSignature(), arg:GetInputSignature())
+			end
+
+			match_tuple(state, sig:GetOutputSignature(), arg:GetOutputSignature())
+		end
+	end
+
+	local function widen(obj--[[#: TypeObject]])--[[#: TypeObject]]
+		if obj.Type == "union" then
+			local out = Union()
+
+			for _, member in ipairs(obj:GetData()) do
+				out:AddType(widen(member))
+			end
+
+			return out
+		end
+
+		if obj.Type == "symbol" and obj:IsBoolean() then return Boolean() end
+
+		return obj:Widen()
+	end
+
+	function infer_type_arguments(
+		self--[[#: Analyzer]],
+		function_node--[[#: any]],
+		input--[[#: TTuple]]
+	)--[[#: Map<|string, TypeObject|>]]
+		local state = {placeholders = {}, found = {}, visited = {}}
+
+		for _, identifier in ipairs(function_node.identifiers_typesystem) do
+			local name = identifier.value:GetValueString()
+			local placeholder = Table()
+			state.placeholders[placeholder] = name
+			variables.CreateLocalValue(self, name, placeholder)
+		end
+
+		-- what the parameter types say of the placeholders is not said to the user
+		local suppress = self.SuppressDiagnostics
+		self.SuppressDiagnostics = true
+		local offset = function_node.self_call and 1 or 0
+
+		for i, identifier in ipairs(function_node.identifiers) do
+			if identifier.type_expression then
+				local sig = error_handling.GetFirstValue(self, self:AnalyzeExpression(identifier.type_expression)) or Nil()
+
+				if identifier.value.sub_type == "..." then
+					for j = i + offset, #input:GetData() do
+						match(state, sig, input:GetWithNumber(j) or Nil())
+					end
+				else
+					local arg = input:GetWithNumber(i + offset)
+
+					if arg then match(state, sig, arg) end
+				end
+			end
+		end
+
+		self.SuppressDiagnostics = suppress
+
+		for _, identifier in ipairs(function_node.identifiers_typesystem) do
+			local name = identifier.value:GetValueString()
+			local found = state.found[name]
+
+			if found and not (identifier.modifiers and has_ref_modifier(identifier.modifiers)) then
+				state.found[name] = widen(found)
+			end
+		end
+
+		return state.found
+	end
+end
+
+-- the type arguments of a call to a generic function: what the call gives, foo<|number|>(x), or else what the arguments say,
+-- or else what the type parameter is declared as. A type parameter declared as T: Shape is checked to be a Shape
+local function resolve_type_arguments(
+	self--[[#: Analyzer]],
+	function_node--[[#: any]],
+	input--[[#: TTuple]],
+	explicit--[[#: List<|TypeObject|>]]
+)--[[#: List<|TypeObject|>]]
+	local inferred = infer_type_arguments(self, function_node, input)
+	local out = {}
+
+	for i, identifier in ipairs(function_node.identifiers_typesystem) do
+		local name = identifier.value:GetValueString()
+		local given = explicit[i]
+		local T
+
+		if given then
+			T = given
+		else
+			T = inferred[name] or self:AnalyzeExpression(identifier)
+		end
+
+		if identifier.type_expression and (given or inferred[name]) then
+			local constraint = self:AnalyzeExpression(identifier.type_expression)
+			local ok, reason = shared.IsSubsetOf(T, constraint)
+
+			if not ok then error_handling.Error(self, reason) end
+		end
+
+		out[i] = T
+	end
+
+	return out
+end
+
 local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])--[[#: (TTuple, nil) | (false, Reason)]]
 	local function_node = (obj--[[# as TFunction]]):GetFunctionBodyNode()--[[# as Node]]
 	local is_generic_function = function_node.identifiers_typesystem
@@ -290,6 +555,26 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	local signature_override = {}
 	-- what the caller gave, the arguments are replaced by what the function sees of them below
 	local given = tablex.copy(input:GetData())
+	-- what the type parameters of a generic function are for this call, see resolve_type_arguments
+	local type_arguments = false--[[# as false | List<|TypeObject|>]]
+	-- foo<|U|>(x) says what U is where it is called, not in the function
+	local explicit_type_arguments = {}--[[# as List<|TypeObject|>]]
+
+	if is_generic_function then
+		local frame = call_stack.GetCallFrame(self)
+		local call_expression = frame and frame.call_node
+		local expressions = call_expression and call_expression.expressions_typesystem
+
+		if expressions then
+			current_environment.PushAnalyzerEnvironment(self, "typesystem")
+
+			for i, expression in ipairs(expressions) do
+				explicit_type_arguments[i] = error_handling.GetFirstValue(self, self:AnalyzeExpression(expression)) or Nil()
+			end
+
+			current_environment.PopAnalyzerEnvironment(self)
+		end
+	end
 
 	-- before we call the function we have to compute the new input signature
 	if (obj--[[# as TFunction]]):IsExplicitInputSignature() then
@@ -307,14 +592,10 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				-- local TB = 2
 				-- (a: TA, b: TB)
 				-- this makes the input signature become (a: 1, b: 2) when TA and TB evaluated later on
-				local call_expression = (call_stack.GetCallStack(self)[1]--[[# as any]]).call_node
+				type_arguments = resolve_type_arguments(self, function_node, input, explicit_type_arguments)
 
 				for i, identifier in ipairs(function_node.identifiers_typesystem) do
-					local generic_type = call_expression.expressions_typesystem and
-						call_expression.expressions_typesystem[i] or
-						identifier
-					local T = self:AnalyzeExpression(generic_type)
-					variables.CreateLocalValue(self, identifier.value:GetValueString(), T)
+					variables.CreateLocalValue(self, identifier.value:GetValueString(), type_arguments[i])
 				end
 			else
 				-- without generics we just check the input against the input signature
@@ -650,15 +931,14 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 			-- local function foo<|TA, TB|>(a: TA, b: TB) end
 			-- foo<|A, B|>(...)
 			-- create upvalues like TA = A, TB = B so that we can use them in the function arguments and body
-			local call_expression = (call_stack.GetCallStack(self)[1]--[[# as any]]).call_node
+			current_environment.PushAnalyzerEnvironment(self, "typesystem")
+			type_arguments = type_arguments or resolve_type_arguments(self, function_node, input, explicit_type_arguments)
 
 			for i, identifier in ipairs(function_node.identifiers_typesystem) do
-				local generic_expression = call_expression.expressions_typesystem and
-					call_expression.expressions_typesystem[i] or
-					identifier
-				local T = self:AnalyzeExpression(generic_expression)
-				variables.CreateLocalValue(self, identifier.value:GetValueString(), T)
+				variables.CreateLocalValue(self, identifier.value:GetValueString(), type_arguments[i])
 			end
+
+			current_environment.PopAnalyzerEnvironment(self)
 		end
 
 		-- then setup the runtime arguments
@@ -703,7 +983,10 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 		end
 	end
 
-	if is_type_function then current_environment.PushAnalyzerEnvironment(self, "typesystem") end
+	-- the body of a generic function, function<|T|>(x: T), is code like that of any other function
+	local body_environment = function_node.environment == "runtime" and "runtime" or "typesystem"
+
+	if is_type_function then current_environment.PushAnalyzerEnvironment(self, body_environment) end
 
 	local returns = control_flow.AnalyzeStatementsAndCollectOutputSignatures(self, function_node)
 
@@ -825,6 +1108,9 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	end
 
 	output_signature = output_signature or output_signature_of(obj)
+
+	-- a generic function with no body, function<|T|>(x: T): T end, is the type of a function: it returns what it says
+	if is_generic_function and not function_node.statements[1] then returns = {} end
 
 	-- check against the function's return type
 	for _, ret in ipairs(returns) do

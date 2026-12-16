@@ -38,7 +38,7 @@ Every statement and expression is analyzed in one of two environments, `runtime`
 | Analyzer | `analyzer function foo()` | no, the body is raw Lua operating on type objects | no |
 | Type | `function foo<\|T: any\|>` | yes, in the typesystem | no |
 
-`local function f<|T|>(args)` is a type function, not a generic function: its body runs in the typesystem and does no narrowing by design. Generic functions are barely tested and whether they narrow is undecided.
+`local function f<|T: Shape|>(x: T): T` (type parameters followed by arguments) is a generic function: a normal function whose body is analyzed for each call. `T` is what the call gives (`f<|Circle|>(c)`), or else what the arguments say where the parameter types have `T` (literals widened unless `T: ref Shape`), and it is checked against `Shape`. One with no body, `function<|T: any|>(x: T): T end`, is the type of a generic function.
 
 ## Debugging the analyzer
 

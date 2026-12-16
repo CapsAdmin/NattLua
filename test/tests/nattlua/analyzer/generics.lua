@@ -139,3 +139,102 @@ analyze[[
     local keys = sorted_keys<|string, string|>({foo = "123", bar = "123", faz = "123"})
     attest.equal<|keys, {[number] = string}|>
 ]]
+analyze[[
+    -- the type parameters of a call that does not give them are what the arguments are
+    local function id<|T: any|>(x: T): T return x end
+    attest.equal(id(1), _ as number)
+    attest.equal(id("a"), _ as string)
+    attest.equal(id(true), _ as boolean)
+    attest.equal(id<|1|>(1), _ as 1)
+]]
+analyze[[
+    local function id<|T: ref any|>(x: T): T return x end
+    attest.equal(id(1), _ as 1)
+]]
+analyze[[
+    local function keys<|K: any, V: any|>(xs: {[K] = V}): List<|K|>
+        local ks = {}
+        for k in pairs(xs) do table.insert(ks, k) end
+        return ks
+    end
+    attest.equal(keys(_ as {[string] = number}), _ as List<|string|>)
+    attest.equal(keys({a = 1, b = 2}), _ as List<|string|>)
+
+    local function first<|T: any|>(xs: List<|T|>): T | nil return xs[1] end
+    attest.equal(first(_ as List<|number|>), _ as number | nil)
+    attest.equal(first({"a", "b"}), _ as string | nil)
+]]
+analyze[[
+    local function or_default<|T: any|>(x: T | nil, d: T): T return x or d end
+    attest.equal(or_default(_ as number | nil, 2), _ as number)
+]]
+analyze[[
+    local function map<|A: any, B: any|>(xs: List<|A|>, f: function=(A)>(B)): List<|B|> return {} end
+    attest.equal(map(_ as List<|number|>, function(x: number): string return tostring(x) end), _ as List<|string|>)
+]]
+analyze[[
+    local function sum<|T: any|>(...: T): T return (...) end
+    attest.equal(sum(1, 2, 3), _ as number)
+
+    local M = {}
+    function M.id<|T: any|>(x: T): T return x end
+    attest.equal(M.id(1), _ as number)
+]]
+analyze[[
+    -- type arguments are those of the call, not of a call it is in
+    local function id<|T: any|>(x: T): T return x end
+    local function wrap(y: number) return id(y) end
+    attest.equal(wrap(1), _ as number)
+    local function outer<|U: any|>(u: U) return id<|string|>("s") end
+    attest.equal(outer<|number|>(1), _ as string)
+]]
+analyze[[
+    -- the body is code like that of other functions
+    local function unwrap<|T: any|>(x: T | nil): T
+        if x then return x end
+        error("nil")
+    end
+    attest.equal(unwrap(_ as number | nil), _ as number)
+]]
+analyze[[
+    local type Circle = {area = number, r = number}
+    local function largest<|S: {area = number}|>(shapes: List<|S|>): S | nil
+        local max = 0
+        local largest: S | nil = nil
+        for _, s in ipairs(shapes) do
+            if s.area >= max then
+                max = s.area
+                largest = s
+            end
+        end
+        return largest
+    end
+    attest.equal(largest(_ as List<|Circle|>), _ as Circle | nil)
+]]
+analyze(
+	[[
+    local function largest<|S: {area = number}|>(s: S): S return s end
+    largest(_ as {r = number})
+]],
+	"{no_key}"
+)
+analyze(
+	[[
+    local function largest<|S: {area = number}|>(s: S): S return s end
+    largest<|{r = number}|>(_ as {r = number})
+]],
+	"{no_key}"
+)
+analyze[[
+    -- a generic function with no body is the type of a function that is generic
+    local type Id = function<|T: any|>(x: T): T end
+    local f = _ as Id
+    attest.equal(f(1), _ as number)
+    attest.equal(f("a"), _ as string)
+    local r = {cb = f}
+    attest.equal(r.cb(true), _ as boolean)
+
+    local type Cmp = function<|T: any|>(a: T, b: T): boolean end
+    local c = _ as Cmp
+    attest.equal(c(1, 2), _ as boolean)
+]]

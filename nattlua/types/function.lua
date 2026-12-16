@@ -264,7 +264,12 @@ function META.IsCallbackSubsetOf(a--[[#: TFunction]], b--[[#: TFunction]])
 	return true
 end
 
+-- what it is depends on what it is called with: a ref parameter or return, or type parameters (function<|T|>(x: T))
 function META:HasReferenceTypes()
+	local node = self:GetFunctionBodyNode()
+
+	if node and node.identifiers_typesystem then return true end
+
 	local input = self:GetInputSignature()
 
 	if input then
