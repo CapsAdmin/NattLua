@@ -14,6 +14,8 @@ local META = class.CreateTemplate("upvalue")
 	mutator = any,
 	statement = any,
 	key_users = any,
+	-- what refinement.lua keeps of the variable
+	RefinementPath = any,
 }]]
 --[[#local type TUpvalue = META.@SelfArgument]]
 --[[#type META.TUpvalue = TUpvalue]]
@@ -139,6 +141,7 @@ function META.New(obj--[[#: any]])
 		TypesystemUseCount = 0,
 		statement = false,
 		key_users = false,
+		RefinementPath = false,
 	}
 	id = id + 1
 	self:SetValue(obj)

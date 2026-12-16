@@ -85,10 +85,10 @@ function M.IsPath(key--[[#: any]])--[[#: boolean]]
 end
 
 do
-	local roots = setmetatable({}, {__mode = "k"})
-
+	-- the root path of a variable is kept by the variable, and not in a table that is weak by it, as the path
+	-- refers to the variable, which would then never be collected
 	function M.RootPath(upvalue--[[#: TUpvalue]])--[[#: Path]]
-		local path = roots[upvalue]
+		local path = upvalue.RefinementPath
 
 		if not path then
 			path = {
@@ -98,7 +98,7 @@ do
 				children = {},
 				name = tostring(upvalue:GetKey()),
 			}
-			roots[upvalue] = path
+			upvalue.RefinementPath = path
 		end
 
 		return path
@@ -106,7 +106,7 @@ do
 
 	-- a global is a field of the table that is the environment, which is the root of its path
 	function M.GlobalRootPath(env--[[#: TypeObject]])--[[#: Path]]
-		local path = roots[env]
+		local path = env.RefinementPath
 
 		if not path then
 			path = {
@@ -117,7 +117,7 @@ do
 				name = "",
 				global = true,
 			}
-			roots[env] = path
+			env.RefinementPath = path
 		end
 
 		return path

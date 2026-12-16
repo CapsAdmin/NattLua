@@ -1746,6 +1746,7 @@ function META.New()--[[#: TTable]]
 		co_func = false,
 		func = false,
 		ReferenceId = false,
+		RefinementPath = false,
 		Origin = false,
 		GivenAs = false,
 		MetaTable = false,
