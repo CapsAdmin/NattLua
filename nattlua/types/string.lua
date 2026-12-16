@@ -51,7 +51,7 @@ function META:GetHashForMutationTracking()
 end
 
 function META:Copy()--[[#: TString]]
-	local copy = new(self.Data or nil, self.PatternContract or nil)
+	local copy = new(self.Data or nil, self.PatternContract or nil, self.Hash)
 	copy.MetaTable = self:GetMetaTable()
 	copy:CopyInternalsFrom(self)
 	copy.lua_compiler = self.lua_compiler
@@ -71,7 +71,7 @@ function META:Get(key--[[#: TBaseType]])--[[#: false, Reason]]
 	return false, error_messages.index_string_attempt(self, key)
 end
 
-function new(data--[[#: string | nil]], pattern--[[#: string | nil]])
+function new(data--[[#: string | nil]], pattern--[[#: string | nil]], hash--[[#: string | nil]])
 	return META.NewObject{
 		Type = "string",
 		Data = data or false,
@@ -80,7 +80,7 @@ function new(data--[[#: string | nil]], pattern--[[#: string | nil]])
 		Upvalue = false,
 		Contract = false,
 		MetaTable = false,
-		Hash = compute_hash(data, pattern),
+		Hash = hash or compute_hash(data, pattern),
 		lua_compiler = false,
 		Provenance = false,
 	}
