@@ -563,7 +563,7 @@ do
 		-- common case early exit, if the last mutation was done in the same scope
 		if last and last.scope == scope then
 			local first = get_value(last)
-			local union = first.Type == "union" and (first--[[# as TUnion]]):Copy() or Union({first})
+			local union = first.Type == "union" and (first--[[# as TUnion]]):ShallowCopy() or Union({first})
 
 			if obj.Type == "upvalue" then union:SetUpvalue(obj) end
 
@@ -585,7 +585,7 @@ do
 
 		local first_mutation = mutations[1]--[[# as Mutation]]
 		local first = get_value(first_mutation)
-		local union = first.Type == "union" and (first--[[# as TUnion]]):Copy() or Union()
+		local union = first.Type == "union" and (first--[[# as TUnion]]):ShallowCopy() or Union()
 		local start = first.Type == "union" and 2 or 1
 
 		for i = start, #mutations do

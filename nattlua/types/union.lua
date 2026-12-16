@@ -540,6 +540,19 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: nil | bo
 	return copy
 end
 
+-- a union of the same members, for when members are added or taken out and the ones it has are not changed
+function META:ShallowCopy()--[[#: TUnion]]
+	local copy = META.New()
+	local src = self:GetResolvedData()
+
+	for i = 1, #src do
+		add(copy, src[i])
+	end
+
+	copy:CopyInternalsFrom(self)
+	return copy
+end
+
 function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TUnion]]
 	map = map or {}
 	local existing = map[self]
