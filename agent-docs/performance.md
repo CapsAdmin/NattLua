@@ -24,6 +24,7 @@ To profile the self-check, start `jit.log` with `profile = true` in a script tha
 
 - Building the base environment (parsing `nattlua/definitions`, emitting and loading analyzer functions) is paid by every process, including every LSP test server.
 - Hashing large unions for mutation tracking turns them into strings; making them untracked loses precision.
+- An operator on two unions is applied to every pair; past `MAX_COMBINATIONS` (binary.lua) the literal strings and numbers are widened first.
 - Diagnostic message text on untyped code adds up; keep messages bounded.
 - `Copy` of a table is deep. Values of declared types and what `and`/`or` give are not copies (see analyzer.md), but other copies of a type that refers to a big union of tables still copy all of them.
 - A union dedups its members with `shared.Equal`, so adding n tables one by one costs n²/2 structural comparisons. An operator on a union of 62 node kinds builds several result unions per use; `BinaryWithUnion` relies on the members of an operand union already being distinct.

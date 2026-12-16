@@ -495,6 +495,31 @@ local function add_other(
 	end
 end
 
+-- how many pairs of values an operator of two unions is done for, before the literals of them are not told apart
+local MAX_COMBINATIONS = 1024
+
+local function widen_literals(union--[[#: TUnion]])--[[#: TUnion]]
+	local out = Union()
+	local has_string, has_number = false, false
+
+	for _, obj in ipairs(union:GetData()) do
+		if obj.Type == "string" then
+			has_string = true
+		elseif obj.Type == "number" or obj.Type == "range" then
+			has_number = true
+		else
+			out:AddType(obj)
+		end
+	end
+
+	if has_string then out:AddType(String()) end
+
+	if has_number then out:AddType(Number()) end
+
+	out:SetUpvalue(union:GetUpvalue())
+	return out
+end
+
 local function BinaryWithUnion(
 	self--[[#: Analyzer]],
 	node--[[#: Node]],
@@ -581,6 +606,18 @@ local function BinaryWithUnion(
 		end
 
 		if l.Type == "union" and r.Type == "union" then
+			-- what and/or give are the values of the operands, the others make a new one of each pair
+			if
+				op ~= "and" and
+				op ~= "or" and
+				op ~= "??" and
+				#l:GetData() * #r:GetData() > MAX_COMBINATIONS and
+				current_environment.IsRuntime(self)
+			then
+				l = widen_literals(l)
+				r = widen_literals(r)
+			end
+
 			-- x + y where what is known of x and y together says which of them are together
 			if
 				op ~= "and" and
