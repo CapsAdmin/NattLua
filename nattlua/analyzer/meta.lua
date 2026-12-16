@@ -9,6 +9,8 @@ local META = class.CreateTemplate("analyzer")
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTable, TFunction, TTuple } = import("~/nattlua/types/kinds.lua")]]
+
+--[[#local type { TDeferred } = import("~/nattlua/types/deferred.lua")]]
 --[[#local type AnalyzerConfig = import("~/nattlua/analyzer/config.nlua")]]
 --[[#local type Diagnostic = {
 	node = Node | nil,
@@ -49,6 +51,8 @@ local META = class.CreateTemplate("analyzer")
 	-- runtime or typesystem, the last one is what is analyzed, see current_environment.lua
 	environment_stack = List<|"runtime" | "typesystem"|>,
 	processing_deferred_calls = boolean,
+	-- the type functions being called, see find_type_function_call in operators/call.lua
+	type_function_calls = List<|{func = TFunction, input = TTuple, result = false | TDeferred}|>,
 	deferred_calls = false | List<|TFunction|>,
 	-- the functions that are analyzed without being called (AnalyzeUnreachableCode), the last is the one that is
 	uncalled_functions = List<|Node|>,
@@ -139,6 +143,7 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			config = config,
 			compiler = false,
 			processing_deferred_calls = false,
+			type_function_calls = {},
 			SuppressDiagnostics = false,
 			expect_diagnostic = false,
 			diagnostics_map = false,

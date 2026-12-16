@@ -860,3 +860,40 @@ analyze(
 ]],
 	"NYI userdata"
 )
+analyze[[
+    -- a type function that calls itself with what it is called with is what that call returns
+    local function Tree<|X: any|> return {item = X, [number] = Tree<|X|>} end
+    local t = _ as Tree<|number|>
+    attest.equal(t[1].item, _ as number)
+    attest.equal(t[1][1][1].item, _ as number)
+]]
+analyze[[
+    local function Node<|T: any|> return {value = T, next = Node<|T|> | nil} end
+    local n = _ as Node<|string|>
+    local next = n.next
+    if next then attest.equal(next.value, _ as string) end
+]]
+analyze[[
+    -- called with other arguments it is called again
+    local function Pair<|A: any, B: any|> return {a = A, b = B, swapped = Pair<|B, A|>} end
+    local p = _ as Pair<|number, string|>
+    attest.equal(p.swapped.a, _ as string)
+    attest.equal(p.swapped.swapped.a, _ as number)
+]]
+analyze[[
+    local function Count<|n: number|>
+        if n == 0 then return "done" end
+        return Count<|n - 1|>
+    end
+    attest.equal<|Count<|3|>, "done"|>
+]]
+analyze[[
+    -- type functions that refer to each other
+    local type Visitor = deferred
+    local function Callbacks<|S: any, T: any|> return {after = function=(S, T)>(T), visitor = Visitor<|S, T|> | nil} end
+    type Visitor = function<|S: any, T: any|> return {cbs = Callbacks<|S, T|>} end
+    local v = _ as Visitor<|string, number|>
+    attest.equal(v.cbs.after("a", 1), _ as number)
+    local inner = v.cbs.visitor
+    if inner then attest.equal(inner.cbs.after("a", 1), _ as number) end
+]]

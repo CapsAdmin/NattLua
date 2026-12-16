@@ -3,6 +3,10 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
+
+--[[#local type { TDeferred } = import("~/nattlua/types/deferred.lua")]]
+
+--[[#local type TypeFunctionCall = {func = TFunction, input = TTuple, result = false | TDeferred}]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local type_values = require("nattlua.analyzer.type_values")
 local current_environment = require("nattlua.analyzer.base.current_environment")
@@ -16,10 +20,13 @@ local Tuple = require("nattlua.types.tuple").Tuple
 local ConstString = require("nattlua.types.string").ConstString
 local Union = require("nattlua.types.union").Union
 local Any = require("nattlua.types.any").Any
+local Nil = require("nattlua.types.symbol").Nil
+local Deferred = require("nattlua.types.deferred").Deferred
 local error_messages = require("nattlua.error_messages")
 local shared = require("nattlua.types.shared")
 local ipairs = _G.ipairs
 local table_insert = _G.table.insert
+local table_remove = _G.table.remove
 local math_huge = _G.math.huge
 
 local call_operator = {}
@@ -333,6 +340,37 @@ do
 
 	local function_call_inner
 
+	-- a type function that is called with what it is being called with already, like
+	-- function Tree<|T|> return {item = T, [number] = Tree<|T|>} end, is what that call returns
+	local function find_type_function_call(analyzer--[[#: Analyzer]], func--[[#: TFunction]], input--[[#: TTuple]])--[[#: false | TypeFunctionCall]]
+		local calls = analyzer.type_function_calls
+		local args = input:GetData()
+
+		for i = #calls, 1, -1 do
+			local frame = calls[i]
+
+			if frame.func == func then
+				local frame_args = frame.input:GetData()
+
+				if #frame_args == #args then
+					local same = true
+
+					for j = 1, #args do
+						if not shared.Equal(frame_args[j], args[j]) then
+							same = false
+
+							break
+						end
+					end
+
+					if same then return frame end
+				end
+			end
+		end
+
+		return false
+	end
+
 	function function_call(self--[[#: TFunction]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]], not_recursive_call--[[#: boolean | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 		local args = collect_table_arguments(analyzer, self, input, call_node)
 		local res, err = function_call_inner(self, analyzer, input, call_node, not_recursive_call)
@@ -389,10 +427,6 @@ do
 			return call_body.ValuesOfReturnType(self, self:GetOutputSignature())
 		end
 
-		local recursively_called = call_stack.PushCallFrame(analyzer, self, call_node, not_recursive_call)
-
-		if recursively_called then return recursively_called end
-
 		local function_node = self:GetFunctionBodyNode()
 		local is_type_function = function_node and
 			(
@@ -400,6 +434,27 @@ do
 				function_node.Type == "statement_type_function" or
 				function_node.Type == "expression_type_function"
 			)
+		local frame = false--[[# as false | TypeFunctionCall]]
+
+		if is_type_function then
+			local pending = find_type_function_call(analyzer, self, input)
+
+			if pending then
+				pending.result = pending.result or Deferred()
+				return Tuple({pending.result})
+			end
+
+			frame = {func = self, input = input, result = false}
+			table_insert(analyzer.type_function_calls, frame)
+		end
+
+		local recursively_called = call_stack.PushCallFrame(analyzer, self, call_node, not_recursive_call)
+
+		if recursively_called then
+			if frame then table_remove(analyzer.type_function_calls) end
+
+			return recursively_called
+		end
 
 		if is_type_function then current_environment.PushAnalyzerEnvironment(analyzer, "typesystem") end
 
@@ -408,6 +463,14 @@ do
 		if is_type_function then current_environment.PopAnalyzerEnvironment(analyzer) end
 
 		call_stack.PopCallFrame(analyzer)
+
+		if frame then
+			table_remove(analyzer.type_function_calls)
+			local result = frame.result
+
+			if result and ok then result:SetReference(ok:GetWithNumber(1) or Nil()) end
+		end
+
 		return ok, err
 	end
 end

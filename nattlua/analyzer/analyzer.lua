@@ -299,6 +299,9 @@ do
 		local obj = self:AnalyzeExpression(node)
 		current_environment.PopAnalyzerEnvironment(self)
 
+		-- x as List<|T|> is what the call returns
+		if obj.Type == "tuple" and obj:HasOneValue() then obj = obj:GetWithNumber(1)--[[# as TypeObject]] end
+
 		if obj.Type == "table" then
 			local first = parent_obj.Type == "tuple" and parent_obj:HasOneValue() and parent_obj:GetData()[1] or parent_obj
 

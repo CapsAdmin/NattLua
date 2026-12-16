@@ -1486,6 +1486,8 @@ do
 	end
 
 	local function value_of_type(obj--[[#: TBaseType]])--[[#: TBaseType]]
+		if obj.Type == "deferred" and obj:IsResolved() then obj = obj:Unwrap() end
+
 		if is_type(obj) then return new_value(obj--[[# as TTable]]) end
 
 		if obj.Type == "union" then

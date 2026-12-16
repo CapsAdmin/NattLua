@@ -14,7 +14,8 @@ Types are written natively in `.nlua` files and in `--[[# ]]` comments in `.lua`
 - Unions `number | string | nil`, ranges `1 .. 100`, `1 .. inf`, `-inf .. inf`, Lua pattern strings `$"FOO_.-"`
 - Functions: `function=(a: number, ...any)>(boolean, string)`; a union of function types is a set of overloads
 - Tables: `{foo = number}`, `{[string] = number}`, lists `{[1 .. inf] = string | nil}`; `self` inside a table type is the table itself (`{value = number, children = self}`)
-- Generic aliases: `local type List<|T: any|> = {[1 .. inf] = T | nil}`, used as `List<|number|>`
+- Generic types are type functions: `local function List<|T: any|> return {[1 .. inf] = T | nil} end`, used as `List<|number|>`. One that calls itself with the same arguments (`Tree<|T|>` inside `Tree`) gets what that call returns
+- `local type T = deferred` declares `T` before what it is (also `type a.T`); `type T = ...` later says what it is, also to what was made with it before
 - `T ~ nil` removes from a union, `x as T` asserts, `keysof<|T|>` is the union of a table type's keys
 - `ref` on a parameter keeps the argument's exact type instead of widening it
 

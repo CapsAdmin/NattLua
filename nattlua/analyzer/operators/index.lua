@@ -219,12 +219,17 @@ local function index_table(
 
 		if not val then return val, err end
 
+		-- a field declared as a type that was deferred is what that type is now
+		if val.Type == "deferred" and val:IsResolved() then val = val:Unwrap() end
+
 		local contract_val = val
 
 		do
 			local val = self:GetMutatedValue(key, scopes.GetScope(analyzer))
 
 			if val then
+				if val.Type == "deferred" and val:IsResolved() then val = val:Unwrap() end
+
 				if val.Type == "union" then val = val:Copy() end
 
 				-- what a lens reads is what the table has, as its own contract says
