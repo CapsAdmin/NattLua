@@ -27,6 +27,7 @@ local Code = require("nattlua.code").New
 local Emitter = require("nattlua.emitter.emitter").New
 local BuildBaseEnvironment = require("nattlua.base_environment").BuildBaseEnvironment
 local LString = require("nattlua.types.string").LString
+local ClearConstStringCache = require("nattlua.types.string").ClearConstStringCache
 local runtime_env, typesystem_env, base_node_to_type = BuildBaseEnvironment()
 
 -- A module that is required is analyzed once and kept in package.loaded of the base environment, which every
@@ -193,13 +194,33 @@ function META:GetProjectConfig(what--[[#: string]], path--[[#: string | nil]])--
 	end
 end
 
-function META.New()
+local function copy_base_node_to_type()
 	local node_to_type = {}
 
 	for k, v in pairs(base_node_to_type) do
 		node_to_type[k] = v
 	end
 
+	return node_to_type
+end
+
+-- The analyzer writes to what it is given of the base environment (where a value was last assigned, the
+-- scope a definition was last called from), and that keeps the documents that it was written by alive. A new
+-- environment is the way to let go of all of it
+function META:ResetBaseEnvironment()--[[#: nil]]
+	ClearConstStringCache()
+	-- only loaded when a document used ffi, and not required here as the definitions are not typed
+	local cparser = package.loaded["nattlua.definitions.lua.ffi.main"]--[[# as any]]
+
+	if cparser then cparser.forget_declarations() end
+
+	runtime_env, typesystem_env, base_node_to_type = BuildBaseEnvironment()
+	cached_module_names = {}
+	cached_module_paths = {}
+	self.node_to_type = copy_base_node_to_type()
+end
+
+function META.New()
 	return META.NewObject(
 		{
 			TempFiles = {}--[[# as Map<|string, string|>]],
@@ -224,7 +245,7 @@ function META.New()
 			OnYield = false--[[# as false | function=(any)>(any)]],
 			Compiling = false--[[# as false | {path = string | nil, started = number}]],
 			debug = false--[[# as boolean]],
-			node_to_type = node_to_type,
+			node_to_type = copy_base_node_to_type(),
 		},
 		true
 	)
@@ -741,6 +762,26 @@ function META:CompileFile(
 	if on_save_path then on_save_path = normalize_path(on_save_path) end
 
 	local cfg = self:GetCompilerConfig(path)
+
+	-- what the other documents were compiled to is kept for them, which is let go of when there is no room for it
+	-- and this one. They are compiled again when they are looked at
+	if path and collectgarbage("count") > cfg.lsp.max_memory_mb * 1024 / 2 then
+		for open_path in pairs(self.OpenFiles) do
+			if open_path ~= path then self:EvictFile(open_path) end
+		end
+
+		self.LoadedFiles[path] = nil
+		self.ImportsOf[path] = nil
+		self:ReleaseUnusedFiles()
+
+		self:ResetBaseEnvironment()
+
+		-- traces keep the objects they were compiled with
+		if jit then jit.flush() end
+
+		collectgarbage()
+	end
+
 	diagnostics = diagnostics or {}
 	-- the text that is analyzed is the one of now, and what is published is for the version of it. The editor can
 	-- change the text while this yields

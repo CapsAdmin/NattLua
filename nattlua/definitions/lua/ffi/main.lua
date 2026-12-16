@@ -259,6 +259,12 @@ function cparser.cdef(cdecl, ...)
 	return vars, typs
 end
 
+-- what was declared in C, without an analyzer to take it out of the environment of
+function cparser.forget_declarations()
+	variables = Table()
+	types = Table()
+end
+
 function cparser.reset()
 	variables = Table()
 	types = Table()

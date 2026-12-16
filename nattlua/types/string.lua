@@ -189,6 +189,10 @@ return {
 		cache[str] = obj
 		return obj
 	end,
+	-- the strings have the metatable of the analyzer they were made in, which they keep alive
+	ClearConstStringCache = function()
+		cache = {}
+	end,
 	LStringNoMeta = function(data--[[#: string]])
 		return new(data)
 	end,

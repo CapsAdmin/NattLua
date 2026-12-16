@@ -38,7 +38,9 @@ A visible `.lua` or `.nlua` file is analyzed as its own entry point, and what it
 A project without types can require most of itself from any file. The editor bounds what a compile can cost, and what is over the bounds is `any` or not analyzed instead of a server that does not answer. Set under `lsp` in the project config:
 
 - `max_import_bytes` (4 MB) and `max_imported_file_bytes` (1 MB): the parser stops following `require`/`import` (`parser.import_budget`). The document gets a warning.
-- `max_memory_mb` (3072): a ceiling on the Lua heap. No more imports are followed and the analysis stops with a diagnostic.
+- `max_memory_mb` (3072): a ceiling on the Lua heap. No more imports are followed and the analysis stops with a diagnostic. When the heap is over half of it at the start of a compile, the compiled data of the other documents is dropped and the base environment is built again (`ResetBaseEnvironment`).
+
+The analyzer writes to shared state (values, scopes and syntax nodes of the base environment, module level caches), which keeps documents alive. To find what does, walk the heap from `_G`, the registry and the editor helper and print the path to an analyzer or a syntax tree of the document. A weak-keyed table whose values refer to their key is never collected, as LuaJIT has no ephemerons.
 
 ## Files that change outside the editor
 
