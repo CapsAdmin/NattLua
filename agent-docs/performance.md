@@ -23,7 +23,7 @@ To profile the self-check, start `jit.log` with `profile = true` in a script tha
 ## Known costs
 
 - Building the base environment (parsing `nattlua/definitions`, emitting and loading analyzer functions) is paid by every process, including every LSP test server.
-- Hashing large unions for mutation tracking turns them into strings; making them untracked loses precision.
+- The mutation tracking key of a union of plain values is its text. One with tables, functions or tuples, or a large one, is tracked as its variable or itself, as their text expands exponentially with nesting (`tostring` of a type renders every member before the limit cuts it).
 - An operator on two unions is applied to every pair; past `MAX_COMBINATIONS` (binary.lua) the literal strings and numbers are widened first.
 - Diagnostic message text on untyped code adds up; keep messages bounded.
 - `Copy` of a table is deep. Values of declared types and what `and`/`or` give are not copies (see analyzer.md), but other copies of a type that refers to a big union of tables still copy all of them.

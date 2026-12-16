@@ -46,8 +46,30 @@ function META:GetNullPointer()--[[#: boolean | nil]]
 	return false
 end
 
-function META:GetHashForMutationTracking()
-	return tostring(self)
+do
+	local MAX_MEMBERS = 64
+
+	-- The text of a table or a function is all of its fields and signatures, and theirs, which can be more than
+	-- there is time for. A union that has one, or is large, is tracked as the variable it is of or as itself
+	function META:GetHashForMutationTracking()
+		local data = self.Data
+		local by_identity = #data > MAX_MEMBERS
+
+		for i = 1, #data do
+			if by_identity then break end
+
+			local obj_type = data[i].Type
+			by_identity = obj_type == "table" or obj_type == "function" or obj_type == "tuple"
+		end
+
+		if not by_identity then return tostring(self) end
+
+		local upvalue = self:GetUpvalue()
+
+		if upvalue then return upvalue:GetHashForMutationTracking() end
+
+		return self
+	end
 end
 
 local sort = function(a--[[#: string]], b--[[#: string]])
