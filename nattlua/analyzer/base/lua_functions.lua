@@ -164,16 +164,18 @@ do
 		end
 
 		function lua_functions.GetScopeHelper(self--[[#: Analyzer]], scope)
-			scope.scope_helper = scope.scope_helper or
-				{
-					typesystem = setmetatable({
-						analyzer = self,
-						scope = scope,
-						env = "typesystem",
-					}, scope_meta),
+			-- kept by the analyzer and not by the scope, the scopes of the definitions are of every analyzer
+			local helper = self.scope_helpers[scope]
+
+			if not helper then
+				helper = {
+					typesystem = setmetatable({analyzer = self, scope = scope, env = "typesystem"}, scope_meta),
 					runtime = setmetatable({analyzer = self, scope = scope, env = "runtime"}, scope_meta),
 				}
-			return scope.scope_helper
+				self.scope_helpers[scope] = helper
+			end
+
+			return helper
 		end
 
 		function lua_functions.CallTypesystemUpvalue(
