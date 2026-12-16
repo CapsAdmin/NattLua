@@ -594,8 +594,16 @@ return function(META--[[#: ref any]])
 			return node
 		end
 
+		-- x--[[# as T]] or y: the type ends where the comment does, or would be T or y
+		function META:IsAfterCommentTypeEnd()--[[#: boolean]]
+			local start = self:GetToken().whitespace_start
+			return start ~= nil and self.Code:GetByte(start) == 93 -- ]
+		end
+
 		function META:ParseTypeSubExpression(node--[[#: Node]])--[[#: Node | nil]]
 			for _ = self:GetPosition(), self:GetLength() do
+				if self:IsAfterCommentTypeEnd() then break end
+
 				local left_node = node
 				local found = self:ParseIndexSubExpression(left_node) or
 					self:ParseSelfCallSubExpression(left_node) or
@@ -674,6 +682,8 @@ return function(META--[[#: ref any]])
 				local info = typesystem_syntax:GetBinaryOperatorInfo(self:GetToken())
 
 				if not info then break end
+
+				if self:IsAfterCommentTypeEnd() then break end
 
 				if info.left_priority <= priority then break end
 

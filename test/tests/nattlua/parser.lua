@@ -288,6 +288,11 @@ test("teal", function()
 -- check("local function foo<T>(a: Foo<T>) end", "syntax.SymbolCharacters = {}")
 end)
 
+test("a type in a comment ends where the comment does", function()
+	local c = parse("local x = y--[[# as number | nil]] or 1\nlocal z = y--[[# as string]] == \"a\"")
+	equal(c:Emit({type_annotations = false}), "local x = y or 1\nlocal z = y == \"a\"")
+end)
+
 test("type comments", function()
 	local tree = parse("function foo(str: string, idx: number, msg: string) end").SyntaxTree
 	local func = tree.statements[1]
