@@ -294,6 +294,11 @@ function META:GetCompilerConfig(path--[[#: string | nil]])--[[#: AnyTable]]
 	-- gives what was found so far, where waiting for a big import graph is a person waiting for the editor
 	if cfg.analyzer.max_time_seconds == nil then cfg.analyzer.max_time_seconds = 10 end
 
+	-- A project that is not typed can require most of itself from any file, which is gigabytes of syntax trees
+	-- and types. What is over these is not looked at, and the editor gets an answer
+	cfg.lsp.max_memory_mb = cfg.lsp.max_memory_mb or 3072
+	cfg.analyzer.max_memory_mb = cfg.analyzer.max_memory_mb or cfg.lsp.max_memory_mb
+
 	-- the functions of what a file imports are analyzed when the file is analyzed itself, and only when they are
 	-- called from the file here. Crawling all of them is most of the time spent on an edit, and it is what
 	-- analyzing from an entry point is for

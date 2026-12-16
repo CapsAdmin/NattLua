@@ -96,6 +96,7 @@ local META = class.CreateTemplate("analyzer")
 	statement_count = number,
 	type_to_node = Map<|any, Node|>,
 	scope_helpers = Map<|any, any|>,
+	out_of_memory = false | string,
 	-- the statements that were analyzed, when the config asks for them (count_statements)
 	analyzed_statements = false | Map<|Node, true|>,
 	-- the casts and the expressions that are any, when the config asks for them
@@ -157,6 +158,7 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			stem_types = false,
 			type_to_node = {},
 			scope_helpers = {},
+			out_of_memory = false,
 			analyzed_root_statements = {},
 			loaded_modules = {},
 			loading_modules = {},

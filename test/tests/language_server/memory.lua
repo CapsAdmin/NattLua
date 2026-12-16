@@ -185,9 +185,10 @@ do -- the memory of what was released is given back when it is much, as the coll
 	local collects = 0
 	local collect = collectgarbage
 
-	_G.collectgarbage = function(...)
-		collects = collects + 1
-		return collect(...)
+	_G.collectgarbage = function(what, ...)
+		if what ~= "count" then collects = collects + 1 end
+
+		return collect(what, ...)
 	end
 
 	local ok, err = pcall(function()
@@ -228,4 +229,24 @@ do -- a document that is not seen any more does not keep what it was compiled to
 	assert(helper:IsLoaded("./memory_a.nlua"), "what a document that is seen imports is not loaded")
 	assert(not helper:IsLoaded("./memory_two.nlua"), "a document that is not seen is loaded")
 	assert(not helper:IsLoaded("./memory_b.nlua"), "what a document that is not seen imports is loaded")
+end
+
+do -- the analysis stops when there is no more memory, and does not keep what it was analyzing
+	local helper = helper_with{}
+	helper:SetConfigFunction(function()
+		return {["get-compiler-config"] = {lsp = {max_memory_mb = 1}}}
+	end)
+	local messages = {}
+
+	function helper:OnDiagnostics(name, data)
+		for _, diagnostic in ipairs(data) do
+			table.insert(messages, diagnostic.message)
+		end
+	end
+
+	local context = require("nattlua.analyzer.context")
+	local depth = context:GetAnalyzerDepth()
+	helper:OpenFile("./memory_main.nlua", "local a = 1\nlocal b = a\n")
+	assert(table.concat(messages, "\n"):find("out of memory", 1, true), "the analysis was not stopped")
+	assert(context:GetAnalyzerDepth() == depth, "the analyzer that was stopped is kept")
 end

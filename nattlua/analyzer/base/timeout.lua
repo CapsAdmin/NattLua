@@ -8,6 +8,7 @@ local table = _G.table
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local error_messages = require("nattlua.error_messages")
+local memory = require("nattlua.other.memory")
 local timeout = {}
 local default_max_iterations = 200000
 local default_max_time_seconds = 20
@@ -56,6 +57,17 @@ function timeout.CheckTimeout(self--[[#: Analyzer]])
 		self.last_checkpoint_count = count
 		self.last_checkpoint_time = start_prof
 		callback(self, count, elapsed)
+	end
+
+	-- what catches the error goes on, to the next statement where it is raised again
+	if self.out_of_memory then error(self.out_of_memory, 0) end
+
+	if
+		self.config.max_memory_mb and
+		memory.is_heap_over(self.config.max_memory_mb--[[# as number]])
+	then
+		self.out_of_memory = "out of memory (the limit is " .. self.config.max_memory_mb .. "MB), stopping execution"
+		error_handling.FatalError(self, self.out_of_memory)
 	end
 
 	if count < max_iterations and elapsed < max_time_seconds then return end

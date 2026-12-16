@@ -12,6 +12,8 @@ local type AnalyzerConfig = {
 	file_name = string,
 	max_iterations = number,
 	max_time_seconds = number,
+	-- the analysis stops when the lua heap is larger than this
+	max_memory_mb = number,
 	show_severity = boolean,
 	inline_require = boolean,
 	-- the print and io.write of the analyzed program print what they are given while it is analyzed, for debugging. The

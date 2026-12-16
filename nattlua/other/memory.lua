@@ -34,8 +34,17 @@ else
 	function memory.get_usage_kb()
 		return collectgarbage("count")
 	end
+end
 
-	return memory
+-- whether the lua heap is over the limit, also after what is garbage is collected. What is left of it has to be
+-- well under the limit, so that it is not collected again and again when it is close
+function memory.is_heap_over(max_mb--[[#: number]])--[[#: boolean]]
+	local max_kb = max_mb * 1024
+
+	if collectgarbage("count") <= max_kb then return false end
+
+	collectgarbage()
+	return collectgarbage("count") > max_kb * 0.8
 end
 
 return memory

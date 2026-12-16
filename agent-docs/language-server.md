@@ -33,6 +33,12 @@ A name that is built from literals (`META:GetSet("Name")` makes `Name`, `SetName
 
 A visible `.lua` or `.nlua` file is analyzed as its own entry point, and what it imports or requires is analyzed with it, so a change to a file costs the size of its import graph and not of the project. `lsp.entry_point` in the project config (from `get-compiler-config`) analyzes from that file instead, `lsp.analyze = false` only parses, and `ignorefiles` skips files. `analyzer.max_time_seconds` is 10 in the editor unless the config sets it, so a big graph gives what was found so far. The functions of imported files that are not called are not analyzed (`analyzer.crawl_imported_functions`, which `lsp.entry_point` turns back on), as that was most of the time of an edit; an imported file gets its diagnostics from the analysis of itself, and what is said of it by the analysis of another file is not published. `require` resolves against the server's working directory, which the extension sets to the workspace folder.
 
+## Limits
+
+A project without types can require most of itself from any file. The editor bounds what a compile can cost, and what is over the bounds is `any` or not analyzed instead of a server that does not answer. Set under `lsp` in the project config:
+
+- `max_memory_mb` (3072): a ceiling on the Lua heap. The analysis stops with a diagnostic.
+
 ## Files that change outside the editor
 
 When the client can register capabilities dynamically, the server asks it to watch `**/*.{lua,nlua}` and handles `workspace/didChangeWatchedFiles` (`ChangedOnDisk`): the text read of a file that is not open is dropped, the modules analyzed from it are forgotten and the open files that import it are analyzed again. A created or deleted file, or a change of `nlconfig.lua`, analyzes every open file again. An open document is not changed by this, as the editor tells when its text changes.
