@@ -296,6 +296,8 @@ function META:GetCompilerConfig(path--[[#: string | nil]])--[[#: AnyTable]]
 
 	-- A project that is not typed can require most of itself from any file, which is gigabytes of syntax trees
 	-- and types. What is over these is not looked at, and the editor gets an answer
+	cfg.lsp.max_import_bytes = cfg.lsp.max_import_bytes or 4 * 1024 * 1024
+	cfg.lsp.max_imported_file_bytes = cfg.lsp.max_imported_file_bytes or 1024 * 1024
 	cfg.lsp.max_memory_mb = cfg.lsp.max_memory_mb or 3072
 	cfg.analyzer.max_memory_mb = cfg.analyzer.max_memory_mb or cfg.lsp.max_memory_mb
 
@@ -825,6 +827,14 @@ function META:CompileFile(
 	end
 	cfg.parser.inline_require = not light_lsp_mode and not syntax_only
 	self:DebugLog("[ " .. entry_point .. " ] compiling")
+	local import_budget = {
+		max_bytes = cfg.lsp.max_import_bytes,
+		max_file_bytes = cfg.lsp.max_imported_file_bytes,
+		max_memory_mb = cfg.lsp.max_memory_mb,
+		bytes = 0,
+		skipped = 0,
+	}
+	cfg.parser.import_budget = import_budget
 	local compiler
 
 	if path == entry_point or entry_point == on_save_path then
@@ -906,6 +916,19 @@ function META:CompileFile(
 			self:SetFileContent(path, compiler.Code:GetString())
 			self:LoadFile(path, compiler.Code, compiler.Tokens, compiler)
 			diagnostics[path] = diagnostics[path] or {}
+
+			if import_budget.skipped > 0 then
+				table.insert(
+					diagnostics[path],
+					{
+						severity = "warning",
+						code = compiler.Code,
+						start = 1,
+						stop = 1,
+						message = import_budget.skipped .. " imports were not followed and are any, as what is imported is over the limit (lsp.max_import_bytes, lsp.max_imported_file_bytes and lsp.max_memory_mb in nlconfig.lua)",
+					}
+				)
+			end
 		end
 
 		local should_analyze = false

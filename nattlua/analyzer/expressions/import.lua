@@ -2,6 +2,7 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local analysis = require("nattlua.analyzer.base.analysis")
 local LString = require("nattlua.types.string").LString
+local Any = require("nattlua.types.any").Any
 local Nil = require("nattlua.types.symbol").Nil
 
 local function analyze_import_value(self--[[#: Analyzer]], node--[[#: Node]], root--[[#: Node | nil]])
@@ -9,6 +10,9 @@ local function analyze_import_value(self--[[#: Analyzer]], node--[[#: Node]], ro
 		return analysis.AnalyzeRootStatement(self, root)
 	elseif node.data then
 		return LString(node.data)
+	elseif root == false then
+		-- what was not followed by the parser can be anything
+		return Any()
 	end
 
 	return Nil()

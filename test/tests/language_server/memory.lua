@@ -231,6 +231,37 @@ do -- a document that is not seen any more does not keep what it was compiled to
 	assert(not helper:IsLoaded("./memory_b.nlua"), "what a document that is not seen imports is loaded")
 end
 
+do -- what is imported over the limits is not followed, and is any
+	local helper = helper_with{
+		["./memory_small.nlua"] = "return 1",
+		["./memory_big.nlua"] = "return 2 -- " .. string.rep("x", 200),
+	}
+	helper:SetConfigFunction(function()
+		return {
+			["get-compiler-config"] = {lsp = {max_imported_file_bytes = 100}},
+		}
+	end)
+	local messages = {}
+
+	function helper:OnDiagnostics(name, data)
+		for _, diagnostic in ipairs(data) do
+			table.insert(messages, diagnostic.message)
+		end
+	end
+
+	helper:OpenFile(
+		"./memory_main.nlua",
+		[[
+			local small = import("./memory_small.nlua")
+			local big = import("./memory_big.nlua")
+			attest.equal(small, 1)
+			attest.equal(big, _ as any)
+		]]
+	)
+	assert(#messages == 1, table.concat(messages, "\n"))
+	assert(messages[1]:find("1 imports were not followed", 1, true), messages[1])
+end
+
 do -- the analysis stops when there is no more memory, and does not keep what it was analyzing
 	local helper = helper_with{}
 	helper:SetConfigFunction(function()

@@ -12,6 +12,8 @@ local package = _G.package
 local runtime_syntax = require("nattlua.syntax.runtime")
 local typesystem_syntax = require("nattlua.syntax.typesystem")
 local path_util = require("nattlua.other.path")
+local fs = require("nattlua.other.fs")
+local memory = require("nattlua.other.memory")
 local formating = require("nattlua.other.formating")
 local NewNode = require("nattlua.parser.node").New
 
@@ -60,6 +62,30 @@ local function validate_import_path(
 		get_import_error_details(requested_path, resolved_path, "file not found")
 	)
 	return false
+end
+
+local function should_follow_import(self--[[#: {config = ParserConfig}]], path--[[#: string]])--[[#: boolean]]
+	local budget = self.config.import_budget
+
+	if not budget then return true end
+
+	-- the text that is read, which the editor can have another of than what is on disk
+	local code = self.config.pre_read_file and self.config.pre_read_file(self, path)
+	local info = not code and fs.get_attributes(path)
+	local size = code and #code or info and info.size or 0
+
+	-- once there is no more memory nothing more is followed, so it is not looked into for each file
+	if budget.max_bytes > 0 and memory.is_heap_over(budget.max_memory_mb) then
+		budget.max_bytes = 0
+	end
+
+	if size > budget.max_file_bytes or budget.bytes + size > budget.max_bytes then
+		budget.skipped = budget.skipped + 1
+		return false
+	end
+
+	budget.bytes = budget.bytes + size
+	return true
 end
 
 return function(META--[[#: ref any]])
@@ -1216,7 +1242,10 @@ return function(META--[[#: ref any]])
 				node.RootStatement = false
 				validate_import_path(self, str, path, start)
 			else
-				if imported[key] == nil then
+				if imported[key] == nil and not should_follow_import(self, path) then
+					imported[key] = false
+					node.RootStatement = false
+				elseif imported[key] == nil then
 					imported[key] = node
 					local root, err = self:ParseFile(
 						path,
@@ -1231,6 +1260,7 @@ return function(META--[[#: ref any]])
 							on_read_file = self.config.on_read_file,
 							on_parsed_file = self.config.on_parsed_file,
 							root_directory = self.config.root_directory,
+							import_budget = self.config.import_budget,
 						}
 					)
 
@@ -1316,6 +1346,7 @@ return function(META--[[#: ref any]])
 							on_read_file = self.config.on_read_file,
 							on_parsed_file = self.config.on_parsed_file,
 							root_directory = self.config.root_directory,
+							import_budget = self.config.import_budget,
 						--inline_require = true,
 						}
 					)

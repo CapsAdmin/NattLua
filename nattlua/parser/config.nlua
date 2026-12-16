@@ -11,6 +11,15 @@ local type ParserConfig = {
 	emit_environment = boolean,
 	inline_require = boolean,
 	cache_imports_like_require = boolean,
+	-- how much is followed of what is imported, shared by the parsers of all of the files. A file that is not
+	-- followed is any to the analyzer
+	import_budget = {
+		max_bytes = number,
+		max_file_bytes = number,
+		max_memory_mb = number,
+		bytes = number,
+		skipped = number,
+	},
 	file_path = string,
 	file_name = string,
 	working_directory = string,

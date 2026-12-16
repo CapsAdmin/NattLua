@@ -3,6 +3,7 @@
 local analysis = require("nattlua.analyzer.base.analysis")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
+local Any = require("nattlua.types.any").Any
 local ConstString = require("nattlua.types.string").ConstString
 local Nil = require("nattlua.types.symbol").Nil
 local True = require("nattlua.types.symbol").True
@@ -39,6 +40,9 @@ return {
 		if root and root.Type ~= "statement_root" then root = root.RootStatement end
 
 		if not cache then
+			-- what was not followed by the parser can be anything
+			if not root then return Any() end
+
 			return error_handling.GetFirstValue(self, analysis.AnalyzeRootStatement(self, root))
 		end
 
@@ -65,7 +69,9 @@ return {
 		local path_key = node.path and node.path:gsub("^%./", "")
 		local result = path_key and self.loaded_modules[path_key]
 
-		if not result then
+		if not result and not root then
+			result = Any()
+		elseif not result then
 			self.loading_modules[cache] = Nil()
 			result = error_handling.GetFirstValue(self, analysis.AnalyzeRootStatement(self, root))
 
