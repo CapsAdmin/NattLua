@@ -12,14 +12,10 @@ local META = require("nattlua.types.base")()
 --[[#type TDeferred.Type = "deferred"]]
 META:GetSet("Reference", false--[[# as any]])
 
+-- it is resolved only by its declaration being assigned (see assignment.lua), not by the variable it is held in:
+-- given to a type function it is held by that function's argument, which is not the type it is the reference of
 function META:Unwrap(visited--[[#: any]])--[[#: any]]
 	local ref = self:GetReference()
-
-	if not (ref and ref ~= self) then
-		local upv = self:GetUpvalue()
-
-		if upv then ref = upv:GetValue() end
-	end
 
 	if not ref or ref == self then return self end
 
@@ -30,12 +26,7 @@ end
 
 function META:IsResolved()--[[#: boolean]]
 	local ref = self:GetReference()
-
-	if ref and ref ~= self then return true end
-
-	local upv = self:GetUpvalue()
-	local val = upv and upv:GetValue()
-	return val and val ~= self or false
+	return ref and ref ~= self or false
 end
 
 function META:IsTruthy()--[[#: boolean]]
@@ -73,13 +64,7 @@ end
 function META:__tostring()--[[#: string]]
 	local unwrapped = META.Unwrap(self)
 
-	if unwrapped == self then
-		local upv = self:GetUpvalue()
-
-		if upv then return "deferred upvalue " .. tostring(upv:GetKey()) end
-
-		return "deferred reference*"
-	end
+	if unwrapped == self then return "deferred reference*" end
 
 	return tostring(unwrapped)
 end
@@ -123,23 +108,14 @@ function META:IsCertainlyNotNil()--[[#: boolean]]
 	return unwrapped:IsCertainlyNotNil()
 end
 
--- once it is known what it is, it is that, also to what it has from base
+-- once it is known what it is, it is that. Before that every copy is the same reference, so that resolving it resolves
+-- what was made with it
 function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: TypeObject]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped ~= self then return unwrapped:Copy(map, copy_tables) end
 
-	map = map or {}
-	local existing = map[self]
-
-	if existing then return existing end
-
-	local copy = self.New()
-	map[self] = copy
-	copy:SetUpvalue(self:GetUpvalue())
-	copy:SetReference(self:GetReference())
-	copy:CopyInternalsFrom(self)
-	return copy
+	return self
 end
 
 function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TypeObject]]

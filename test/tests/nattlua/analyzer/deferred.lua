@@ -99,3 +99,34 @@ analyze[[
         end
     end
 ]]
+analyze[[
+    -- a deferred type given to a type function is the type it is declared as once that is known
+    local type Point = deferred
+    local type Wrapper = {list = List<|Point|>, map = Map<|string, Point|>, direct = Point}
+    type Point = {x = number}
+    local w = _ as Wrapper
+    attest.equal(w.direct, _ as {x = number})
+    attest.equal(w.list[1], _ as {x = number} | nil)
+    attest.equal(w.map.foo, _ as {x = number} | nil)
+]]
+analyze[[
+    -- a global deferred type
+    type GPoint = deferred
+    type GWrapper = {list = List<|GPoint|>, direct = GPoint}
+    type GPoint = {x = number}
+    local w = _ as GWrapper
+    attest.equal(w.direct, _ as {x = number})
+    attest.equal(w.list[1], _ as {x = number} | nil)
+    type GPoint = nil
+    type GWrapper = nil
+]]
+analyze[[
+    -- a deferred type that is a field of a table
+    local types = {}
+    type types.Type = deferred
+    type types.TupleType = {typename = "tuple", tuple = List<|types.Type|>}
+    type types.StringType = {typename = "string"}
+    type types.Type = types.TupleType | types.StringType
+    local t = _ as types.TupleType
+    attest.equal(t.tuple[1], _ as types.TupleType | types.StringType | nil)
+]]

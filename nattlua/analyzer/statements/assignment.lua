@@ -8,6 +8,7 @@ local tostring = tostring
 local table = _G.table
 local type_values = require("nattlua.analyzer.type_values")
 local current_environment = require("nattlua.analyzer.base.current_environment")
+local environment = require("nattlua.analyzer.base.environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
@@ -46,6 +47,14 @@ local function set_contract(val--[[#: TypeObject]], contract--[[#: TypeObject]])
 	end
 
 	val:SetContract(contract)
+end
+
+-- type T = deferred declares T before what it is, which assigning T says. What was made with T before has the
+-- deferred, which is what it says from then on
+local function resolve_deferred(existing--[[#: TypeObject | false | nil]], val--[[#: TypeObject]])
+	if existing and existing.Type == "deferred" and not existing:IsResolved() and val ~= existing then
+		existing:SetReference(val)
+	end
 end
 
 local function check_type_against_contract(val--[[#: TypeObject]], contract--[[#: TypeObject]])
@@ -596,14 +605,13 @@ return {
 						end
 					end
 
-					-- local type T = deferred declares T before what it is, which this says. What was made with T
-					-- before has the deferred, which is what it says from now on
 					if current_environment.IsTypesystem(self) then
 						local declared = variables.FindLocalUpvalue(self, key)
-						local existing = declared and declared:GetValue()
 
-						if existing and existing.Type == "deferred" and not existing:IsResolved() then
-							existing:SetReference(val)
+						if declared then
+							resolve_deferred(declared:GetValue(), val)
+						else
+							resolve_deferred(environment.GetGlobalEnvironment(self, "typesystem"):Get(key), val)
 						end
 					end
 
@@ -632,6 +640,10 @@ return {
 					local obj = self:AnalyzeExpression(exp_key.left)
 
 					if current_environment.IsRuntime(self) then key = error_handling.GetFirstValue(self, key) or Nil() end
+
+					if current_environment.IsTypesystem(self) and obj.Type == "table" then
+						resolve_deferred(obj:Get(key), val)
+					end
 
 					analyzer_state.PushCurrentExpression(self, exp_key)
 					self:NewIndexOperator(obj, key, val)
