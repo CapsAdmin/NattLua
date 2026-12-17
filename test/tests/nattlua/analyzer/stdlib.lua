@@ -33,6 +33,39 @@ analyze[[
     end
 ]]
 analyze[[
+    -- the standard library takes what lua takes
+    local function f(s: string, n: number, co: thread, fn: function=()>(), v: any)
+        attest.equal(table.concat({1, 2, "x"}, ","), "1,2,x")
+        attest.equal(io.type(v), _ as "file" | "closed file" | nil)
+        local file, err = io.write("x")
+        attest.equal(file, _ as File | nil)
+        attest.equal(err, _ as string | nil)
+        attest.equal(os.date(), _ as string)
+        attest.equal(os.date("*t"), _ as OsDateTable)
+        attest.equal(os.time({year = 2020, month = 1, day = 1}), _ as number)
+        local ok, msg = os.remove("x")
+        attest.equal(msg, _ as string | nil)
+        attest.equal(debug.setupvalue(fn, 1, 1), _ as string | nil)
+        attest.equal(debug.traceback(co, "x", 1), _ as string)
+        attest.equal(debug.getinfo(co, 1, "n"), _ as DebugGetInfo | nil)
+        local name = debug.getlocal(1, -1)
+        attest.equal(name, _ as string | nil)
+        attest.equal(coroutine.status(co), _ as "running" | "suspended" | "normal" | "dead")
+        attest.equal(collectgarbage("count"), _ as number)
+        attest.equal(collectgarbage("step"), _ as boolean)
+        local cp = utf8.codepoint(s, 1, 3)
+        attest.equal(cp, _ as number)
+        local len, invalid = utf8.len(s)
+        attest.equal(len, _ as number | nil)
+        attest.equal(invalid, _ as number | nil)
+        attest.equal(utf8.offset(s, 1), _ as number | nil)
+
+        for p, c in utf8.codes(s) do
+            attest.equal(p, _ as number)
+        end
+    end
+]]
+analyze[[
     -- a negative position of string.byte counts from the end of a string that is not known
     local function f(s: string)
         local b = s:byte(1, -1)

@@ -1,4 +1,4 @@
-local type DateStruct = {
+type OsDateTable = {
 	year = number,
 	month = number,
 	day = number,
@@ -9,9 +9,21 @@ local type DateStruct = {
 	yday = number,
 	isdst = boolean,
 }
+-- what os.time takes, the fields of the time of day are 12:00:00 when they are not given
+local type OsTimeTable = {
+	year = number,
+	month = number,
+	day = number,
+	hour = number | nil,
+	min = number | nil,
+	sec = number | nil,
+	wday = number | nil,
+	yday = number | nil,
+	isdst = boolean | nil,
+}
 type os = {
 	execute = function=(command: string)>(boolean | nil, string, number | nil) | function=()>(boolean | nil, string, number | nil),
-	rename = function=(oldname: string, newname: string)>(boolean | nil, string, number | nil),
+	rename = function=(oldname: string, newname: string)>(boolean | nil, string | nil, number | nil),
 	getenv = function=(varname: string)>(string | nil),
 	exit = analyzer function(code: boolean | number | nil, close: boolean | nil)
 		if not control_flow.IsDefinetlyReachable(analyzer) then
@@ -21,16 +33,16 @@ type os = {
 
 		control_flow.ThrowError(analyzer, "os.exit called from " .. tostring(analyzer_state.GetCurrentExpression(analyzer)))
 	end,
-	remove = function=(filename: string)>(boolean | nil, string, number | nil),
+	remove = function=(filename: string)>(boolean | nil, string | nil, number | nil),
 	setlocale = function=(locale: string, category: string)>(string | nil) | function=(locale: string)>(string | nil),
 	date = function <|format: nil | string, time: nil | number|>
-		if format == nil or format == "*t" or format == "!*t" then
-			return DateStruct
-		end
+		if format == "*t" or format == "!*t" then return OsDateTable end
 
-		return string
+		if format == nil or IsLiteral<|format|> then return string end
+
+		return string | OsDateTable
 	end,
-	time = function=(date_table: DateStruct)>(number) | function=()>(number),
+	time = function=(date_table: OsTimeTable | nil)>(number),
 	tmpname = function=()>(string),
 	clock = function=()>(0 .. inf),
 }

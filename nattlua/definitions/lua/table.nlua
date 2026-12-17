@@ -29,7 +29,7 @@ type Modules["table.copy"] = analyzer function(tbl: Table): Table
 end
 
 do -- Basic table manipulation functions
-	analyzer function table.concat(tbl: List<|string|>, separator: string | nil, from: number | nil, to: number | nil)
+	analyzer function table.concat(tbl: List<|string | number|>, separator: string | nil, from: number | nil, to: number | nil)
 		if tbl.Type == "any" then return types.String() end
 
 		-- only part of the list is joined

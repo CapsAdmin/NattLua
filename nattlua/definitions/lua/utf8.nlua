@@ -1,10 +1,11 @@
 type utf8 = {
 	char = function=(...: ...number)>(string),
 	charpattern = string;
-	codepoint = function=(str: string, i: nil | number, j: nil | number)>(List<|number|>),
-	codes = function=(str: string)>(function=(str: string, i: nil | number)>({number, number})),
-	len = function=(str: string, i: number, j: number)>(number),
-	offset = function=(str: string, n: number, i: number)>(number),
+	codepoint = function=(str: string, i: nil | number, j: nil | number, lax: nil | boolean)>(...number),
+	codes = function=(str: string, lax: nil | boolean)>(function=(str: string, i: number)>(number | nil, number), string, 0),
+	-- an invalid byte is nil and its position
+	len = function=(str: string, i: nil | number, j: nil | number, lax: nil | boolean)>((number) | (nil, number)),
+	offset = function=(str: string, n: number, i: nil | number)>(number | nil),
 	lower = function=(str: string)>(string),
 }
 type utf8.lower = ReturnIfNonLiteral<|
@@ -13,7 +14,9 @@ type utf8.lower = ReturnIfNonLiteral<|
 	end
 |>
 type utf8.len = ReturnIfNonLiteral<|
-	analyzer function(str: string): number
+	analyzer function(str: string, i: nil | number, j: nil | number, lax: nil | boolean): (number) | (nil, number)
+		if i or j then return types.Number() end
+
 		return require("nattlua.other.utf8").length(str:GetData())
 	end
 |>

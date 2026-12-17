@@ -4,7 +4,10 @@ type _ = any
 type @Name = "_G"
 type rawlen = function=(v: Table | string)>(number)
 type rawequal = function=(v1: any, v2: any)>(boolean)
-type collectgarbage = function=(opt: string, arg: number)>(...any) | function=(opt: string)>(...any) | function=()>(...any)
+type collectgarbage = function=(opt: "count")>(number) | function=(opt: "step" | "isrunning", arg: number | nil)>(boolean) | function=(
+	opt: "collect" | "stop" | "restart" | "setpause" | "setstepmul" | "incremental" | "generational" | nil,
+	arg: number | nil
+)>(number)
 -- deprecated but still present in LuaJIT
 type gcinfo = function=()>(number)
 type newproxy = function=(arg: boolean | userdata | nil)>(userdata)
@@ -356,7 +359,7 @@ analyzer function dofile(path: string)
 	return analysis.AnalyzeRootStatement(analyzer, analysis.ParseFile(analyzer, path:GetData()))
 end
 
-analyzer function loadfile(path: string)
+analyzer function loadfile(path: string, mode: "b" | "t" | "bt" | nil, env: AnyTable | nil)
 	if not path:IsLiteral() then return types.Any() end
 
 	path = path:GetData()

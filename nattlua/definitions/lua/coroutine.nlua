@@ -1,8 +1,8 @@
 type coroutine = {
-	close = function=(any)>(boolean, string),
+	close = function=(any)>(boolean, string | nil),
 	isyieldable = function=()>(boolean),
 	running = function=()>(any, boolean),
-	status = function=(any)>(string),
+	status = function=(any)>("running" | "suspended" | "normal" | "dead"),
 }
 
 analyzer function coroutine.yield(...: any)
