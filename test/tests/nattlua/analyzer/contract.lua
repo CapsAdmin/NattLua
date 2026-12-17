@@ -204,3 +204,20 @@ analyze[[
     local c = copy(m.prios)
     c["unknown"] = -10
 ]]
+analyze[[
+    -- a field of a value of a type is a value of its type when the type was declared before what it is, a write to
+    -- it is not a write to the type
+    local type Operator = deferred
+    local type Node = {}
+    type Node.op = Operator | nil
+    type Operator = {arity = integer | nil}
+
+    local function convert(node: Node)
+        local op = node.op
+
+        if op then
+            op.arity = 2
+            attest.equal<|Operator.arity, integer | nil|>
+        end
+    end
+]]

@@ -1515,11 +1515,14 @@ do
 		if is_type(obj) then return new_value(obj--[[# as TTable]]) end
 
 		if obj.Type == "union" then
-			for _, member in ipairs(obj:GetData()) do
+			-- a member that is a type declared before what it is, like Operator | nil, is the table it is now
+			local members = obj:GetResolvedData()
+
+			for _, member in ipairs(members) do
 				if is_type(member) then
 					local union = Union()
 
-					for _, member in ipairs(obj:GetData()) do
+					for _, member in ipairs(members) do
 						union:AddType(is_type(member) and new_value(member--[[# as TTable]]) or member)
 					end
 
