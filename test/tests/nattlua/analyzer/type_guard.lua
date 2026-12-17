@@ -72,3 +72,14 @@ analyze(
 ]],
 	"has no key \"radius\""
 )
+analyze[[
+    -- each is a subset of the other when the fields can be nil, the guard is what has more of them
+    local type Type = {typename = string | nil}
+    local type Record = Type & {fields = {[string] = Type | nil} | nil}
+
+    local function f(t: Type)
+        if (t as any).fields as t is Record then
+            attest.equal(t.fields, _ as {[string] = Type | nil} | nil)
+        end
+    end
+]]
