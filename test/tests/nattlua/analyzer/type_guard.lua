@@ -94,3 +94,16 @@ analyze[[
         return t.size
     end
 ]]
+analyze[[
+    -- a local of a declared type that holds a table written in the code is seen as the guarded type, and can be
+    -- given its fields
+    local type Type = {typename = string | nil}
+    local type GenericType = Type & {typename = "generic" | nil, t = Type | nil}
+    local val: Type = {}
+    val.typename = "generic"
+
+    if (val.typename == "generic") as val is GenericType then
+        val.t = {}
+        local t: Type | nil = val.t
+    end
+]]

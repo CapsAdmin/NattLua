@@ -1063,7 +1063,14 @@ local function apply_guard(
 			elseif member ~= guarded and shared.IsValueSubsetOf(guarded, member) then
 				table.insert(kept, guarded)
 			elseif shared.IsValueSubsetOf(member, guarded) then
-				table.insert(kept, member)
+				local contract = member.Type == "table" and guarded.Type == "table" and member:GetContract()
+
+				-- a value of another type is the same table seen as the guarded type, which is what can be written to it
+				if contract and contract ~= guarded and contract ~= member then
+					table.insert(kept, member:NewLens(guarded))
+				else
+					table.insert(kept, member)
+				end
 			end
 		end
 

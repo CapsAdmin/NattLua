@@ -261,6 +261,13 @@ end
 local function more_fields(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#: boolean]]
 	if old.Type ~= "table" or new.Type ~= "table" then return false end
 
+	-- what a table of a declared type has is what the type says, a guard sees the same table as another type
+	local old_contract, new_contract = old:GetContract(), new:GetContract()
+
+	if old_contract and old_contract.Type == "table" then old = old_contract end
+
+	if new_contract and new_contract.Type == "table" then new = new_contract end
+
 	for _, keyval in ipairs(old:GetData()) do
 		if not new:FindKeyValExact(keyval.key) then return false end
 	end
