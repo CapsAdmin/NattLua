@@ -162,6 +162,30 @@ teal(
 ]]
 )
 
+teal(
+	[[
+    local interface Type
+        where self.typename
+        typename: string
+    end
+    local record FunctionType
+        is Type
+        where self.typename == "function"
+        args: {Type}
+    end
+    local function count(t: Type): integer
+        if t is FunctionType then
+            return #t.args
+        end
+        if not t is FunctionType then return 0 end
+        return #t.args
+    end
+]],
+	[[
+    attest.equal(count, _ as function=(Type)>(number))
+]]
+)
+
 test("x is T becomes the check Teal makes of it", function()
 	local code = runtime([[
         local interface Shape
@@ -184,6 +208,19 @@ test("x is T becomes the check Teal makes of it", function()
 	assert(code:find("s.kind == \"shape\"", 1, true), code)
 	assert(code:find("not (math.type(s) == \"integer\")", 1, true), code)
 	assert(not code:find("Shape", 1, true), code)
+end)
+
+test("x is T narrows x to T", function()
+	local code = translate([[
+        local interface Shape
+            where self.kind == "shape"
+            kind: string
+        end
+        local function f(s: Shape | string)
+            if s is Shape then return end
+        end
+    ]])
+	assert(code:find("(s.kind == \"shape\")--[[# as s is Shape]]", 1, true), code)
 end)
 
 test("macroexp calls are replaced by what they expand to", function()

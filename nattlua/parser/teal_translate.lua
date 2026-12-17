@@ -11,7 +11,6 @@ local tostring = _G.tostring
 local table_insert = _G.table.insert
 local table_concat = _G.table.concat
 local VirtualToken = require("nattlua.lexer.token").NewVirtualToken
-local runtime_syntax = require("nattlua.syntax.runtime")
 local translate = {}
 -- fields of a node that are not its children
 local not_children = {
@@ -1301,29 +1300,12 @@ walk = function(T, node--[[#: Node]])
 
 	if kind == "expression_teal_is" then
 		walk(T, node.left)
-		local str = translate.is_check(T, node.right.teal, render_operand(node.left))
-		local new = parse_expression(T, str)
-		local parent = node.parent
-
-		-- x is T binds tighter than any operator, what it is made of may not
-		if
-			parent and
-			new.Type == "expression_binary_operator" and
-			runtime_syntax:GetBinaryOperatorInfo(new.value) and
-			not (type(node.tokens["("]) == "table" and node.tokens["("][1]) and
-			(
-				parent.Type == "expression_prefix_operator" or
-				(
-					parent.Type == "expression_binary_operator" and
-					runtime_syntax:GetBinaryOperatorInfo(parent.value) and
-					runtime_syntax:GetBinaryOperatorInfo(new.value) and
-					runtime_syntax:GetBinaryOperatorInfo(parent.value).left_priority > runtime_syntax:GetBinaryOperatorInfo(new.value).left_priority
-				)
-			)
-		then
-			new = parse_expression(T, "(" .. str .. ")")
-		end
-
+		local operand = render_operand(node.left)
+		-- the check Teal makes, cast to what it says of the operand. A cast binds tighter than any operator
+		local new = parse_expression(
+			T,
+			"(" .. translate.is_check(T, node.right.teal, operand) .. ") as " .. operand .. " is " .. type_text(T, node.right.teal)
+		)
 		replace_node(node, new)
 		return
 	end
