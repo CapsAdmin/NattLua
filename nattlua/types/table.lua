@@ -817,9 +817,15 @@ function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]
 
 	if keyval then return keyval end
 
-	local reasons = false--[[# as List<|Reason | string|> | false]]
 	local data = self.Data
 	local len = #data
+
+	-- a table has no nil key, which unchecked_nil would make a subset of all of them
+	if key.Type == "symbol" and key:IsNil() then
+		return false, table_index_error(self, key, false, len == 0)
+	end
+
+	local reasons = false--[[# as List<|Reason | string|> | false]]
 	local skip_literals = is_literal_key(key)
 
 	for i = 1, len do

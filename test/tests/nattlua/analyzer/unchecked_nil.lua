@@ -78,3 +78,13 @@ analyze[[
     local m: {[number] = string | nil}
     for i, v in ipairs(m) do end
 ]]
+analyze[[
+    §analyzer.config.unchecked_nil = true
+    -- a key that can be nil reads only what the table has at the rest of it, a table has no nil key
+    local c = {tk = "x", [1] = true}
+    local function f(i: integer | nil)
+        local v = c[i]
+        attest.equal(v, _ as true | nil)
+    end
+    f(_ as integer | nil)
+]]
