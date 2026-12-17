@@ -235,6 +235,22 @@ local function is_non_nullable(t--[[#: TBaseType]])--[[#: boolean]]
 	return false
 end
 
+-- what a table has through the __index table of its metatable, like the methods of an instance
+local function find_in_index(a--[[#: TTable]], key--[[#: TBaseType]])--[[#: any]]
+	local meta = a:GetMetaTable()
+
+	if not meta or meta.Type ~= "table" then return false end
+
+	for _, keyval in ipairs(meta:GetData()) do
+		if keyval.key.Type == "string" and keyval.key:GetData() == "__index" then
+			if keyval.val.Type ~= "table" or keyval.val == a then return false end
+
+			return keyval.val:FindKeyValWide(key, true) or false
+		end
+	end
+
+	return false
+end
 
 local is_subset_of
 
@@ -555,6 +571,8 @@ function is_subset_of(
 
 				do
 					local akeyval, reason = a:FindKeyValWide(bkeyval.key, true)
+
+					if not akeyval then akeyval = find_in_index(a, bkeyval.key) or akeyval end
 
 					-- a key that can be nil does not have to be there
 					if not akeyval then

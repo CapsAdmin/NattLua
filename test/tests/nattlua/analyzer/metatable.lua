@@ -3052,3 +3052,20 @@ do
 	local _ = tostring(obj)
 	equal(false, obj:IsSuppressed())
 end
+analyze[[
+    -- what a table has through the __index of its metatable is what it has when it is checked against a type
+    local type R = {x = number | nil, get = function=(R)>(number)}
+    local META = {}
+    function META.get(self: R): number return 1 end
+    local function new(): R
+        local self = {x = 1}
+        return setmetatable(self, {__index = META})
+    end
+]]
+analyze(
+	[[
+    local type R = {x = number | nil, get = function=(R)>(number)}
+    local function bad(): R return {x = 1} end
+]],
+	"has no key \"get\""
+)
