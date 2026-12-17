@@ -53,7 +53,26 @@ local function set_field_contract(val--[[#: TypeObject]], contract--[[#: TypeObj
 	if val.Type == "table" then
 		local resolved = contract.Type == "deferred" and contract:IsResolved() and contract:Unwrap() or contract
 
+		-- a field declared as T | nil has a table of T, the one table of the union
+		if resolved.Type == "union" then
+			local found = false
+
+			for _, member in ipairs(resolved:GetData()) do
+				if member.Type == "table" then
+					if found then return end
+
+					found = member
+				end
+			end
+
+			if not found then return end
+
+			resolved = found
+		end
+
 		if resolved.Type ~= "table" then return end
+
+		contract = resolved
 	end
 
 	val:SetContract(contract)

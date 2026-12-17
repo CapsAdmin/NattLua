@@ -193,3 +193,14 @@ analyze[[
     f()
     attest.equal<|Rec.flag, boolean | nil|>
 ]]
+analyze[[
+    -- a table read from a field declared as T | nil is a table of T, and what is inferred from it is T
+    local type Prios = {[string] = number | nil}
+    local function copy<|T: any|>(t: T): T
+        return t
+    end
+    local m = {} as {prios = Prios | nil}
+    m.prios = {a = 1}
+    local c = copy(m.prios)
+    c["unknown"] = -10
+]]
