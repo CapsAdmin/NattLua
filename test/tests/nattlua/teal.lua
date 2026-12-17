@@ -366,3 +366,35 @@ teal(
     attest.equal<|block.Block.e, {kind = string | nil} | nil|>
 ]]
 )
+teal(
+	[[
+    -- the field of a where can be left out of a value, which is how a value is made before the field is set
+    local interface Type
+        typename: string
+    end
+    local record FunctionType
+        is Type
+        where self.typename == "function"
+        min_arity: integer
+    end
+    local record TupleType
+        is Type
+        where self.typename == "tuple"
+        size: integer
+    end
+    local function a_function(t: FunctionType): FunctionType
+        t.typename = "function"
+        return t
+    end
+    local f = a_function({min_arity = 1})
+    local function arity(t: FunctionType | TupleType): integer
+        if t is FunctionType then
+            return t.min_arity
+        end
+        return t.size
+    end
+]],
+	[[
+    attest.equal<|FunctionType.typename, "function" | nil|>
+]]
+)

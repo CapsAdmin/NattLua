@@ -695,7 +695,7 @@ do -- declarations
 		return false
 	end
 
-	-- the field of where self.kind == "x" is "x" in the record, so a check of it tells which record it is
+	-- the field of where self.kind == "x" is "x" | nil in the record, so a check of it tells which record it is
 	local function where_field(decl)
 		local where = decl.where
 
@@ -717,7 +717,7 @@ do -- declarations
 			right.Type == "expression_value" and
 			right.value.type == "string"
 		then
-			return left.right.value:GetValueString(), right.value:GetValueString()
+			return left.right.value:GetValueString(), right.value:GetValueString() .. " | nil"
 		end
 	end
 
