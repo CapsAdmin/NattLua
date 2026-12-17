@@ -3,14 +3,12 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { TUnion } = require("nattlua.types.union")]]
 --[[#local type { TTuple } = require("nattlua.types.tuple")]]
---[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local ipairs = _G.ipairs
 local pairs = _G.pairs
 local setmetatable = _G.setmetatable
 local table_concat = _G.table.concat
 local table_insert = _G.table.insert
 local table_remove = _G.table.remove
-local error_messages = require("nattlua.error_messages")
 local shared = require("nattlua.types.shared")
 local M = {}
 -- the assignment of several values from one tuple a value is from, and which of them it is
@@ -651,6 +649,32 @@ local function remove_dead_narrowing(list--[[#: List<|Mutation|>]], scope--[[#: 
 	end
 end
 
+-- Past the limit the writes are not followed one by one: the first of them, usually where the value was made, is all
+-- that it was given, widened, and the writes after it are followed again. A read sees a wider type than it could, and
+-- never a value that was replaced
+local fold_mutations
+
+do
+	local Union = require("nattlua.types.union").Union
+
+	fold_mutations = function(list--[[#: List<|Mutation|>]], first_index--[[#: number]])
+		local first = list[first_index]--[[# as Mutation]]
+		local union = Union()
+
+		for i = first_index, #list do
+			local mut = list[i]--[[# as Mutation]]
+
+			if not mut.invalidation and not mut.from_tracking then union:AddType(mut.value:Widen()) end
+		end
+
+		for i = #list, first_index + 1, -1 do
+			table_remove(list, i)
+		end
+
+		first.value = union
+	end
+end
+
 -- A do block always runs, a write in it is a write in the scope around it. If it were not it would not be known that
 -- the write is in the branch of an if that the do is in, and the value from before the if would be a way to get past it
 local function without_do_blocks(scope--[[#: LexicalScope]])--[[#: LexicalScope]]
@@ -721,7 +745,7 @@ do -- upvalues
 		self.mutations = self.mutations or {}
 	end
 
-	function LinearMutator:Track(entry)--[[#: (true, nil) | (false, Reason)]]
+	function LinearMutator:Track(entry)
 		self:Init()
 		entry.scope = without_do_blocks(entry.scope)
 
@@ -731,10 +755,9 @@ do -- upvalues
 
 		if self.mutations[100] then remove_dead_narrowing(self.mutations, entry.scope) end
 
-		if self.mutations[100] then return false, error_messages.too_many_mutations() end
+		if self.mutations[100] then fold_mutations(self.mutations, 1) end
 
 		table_insert(self.mutations, entry)
-		return true
 	end
 
 	function LinearMutator.Resolve(
@@ -816,7 +839,7 @@ do -- table
 		return self.mutations[hash]--[[# as {[number] = Mutation, invalidations = number | nil}]]
 	end
 
-	function HashedMutator:Track(entry)--[[#: (true, nil) | (false, Reason)]]
+	function HashedMutator:Track(entry)
 		entry.scope = without_do_blocks(entry.scope)
 		local hash = entry.hash
 		local bucket = self:InitBucket(hash, entry.scope, entry.key)
@@ -829,15 +852,13 @@ do -- table
 		if entry.invalidation then
 			-- these only say that the earlier writes no longer apply, they are not counted as writes
 			-- (but there is a limit, or a long function could pile them up)
-			if invalidations >= entry.limit then return true end
+			if invalidations >= entry.limit then return end
 
 			bucket.invalidations = invalidations + 1
 		elseif #mutations - invalidations > entry.limit then
 			remove_dead_narrowing(mutations, entry.scope)
 
-			if #mutations - invalidations > entry.limit then
-				return false, error_messages.too_many_mutations()
-			end
+			if #mutations - invalidations > entry.limit then fold_mutations(mutations, 1) end
 		end
 
 		table_insert(
@@ -850,7 +871,6 @@ do -- table
 				invalidation = entry.invalidation,
 			}
 		)
-		return true
 	end
 
 	function HashedMutator:Resolve(hash--[[#: any]], scope--[[#: LexicalScope]], obj--[[#: TypeObject]])

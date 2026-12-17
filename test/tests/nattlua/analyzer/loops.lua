@@ -326,3 +326,23 @@ analyze[[
         attest.equal(x, _ as nil | number)
     end
 ]]
+analyze[[
+    -- a variable that is assigned more times than are followed one by one is still what was assigned last
+    local tokens = {}
+    for i = 1, 100 do tokens[i] = "x" end
+    tokens[101] = "$EOF$"
+    local n = 0
+    for _, v in ipairs(tokens) do n = n + 1 end
+    attest.subset_of(101, n)
+]]
+analyze[[
+    -- a variable that a branch assigns more times than are followed one by one can still be what it was before it
+    local x: string | number = "a"
+
+    if math.random() > 0.5 then
+        for i = 1, 120 do x = i end
+    end
+
+    attest.subset_of("a", x)
+    attest.subset_of(120, x)
+]]

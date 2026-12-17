@@ -8,7 +8,6 @@
 
 local ipairs = _G.ipairs
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
-local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
 local LNumber = require("nattlua.types.number").LNumber
 local LNumberRange = require("nattlua.types.range").LNumberRange
@@ -155,7 +154,7 @@ function mutator_helpers.MutateTable(
 		end
 	end
 
-	error_handling.AssertWarning(self, tbl:Mutate(key, val, scope, from_tracking))
+	tbl:Mutate(key, val, scope, from_tracking)
 
 	if not from_tracking then self.narrowing:ForgetAliasKey(key) end
 end
@@ -204,7 +203,7 @@ function mutator_helpers.MutateUpvalue(
 		end
 	end
 
-	error_handling.AssertWarning(self, upvalue:Mutate(val, scope, from_tracking, tuple_source))
+	upvalue:Mutate(val, scope, from_tracking, tuple_source)
 
 	-- narrowing refines the value of the variable, only a real assignment makes it another key
 	if not from_tracking and not narrowing then

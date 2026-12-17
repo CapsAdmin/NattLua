@@ -1,7 +1,5 @@
---[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local class = require("nattlua.other.class")
-local error_messages = require("nattlua.error_messages")
 local tostring = _G.tostring
 local assert = _G.assert
 local table_insert = _G.table.insert
@@ -100,7 +98,7 @@ do
 		scope--[[#: any]],
 		from_tracking--[[#: boolean | nil]],
 		tuple_source--[[#: nil | {source = {tuples = List<|any|>, id = number}, index = number}]]
-	)--[[#: (true, nil) | (false, Reason)]]
+	)
 		local other = val:GetUpvalue()
 
 		-- a value that is of another variable, like the any of a tuple that two are given, is one of its own for this one,
@@ -113,11 +111,9 @@ do
 		end
 
 		val:SetUpvalue(self)
-		local ok, err = self.mutator:Track{scope = scope, value = val, from_tracking = from_tracking, tuple_source = tuple_source}
+		self.mutator:Track{scope = scope, value = val, from_tracking = from_tracking, tuple_source = tuple_source}
 
 		if from_tracking then scope:AddTrackedObject(self) end
-
-		return ok, err
 	end
 end
 

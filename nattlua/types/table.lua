@@ -1588,13 +1588,13 @@ do
 		return self.mutator:Resolve(hash, scope, self)
 	end
 
-	function META:Mutate(key--[[#: TBaseType]], val--[[#: TBaseType]], scope--[[#: any]], from_tracking--[[#: boolean | nil]])--[[#: (true, nil) | (false, Reason)]]
+	function META:Mutate(key--[[#: TBaseType]], val--[[#: TBaseType]], scope--[[#: any]], from_tracking--[[#: boolean | nil]])
 		local hash = key:GetHashForMutationTracking()
 
-		if hash == nil then return true end
+		if hash == nil then return end
 
 		initialize_table_mutation_bucket(self, scope, key, hash)
-		local ok, err = self.mutator:Track{
+		self.mutator:Track{
 			hash = hash,
 			scope = scope,
 			value = val,
@@ -1604,8 +1604,6 @@ do
 		}
 
 		if from_tracking then scope:AddTrackedObject(self) end
-
-		return ok, err
 	end
 
 	-- the variable that was the key of hash was assigned a new value, so we no longer know
