@@ -1025,6 +1025,74 @@ local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 end
 
 -- a call of a function whose body is return <condition> says what the condition says of what the call gives it
+-- the x is T of a condition cast to it, or of the return type of a function
+local function guard_of(node--[[#: Node | false | nil]])--[[#: Nodes["expression_binary_operator"] | nil]]
+	if node and node.Type == "expression_binary_operator" and node.value.sub_type == "is" then return node end
+
+	return nil
+end
+
+-- x is T: when it is true x is what of it is a T, or a T when none of it is, and when it is false what of it is not.
+-- nil is not a T here, also when nil is a value of every type (implicit_nil). With that a table that leaves out
+-- fields is a subset of one that has more, so a T that is a subset of a member is what the member is when it is true,
+-- and the member is still what it can be when it is false
+local function apply_guard(
+	analyzer--[[#: any]],
+	ctx--[[#: Context]],
+	guard--[[#: Nodes["expression_binary_operator"] ]],
+	t--[[#: Refinement]],
+	f--[[#: Refinement]]
+)
+	local types = guard.right:GetAssociatedTypes()
+	local guarded = types[#types]
+
+	if not guarded then return end
+
+	local path = M.PathOf(analyzer, guard.left, ctx.bindings, ctx.value)
+
+	if not path then return end
+
+	local can_be_nil = guarded:CanBeNil()
+	local current = M.TypeOf(ctx, t, path)
+
+	if current then
+		local kept = {}
+
+		for _, member in ipairs(members(current)) do
+			if member.Type == "symbol" and member:IsNil() then
+				if can_be_nil then table.insert(kept, member) end
+			elseif member ~= guarded and shared.IsSubsetOfWithoutReason(guarded, member) then
+				table.insert(kept, guarded)
+			elseif shared.IsSubsetOfWithoutReason(member, guarded) then
+				table.insert(kept, member)
+			end
+		end
+
+		narrow(ctx, t, path, kept[1] and union_of(kept) or guarded)
+	end
+
+	current = M.TypeOf(ctx, f, path)
+
+	if current then
+		local kept = {}
+
+		for _, member in ipairs(members(current)) do
+			if
+				member.Type == "symbol" and
+				member:IsNil() and
+				not can_be_nil or
+				not shared.IsSubsetOfWithoutReason(member, guarded) or
+				member ~= guarded and
+				shared.IsSubsetOfWithoutReason(guarded, member)
+			then
+				table.insert(kept, member)
+			end
+		end
+
+		narrow(ctx, f, path, union_of(kept))
+	end
+end
+
 local function call(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes["expression_postfix_call"] ]], env--[[#: Refinement]])--[[#: (Refinement, Refinement) | nil]]
 	if (ctx.depth or 0) > 8 then return nil end
 
@@ -1046,13 +1114,15 @@ local function call(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes[
 		return nil
 	end
 
+	local guard = body.return_types and not body.return_types[2] and guard_of(body.return_types[1])
 	local statement = body.statements[1]
+	local returned = statement and
+		not body.statements[2] and
+		statement.Type == "statement_return" and
+		not statement.expressions[2] and
+		statement.expressions[1]
 
-	if not statement or body.statements[2] or statement.Type ~= "statement_return" then return nil end
-
-	local returned = statement.expressions[1]
-
-	if not returned or statement.expressions[2] then return nil end
+	if not returned and not guard then return nil end
 
 	local arguments = {}
 
@@ -1088,7 +1158,16 @@ local function call(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes[
 
 	local saved_bindings, saved_depth = ctx.bindings, ctx.depth
 	ctx.bindings, ctx.depth = bindings, (ctx.depth or 0) + 1
-	local t, f = M.Refine(analyzer, ctx, returned, env)
+	local t, f
+
+	if returned then
+		t, f = M.Refine(analyzer, ctx, returned, env)
+	else
+		t, f = copy(env), copy(env)
+	end
+
+	if guard then apply_guard(analyzer, ctx, guard, t, f) end
+
 	ctx.bindings, ctx.depth = saved_bindings, saved_depth
 	return t, f
 end
@@ -1178,7 +1257,21 @@ end
 
 -- what the condition says when it is true and when it is false, as refinements over env. What is not known of a part
 -- of it says nothing, and ctx.modeled is false after it
+local refine_condition
+
 function M.Refine(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]])--[[#: Refinement, Refinement]]
+	local guard = guard_of(node.type_expression)
+
+	if guard then
+		local t, f = refine_condition(analyzer, ctx, node, env)
+		apply_guard(analyzer, ctx, guard, t, f)
+		return t, f
+	end
+
+	return refine_condition(analyzer, ctx, node, env)
+end
+
+refine_condition = function(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]])--[[#: Refinement, Refinement]]
 	if node.Type == "expression_prefix_operator" and node.value.sub_type == "not" then
 		local t, f = M.Refine(analyzer, ctx, node.right, env)
 		return f, t
@@ -1325,6 +1418,10 @@ function M.CollectPaths(analyzer--[[#: any]], node--[[#: any]], out--[[#: List<|
 	if node.Type == "expression_function" or node.Type == "expression_short_function" then
 		return
 	end
+
+	local guard = guard_of(node.type_expression)
+
+	if guard then M.CollectPaths(analyzer, guard.left, out, seen) end
 
 	for _, key in ipairs({"left", "right", "expression"}) do
 		local child = node[key]

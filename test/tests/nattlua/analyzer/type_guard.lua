@@ -1,0 +1,74 @@
+-- x is T: a boolean that says that x is a T when it is true
+analyze[[
+    local type A = {kind = "a", a = number}
+    local type B = {kind = "b", b = string}
+
+    -- a function that returns a guard narrows what it is given
+    local function is_a(x: A | B): x is A
+        return x.kind == "a"
+    end
+
+    local function f(x: A | B)
+        if is_a(x) then
+            attest.equal(x, _ as A)
+        else
+            attest.equal(x, _ as B)
+        end
+    end
+]]
+analyze[[
+    local type Shape = {kind = string}
+    local type Circle = Shape & {radius = number}
+
+    -- a condition cast to a guard narrows to a type that is more than what the value was declared as
+    local function f(s: Shape)
+        if (s.kind == "circle") as s is Circle then
+            attest.equal(s.radius, _ as number)
+        end
+
+        if not ((s.kind == "circle") as s is Circle) then return end
+
+        attest.equal(s.radius, _ as number)
+    end
+]]
+analyze[[
+    local type Shape = {kind = string}
+    local type Circle = Shape & {radius = number}
+
+    -- nil is not what the guard says, also when nil is a value of every type
+    local function f(s: nil | Shape)
+        §analyzer.config.implicit_nil = true
+
+        if s and (s.kind == "circle") as s is Circle then
+            attest.equal(s, _ as Circle)
+        end
+    end
+]]
+analyze[[
+    local META = {}
+    META.__index = META
+    local type A = {kind = "a"}
+    local type B = {kind = "b"}
+
+    -- self of a method is what is narrowed by a call of it
+    function META.IsA(self: A | B): self is A
+        return self.kind == "a"
+    end
+
+    local function f(x: A | B)
+        if META.IsA(x) then attest.equal(x, _ as A) end
+    end
+]]
+analyze(
+	[[
+    local type Shape = {kind = string}
+    local type Circle = Shape & {radius = number}
+
+    local function f(s: Shape)
+        if (s.kind ~= "circle") as s is Circle then return end
+
+        local r = s.radius
+    end
+]],
+	"has no key \"radius\""
+)

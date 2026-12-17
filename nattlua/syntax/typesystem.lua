@@ -94,6 +94,7 @@ typesystem:AddPrefixOperators{
 	"expand",
 }
 typesystem:AddBinaryOperators{
+	{"is"}, -- x is T, a boolean that says what x is when it is true
 	{"or"},
 	{"and"},
 	{"extends"},

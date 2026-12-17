@@ -731,6 +731,12 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 		return cur_union
 	end
 
+	-- the left side of x is T is a value of the code, which the refinements narrow (see refinement.lua)
+	if op == "is" and current_environment.IsTypesystem(self) then
+		node.right:AssociateType(self:AnalyzeExpression(node.right))
+		return Boolean()
+	end
+
 	if op == "and" then
 		local refined = self.narrowing:BeginExpression(self, node.left)
 		l = self:AnalyzeExpression(node.left)

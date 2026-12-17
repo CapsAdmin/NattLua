@@ -50,6 +50,7 @@ When the analyzer cannot converge or reports noise on untyped code, add the fewe
 - Types shared between files go in `.nlua` files loaded with `--[[#local type X = import("./x.nlua")]]`.
 - ffi types are built from `ffi.cdef`, `ffi.typeof` and friends; they need no extra annotations.
 - A function or method whose body is a single `return` of a condition narrows what it is given as that condition does (`if x:IsLiteral() then x:GetData()` sees the field narrowed when `IsLiteral` is `return self.Data ~= false`), and a call that gives back what it is given (`attest.equal(x, T)`) is that argument. Any other function narrows nothing, and a second `obj:GetMetaTable()` is not the first one. Check the value itself (`local data = x:GetData() if data then`), keep the result in a local, or write a helper that returns the narrowed value or `false` (`local num = as_numeric(x)`).
+- `x is T` is a boolean that says `x` is a `T` when it is true (a type guard). As a return type, `function(x: A | B): x is A`, a call narrows its argument; as a cast of a condition, `(s.kind == "circle") as s is Circle`, the condition narrows `s` to a type with more than it was declared with. When it is false a union drops its members that are a `T`.
 - A function that returns a value or `false` and why is typed `(T, nil) | (false, Reason)`, so that `if not ok then use(err)` knows `err` is there. Two separate types (`T | false, Reason | nil`) say nothing of each other.
 
 ## Semantics that are easy to get wrong
