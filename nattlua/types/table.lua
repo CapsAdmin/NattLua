@@ -33,6 +33,8 @@ local META = require("nattlua.types.base")()
 --[[#type TTable.disabled_unique_id = number | false]]
 -- Data and literal_data_cache are those of the contract, see NewInstance
 --[[#type TTable.shared_data = boolean]]
+-- made by NewInstance, a value of its contract whose fields are values of their types, which it keeps the environment of
+--[[#type TTable.is_value_of_type = boolean]]
 -- the mutations of the fields, see mutator.lua
 --[[#type TTable.mutator = any]]
 --[[#type META.@Name = "TTable"]]
@@ -147,6 +149,7 @@ function META:NewInstance()--[[#: TTable]]
 	instance.MetaTable = self.MetaTable
 	instance.ReadOnlyKeys = self.ReadOnlyKeys
 	instance.AnalyzerEnvironment = self.AnalyzerEnvironment
+	instance.is_value_of_type = true
 	instance.CreationScope = self.CreationScope
 	instance.UniqueID = self.UniqueID
 	instance.Name = self.Name
@@ -1536,7 +1539,11 @@ do
 				local val = (((contract or owner)--[[# as TTable]]):Get(key) or Nil())--[[# as any]]
 
 				-- a field of a value of a type is a value of the field's type, which is this table's own
-				if contract and contract ~= owner and self:GetAnalyzerEnvironment() == "runtime" then
+				if
+					contract and
+					contract ~= owner and
+					(self:GetAnalyzerEnvironment() == "runtime" or owner.is_value_of_type)
+				then
 					val = value_of_type(val)
 				end
 
@@ -1768,6 +1775,7 @@ function META.New()--[[#: TTable]]
 		ReadOnlyKeys = false,
 		MutationLimit = 100,
 		shared_data = false,
+		is_value_of_type = false,
 	}
 end
 

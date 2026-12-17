@@ -181,3 +181,15 @@ analyze[[
     local type m = module()
     attest.equal<|m.E, {loaded = number}|>
 ]]
+analyze[[
+    -- a field of a value a function returns is a value of the field's type, writing to it does not change the type
+    local type Rec = {[number] = Rec | nil, child = Rec | nil, flag = boolean | nil}
+    local function make(): Rec | nil return {} end
+    local function f()
+        local x = make()
+        if x and x.child then x.child.flag = true end
+        if x and x[1] then x[1].flag = true end
+    end
+    f()
+    attest.equal<|Rec.flag, boolean | nil|>
+]]
