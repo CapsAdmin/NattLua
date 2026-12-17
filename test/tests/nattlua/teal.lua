@@ -413,3 +413,23 @@ do
 		assert(code:find(str, 1, true), str .. " is not in " .. code)
 	end
 end
+-- Teal resolves type V = other.V in a record where it is declared, the errors after it is not seen yet
+teal(
+	[[
+    local record errors
+        record Error
+            msg: string
+        end
+    end
+    local record v2
+        type Error = errors.Error
+        type errors = string
+    end
+    local used = v2
+]],
+	[[
+    local e: v2.Error = {msg = "x"}
+    attest.equal<|v2.Error.msg, string | nil|>
+    attest.equal<|v2.errors, string|>
+]]
+)

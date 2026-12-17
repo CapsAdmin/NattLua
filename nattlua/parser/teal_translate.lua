@@ -1023,7 +1023,29 @@ do -- declarations
 					-- type Node = Node in a record is the Node outside of it
 					if item.kind == "alias" then frame.names[item.name] = nil end
 
+					-- Teal resolves type V = other.V where it is declared, so the types declared after it in the record
+					-- are not seen yet, and other is what it is outside of the record
+					local hidden = {}
+
+					if item.kind == "alias" and item.type.teal.kind == "nominal" then
+						local after = false
+
+						for _, other in ipairs(decl.items) do
+							if other == item then
+								after = true
+							elseif after and is_node(other) and frame.names[other.name] == other.entry then
+								frame.names[other.name] = nil
+								table_insert(hidden, other)
+							end
+						end
+					end
+
 					declaration_lines(T, item, item.entry.path, lines)
+
+					for _, other in ipairs(hidden) do
+						frame.names[other.name] = other.entry
+					end
+
 					frame.names[item.name] = item.entry
 					item.entry.done = true
 				elseif item.metamethod then
