@@ -93,3 +93,18 @@ analyze[[
 
     unwrap({typename = "generic"})
 ]]
+analyze[[
+    -- a generic function that calls itself gets what it says it returns for the type arguments of the call
+    local type Type = {name = string, t = Type | nil}
+
+    local function unwrap<|T: Type|>(t: T): T | nil
+        if t.t then
+            local inner = unwrap(t.t)
+            attest.equal(inner, _ as Type | nil)
+        end
+
+        return t
+    end
+
+    unwrap({name = "a", t = {name = "b", t = {name = "c"}}})
+]]

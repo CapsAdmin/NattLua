@@ -552,6 +552,19 @@ local function resolve_type_arguments(
 	return out, constraints
 end
 
+-- the frame of this call is the last one, the function is called in itself when an earlier frame is of it too
+local function is_called_in_itself(self--[[#: Analyzer]], function_node--[[#: Node]])--[[#: boolean]]
+	local stack = call_stack.GetCallStack(self)
+
+	for i = #stack - 1, 1, -1 do
+		local obj = stack[i].obj
+
+		if obj.Type == "function" and obj:GetFunctionBodyNode() == function_node then return true end
+	end
+
+	return false
+end
+
 local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])--[[#: (TTuple, nil) | (false, Reason)]]
 	local function_node = (obj--[[# as TFunction]]):GetFunctionBodyNode()--[[# as Node]]
 	local is_generic_function = function_node.identifiers_typesystem
@@ -1008,6 +1021,22 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 			output_signature = Tuple(analysis.AnalyzeExpressions(self, function_node.return_types))
 			current_environment.PopAnalyzerEnvironment(self)
 		end
+	end
+
+	-- a generic function that calls itself returns what it says it returns for the type arguments of the call, as a
+	-- function with a declared signature does, instead of analyzing its body again for each of them
+	if
+		is_generic_function and
+		output_signature and
+		function_node.environment == "runtime" and
+		(obj--[[# as TFunction]]):IsExplicitOutputSignature() and
+		is_called_in_itself(self, function_node)
+	then
+		environment.PopGlobalEnvironment(self, current_environment.GetCurrentAnalyzerEnvironment(self))
+		scopes.PopScope(self)
+		self.narrowing:RemovePersistentNarrowing(scope)
+		pop_receiver_contracts(self)
+		return values_of_return_type(obj--[[# as TFunction]], output_signature)
 	end
 
 	-- the body of a generic function, function<|T|>(x: T), is code like that of any other function
