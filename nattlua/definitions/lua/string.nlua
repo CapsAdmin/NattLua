@@ -75,8 +75,18 @@ do -- Character conversion functions
 			return string.byte(str:GetData(), from:GetData(), to:GetData())
 		end
 
-		if from and from:IsLiteral() and to and to:IsLiteral() then
-			return types.Tuple():AddRemainder(types.Tuple{types.LNumberRange(0, 255)}:SetRepeat(to:GetData() - from:GetData() + 1))
+		-- a negative position counts from the end of a string that is not known
+		if
+			from and
+			from:IsLiteral() and
+			to and
+			to:IsLiteral() and
+			from:GetData() > 0 and
+			to:GetData() > 0
+		then
+			return types.Tuple():AddRemainder(
+				types.Tuple{types.LNumberRange(0, 255)}:SetRepeat(math.max(to:GetData() - from:GetData() + 1, 0))
+			)
 		end
 
 		return types.Tuple():AddRemainder(types.Tuple{types.LNumberRange(0, 255)}:SetRepeat(math.huge))

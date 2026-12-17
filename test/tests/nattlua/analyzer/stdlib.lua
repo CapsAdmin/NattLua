@@ -32,3 +32,10 @@ analyze[[
         attest.equal(math.type(s), nil)
     end
 ]]
+analyze[[
+    -- a negative position of string.byte counts from the end of a string that is not known
+    local function f(s: string)
+        local b = s:byte(1, -1)
+        attest.equal(b, _ as 0 .. 255)
+    end
+]]
