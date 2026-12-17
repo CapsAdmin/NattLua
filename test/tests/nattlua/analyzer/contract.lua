@@ -169,3 +169,15 @@ analyze[[
 		attest.equal(z.Type, "a")
 	end
 ]]
+analyze[[
+    -- in the typesystem a table that was given a type is that type, like a module that is a table cast to its types
+    local type env = {}
+    type env.E = {loaded = number}
+
+    local function module()
+        return {E = {}} as env
+    end
+
+    local type m = module()
+    attest.equal<|m.E, {loaded = number}|>
+]]

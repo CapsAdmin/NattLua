@@ -179,6 +179,15 @@ local function index_table(
 			return Nil()
 		end
 
+		-- a table of the code that was given a type, like {Result = {}} as M, is that type here
+		local contract = self:GetContract()
+
+		if contract and contract.Type == "table" then
+			local val = contract:Get(key)
+
+			if val then return val end
+		end
+
 		return self:Get(key)
 	end
 
