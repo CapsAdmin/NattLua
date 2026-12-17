@@ -555,6 +555,10 @@ local function BinaryWithUnion(
 				return false, {"type " .. tostring(l) .. " cannot be extended"}
 			end
 
+			if r.Type ~= "table" then
+				return false, {"type " .. tostring(l) .. " cannot be extended with " .. tostring(r)}
+			end
+
 			return l:Extend(r)
 		elseif op == "supersetof" then
 			return shared.IsSubsetOf(r, l) and True() or False()

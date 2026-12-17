@@ -1432,3 +1432,12 @@ analyze[[
     local t: {a = number} = {a = 1}
     take(t)
 ]]
+analyze([[local type A = {a = number} & 1]], "cannot be extended with")
+analyze(
+	[[
+    local type B = deferred
+    local type A = {a = number} & B
+    type B = {b = number}
+]],
+	"cannot be extended with"
+)
