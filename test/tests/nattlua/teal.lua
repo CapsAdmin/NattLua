@@ -31,7 +31,8 @@ teal(
     end
 ]],
 	[[
-    attest.equal<|tl.LoadMode, "b" | "bt" | "t"|>
+    -- tl is not used as a value, so what is declared in it is beside it
+    attest.equal<|tl__LoadMode, "b" | "bt" | "t"|>
     attest.equal<|tl.lol, "b" | "bt" | "t" | nil|>
     attest.equal<|tl.load_envs, {[{[any] = any}] = string | nil} | nil|>
 ]]
@@ -336,3 +337,32 @@ test("nil is in the types of fields, items, returns and locals without a value",
 	assert(code:find("local given--[[#: string]] =", 1, true), code)
 	assert(code:find("{[number] = string | nil, y = integer | nil}", 1, true), code)
 end)
+teal(
+	[[
+    -- the types declared in a record of values are not fields of its values
+    local record Node
+        record ExpectedContext
+            name: string
+        end
+        expected_context: Node.ExpectedContext
+        kind: string
+    end
+    local record block
+        record Block
+            record ExpectedContext
+                kind: string
+            end
+            e: ExpectedContext
+        end
+    end
+    local function f(n: Node): Node return n end
+    local n = f({kind = "a"})
+    local c: block.Block.ExpectedContext = {kind = "b"}
+    local b: block.Block = {e = c}
+    local m = block
+]],
+	[[
+    attest.equal(n.expected_context, _ as {name = string | nil} | nil)
+    attest.equal<|block.Block.e, {kind = string | nil} | nil|>
+]]
+)

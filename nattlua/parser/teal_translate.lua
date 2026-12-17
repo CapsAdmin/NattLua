@@ -279,6 +279,14 @@ end
 
 local type_text
 
+-- the types declared in a record are fields of it only when the record is a table that is used, like a module. In a
+-- record of values, like a node, they would be fields every value is checked for, so R.T is declared as R__T beside it
+local function keeps_nested_types(entry, decl, nested--[[#: boolean]])--[[#: boolean]]
+	if nested then return false end
+
+	return decl.scope == "global" or (entry and entry.frame.used and entry.frame.used[decl.name] or false)
+end
+
 local function type_list_text(T, list--[[#: List<|TealType|>]], vararg--[[#: boolean | nil]])--[[#: string]]
 	local out = {}
 
@@ -388,7 +396,35 @@ type_text = function(T, t--[[#: TealType]])--[[#: string]]
 		local str = resolve_name(T, first)
 
 		for i = 2, #names do
-			str = str .. "." .. names[i]
+			local prefix = {}
+
+			for j = 1, i - 1 do
+				prefix[j] = names[j]
+			end
+
+			local decl, scope = translate.resolve_decl(T, {kind = "nominal", names = prefix})
+			local joiner = "."
+
+			if type(decl) == "table" and decl.items then
+				for _, item in ipairs(decl.items) do
+					if is_node(item) and item.name == names[i] then
+						local entry = i == 2 and lookup(T, first)
+						-- a record of another module is the table of that module
+						local own = entry and entry.decl == decl
+
+						if
+							(scope.parents[1] ~= nil or own) and
+							not keeps_nested_types(own and entry or nil, decl, scope.parents[1] ~= nil)
+						then
+							joiner = "__"
+						end
+
+						break
+					end
+				end
+			end
+
+			str = str .. joiner .. names[i]
 		end
 
 		if t.args then
@@ -901,11 +937,15 @@ do -- declarations
 		T.self_path = path
 		T.self_entry = entry
 		local frame = push(T, {hoists = {}, path = path})
+		local joiner = keeps_nested_types(entry, decl, previous_self ~= false) and "." or "__"
 
 		for _, item in ipairs(decl.items) do
 			if is_node(item) then
-				item.entry = {path = path .. "." .. item.name, decl = item, done = false, frame = frame}
+				item.entry = {path = path .. joiner .. item.name, decl = item, done = false, frame = frame}
 				frame.names[item.name] = item.entry
+
+				-- R__T beside a local record R is local too
+				if not item.entry.path:find(".", 1, true) and decl.scope == "local" then item.scope = "local" end
 			end
 		end
 
@@ -943,7 +983,7 @@ do -- declarations
 					-- type Node = Node in a record is the Node outside of it
 					if item.kind == "alias" then frame.names[item.name] = nil end
 
-					declaration_lines(T, item, path .. "." .. item.name, lines)
+					declaration_lines(T, item, item.entry.path, lines)
 					frame.names[item.name] = item.entry
 					item.entry.done = true
 				elseif item.metamethod then
@@ -980,7 +1020,10 @@ do -- declarations
 			for _, hoist in ipairs(frame.hoists) do
 				if not hoisted[hoist] then
 					hoisted[hoist] = true
-					table_insert(hoisted, "type " .. hoist.path .. " = deferred")
+					table_insert(
+						hoisted,
+						(hoist.path:find(".", 1, true) and "type " or "local type ") .. hoist.path .. " = deferred"
+					)
 				end
 			end
 
