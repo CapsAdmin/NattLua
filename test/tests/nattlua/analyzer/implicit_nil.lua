@@ -64,3 +64,15 @@ analyze[[
     local a, b, c = f()
     attest.equal(c, _ as {string})
 ]]
+analyze[[
+    §analyzer.config.implicit_nil = true
+    -- each is a subset of the other when fields can be left out, the guard is what has more of them
+    local type Type = {typename = string}
+    local type Record = Type & {fields = {[string] = Type}}
+
+    local function f(t: Type)
+        if (t as any).fields as t is Record then
+            attest.equal(t.fields, _ as {[string] = Type})
+        end
+    end
+]]

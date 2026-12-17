@@ -256,6 +256,22 @@ local function null_pointers(obj--[[#: TypeObject]])--[[#: number]]
 	return count
 end
 
+-- when nil is a value of every type a table is a subset of one with more fields and the other way around, the one that
+-- has fields the other does not is what the other is known to be
+local function more_fields(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#: boolean]]
+	if old.Type ~= "table" or new.Type ~= "table" or not shared.IsNilImplicit() then return false end
+
+	for _, keyval in ipairs(old:GetData()) do
+		if not new:FindKeyValExact(keyval.key) then return false end
+	end
+
+	for _, keyval in ipairs(new:GetData()) do
+		if not old:FindKeyValExact(keyval.key) then return true end
+	end
+
+	return false
+end
+
 local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil]])--[[#: string]]
 	if not old or not new then return "unknown" end
 
@@ -276,6 +292,10 @@ local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil
 
 		-- a pointer that is known to be NULL or not to be is the pointer that could be either
 		if null_pointers(old) < null_pointers(new) then return "new narrower" end
+
+		if more_fields(old, new) then return "new narrower" end
+
+		if more_fields(new, old) then return "old narrower" end
 
 		return "same"
 	end
