@@ -163,3 +163,37 @@ analyze[[
 
     attest.equal(tbl[20], _ as 1 .. 10000)
 ]]
+analyze[[
+    -- a loop that is followed for more iterations than the analyzer follows can still be left by its break
+    local tokens = {}
+    for i = 1, 100 do tokens[i] = "x" end
+    tokens[101] = "$EOF$"
+    local function find_end()
+        local i = 1
+        attest.expect_diagnostic("warning", "too many iterations")
+
+        while true do
+            if tokens[i] == "$EOF$" then break end
+
+            i = i + 1
+        end
+
+        return i
+    end
+
+    attest.subset_of(find_end(), _ as number)
+]]
+analyze[[
+    -- a repeat loop that is followed for more iterations than the analyzer follows can still end by its condition
+    local tokens = {}
+    for i = 1, 100 do tokens[i] = "x" end
+    tokens[101] = "$EOF$"
+    local i = 1
+    attest.expect_diagnostic("warning", "too many iterations")
+
+    repeat
+        i = i + 1
+    until tokens[i] == "$EOF$"
+
+    attest.subset_of(i, _ as number)
+]]

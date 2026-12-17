@@ -84,6 +84,7 @@ return {
 
 		local returns = loop_scope:GetNearestFunctionScope().returns
 		local ended_by_break = false
+		local gave_up = false
 
 		for i = 1, max_iterations do
 			count = count + 1
@@ -158,8 +159,16 @@ return {
 			-- do that again, as it does for a break that is not certain
 			if #returns > return_count then break end
 
-			if i == max_iterations and current_environment.IsRuntime(self) then
-				error_handling.Warning(self, error_messages.too_many_iterations())
+			if i == max_iterations then
+				if current_environment.IsRuntime(self) then
+					error_handling.Warning(self, error_messages.too_many_iterations())
+				end
+
+				-- what the loop does after the iterations it was followed for is what it does any number of times, a
+				-- break in it can still end it
+				if not loop_scope.AnyNumberOfTimes then analyze_next_times(self, statement, loop_scope) end
+
+				gave_up = true
 			end
 
 			count = count + 1
@@ -168,7 +177,13 @@ return {
 		control_flow.PopLoopContext(self, loop_scope)
 
 		-- a loop that is always true and is not left with a break never ends, so what is after it is not run
-		if not ended_by_break and obj:IsCertainlyTrue() then control_flow.EndFlow(self) end
+		if
+			not ended_by_break and
+			not (gave_up and has_break(statement.statements)) and
+			obj:IsCertainlyTrue()
+		then
+			control_flow.EndFlow(self)
+		end
 
 		-- the loop is left when its condition is false, when there is no break in it
 		if refined and not has_break(statement.statements) then

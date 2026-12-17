@@ -92,9 +92,14 @@ return {
 					break
 				end
 
-				-- Check for infinite loop
-				if i == max_iterations and current_environment.IsRuntime(self) then
-					error_handling.Error(self, error_messages.too_many_iterations())
+				if i == max_iterations then
+					if current_environment.IsRuntime(self) then
+						error_handling.Warning(self, error_messages.too_many_iterations())
+					end
+
+					-- what the loop does after the iterations it was followed for is what it does any number of times,
+					-- its condition can still end it
+					if not loop_scope.AnyNumberOfTimes then analyze_next_times(self, statement, loop_scope) end
 				end
 			-- Continue to next iteration
 			else
