@@ -55,6 +55,30 @@ local primitive_type_names = {
 	userdata = "userdata",
 }
 
+-- the types the standard library of Teal declares, as the types of the definitions of NattLua, a function is given
+-- the type arguments
+local stdlib_type_names = {
+	["FILE"] = "File",
+	["FILE.SeekWhence"] = "\"set\" | \"cur\" | \"end\"",
+	["FILE.SetVBufMode"] = "\"no\" | \"full\" | \"line\"",
+	["coroutine.Function"] = "AnyFunction",
+	["debug.AnyFunction"] = "AnyFunction",
+	["debug.GetInfoTable"] = "DebugGetInfo",
+	["debug.HookEvent"] = "DebugHookEvent",
+	["debug.HookFunction"] = "DebugHookCallback",
+	["io.FileType"] = "\"file\" | \"closed file\"",
+	["io.OpenMode"] = "string",
+	["math.Numeric"] = "number",
+	["os.DateMode"] = "\"!*t\" | \"*t\"",
+	["os.DateTable"] = "OsDateTable",
+	["table.SortFunction"] = function(args)
+		return "function=(" .. args[1] .. ", " .. args[1] .. ")>(boolean)"
+	end,
+	["table.PackTable"] = function(args)
+		return "{[number] = " .. args[1] .. " | nil, n = number}"
+	end,
+}
+
 local function is_node(v)
 	return type(v) == "table" and (v.is_expression or v.is_statement) and true or false
 end
@@ -391,6 +415,22 @@ type_text = function(T, t--[[#: TealType]])--[[#: string]]
 		if first == "metatable" and #names == 1 and t.args and not lookup(T, first) then
 			local of = type_text(T, t.args[1])
 			return "{__index = any, __newindex = any, __call = any, __mode = string | nil, __name = string | nil, __tostring = function=(" .. of .. ")>(string) | nil, __gc = function=(" .. of .. ")>() | nil, __close = function=(" .. of .. ")>() | nil, __len = function=(" .. of .. ")>(any) | nil, __eq = function=(any, any)>(boolean) | nil, __lt = function=(any, any)>(boolean) | nil, __le = function=(any, any)>(boolean) | nil, __concat = any, __unm = any, __add = any, __sub = any, __mul = any, __div = any, __idiv = any, __mod = any, __pow = any, __band = any, __bor = any, __bxor = any, __shl = any, __shr = any, __bnot = any}"
+		end
+
+		if not lookup(T, first) then
+			local stdlib = stdlib_type_names[table.concat(names, ".")]
+
+			if type(stdlib) == "string" then return stdlib end
+
+			if stdlib then
+				local args = {}
+
+				for i, arg in ipairs(t.args or {}) do
+					args[i] = type_text(T, arg)
+				end
+
+				return stdlib(args)
+			end
 		end
 
 		local str = resolve_name(T, first)

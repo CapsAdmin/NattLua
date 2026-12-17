@@ -398,3 +398,18 @@ teal(
     attest.equal<|FunctionType.typename, "function" | nil|>
 ]]
 )
+do
+	-- the types of the standard library of Teal are those of NattLua, a type of the code of that name is its own
+	local code = translate([[
+        local function hook(event: debug.HookEvent, f: FILE, t: os.DateTable, cmp: table.SortFunction<integer>) end
+        local record shadow
+            enum HookEvent
+                "x"
+            end
+        end
+        local function own(event: shadow.HookEvent) end
+    ]])
+	for _, str in ipairs({": DebugHookEvent]]", ": File]]", ": OsDateTable]]", ": function=(integer, integer)>(boolean)]]", ": shadow__HookEvent]]"}) do
+		assert(code:find(str, 1, true), str .. " is not in " .. code)
+	end
+end
