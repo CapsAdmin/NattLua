@@ -21,6 +21,7 @@ local environment = require("nattlua.analyzer.base.environment")
 local scopes = require("nattlua.analyzer.base.scopes")
 local table = _G.table
 local error_messages = require("nattlua.error_messages")
+local shared = require("nattlua.types.shared")
 local variables = {}
 
 function variables.CreateLocalValue(
@@ -123,7 +124,21 @@ function variables.SetLocalOrGlobalValue(
 	end
 
 	if current_environment.IsRuntime(self) then
-		error_handling.Warning(self, error_messages.global_assignment(key, val), node or analyzer_state.GetCurrentStatement(self))
+		local declared = environment.GetGlobalEnvironment(self, "typesystem"):Get(key)
+
+		if not declared then
+			error_handling.Warning(self, error_messages.global_assignment(key, val), node or analyzer_state.GetCurrentStatement(self))
+		elseif not g:Get(key) then
+			-- a global the typesystem declares, like type _G.x = T, is the contract of what is first assigned to it,
+			-- what is assigned later is checked against the contract of that
+			local ok, reason = shared.IsSubsetOf(val, declared)
+
+			if ok then
+				val:SetContract(declared)
+			else
+				error_handling.Error(self, reason, node)
+			end
+		end
 	elseif TEST_GARBAGE then
 		TEST_GARBAGE[key] = val
 	end
