@@ -19,6 +19,9 @@ local type AnalyzerConfig = {
 	-- the print and io.write of the analyzed program print what they are given while it is analyzed, for debugging. The
 	-- program can turn it on with attest.print_runtime<|true|>
 	print_runtime = boolean,
+	-- nil is a value of every type, like in Teal: a T can be given nil, a table of a type can leave its fields out and a
+	-- function can return fewer values than it says. What is read from a T is still a T
+	implicit_nil = boolean,
 	-- only the first error in a function body is reported, the others are mostly caused by it
 	first_error_per_function = boolean,
 	-- which statements were analyzed is kept in analyzer.analyzed_statements

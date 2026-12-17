@@ -220,7 +220,7 @@ function META.IsSubsetOfTupleAtIndexWithoutExpansion(a--[[#: TTuple]], b--[[#: T
 
 		local b_val, b_err = b:GetWithoutExpansion(i)
 
-		if b_val and b_val:CanBeNil() then
+		if b_val and (b_val:CanBeNil() or shared.IsNilImplicit()) then
 			a_val = Nil()
 		else
 			return false, a_err, Nil(), b_val or Nil(), i
@@ -253,7 +253,7 @@ function META.IsSubsetOfTupleAtIndex(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#:
 			return true
 		end
 
-		if b_val and b_val:CanBeNil() then
+		if b_val and (b_val:CanBeNil() or shared.IsNilImplicit()) then
 			a_val = Nil()
 		else
 			return false, error_messages.missing_index(i), Nil(), b_val or Nil(), i

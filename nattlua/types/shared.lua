@@ -8,6 +8,13 @@
 --[[#local type TTuple = any]]
 local shared = {}
 local error_messages = require("nattlua.error_messages")
+local context = require("nattlua.analyzer.context")
+
+-- whether nil is a value of every type, which is what an analyzer with the implicit_nil config says
+function shared.IsNilImplicit()--[[#: boolean]]
+	local analyzer = context:GetCurrentAnalyzer()
+	return analyzer and analyzer.config.implicit_nil == true or false
+end
 local hashes_match = {
 	number = "number hashes match",
 	string = "string hashes match",
@@ -437,11 +444,19 @@ function is_subset_of(
 	if a.Type == "symbol" then
 		if b.Type == "any" then return true end
 
-		if b.Type == "union" then return b:IsTargetSubsetOfChild(a--[[# as any]], visited) end
+		if b.Type == "union" then
+			local ok, reason = b:IsTargetSubsetOfChild(a--[[# as any]], visited)
 
-		if b.Type ~= "symbol" then return false, error_messages.subset(a, b) end
+			if not ok and a:IsNil() and shared.IsNilImplicit() then return true end
 
-		if a.Data ~= b.Data then return false, error_messages.subset(a, b) end
+			return ok, reason
+		end
+
+		if b.Type ~= "symbol" or a.Data ~= b.Data then
+			if a:IsNil() and shared.IsNilImplicit() then return true end
+
+			return false, error_messages.subset(a, b)
+		end
 
 		return true
 	end
@@ -492,6 +507,9 @@ function is_subset_of(
 			if a:IsEmpty() then
 				if (b--[[# as TTable]]):CanBeEmpty() then return true, "can be empty" end
 
+				-- every field that is left out is nil
+				if shared.IsNilImplicit() then return true, "can be empty" end
+
 				for _, bkeyval in ipairs((b--[[# as TTable]]):GetData()) do
 					if not bkeyval.val:CanBeNil() then
 						local _, reason = a:FindKeyValWide(bkeyval.key, true)
@@ -526,6 +544,8 @@ function is_subset_of(
 					local akeyval, reason = a:FindKeyValWide(bkeyval.key, true)
 
 					if not akeyval then
+						if shared.IsNilImplicit() then goto continue_field end
+
 						return false, error_messages.because(error_messages.subset(a, b), reason)
 					end
 

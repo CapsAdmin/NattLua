@@ -1,0 +1,50 @@
+-- the implicit_nil config: nil is a value of every type, like in Teal
+analyze[[
+    §analyzer.config.implicit_nil = true
+    local x: number = nil
+    local s: string | boolean = nil
+    local function f(n: number) return n end
+    f(nil)
+]]
+analyze[[
+    §analyzer.config.implicit_nil = true
+    -- a table of a type can leave its fields out, what is read of them is what the type says
+    local t: {a = number, b = string} = {a = 1}
+    attest.equal(t.b, _ as string)
+    local e: {a = number} = {}
+    attest.equal(e.a, _ as number)
+]]
+analyze[[
+    §analyzer.config.implicit_nil = true
+    -- a function can return fewer values than it says
+    local function f(): (boolean, string)
+        return true
+    end
+    local ok, s = f()
+    attest.equal(s, _ as string)
+]]
+analyze(
+	[[
+    §analyzer.config.implicit_nil = true
+    local x: number = "a"
+]],
+	"{mismatch}"
+)
+analyze(
+	[[
+    §analyzer.config.implicit_nil = true
+    local t: {a = number} = {a = "a"}
+]],
+	"{mismatch}"
+)
+analyze([[local x: number = nil]], "{mismatch}")
+analyze([[local t: {a = number, b = string} = {a = 1}]], "{mismatch}")
+analyze[[
+    §analyzer.config.implicit_nil = true
+    local function f(): (string, number, {string})
+        if math.random() > 0.5 then return "a", 1 end
+        return "b"
+    end
+    local a, b, c = f()
+    attest.equal(c, _ as {string})
+]]
