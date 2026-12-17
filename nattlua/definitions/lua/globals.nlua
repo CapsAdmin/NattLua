@@ -277,6 +277,21 @@ analyzer function require(name: string)
 
 	analyzer.loading_modules[key] = types.Nil()
 
+	local function analyze_module(path)
+		local res = error_handling.GetFirstValue(analyzer, analysis.AnalyzeRootStatement(analyzer, analysis.ParseFile(analyzer, path), str))
+
+		if is_nil(res) then res = types.True() end
+
+		newindex_operator.NewIndexOperator(analyzer, get_package_loaded(), types.ConstString(key), res, true)
+		analyzer.loaded_modules[key] = res
+		analyzer.loading_modules[key] = nil
+		return res
+	end
+
+	if analyzer.config.module_definitions and analyzer.config.module_definitions[key] then
+		return analyze_module(analyzer.config.module_definitions[key])
+	end
+
 	if package.loaders then
 		for i, searcher in ipairs(package.loaders) do
 			local loader = searcher(key)
@@ -289,14 +304,7 @@ analyzer function require(name: string)
 
 					if path:sub(1, 2) == "./" then path = path:sub(3) end
 
-					local res = error_handling.GetFirstValue(analyzer, analysis.AnalyzeRootStatement(analyzer, analysis.ParseFile(analyzer, path), str))
-
-					if is_nil(res) then res = types.True() end
-
-					newindex_operator.NewIndexOperator(analyzer, get_package_loaded(), types.ConstString(key), res, true)
-					analyzer.loaded_modules[key] = res
-					analyzer.loading_modules[key] = nil
-					return res
+					return analyze_module(path)
 				end
 			end
 		end

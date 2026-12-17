@@ -33,5 +33,7 @@ local type AnalyzerConfig = {
 	-- what the refinements of conditions say of the paths in them is what they are where it holds, which is the narrowing
 	-- of the analyzer. On unless it is false (or NATTLUA_REFINEMENTS=0), see refinement.lua
 	apply_refinements = boolean,
+	-- the file whose types require of a module gives, instead of what the module is, like the .d.tl of a module of Teal
+	module_definitions = Map<|string, string|>,
 }
 return Partial<|AnalyzerConfig|>

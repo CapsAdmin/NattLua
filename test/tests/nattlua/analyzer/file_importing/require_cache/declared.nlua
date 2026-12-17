@@ -1,0 +1,2 @@
+local type declared = {a = integer, b = string}
+return _ as declared

@@ -104,7 +104,11 @@ end
 
 return {
 	AnalyzePostfixCall = function(self--[[#: Analyzer]], node--[[#: Nodes["expression_postfix_call"] ]])
-		if node.require_expression then
+		-- the require function gives the types of a module that has a definition, not the file the parser found
+		if
+			node.require_expression and
+			not (self.config.module_definitions and self.config.module_definitions[node.key])
+		then
 			return AnalyzeRequire(self, node, node.key)
 		end
 
