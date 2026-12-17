@@ -433,3 +433,20 @@ teal(
     attest.equal<|v2.errors, string|>
 ]]
 )
+-- global x: T declares the global that global function x defines
+teal(
+	[[
+    global is_positive: function(n: number): boolean
+    global count: integer = 0
+    global function is_positive(n: number): boolean
+        return n > 0
+    end
+]],
+	[[
+    attest.equal<|_G.is_positive, function=(n: number)>(boolean | nil)|>
+    attest.expect_diagnostic<|"error", "{mismatch}"|>
+    count = "a"
+    type _G.is_positive = nil
+    type _G.count = nil
+]]
+)

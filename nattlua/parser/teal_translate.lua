@@ -1395,6 +1395,20 @@ translate_block = function(T, statements--[[#: List<|Node|>]])
 			walk(T, st.expression)
 			frame.macros[st.name] = st
 		elseif st.Type == "statement_teal_global" then
+			-- global x: T declares the global, what is assigned to it is checked against T
+			for _, ident in ipairs(st.left) do
+				if ident.type_expression then
+					for _, new in ipairs(
+						parse_statements(
+							T,
+							"type _G." .. ident.value:GetValueString() .. " = " .. type_text(T, ident.type_expression.teal)
+						)
+					) do
+						table_insert(out, new)
+					end
+				end
+			end
+
 			if st.right then
 				walk(T, st)
 				local left, right = {}, {}
