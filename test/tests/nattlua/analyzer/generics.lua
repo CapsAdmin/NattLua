@@ -91,14 +91,30 @@ analyze[[
 ]]
 analyze[[
     local function foo<|A: any, B: any|>(a: A, b: B)
-        attest.equal(a, _ as number)
-        attest.equal(b, _ as number)
+        -- the body sees what A and B are declared as, the call is what decides what they are
+        attest.equal(a, _ as any)
+        attest.equal(b, _ as any)
         return a, b
      end
      
+     -- without a return type what is returned is what the body sees
      local x,y = foo<|number, number|>(1, 2)
-     attest.equal(x, _ as number)
-     attest.equal(y, _ as number)
+     attest.equal(x, _ as any)
+     attest.equal(y, _ as any)
+]]
+analyze[[
+    local function foo<|A: any, B: any|>(a: A, b: B): (A, B)
+        attest.equal(a, _ as any)
+        return a, b
+    end
+
+    -- the return type says what the call gives
+    local x, y = foo<|number, number|>(1, 2)
+    attest.equal(x, _ as number)
+    attest.equal(y, _ as number)
+    local i, j = foo(1, "a")
+    attest.equal(i, _ as number)
+    attest.equal(j, _ as string)
 ]]
 analyze[[
     local function Array<|T: any, Size: number|>(init: nil | {[Size] = T})
@@ -258,3 +274,32 @@ analyze[[
     function M.id<|T: any|>(x: T): T return x end
     attest.equal(M.id(true), _ as boolean)
 ]]
+analyze[[
+    -- x: T of T: Type is a Type in the body, like x: Type, and is a T to what it returns
+    local type Type = {typename = string, typeid = number}
+
+    local function a_type<|T: Type|>(t: T): T
+        attest.equal(t.typename, _ as string)
+        t.typeid = 5
+        return t
+    end
+
+    local v = a_type({typename = "x", typeid = 1, args = {}})
+    attest.equal<|typeof v.args, {}|>
+]]
+analyze(
+	[[
+    local type Type = {typename = string, typeid = number}
+    local function a_type<|T: Type|>(t: T): T return t.args end
+    a_type({typename = "x", typeid = 1, args = {}})
+]],
+	"has no key \"args\""
+)
+analyze(
+	[[
+    local type Type = {typename = string, typeid = number}
+    local function a_type<|T: Type|>(t: T): T return {typename = "a", typeid = 1} end
+    a_type({typename = "x", typeid = 1, args = {}})
+]],
+	"return #1"
+)

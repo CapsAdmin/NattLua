@@ -282,16 +282,16 @@ end
 -- arguments are where the parameter types have them
 local infer_type_arguments
 
+local function has_ref_modifier(modifiers--[[#: List<|any|>]])--[[#: boolean]]
+	for _, mod in ipairs(modifiers) do
+		if mod.sub_type == "ref" then return true end
+	end
+
+	return false
+end
+
 do
 	local Boolean = require("nattlua.types.union").Boolean
-
-	local function has_ref_modifier(modifiers--[[#: List<|any|>]])--[[#: boolean]]
-		for _, mod in ipairs(modifiers) do
-			if mod.sub_type == "ref" then return true end
-		end
-
-		return false
-	end
 	--[[#local type Inference = {placeholders = Map<|TypeObject, string|>, found = Map<|string, TypeObject|>, visited = Map<|TypeObject, Map<|TypeObject, true|>|>}]]
 	local match
 
@@ -509,15 +509,17 @@ do
 end
 
 -- the type arguments of a call to a generic function: what the call gives, foo<|number|>(x), or else what the arguments say,
--- or else what the type parameter is declared as. A type parameter declared as T: Shape is checked to be a Shape
+-- or else what the type parameter is declared as. A type parameter declared as T: Shape is checked to be a Shape, and
+-- Shape is what is returned for it as the constraint, unless it is T: ref Shape
 local function resolve_type_arguments(
 	self--[[#: Analyzer]],
 	function_node--[[#: any]],
 	input--[[#: TTuple]],
 	explicit--[[#: List<|TypeObject|>]]
-)--[[#: List<|TypeObject|>]]
+)--[[#: List<|TypeObject|>, Map<|string, TypeObject|>]]
 	local inferred = infer_type_arguments(self, function_node, input)
 	local out = {}
+	local constraints = {}
 
 	for i, identifier in ipairs(function_node.identifiers_typesystem) do
 		local name = identifier.value:GetValueString()
@@ -530,17 +532,24 @@ local function resolve_type_arguments(
 			T = inferred[name] or self:AnalyzeExpression(identifier)
 		end
 
-		if identifier.type_expression and (given or inferred[name]) then
+		if identifier.type_expression then
 			local constraint = self:AnalyzeExpression(identifier.type_expression)
-			local ok, reason = shared.IsSubsetOf(T, constraint)
 
-			if not ok then error_handling.Error(self, reason) end
+			if given or inferred[name] then
+				local ok, reason = shared.IsSubsetOf(T, constraint)
+
+				if not ok then error_handling.Error(self, reason) end
+			end
+
+			if not (identifier.modifiers and has_ref_modifier(identifier.modifiers)) then
+				constraints[name] = constraint
+			end
 		end
 
 		out[i] = T
 	end
 
-	return out
+	return out, constraints
 end
 
 local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])--[[#: (TTuple, nil) | (false, Reason)]]
@@ -559,6 +568,11 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	local type_arguments = false--[[# as false | List<|TypeObject|>]]
 	-- foo<|U|>(x) says what U is where it is called, not in the function
 	local explicit_type_arguments = {}--[[# as List<|TypeObject|>]]
+	-- a parameter x: T of T: Shape is a Shape in the body, like x: Shape, while T is what it is given
+	local constraints = {}--[[# as Map<|string, TypeObject|>]]
+	local body_contracts = {}--[[# as Map<|number, TypeObject|>]]
+	-- what a parameter x: T is to the return type, a T, as the body sees it as what T is declared as
+	local parameter_types = {}--[[# as Map<|TypeObject, TypeObject|>]]
 
 	if is_generic_function then
 		local frame = call_stack.GetCallFrame(self)
@@ -592,7 +606,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				-- local TB = 2
 				-- (a: TA, b: TB)
 				-- this makes the input signature become (a: 1, b: 2) when TA and TB evaluated later on
-				type_arguments = resolve_type_arguments(self, function_node, input, explicit_type_arguments)
+				type_arguments, constraints = resolve_type_arguments(self, function_node, input, explicit_type_arguments)
 
 				for i, identifier in ipairs(function_node.identifiers_typesystem) do
 					variables.CreateLocalValue(self, identifier.value:GetValueString(), type_arguments[i])
@@ -678,6 +692,10 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					else
 						variables.CreateLocalValue(self, identifier, Any())
 						val = self:AnalyzeExpression(type_expression)
+
+						if type_expression.Type == "expression_value" then
+							body_contracts[i] = constraints[type_expression.value:GetValueString()]
+						end
 					end
 
 					variables.CreateLocalValue(self, identifier, val)
@@ -799,6 +817,9 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 			if not ok then error_handling.Error(self, reason, error_handling.GetArgumentNode(self, i)) end
 
+			local bound = contract
+			contract = body_contracts[i] or contract
+
 			if current_environment.IsTypesystem(self) then
 				if is_generic_function then
 					--[[
@@ -868,6 +889,12 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					-- to the class type
 					input:Set(i, type_values.NewValueOfType(self, argument))
 				end
+			end
+
+			if body_contracts[i] then
+				local seen = input:GetWithNumber(i)
+
+				if seen then parameter_types[seen] = bound end
 			end
 		end
 	end
@@ -1115,10 +1142,20 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	-- check against the function's return type
 	for _, ret in ipairs(returns) do
 		-- what is returned and what it is checked against are tuples, or unions of them, which is told by their Type
+		local types = ret.types
+
+		if next(parameter_types) and (obj--[[# as TFunction]]):IsExplicitOutputSignature() then
+			types = {}
+
+			for i, v in ipairs(ret.types) do
+				types[i] = parameter_types[v] or v
+			end
+		end
+
 		local output = (
-				#ret.types == 0 and
+				#types == 0 and
 				Tuple({Nil()}) or
-				Tuple(ret.types)
+				Tuple(types)
 			)
 		local output_signature = output_signature--[[# as any]]
 		local function_node = ret.node

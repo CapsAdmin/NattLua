@@ -48,14 +48,14 @@ analyze[[
 -- BUG: type param in return type annotation of generic function
 -- resolves to _G lookup instead of the type function's scope
 -- ============================================================
--- Test A: Existing passing test from generics.lua — no return type annotation
+-- Test A: Existing passing test from generics.lua — no return type annotation, the body sees a and b as any
 analyze[[
     local function foo<|A: any, B: any|>(a: A, b: B)
         return a, b
     end
     local x,y = foo<|number, number|>(1, 2)
-    attest.equal(x, _ as number)
-    attest.equal(y, _ as number)
+    attest.equal(x, _ as any)
+    attest.equal(y, _ as any)
 ]]
 -- Test B: Copy of existing passing test from generics.lua — WITH return type
 analyze[[
