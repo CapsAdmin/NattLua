@@ -332,7 +332,13 @@ return {
 					if val.Type == "function" and contract.Type == "function" then
 						local input, output = contract:GetInputSignature(), contract:GetOutputSignature()
 
-						if input and output and val:IsCallbackSubsetOf(contract) then
+						-- a function that says what it takes and returns keeps it, it is checked against the contract
+						if
+							input and
+							output and
+							not val:IsExplicitInputSignature() and
+							val:IsCallbackSubsetOf(contract)
+						then
 							val:SetInputSignature(input:Copy())
 							val:SetOutputSignature(output:Copy())
 							val:SetArgumentsInferred(true)

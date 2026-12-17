@@ -1200,3 +1200,18 @@ analyze(
 ]],
 	"\"hello\" {mismatch} number"
 )
+analyze(
+	[[
+    -- a function that says what it takes keeps it when it is given to a field of a function type, and is checked
+    local function two(a: number, b: string): number | nil return nil end
+    local x: {after = function=(number, number, boolean)>(number | nil)} = {after = two}
+]],
+	"does not match"
+)
+analyze(
+	[[
+    local function two(a: number, b: string): number | nil return nil end
+    local x: {after = function=(number)>(number | nil)} = {after = two}
+]],
+	"does not match"
+)

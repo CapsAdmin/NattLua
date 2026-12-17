@@ -1161,7 +1161,12 @@ function META:CoerceUntypedFunctions(from--[[#: TTable]])
 	for _, kv in ipairs(self.Data) do
 		local kv_from = from:FindKeyValWide(kv.key)
 
-		if kv_from and kv.val.Type == "function" and kv_from.val.Type == "function" then
+		if
+			kv_from and
+			kv.val.Type == "function" and
+			kv_from.val.Type == "function" and
+			not kv.val:IsExplicitInputSignature()
+		then
 			kv.val:SetInputSignature(kv_from.val:GetInputSignature())
 			kv.val:SetOutputSignature(kv_from.val:GetOutputSignature())
 			kv.val:SetExplicitOutputSignature(true)
