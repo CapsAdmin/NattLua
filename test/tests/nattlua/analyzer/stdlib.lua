@@ -25,3 +25,10 @@ analyze[[
     attest.equal(err, _ as string | nil)
     attest.equal(errno, _ as number | nil)
 ]]
+analyze[[
+    -- math.type takes any value, what is not a number is nil
+    local function f(k: number | string, s: string)
+        attest.equal(math.type(k), _ as "float" | "integer" | nil)
+        attest.equal(math.type(s), nil)
+    end
+]]

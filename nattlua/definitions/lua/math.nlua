@@ -4,9 +4,22 @@ type math = {
 	maxinteger = 0x7FFFFFFFFFFFFFFF,
 	mininteger = 0x8000000000000000,
 }
-type math.type = ReturnIfNonLiteral<|analyzer function(n: number): "float" | "integer" | "nil"
-	return "float"
-end|>
+-- what is not a number is nil, a number is either, as 1 and 1.0 are the same number here
+analyzer function math.type(x: any): "float" | "integer" | nil
+	local members = x.Type == "union" and x:GetData() or {x}
+	local out = types.Union()
+
+	for _, member in ipairs(members) do
+		if member.Type == "number" or member.Type == "any" then
+			out:AddType(types.LString("float"))
+			out:AddType(types.LString("integer"))
+		end
+
+		if member.Type ~= "number" then out:AddType(types.Nil()) end
+	end
+
+	return out
+end
 
 do -- basic arithmetic functions
 	type math.abs = ReturnIfNonLiteral<|analyzer function(n: number): number
