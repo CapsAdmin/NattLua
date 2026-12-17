@@ -1441,3 +1441,21 @@ analyze(
 ]],
 	"cannot be extended with"
 )
+analyze[[
+    -- a table that is there already is seen through the contract, it may have more keys than it says
+    local type Type = {typename = string}
+    local type Record = Type & {declname = string}
+    local r = _ as Record
+    local t: Type = r
+    local c: Type = {typename = "x", declname = "a"} as Record
+    local d: Type = {typename = "x"}
+    d = r
+    attest.equal(t.typename, _ as string)
+]]
+analyze(
+	[[
+    local t: {typename = string} = {typename = "x"}
+    t = {typename = "x", typo = 1}
+]],
+	"{the_key} \"typo\" {key_not_allowed}"
+)

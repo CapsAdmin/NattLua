@@ -56,7 +56,17 @@ local function resolve_deferred(existing--[[#: TypeObject | false | nil]], val--
 	end
 end
 
-local function check_type_against_contract(val--[[#: TypeObject]], contract--[[#: TypeObject]])
+-- whether the value of an assignment is a table written there, {...} and not {...} as T, which can't have keys its
+-- contract doesn't have. Any other table is seen through the contract and may have more
+local function is_written_table(node--[[#: Node | nil | false]])--[[#: boolean]]
+	return node and node.Type == "expression_table" and not node.type_expression or false
+end
+
+local function check_type_against_contract(
+	val--[[#: TypeObject]],
+	contract--[[#: TypeObject]],
+	written--[[#: boolean]]
+)
 	-- if the contract is unique / nominal, ie
 	-- local a: Person = {name = "harald"}
 	-- Person is not a subset of {name = "harald"} because
@@ -83,7 +93,7 @@ local function check_type_against_contract(val--[[#: TypeObject]], contract--[[#
 
 		if not ok then return ok, reason end
 
-		return val:ContainsOnlyKeysIn(contract)
+		if written then return val:ContainsOnlyKeysIn(contract) end
 	end
 
 	return true
@@ -330,7 +340,10 @@ return {
 
 					-- point at the value that doesn't fit, or at the declaration when it isn't one to one
 					analyzer_state.PushCurrentExpression(self, statement.right[left_pos] or exp_key)
-					error_handling.ErrorIfFalse(self, check_type_against_contract(val, contract))
+					error_handling.ErrorIfFalse(
+						self,
+						check_type_against_contract(val, contract, is_written_table(statement.right and statement.right[left_pos]))
+					)
 					analyzer_state.PopCurrentExpression(self)
 				else
 					if contract.Type == "tuple" and contract:HasOneValue() then
@@ -581,7 +594,10 @@ return {
 								end
 
 								analyzer_state.PushCurrentExpression(self, exp_key)
-								error_handling.ErrorIfFalse(self, check_type_against_contract(val, contract))
+								error_handling.ErrorIfFalse(
+									self,
+									check_type_against_contract(val, contract, is_written_table(statement.right and statement.right[left_pos]))
+								)
 								analyzer_state.PopCurrentExpression(self)
 
 								if lens then
