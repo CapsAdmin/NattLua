@@ -303,3 +303,18 @@ analyze(
 ]],
 	"return #1"
 )
+analyze[[
+    -- x: ref T is the table that is given, like x: ref Type, what the body writes to it is what the caller has
+    local type Type = {typename = string, typeid = number}
+
+    local function a_type<|T: Type|>(t: ref T): T
+        attest.equal(t.typename, "x")
+        t.typeid = 5
+        return t
+    end
+
+    local x = {typename = "x", typeid = 1, args = {}}
+    local v = a_type(x)
+    attest.equal(x.typeid, 5)
+    attest.equal(v.typeid, 5)
+]]

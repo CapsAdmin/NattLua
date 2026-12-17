@@ -145,7 +145,15 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 				if node.self_call then i = i + 1 end
 			end
 
-			if node.Type == "expression_function_signature" and key.modifiers then
+			-- a generic function, local function f<|T: any|>(x: ref T), is a function of the runtime and takes x by ref
+			if
+				(
+					node.Type == "expression_function_signature" or
+					node.environment == "runtime"
+				)
+				and
+				key.modifiers
+			then
 				func:SetInputModifier(i, collect_modifiers(key.modifiers))
 			end
 
