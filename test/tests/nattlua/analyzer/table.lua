@@ -1459,3 +1459,20 @@ analyze(
 ]],
 	"{the_key} \"typo\" {key_not_allowed}"
 )
+analyze(
+	[[
+    -- a field that can be nil does not have to be there, but is checked when it is
+    local type N = {kind = string | nil}
+    local ok: N = {}
+    local ok2: N = {kind = "a"}
+    local bad: N = {kind = 1}
+]],
+	"field \"kind\" does not match"
+)
+analyze(
+	[[
+    local function f(n: {kind = string | nil}) end
+    f({kind = 1})
+]],
+	"does not match"
+)
