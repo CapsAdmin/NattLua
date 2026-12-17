@@ -92,3 +92,15 @@ analyze(
 ]],
 	"1 does not match string"
 )
+analyze[[
+    §analyzer.config.implicit_nil = true
+    -- what a type accepts is not what a value is, a value that is nil is not a table when narrowing
+    local function f(t: {x = number} | nil, set: {[string] = boolean} | nil)
+        if t and math.random() > 0.5 then return end
+        if t then attest.equal(t, _ as {x = number}) end
+
+        if set and set["a"] then return end
+        if (not set) or set["b"] then return end
+        attest.equal(set, _ as {[string] = boolean})
+    end
+]]

@@ -10,8 +10,13 @@ local shared = {}
 local error_messages = require("nattlua.error_messages")
 local context = require("nattlua.analyzer.context")
 
+-- while what values can be is compared (see IsValueSubsetOf), nil is only nil
+local comparing_values = 0
+
 -- whether nil is a value of every type, which is what an analyzer with the implicit_nil config says
 function shared.IsNilImplicit()--[[#: boolean]]
+	if comparing_values > 0 then return false end
+
 	local analyzer = context:GetCurrentAnalyzer()
 	return analyzer and analyzer.config.implicit_nil == true or false
 end
@@ -327,6 +332,15 @@ do
 		error_messages.quiet = false
 		mode = false
 		return ok and true or false
+	end
+
+	-- whether what a can be is some of what b can be. implicit_nil says what a type accepts, a value that is nil is
+	-- still not a table, which is what the narrowing asks
+	function shared.IsValueSubsetOf(a--[[#: TBaseType]], b--[[#: TBaseType]])--[[#: boolean]]
+		comparing_values = comparing_values + 1
+		local ok = shared.IsSubsetOfWithoutReason(a, b)
+		comparing_values = comparing_values - 1
+		return ok
 	end
 end
 

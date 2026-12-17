@@ -385,7 +385,7 @@ local function overlaps(a--[[#: TypeObject]], b--[[#: TypeObject]], b_any_is_unk
 			if x.Type == "any" then return true end
 
 			if y.Type ~= "any" or not b_any_is_unknown then
-				if y.Type == "any" or shared.IsSubsetOfWithoutReason(x, y) or shared.IsSubsetOfWithoutReason(y, x) then
+				if y.Type == "any" or shared.IsValueSubsetOf(x, y) or shared.IsValueSubsetOf(y, x) then
 					return true
 				end
 			end
@@ -506,12 +506,12 @@ local function intersect(current--[[#: TypeObject]], known--[[#: TypeObject]])--
 				any_value and
 				not both_any or
 				not any_value and
-				shared.IsSubsetOfWithoutReason(member, value)
+				shared.IsValueSubsetOf(member, value)
 			then
 				table.insert(out, member)
 
 				break
-			elseif not any_value and shared.IsSubsetOfWithoutReason(value, member) then
+			elseif not any_value and shared.IsValueSubsetOf(value, member) then
 				table.insert(out, value)
 
 				break
@@ -701,7 +701,7 @@ local function equal_literal(ctx--[[#: Context]], env--[[#: Refinement]], path--
 				table.insert(when_false, member)
 			end
 		else
-			if shared.IsSubsetOf(literal, member) then table.insert(when_true, literal) end
+			if shared.IsValueSubsetOf(literal, member) then table.insert(when_true, literal) end
 
 			table.insert(when_false, member)
 		end
@@ -1033,9 +1033,8 @@ local function guard_of(node--[[#: Node | false | nil]])--[[#: Nodes["expression
 end
 
 -- x is T: when it is true x is what of it is a T, or a T when none of it is, and when it is false what of it is not.
--- nil is not a T here, also when nil is a value of every type (implicit_nil). With that a table that leaves out
--- fields is a subset of one that has more, so a T that is a subset of a member is what the member is when it is true,
--- and the member is still what it can be when it is false
+-- A T that is a subset of a member is what the member is when it is true, and the member is still what it can be when
+-- it is false
 local function apply_guard(
 	analyzer--[[#: any]],
 	ctx--[[#: Context]],
@@ -1061,9 +1060,9 @@ local function apply_guard(
 		for _, member in ipairs(members(current)) do
 			if member.Type == "symbol" and member:IsNil() then
 				if can_be_nil then table.insert(kept, member) end
-			elseif member ~= guarded and shared.IsSubsetOfWithoutReason(guarded, member) then
+			elseif member ~= guarded and shared.IsValueSubsetOf(guarded, member) then
 				table.insert(kept, guarded)
-			elseif shared.IsSubsetOfWithoutReason(member, guarded) then
+			elseif shared.IsValueSubsetOf(member, guarded) then
 				table.insert(kept, member)
 			end
 		end
@@ -1081,9 +1080,9 @@ local function apply_guard(
 				member.Type == "symbol" and
 				member:IsNil() and
 				not can_be_nil or
-				not shared.IsSubsetOfWithoutReason(member, guarded) or
+				not shared.IsValueSubsetOf(member, guarded) or
 				member ~= guarded and
-				shared.IsSubsetOfWithoutReason(guarded, member)
+				shared.IsValueSubsetOf(guarded, member)
 			then
 				table.insert(kept, member)
 			end

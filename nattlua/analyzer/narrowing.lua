@@ -256,29 +256,13 @@ local function null_pointers(obj--[[#: TypeObject]])--[[#: number]]
 	return count
 end
 
--- when nil is a value of every type a table is a subset of one with more fields and the other way around, the one that
--- has fields the other does not is what the other is known to be
-local function more_fields(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#: boolean]]
-	if old.Type ~= "table" or new.Type ~= "table" or not shared.IsNilImplicit() then return false end
-
-	for _, keyval in ipairs(old:GetData()) do
-		if not new:FindKeyValExact(keyval.key) then return false end
-	end
-
-	for _, keyval in ipairs(new:GetData()) do
-		if not old:FindKeyValExact(keyval.key) then return true end
-	end
-
-	return false
-end
-
 local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil]])--[[#: string]]
 	if not old or not new then return "unknown" end
 
 	if is_empty(old) and is_empty(new) then return "same" end
 
-	local new_in_old = shared.IsSubsetOfWithoutReason(new, old)
-	local old_in_new = shared.IsSubsetOfWithoutReason(old, new)
+	local new_in_old = shared.IsValueSubsetOf(new, old)
+	local old_in_new = shared.IsValueSubsetOf(old, new)
 
 	if new_in_old and old_in_new then
 		-- any is a subset of everything and everything of it, but false | any is not any when it is known not to be false,
@@ -292,10 +276,6 @@ local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil
 
 		-- a pointer that is known to be NULL or not to be is the pointer that could be either
 		if null_pointers(old) < null_pointers(new) then return "new narrower" end
-
-		if more_fields(old, new) then return "new narrower" end
-
-		if more_fields(new, old) then return "old narrower" end
 
 		return "same"
 	end
@@ -775,11 +755,11 @@ local function apply(
 					else
 						for _, own in ipairs(members(field)) do
 							for _, value in ipairs(members(obj)) do
-								if own == value or shared.IsSubsetOfWithoutReason(own, value) then
+								if own == value or shared.IsValueSubsetOf(own, value) then
 									kept:AddType(own)
 
 									break
-								elseif shared.IsSubsetOfWithoutReason(value, own) then
+								elseif shared.IsValueSubsetOf(value, own) then
 									-- string narrowed to "a" is "a"
 									kept:AddType(value)
 
@@ -1597,9 +1577,9 @@ do
 					-- the values of a world that the operands are not anymore, narrowed after the fact, are not paired
 					for i in ipairs(fact.worlds) do
 						for _, x in ipairs(a[i].Type == "union" and a[i]:GetData() or {a[i]}) do
-							if shared.IsSubsetOf(x, l) then
+							if shared.IsValueSubsetOf(x, l) then
 								for _, y in ipairs(b[i].Type == "union" and b[i]:GetData() or {b[i]}) do
-									if shared.IsSubsetOf(y, r) then table_insert(paired, {x, y, i}) end
+									if shared.IsValueSubsetOf(y, r) then table_insert(paired, {x, y, i}) end
 								end
 							end
 						end
