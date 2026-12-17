@@ -449,7 +449,8 @@ function META:FollowsContract(contract--[[#: TTable]])--[[#: (true, nil) | (fals
 				end
 			end
 
-			if not found_anything then
+			-- nor an entry of an index when nil is a value of every type, an empty list is a list
+			if not found_anything and not shared.IsNilImplicit() then
 				return false, error_messages.table_index(self, required_key)
 			end
 		end

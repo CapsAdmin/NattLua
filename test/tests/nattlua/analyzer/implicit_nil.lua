@@ -76,3 +76,19 @@ analyze[[
         end
     end
 ]]
+analyze[[
+    §analyzer.config.implicit_nil = true
+    -- an empty list is a list, the index of a contract does not need entries either
+    local function f(t: {[number] = string}): {[number] = string} return t end
+    local tried: {[number] = string} = {}
+    tried = f(tried)
+    f({})
+]]
+analyze(
+	[[
+    §analyzer.config.implicit_nil = true
+    local function f(t: {[number] = string}) end
+    f({1})
+]],
+	"1 does not match string"
+)
