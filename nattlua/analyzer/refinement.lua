@@ -1061,7 +1061,8 @@ local function apply_guard(
 			if member.Type == "symbol" and member:IsNil() then
 				if can_be_nil then table.insert(kept, member) end
 			elseif member ~= guarded and shared.IsValueSubsetOf(guarded, member) then
-				table.insert(kept, guarded)
+				-- a value of the guarded type, what is written to it is not written to the type
+				table.insert(kept, guarded.Type == "table" and guarded:NewInstance() or guarded)
 			elseif shared.IsValueSubsetOf(member, guarded) then
 				local contract = member.Type == "table" and guarded.Type == "table" and member:GetContract()
 

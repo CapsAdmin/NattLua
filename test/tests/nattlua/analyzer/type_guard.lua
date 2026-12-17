@@ -121,6 +121,23 @@ analyze[[
     end
 ]]
 analyze[[
+    -- what is written to a value the guard narrows is not written to the guarded type, which other values of it are
+    local type Type = {typename = "array" | "map" | nil}
+    local type ArrayLikeType = Type & {elements = Type | nil, inferred_len = number | nil}
+
+    local function f(a: {typename = "array"}, b: Type)
+        local x: Type = a
+        local t = math.random() > 0.5 and b or x
+
+        if (t as any).elements as t is ArrayLikeType then
+            t.inferred_len = nil
+            attest.equal(t.inferred_len, nil)
+        end
+    end
+
+    attest.equal<|ArrayLikeType.inferred_len, number | nil|>
+]]
+analyze[[
     -- the right side of and sees what a guard of a union on its left side says
     local type Type = {typename = string | nil}
     local type GenericType = Type & {typename = "generic" | nil, typeargs = {[number] = Type | nil} | nil}
