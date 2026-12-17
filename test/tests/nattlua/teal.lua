@@ -280,3 +280,33 @@ test("a record has a table only when its name is used as a value", function()
 	assert(code:find("local Used = {}", 1, true), code)
 	assert(not code:find("Unused =", 1, true), code)
 end)
+
+test("...: T is any number of T, which NattLua writes as ...: ...T", function()
+	local code = translate([[
+        local record R
+            f: function<T>(x: T, ...: number): T
+            g: function(...: string)
+        end
+        local function h(a: string, ...: number): number
+            return select("#", ...)
+        end
+    ]])
+	assert(code:find("(x: T, ...: ...number): T end", 1, true), code)
+	assert(code:find("function=(...string)>()", 1, true), code)
+	assert(code:find("...--[[#: ...number]]", 1, true), code)
+end)
+
+teal(
+	[[
+    local record Errors
+        name: string
+    end
+    function Errors:invalid_at(msg: string, ...: number): number
+        return select("#", ...)
+    end
+    local function test(e: Errors): number
+        return e:invalid_at("m", 1, 2, 3)
+    end
+]],
+	""
+)

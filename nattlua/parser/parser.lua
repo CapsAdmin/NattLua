@@ -155,6 +155,11 @@ function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifier
 			if node.teal_optional then
 				node.type_expression.teal = {kind = "optional", type = node.type_expression.teal}
 			end
+
+			-- ...: T in Teal is any number of T
+			if self.TealCompat and node.value.sub_type == "..." and node.type_expression.teal then
+				node.type_expression.teal = {kind = "vararg", type = node.type_expression.teal}
+			end
 		end
 	end
 

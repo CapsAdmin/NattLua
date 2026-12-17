@@ -334,7 +334,7 @@ local function function_type_text(T, t--[[#: TealType]])--[[#: string]]
 		end
 
 		if arg.vararg then
-			if t.typeargs then str = "...: " .. str:sub(4) end
+			if t.typeargs then str = "...: " .. str end
 		elseif arg.name then
 			str = arg.name .. ": " .. str
 		elseif t.typeargs then
