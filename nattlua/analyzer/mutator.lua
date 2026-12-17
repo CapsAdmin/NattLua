@@ -692,7 +692,8 @@ end
 
 -- A write in the same scope as the write before it makes that one dead, nothing can see it any more.
 -- Not in a loop though, there the writes of all the iterations are what the value after the loop can
--- be, and not narrowing, which says what the value is and does not change it.
+-- be, and not narrowing, which says what the value is and does not change it. What a table has before it is
+-- written to is dead in a loop too: a table made in the loop is a new one each time around it.
 local function replaces_previous(previous--[[#: Mutation | nil]], entry--[[#: Mutation]])--[[#: boolean | nil]]
 	return previous and
 		previous.scope == entry.scope and
@@ -700,7 +701,10 @@ local function replaces_previous(previous--[[#: Mutation | nil]], entry--[[#: Mu
 		not entry.from_tracking and
 		not previous.invalidation and
 		not entry.invalidation and
-		not entry.scope:GetNearestLoopScope():IsLoopScope()
+		(
+			previous.initial or
+			not entry.scope:GetNearestLoopScope():IsLoopScope()
+		)
 end
 
 do -- upvalues

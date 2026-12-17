@@ -293,3 +293,36 @@ analyze[[
         until y
     end
 ]]
+analyze[[
+    -- a table made in a loop that runs any number of times has the fields it is made with after the loop
+    local function f(a: number, list: List<|number|>)
+        local t = {node = 0}
+
+        while math.random() > 0.5 do
+            t = {node = a}
+        end
+
+        local x = t.node
+        attest.equal(x, _ as 0 | number)
+
+        for _, n in ipairs(list) do
+            t = {node = n}
+        end
+
+        local y = t.node
+        attest.equal(y, _ as 0 | number)
+    end
+]]
+analyze[[
+    -- a table made before the loop might not have what the loop writes to it
+    local function f()
+        local t = {}
+
+        while math.random() > 0.5 do
+            t.x = 1
+        end
+
+        local x = t.x
+        attest.equal(x, _ as nil | number)
+    end
+]]
