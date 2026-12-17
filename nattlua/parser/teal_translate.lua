@@ -617,7 +617,8 @@ do -- what a name refers to, for x is T
 		end
 
 		if decl and decl.where then
-			return render_substituted(decl.where, {self = x})
+			-- the check reads what the type has, which what it is checked of may not have. What it is is the guard
+			return render_substituted(decl.where, {self = "(" .. x .. " as any)"})
 		end
 
 		if decl and decl.kind == "enum" then return "type(" .. x .. ") == \"string\"" end

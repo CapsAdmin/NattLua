@@ -229,7 +229,7 @@ test("x is T becomes the check Teal makes of it", function()
     ]])
 	assert(code:find("type(s) == \"string\"", 1, true), code)
 	assert(code:find("type(s) == \"number\" or s == nil", 1, true), code)
-	assert(code:find("s.kind == \"shape\"", 1, true), code)
+	assert(code:find("(s).kind == \"shape\"", 1, true), code)
 	assert(code:find("not (math.type(s) == \"integer\")", 1, true), code)
 	assert(not code:find("Shape", 1, true), code)
 end)
@@ -244,7 +244,7 @@ test("x is T narrows x to T", function()
             if s is Shape then return end
         end
     ]])
-	assert(code:find("(s.kind == \"shape\")--[[# as s is Shape]]", 1, true), code)
+	assert(code:find("((s--[[# as any]]).kind == \"shape\")--[[# as s is Shape]]", 1, true), code)
 end)
 
 test("macroexp calls are replaced by what they expand to", function()
