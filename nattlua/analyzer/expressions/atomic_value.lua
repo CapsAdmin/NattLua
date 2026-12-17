@@ -152,7 +152,8 @@ return {
 							tk:ValueEquals(self.left_assigned:GetData()) and
 							not is_primitive(tk)
 						then
-							return current_table
+							-- the table that is assigned, not one in it like the list of {items = {[number] = T}}
+							return self.current_types.table[self.left_assigned_depth + 1] or current_table
 						end
 					end
 

@@ -90,6 +90,8 @@ local META = class.CreateTemplate("analyzer")
 	recursively_called = Map<|any, TTuple|>,
 	self_arg_stack = false | List<|TypeObject|>,
 	left_assigned = false | TypeObject,
+	-- how many tables were being made when left_assigned was set, the one after them is what it refers to
+	left_assigned_depth = number,
 	LEFT_SIDE_OR = false | TypeObject,
 	_continue_ = false | nil | {loop_scope = LexicalScope},
 	check_count = number,
@@ -155,6 +157,7 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			self_arg_stack = false,
 			scope = false,
 			left_assigned = false,
+			left_assigned_depth = 0,
 			enable_random_functions = false,
 			vars_table = false,
 			type_table = false,

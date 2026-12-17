@@ -73,3 +73,11 @@ pending(
 ]],
 	"1{any}{mismatch}{any}string"
 )
+analyze[[
+    -- the name of the type that is assigned is that type, also in a table in it
+    local type Node = {kind = string, exps = {[number] = Node}, m = {[string] = {x = Node}}}
+    local function f(n: Node)
+        attest.equal(n.exps[1].kind, _ as string)
+        attest.equal(n.m["a"].x.kind, _ as string)
+    end
+]]
