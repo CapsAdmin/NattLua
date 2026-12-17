@@ -67,8 +67,7 @@ do
 		if
 			current_environment.IsRuntime(self) and
 			call_node and
-			not not_recursive_call and
-			not obj:HasReferenceTypes()
+			not not_recursive_call
 		then
 			-- if the callnode is the same, or the same function appears too many times,
 			-- we're doing some infinite recursion 

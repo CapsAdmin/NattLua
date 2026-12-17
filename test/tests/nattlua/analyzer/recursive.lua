@@ -81,3 +81,15 @@ analyze[[
         attest.equal(n.m["a"].x.kind, _ as string)
     end
 ]]
+analyze[[
+    -- a generic function that calls itself with a field of a type that refers to itself stops like other functions
+    local type Type = {typename = string | nil, t = Type | nil}
+
+    local function unwrap<|T: Type|>(t: T): T | nil
+        if t.typename == "generic" and t.t then return unwrap(t.t) end
+
+        return t
+    end
+
+    unwrap({typename = "generic"})
+]]
