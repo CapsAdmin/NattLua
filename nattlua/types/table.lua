@@ -412,8 +412,9 @@ function META:FollowsContract(contract--[[#: TTable]])--[[#: (true, nil) | (fals
 		local required_key = keyval.key
 
 		if required_key:IsLiteral() then
-			-- a key that the contract says can be nil, like a field of any, does not have to be there
-			if not keyval.val:CanBeNil() then
+			-- a key that the contract says can be nil, like a field of any, does not have to be there, nor any
+			-- when nil is a value of every type
+			if not keyval.val:CanBeNil() and not shared.IsNilImplicit() then
 				local res, err = self:FindKeyValExact(required_key)
 
 				local metatable = self:GetMetaTable()

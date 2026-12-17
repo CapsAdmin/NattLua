@@ -16,6 +16,22 @@ analyze[[
 ]]
 analyze[[
     §analyzer.config.implicit_nil = true
+    -- also a table that is given to a function
+    local type Node = {f = string, kind = string}
+    local function node_at(n: Node) return n end
+    node_at({kind = "a"})
+]]
+analyze(
+	[[
+    §analyzer.config.implicit_nil = true
+    local type Node = {f = string, kind = string}
+    local function node_at(n: Node) return n end
+    node_at({kind = 1})
+]],
+	"1 does not match string"
+)
+analyze[[
+    §analyzer.config.implicit_nil = true
     -- a function can return fewer values than it says
     local function f(): (boolean, string)
         return true
