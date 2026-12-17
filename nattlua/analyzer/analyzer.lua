@@ -148,7 +148,15 @@ do
 		elseif node.Type == "statement_repeat" then
 			AnalyzeRepeat(self, node)
 		elseif node.Type == "statement_return" then
-			control_flow.Return(self, node, rejoin_tuple_siblings(analysis.AnalyzeExpressions(self, node.expressions)))
+			control_flow.Return(
+				self,
+				node,
+				rejoin_tuple_siblings(
+					current_environment.IsRuntime(self) and
+						analysis.AnalyzeValues(self, node.expressions) or
+						analysis.AnalyzeExpressions(self, node.expressions)
+				)
+			)
 		elseif node.Type == "statement_break" then
 			control_flow.Break(self)
 		elseif node.Type == "statement_call_expression" then

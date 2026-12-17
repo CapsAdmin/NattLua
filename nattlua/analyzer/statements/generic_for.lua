@@ -18,25 +18,20 @@ local error_messages = require("nattlua.error_messages")
 local math_huge = math.huge
 return {
 	AnalyzeGenericFor = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_generic_for"] ]])
-		local args = analysis.AnalyzeExpressions(self, statement.expressions)
+		local args = analysis.AnalyzeValues(self, statement.expressions)
+		local last = args[#args]
 
 		-- the values of the last expression are the iterator, its state and the first control value, like the
-		-- function, the table and nil of pairs(t), an expression before it gives one value
-		for i, arg in ipairs(args) do
-			if arg.Type == "tuple" then
-				if i == #args then
-					table.remove(args)
+		-- function, the table and nil of pairs(t)
+		if last and last.Type == "tuple" then
+			table.remove(args)
 
-					for j = 1, 3 - #args do
-						local val = arg:GetWithNumber(j)
+			for j = 1, 3 - #args do
+				local val = last:GetWithNumber(j)
 
-						if not val then break end
+				if not val then break end
 
-						table.insert(args, val)
-					end
-				else
-					args[i] = arg:GetWithNumber(1) or Nil()
-				end
+				table.insert(args, val)
 			end
 		end
 

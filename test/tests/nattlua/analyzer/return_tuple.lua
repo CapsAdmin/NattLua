@@ -140,3 +140,20 @@ analyze[[
     local function f(s: string, ok: number | false, err: string | nil) end
     f("a", get())
 ]]
+analyze[[
+    -- a call that is not the last value returned gives its first value, and ... too
+    local function two(): string | nil, number | nil
+        return "a", 1
+    end
+
+    local function f(): string | nil, number | nil
+        return two(), 2
+    end
+
+    local function g(...: ...number): number, string
+        return ..., "x"
+    end
+
+    attest.equal(f(), _ as string | nil, _ as number | nil)
+    attest.equal(select(2, g(1, 2)), _ as string)
+]]

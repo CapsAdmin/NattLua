@@ -106,6 +106,31 @@ function analysis.AnalyzeExpressions(
 	return out
 end
 
+-- the values of a list of expressions in the runtime, like what is returned: an expression before the last gives one
+-- value, the first of a call, the last gives all of its own
+function analysis.AnalyzeValues(self--[[#: Analyzer]], expressions--[[#: List<|Node|>]])--[[#: List<|TypeObject|>]]
+	local out = analysis.AnalyzeExpressions(self, expressions)
+
+	for i = 1, #out - 1 do
+		local obj = out[i]--[[# as TypeObject]]
+		local node = expressions[i]--[[# as any]]
+
+		-- a call and ... are what give more than one value, a tuple of the typesystem is a value of its own
+		if
+			obj.Type == "tuple" and
+			(
+				node.Type == "expression_postfix_call" or
+				node.Type == "expression_value" and
+				node.value.sub_type == "..."
+			)
+		then
+			out[i] = obj:GetWithNumber(1) or Nil()
+		end
+	end
+
+	return out
+end
+
 do
 	function analysis.CrawlFunctionWithoutOrigin(self--[[#: Analyzer]], obj)
 		-- use function's arguments in case they have been maniupulated (ie string.gsub)
