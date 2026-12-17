@@ -1148,6 +1148,55 @@ local function generic_function_alias(decl)
 	end
 end
 
+-- function R:m() is a method of the record R, also when it is in a do block of the block R is declared in
+local function fold_methods(T, frame, statements--[[#: List<|Node|>]])
+	for _, st in ipairs(statements) do
+		if st.Type == "statement_do" then
+			fold_methods(T, frame, st.statements)
+		elseif st.Type == "statement_function" then
+			local names, is_method = function_name_chain(st.expression)
+
+		if names and #names > 1 then
+			local entry = frame.names[names[1]]
+			local decl = entry and entry.decl
+			local value_path = not entry and frame.value_paths and frame.value_paths[names[1]]
+
+			if value_path then
+				local target = translate.resolve_decl(T, {kind = "nominal", names = value_path})
+				decl = type(target) == "table" and target or nil
+			end
+
+			-- function Context:f() where local type Context = context.Context is a method of context.Context
+			if decl and decl.kind == "alias" and decl.type.teal.kind == "nominal" then
+				local target = translate.resolve_decl(T, decl.type.teal)
+				decl = type(target) == "table" and target or nil
+			end
+
+			for i = 2, #names - 1 do
+				if not decl or not decl.items then
+					decl = nil
+
+					break
+				end
+
+				local found
+
+				for _, item in ipairs(decl.items) do
+					if is_node(item) and item.name == names[i] then found = item end
+				end
+
+				decl = found
+			end
+
+			if decl and (decl.kind == "record" or decl.kind == "interface") then
+				decl.folded = decl.folded or {}
+				table_insert(decl.folded, {name = names[#names], node = st, is_method = is_method})
+			end
+		end
+		end
+	end
+end
+
 local function prescan(T, frame, statements--[[#: List<|Node|>]])
 	frame.used = {}
 
@@ -1172,44 +1221,33 @@ local function prescan(T, frame, statements--[[#: List<|Node|>]])
 
 				if module then
 					frame.names[left.value:GetValueString()] = {path = left.value:GetValueString(), module = module, done = true}
-				end
-			end
-		elseif st.Type == "statement_function" then
-			local names, is_method = function_name_chain(st.expression)
+				elseif right then
+					-- local Errors = type_errors.Errors, what function Errors:f() is a method of
+					local dotted = right
 
-			if names and #names > 1 then
-				local entry = frame.names[names[1]]
-				local decl = entry and entry.decl
-
-				-- function Context:f() where local type Context = context.Context is a method of context.Context
-				if decl and decl.kind == "alias" and decl.type.teal.kind == "nominal" then
-					local target = translate.resolve_decl(T, decl.type.teal)
-					decl = type(target) == "table" and target or nil
-				end
-
-				for i = 2, #names - 1 do
-					if not decl or not decl.items then
-						decl = nil
-
-						break
+					while
+						dotted.Type == "expression_binary_operator" and
+						dotted.value.sub_type == "." and
+						dotted.right.Type == "expression_value"
+					do
+						dotted = dotted.left
 					end
 
-					local found
+					local chain = dotted.Type == "expression_value" and
+						dotted ~= right and
+						dotted.value.type == "letter" and
+						function_name_chain(right)
 
-					for _, item in ipairs(decl.items) do
-						if is_node(item) and item.name == names[i] then found = item end
+					if chain then
+						frame.value_paths = frame.value_paths or {}
+						frame.value_paths[left.value:GetValueString()] = chain
 					end
-
-					decl = found
-				end
-
-				if decl and (decl.kind == "record" or decl.kind == "interface") then
-					decl.folded = decl.folded or {}
-					table_insert(decl.folded, {name = names[#names], node = st, is_method = is_method})
 				end
 			end
 		end
 	end
+
+	fold_methods(T, frame, statements)
 end
 
 -- (a).b = 1 starts where a does, after the (

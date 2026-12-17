@@ -186,6 +186,30 @@ teal(
 ]]
 )
 
+teal(
+	[[
+    local record mod
+        record Counter
+            n: integer
+        end
+    end
+    local Counter = mod.Counter
+    do
+        function Counter:inc(): integer
+            self.n = self.n + 1
+            return self.n
+        end
+    end
+    function Counter:get(): integer
+        return self.n
+    end
+]],
+	[[
+    attest.equal<|mod.Counter.inc, function=(self: mod.Counter)>(number)|>
+    attest.equal<|mod.Counter.get, function=(self: mod.Counter)>(number)|>
+]]
+)
+
 test("x is T becomes the check Teal makes of it", function()
 	local code = runtime([[
         local interface Shape
