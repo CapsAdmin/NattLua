@@ -472,3 +472,17 @@ analyze[[
         attest.equal(x, _ as any)
     end
 ]]
+analyze[[
+    -- ... passed on to an analyzer function is what ... holds from where it is
+    local function f(code: string, ...: ...{[any] = any})
+        return load(code, "x", "t", ...)
+    end
+]]
+analyze(
+	[[
+    local function f(code: string, ...: ...number)
+        return load(code, "x", "t", ...)
+    end
+]],
+	"number does not match"
+)

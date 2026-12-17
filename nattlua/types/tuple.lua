@@ -231,6 +231,11 @@ function META.IsSubsetOfTupleAtIndexWithoutExpansion(a--[[#: TTuple]], b--[[#: T
 
 	if not b_val then return false, err, a_val, Nil(), i end
 
+	-- f(a, ...) gives f the values of ... from where it is, what this argument is is the first of them
+	if a_val.Type == "tuple" and i == #a.Data and b_val.Type ~= "tuple" then
+		a_val = a_val:GetFirstValue() or Nil()
+	end
+
 	local ok, err = shared.IsSubsetOf(a_val, b_val)
 
 	if not ok then return false, err, a_val, b_val or Nil(), i end
