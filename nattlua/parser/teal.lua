@@ -306,7 +306,11 @@ return function(META--[[#: ref any]])
 		local out = {}
 
 		for i, typ in ipairs(list) do
-			if vararg and i == #list then typ = {kind = "vararg", type = typ} end
+			if vararg and i == #list then
+				typ = {kind = "vararg", type = typ}
+			else
+				typ = {kind = "nilable", type = typ}
+			end
 
 			if out[1] then out[#out].tokens[","] = self:NewToken("symbol", ",") end
 

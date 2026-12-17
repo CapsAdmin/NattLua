@@ -68,7 +68,9 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 			end
 
 			if v.Type ~= "function" and v.Type ~= "table" and v.Type ~= "any" then
-				error_handling.Error(analyzer, error_messages.union_contains_non_callable(self, v))
+				if not (v:IsNil() and shared.IsNilUnchecked()) then
+					error_handling.Error(analyzer, error_messages.union_contains_non_callable(self, v))
+				end
 			else
 				truthy_union:AddType(v)
 			end

@@ -60,7 +60,7 @@ if arg and arg[0] and arg[0]:find("teal_to_nattlua/convert.lua", 1, true) then
 	end
 
 	-- nil is a value of every type in Teal
-	fs.write(dst .. "/nlconfig.lua", "return {analyzer = {implicit_nil = true}}\n")
+	fs.write(dst .. "/nlconfig.lua", "return {analyzer = {unchecked_nil = true}}\n")
 end
 
 return convert

@@ -345,7 +345,13 @@ local function function_type_text(T, t--[[#: TealType]])--[[#: string]]
 		args[i] = str
 	end
 
-	local returns = type_list_text(T, t.returns, t.returns_vararg)
+	local returns_list = {}
+
+	for i, ret in ipairs(t.returns) do
+		returns_list[i] = (t.returns_vararg and i == #t.returns) and ret or {kind = "nilable", type = ret}
+	end
+
+	local returns = type_list_text(T, returns_list, t.returns_vararg)
 	local str
 
 	if t.typeargs then
@@ -376,7 +382,7 @@ type_text = function(T, t--[[#: TealType]])--[[#: string]]
 		-- the builtin metatable<T> of Teal, unless the code has a type of that name
 		if first == "metatable" and #names == 1 and t.args and not lookup(T, first) then
 			local of = type_text(T, t.args[1])
-			return "{__index = any, __newindex = any, __call = any, __mode = string, __name = string, __tostring = function=(" .. of .. ")>(string), __gc = function=(" .. of .. ")>(), __close = function=(" .. of .. ")>(), __len = function=(" .. of .. ")>(any), __eq = function=(any, any)>(boolean), __lt = function=(any, any)>(boolean), __le = function=(any, any)>(boolean), __concat = any, __unm = any, __add = any, __sub = any, __mul = any, __div = any, __idiv = any, __mod = any, __pow = any, __band = any, __bor = any, __bxor = any, __shl = any, __shr = any, __bnot = any}"
+			return "{__index = any, __newindex = any, __call = any, __mode = string | nil, __name = string | nil, __tostring = function=(" .. of .. ")>(string) | nil, __gc = function=(" .. of .. ")>() | nil, __close = function=(" .. of .. ")>() | nil, __len = function=(" .. of .. ")>(any) | nil, __eq = function=(any, any)>(boolean) | nil, __lt = function=(any, any)>(boolean) | nil, __le = function=(any, any)>(boolean) | nil, __concat = any, __unm = any, __add = any, __sub = any, __mul = any, __div = any, __idiv = any, __mod = any, __pow = any, __band = any, __bor = any, __bxor = any, __shl = any, __shr = any, __bnot = any}"
 		end
 
 		local str = resolve_name(T, first)
@@ -403,11 +409,10 @@ type_text = function(T, t--[[#: TealType]])--[[#: string]]
 		end
 
 		return str
-	-- what is read from a Teal array or map is what it holds, nil is a value of every type (implicit_nil)
 	elseif kind == "array" then
-		return "{[number] = " .. type_text(T, t.element) .. "}"
+		return "{[number] = " .. type_text(T, {kind = "nilable", type = t.element}) .. "}"
 	elseif kind == "map" then
-		return "{[" .. type_text(T, t.key) .. "] = " .. type_text(T, t.value) .. "}"
+		return "{[" .. type_text(T, t.key) .. "] = " .. type_text(T, {kind = "nilable", type = t.value}) .. "}"
 	elseif kind == "table" then
 		return "{[any] = any}"
 	elseif kind == "tuple" then
@@ -424,6 +429,14 @@ type_text = function(T, t--[[#: TealType]])--[[#: string]]
 		return table_concat(out, " | ")
 	elseif kind == "optional" then
 		return type_text(T, t.type) .. " | nil"
+	-- where Teal code gets nil without saying so: a field that was not set, an item that is not there and a value a
+	-- function did not return
+	elseif kind == "nilable" then
+		local str = type_text(T, t.type)
+
+		if str == "any" or str == "nil" or str:sub(-6) == " | nil" then return str end
+
+		return str .. " | nil"
 	elseif kind == "vararg" then
 		local str = type_text(T, t.type)
 
@@ -742,7 +755,7 @@ do -- declarations
 
 		for _, item in ipairs(decl.items) do
 			if not is_node(item) then
-				local str = type_text(T, item.type.teal)
+				local str = type_text(T, item.metamethod and item.type.teal or {kind = "nilable", type = item.type.teal})
 
 				if item.metamethod then
 					table_insert(metamethods, {item.name, str})
@@ -815,7 +828,7 @@ do -- declarations
 
 		if not array then return end
 
-		if array.kind == "array" then return type_text(T, array.element) end
+		if array.kind == "array" then return type_text(T, {kind = "nilable", type = array.element}) end
 
 		return nil
 	end
@@ -937,7 +950,10 @@ do -- declarations
 					table_insert(metamethods, {item.name, type_text(T, item.type.teal)})
 				else
 					declared[item.name] = true
-					table_insert(lines, "type " .. field_path(path, item.name) .. " = " .. type_text(T, item.type.teal))
+					table_insert(
+						lines,
+						"type " .. field_path(path, item.name) .. " = " .. type_text(T, {kind = "nilable", type = item.type.teal})
+					)
 				end
 			end
 

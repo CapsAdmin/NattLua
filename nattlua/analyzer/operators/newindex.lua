@@ -31,7 +31,10 @@ local function newindex_union(
 	val--[[#: TypeObject]]
 )--[[#: true]]
 	for _, v in ipairs(obj:GetData()) do
-		newindex_operator.NewIndexOperator(analyzer, v, key, val)
+		-- the nil of a value that can be nil is not assigned to when nil is unchecked
+		if not (v:IsNil() and shared.IsNilUnchecked()) then
+			newindex_operator.NewIndexOperator(analyzer, v, key, val)
+		end
 	end
 
 	return true

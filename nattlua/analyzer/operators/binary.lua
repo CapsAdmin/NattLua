@@ -648,7 +648,7 @@ local function BinaryWithUnion(
 							local world = by_world[pair[3]] or Union()
 							world:AddType(res)
 							by_world[pair[3]] = world
-						else
+						elseif not ((pair[1]:IsNil() or pair[2]:IsNil()) and shared.IsNilUnchecked()) then
 							error_handling.Error(self, err)
 						end
 					end
@@ -673,7 +673,10 @@ local function BinaryWithUnion(
 					local res, err = Binary(self, node, l_elem, r_elem, op)
 
 					if not res then
-						error_handling.Error(self, err)
+						-- what is done to the nil of a value that can be nil is not reported when nil is unchecked
+						if not ((l_elem:IsNil() or r_elem:IsNil()) and shared.IsNilUnchecked()) then
+							error_handling.Error(self, err)
+						end
 					elseif res == l_elem and res.Type == "table" then
 						if add_member(new_union, res, seen_l, others_l) then table.insert(others_r, res) end
 					elseif res == r_elem and res.Type == "table" then

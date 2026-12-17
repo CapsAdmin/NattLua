@@ -35,9 +35,9 @@ analyze[[
     local type Shape = {kind = string}
     local type Circle = Shape & {radius = number}
 
-    -- nil is not what the guard says, also when nil is a value of every type
+    -- nil is not what the guard says, also when nil is unchecked
     local function f(s: nil | Shape)
-        §analyzer.config.implicit_nil = true
+        §analyzer.config.unchecked_nil = true
 
         if s and (s.kind == "circle") as s is Circle then
             attest.equal(s, _ as Circle)

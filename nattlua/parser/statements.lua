@@ -459,6 +459,15 @@ return function(META--[[#: ref any]])
 			node.right = self:ParseMultipleValues(self.ExpectRuntimeExpression, 0)
 		end
 
+		-- a Teal local that is not given a value is nil until it is
+		if self.TealCompat and not node.right then
+			for _, ident in ipairs(node.left) do
+				local typ = ident.type_expression
+
+				if typ and typ.teal then typ.teal = {kind = "nilable", type = typ.teal} end
+			end
+		end
+
 		node = self:EndNode(node)
 		return node
 	end

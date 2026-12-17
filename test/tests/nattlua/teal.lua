@@ -13,9 +13,9 @@ local function runtime(code)
 	return c:Emit({type_annotations = false, omit_invalid_code = true})
 end
 
--- analyzes the translated Teal code with the NattLua code after it, with nil being a value of every type as in Teal
+-- analyzes the translated Teal code with the NattLua code after it, with nil unchecked as in Teal
 local function teal(code, nattlua_code)
-	return analyze("§analyzer.config.implicit_nil = true\n" .. translate(code) .. "\n" .. nattlua_code)
+	return analyze("§analyzer.config.unchecked_nil = true\n" .. translate(code) .. "\n" .. nattlua_code)
 end
 
 teal(
@@ -32,8 +32,8 @@ teal(
 ]],
 	[[
     attest.equal<|tl.LoadMode, "b" | "bt" | "t"|>
-    attest.equal<|tl.lol, "b" | "bt" | "t"|>
-    attest.equal<|tl.load_envs, {[{[any] = any}] = string}|>
+    attest.equal<|tl.lol, "b" | "bt" | "t" | nil|>
+    attest.equal<|tl.load_envs, {[{[any] = any}] = string | nil} | nil|>
 ]]
 )
 teal(
@@ -45,7 +45,9 @@ teal(
     local x: VisitorCallbacks<string, number> = {foo = "hello", bar = 42}
 ]],
 	[[
-    attest.equal(x, _ as {foo = string, bar = number})
+    attest.equal(x.foo, "hello")
+    attest.equal(x.bar, 42)
+    attest.equal<|VisitorCallbacks<|string, number|>, {foo = string | nil, bar = number | nil}|>
 ]]
 )
 teal(
@@ -55,8 +57,8 @@ teal(
     local type LoadFunction = function(...:any): any...
 ]],
 	[[
-    attest.equal(x, _ as {[number] = string})
-    attest.equal(y, _ as {string, number, boolean})
+    attest.equal(x, _ as {[number] = string | nil} | nil)
+    attest.equal(y, _ as {string, number, boolean} | nil)
     attest.equal<|LoadFunction, Function|>
 ]]
 )
@@ -83,7 +85,8 @@ teal(
     local res = M.parse_input()
 ]],
 	[[
-    attest.equal(res, _ as {[string] = {[number] = {count = number, color = string}}})
+    local type BagData = {count = number | nil, color = string | nil}
+    attest.equal(res, _ as {[string] = {[number] = BagData | nil} | nil} | nil)
 ]]
 )
 teal(
@@ -98,7 +101,7 @@ teal(
     local x: A
 ]],
 	[[
-    attest.equal(x.b.a.b.a, _ as A)
+    attest.equal(x.b.a.b.a, _ as A | nil)
 ]]
 )
 teal(
@@ -108,16 +111,16 @@ teal(
     end
     local n = id(1)
     local s = id("a")
-    -- what is read from an array is what it holds
+    -- what is read from an array can be nil
     local function first<T>(list: {T}): T
         return list[1]
     end
     local f = first({true})
 ]],
 	[[
-    attest.equal(n, _ as number)
-    attest.equal(s, _ as string)
-    attest.equal(f, _ as boolean)
+    attest.equal(n, _ as number | nil)
+    attest.equal(s, _ as string | nil)
+    attest.equal(f, _ as boolean | nil)
 ]]
 )
 
@@ -142,9 +145,9 @@ teal(
     local l: ast.Leaf
 ]],
 	[[
-    attest.equal(n.kind, _ as string)
-    attest.equal(l.kind, _ as string)
-    attest.equal(l.value, _ as number)
+    attest.equal(n.kind, _ as string | nil)
+    attest.equal(l.kind, _ as string | nil)
+    attest.equal(l.value, _ as number | nil)
 ]]
 )
 
@@ -158,7 +161,7 @@ teal(
 ]],
 	[[
     attest.equal(p.x, _ as number)
-    attest.equal(Point_mt.__tostring, _ as function=(Point)>(string))
+    attest.equal(Point_mt.__tostring, _ as function=(Point)>(string | nil))
 ]]
 )
 
@@ -182,7 +185,7 @@ teal(
     end
 ]],
 	[[
-    attest.equal(count, _ as function=(Type)>(number))
+    attest.equal(count, _ as function=(Type)>(number | nil))
 ]]
 )
 
@@ -205,8 +208,8 @@ teal(
     end
 ]],
 	[[
-    attest.equal<|mod.Counter.inc, function=(self: mod.Counter)>(number)|>
-    attest.equal<|mod.Counter.get, function=(self: mod.Counter)>(number)|>
+    attest.equal<|mod.Counter.inc, function=(self: mod.Counter)>(number | nil)|>
+    attest.equal<|mod.Counter.get, function=(self: mod.Counter)>(number | nil)|>
 ]]
 )
 
@@ -291,7 +294,7 @@ test("...: T is any number of T, which NattLua writes as ...: ...T", function()
             return select("#", ...)
         end
     ]])
-	assert(code:find("(x: T, ...: ...number): T end", 1, true), code)
+	assert(code:find("(x: T, ...: ...number): T | nil end", 1, true), code)
 	assert(code:find("function=(...string)>()", 1, true), code)
 	assert(code:find("...--[[#: ...number]]", 1, true), code)
 end)
@@ -310,3 +313,26 @@ teal(
 ]],
 	""
 )
+test("nil is in the types of fields, items, returns and locals without a value", function()
+	local code = translate([[
+        local record R
+            a: string
+            b: {number}
+            c: {string: R}
+        end
+        local record Output is {string}
+            y: integer
+        end
+        local o: Output = {y = 1}
+        local function f(x: R, y?: number): R, string
+            local found: string
+            local given: string = "a"
+            return x, found
+        end
+    ]])
+	assert(code:find("{a = string | nil, b = {[number] = number | nil} | nil, c = {[string] = R | nil} | nil}", 1, true), code)
+	assert(code:find("(x--[[#: R]], y--[[#: number | nil]])--[[#: R | nil, string | nil]]", 1, true), code)
+	assert(code:find("local found--[[#: string | nil]]", 1, true), code)
+	assert(code:find("local given--[[#: string]] =", 1, true), code)
+	assert(code:find("{[number] = string | nil, y = integer | nil}", 1, true), code)
+end)

@@ -25,6 +25,8 @@ local LNumber = require("nattlua.types.number").LNumber
 local Number = require("nattlua.types.number").Number
 local LNumberRange = require("nattlua.types.range").LNumberRange
 local Symbol = require("nattlua.types.symbol").Symbol
+local Nil = require("nattlua.types.symbol").Nil
+local shared = require("nattlua.types.shared")
 local error_messages = require("nattlua.error_messages")
 
 local function should_expand(arg--[[#: TypeObject]], contract--[[#: TypeObject]])
@@ -190,6 +192,29 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 		end
 
 		input = new_tup
+	end
+
+	-- an analyzer function is given what its arguments are, which is what of them is not nil where it does not take nil
+	-- and nil is unchecked, as a function body sees the type of its argument
+	if shared.IsNilUnchecked() and current_environment.IsRuntime(analyzer) then
+		local copied = false
+
+		for i, v in ipairs(input:GetData()) do
+			local contract = input_signature:GetWithNumber(i)
+
+			if contract and v.Type ~= "tuple" and v:CanBeNil() and not contract:CanBeNil() then
+				local without = v.Type == "union" and v:Copy():RemoveType(Nil()) or contract
+
+				if without.Type == "union" and without:IsEmpty() then without = contract end
+
+				if not copied then
+					input = input:Copy()
+					copied = true
+				end
+
+				input:Set(i, without)
+			end
+		end
 	end
 
 	if (obj--[[# as TFunction]]):IsLiteralFunction() then

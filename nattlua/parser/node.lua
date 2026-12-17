@@ -8,7 +8,7 @@ local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type TealTypeArg = {name = string, constraint = TealType | nil}]]
 --[[#local type TealArgument = {name = string | nil, type = TealType, optional = boolean, vararg = boolean}]]
 --[[#type TealType = {
-	kind = "nominal" | "array" | "map" | "tuple" | "function" | "union" | "nil" | "table" | "type_list" | "vararg" | "optional",
+	kind = "nominal" | "array" | "map" | "tuple" | "function" | "union" | "nil" | "table" | "type_list" | "vararg" | "optional" | "nilable",
 	names = List<|string|> | nil,
 	token = Token | nil,
 	args = List<|TealType|> | nil,

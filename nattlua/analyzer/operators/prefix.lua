@@ -13,6 +13,7 @@ local as_numeric = require("nattlua.analyzer.operators.binary").AsNumeric
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
 local Union = require("nattlua.types.union").Union
+local shared = require("nattlua.types.shared")
 local Nil = require("nattlua.types.symbol").Nil
 local error_messages = require("nattlua.error_messages")
 local LString = require("nattlua.types.string").LString
@@ -164,7 +165,11 @@ return {
 			for _, r in ipairs(r:GetData()) do
 				local res, err = Prefix(analyzer, node, r)
 
-				if not res then error_handling.Error(analyzer, err) else new_union:AddType(res) end
+				if not res then
+					if not (r:IsNil() and shared.IsNilUnchecked()) then error_handling.Error(analyzer, err) end
+				else
+					new_union:AddType(res)
+				end
 			end
 
 			return new_union

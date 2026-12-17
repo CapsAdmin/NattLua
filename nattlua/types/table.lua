@@ -428,10 +428,9 @@ function META:FollowsContract(contract--[[#: TTable]])--[[#: (true, nil) | (fals
 				res, err = (metatable--[[# as TTable]]):FindKeyValExact(required_key)
 			end
 
-			-- a key that the contract says can be nil, like a field of any, does not have to be there, nor any
-			-- when nil is a value of every type
+			-- a key that the contract says can be nil, like a field of any, does not have to be there
 			if not res then
-				if not keyval.val:CanBeNil() and not shared.IsNilImplicit() then return res, err end
+				if not keyval.val:CanBeNil() then return res, err end
 			else
 				local ok, err = shared.IsSubsetOf(res.val, keyval.val)
 
@@ -457,14 +456,9 @@ function META:FollowsContract(contract--[[#: TTable]])--[[#: (true, nil) | (fals
 				end
 			end
 
-			-- nor an entry of an index when nil is a value of every type, an empty list is a list. An index whose value
-			-- can be nil, like the list of List<|T|>, does not need entries, but a table with keys the contract does not
-			-- have is not one without them
-			if
-				not found_anything and
-				not shared.IsNilImplicit() and
-				not (keyval.val:CanBeNil() and has_only_keys_of(self, contract))
-			then
+			-- an index whose value can be nil, like the list of List<|T|>, does not need entries, but a table with keys the
+			-- contract does not have is not one without them
+			if not found_anything and not (keyval.val:CanBeNil() and has_only_keys_of(self, contract)) then
 				return false, error_messages.table_index(self, required_key)
 			end
 		end
@@ -537,7 +531,7 @@ function META:ContainsAllKeysIn(contract--[[#: TTable]])
 			local ok, err = self:FindKeyValExact(keyval.key)
 
 			-- a key that can be nil does not have to be there, the keys after it still do
-			if not ok and not keyval.val:CanBeNil() and not shared.IsNilImplicit() then
+			if not ok and not keyval.val:CanBeNil() then
 				return false,
 				error_messages.because(error_messages.key_missing_contract(keyval.key, contract), err)
 			end

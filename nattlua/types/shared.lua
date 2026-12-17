@@ -13,12 +13,13 @@ local context = require("nattlua.analyzer.context")
 -- while what values can be is compared (see IsValueSubsetOf), nil is only nil
 local comparing_values = 0
 
--- whether nil is a value of every type, which is what an analyzer with the implicit_nil config says
-function shared.IsNilImplicit()--[[#: boolean]]
+-- whether a value that can be nil is taken where one that can not is expected, which is what an analyzer with the
+-- unchecked_nil config says
+function shared.IsNilUnchecked()--[[#: boolean]]
 	if comparing_values > 0 then return false end
 
 	local analyzer = context:GetCurrentAnalyzer()
-	return analyzer and analyzer.config.implicit_nil == true or false
+	return analyzer and analyzer.config.unchecked_nil == true or false
 end
 local hashes_match = {
 	number = "number hashes match",
@@ -350,7 +351,7 @@ do
 		return ok and true or false
 	end
 
-	-- whether what a can be is some of what b can be. implicit_nil says what a type accepts, a value that is nil is
+	-- whether what a can be is some of what b can be. unchecked_nil says what a type accepts, a value that is nil is
 	-- still not a table, which is what the narrowing asks
 	function shared.IsValueSubsetOf(a--[[#: TBaseType]], b--[[#: TBaseType]])--[[#: boolean]]
 		comparing_values = comparing_values + 1
@@ -477,13 +478,13 @@ function is_subset_of(
 		if b.Type == "union" then
 			local ok, reason = b:IsTargetSubsetOfChild(a--[[# as any]], visited)
 
-			if not ok and a:IsNil() and shared.IsNilImplicit() then return true end
+			if not ok and a:IsNil() and shared.IsNilUnchecked() then return true end
 
 			return ok, reason
 		end
 
 		if b.Type ~= "symbol" or a.Data ~= b.Data then
-			if a:IsNil() and shared.IsNilImplicit() then return true end
+			if a:IsNil() and shared.IsNilUnchecked() then return true end
 
 			return false, error_messages.subset(a, b)
 		end
@@ -537,9 +538,6 @@ function is_subset_of(
 			if a:IsEmpty() then
 				if (b--[[# as TTable]]):CanBeEmpty() then return true, "can be empty" end
 
-				-- every field that is left out is nil
-				if shared.IsNilImplicit() then return true, "can be empty" end
-
 				for _, bkeyval in ipairs((b--[[# as TTable]]):GetData()) do
 					if not bkeyval.val:CanBeNil() then
 						local _, reason = a:FindKeyValWide(bkeyval.key, true)
@@ -576,7 +574,7 @@ function is_subset_of(
 
 					-- a key that can be nil does not have to be there
 					if not akeyval then
-						if bkeyval.val:CanBeNil() or shared.IsNilImplicit() then goto continue_field end
+						if bkeyval.val:CanBeNil() then goto continue_field end
 
 						return false, error_messages.because(error_messages.subset(a, b), reason)
 					end

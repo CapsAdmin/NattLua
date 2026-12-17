@@ -15,6 +15,7 @@ local Nil = require("nattlua.types.symbol").Nil
 local Tuple = require("nattlua.types.tuple").Tuple
 local String = require("nattlua.types.string").String
 local Union = require("nattlua.types.union").Union
+local shared = require("nattlua.types.shared")
 local Any = require("nattlua.types.any").Any
 local error_messages = require("nattlua.error_messages")
 local ConstString = require("nattlua.types.string").ConstString
@@ -337,6 +338,9 @@ local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[
 		-- if we have a union with an empty table, don't do anything
 		-- ie {[number] = string} | {}
 		if obj.Type == "table" and obj:IsEmpty() then
+
+		-- the nil of a value that can be nil is not indexed when nil is unchecked
+		elseif obj:IsNil() and shared.IsNilUnchecked() then
 
 		else
 			local val, err = index_operator.IndexOperator(analyzer, obj, key)
