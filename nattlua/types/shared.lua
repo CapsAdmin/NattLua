@@ -244,9 +244,22 @@ local function find_in_index(a--[[#: TTable]], key--[[#: TBaseType]])--[[#: any]
 
 	for _, keyval in ipairs(meta:GetData()) do
 		if keyval.key.Type == "string" and keyval.key:GetData() == "__index" then
-			if keyval.val.Type ~= "table" or keyval.val == a then return false end
+			local index = keyval.val
 
-			return keyval.val:FindKeyValWide(key, true) or false
+			if index.Type ~= "table" or index == a then return false end
+
+			local found = index:FindKeyValWide(key, true)
+
+			if found then return found end
+
+			-- a table of a declared type has what the type says, like a class whose methods are assigned after this
+			local contract = index:GetContract()
+
+			if contract and contract.Type == "table" and contract ~= a then
+				return contract:FindKeyValWide(key, true) or false
+			end
+
+			return false
 		end
 	end
 

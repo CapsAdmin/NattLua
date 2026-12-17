@@ -3069,3 +3069,22 @@ analyze(
 ]],
 	"has no key \"get\""
 )
+analyze[[
+    -- an instance has the methods of a class of a declared type through __index, before they are assigned
+    local type Db = {
+        name = string,
+        new = function=()>(Db),
+        get = function=(self: Db)>(string),
+    }
+    local Db = {} as Db
+
+    function Db.new(): Db
+        local self = {name = "x"}
+        setmetatable(self, {__index = Db})
+        return self
+    end
+
+    function Db:get()
+        return self.name
+    end
+]]
