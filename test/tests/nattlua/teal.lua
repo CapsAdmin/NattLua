@@ -148,6 +148,20 @@ teal(
 ]]
 )
 
+teal(
+	[[
+    local record Point
+        x: number
+    end
+    local Point_mt: metatable<Point> = {__index = Point, __tostring = function(p: Point): string return "point" end}
+    local p: Point = setmetatable({x = 1}, Point_mt)
+]],
+	[[
+    attest.equal(p.x, _ as number)
+    attest.equal(Point_mt.__tostring, _ as function=(Point)>(string))
+]]
+)
+
 test("x is T becomes the check Teal makes of it", function()
 	local code = runtime([[
         local interface Shape

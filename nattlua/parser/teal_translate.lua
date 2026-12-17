@@ -374,6 +374,12 @@ type_text = function(T, t--[[#: TealType]])--[[#: string]]
 			return self_reference(T)
 		end
 
+		-- the builtin metatable<T> of Teal, unless the code has a type of that name
+		if first == "metatable" and #names == 1 and t.args and not lookup(T, first) then
+			local of = type_text(T, t.args[1])
+			return "{__index = any, __newindex = any, __call = any, __mode = string, __name = string, __tostring = function=(" .. of .. ")>(string), __gc = function=(" .. of .. ")>(), __close = function=(" .. of .. ")>(), __len = function=(" .. of .. ")>(any), __eq = function=(any, any)>(boolean), __lt = function=(any, any)>(boolean), __le = function=(any, any)>(boolean), __concat = any, __unm = any, __add = any, __sub = any, __mul = any, __div = any, __idiv = any, __mod = any, __pow = any, __band = any, __bor = any, __bxor = any, __shl = any, __shr = any, __bnot = any}"
+		end
+
 		local str = resolve_name(T, first)
 
 		for i = 2, #names do
