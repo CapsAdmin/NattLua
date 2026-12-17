@@ -83,3 +83,14 @@ analyze[[
         end
     end
 ]]
+analyze[[
+    -- what a parameter is of a union is values of its types, a guard of one of the types is not what the others are
+    local type F = {typename = "function" | nil, min_arity = number | nil}
+    local type T = {typename = "tuple" | nil, size = number | nil}
+
+    local function arity(t: F | T)
+        if ((t as any).typename == "function") as t is F then return t.min_arity end
+
+        return t.size
+    end
+]]

@@ -1076,15 +1076,13 @@ local function apply_guard(
 		local kept = {}
 
 		for _, member in ipairs(members(current)) do
-			if
-				member.Type == "symbol" and
-				member:IsNil() and
-				not can_be_nil or
-				not shared.IsValueSubsetOf(member, guarded) or
-				member ~= guarded and
-				shared.IsValueSubsetOf(guarded, member)
-			then
-				table.insert(kept, member)
+			if member.Type == "symbol" and member:IsNil() then
+				if not can_be_nil then table.insert(kept, member) end
+			else
+				-- a member the guarded type is narrower than can still be something else, one that is the same is not
+				local relation = analyzer.narrowing.Relation(member, guarded)
+
+				if relation == "different" or relation == "new narrower" then table.insert(kept, member) end
 			end
 		end
 
