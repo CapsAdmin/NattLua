@@ -533,8 +533,9 @@ function META:ContainsAllKeysIn(contract--[[#: TTable]])
 		if keyval.key:IsLiteral() then
 			local ok, err = self:FindKeyValExact(keyval.key)
 
-			-- a key that can be nil does not have to be there, the keys after it still do
-			if not ok and not keyval.val:CanBeNil() then
+			-- a key that can be nil does not have to be there, the keys after it still do, nor does any key where nil is
+			-- not checked
+			if not ok and not keyval.val:CanBeNil() and not shared.IsNilUnchecked() then
 				return false,
 				error_messages.because(error_messages.key_missing_contract(keyval.key, contract), err)
 			end

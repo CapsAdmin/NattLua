@@ -549,7 +549,9 @@ function is_subset_of(
 			end
 
 			if a:IsEmpty() then
-				if (b--[[# as TTable]]):CanBeEmpty() then return true, "can be empty" end
+				if (b--[[# as TTable]]):CanBeEmpty() or shared.IsNilUnchecked() then
+					return true, "can be empty"
+				end
 
 				for _, bkeyval in ipairs((b--[[# as TTable]]):GetData()) do
 					if not bkeyval.val:CanBeNil() then
@@ -585,9 +587,9 @@ function is_subset_of(
 
 					if not akeyval then akeyval = find_in_index(a, bkeyval.key) or akeyval end
 
-					-- a key that can be nil does not have to be there
+					-- a key that can be nil does not have to be there, which is any key where nil is not checked
 					if not akeyval then
-						if bkeyval.val:CanBeNil() then goto continue_field end
+						if bkeyval.val:CanBeNil() or shared.IsNilUnchecked() then goto continue_field end
 
 						return false, error_messages.because(error_messages.subset(a, b), reason)
 					end

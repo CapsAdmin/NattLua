@@ -88,3 +88,17 @@ analyze[[
     end
     f(_ as integer | nil)
 ]]
+analyze[[
+    -- a table does not have to have a key where nil is not checked, like a record of Teal
+    §analyzer.config.unchecked_nil = true
+
+    local type Ctx = {
+        name = string,
+        count = number,
+    }
+    local a: Ctx = {name = "x"}
+    local b: Ctx = {}
+    local function f(): Ctx
+        return {count = 1}
+    end
+]]
