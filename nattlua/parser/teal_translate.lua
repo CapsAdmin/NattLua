@@ -5,6 +5,7 @@
 -- is written as NattLua code and parsed, so that it is what NattLua would parse from it.
 local ipairs = _G.ipairs
 local pairs = _G.pairs
+local setmetatable = _G.setmetatable
 local type = _G.type
 local tostring = _G.tostring
 local table_insert = _G.table.insert
@@ -265,6 +266,18 @@ local function resolve_name(T, name--[[#: string]])--[[#: string]]
 	return entry.path
 end
 
+-- the record that is being declared, which self in it is. It is not done yet, so it is declared before it is what it is
+local function self_reference(T)--[[#: string]]
+	local entry = T.self_entry
+
+	if entry and entry.decl and not entry.done and not entry.hoist then
+		entry.hoist = true
+		table_insert(entry.frame.hoists, entry)
+	end
+
+	return T.self_path
+end
+
 local type_text
 
 local function type_list_text(T, list--[[#: List<|TealType|>]], vararg--[[#: boolean | nil]])--[[#: string]]
@@ -358,7 +371,7 @@ type_text = function(T, t--[[#: TealType]])--[[#: string]]
 		local first = names[1]
 
 		if first == "self" and #names == 1 and T.self_path then
-			return T.self_path
+			return self_reference(T)
 		end
 
 		local str = resolve_name(T, first)
@@ -367,15 +380,31 @@ type_text = function(T, t--[[#: TealType]])--[[#: string]]
 			str = str .. "." .. names[i]
 		end
 
-		if t.args then str = str .. "<|" .. type_list_text(T, t.args) .. "|>" end
+		if t.args then
+			str = str .. "<|" .. type_list_text(T, t.args) .. "|>"
+		elseif not T.keep_generic then
+			-- a generic type that is not given its type arguments is of any
+			local decl = translate.resolve_decl(T, t)
+
+			if type(decl) == "table" and decl.typeargs then
+				local any = {}
+
+				for i in ipairs(decl.typeargs) do
+					any[i] = "any"
+				end
+
+				str = str .. "<|" .. table_concat(any, ", ") .. "|>"
+			end
+		end
 
 		return str
+	-- what is read from a Teal array or map is what it holds, nil is a value of every type (implicit_nil)
 	elseif kind == "array" then
-		return "List<|" .. type_text(T, t.element) .. "|>"
+		return "{[number] = " .. type_text(T, t.element) .. "}"
 	elseif kind == "map" then
-		return "Map<|" .. type_text(T, t.key) .. ", " .. type_text(T, t.value) .. "|>"
+		return "{[" .. type_text(T, t.key) .. "] = " .. type_text(T, t.value) .. "}"
 	elseif kind == "table" then
-		return "Map<|any, any|>"
+		return "{[any] = any}"
 	elseif kind == "tuple" then
 		return "{" .. type_list_text(T, t.types) .. "}"
 	elseif kind == "nil" then
@@ -499,8 +528,23 @@ do -- what a name refers to, for x is T
 	end
 
 	-- the declaration or the name of a built in type of a nominal type
+	local resolve_nominal
+
+	-- aliases can go around in a circle, like type A = B and type B = A, which is not a declaration
 	resolve_decl = function(T, t--[[#: TealType]], scope)
 		if t.kind ~= "nominal" then return t.kind end
+
+		local depth = T.resolve_depth or 0
+
+		if depth > 16 then return nil end
+
+		T.resolve_depth = depth + 1
+		local decl, decl_scope = resolve_nominal(T, t, scope)
+		T.resolve_depth = depth
+		return decl, decl_scope
+	end
+
+	resolve_nominal = function(T, t--[[#: TealType]], scope)
 
 		local names = t.names
 		local entry
@@ -625,7 +669,9 @@ do -- declarations
 	local function folded_function_type(T, fn, owner_path--[[#: string]], is_method--[[#: boolean]])--[[#: string]]
 		local args = {}
 
-		if is_method then table_insert(args, "self: " .. owner_path) end
+		if is_method then
+			table_insert(args, "self: " .. (owner_path == T.self_path and self_reference(T) or owner_path))
+		end
 
 		if fn.identifiers_typesystem then
 			local typeargs = {}
@@ -795,10 +841,46 @@ do -- declarations
 		return "type " .. path .. " = "
 	end
 
+	-- the items of a record, with what the nested declarations in it extend (is X) before them, as X & {...} needs X
+	local function extended_first(items)
+		local by_name = {}
+
+		for _, item in ipairs(items) do
+			if is_node(item) then by_name[item.name] = item end
+		end
+
+		local out = {}
+		local placed = {}
+
+		local function place(item)
+			if placed[item] then return end
+
+			placed[item] = true
+
+			if is_node(item) and item.interfaces then
+				for _, t in ipairs(item.interfaces) do
+					local dependency = t.kind == "nominal" and #t.names == 1 and by_name[t.names[1]]
+
+					if dependency then place(dependency) end
+				end
+			end
+
+			table_insert(out, item)
+		end
+
+		for _, item in ipairs(items) do
+			place(item)
+		end
+
+		return out
+	end
+
 	local function record_lines(T, decl, path--[[#: string]], lines--[[#: List<|string|>]])
 		local entry = decl.entry
 		local previous_self = T.self_path
+		local previous_self_entry = T.self_entry
 		T.self_path = path
+		T.self_entry = entry
 		local frame = push(T, {hoists = {}, path = path})
 
 		for _, item in ipairs(decl.items) do
@@ -824,7 +906,7 @@ do -- declarations
 			table_insert(parts, table_text(fields, metamethods, array_text(T, decl)))
 			table_insert(
 				lines,
-				"local function " .. decl.name .. "<|" .. typeargs_text(T, decl.typeargs) .. "|> return " .. table_concat(parts, " & ") .. " end"
+				header(entry, decl, path) .. "function<|" .. typeargs_text(T, decl.typeargs) .. "|> return " .. table_concat(parts, " & ") .. " end"
 			)
 		elseif record_has_nested(decl) then
 			-- the record is made first and then what is in it, the types in it can refer to each other through it
@@ -837,9 +919,13 @@ do -- declarations
 			local metamethods = {}
 			local declared = {}
 
-			for _, item in ipairs(decl.items) do
+			for _, item in ipairs(extended_first(decl.items)) do
 				if is_node(item) then
+					-- type Node = Node in a record is the Node outside of it
+					if item.kind == "alias" then frame.names[item.name] = nil end
+
 					declaration_lines(T, item, path .. "." .. item.name, lines)
+					frame.names[item.name] = item.entry
 					item.entry.done = true
 				elseif item.metamethod then
 					table_insert(metamethods, {item.name, type_text(T, item.type.teal)})
@@ -889,6 +975,7 @@ do -- declarations
 
 		pop(T)
 		T.self_path = previous_self
+		T.self_entry = previous_self_entry
 
 		if decl.kind == "record" and (decl.scope == "global" or (decl.scope == "local" and is_used(entry, decl))) then
 			local runtime = runtime_table(decl)
@@ -932,11 +1019,14 @@ do -- declarations
 				pop(T)
 				table_insert(
 					lines,
-					"local function " .. decl.name .. "<|" .. typeargs_text(T, decl.typeargs) .. "|> return " .. str .. " end"
+					header(decl.entry, decl, path) .. "function<|" .. typeargs_text(T, decl.typeargs) .. "|> return " .. str .. " end"
 				)
 			else
-				table_insert(lines, header(decl.entry, decl, path) .. type_text(T, decl.type.teal))
 				local t = decl.type.teal
+				-- type V = other.V is V, generic or not
+				T.keep_generic = t.kind == "nominal"
+				table_insert(lines, header(decl.entry, decl, path) .. type_text(T, t))
+				T.keep_generic = false
 
 				-- an alias of a record is the record's table too
 				if decl.scope == "local" and t.kind == "nominal" and is_used(decl.entry, decl) then
@@ -1038,8 +1128,27 @@ local function collect_used_names(node--[[#: Node]], out--[[#: Map<|string, true
 	end
 end
 
+-- type F = function<T>(x: T): T is used as F<number> in Teal, which is the function type of a number, so it is a
+-- generic alias of a function type
+local function generic_function_alias(decl)
+	if decl.kind == "alias" and not decl.typeargs and decl.type and decl.type.teal.kind == "function" and decl.type.teal.typeargs then
+		decl.typeargs = decl.type.teal.typeargs
+		decl.type.teal = setmetatable({typeargs = false}, {__index = decl.type.teal})
+	end
+
+	if decl.items then
+		for _, item in ipairs(decl.items) do
+			if is_node(item) then generic_function_alias(item) end
+		end
+	end
+end
+
 local function prescan(T, frame, statements--[[#: List<|Node|>]])
 	frame.used = {}
+
+	for _, st in ipairs(statements) do
+		if st.Type == "statement_teal_type" then generic_function_alias(st) end
+	end
 
 	for _, st in ipairs(statements) do
 		collect_used_names(st, frame.used)
@@ -1066,6 +1175,12 @@ local function prescan(T, frame, statements--[[#: List<|Node|>]])
 			if names and #names > 1 then
 				local entry = frame.names[names[1]]
 				local decl = entry and entry.decl
+
+				-- function Context:f() where local type Context = context.Context is a method of context.Context
+				if decl and decl.kind == "alias" and decl.type.teal.kind == "nominal" then
+					local target = translate.resolve_decl(T, decl.type.teal)
+					decl = type(target) == "table" and target or nil
+				end
 
 				for i = 2, #names - 1 do
 					if not decl or not decl.items then
@@ -1277,7 +1392,7 @@ function translate.Index(files--[[#: Map<|string, Node|>]])
 end
 
 function translate.Translate(root--[[#: Node]], parser--[[#: any]], index--[[#: any]])
-	local T = {index = index or translate.Index({}), frames = {}, parser = parser, self_path = false}
+	local T = {index = index or translate.Index({}), frames = {}, parser = parser, self_path = false, self_entry = false}
 	translate_block(T, root.statements)
 end
 

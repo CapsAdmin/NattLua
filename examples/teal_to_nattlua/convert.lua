@@ -58,6 +58,9 @@ if arg and arg[0] and arg[0]:find("teal_to_nattlua/convert.lua", 1, true) then
 		fs.create_directory_recursive(fs.get_parent_directory(out))
 		fs.write(out, file.code)
 	end
+
+	-- nil is a value of every type in Teal
+	fs.write(dst .. "/nlconfig.lua", "return {analyzer = {implicit_nil = true}}\n")
 end
 
 return convert

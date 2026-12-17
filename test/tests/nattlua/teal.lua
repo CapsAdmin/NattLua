@@ -13,9 +13,9 @@ local function runtime(code)
 	return c:Emit({type_annotations = false, omit_invalid_code = true})
 end
 
--- analyzes the translated Teal code with the NattLua code after it
+-- analyzes the translated Teal code with the NattLua code after it, with nil being a value of every type as in Teal
 local function teal(code, nattlua_code)
-	return analyze(translate(code) .. "\n" .. nattlua_code)
+	return analyze("§analyzer.config.implicit_nil = true\n" .. translate(code) .. "\n" .. nattlua_code)
 end
 
 teal(
@@ -33,7 +33,7 @@ teal(
 	[[
     attest.equal<|tl.LoadMode, "b" | "bt" | "t"|>
     attest.equal<|tl.lol, "b" | "bt" | "t"|>
-    attest.equal<|tl.load_envs, Map<|Map<|any, any|>, string|>|>
+    attest.equal<|tl.load_envs, {[{[any] = any}] = string}|>
 ]]
 )
 teal(
@@ -55,7 +55,7 @@ teal(
     local type LoadFunction = function(...:any): any...
 ]],
 	[[
-    attest.equal(x, _ as List<|string|>)
+    attest.equal(x, _ as {[number] = string})
     attest.equal(y, _ as {string, number, boolean})
     attest.equal<|LoadFunction, Function|>
 ]]
@@ -83,7 +83,7 @@ teal(
     local res = M.parse_input()
 ]],
 	[[
-    attest.equal(res, _ as Map<|string, List<|{count = number, color = string}|>|>)
+    attest.equal(res, _ as {[string] = {[number] = {count = number, color = string}}})
 ]]
 )
 teal(
@@ -108,10 +108,43 @@ teal(
     end
     local n = id(1)
     local s = id("a")
+    -- what is read from an array is what it holds
+    local function first<T>(list: {T}): T
+        return list[1]
+    end
+    local f = first({true})
 ]],
 	[[
     attest.equal(n, _ as number)
     attest.equal(s, _ as string)
+    attest.equal(f, _ as boolean)
+]]
+)
+
+teal(
+	[[
+    local record Node
+        kind: string
+    end
+    local record ast
+        -- the Node outside of the record
+        type Node = Node
+        -- extends what is declared after it
+        record Leaf
+            is Base
+            value: number
+        end
+        interface Base
+            kind: string
+        end
+    end
+    local n: ast.Node
+    local l: ast.Leaf
+]],
+	[[
+    attest.equal(n.kind, _ as string)
+    attest.equal(l.kind, _ as string)
+    attest.equal(l.value, _ as number)
 ]]
 )
 
