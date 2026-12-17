@@ -48,6 +48,24 @@ local function set_contract(val--[[#: TypeObject]], contract--[[#: TypeObject]])
 	val:SetContract(contract)
 end
 
+-- a value of a declared type that is narrower than what it is assigned to is still of its own type, b = a where a is
+-- a T and b is declared as a wider U | nil is the T, also when the two are subsets of each other
+local function is_narrower_value(analyzer--[[#: Analyzer]], val--[[#: TypeObject]], contract--[[#: TypeObject]])--[[#: boolean]]
+	if val.Type ~= "table" then return false end
+
+	local own = val:GetContract()
+
+	if not own or own == val then return false end
+
+	if contract.Type == "deferred" and contract:IsResolved() then contract = contract:Unwrap() end
+
+	for _, member in ipairs(contract.Type == "union" and contract:GetData() or {contract}) do
+		if member ~= own and analyzer.narrowing.Relation(member, own) == "new narrower" then return true end
+	end
+
+	return false
+end
+
 -- type T = deferred declares T before what it is, which assigning T says. What was made with T before has the
 -- deferred, which is what it says from then on
 local function resolve_deferred(existing--[[#: TypeObject | false | nil]], val--[[#: TypeObject]])
@@ -287,6 +305,7 @@ return {
 
 				-- local b: T = a, b is the table that a is, seen through T
 				local lens = false
+				local narrower = false
 
 				if right[left_pos] then
 					local contract = contract
@@ -301,6 +320,7 @@ return {
 						statement.right[left_pos] and
 						statement.right[left_pos].Type ~= "expression_table" and
 						val
+					narrower = is_narrower_value(self, val, contract)
 
 					-- any, or something that can be any, is what the contract says it is
 					if
@@ -320,7 +340,7 @@ return {
 					-- local a: number = 1
 					-- becomes
 					-- local a: number = number
-					elseif not lens then
+					elseif not lens and not narrower then
 						val = val:CopyLiteralness(contract)
 					end
 
@@ -359,9 +379,9 @@ return {
 				end
 
 				-- we set a's contract to be number
-				if lens then
+				if lens and not narrower then
 					val = lens:NewLens(contract)
-				else
+				elseif not narrower then
 					set_contract(val, contract)
 				end
 
@@ -581,6 +601,7 @@ return {
 									statement.right[left_pos] and
 									statement.right[left_pos].Type ~= "expression_table" and
 									val
+								local narrower = is_narrower_value(self, val, contract)
 
 								-- any, or something that can be any, is what the contract says it is
 								if
@@ -596,7 +617,7 @@ return {
 									)
 								then
 									val = type_values.NewValueOfType(self, contract)
-								elseif not lens then
+								elseif not lens and not narrower then
 									val = val:CopyLiteralness(contract)
 								end
 
@@ -607,9 +628,9 @@ return {
 								)
 								analyzer_state.PopCurrentExpression(self)
 
-								if lens then
+								if lens and not narrower then
 									val = lens:NewLens(contract)
-								else
+								elseif not narrower then
 									set_contract(val, contract)
 								end
 							end

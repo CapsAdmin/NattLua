@@ -225,3 +225,17 @@ analyze(
 ]],
 	"string {mismatch} number"
 )
+analyze[[
+    -- a value of a declared type that is narrower than the local it is assigned to is still of its own type
+    local type Type = {typename = string | nil}
+    local type TupleTableType = Type & {types = {[number] = Type | nil} | nil}
+
+    local function f(x: TupleTableType)
+        local t: Type | nil
+        t = x
+        attest.equal(t.types, _ as {[number] = Type | nil} | nil)
+        local y: Type = x
+        attest.equal(y.types, _ as {[number] = Type | nil} | nil)
+        t.types = {}
+    end
+]]
