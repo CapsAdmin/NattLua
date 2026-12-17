@@ -820,9 +820,18 @@ function is_subset_of(
 
 		local a_input = a:GetInputSignature()
 		local b_input = b:GetInputSignature()
+		-- a function that takes fewer parameters ignores the rest of the arguments it is given
+		local max_length = nil--[[# as nil | number]]
 
+		if not a_input.Remainder and not a_input:HasVariadicElement() then
+			local count = #a_input:GetData()
 
-		local ok, reason = shared.IsSubsetOf(a_input, b_input, visited)
+			if count < b_input:GetMinimumLength() or count < #b_input:GetData() then
+				max_length = count
+			end
+		end
+
+		local ok, reason = shared.IsSubsetOf(a_input, b_input, visited, max_length)
 
 		if not ok then
 			return false,

@@ -1215,3 +1215,12 @@ analyze(
 ]],
 	"does not match"
 )
+analyze[[
+    -- a function that takes fewer parameters ignores the rest of the arguments it is given
+    local type CB = function=(number, string, boolean)>(number | nil)
+    local function two(a: number, b: string): number | nil return nil end
+    local function none(): number | nil return nil end
+    local x: CB = two
+    local y: {after = CB} = {after = two}
+    local z: {after = CB} = {after = none}
+]]
