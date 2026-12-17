@@ -165,13 +165,31 @@ analyzer function ipairs(tbl: AnyList)
 	end
 
 	if tbl.Type == "table" and not tbl:IsNumericallyIndexed() then
-		error_handling.Warning(analyzer, {tbl, " is not numerically indexed"})
+		-- a table with fields and a list part, like a node that is a list of nodes, is gone through by its list part
+		local keys = types.Union()
+		local vals = types.Union()
+
+		for _, kv in ipairs((tbl:GetContract() or tbl):GetData()) do
+			if kv.key:IsNumeric() then
+				keys:AddType(kv.key)
+				vals:AddType(kv.val)
+			end
+		end
+
+		if keys:GetCardinality() == 0 then
+			error_handling.Warning(analyzer, {tbl, " is not numerically indexed"})
+			keys = types.Any()
+			vals = types.Any()
+		else
+			vals:RemoveType(types.Nil())
+		end
+
 		local done = 1
 		return function()
 			if done == 3 then return nil end
 
 			done = done + 1
-			return types.Any(), types.Any()
+			return keys, vals
 		end
 	end
 

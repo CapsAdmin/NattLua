@@ -566,14 +566,28 @@ function is_subset_of(
 			end
 
 			if (b--[[# as TTable]]):IsNumericallyIndexed() and not a:IsNumericallyIndexed() then
+				-- a table that has a list part and fields too, like a node that is a list of nodes, is a list. What takes a
+				-- list does not read the fields
+				local list_part = false
+
 				for _, akeyval in ipairs(a:GetData()) do
-					if not akeyval.key:IsNumeric() then
-						return false,
-						error_messages.because(error_messages.subset(a, b), error_messages.key_not_in_contract(akeyval.key, b))
+					if akeyval.key:IsNumeric() then
+						list_part = true
+
+						break
 					end
 				end
 
-				return false, error_messages.subset(a, b)
+				if not list_part then
+					for _, akeyval in ipairs(a:GetData()) do
+						if not akeyval.key:IsNumeric() then
+							return false,
+							error_messages.because(error_messages.subset(a, b), error_messages.key_not_in_contract(akeyval.key, b))
+						end
+					end
+
+					return false, error_messages.subset(a, b)
+				end
 			end
 
 			return true, "all is equal"

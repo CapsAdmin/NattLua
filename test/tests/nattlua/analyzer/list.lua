@@ -72,3 +72,24 @@ analyze[[
     local a: {[number]=string}
     attest.equal(a[1], _ as string)
 ]]
+analyze[[
+    -- a table with fields and a list part is a list to what takes a list
+    local type Node = {kind = string, [number] = number}
+    local n: Node = {kind = "a", 1}
+    table.insert(n, 2)
+
+    local function first(list: {[number] = any}) return list[1] end
+    first(n)
+
+    for i, v in ipairs(n) do
+        attest.equal(i, _ as number)
+        attest.equal(v, _ as number)
+    end
+]]
+analyze(
+	[[
+    local function first(list: {[number] = any}) return list[1] end
+    first(_ as {kind = string})
+]],
+	"has no key number"
+)
