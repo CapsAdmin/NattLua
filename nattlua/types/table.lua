@@ -398,6 +398,14 @@ function META:GetArrayLength()--[[#: TBaseType]]
 	return LNumber(len)
 end
 
+local function has_only_keys_of(self--[[#: TTable]], contract--[[#: TTable]])--[[#: boolean]]
+	for _, keyval in ipairs(self.Data) do
+		if not contract:FindKeyValExact(keyval.key) then return false end
+	end
+
+	return true
+end
+
 function META:FollowsContract(contract--[[#: TTable]])--[[#: (true, nil) | (false, Reason | string)]]
 	-- it is what it is, as it is for every other type (a ref argument is checked against itself)
 	if self == contract then return true end
@@ -449,8 +457,14 @@ function META:FollowsContract(contract--[[#: TTable]])--[[#: (true, nil) | (fals
 				end
 			end
 
-			-- nor an entry of an index when nil is a value of every type, an empty list is a list
-			if not found_anything and not shared.IsNilImplicit() then
+			-- nor an entry of an index when nil is a value of every type, an empty list is a list. An index whose value
+			-- can be nil, like the list of List<|T|>, does not need entries, but a table with keys the contract does not
+			-- have is not one without them
+			if
+				not found_anything and
+				not shared.IsNilImplicit() and
+				not (keyval.val:CanBeNil() and has_only_keys_of(self, contract))
+			then
 				return false, error_messages.table_index(self, required_key)
 			end
 		end

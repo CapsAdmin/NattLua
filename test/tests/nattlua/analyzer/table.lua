@@ -1476,3 +1476,12 @@ analyze(
 ]],
 	"does not match"
 )
+analyze[[
+    -- an index whose value can be nil does not need entries, also in a table with fields
+    local type Output = {[number] = string | nil, y = number | nil}
+    local code: Output | nil
+    code = {y = 1}
+    local function f(o: Output) end
+    f({y = 1})
+]]
+analyze([[local bad: {[number] = string, y = number} = {y = 1}]], "has no key number")
