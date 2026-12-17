@@ -258,7 +258,7 @@ end
 
 -- a table is a subset of one with more fields that can be nil and the other way around, the one that has fields the
 -- other does not is what the other is known to be
-local function more_fields(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#: boolean]]
+local function table_more_fields(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#: boolean]]
 	if old.Type ~= "table" or new.Type ~= "table" then return false end
 
 	-- what a table of a declared type has is what the type says, a guard sees the same table as another type
@@ -274,6 +274,31 @@ local function more_fields(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#:
 
 	for _, keyval in ipairs(new:GetData()) do
 		if not old:FindKeyValExact(keyval.key) then return true end
+	end
+
+	return false
+end
+
+local function has_member(list--[[#: List<|TypeObject|>]], obj--[[#: TypeObject]])--[[#: boolean]]
+	for _, member in ipairs(list) do
+		if member == obj then return true end
+	end
+
+	return false
+end
+
+-- of unions, a member of new with more fields than a member of old that it replaced
+local function more_fields(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#: boolean]]
+	if old.Type ~= "union" and new.Type ~= "union" then return table_more_fields(old, new) end
+
+	local old_members, new_members = members(old), members(new)
+
+	for _, n in ipairs(new_members) do
+		if not has_member(old_members, n) then
+			for _, o in ipairs(old_members) do
+				if not has_member(new_members, o) and table_more_fields(o, n) then return true end
+			end
+		end
 	end
 
 	return false

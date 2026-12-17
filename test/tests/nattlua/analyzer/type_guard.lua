@@ -107,3 +107,26 @@ analyze[[
         local t: Type | nil = val.t
     end
 ]]
+analyze[[
+    -- a guard of a union whose members are subsets of the guarded type and the other way around, as fields that can
+    -- be nil make them, is the guarded type for each of them
+    local type Type = {typename = string | nil}
+    local type GenericType = Type & {typename = "generic" | nil, typeargs = {[number] = Type | nil} | nil}
+    local type RecordLikeType = Type & {fields = {[string] = Type | nil} | nil, meta_fields = {[string] = Type | nil} | nil}
+
+    local function f(rec: GenericType | Type)
+        if (rec as any).fields as rec is RecordLikeType then
+            attest.equal(rec.meta_fields, _ as {[string] = Type | nil} | nil)
+        end
+    end
+]]
+analyze[[
+    -- the right side of and sees what a guard of a union on its left side says
+    local type Type = {typename = string | nil}
+    local type GenericType = Type & {typename = "generic" | nil, typeargs = {[number] = Type | nil} | nil}
+    local type RecordLikeType = Type & {fields = {[string] = Type | nil} | nil, meta_fields = {[string] = Type | nil} | nil}
+
+    local function f(rec: GenericType | Type)
+        local x = ((rec as any).fields as rec is RecordLikeType) and rec.meta_fields
+    end
+]]
