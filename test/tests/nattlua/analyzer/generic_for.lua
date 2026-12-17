@@ -143,3 +143,26 @@ analyze[[
     end
     d({messages = {"x"}})
 ]]
+analyze[[
+    -- a function that returns the iterator, its state and the first control value gives the loop all three
+    local type Block = {[number] = Block | nil}
+
+    local function children_iter(b: Block, at: integer): integer | nil, Block | nil
+        at = at + 1
+        local c = b[at]
+
+        if c then return at, c end
+
+        return nil
+    end
+
+    local function children(b: Block): function=(Block, integer)>(integer | nil, Block | nil), Block, integer
+        return children_iter, b, 0
+    end
+
+    local function walk(b: Block)
+        for idx, child in children(b) do
+            attest.equal(idx, _ as number)
+        end
+    end
+]]

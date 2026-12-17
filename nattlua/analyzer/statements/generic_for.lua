@@ -19,15 +19,30 @@ local math_huge = math.huge
 return {
 	AnalyzeGenericFor = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_generic_for"] ]])
 		local args = analysis.AnalyzeExpressions(self, statement.expressions)
+
+		-- the values of the last expression are the iterator, its state and the first control value, like the
+		-- function, the table and nil of pairs(t), an expression before it gives one value
+		for i, arg in ipairs(args) do
+			if arg.Type == "tuple" then
+				if i == #args then
+					table.remove(args)
+
+					for j = 1, 3 - #args do
+						local val = arg:GetWithNumber(j)
+
+						if not val then break end
+
+						table.insert(args, val)
+					end
+				else
+					args[i] = arg:GetWithNumber(1) or Nil()
+				end
+			end
+		end
+
 		local callable_iterator = table.remove(args, 1)--[[# as TypeObject | nil]]
 
 		if not callable_iterator then return end
-
-		if callable_iterator.Type == "tuple" then
-			callable_iterator = callable_iterator:GetWithNumber(1)
-
-			if not callable_iterator then return end
-		end
 
 		local returned_key = nil--[[# as TypeObject | nil]]
 		local first_arg = args[1]--[[# as TypeObject | nil]]
