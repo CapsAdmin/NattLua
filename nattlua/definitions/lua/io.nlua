@@ -13,6 +13,15 @@ local function check_read_args<|...: ...pattern|>
 		end
 	end
 
+	-- a read that fails returns nil, the message and the error number in place of what it read
+	local count = select<|"#", ...|>
+
+	if count < 1 then out[1] = string | nil end
+
+	if count < 2 then out[2] = string | nil else out[2] = out[2] | string end
+
+	if count < 3 then out[3] = number | nil else out[3] = out[3] | number end
+
 	return table.unpack<|out|>
 end
 

@@ -18,3 +18,10 @@ analyze[[
     attest.equal(copy(_ as any), _ as any)
     attest.equal(copy(_ as {1} | {2}), _ as {1} | {2})
 ]]
+analyze[[
+    -- a read of a file that fails returns nil, the message and the error number
+    local fd = assert(io.open("x", "rb"))
+    local code, err, errno = fd:read("*a")
+    attest.equal(err, _ as string | nil)
+    attest.equal(errno, _ as number | nil)
+]]
