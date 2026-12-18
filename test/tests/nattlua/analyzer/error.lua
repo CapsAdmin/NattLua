@@ -307,3 +307,9 @@ local x = m() or error("never")
 local y = x + 1
 attest.equal(y, 2)
 ]]
+analyze[[
+    -- what was expected is not reported again when the same code reports it twice
+    local t = {}
+    attest.expect_diagnostic<|"error", "{cannot_be_called}"|>
+    t:Missing()
+]]

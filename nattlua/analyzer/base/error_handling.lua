@@ -165,6 +165,18 @@ function error_handling.ReportDiagnostic(
 		level = 1
 	end
 
+	local key = msg_str .. "-" .. (
+			severity or
+			"error"
+		) .. "-" .. (
+			start or
+			0
+		) .. "-" .. (
+			stop or
+			0
+		)
+	self.diagnostics_map = self.diagnostics_map or {}
+
 	if
 		self.expect_diagnostic and
 		self.expect_diagnostic[1] and
@@ -177,26 +189,14 @@ function error_handling.ReportDiagnostic(
 		end
 
 		table.remove(self.expect_diagnostic, 1)
+		-- what was expected is not reported when the same code is analyzed again either
+		self.diagnostics_map[key] = true
 		return
 	end
 
-	do
-		local key = msg_str .. "-" .. (
-				severity or
-				"error"
-			) .. "-" .. (
-				start or
-				0
-			) .. "-" .. (
-				stop or
-				0
-			)
-		self.diagnostics_map = self.diagnostics_map or {}
+	if self.diagnostics_map[key] then return end
 
-		if self.diagnostics_map[key] then return end
-
-		self.diagnostics_map[key] = true
-	end
+	self.diagnostics_map[key] = true
 
 	-- the errors after the first in a function body are mostly caused by it, so they are counted and not reported
 	if severity == "error" and node and self.config.first_error_per_function then
