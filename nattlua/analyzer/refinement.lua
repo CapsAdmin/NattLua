@@ -128,7 +128,7 @@ do
 		local path = parent.children[hash]
 
 		if not path then
-			local data = key:GetData()
+			local data = key.Type ~= "union" and key:GetData()
 			path = {
 				upvalue = parent.upvalue,
 				parent = parent,
@@ -149,6 +149,20 @@ do
 
 		return path
 	end
+end
+
+-- a key that is one of several numbers or strings, like a counter that is 0 the first time around a loop and any
+-- number after it, is where it is kept like a key that is not known
+local function is_key_union(obj--[[#: TypeObject]])--[[#: boolean]]
+	if obj.Type ~= "union" or obj:IsEmpty() then return false end
+
+	for _, member in ipairs(obj:GetData()) do
+		if member.Type ~= "string" and member.Type ~= "number" and member.Type ~= "range" then
+			return false
+		end
+	end
+
+	return true
 end
 
 -- the path an expression is, when it is a variable or a constant field of one. In the body of a function that a call
@@ -226,7 +240,8 @@ function M.PathOf(
 				(
 					obj.Type == "string" or
 					obj.Type == "number" or
-					obj.Type == "any"
+					obj.Type == "any" or
+					is_key_union(obj)
 				)
 				and
 				-- a key that is not known is where it is kept, see TNumber:GetHashForMutationTracking
@@ -238,7 +253,15 @@ function M.PathOf(
 			end
 		end
 
-		if not key or key.Type ~= "string" and key.Type ~= "number" and key.Type ~= "any" then return nil end
+		if
+			not key or
+			key.Type ~= "string" and
+			key.Type ~= "number" and
+			key.Type ~= "any" and
+			not is_key_union(key)
+		then
+			return nil
+		end
 
 		return M.FieldPath(parent--[[# as Path]], key, key_path and key_path.name)
 	end

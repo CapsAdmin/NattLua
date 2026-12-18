@@ -870,3 +870,15 @@ analyze[[
 		end
 	end
 ]]
+
+test("t[k] is narrowed when k is one of several numbers", function()
+	applied[[
+		local function f(k: 0 | number, op: 2)
+			local t = {}
+			if math.random() > 0.5 then t[k] = op end
+
+			if t[k] then attest.equal(t[k], 2) end
+		end
+		f(_ as 0 | number, 2)
+	]]
+end)
