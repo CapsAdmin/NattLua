@@ -382,21 +382,27 @@ function META:GetArrayLength()--[[#: TBaseType]]
 	local data_len = #data
 
 	for i = 1, data_len do
-		local kv = data[i]
+		local key = data[i].key
 
-		if (kv.key--[[# as any]]):IsNumeric() then
-			if kv.key:IsLiteral() then
-				-- TODO: not very accurate
-				if kv.key.Type == "range" then return kv.key:Copy() end
+		if key.Type == "range" then
+			-- TODO: not very accurate
+			if key:IsLiteral() then return key:Copy() end
 
-				if len + 1 == kv.key:GetData() then
-					len = kv.key:GetData()
-				else
-					break
-				end
+			return key
+		elseif key.Type == "number" then
+			local n = key:GetData()
+
+			if not n then return key end
+
+			if len + 1 == n then
+				len = n
 			else
-				return kv.key
+				break
 			end
+		elseif key.Type == "union" and key:IsNumeric() then
+			if not key:IsLiteral() then return key end
+
+			break
 		end
 	end
 
