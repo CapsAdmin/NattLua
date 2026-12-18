@@ -1253,14 +1253,33 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					else
 						check = true
 
-						if reason then table.insert(errors, reason) end
+						if reason then
+							-- why it does not fit the tuple that its first value fits is what explains it best
+							local first_value = (output--[[# as TTuple]]):GetWithNumber(1)
+							local first_contract = contract:GetWithNumber(1)
+
+							if
+								first_value and
+								first_contract and
+								shared.IsSubsetOf(first_value, first_contract)
+							then
+								table.insert(errors, 1, reason)
+							else
+								table.insert(errors, reason)
+							end
+						end
 					end
 				end
 
 				if check then
-					for _, error in ipairs(errors) do
-						error_handling.Error(self, error)
-					end
+					-- the values do not fit any of the tuples, it is reported where they are returned
+					analyzer_state.PushCurrentStatement(self, function_node)
+					analyzer_state.PushCurrentExpression(self, function_node.expressions and function_node.expressions[1] or function_node)
+					local reason = errors[1]
+					local msg = error_messages.subset(output, output_signature)
+					error_handling.Error(self, reason and error_messages.because(msg, reason) or msg)
+					analyzer_state.PopCurrentExpression(self)
+					analyzer_state.PopCurrentStatement(self)
 				end
 			else
 				local check = true

@@ -1023,6 +1023,18 @@ test("a special field read at runtime is an error", function()
 	equal(d.msg, "the special field \"@SelfArgument\" is only known to the typesystem, read it with local type")
 end)
 
+test("values that fit none of the tuples a function returns are reported where they are returned", function()
+	local d = only[=[
+		local function f(x: string | nil): (true, nil) | (nil, string)
+			if math.random() > 0.5 then return nil, x end
+			return true
+		end
+		f("a")
+	]=]
+	equal(d.msg, phrased("(nil, nil | string) {mismatch} (nil, string) | (true, nil) {because} nil {mismatch} string"))
+	equal(d.text, "nil")
+end)
+
 test("a special field of a function that is not a type does not exist", function()
 	local d = only[=[
 		local function f() end
