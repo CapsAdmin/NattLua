@@ -10,6 +10,7 @@ local BinaryCustom = require("nattlua.analyzer.operators.binary").BinaryCustom
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
+local scopes = require("nattlua.analyzer.base.scopes")
 local True = require("nattlua.types.symbol").True
 local Number = require("nattlua.types.number").Number
 local LNumber = require("nattlua.types.number").LNumber
@@ -169,6 +170,21 @@ return {
 			control_flow.PushBreakUncertainty(self, loop_scope, true)
 			variables.CreateLocalValue(self, statement.identifiers[1].value:GetValueString(), init, nil, statement.identifiers[1])
 			control_flow.AnalyzeStatements(self, statement.statements)
+
+			if self._continue_ then self._continue_ = nil end
+
+			-- the first time was analyzed with what the variables are before the loop, the next times start with
+			-- what it wrote, like a counter that is not 0 anymore. A break that is certain ends it the first time
+			local certain_break = control_flow.DidBreakForLoop(self, loop_scope)
+
+			if not certain_break and not scopes.GetScope(self):DidCertainReturn() then
+				control_flow.ClearBreak(self)
+				variables.CreateLocalValue(self, statement.identifiers[1].value:GetValueString(), init, nil, statement.identifiers[1])
+				control_flow.AnalyzeStatements(self, statement.statements)
+
+				if self._continue_ then self._continue_ = nil end
+			end
+
 			control_flow.PopBreakUncertainty(self)
 			analyzer_state.PopUncertainLoop(self)
 		end

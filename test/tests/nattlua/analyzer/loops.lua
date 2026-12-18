@@ -364,3 +364,41 @@ for _, loop in ipairs({
 	assert(#analyzer.break_states == 0, loop .. ": a break is left")
 	assert(#analyzer.outer_break_states == 0, loop .. ": an outer break is left")
 end
+test("a loop that runs any number of times is analyzed again with what it wrote", function()
+	equal(#diagnose[[
+    -- a loop that runs any number of times is not only its first time around, a counter is not 0 the next times
+    local function get(): number return math.random(20) end
+    local function f(n: number)
+        local i = 0
+        while i < n do
+            if get() < 16 then
+                i = i + 1
+            else
+                if i == 0 then return "first" end
+                i = i + 2
+            end
+        end
+    end
+    f(_ as number)
+
+    local function g(ops: {[number] = number}, n: number)
+        local position = 0
+        local t = {}
+
+        for i = 1, n do
+            local op = ops[i]
+
+            if op == 1 then
+                position = position + op
+            elseif op == 2 then
+                if not t[position] then
+                    t[position] = op
+                else
+                    t[position] = t[position] + op
+                end
+            end
+        end
+    end
+    g({1, 2, 3}, 3)
+]], 0)
+end)

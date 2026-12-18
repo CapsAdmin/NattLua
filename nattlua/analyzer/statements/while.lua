@@ -133,6 +133,7 @@ return {
 			end
 
 			-- Re-analyze with same context as initial analysis
+			local next_refined = self.narrowing:BeginExpression(self, statement.expression)
 			obj = self:AnalyzeConditionalExpression(statement.expression)
 
 			if obj:IsCertainlyFalse() then
@@ -146,8 +147,22 @@ return {
 			end
 
 			if obj:IsUncertain() then
-				if count == 1 and not loop_scope.AnyNumberOfTimes then
-					analyze_next_times(self, statement, loop_scope)
+				if count == 1 then
+					if loop_scope.AnyNumberOfTimes then
+						-- a loop that runs any number of times from the start was analyzed with what the variables are
+						-- before it, the next times start with what it wrote, like a counter that is not 0 anymore
+						if next_refined then
+							self.narrowing:ApplyCondition(self, next_refined, "while", true, false)
+						end
+
+						clear_unreachable(statement.statements)
+						control_flow.AnalyzeStatements(self, statement.statements)
+						control_flow.ClearBreak(self)
+
+						if self._continue_ then self._continue_ = nil end
+					else
+						analyze_next_times(self, statement, loop_scope)
+					end
 				end
 
 				break
