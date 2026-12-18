@@ -67,9 +67,8 @@ function M.FindUpvalue(token--[[#: Token]])
 		if #types > 0 then
 			for i = #types, 1, -1 do
 				local v = types[i]
-				local upvalue = (v.Type == "upvalue" and v) or (v.GetUpvalue and v:GetUpvalue())
-
-				if upvalue then return upvalue end
+				-- not the variable of a value, which can be the one it was given from (foo = x has the value of x)
+				if v.Type == "upvalue" then return v end
 			end
 		end
 

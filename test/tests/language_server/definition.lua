@@ -77,12 +77,28 @@ local cases = {
 		main = "$foo = 1\nfoo = 2\nprint(^foo)\n",
 	},
 	{
+		name = "a global that is given the value of a local, and not the local",
+		main = "local x = 1\n$foo = x\nprint(^foo)\n",
+	},
+	{
+		name = "a local that is given the value of another local, and not the other local",
+		main = "local x = 1\nlocal $y = x\nprint(^y)\n",
+	},
+	{
+		name = "a local that is given the value of a parameter, and not the parameter",
+		main = "local function f(p: number)\n\tlocal $y = p\n\treturn ^y\nend\n",
+	},
+	{
 		name = "the variable of a numeric for loop",
 		main = "for $i = 1, 2 do\n\tprint(^i)\nend\n",
 	},
 	{
 		name = "the variable of a generic for loop",
 		main = "for _, $v in ipairs({1, 2}) do\n\tprint(^v)\nend\n",
+	},
+	{
+		name = "a local that a condition narrowed",
+		main = "local $x = _ as number | nil\nif x then\n\tprint(^x)\nend\n",
 	},
 }
 
