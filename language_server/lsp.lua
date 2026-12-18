@@ -1346,7 +1346,8 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 
 	if #text > 1000 then text = text:sub(1, 1000) .. "..." end
 
-	local upvalue = obj:GetUpvalue()
+	-- the variable of the token, and not of the value, which can be the one it was given from (foo = x)
+	local upvalue = token_info.FindUpvalue(data.token)
 
 	if data.token.type == "letter" and not token_info.IsKeyword(data.token) then
 		local kind = ""

@@ -2774,15 +2774,6 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 			if node and node.GetStartStop then return return_definition(node) end
 		end
 
-		do
-			local upvalue = typ.GetUpvalue and typ:GetUpvalue()
-
-			if upvalue then
-				local node = self:NodeToType(upvalue)
-
-				if node and node.GetStartStop then return return_definition(node) end
-			end
-		end
 
 		::next_type::
 	end
@@ -3275,6 +3266,32 @@ function META:GetReferences(
 		if #references > 0 then return references end
 	end
 
+	-- a global is the names that are not a variable or a field, in every file
+	if not upvalue and not is_field and token.type == "letter" and not token_info.IsKeyword(token) then
+		local references = {}--[[# as List<|Token|>]]
+		local name = token:GetValueString()
+		local declaration = include_declaration == false and
+			self:NodeToType(analyzer_state.GetGlobalKey("runtime", name))
+		local declared = declaration and declaration.value
+
+		for _, data in pairs(self.LoadedFiles) do
+			for _, v in ipairs(data.tokens) do
+				if
+					v.type == "letter" and
+					v:GetValueString() == name and
+					not is_field_name(v) and
+					not token_info.FindUpvalue(v)
+					and
+					v ~= declared
+				then
+					table.insert(references, v)
+				end
+			end
+		end
+
+		if #references > 0 then return references end
+	end
+
 	if is_field then
 		local references = {}--[[# as List<|Token|>]]
 
@@ -3295,10 +3312,8 @@ function META:GetReferences(
 
 	for _, obj in ipairs(types) do
 		local node
-		local upvalue = (obj.Type == "upvalue" and obj) or (obj.GetUpvalue and obj:GetUpvalue())
-
-		if upvalue then
-			node = self:NodeToType(upvalue)
+		if obj.Type == "upvalue" then
+			node = self:NodeToType(obj)
 		elseif obj.GetFunctionBodyNode and obj:GetFunctionBodyNode() then
 			node = obj:GetFunctionBodyNode()
 		elseif self:NodeToType(obj) then

@@ -237,6 +237,20 @@ test("a hover is the declaration of what is hovered, and the compiler's view onl
 	end, {env = {NATTLUA_LSP_DEBUG_HOVER = "1"}})
 end)
 
+test("a hover of a global that is given the value of a variable does not say it is that variable", function()
+	local text = "local x = 1\nfoo = x\nprint(foo)\nlocal function f(p: number)\n\tbar = p\n\treturn bar\nend\n"
+
+	session(function(client)
+		local document = open(client, "main.nlua", text)
+
+		for _, case in ipairs{{"print(|foo", "foo"}, {"return |bar", "bar"}} do
+			local result = client:Request("textDocument/hover", at(document, case[1]))
+			local value = result.contents and result.contents.value
+			assert(value and value:find("```lua\n" .. case[2] .. ": ", 1, true) == 1, tostring(value))
+		end
+	end)
+end)
+
 test("an error that is still there after the text is changed is never reported as gone", function()
 	session(function(client)
 		local document = open(client, "main.nlua", "local b: string = 1\n")
@@ -504,6 +518,27 @@ test("the references of a local function without the declaration are where it is
 		end
 
 		assert(#result == 2, "the two calls are expected: " .. json_of(result))
+	end)
+end)
+
+test("the references of a global are its names, and not the variable it was given the value of", function()
+	session(function(client)
+		local text = "local x = 1\nfoo = x\nprint(foo)\n"
+		local document = open(client, "main.nlua", text)
+		local params = at(document, "print(|foo")
+		params.context = {includeDeclaration = true}
+		local result, err = client:Request("textDocument/references", params)
+		assert(not err, json_of(err))
+
+		for _, location in ipairs(result) do
+			assert(A.TextOfRange(text, location.range) == "foo", "a reference is of '" .. A.TextOfRange(text, location.range) .. "'")
+		end
+
+		assert(#result == 2, "the two names are expected: " .. json_of(result))
+		params.context = {includeDeclaration = false}
+		local result, err = client:Request("textDocument/references", params)
+		assert(not err, json_of(err))
+		assert(#result == 1 and result[1].range.start.line == 2, "only where it is read is expected: " .. json_of(result))
 	end)
 end)
 
