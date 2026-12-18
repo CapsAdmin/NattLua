@@ -659,8 +659,8 @@ local function BinaryWithUnion(
 						by_world[i] = world:Simplify()
 					end
 
-					-- every world of an any is any, and the any is the one every Any() gives, which is not of this operation
-					if result.Type ~= "any" then self.narrowing:TagWorldValues(result, fact, by_world) end
+					-- a result that can be shared, like the any of Any(), is not of this operation
+					if not result:IsShareable() then self.narrowing:TagWorldValues(result, fact, by_world) end
 
 					return result
 				end

@@ -84,6 +84,12 @@ return function()
 		return nil
 	end
 
+	-- whether a value of the kind can be one that everything that asks for it is given (Any(), Nil()), which is not
+	-- written to: what is of a variable or of an operation is a copy of it
+	function META:IsShareable()--[[#: boolean]]
+		return false
+	end
+
 	do
 		function META:IsLiteral()--[[#: boolean]]
 			return false

@@ -39,6 +39,10 @@ function META:IsNil()
 	return false
 end
 
+function META:IsShareable()
+	return true
+end
+
 function META:CanBeNil()
 	return true
 end

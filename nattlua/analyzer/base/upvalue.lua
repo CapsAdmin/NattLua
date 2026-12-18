@@ -106,13 +106,13 @@ do
 		local other = val:GetUpvalue()
 
 		-- a value that is of another variable, like the any of a tuple that two are given, is one of its own for this one,
-		-- what the other is narrowed to is not what this is. A table or a function is the same one for both. An any that is
-		-- of no variable is the one every Any() gives
+		-- what the other is narrowed to is not what this is. A table or a function is the same one for both. One that can
+		-- be shared, like the any of Any(), is not written to
 		if
 			other ~= self and
 			(
 				other or
-				val.Type == "any"
+				val:IsShareable()
 			)
 			and
 			val.Type ~= "table" and
