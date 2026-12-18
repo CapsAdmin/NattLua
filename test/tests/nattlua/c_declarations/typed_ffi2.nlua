@@ -189,3 +189,10 @@ do
 	attest.equal(big[j], _ as number)
 end
 
+do
+	-- self in the types of what is called is not the table the call is made in the constructor of
+	local V = ffi.typeof("struct { double x; }")
+	local type T = {a = number, v = any}
+	local t: T = {a = 1, v = V(1)}
+	attest.equal(t.a, 1)
+end

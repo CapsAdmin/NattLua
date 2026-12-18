@@ -539,7 +539,15 @@ end
 
 	function call_operator.Call(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]], call_node--[[#: Node | nil]], not_recursive_call--[[#: boolean | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 		analyzer_state.PushCurrentExpression(self, call_node)
+		-- self in the types of the function is not the table that the call is made in the constructor of. An analyzer
+		-- function like CurrentType<|"table"|> is about where it is called
+		local barrier = not (obj.Type == "function" and obj:GetAnalyzerFunction())
+
+		if barrier then analyzer_state.PushCurrentType(self, "table", nil) end
+
 		local ret, err = call(self, obj, input, call_node, not_recursive_call)
+
+		if barrier then analyzer_state.PopCurrentType(self, "table") end
 		analyzer_state.PopCurrentExpression(self)
 		return ret, err
 	end
