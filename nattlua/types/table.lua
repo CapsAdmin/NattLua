@@ -1050,11 +1050,44 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 		local source = key.LengthSourceTable
 		local is_bounded = source and source == self
 
-		if len == math_huge or len == -math_huge then
-			if not is_bounded then union:AddType(Nil()) end
+		local is_infinite = len == math_huge or len == -math_huge
+
+		-- too many keys to look up one by one, so it is what every key that can be in the range has
+		if is_infinite or len > 100 then
+			local covered = false
+			-- literal keys that are every whole number of the range cover it too, like a table filled in a loop
+			local literal_keys = {}
+			local literal_count = 0
 
 			for _, keyval in ipairs(self.Data) do
-				if keyval.key.Type == "number" then
+				local overlaps = false
+
+				-- a key that is one of several numbers, like the size of an array that is not known, is each of them
+				for _, k in ipairs(keyval.key.Type == "union" and keyval.key:GetData() or {keyval.key}) do
+					if k.Type == "number" then
+						if k:IsLiteral() then
+							local n = k:GetData()--[[# as number]]
+
+							if n >= min and n <= max then
+								overlaps = true
+
+								if n % 1 == 0 and not literal_keys[n] then
+									literal_keys[n] = true
+									literal_count = literal_count + 1
+								end
+							end
+						else
+							overlaps = true
+							covered = true
+						end
+					elseif k.Type == "range" then
+						if k:GetMin() <= max and k:GetMax() >= min then overlaps = true end
+
+						if k:GetMin() <= min and k:GetMax() >= max then covered = true end
+					end
+				end
+
+				if overlaps then
 					local val = keyval.val
 
 					-- Strip nil from the value when access is bounded by #table
@@ -1067,10 +1100,13 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 				end
 			end
 
+			if not is_infinite and min % 1 == 0 and literal_count == max - min + 1 then covered = true end
+
+			-- an infinite range is never covered, what is known of a table is not all of its keys
+			if not is_bounded and (is_infinite or not covered) then union:AddType(Nil()) end
+
 			return union
 		end
-
-		if len > 100 then return Any() end
 
 		for i = min, max do
 			local res, reason = self:Get(LNumber(i))
@@ -1585,11 +1621,13 @@ do
 					(self:GetAnalyzerEnvironment() == "runtime" or owner.is_value_of_type)
 
 				-- a table that has no contract has the entry of a wide key, [string] = 1, if it
-				-- was set for some key, a variable that is a string might not be that key
+				-- was set for some key, a variable that is a string might not be that key. Get says that
+				-- of a range of numbers already, by the keys that are in it
 				if
 					not owner:GetContract() and
 					self:GetAnalyzerEnvironment() == "runtime" and
 					not key:IsLiteral() and
+					key.Type ~= "range" and
 					not val:CanBeNil()
 				then
 					val = Union({val, Nil()})

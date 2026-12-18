@@ -1509,3 +1509,33 @@ analyze[[
     end
     f(1, 2)
 ]]
+analyze[[
+    -- a range key that is partly outside of a range key, or too long to look up key by key,
+    -- has what the keys in it have
+    local type T = {[0 .. 2] = number}
+    attest.equal<|T[-inf .. 2], nil | number|>
+    local type Big = {[0 .. 287] = string}
+    attest.equal<|Big[0 .. 287], string|>
+    attest.equal<|Big[0 .. 300], nil | string|>
+    local type Lit = {[1] = "a", [500] = "b"}
+    attest.equal<|Lit[0 .. 200], nil | "a"|>
+]]
+analyze[[
+    -- a key that is one of several numbers is each of them
+    local type U = {[0 | number] = string}
+    attest.equal<|U[0 .. inf], nil | string|>
+    attest.equal<|U[0 .. 300], string|>
+]]
+analyze[[
+    -- literal keys that are every number of a range cover it, one that is missing does not
+    local map = {}
+    local function a() return 1 end
+    for i = 0, 255 do map[i] = a end
+    local function byte(): 0 .. 255 return 1 end
+    attest.equal(map[byte()], a)
+    map[byte()]()
+
+    local partial = {}
+    for i = 0, 254 do partial[i] = "x" end
+    attest.equal(partial[byte()], _ as nil | "x")
+]]
