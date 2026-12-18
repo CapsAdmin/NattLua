@@ -661,7 +661,11 @@ return {
 					if val and val.Type == "upvalue" and statement.right and statement.right[left_pos] then
 						self.narrowing:StoreCopyFact(self, refinement.RootPath(val), statement.right[left_pos])
 					end
-					analyzer_state.MapTypeToNode(self, val, exp_key)
+					if val and val.Type == "upvalue" then
+						analyzer_state.MapTypeToNode(self, val, exp_key)
+					elseif val then
+						analyzer_state.MapGlobalToNode(self, current_environment.GetCurrentAnalyzerEnvironment(self), exp_key.value:GetValueString(), exp_key)
+					end
 
 					if false and val then
 						-- this is used for tracking function dependencies

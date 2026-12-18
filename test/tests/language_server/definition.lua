@@ -2,8 +2,9 @@ _G.TEST = true
 local EditorHelper = require("language_server.editor_helper")
 local fs = require("nattlua.other.fs")
 -- the definition of a field is where it is said what it is: the name in the type, or in the table when it is made, or
--- where it is first written. Each case is the text with the cursor at ^ and the place that is gone to at $ (in the
--- file that has it, which is main.nlua if it is not said)
+-- where it is first written. A global is where it is first given a value, whatever the value is. Each case is the text
+-- with the cursor at ^ and the place that is gone to at $ (in the file that has it, which is main.nlua if it is not
+-- said)
 local cases = {
 	{
 		name = "a string that is the key of a field in a constructor",
@@ -46,6 +47,34 @@ local cases = {
 		lib = "local lib = {}\ntype lib.Config = {$size = number}\nfunction lib.make(c: lib.Config) return c.size end\nreturn lib\n",
 		main = "local lib = import(\"./lib.nlua\")\nprint(lib.make({^size = 3}))\n",
 		open_all = true,
+	},
+	{
+		name = "a global that is given a number",
+		main = "$foo = 1\nprint(^foo)\n",
+	},
+	{
+		name = "a global that is given a string",
+		main = "$foo = \"s\"\nprint(^foo)\n",
+	},
+	{
+		name = "a global that is given a table",
+		main = "$foo = {}\nprint(^foo)\n",
+	},
+	{
+		name = "a global that is given a function",
+		main = "$foo = function() end\n^foo()\n",
+	},
+	{
+		name = "a global that is given an any, which other values are too",
+		main = "$foo = _ as any\nlocal bar = _ as any\nprint(^foo, bar)\n",
+	},
+	{
+		name = "a global that is given a value of a type",
+		main = "$foo = _ as number\nprint(^foo)\n",
+	},
+	{
+		name = "a global is where it is first given a value",
+		main = "$foo = 1\nfoo = 2\nprint(^foo)\n",
 	},
 }
 

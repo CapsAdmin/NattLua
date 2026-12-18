@@ -2706,6 +2706,13 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 
 			return declaration
 		end
+
+		-- a global is declared where it is first given a value
+		local name = token:GetValueString()
+		local node = self:NodeToType(analyzer_state.GetGlobalKey("runtime", name)) or
+			self:NodeToType(analyzer_state.GetGlobalKey("typesystem", name))
+
+		if node then return return_definition(node) end
 	end
 
 	local all_types = token_info.FindType(token)

@@ -94,6 +94,30 @@ function analyzer_state.MapTypeToNode(self--[[#: Analyzer]], typ, node--[[#: Nod
 	if node.AssociateType then node:AssociateType(typ) end
 end
 
+do
+	-- a global has no variable and its values are not its own, it is mapped by a key of its name. The keys are the same
+	-- for every analyzer, the base environment and the documents of the language server map to the same ones
+	local keys = {runtime = {}, typesystem = {}}
+
+	function analyzer_state.GetGlobalKey(env--[[#: "runtime" | "typesystem"]], name--[[#: string]])--[[#: {name = string}]]
+		local key = keys[env][name]
+
+		if not key then
+			key = {name = name}
+			keys[env][name] = key
+		end
+
+		return key
+	end
+
+	-- where a global is first given a value, which is where it is declared
+	function analyzer_state.MapGlobalToNode(self--[[#: Analyzer]], env--[[#: "runtime" | "typesystem"]], name--[[#: string]], node--[[#: Node]])
+		local key = analyzer_state.GetGlobalKey(env, name)
+
+		if not self.type_to_node[key] then self.type_to_node[key] = node end
+	end
+end
+
 function analyzer_state.GetTypeToNodeMap(self--[[#: Analyzer]])
 	return self.type_to_node
 end
