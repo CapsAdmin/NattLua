@@ -367,6 +367,17 @@ function Binary(
 
 		return logical_cmp_cast(shared.LogicalComparison(l, r, op, current_environment.GetCurrentAnalyzerEnvironment(self)))
 	elseif op == "." or op == ":" then
+		-- x.@Name is what the analyzer knows of x, at runtime it would be a field that the emitted code can not read
+		if
+			op == "." and
+			r.Type == "string" and
+			r:IsLiteral() and
+			r:GetData():sub(1, 1) == "@" and
+			current_environment.IsRuntime(self)
+		then
+			return false, error_messages.special_field_at_runtime(r)
+		end
+
 		return self:IndexOperator(l, r)
 	elseif op == "?." then
 		-- Safe navigation: if l is nil, return nil; otherwise, index into l

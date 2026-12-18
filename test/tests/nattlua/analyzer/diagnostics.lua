@@ -1014,6 +1014,15 @@ test("the special fields of a function are types", function()
 	equal(#diagnostics, 0)
 end)
 
+test("a special field read at runtime is an error", function()
+	local d = only[=[
+		local META = {}
+		type META.@SelfArgument = {a = number}
+		local self_type = META.@SelfArgument
+	]=]
+	equal(d.msg, "the special field \"@SelfArgument\" is only known to the typesystem, read it with local type")
+end)
+
 test("a special field of a function that is not a type does not exist", function()
 	local d = only[=[
 		local function f() end

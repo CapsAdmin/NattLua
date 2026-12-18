@@ -178,6 +178,10 @@ function error_messages.unknown_special_field(key--[[#: any]])--[[#: Reason]]
 	return {"the special field", key, phrases.does_not_exist}
 end
 
+function error_messages.special_field_at_runtime(key--[[#: any]])--[[#: Reason]]
+	return {"the special field", key, "is only known to the typesystem, read it with local type"}
+end
+
 function error_messages.table_value(reason--[[#: Reason | string]])
 	if error_messages.quiet then return QUIET end
 
