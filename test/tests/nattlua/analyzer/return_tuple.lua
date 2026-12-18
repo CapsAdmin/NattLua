@@ -157,3 +157,16 @@ analyze[[
     attest.equal(f(), _ as string | nil, _ as number | nil)
     attest.equal(select(2, g(1, 2)), _ as string)
 ]]
+analyze[[
+    -- a type of one name keeps the tuples of a union, so it can be a return type
+    local type Result = (string, nil) | (nil, string)
+    attest.equal<|Result, (string, nil) | (nil, string)|>
+
+    local function f(x: number): Result
+        if x > 1 then return nil, "err" end
+        return "ok"
+    end
+
+    local a, b = f(_ as number)
+    if not a then attest.equal(b, _ as string) end
+]]

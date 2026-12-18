@@ -201,8 +201,16 @@ return {
 						end
 					end
 				elseif obj.Type == "union" then
-					-- if the union is empty or has no tuples, just assign it
-					if obj:IsEmpty() or not obj:HasTuples() then
+					-- if the union is empty or has no tuples, just assign it. A type of one name is the union as it is,
+					-- like local type Result = (T, nil) | (nil, string) used as a return type
+					if
+						obj:IsEmpty() or
+						not obj:HasTuples() or
+						(
+							current_environment.IsTypesystem(self) and
+							#statement.left == 1
+						)
+					then
 						right[right_pos] = obj
 					else
 						local source = false
