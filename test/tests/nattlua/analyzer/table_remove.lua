@@ -31,3 +31,14 @@ test("table.remove recursive path traversal", function()
 		attest.equal(data2.x.y, "final")
 	]]
 end)
+
+test("the length of a list does not change what is removed from it later", function()
+	analyze[[
+		local a = _ as List<|string|>
+		local n = #a
+		attest.equal(table.remove(a), _ as nil | string)
+		local b = _ as List<|string|>
+
+		if #b == 0 then attest.equal(table.remove(b), _ as nil | string) end
+	]]
+end)

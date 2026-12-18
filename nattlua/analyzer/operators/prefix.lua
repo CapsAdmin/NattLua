@@ -113,6 +113,8 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Nodes["expression_pr
 			local len = mutator_helpers.GetArrayLengthFromTable(analyzer, r)
 
 			if len.Type == "number" or len.Type == "range" then
+				-- the length can be one that is not only of this table, like a number that is shared
+				len = len:Copy()
 				-- Tag with the contract table if it exists, since Get() is called on the contract
 				local contract = r:GetContract()
 

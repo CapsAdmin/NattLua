@@ -106,6 +106,7 @@ return {
 				-- Carry LengthSourceTable from the init expression to the loop variable
 				-- so that bounded table access (e.g. t[i] where i comes from #t) can skip nil
 				if init.LengthSourceTable then
+					i = i:Copy()
 					i.LengthSourceTable = init.LengthSourceTable
 				end
 
