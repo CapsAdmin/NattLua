@@ -53,3 +53,26 @@ analyze(
 analyze([[
     undeclared_global = 1
 ]], nil, "undeclared_global")
+
+-- what is assigned is checked against what the typesystem declares, also after a first value that does not match it
+do
+	local analyzer = analyze(
+		[[
+        type _G.count = number
+        count = "a"
+        count = "b"
+        type _G.count = nil
+    ]],
+		"{mismatch}"
+	)
+	local _, mismatches = diagnostics(analyzer):gsub("error:", "")
+	equal(mismatches, 2)
+end
+
+-- a global of the language is declared by it
+analyze([[
+    print = 1
+]], "1 {mismatch}")
+analyze([[
+    string = nil
+]], "nil {mismatch}")

@@ -576,15 +576,15 @@ return {
 				elseif exp_key.Type == "expression_value" then
 					-- plain assignment: a = 1
 					if current_environment.IsRuntime(self) then -- check for any previous upvalues
-						-- what the variable was declared with says what it can be, not what it is narrowed to here
+						-- what the variable was declared with says what it can be, not what it is narrowed to here, a global is
+						-- declared in the typesystem
 						local upvalue = variables.FindLocalUpvalue(self, key)
 						local contract
 
 						if upvalue then
 							contract = upvalue:GetDeclaredContract()
 						else
-							local existing_value = variables.GetLocalOrGlobalValue(self, key)
-							contract = existing_value and existing_value:GetContract()
+							contract = environment.GetGlobalEnvironment(self, "typesystem"):Get(key)
 						end
 
 						-- nothing, from code that is not reached with any value, is not checked against it

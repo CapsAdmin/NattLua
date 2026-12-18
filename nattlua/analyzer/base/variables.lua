@@ -129,15 +129,11 @@ function variables.SetLocalOrGlobalValue(
 		if not declared then
 			error_handling.Warning(self, error_messages.global_assignment(key, val), node or analyzer_state.GetCurrentStatement(self))
 		elseif not g:Get(key) then
-			-- a global the typesystem declares, like type _G.x = T, is the contract of what is first assigned to it,
-			-- what is assigned later is checked against the contract of that
+			-- a global the typesystem declares, like type _G.x = T, is what is first assigned to it, what is assigned later
+			-- is checked against it when it is assigned
 			local ok, reason = shared.IsSubsetOf(val, declared)
 
-			if ok then
-				val:SetContract(declared)
-			else
-				error_handling.Error(self, reason, node)
-			end
+			if not ok then error_handling.Error(self, reason, node) end
 		end
 	elseif TEST_GARBAGE then
 		TEST_GARBAGE[key] = val
