@@ -262,7 +262,8 @@ local function declaration_of(upvalue--[[#: any]])--[[#: any]]
 
 	local identifier = upvalue:GetIdentifier()
 
-	if identifier and type(identifier) == "table" and identifier.GetStartStop then
+	-- a node, or the token of the name of a local function
+	if identifier and type(identifier) == "table" and (identifier.GetStartStop or identifier.start) then
 		return identifier
 	end
 end
@@ -2703,6 +2704,11 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 
 			if name and name.start and declaration.type_expression then
 				return create_source_node(declaration.Code:GetName(), declaration.Code:GetString(), name.start, name.stop)
+			end
+
+			if not declaration.GetStartStop then
+				local code = declaration.parent.Code
+				return create_source_node(code:GetName(), code:GetString(), declaration.start, declaration.stop)
 			end
 
 			return declaration

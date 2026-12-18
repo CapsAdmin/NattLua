@@ -490,6 +490,23 @@ test("references are all of the places that a variable is used", function()
 	end)
 end)
 
+test("the references of a local function without the declaration are where it is called", function()
+	session(function(client)
+		local text = "local function f() end\nf()\nf()\n"
+		local document = open(client, "main.nlua", text)
+		local params = at(document, "local function |f")
+		params.context = {includeDeclaration = false}
+		local result, err = client:Request("textDocument/references", params)
+		assert(not err, json_of(err))
+
+		for _, location in ipairs(result) do
+			assert(location.range.start.line ~= 0, "the declaration is there when it is not wanted: " .. json_of(result))
+		end
+
+		assert(#result == 2, "the two calls are expected: " .. json_of(result))
+	end)
+end)
+
 test("rename gives the edits that rename a variable and nothing else", function()
 	session(function(client)
 		local text = "local count = 1\nlocal counter = 2\ncount = count + counter\nprint(\"count\", count)\n"

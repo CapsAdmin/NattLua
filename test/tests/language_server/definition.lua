@@ -97,6 +97,14 @@ local cases = {
 		main = "for _, $v in ipairs({1, 2}) do\n\tprint(^v)\nend\n",
 	},
 	{
+		name = "a local function is where its name is",
+		main = "local function $f() end\n^f()\n",
+	},
+	{
+		name = "a local function that calls itself",
+		main = "local function $f(n)\n\tif n > 0 then return ^f(n - 1) end\nend\n",
+	},
+	{
 		name = "a local that a condition narrowed",
 		main = "local $x = _ as number | nil\nif x then\n\tprint(^x)\nend\n",
 	},
