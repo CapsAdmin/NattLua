@@ -576,8 +576,14 @@ return {
 					local result = error_handling.AssertWithNode(self, bop, Binary(self, bop))
 					-- Assign the result back to the variable
 					val = result
-					variables.SetLocalOrGlobalValue(self, key, val, nil, exp_key)
-					analyzer_state.MapTypeToNode(self, val, exp_key)
+					local upvalue = variables.SetLocalOrGlobalValue(self, key, val, nil, exp_key)
+
+					-- the result can be a value that is not only of this (1 + 1 is the 2 every LNumber(2) gives)
+					if upvalue and upvalue.Type == "upvalue" then
+						analyzer_state.MapTypeToNode(self, upvalue, exp_key)
+					elseif upvalue then
+						analyzer_state.MapGlobalToNode(self, current_environment.GetCurrentAnalyzerEnvironment(self), exp_key.value:GetValueString(), exp_key)
+					end
 				elseif exp_key.Type == "expression_value" then
 					-- plain assignment: a = 1
 					if current_environment.IsRuntime(self) then -- check for any previous upvalues
