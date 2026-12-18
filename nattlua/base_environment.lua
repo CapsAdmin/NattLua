@@ -3,7 +3,7 @@
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local Table = require("nattlua.types.table").Table
 local Nil = require("nattlua.types.symbol").Nil
-local LStringNoMeta = require("nattlua.types.string").LStringNoMeta
+local LString = require("nattlua.types.string").LString
 local Any = require("nattlua.types.any").Any
 local LuaTypeFunction = require("nattlua.types.function").LuaTypeFunction
 local VarArg = require("nattlua.types.tuple").VarArg
@@ -75,42 +75,34 @@ local cached_runtime = nil--[[# as any]]
 local cached_typesystem = nil--[[# as any]]
 local cached_node_map = nil--[[# as any]]
 
--- The environments are seeded before the string metatable exists, so these keys are
--- created without one. They are given the string metatable when the environment is complete.
-local function new_bootstrap_key(keys, name--[[#: string]])
-	local key = LStringNoMeta(name)
-	keys[#keys + 1] = key
-	return key
-end
-
-local function seed_bundle_bootstrap_globals(env--[[#: any]], keys--[[#: any]])
+local function seed_bundle_bootstrap_globals(env--[[#: any]])
 	local package_value = Table()
-	package_value:Set(new_bootstrap_key(keys, "loaded"), Table())
-	package_value:Set(new_bootstrap_key(keys, "preload"), Table())
-	package_value:Set(new_bootstrap_key(keys, "config"), Any())
-	package_value:Set(new_bootstrap_key(keys, "path"), Any())
-	package_value:Set(new_bootstrap_key(keys, "cpath"), Any())
-	package_value:Set(new_bootstrap_key(keys, "searchers"), Any())
-	package_value:Set(new_bootstrap_key(keys, "loaders"), Any())
-	package_value:Set(new_bootstrap_key(keys, "searchpath"), Any())
+	package_value:Set(LString("loaded"), Table())
+	package_value:Set(LString("preload"), Table())
+	package_value:Set(LString("config"), Any())
+	package_value:Set(LString("path"), Any())
+	package_value:Set(LString("cpath"), Any())
+	package_value:Set(LString("searchers"), Any())
+	package_value:Set(LString("loaders"), Any())
+	package_value:Set(LString("searchpath"), Any())
 	local import_value = Table()
-	import_value:Set(new_bootstrap_key(keys, "loaded"), Table())
+	import_value:Set(LString("loaded"), Table())
 	-- if imports are not followed, import("path") is just a call that returns something unknown
 	local import_meta = Table()
 	import_meta:Set(
-		new_bootstrap_key(keys, "__call"),
+		LString("__call"),
 		LuaTypeFunction(function()
 			return Any()
 		end, {Any(), VarArg(Any())}, {Any()})
 	)
 	import_value:SetMetaTable(import_meta)
-	env:Set(new_bootstrap_key(keys, "package"), package_value)
-	env:Set(new_bootstrap_key(keys, "import"), import_value)
-	env:Set(new_bootstrap_key(keys, "require"), Any())
-	env:Set(new_bootstrap_key(keys, "getmetatable"), Any())
-	env:Set(new_bootstrap_key(keys, "setmetatable"), Any())
-	env:Set(new_bootstrap_key(keys, "rawget"), Any())
-	env:Set(new_bootstrap_key(keys, "type"), Any())
+	env:Set(LString("package"), package_value)
+	env:Set(LString("import"), import_value)
+	env:Set(LString("require"), Any())
+	env:Set(LString("getmetatable"), Any())
+	env:Set(LString("setmetatable"), Any())
+	env:Set(LString("rawget"), Any())
+	env:Set(LString("type"), Any())
 end
 
 return {
@@ -130,9 +122,8 @@ return {
 		runtime_env:SetMutationLimit(math_huge)
 		local typesystem_env = Table()
 		typesystem_env.string_metatable = Table()
-		local bootstrap_keys = {}
-		seed_bundle_bootstrap_globals(runtime_env, bootstrap_keys)
-		seed_bundle_bootstrap_globals(typesystem_env, bootstrap_keys)
+		seed_bundle_bootstrap_globals(runtime_env)
+		seed_bundle_bootstrap_globals(typesystem_env)
 		compiler:SetEnvironments(runtime_env, typesystem_env)
 		-- Use parent analyzer's config if it exists or just use a fresh analyzer
 		local analyzer
@@ -158,7 +149,7 @@ return {
 			}
 
 			for i = 1, #globals do
-				local key = new_bootstrap_key(bootstrap_keys, globals[i])
+				local key = LString(globals[i])
 				local val = typesystem_env:Get(key)
 
 				if val then runtime_env:Set(key, val) end
@@ -174,13 +165,9 @@ return {
 		end
 
 		typesystem_env.string_metatable:Set(
-			new_bootstrap_key(bootstrap_keys, "__index"),
-			(assert(typesystem_env:Get(LStringNoMeta("string")), "failed to find string table"))
+			LString("__index"),
+			(assert(typesystem_env:Get(LString("string")), "failed to find string table"))
 		)
-
-		for _, key in ipairs(bootstrap_keys) do
-			key:SetMetaTable(typesystem_env.string_metatable)
-		end
 
 		if REUSE then
 			cached_runtime = runtime_env

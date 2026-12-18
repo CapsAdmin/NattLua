@@ -3058,7 +3058,8 @@ do
 
 			return out
 		elseif obj.Type == "string" then
-			return get_key_values(self, obj:GetMetaTable():Get(LString("__index")), scope, runtime)
+			-- the methods of a string are the ones of the environment, this is not in an analysis that has them
+			return get_key_values(self, typesystem_env.string_metatable:Get(LString("__index")), scope, runtime)
 		elseif obj.Type == "tuple" then
 			if runtime then
 				return get_key_values(self, obj:GetFirstValue(), scope, runtime)

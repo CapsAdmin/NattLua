@@ -1,6 +1,6 @@
 _G.TEST = true
 local EditorHelper = require("language_server.editor_helper")
-local LStringNoMeta = require("nattlua.types.string").LStringNoMeta
+local LString = require("nattlua.types.string").LString
 local fs = require("nattlua.other.fs")
 local path_util = require("nattlua.other.path")
 local path = "./test.nlua"
@@ -37,9 +37,9 @@ do
 	local runtime_env, typesystem_env = helper:GetEnvironment()
 
 	for _, env in ipairs({runtime_env, typesystem_env}) do
-		assert(env:Get(LStringNoMeta("type")).Type == "function")
-		assert(env:Get(LStringNoMeta("require")).Type == "function")
-		assert(env:Get(LStringNoMeta("rawget")).Type == "function")
+		assert(env:Get(LString("type")).Type == "function")
+		assert(env:Get(LString("require")).Type == "function")
+		assert(env:Get(LString("rawget")).Type == "function")
 	end
 end
 

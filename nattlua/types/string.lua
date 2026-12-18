@@ -51,7 +51,6 @@ end
 
 function META:Copy()--[[#: TString]]
 	local copy = new(self.Data or nil, self.PatternContract or nil, self.Hash)
-	copy.MetaTable = self:GetMetaTable()
 	copy.Provenance = self.Provenance
 	return copy
 end
@@ -75,24 +74,20 @@ function new(data--[[#: string | nil]], pattern--[[#: string | nil]], hash--[[#:
 		PatternContract = pattern or false,
 		TruthyFalsy = "truthy",
 		Upvalue = false,
-		MetaTable = false,
 		Hash = hash or compute_hash(data, pattern),
 		Provenance = false,
 	}
 end
 
-META:GetSet("MetaTable", false--[[# as TBaseType | false]])
+-- the methods of a string are the ones of the analyzer that asks for them, a string is not of an analyzer. One that
+-- is asked outside of an analysis, like in a test, has none
+function META:GetMetaTable()--[[#: TBaseType | false]]
+	local analyzer = context:GetCurrentAnalyzer()
+	return analyzer and analyzer.default_environment.typesystem.string_metatable or false
+end
 
 function META.New(data--[[#: string | nil]], pattern--[[#: string | nil]])
-	local self = new(data, pattern)
-	-- analyzer might be nil when strings are made outside of the analyzer, like during tests
-	local analyzer = context:GetCurrentAnalyzer()
-
-	if analyzer then
-		self.MetaTable = analyzer.default_environment.typesystem.string_metatable
-	end
-
-	return self
+	return new(data, pattern)
 end
 
 function META:IsLiteral()
@@ -174,11 +169,8 @@ return {
 		cache[str] = obj
 		return obj
 	end,
-	-- the strings have the metatable of the analyzer they were made in, which they keep alive
+	-- a cached string can be given to a variable of an analysis, which it keeps alive
 	ClearConstStringCache = function()
 		cache = {}
-	end,
-	LStringNoMeta = function(data--[[#: string]])
-		return new(data)
 	end,
 }
