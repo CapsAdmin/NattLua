@@ -492,6 +492,33 @@ test("applied, t[k] where k is a variable is narrowed, and not when k is given a
 	]]
 end)
 
+test("applied, t[s.i] where s.i is a field is narrowed, and not when s.i is given another value", function()
+	applied[[
+		local t = {} as {[number] = string | nil}
+
+		local function f(s: {i = number, j = number})
+			if t[s.i] then
+				attest.equal(t[s.i], _ as string)
+				attest.equal(t[s.j], _ as string | nil)
+				local alias = s
+				attest.equal(t[alias.i], _ as string)
+				s.i = s.j
+				attest.equal(t[s.i], _ as string | nil)
+			end
+		end
+	]]
+end)
+
+test("applied, t[f()] is not narrowed, a call can give another value each time", function()
+	applied[[
+		local t = {} as {[number] = string | nil}
+
+		local function f(get: function=()>(number))
+			if t[get()] then attest.equal(t[get()], _ as string | nil) end
+		end
+	]]
+end)
+
 test("type(x) compared with a variable that is a constant narrows x like the constant does", function()
 	local r = refine[[
 		local function f(x: 1 | "1")

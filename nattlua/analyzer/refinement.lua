@@ -122,7 +122,8 @@ do
 		return path
 	end
 
-	function M.FieldPath(parent--[[#: Path]], key--[[#: TypeObject]])--[[#: Path]]
+	-- key_name is the name of the path an unknown key is read through (t[s.i])
+	function M.FieldPath(parent--[[#: Path]], key--[[#: TypeObject]], key_name--[[#: nil | string]])--[[#: Path]]
 		local hash = key:GetHashForMutationTracking()
 		local path = parent.children[hash]
 
@@ -137,7 +138,7 @@ do
 						parent.global and
 						tostring(data) or
 						not data and
-						"[" .. tostring(assert(key:GetUpvalue()):GetKey()) .. "]" or
+						"[" .. (key_name or tostring(assert(key:GetUpvalue()):GetKey())) .. "]" or
 						key.Type == "string" and
 						("." .. tostring(data)) or
 						"[" .. tostring(data) .. "]"
@@ -211,39 +212,35 @@ function M.PathOf(
 	elseif node.Type == "expression_postfix_expression_index" then
 		local parent = M.PathOf(analyzer, node.left, bindings, value)
 		local key = parent and M.LiteralOf(node.expression)
+		local key_path
 
 		-- t[i] where the analysis gave i one value, like the index of a loop that is unrolled, or t[k] where k is a
-		-- variable, whose value is the key of the field until k is given another
+		-- path (k, s.i), whose value is the key of the field until the path is given another
 		if parent and not key and value and not bindings then
 			local obj = value(node.expression)
 
-			if
+			if obj and (obj.Type == "string" or obj.Type == "number") and obj:IsLiteral() then
+				key = obj
+			elseif
 				obj and
 				(
-					(
-						obj.Type == "string" or
-						obj.Type == "number"
-					)
-					and
-					obj:IsLiteral() or
-					-- a key that is not known is the variable it is read through, see TAny:GetHashForMutationTracking
-					(
-						obj.Type == "string" or
-						obj.Type == "number" or
-						obj.Type == "any"
-					)
-					and
-					node.expression.Type == "expression_value" and
-					obj:GetUpvalue()
+					obj.Type == "string" or
+					obj.Type == "number" or
+					obj.Type == "any"
 				)
+				and
+				-- a key that is not known is where it is kept, see TNumber:GetHashForMutationTracking
+				obj:GetHashForMutationTracking() ~= nil
 			then
-				key = obj
+				key_path = M.PathOf(analyzer, node.expression, bindings, value)
+
+				if key_path then key = obj end
 			end
 		end
 
 		if not key or key.Type ~= "string" and key.Type ~= "number" and key.Type ~= "any" then return nil end
 
-		return M.FieldPath(parent--[[# as Path]], key)
+		return M.FieldPath(parent--[[# as Path]], key, key_path and key_path.name)
 	end
 
 	return nil
