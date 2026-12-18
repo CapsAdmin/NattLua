@@ -107,12 +107,20 @@ do
 
 		-- a value that is of another variable, like the any of a tuple that two are given, is one of its own for this one,
 		-- what the other is narrowed to is not what this is. A table or a function is the same one for both. One that can
-		-- be shared, like the any of Any(), is not written to
+		-- be shared, like the any of Any(), is not written to. An unknown key is the key of where it is kept, and the one
+		-- of a field (local k = s.i) is not the variable's (see TNumber:GetHashForMutationTracking)
 		if
 			other ~= self and
 			(
 				other or
-				val:IsShareable()
+				val:IsShareable() or
+				(
+					val.Type == "number" or
+					val.Type == "string" or
+					val.Type == "any"
+				)
+				and
+				not val:IsLiteral()
 			)
 			and
 			val.Type ~= "table" and

@@ -509,6 +509,22 @@ test("applied, t[s.i] where s.i is a field is narrowed, and not when s.i is give
 	]]
 end)
 
+test("applied, a variable given the value of a field is not the key of the field when it is given another value", function()
+	applied[[
+		local t = {} as {[number] = string | nil}
+
+		local function f(s: {i = number}, j: number)
+			local k = s.i
+			k = j
+
+			if t[k] then
+				attest.equal(t[k], _ as string)
+				attest.equal(t[s.i], _ as string | nil)
+			end
+		end
+	]]
+end)
+
 test("applied, t[f()] is not narrowed, a call can give another value each time", function()
 	applied[[
 		local t = {} as {[number] = string | nil}
