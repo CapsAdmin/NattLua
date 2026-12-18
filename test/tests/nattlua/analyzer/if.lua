@@ -1858,3 +1858,26 @@ analyze[[
 
     attest.equal(s.flag, _ as boolean)
 ]]
+test("an else that one time around a loop runs is not unreachable when another time does not run it", function()
+	local analyzer = analyze[[
+        local r = {}
+        for n = 0, 3 do
+            local c = n
+            if c % 2 ~= 0 then
+                c = c + 10
+            else
+                c = c + 100
+            end
+            r[n] = c
+        end
+    ]]
+	local root = analyzer.compiler.SyntaxTree
+	local if_statement = root.statements[2].statements[2]
+	assert(if_statement.Type == "statement_if")
+
+	for _, block in ipairs(if_statement.statements) do
+		for _, statement in ipairs(block) do
+			assert(not statement.Unreachable, "marked unreachable: " .. statement:Render())
+		end
+	end
+end)

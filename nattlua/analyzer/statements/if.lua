@@ -164,6 +164,13 @@ return {
 							is_else = true,
 						}
 					)
+
+					-- it is reached, a time the if is analyzed with a condition that is true does not make it unreachable
+					if current_environment.IsRuntime(self) then
+						for _, statement in ipairs(statements) do
+							statement:SetUnreachable(false)
+						end
+					end
 				end
 
 				analyzer_state.PopCurrentExpression(self)
