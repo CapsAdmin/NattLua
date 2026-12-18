@@ -188,3 +188,11 @@ analyze[[
     --attest.equal<|Capitalize<|"foo"|>, "Foo"|>
     --attest.equal<|Uncapitalize<|"FOO"|>, "fOO"|>
 ]]
+analyze[[
+    -- any passes the Function contract, what it takes and gives is not known
+    local f = _ as any
+    attest.equal<|ReturnType<|f|>, any|>
+    attest.equal<|Parameters<|f|>, any|>
+    attest.equal<|return_type<|f|>, any|>
+    attest.equal<|argument_type<|f|>, any|>
+]]

@@ -60,6 +60,8 @@ analyzer function Widen(val: any)
 end
 
 analyzer function return_type(func: Function, i: number | nil)
+	if func.Type == "any" then return types.Any() end
+
 	local i = i and i:GetData() or nil
 	return {error_handling.AssertFallback(analyzer, types.Nil(), func:GetOutputSignature():Slice(i, i))}
 end
@@ -71,6 +73,8 @@ analyzer function set_return_type(func: Function, tup: any)
 end
 
 analyzer function argument_type(func: Function, i: number | nil)
+	if func.Type == "any" then return types.Any() end
+
 	local i = i and i:GetData() or nil
 	return {error_handling.AssertFallback(analyzer, types.Nil(), func:GetInputSignature():Slice(i, i))}
 end
@@ -280,11 +284,16 @@ function Extract<|a: any, b: any|>
 	return out
 end
 
+-- any passes the contract, and what any takes or gives is not known
 analyzer function Parameters(func: Function)
+	if func.Type == "any" then return types.Any() end
+
 	return func:GetInputSignature():Copy():ToTable()
 end
 
 analyzer function ReturnType(func: Function)
+	if func.Type == "any" then return types.Any() end
+
 	if not func:IsCalled() and not func:IsExplicitOutputSignature() then
 		current_environment.PushAnalyzerEnvironment(analyzer, "runtime")
 		analysis.CrawlFunctionWithoutOrigin(analyzer, func)
