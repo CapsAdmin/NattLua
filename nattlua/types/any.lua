@@ -23,12 +23,16 @@ function META:Copy()--[[#: TAny]]
 	return META.New()
 end
 
--- An unknown key can't be tracked by its value, but writes and reads through the same variable
--- (t[k] = t[k] or {}; t[k][x] = 1) are still the same key.
+-- An unknown key can't be tracked by its value, but writes and reads through where it is kept are the same key
+-- (t[k] = t[k] or {}; t[k][x] = 1), see TNumber:GetHashForMutationTracking
 function META:GetHashForMutationTracking()
 	local upvalue = self:GetUpvalue()
 
 	if upvalue then return upvalue:GetHashForMutationTracking() end
+
+	if self:IsShareable() then return nil end
+
+	return self
 end
 
 function META:__tostring()
@@ -39,8 +43,11 @@ function META:IsNil()
 	return false
 end
 
+-- what Any() gives is one any, which nothing writes to: a variable is given a copy of its own (see TUpvalue:Mutate)
+local shared_any--[[#: TAny]]
+
 function META:IsShareable()
-	return true
+	return self == shared_any
 end
 
 function META:CanBeNil()
@@ -60,8 +67,7 @@ function META.New()--[[#: TAny]]
 	}
 end
 
--- what Any() gives is one any, which nothing writes to: a variable is given a copy of its own (see TUpvalue:Mutate)
-local shared_any = META.New()
+shared_any = META.New()
 
 return {
 	TAny = TAny,

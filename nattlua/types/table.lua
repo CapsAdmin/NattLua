@@ -1535,6 +1535,14 @@ do
 		return obj
 	end
 
+	-- a field has a copy of its own of an unknown value that is shared (what Number() gives), which is the key that
+	-- the field is read as (t[s.i]) until it is written to, see TNumber:GetHashForMutationTracking
+	local function own(val--[[#: TBaseType]])--[[#: TBaseType]]
+		if val:IsShareable() and not val:IsLiteral() then return val:Copy() end
+
+		return val
+	end
+
 	local function initialize_table_mutation_bucket(self--[[#: TTable]], scope--[[#: any]], key--[[#: TBaseType]], hash--[[#: any]])
 		local bucket = self.mutator:InitBucket(hash, scope, key)
 
@@ -1584,7 +1592,7 @@ do
 				end
 
 				-- initial says that it is what the table has, and not something that was written to it
-				table.insert(bucket, {scope = scope, value = val, contract = owner:GetContract(), key = key, initial = true})
+				table.insert(bucket, {scope = scope, value = own(val), contract = owner:GetContract(), key = key, initial = true})
 			end
 		end
 	end
@@ -1607,7 +1615,7 @@ do
 		self.mutator:Track{
 			hash = hash,
 			scope = scope,
-			value = val,
+			value = own(val),
 			from_tracking = from_tracking,
 			key = key,
 			limit = self:GetMutationLimit(),

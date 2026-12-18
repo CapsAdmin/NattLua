@@ -106,6 +106,10 @@ function META:GetHashForMutationTracking()
 
 	if upvalue then return upvalue:GetHashForMutationTracking() end
 
+	-- an unknown number is the one value of where it is kept, a variable or a field that has a copy of its own. The
+	-- one every caller is given is kept nowhere, and can't be named again
+	if self:IsShareable() then return nil end
+
 	return self
 end
 

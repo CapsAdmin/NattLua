@@ -1485,3 +1485,17 @@ analyze[[
     f({y = 1})
 ]]
 analyze([[local bad: {[number] = string, y = number} = {y = 1}]], "has no key number")
+
+test("a key that is not known and is kept nowhere is not the same as another one", function()
+	analyze[[
+		local function f() return _ as number end
+		local function g() return _ as number end
+		local t = {}
+		t[f()] = 1
+		t[g()] = 2
+		attest.equal(t[f()], _ as 1 | 2 | nil)
+		local s = {}
+		s[_ as string] = "a"
+		attest.equal(s[g() .. ""], _ as "a" | nil)
+	]]
+end)

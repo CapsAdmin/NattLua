@@ -338,6 +338,19 @@ local function index_table(
 
 	val = self:Get(key)
 
+	-- a key that is not known and not tracked (t[f()]) can be one that was never written, like a field that is tracked
+	-- starts as (see initialize_table_mutation_bucket)
+	if
+		val and
+		not key:IsLiteral() and
+		key:GetHashForMutationTracking() == nil and
+		not self:GetContract() and
+		self:GetAnalyzerEnvironment() == "runtime" and
+		not val:CanBeNil()
+	then
+		val = Union({val, Nil()})
+	end
+
 	if val then val = type_values.ValueOfDeclaredType(analyzer, val) end
 
 	return val or Nil()

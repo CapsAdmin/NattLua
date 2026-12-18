@@ -110,7 +110,10 @@ local function newindex_table(
 					mutator_helpers.MutateTable(analyzer, obj, key, val)
 					return (obj--[[# as TTable]]):SetExplicit(key, val)
 				else
-					existing = (obj--[[# as TTable]]):GetMutatedValue(key, scopes.GetScope(analyzer))
+					-- a key that is not tracked, like a number that can't be named again, is checked against what the table has
+					existing = (obj--[[# as TTable]]):GetMutatedValue(key, scopes.GetScope(analyzer)) or
+						(key:GetHashForMutationTracking() == nil and (obj--[[# as TTable]]):Get(key)) or
+						nil
 				end
 			else
 				existing, err = contract:Get(key)

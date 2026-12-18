@@ -46,6 +46,9 @@ function META:GetHashForMutationTracking()
 
 	if upvalue then return upvalue:GetHashForMutationTracking() end
 
+	-- an unknown string is the one value of where it is kept, see TNumber:GetHashForMutationTracking
+	if self:IsShareable() then return nil end
+
 	return self
 end
 
