@@ -13,7 +13,7 @@ local current_environment = require("nattlua.analyzer.base.current_environment")
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local LStringConcat = require("nattlua.types.string").LStringConcat
-local ConstString = require("nattlua.types.string").ConstString
+local LString = require("nattlua.types.string").LString
 local String = require("nattlua.types.string").String
 local Any = require("nattlua.types.any").Any
 local Tuple = require("nattlua.types.tuple").Tuple
@@ -61,7 +61,7 @@ local function metatable_function(
 	local l_metatable = (l.Type == "table" or l.Type == "string") and l:GetMetaTable()
 
 	if r_metatable or l_metatable then
-		local key = ConstString(meta_method)
+		local key = LString(meta_method)
 		local func = (
 				l_metatable and
 				l_metatable:Get(key)

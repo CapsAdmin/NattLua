@@ -519,7 +519,7 @@ analyze[[
 
     local type b = analyzer function()
         _G.LOL = nil
-        local t = variables.GetLocalOrGlobalValue(analyzer, types.ConstString("a"))
+        local t = variables.GetLocalOrGlobalValue(analyzer, types.LString("a"))
         local func = t:GetAnalyzerFunction()
         func()
         if not _G.LOL then

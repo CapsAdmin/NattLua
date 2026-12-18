@@ -19,7 +19,6 @@ local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
 local LNumber = require("nattlua.types.number").LNumber
 local Tuple = require("nattlua.types.tuple").Tuple
-local ConstString = require("nattlua.types.string").ConstString
 local error_messages = require("nattlua.error_messages")
 local shared = require("nattlua.types.shared")
 local newindex_operator = {}
@@ -69,7 +68,7 @@ local function newindex_table(
 
 	-- tbl.@Name = "x" sets what the analyzer knows of the table, it is not a field, like the index of it
 	if meta and not (key_name and key_name:sub(1, 1) == "@") then
-		local func = meta:Get(ConstString("__newindex"))
+		local func = meta:Get(LString("__newindex"))
 
 		if func then
 			if func.Type == "table" then return func:Set(key, val) end

@@ -1846,7 +1846,7 @@ analyze[[
 analyze[[
     analyzer function make()
         local t = types.Table()
-        t:Set(types.ConstString("flag"), types.False())
+        t:Set(types.LString("flag"), types.False())
         return t
     end
 

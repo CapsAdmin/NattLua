@@ -9,7 +9,6 @@ local Nil = require("nattlua.types.symbol").Nil
 local Table = require("nattlua.types.table").Table
 local Tuple = require("nattlua.types.tuple").Tuple
 local LString = require("nattlua.types.string").LString
-local ConstString = require("nattlua.types.string").ConstString
 return {
 	AnalyzeLSX = function(self--[[#: Analyzer]], node--[[#: Nodes["expression_lsx"] ]])
 		current_environment.PushAnalyzerEnvironment(self, "runtime")
@@ -37,7 +36,7 @@ return {
 				children:Insert(self:AnalyzeExpression(node))
 			end
 
-			self:NewIndexOperator(tbl, ConstString("children"), children)
+			self:NewIndexOperator(tbl, LString("children"), children)
 			analyzer_state.PopCurrentType(self, "table")
 		end
 

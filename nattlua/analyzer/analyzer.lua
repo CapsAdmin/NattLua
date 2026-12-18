@@ -122,7 +122,7 @@ do
 	local AnalyzeWhile = require("nattlua.analyzer.statements.while").AnalyzeWhile
 	local AnalyzeRepeat = require("nattlua.analyzer.statements.repeat").AnalyzeRepeat
 	local AnalyzeAssignment = require("nattlua.analyzer.statements.assignment").AnalyzeAssignment
-	local ConstString = require("nattlua.types.string").ConstString
+	local LString = require("nattlua.types.string").LString
 	local AnalyzeFunction = require("nattlua.analyzer.expressions.function").AnalyzeFunction
 	local error_messages = require("nattlua.error_messages")
 
@@ -197,7 +197,7 @@ do
 				self:NewIndexOperator(obj, key, val)
 				analyzer_state.MapTypeToNode(self, val, key_node.right)
 			else
-				local key = ConstString(key_node.value:GetValueString())
+				local key = LString(key_node.value:GetValueString())
 				local val = AnalyzeFunction(self, node)
 				variables.SetLocalOrGlobalValue(self, key, val, nil, key_node)
 				analyzer_state.MapTypeToNode(self, val, key_node)

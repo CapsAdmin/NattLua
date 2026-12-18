@@ -7,7 +7,7 @@ analyze([[
 ]])
 analyze[[
     local analyzer function unknown(tbl: {[any] = any} | {} )
-        tbl:Set(types.ConstString("foo"), types.ConstString("bar"))
+        tbl:Set(types.LString("foo"), types.LString("bar"))
     end
     
     local x = {}

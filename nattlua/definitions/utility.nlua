@@ -316,10 +316,10 @@ end
 
 analyzer function PushTypeEnvironment(obj: any)
 	local tbl = types.Table()
-	tbl:Set(types.ConstString("_G"), tbl)
+	tbl:Set(types.LString("_G"), tbl)
 	local g = environment.GetGlobalEnvironment(analyzer, "typesystem")
 	tbl:Set(
-		types.ConstString("__index"),
+		types.LString("__index"),
 		types.LuaTypeFunction(
 			function(self, key)
 				local ok, err = obj:Get(key)
@@ -344,7 +344,7 @@ analyzer function PushTypeEnvironment(obj: any)
 		)
 	)
 	tbl:Set(
-		types.ConstString("__newindex"),
+		types.LString("__newindex"),
 		types.LuaTypeFunction(
 			function(self, key, val)
 				if analyzer.stem_types then

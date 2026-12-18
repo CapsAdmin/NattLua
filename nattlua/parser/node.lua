@@ -1674,7 +1674,7 @@ local all_nodes = {
 			made:Set(base_keyval.key, base_keyval.val)
 		end
 
-		made:Set(types.ConstString("Type"), keyval.key)
+		made:Set(types.LString("Type"), keyval.key)
 		made:SetMetaTable(meta)
 		out:Set(keyval.key, made)
 	end

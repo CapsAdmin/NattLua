@@ -137,7 +137,7 @@ analyzer function pairs(tbl: AnyTable)
 	end
 
 	current_environment.PushAnalyzerEnvironment(analyzer, "typesystem")
-	local next = variables.GetLocalOrGlobalValue(analyzer, types.ConstString("next"))
+	local next = variables.GetLocalOrGlobalValue(analyzer, types.LString("next"))
 	current_environment.PopAnalyzerEnvironment(analyzer)
 	local k, v = lua_functions.CallLuaTypeFunction(analyzer, next:GetAnalyzerFunction(), scopes.GetScope(analyzer), {tbl})
 	local done = 1
@@ -197,7 +197,7 @@ analyzer function ipairs(tbl: AnyList)
 	end
 
 	current_environment.PushAnalyzerEnvironment(analyzer, "typesystem")
-	local next = variables.GetLocalOrGlobalValue(analyzer, types.ConstString("next"))
+	local next = variables.GetLocalOrGlobalValue(analyzer, types.LString("next"))
 	current_environment.PopAnalyzerEnvironment(analyzer)
 	local k, v = lua_functions.CallLuaTypeFunction(analyzer, next:GetAnalyzerFunction(), scopes.GetScope(analyzer), {tbl})
 	local done = 1
@@ -227,7 +227,7 @@ analyzer function require(name: string)
 	end
 
 	local function get_package_loaded()
-		local package_value = variables.GetLocalOrGlobalValue(analyzer, types.ConstString("package"))
+		local package_value = variables.GetLocalOrGlobalValue(analyzer, types.LString("package"))
 
 		if not package_value then return end
 
@@ -235,18 +235,18 @@ analyzer function require(name: string)
 
 		if not package_value or package_value.Type ~= "table" then return end
 
-		local loaded = index_operator.IndexOperator(analyzer, package_value, types.ConstString("loaded"))
+		local loaded = index_operator.IndexOperator(analyzer, package_value, types.LString("loaded"))
 
 		if loaded and loaded.Type == "table" then return loaded end
 
 		loaded = types.Table()
-		newindex_operator.NewIndexOperator(analyzer, package_value, types.ConstString("loaded"), loaded)
+		newindex_operator.NewIndexOperator(analyzer, package_value, types.LString("loaded"), loaded)
 		return loaded
 	end
 
 	local function get_cached_module()
 		local package_loaded = get_package_loaded()
-		local keyval = package_loaded and package_loaded:FindKeyValExact(types.ConstString(key))
+		local keyval = package_loaded and package_loaded:FindKeyValExact(types.LString(key))
 		local cached = keyval and keyval.val
 
 		if cached and not is_nil(cached) then return cached end
@@ -285,7 +285,7 @@ analyzer function require(name: string)
 
 		if is_nil(res) then res = types.True() end
 
-		newindex_operator.NewIndexOperator(analyzer, get_package_loaded(), types.ConstString(key), res, true)
+		newindex_operator.NewIndexOperator(analyzer, get_package_loaded(), types.LString(key), res, true)
 		analyzer.loaded_modules[key] = res
 		analyzer.loading_modules[key] = nil
 		return res
@@ -634,7 +634,7 @@ analyzer function setmetatable(tbl: Table, meta: Table | nil)
 	do
 		local meta = tbl:GetMetaTable()
 
-		if meta and meta:Get(types.ConstString("__metatable")) then
+		if meta and meta:Get(types.LString("__metatable")) then
 			control_flow.ThrowError(analyzer, "cannot change a protected metatable")
 			return
 		end
@@ -654,7 +654,7 @@ analyzer function setmetatable2(tbl: Table, meta: Table | nil)
 	do
 		local meta = tbl:GetMetaTable()
 
-		if meta and meta:Get(types.ConstString("__metatable")) then
+		if meta and meta:Get(types.LString("__metatable")) then
 			control_flow.ThrowError(analyzer, "cannot change a protected metatable")
 			return
 		end
@@ -670,7 +670,7 @@ analyzer function getmetatable(tbl: Table)
 	local meta = tbl:GetMetaTable()
 
 	if meta then
-		local val = meta:Get(types.ConstString("__metatable"))
+		local val = meta:Get(types.LString("__metatable"))
 
 		if val then return val end
 
@@ -691,7 +691,7 @@ analyzer function tostring(val: any)
 
 	if val.Type == "table" then
 		if val:GetMetaTable() then
-			local func = val:GetMetaTable():Get(types.ConstString("__tostring"))
+			local func = val:GetMetaTable():Get(types.LString("__tostring"))
 
 			if func then
 				return error_handling.Assert(analyzer, call_operator.Call(analyzer, func, types.Tuple({val})))
@@ -706,7 +706,7 @@ end
 
 analyzer function tonumber(val: string | number | {__is_cdata_number = true}, base: number | nil)
 	if val.Type == "table" then
-		local T = val:Get(types.ConstString("T"))
+		local T = val:Get(types.LString("T"))
 
 		if T then
 			if T.Type == "symbol" then

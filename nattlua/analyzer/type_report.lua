@@ -4,7 +4,7 @@
 -- in it and what they do, and the expressions that are any and where that any comes from
 local variables = require("nattlua.analyzer.base.variables")
 local shared = require("nattlua.types.shared")
-local ConstString = require("nattlua.types.string").ConstString
+local LString = require("nattlua.types.string").LString
 local ipairs = _G.ipairs
 local pairs = _G.pairs
 local tostring = _G.tostring
@@ -92,7 +92,7 @@ local function where_any_comes_from(analyzer--[[#: any]], report--[[#: Report]],
 
 		if name == "..." then return {kind = "varargs", source = location(node)} end
 
-		local upvalue = variables.FindLocalUpvalue(analyzer, ConstString(name))
+		local upvalue = variables.FindLocalUpvalue(analyzer, LString(name))
 
 		if not upvalue then return {kind = "global", source = name} end
 

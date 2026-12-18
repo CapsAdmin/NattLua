@@ -17,7 +17,6 @@ local Union = require("nattlua.types.union").Union
 local Any = require("nattlua.types.any").Any
 local relational_ops = require("nattlua.analyzer.relational")
 local Nil = require("nattlua.types.symbol").Nil
-local ConstString = require("nattlua.types.string").ConstString
 local LString = require("nattlua.types.string").LString
 local LNumberFromString = require("nattlua.types.number").LNumberFromString
 local True = require("nattlua.types.symbol").True
@@ -175,7 +174,7 @@ function M.PathOf(
 			return nil
 		end
 
-		local key = ConstString(tk:GetValueString())
+		local key = LString(tk:GetValueString())
 		local upvalue = variables.FindLocalUpvalue(analyzer, key)
 
 		if upvalue then return M.RootPath(upvalue) end
@@ -208,7 +207,7 @@ function M.PathOf(
 
 		if not parent or node.right.Type ~= "expression_value" then return nil end
 
-		return M.FieldPath(parent, ConstString(node.right.value:GetValueString()))
+		return M.FieldPath(parent, LString(node.right.value:GetValueString()))
 	elseif node.Type == "expression_postfix_expression_index" then
 		local parent = M.PathOf(analyzer, node.left, bindings, value)
 		local key = parent and M.LiteralOf(node.expression)

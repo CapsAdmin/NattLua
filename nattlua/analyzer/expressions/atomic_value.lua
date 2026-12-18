@@ -9,7 +9,7 @@ local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
 local scopes = require("nattlua.analyzer.base.scopes")
 local runtime_syntax = require("nattlua.syntax.runtime")
-local ConstString = require("nattlua.types.string").ConstString
+local LString = require("nattlua.types.string").LString
 local LNumber = require("nattlua.types.number").LNumber
 local LNumberFromString = require("nattlua.types.number").LNumberFromString
 local Any = require("nattlua.types.any").Any
@@ -27,7 +27,7 @@ local math_huge = math.huge
 local error_messages = require("nattlua.error_messages")
 
 local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
-	local key = ConstString(tk:GetValueString())
+	local key = LString(tk:GetValueString())
 	local upvalue = variables.FindLocalUpvalue(self, key)
 
 	if upvalue then tk:AssociateType(upvalue) end
@@ -176,7 +176,7 @@ return {
 
 				return lookup_value(self, tk)
 			else
-				return ConstString(tk:GetValueString())
+				return LString(tk:GetValueString())
 			end
 		end
 

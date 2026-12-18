@@ -195,13 +195,13 @@ end
 local analyzer function isstring(obj: any)
 	local typ = call_operator.Call(analyzer, env.typesystem.type, types.Tuple({obj}), analyzer_state.GetCurrentExpression(analyzer)):GetWithNumber(1)
 	local binary_operator = require("nattlua.analyzer.operators.binary")
-	return binary_operator(analyzer, analyzer_state.GetCurrentExpression(analyzer), typ, types.ConstString("string"), "==")
+	return binary_operator(analyzer, analyzer_state.GetCurrentExpression(analyzer), typ, types.LString("string"), "==")
 end
 
 local analyzer function istable(obj: any)
 	local typ = call_operator.Call(analyzer, env.typesystem.type, types.Tuple({obj}), analyzer_state.GetCurrentExpression(analyzer)):GetWithNumber(1)
 	local binary_operator = require("nattlua.analyzer.operators.binary")
-	return binary_operator(analyzer, analyzer_state.GetCurrentExpression(analyzer), typ, types.ConstString("table"), "==")
+	return binary_operator(analyzer, analyzer_state.GetCurrentExpression(analyzer), typ, types.LString("table"), "==")
 end
 
 local analyzer function isentity(obj: any)

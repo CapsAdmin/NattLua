@@ -6,7 +6,7 @@ local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
-local ConstString = require("nattlua.types.string").ConstString
+local LString = require("nattlua.types.string").LString
 local Nil = require("nattlua.types.symbol").Nil
 local error_messages = require("nattlua.error_messages")
 return {
@@ -30,7 +30,7 @@ return {
 				)
 			elseif statement.Type == "statement_destructure_assignment" then
 				variables.SetLocalOrGlobalValue(self, 
-					ConstString(statement.default.value:GetValueString()),
+					LString(statement.default.value:GetValueString()),
 					obj,
 					nil,
 					statement.default
@@ -39,7 +39,7 @@ return {
 		end
 
 		for _, node in ipairs(statement.left) do
-			local obj = node.value and obj:Get(ConstString(node.value:GetValueString()))
+			local obj = node.value and obj:Get(LString(node.value:GetValueString()))
 
 			if not obj then
 				if current_environment.IsRuntime(self) then
@@ -53,7 +53,7 @@ return {
 				if statement.Type == "statement_local_destructure_assignment" then
 					analyzer_state.MapTypeToNode(self, variables.CreateLocalValue(self, node.value:GetValueString(), obj), node.value)
 				elseif statement.Type == "statement_destructure_assignment" then
-					variables.SetLocalOrGlobalValue(self, ConstString(node.value:GetValueString()), obj, nil, node)
+					variables.SetLocalOrGlobalValue(self, LString(node.value:GetValueString()), obj, nil, node)
 				end
 			end
 		end

@@ -19,7 +19,6 @@ local error_messages = require("nattlua.error_messages")
 local variables = require("nattlua.analyzer.base.variables")
 local LString = require("nattlua.types.string").LString
 local StringPattern = require("nattlua.types.string").StringPattern
-local ConstString = require("nattlua.types.string").ConstString
 local Boolean = require("nattlua.types.union").Boolean
 local False = require("nattlua.types.symbol").False
 local True = require("nattlua.types.symbol").True
@@ -34,7 +33,7 @@ local function metatable_function(analyzer--[[#: Analyzer]], meta_method--[[#: s
 	local meta = obj:GetMetaTable()
 
 	if meta then
-		local func = meta:Get(ConstString(meta_method))
+		local func = meta:Get(LString(meta_method))
 
 		if func then
 			return error_handling.Assert(analyzer, ((analyzer:Call(func, Tuple({obj}), node))--[[# as TTuple]]):GetWithNumber(1))
@@ -148,7 +147,7 @@ return {
 				analyzer_state.PushNilAccessAllowed(analyzer)
 				local obj = analyzer:AnalyzeExpression(node.right)
 				local upvalue = node.right.Type == "expression_value" and
-					variables.FindLocalUpvalue(analyzer, ConstString(node.right.value:GetValueString()))
+					variables.FindLocalUpvalue(analyzer, LString(node.right.value:GetValueString()))
 				obj = variables.GetTypesystemView(analyzer, obj, upvalue or nil)
 				analyzer_state.PopNilAccessAllowed(analyzer)
 				current_environment.PopAnalyzerEnvironment(analyzer)

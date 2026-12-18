@@ -49,7 +49,7 @@ analyzer function isstring(obj: any)
 		analyzer,
 		analyzer_state.GetCurrentExpression(analyzer),
 		typ,
-		types.ConstString("string"),
+		types.LString("string"),
 		"runtime",
 		"=="
 	)
@@ -62,7 +62,7 @@ analyzer function istable(obj: any)
 		analyzer,
 		analyzer_state.GetCurrentExpression(analyzer),
 		typ,
-		types.ConstString("table"),
+		types.LString("table"),
 		"runtime",
 		"=="
 	)

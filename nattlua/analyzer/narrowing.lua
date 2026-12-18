@@ -20,7 +20,7 @@ local scopes = require("nattlua.analyzer.base.scopes")
 local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
 local refinement = require("nattlua.analyzer.refinement")
 local shared = require("nattlua.types.shared")
-local ConstString = require("nattlua.types.string").ConstString
+local LString = require("nattlua.types.string").LString
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
 local members = refinement.Members
@@ -95,7 +95,7 @@ local arithmetic
 -- what is written to it, see index_table
 local function typed_index(tbl--[[#: any]])--[[#: boolean]]
 	local meta = tbl:GetMetaTable()
-	local index = meta and meta.Type == "table" and meta:Get(ConstString("__index"))
+	local index = meta and meta.Type == "table" and meta:Get(LString("__index"))
 	local node = index and index.Type == "function" and index:GetFunctionBodyNode()
 	return node and node.environment == "typesystem" or false
 end
@@ -106,7 +106,7 @@ do
 	-- typesystem says what the field is, like the one of cdata
 	function read_field(analyzer--[[#: any]], tbl--[[#: any]], key--[[#: TypeObject]])--[[#: TypeObject | nil]]
 		local meta = tbl:GetMetaTable()
-		local index = meta and meta:Get(ConstString("__index"))
+		local index = meta and meta:Get(LString("__index"))
 
 		if index and index.Type == "function" and not tbl:Get(key) then
 			if not typed_index(tbl) then return nil end
@@ -447,7 +447,7 @@ function META:BeginIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 			assigned = {}
 
 			for name in pairs(names) do
-				local upvalue = variables.FindLocalUpvalue(analyzer, ConstString(name), scope)
+				local upvalue = variables.FindLocalUpvalue(analyzer, LString(name), scope)
 
 				if upvalue then
 					assigned[name] = {
@@ -1198,7 +1198,7 @@ function META:StoreCopyFact(analyzer--[[#: any]], target--[[#: Path]], source_no
 			if entry.Type == "sub_statement_table_key_value" and entry.value_expression then
 				self:StoreCopyFact(
 					analyzer,
-					refinement.FieldPath(target, ConstString(entry.tokens["identifier"]:GetValueString())),
+					refinement.FieldPath(target, LString(entry.tokens["identifier"]:GetValueString())),
 					entry.value_expression
 				)
 			end

@@ -398,7 +398,7 @@ analyze[[
 analyze[[
     local type tbl = {}
     type tbl.@Name = "blackbox"
-    setmetatable<|tbl, {__call = analyzer function(self: typeof tbl, tbl: {foo = nil | number}) return tbl:Get(types.ConstString("foo")) end}|>
+    setmetatable<|tbl, {__call = analyzer function(self: typeof tbl, tbl: {foo = nil | number}) return tbl:Get(types.LString("foo")) end}|>
 
     local lol = tbl({foo = 1337})
 
@@ -406,7 +406,7 @@ analyze[[
 ]]
 analyze[[
     local type tbl = {}
-    type tbl.__call = analyzer function(self: typeof tbl, tbl: {foo = nil | number}) return tbl:Get(types.ConstString("foo")) end
+    type tbl.__call = analyzer function(self: typeof tbl, tbl: {foo = nil | number}) return tbl:Get(types.LString("foo")) end
     setmetatable<|tbl, tbl|>
 
     local lol = tbl({foo = 1337})
@@ -2969,7 +2969,7 @@ analyze[[
     t.Other = 1
     attest.expect_diagnostic<|"error", "{mismatch}"|>
     t.Type = "bar"
-    § assert(not env.runtime.t:FindKeyValExact(require("nattlua.types.string").ConstString("Other")))
+    § assert(not env.runtime.t:FindKeyValExact(require("nattlua.types.string").LString("Other")))
 ]]
 analyze[[
     -- an instance of a class type is not the class, it is the self argument of its methods
@@ -2984,7 +2984,7 @@ analyze[[
     § env.runtime.t:SetSelfArgument(env.runtime.t) env.runtime.t:SetContract(env.runtime.t) env.runtime.t:SetMetaTable(require("nattlua.types.table").Table())
     t.x = 1
     attest.equal(t.x, 1)
-    § assert(env.runtime.t:FindKeyValExact(require("nattlua.types.string").ConstString("x")).val:CanBeNil())
+    § assert(env.runtime.t:FindKeyValExact(require("nattlua.types.string").LString("x")).val:CanBeNil())
 ]]
 analyze[[
     -- a self argument that is one of several tables, each of them with the methods

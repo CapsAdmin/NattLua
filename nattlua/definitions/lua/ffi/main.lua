@@ -28,7 +28,6 @@ local Number = require("nattlua.types.number").Number
 local LString = require("nattlua.types.string").LString
 local String = require("nattlua.types.string").String
 local Table = require("nattlua.types.table").Table
-local ConstString = require("nattlua.types.string").ConstString
 local Nil = require("nattlua.types.symbol").Nil
 local Symbol = require("nattlua.types.symbol").Symbol
 local Any = require("nattlua.types.any").Any
@@ -50,7 +49,7 @@ local analyzer_context = require("nattlua.analyzer.context")
 local function C_DECLARATIONS()
 	local analyzer = assert(analyzer_context:GetCurrentAnalyzer(), "no analyzer in context")
 	local env = lua_functions.GetScopeHelper(analyzer, analyzer.function_scope)
-	local C, err = env.runtime.ffi:Get(ConstString("C"))
+	local C, err = env.runtime.ffi:Get(LString("C"))
 
 	if not C then
 		print(err)
@@ -271,7 +270,7 @@ function cparser.reset()
 	local analyzer = assert(analyzer_context:GetCurrentAnalyzer(), "no analyzer in context")
 	local env = lua_functions.GetScopeHelper(analyzer, analyzer.function_scope)
 	env.runtime.ffi.mutator:Clear()
-	error_handling.ErrorIfFalse(analyzer, env.runtime.ffi:Set(ConstString("C"), Table()))
+	error_handling.ErrorIfFalse(analyzer, env.runtime.ffi:Set(LString("C"), Table()))
 end
 
 function cparser.cast(cdecl, src)
@@ -291,7 +290,7 @@ function cparser.cast(cdecl, src)
 			return TCData(ctype)
 		end
 
-		local T = cdecl:Get(ConstString("T"))
+		local T = cdecl:Get(LString("T"))
 
 		if T then
 			local cdata = TCData(T)
@@ -529,7 +528,7 @@ function cparser.newindex(self, key, value)
 		return
 	end
 
-	local T = self:Get(ConstString("T"))
+	local T = self:Get(LString("T"))
 
 	if not T or T.Type ~= "table" then
 		error_handling.Error(analyzer, "non indexable cdata")
@@ -577,7 +576,7 @@ end
 -- ffi.new(ct, ...) and ct(...) fill in the cdata with what is given, which is like writing to its fields
 function cparser.init(obj, ...)
 	local analyzer = analyzer_context:GetCurrentAnalyzer()
-	local T = obj:Get(ConstString("T"))
+	local T = obj:Get(LString("T"))
 
 	if not T or T.Type ~= "table" or is_pointer_table(T) then return end
 
@@ -681,7 +680,7 @@ function cparser.reset_cdata(obj, visited)
 
 	visited[obj] = true
 	local analyzer = analyzer_context:GetCurrentAnalyzer()
-	local T = obj:Get(ConstString("T"))
+	local T = obj:Get(LString("T"))
 
 	if not T or T.Type ~= "table" then return end
 
@@ -740,7 +739,7 @@ function cparser.new(cdecl, ...)
 	end
 
 	if cdecl.Type == "table" then
-		local T = cdecl:Get(ConstString("T"))
+		local T = cdecl:Get(LString("T"))
 
 		if T then return TCData(T, ...) end
 	end
@@ -766,7 +765,7 @@ function cparser.metatype(ctype, meta)
 		if kv.key:GetData() == "__index" then  else ctype:Set(kv.key, kv.val) end
 	end
 
-	local new = meta:Get(ConstString("__new"))
+	local new = meta:Get(LString("__new"))
 	local analyzer = analyzer_context:GetCurrentAnalyzer()
 
 	if new then
@@ -785,7 +784,7 @@ function cparser.metatype(ctype, meta)
 			new:GetInputSignature():GetData(),
 			new:GetOutputSignature():GetData()
 		)
-		meta:Set(ConstString("__call"), new_func)
+		meta:Set(LString("__call"), new_func)
 		analysis.AddToUnreachableCodeAnalysis(analyzer, new_func)
 	end
 

@@ -28,7 +28,6 @@ local Lexer = require("nattlua.lexer.lexer").New
 local Emitter = require("nattlua.emitter.emitter").New
 local BuildBaseEnvironment = require("nattlua.base_environment").BuildBaseEnvironment
 local LString = require("nattlua.types.string").LString
-local ClearConstStringCache = require("nattlua.types.string").ClearConstStringCache
 local runtime_env, typesystem_env, base_node_to_type = BuildBaseEnvironment()
 
 -- A module that is required is analyzed once and kept in package.loaded of the base environment, which every
@@ -211,7 +210,6 @@ end
 -- scope a definition was last called from), and that keeps the documents that it was written by alive. A new
 -- environment is the way to let go of all of it
 function META:ResetBaseEnvironment()--[[#: nil]]
-	ClearConstStringCache()
 	-- only loaded when a document used ffi, and not required here as the definitions are not typed
 	local cparser = package.loaded["nattlua.definitions.lua.ffi.main"]--[[# as any]]
 

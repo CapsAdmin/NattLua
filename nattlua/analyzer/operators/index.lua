@@ -18,7 +18,6 @@ local Union = require("nattlua.types.union").Union
 local shared = require("nattlua.types.shared")
 local Any = require("nattlua.types.any").Any
 local error_messages = require("nattlua.error_messages")
-local ConstString = require("nattlua.types.string").ConstString
 
 -- a table that was made outside of the function, like a cache the function fills in, is not
 -- what it was when it was made when the function is called, so a key it does not have is not known to be nil
@@ -110,7 +109,7 @@ local function index_table(
 		)
 	then
 		local meta = self:GetMetaTable()
-		local index = meta and meta.Type == "table" and meta:Get(ConstString("__index"))
+		local index = meta and meta.Type == "table" and meta:Get(LString("__index"))
 
 		-- a string can name a method that __index provides. If __index is a function it is
 		-- called with the key below, but for any it can't tell us what the key is either
@@ -129,7 +128,7 @@ local function index_table(
 		and
 		not self:HasKey(key)
 	then
-		local index = (self:GetMetaTable()--[[# as TTable]]):Get(ConstString("__index"))
+		local index = (self:GetMetaTable()--[[# as TTable]]):Get(LString("__index"))
 
 		if index then
 			if index == self then return self:Get(key) end
@@ -146,7 +145,7 @@ local function index_table(
 					(
 						index_meta and
 						index_meta.Type == "table" and
-						index_meta:HasKey(ConstString("__index"))
+						index_meta:HasKey(LString("__index"))
 					)
 				)
 			then
@@ -368,7 +367,7 @@ local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[
 end
 
 local function index_string(analyzer--[[#: Analyzer]], obj--[[#: TString]], key--[[#: TypeObject]])--[[#: (TypeObject, nil) | (false, Reason)]]
-	local index = (obj:GetMetaTable()--[[# as TTable]]):Get(ConstString("__index"))--[[# as TTable]]
+	local index = (obj:GetMetaTable()--[[# as TTable]]):Get(LString("__index"))--[[# as TTable]]
 
 	if index:HasKey(key) then return index_operator.IndexOperator(analyzer, index, key) end
 

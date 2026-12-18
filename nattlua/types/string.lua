@@ -155,7 +155,6 @@ local function add_parts(obj--[[#: any]], text--[[#: string]], parts--[[#: List<
 	end
 end
 
-local cache--[[#: Map<|string, TBaseType|>]] = {}
 return {
 	TString = TString,
 	String = function(data--[[#: string | nil]])
@@ -181,16 +180,5 @@ return {
 		add_parts(r, right .. "", parts)
 		str.Provenance = parts
 		return str
-	end,
-	ConstString = function(str--[[#: string]])
-		if cache[str] then return cache[str] end
-
-		local obj = META.New(str)
-		cache[str] = obj
-		return obj
-	end,
-	-- a cached string can be given to a variable of an analysis, which it keeps alive
-	ClearConstStringCache = function()
-		cache = {}
 	end,
 }

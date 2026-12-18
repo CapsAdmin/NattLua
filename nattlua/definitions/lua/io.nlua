@@ -65,6 +65,6 @@ analyzer function io.write(...: ...(string | number))
 		end
 	end
 
-	local file = environment.GetDefaultEnvironment(analyzer, "typesystem"):Get(types.ConstString("File"))
+	local file = environment.GetDefaultEnvironment(analyzer, "typesystem"):Get(types.LString("File"))
 	return types.Union({file, types.Nil()}), types.Union({types.String(), types.Nil()})
 end

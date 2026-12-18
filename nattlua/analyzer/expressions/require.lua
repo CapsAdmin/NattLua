@@ -4,7 +4,7 @@ local analysis = require("nattlua.analyzer.base.analysis")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
 local Any = require("nattlua.types.any").Any
-local ConstString = require("nattlua.types.string").ConstString
+local LString = require("nattlua.types.string").LString
 local Nil = require("nattlua.types.symbol").Nil
 local True = require("nattlua.types.symbol").True
 local Table = require("nattlua.types.table").Table
@@ -14,7 +14,7 @@ local function is_nil(obj--[[#: any]])
 end
 
 local function get_package_loaded(self--[[#: Analyzer]])
-	local package_value = variables.GetLocalOrGlobalValue(self, ConstString("package"))
+	local package_value = variables.GetLocalOrGlobalValue(self, LString("package"))
 
 	if not package_value then return end
 
@@ -22,7 +22,7 @@ local function get_package_loaded(self--[[#: Analyzer]])
 
 	if not package_value or package_value.Type ~= "table" then return end
 
-	local loaded_key = ConstString("loaded")
+	local loaded_key = LString("loaded")
 	local loaded = self:IndexOperator(package_value, loaded_key)
 
 	if not loaded or loaded.Type ~= "table" then
@@ -48,7 +48,7 @@ return {
 
 		self.parsed_paths[cache] = true
 		local package_loaded = get_package_loaded(self)
-		local cache_key = ConstString(cache)
+		local cache_key = LString(cache)
 
 		if package_loaded then
 			local keyval = package_loaded:FindKeyValExact(cache_key)

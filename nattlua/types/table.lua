@@ -10,7 +10,6 @@ local Number = require("nattlua.types.number").Number
 local LNumber = require("nattlua.types.number").LNumber
 local LString = require("nattlua.types.string").LString
 local String = require("nattlua.types.string").String
-local ConstString = require("nattlua.types.string").ConstString
 local Tuple = require("nattlua.types.tuple").Tuple
 local error_messages = require("nattlua.error_messages")
 local context = require("nattlua.analyzer.context")
@@ -243,7 +242,7 @@ function META:__tostring()--[[#: string]]
 	local meta = self:GetMetaTable()
 
 	if meta and meta.Type == "table" then
-		local func = meta:Get(ConstString("__tostring"))
+		local func = meta:Get(LString("__tostring"))
 
 		if func then
 			local analyzer = context:GetCurrentAnalyzer()

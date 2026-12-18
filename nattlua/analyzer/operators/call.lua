@@ -17,7 +17,7 @@ local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
 local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
 local Tuple = require("nattlua.types.tuple").Tuple
-local ConstString = require("nattlua.types.string").ConstString
+local LString = require("nattlua.types.string").LString
 local Union = require("nattlua.types.union").Union
 local Any = require("nattlua.types.any").Any
 local Nil = require("nattlua.types.symbol").Nil
@@ -165,7 +165,7 @@ local function table_call(self--[[#: TTable]], analyzer--[[#: Analyzer]], input-
 		error_messages.because(error_messages.table_index(self, "__call"), {"it has no metatable"})
 	end
 
-	local __call, reason = (self:GetMetaTable()--[[# as TTable]]):Get(ConstString("__call"))
+	local __call, reason = (self:GetMetaTable()--[[# as TTable]]):Get(LString("__call"))
 
 	if __call then
 		local new_input = {self}

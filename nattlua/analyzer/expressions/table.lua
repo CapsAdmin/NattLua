@@ -8,7 +8,6 @@ local scopes = require("nattlua.analyzer.base.scopes")
 local LNumber = require("nattlua.types.number").LNumber
 local LNumberRange = require("nattlua.types.range").LNumberRange
 local LString = require("nattlua.types.string").LString
-local ConstString = require("nattlua.types.string").ConstString
 local Table = require("nattlua.types.table").Table
 local Nil = require("nattlua.types.symbol").Nil
 local table = _G.table
@@ -57,7 +56,7 @@ return {
 
 		for _, node in ipairs(tree.children) do
 			if node.Type == "sub_statement_table_key_value" then
-				local key = ConstString(node.tokens["identifier"]:GetValueString())
+				local key = LString(node.tokens["identifier"]:GetValueString())
 
 				if node.tokens["readonly"] then
 					tbl:AddReadOnlyKey(node.tokens["identifier"]:GetValueString())

@@ -13,7 +13,7 @@ local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
 local scopes = require("nattlua.analyzer.base.scopes")
-local ConstString = require("nattlua.types.string").ConstString
+local LString = require("nattlua.types.string").LString
 local refinement = require("nattlua.analyzer.refinement")
 local Union = require("nattlua.types.union").Union
 local Tuple = require("nattlua.types.tuple").Tuple
@@ -130,7 +130,7 @@ return {
 		for left_pos, exp_key in ipairs(statement.left) do
 			if exp_key.Type == "expression_value" then
 				-- local foo, bar = *
-				left[left_pos] = ConstString(exp_key.value:GetValueString())
+				left[left_pos] = LString(exp_key.value:GetValueString())
 			elseif exp_key.Type == "expression_postfix_expression_index" then
 				-- foo[bar] = *
 				left[left_pos] = self:AnalyzeExpression(exp_key.expression)
@@ -482,14 +482,14 @@ return {
 					-- Analyze the object once
 					local obj = self:AnalyzeExpression(obj_expr)
 					-- Get the current value at obj[field_name]
-					local field_val = error_handling.Assert(self, self:IndexOperator(obj, ConstString(field_name)))
+					local field_val = error_handling.Assert(self, self:IndexOperator(obj, LString(field_name)))
 					-- Analyze the right side
 					local right_val = self:AnalyzeExpression(statement.right[1])
 					-- Apply the binary operation
 					local result = error_handling.AssertWithNode(self, exp_key, BinaryWithUnion(self, exp_key, field_val, right_val, base_op))
 					-- Write result back
 					analyzer_state.PushCurrentExpression(self, statement.left[1])
-					self:NewIndexOperator(obj, ConstString(field_name), result)
+					self:NewIndexOperator(obj, LString(field_name), result)
 
 					analyzer_state.PopCurrentExpression(self)
 				elseif

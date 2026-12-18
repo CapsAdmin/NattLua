@@ -12,7 +12,7 @@ local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
 local variables = require("nattlua.analyzer.base.variables")
 local environment = require("nattlua.analyzer.base.environment")
-local ConstString = require("nattlua.types.string").ConstString
+local LString = require("nattlua.types.string").LString
 local Tuple = require("nattlua.types.tuple").Tuple
 local Nil = require("nattlua.types.symbol").Nil
 local Union = require("nattlua.types.union").Union
@@ -53,7 +53,7 @@ function analysis.AnalyzeRootStatement(
 		"typesystem"
 	)
 	local g = environment.GetGlobalEnvironment(self, "typesystem")
-	g:Set(ConstString("_G"), g)
+	g:Set(LString("_G"), g)
 	current_environment.PushAnalyzerEnvironment(self, "runtime")
 	variables.CreateLocalValue(self, "...", argument_tuple)
 	local ret = control_flow.AnalyzeStatementsAndCollectOutputSignatures(self, statement)
