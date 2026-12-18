@@ -12,7 +12,6 @@ local select = _G.select
 local table = _G.table
 local jit = _G.jit
 local cparser = {}
-local analysis = require("nattlua.analyzer.base.analysis")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local call_operator = require("nattlua.analyzer.operators.call")
 local current_environment = require("nattlua.analyzer.base.current_environment")
@@ -22,7 +21,6 @@ local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
 local newindex_operator = require("nattlua.analyzer.operators.newindex")
 local scopes = require("nattlua.analyzer.base.scopes")
 local Function = require("nattlua.types.function").Function
-local LuaTypeFunction = require("nattlua.types.function").LuaTypeFunction
 local LNumber = require("nattlua.types.number").LNumber
 local Number = require("nattlua.types.number").Number
 local LString = require("nattlua.types.string").LString
@@ -35,6 +33,8 @@ local Union = require("nattlua.types.union").Union
 local Nilable = require("nattlua.types.union").Nilable
 local Tuple = require("nattlua.types.tuple").Tuple
 local Boolean = require("nattlua.types.union").Boolean
+local True = require("nattlua.types.symbol").True
+local False = require("nattlua.types.symbol").False
 local shared = require("nattlua.types.shared")
 local Lexer = require("nattlua.lexer.lexer").New
 local Parser = require("nattlua.definitions.lua.ffi.parser").New
@@ -756,39 +756,91 @@ function cparser.new(cdecl, ...)
 	return TCData(ctype, ...)
 end
 
-function cparser.metatype(ctype, meta)
-	error("metatype is not supported yet")
+do
+	-- the metatable of a struct (the T of its cdata) that ffi.metatype gave it. Every cdata of the struct and every
+	-- pointer to it has it, like in luajit. A struct that is declared again is another one, and has none
+	local metatypes = setmetatable({}, {__mode = "k"})
 
-	if ctype.Type == "string" then ctype = cparser.get_type(ctype) end
+	function cparser.metatype(ctype, meta)
+		local T
 
-	for _, kv in ipairs(meta:GetData()) do
-		if kv.key:GetData() == "__index" then  else ctype:Set(kv.key, kv.val) end
+		if ctype.Type == "string" and ctype:IsLiteral() then
+			local _, _, ct = analyze(ctype, "typeof")
+			T = ct
+		elseif ctype.Type == "table" then
+			T = ctype:Get(LString("T"))
+		end
+
+		if not T then return ctype end
+
+		if meta.Type == "table" then metatypes[T] = meta end
+
+		return TCType(T)
 	end
 
-	local new = meta:Get(LString("__new"))
-	local analyzer = analyzer_context:GetCurrentAnalyzer()
+	-- the struct a cdata is of, which a pointer to it has the metatable of too
+	local function struct_of(T)
+		if metatypes[T] then return T end
 
-	if new then
-		local new_func = LuaTypeFunction(
-			function(self, ...)
-				local analyzer = analyzer_context:GetCurrentAnalyzer()
-				local val = error_handling.Assert(analyzer, call_operator.Call(analyzer, new, Tuple({ctype, ...}))):GetFirstValue()
+		if T.Type ~= "table" then return nil end
 
-				if current_environment.IsRuntime(analyzer) then
-					meta.potential_self = meta.potential_self or Union()
-					meta.potential_self:AddType(val)
-				end
+		local element = T:Get(Number())
 
-				return val
-			end,
-			new:GetInputSignature():GetData(),
-			new:GetOutputSignature():GetData()
-		)
-		meta:Set(LString("__call"), new_func)
-		analysis.AddToUnreachableCodeAnalysis(analyzer, new_func)
+		if element and element.Type == "table" and metatypes[element] then return element end
+
+		return nil
 	end
 
-	return ctype
+	local function get_metamethod(T, name)
+		local struct = struct_of(T)
+
+		if not struct then return nil end
+
+		local func = metatypes[struct]:Get(LString(name))
+		return func or nil
+	end
+
+	local function call_in_runtime(func, args)
+		local analyzer = analyzer_context:GetCurrentAnalyzer()
+		current_environment.PushAnalyzerEnvironment(analyzer, "runtime")
+		local ret = error_handling.Assert(analyzer, call_operator.Call(analyzer, func, Tuple(args)))
+		current_environment.PopAnalyzerEnvironment(analyzer)
+
+		if not ret then return Any() end
+
+		return ret:GetWithNumber(1) or Nil()
+	end
+
+	function cparser.has_metamethod(T, name)
+		return get_metamethod(T, name:GetData()) and True() or False()
+	end
+
+	function cparser.call_metamethod(T, name, ...)
+		return call_in_runtime(get_metamethod(T, name:GetData()), {...})
+	end
+
+	-- a key that is not a field of the struct is looked up in the __index of its metatable
+	function cparser.has_meta_index(T, key)
+		local struct = struct_of(T)
+
+		if not struct or key.Type ~= "string" or not key:IsLiteral() then return False() end
+
+		if struct:Get(key) then return False() end
+
+		return metatypes[struct]:Get(LString("__index")) and True() or False()
+	end
+
+	function cparser.meta_index(self, T, key)
+		local index = metatypes[struct_of(T)]:Get(LString("__index"))
+
+		if index.Type == "function" then return call_in_runtime(index, {self, key}) end
+
+		local analyzer = analyzer_context:GetCurrentAnalyzer()
+		current_environment.PushAnalyzerEnvironment(analyzer, "runtime")
+		local val = error_handling.Assert(analyzer, analyzer:IndexOperator(index, key))
+		current_environment.PopAnalyzerEnvironment(analyzer)
+		return val or Any()
+	end
 end
 
 function cparser.load(lib--[[#: string]])

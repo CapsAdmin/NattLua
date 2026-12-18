@@ -16,6 +16,25 @@ analyzer function cdata_init(self: any, ...: ...any)
 	context.cdecl_parser.init(self, ...)
 end
 
+-- what ffi.metatype gave the struct of a cdata (or the struct a pointer points to)
+analyzer function cdata_has_metamethod(T: any, name: string)
+	return context.cdecl_parser.has_metamethod(T, name)
+end
+
+analyzer function cdata_call_metamethod(T: any, name: string, ...: ...any)
+	return context.cdecl_parser.call_metamethod(T, name, ...)
+end
+
+analyzer function cdata_has_meta_index(T: any, key: any)
+	return context.cdecl_parser.has_meta_index(T, key)
+end
+
+analyzer function cdata_meta_index(self: any, T: any, key: any)
+	return context.cdecl_parser.meta_index(self, T, key)
+end
+
+SetPreventInputExpansionOnFunction<|cdata_call_metamethod, true|>
+SetPreventInputExpansionOnFunction<|cdata_meta_index, true|>
 SetPreventInputExpansionOnFunction<|cdata_newindex, true|>
 SetPreventInputExpansionOnFunction<|cdata_init, true|>
 
@@ -39,6 +58,10 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 				return TCData<|T[number](...)|>
 			end
 
+			if cdata_has_metamethod<|T, "__call"|> then
+				return cdata_call_metamethod<|T, "__call", self, ...|>
+			end
+
 			type_error<|"not callable", 2|>
 		end,
 		__index = function <|self: self, key: string | number|>
@@ -51,6 +74,8 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 				type_error<|"non indexable cdata", 2|>
 				return any
 			end
+
+			if cdata_has_meta_index<|T, key|> then return cdata_meta_index<|self, T, key|> end
 
 			local type obj
 
@@ -66,18 +91,84 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 			return cdata_element<|obj|>
 		end,
 		__le = function <|a: any, b: number | any|>
+			if cdata_has_metamethod<|T, "__le"|> then
+				return cdata_call_metamethod<|T, "__le", a, b|>
+			end
+
 			return boolean
 		end,
 		__lt = function <|a: any, b: number | any|>
+			if cdata_has_metamethod<|T, "__lt"|> then
+				return cdata_call_metamethod<|T, "__lt", a, b|>
+			end
+
 			return boolean
 		end,
 		__add = function <|a: any, b: number | any|>
+			if cdata_has_metamethod<|T, "__add"|> then
+				return cdata_call_metamethod<|T, "__add", a, b|>
+			end
+
 			return TCData<|T|>
 		end,
 		__sub = function <|a: any, b: number | any|>
+			if cdata_has_metamethod<|T, "__sub"|> then
+				return cdata_call_metamethod<|T, "__sub", a, b|>
+			end
+
 			if type(b) == "number" then return TCData<|T|> end
 
 			return number
+		end,
+		-- what a cdata that is not a number has of these is what ffi.metatype gave it
+		__mul = function <|a: any, b: any|>
+			if cdata_has_metamethod<|T, "__mul"|> then
+				return cdata_call_metamethod<|T, "__mul", a, b|>
+			end
+
+			type_error<|"attempt to perform arithmetic on a cdata", 2|>
+		end,
+		__div = function <|a: any, b: any|>
+			if cdata_has_metamethod<|T, "__div"|> then
+				return cdata_call_metamethod<|T, "__div", a, b|>
+			end
+
+			type_error<|"attempt to perform arithmetic on a cdata", 2|>
+		end,
+		__mod = function <|a: any, b: any|>
+			if cdata_has_metamethod<|T, "__mod"|> then
+				return cdata_call_metamethod<|T, "__mod", a, b|>
+			end
+
+			type_error<|"attempt to perform arithmetic on a cdata", 2|>
+		end,
+		__pow = function <|a: any, b: any|>
+			if cdata_has_metamethod<|T, "__pow"|> then
+				return cdata_call_metamethod<|T, "__pow", a, b|>
+			end
+
+			type_error<|"attempt to perform arithmetic on a cdata", 2|>
+		end,
+		__concat = function <|a: any, b: any|>
+			if cdata_has_metamethod<|T, "__concat"|> then
+				return cdata_call_metamethod<|T, "__concat", a, b|>
+			end
+
+			type_error<|"attempt to concatenate a cdata", 2|>
+		end,
+		__unm = function <|a: any|>
+			if cdata_has_metamethod<|T, "__unm"|> then
+				return cdata_call_metamethod<|T, "__unm", a|>
+			end
+
+			type_error<|"attempt to perform arithmetic on a cdata", 2|>
+		end,
+		__len = function <|a: any|>
+			if cdata_has_metamethod<|T, "__len"|> then
+				return cdata_call_metamethod<|T, "__len", a|>
+			end
+
+			type_error<|"attempt to get length of a cdata", 2|>
 		end,
 		__newindex = function <|self: self, key: string | number, value: any|>
 			cdata_newindex<|self, key, value|>

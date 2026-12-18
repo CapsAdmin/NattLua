@@ -196,3 +196,60 @@ do
 	local t: T = {a = 1, v = V(1)}
 	attest.equal(t.a, 1)
 end
+do
+	-- ffi.metatype gives every cdata of the struct, and pointers to it, the metatable
+	ffi.cdef("typedef struct { double x, y; } metatype_vec2;")
+	local type Vec2 = ffi.get_type<|"metatype_vec2"|>
+	local new = ffi.typeof("metatype_vec2")
+	local META = {}
+	META.__index = META
+
+	function META.__add(a: Vec2, b: Vec2): Vec2
+		return new(a.x + b.x, a.y + b.y)
+	end
+
+	function META.__mul(a: Vec2, b: number): Vec2
+		return new(a.x * b, a.y * b)
+	end
+
+	function META.__unm(a: Vec2): Vec2
+		return new(-a.x, -a.y)
+	end
+
+	function META.__len(a: Vec2): number
+		return math.sqrt(a.x * a.x + a.y * a.y)
+	end
+
+	function META.Dot(a: Vec2, b: Vec2): number
+		return a.x * b.x + a.y * b.y
+	end
+
+	local Vec2 = ffi.metatype("metatype_vec2", META)
+	local a = Vec2(1, 2)
+	local b = ffi.new("metatype_vec2", 3, 4)
+	attest.equal((a + b).x, _ as number)
+	attest.equal(a * 2, _ as Vec2)
+	attest.equal(-a, _ as Vec2)
+	attest.equal(#b, _ as number)
+	attest.equal(a:Dot(b), _ as number)
+	local p = ffi.new("metatype_vec2[1]")
+	attest.equal(p[0]:Dot(a), _ as number)
+	attest.expect_diagnostic<|"error", "{cannot_be_called}"|>
+	a:Missing()
+end
+
+do
+	-- an __index function is called with the cdata and the key
+	local T = ffi.metatype(
+		"struct { int value; }",
+		{
+			__index = function(self: any, key: string)
+				return key
+			end,
+		}
+	)
+	local t = T(1)
+	attest.equal(t.value, 1)
+	attest.equal(t.other, _ as string)
+end
+
