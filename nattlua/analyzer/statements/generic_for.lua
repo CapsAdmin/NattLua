@@ -120,7 +120,7 @@ return {
 					brk = true
 				end
 
-				local upvalue = variables.CreateLocalValue(self, identifier.value:GetValueString(), obj)
+				local upvalue = variables.CreateLocalValue(self, identifier.value:GetValueString(), obj, nil, identifier)
 				upvalue:SetFromForLoop(true)
 				identifier:AssociateType(obj)
 			end

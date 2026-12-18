@@ -76,6 +76,14 @@ local cases = {
 		name = "a global is where it is first given a value",
 		main = "$foo = 1\nfoo = 2\nprint(^foo)\n",
 	},
+	{
+		name = "the variable of a numeric for loop",
+		main = "for $i = 1, 2 do\n\tprint(^i)\nend\n",
+	},
+	{
+		name = "the variable of a generic for loop",
+		main = "for _, $v in ipairs({1, 2}) do\n\tprint(^v)\nend\n",
+	},
 }
 
 for _, case in ipairs(cases) do

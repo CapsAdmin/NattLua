@@ -2694,7 +2694,8 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 	-- a variable is made where it is declared, which is told by the variable and not by the type that
 	-- it has, as the type of many variables is the same
 	if token.type == "letter" then
-		local declaration = declaration_of(token_info.FindUpvalue(token))
+		local upvalue = token_info.FindUpvalue(token)
+		local declaration = declaration_of(upvalue)
 
 		if declaration then
 			-- the name of a parameter is not its type
@@ -2708,9 +2709,12 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 		end
 
 		-- a global is declared where it is first given a value
-		local name = token:GetValueString()
-		local node = self:NodeToType(analyzer_state.GetGlobalKey("runtime", name)) or
-			self:NodeToType(analyzer_state.GetGlobalKey("typesystem", name))
+		local name = not upvalue and token:GetValueString()
+		local node = name and
+			(
+				self:NodeToType(analyzer_state.GetGlobalKey("runtime", name)) or
+				self:NodeToType(analyzer_state.GetGlobalKey("typesystem", name))
+			)
 
 		if node then return return_definition(node) end
 	end

@@ -109,7 +109,13 @@ return {
 					i.LengthSourceTable = init.LengthSourceTable
 				end
 
-				local upvalue = variables.CreateLocalValue(self, statement.identifiers[1].value:GetValueString(), i)
+				local upvalue = variables.CreateLocalValue(
+					self,
+					statement.identifiers[1].value:GetValueString(),
+					i,
+					nil,
+					statement.identifiers[1]
+				)
 				upvalue:SetFromForLoop(true)
 				control_flow.AnalyzeStatements(self, statement.statements)
 
@@ -157,7 +163,7 @@ return {
 			loop_scope.AnyNumberOfTimes = true
 			analyzer_state.PushUncertainLoop(self, loop_scope)
 			control_flow.PushBreakUncertainty(self, loop_scope, true)
-			variables.CreateLocalValue(self, statement.identifiers[1].value:GetValueString(), init)
+			variables.CreateLocalValue(self, statement.identifiers[1].value:GetValueString(), init, nil, statement.identifiers[1])
 			control_flow.AnalyzeStatements(self, statement.statements)
 			control_flow.PopBreakUncertainty(self)
 			analyzer_state.PopUncertainLoop(self)
