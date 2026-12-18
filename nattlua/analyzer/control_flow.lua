@@ -220,7 +220,8 @@ end
 -- a loop in a loop that may have broken out is analyzed as if it runs any number of times, but not a loop of a
 -- function that is called there, the break is of the loop of the caller
 function control_flow.DidUncertainBreakAround(self--[[#: Analyzer]], loop_scope--[[#: LexicalScope]])--[[#: boolean]]
-	local break_state = self.break_states[#self.break_states]
+	local break_state = self.break_states[#self.break_states] or
+		self.outer_break_states[#self.outer_break_states]
 
 	if not break_state or not break_state.is_uncertain then return false end
 
@@ -299,7 +300,11 @@ function control_flow.ExitLoop(self--[[#: Analyzer]], loop_scope)
 	control_flow.PopBreakUncertainty(self)
 	analyzer_state.PopUncertainLoop(self)
 	control_flow.PopConditionalScope(self)
-	-- Clear any breaks that were resolved by this loop level
+	control_flow.ClearBreakOf(self, loop_scope)
+end
+
+-- a break of a loop that is left is done with, what is after the loop is not left by it
+function control_flow.ClearBreakOf(self--[[#: Analyzer]], loop_scope--[[#: LexicalScope]])
 	local break_state = self.break_states[#self.break_states]
 
 	if break_state and break_state.loop_scope == loop_scope then
@@ -354,25 +359,35 @@ function control_flow.ShouldContinueLoop(self--[[#: Analyzer]], loop_scope)--[[#
 	return true, nil
 end
 
+-- a break of an outer loop is not one of the loop that is entered, it is put aside until the loop is left, when
+-- the outer loop is still left by it
+function control_flow.PutAsideOuterBreak(self--[[#: Analyzer]])
+	local current_break = self.break_states[#self.break_states]
+
+	if current_break then table_remove(self.break_states) end
+
+	table_insert(self.outer_break_states, current_break or false)
+end
+
+function control_flow.RestoreOuterBreak(self--[[#: Analyzer]])
+	local outer_break = table_remove(self.outer_break_states)
+
+	if outer_break then table_insert(self.break_states, outer_break) end
+end
+
 -- Context-aware break state management for nested loops
 function control_flow.PushLoopContext(
 	self--[[#: Analyzer]],
 	statement--[[#: Node]],
 	condition_obj--[[#: TypeObject | nil]]
 )
-	-- a break of an outer loop is not one of the loop that is entered
-	local current_break = self.break_states[#self.break_states]
-
-	-- Clear break state for the new loop level
-	if current_break then
-		table_remove(self.break_states)
-	end
-
+	control_flow.PutAsideOuterBreak(self)
 	return control_flow.EnterLoop(self, statement, condition_obj)
 end
 
 function control_flow.PopLoopContext(self--[[#: Analyzer]], loop_scope)
 	control_flow.ExitLoop(self, loop_scope)
+	control_flow.RestoreOuterBreak(self)
 end
 
 function control_flow.AnalyzeStatementsAndCollectOutputSignatures(self--[[#: Analyzer]], statement)

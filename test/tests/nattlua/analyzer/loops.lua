@@ -346,3 +346,21 @@ analyze[[
     attest.subset_of("a", x)
     attest.subset_of(120, x)
 ]]
+
+-- a break is done with when its loop is left, what is analyzed after it is not left by it
+for _, loop in ipairs({
+	"for _ = 1, n do if n > 1 then break end end",
+	"for _ = 1, 10 do if n > 1 then break end end",
+	"while n > 0 do if n > 1 then break end end",
+	"for _, x in ipairs(list) do if x > 1 then break end end",
+	"repeat if n > 1 then break end until n > 2",
+	"while true do if n > 1 then break end for _ = 1, n do end end",
+}) do
+	local analyzer = analyze([[
+        local function f(n: number, list: {[number] = number})
+            ]] .. loop .. [[
+        end
+    ]])
+	assert(#analyzer.break_states == 0, loop .. ": a break is left")
+	assert(#analyzer.outer_break_states == 0, loop .. ": an outer break is left")
+end

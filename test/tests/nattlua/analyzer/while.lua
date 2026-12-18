@@ -197,3 +197,31 @@ analyze[[
 
     attest.subset_of(i, _ as number)
 ]]
+
+do
+	-- a loop in the body after a break that may happen does not hide that break from the loop it is in
+	local error_handling = require("nattlua.analyzer.base.error_handling")
+
+	for _, inner in ipairs({
+		"for _, x in ipairs(list) do end",
+		"while n > i do n = n - 1 end",
+		"repeat n = n - 1 until n < i",
+		"for j = 1, n do end",
+	}) do
+		local analyzer = analyze([[
+            local function read(tokens: {[number] = "a" | "$EOF$"}, list: {[number] = number}, n: number)
+                local i = 1
+
+                while true do
+                    if tokens[i] == "$EOF$" then break end
+                    ]] .. inner .. [[
+                    i = i + 1
+                end
+
+                attest.subset_of(i, _ as number)
+            end
+        ]])
+		local diagnostics = error_handling.GetDiagnostics(analyzer)
+		assert(#diagnostics == 0, inner .. ": " .. tostring(diagnostics[1] and diagnostics[1].msg))
+	end
+end

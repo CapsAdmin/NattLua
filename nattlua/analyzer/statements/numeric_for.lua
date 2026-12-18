@@ -82,6 +82,7 @@ return {
 			condition:AddType(False())
 		end
 
+		control_flow.PutAsideOuterBreak(self)
 		local loop_scope = control_flow.PushConditionalScope(self, statement, condition:IsTruthy(), condition:IsFalsy())
 		loop_scope:SetLoopScope(true)
 
@@ -163,5 +164,7 @@ return {
 		end
 
 		control_flow.PopConditionalScope(self)
+		control_flow.ClearBreakOf(self, loop_scope)
+		control_flow.RestoreOuterBreak(self)
 	end,
 }

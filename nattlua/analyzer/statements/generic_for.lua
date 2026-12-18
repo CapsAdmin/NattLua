@@ -47,7 +47,7 @@ return {
 			first_arg.Type == "any"
 		local uncertain_break = nil
 		local uncertain_end = false
-		control_flow.ClearBreak(self)
+		control_flow.PutAsideOuterBreak(self)
 
 		for i = 1, 1000 do
 			local values = error_handling.AssertWithNode(self, 
@@ -168,6 +168,8 @@ return {
 				error_handling.Error(self, error_messages.too_many_iterations())
 			end
 		end
+
+		control_flow.RestoreOuterBreak(self)
 
 		if returned_key then
 			control_flow.PopConditionalScope(self)
