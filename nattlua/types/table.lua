@@ -1543,6 +1543,16 @@ do
 		return val
 	end
 
+	local value_when_read = {
+		__index = function(entry--[[#: any]], k--[[#: string]])
+			if k ~= "value" then return nil end
+
+			local val = own(value_of_type(entry.of_type))
+			rawset(entry, "value", val)
+			return val
+		end,
+	}
+
 	local function initialize_table_mutation_bucket(self--[[#: TTable]], scope--[[#: any]], key--[[#: TBaseType]], hash--[[#: any]])
 		local bucket = self.mutator:InitBucket(hash, scope, key)
 
@@ -1560,15 +1570,10 @@ do
 
 				local contract = owner:GetContract()
 				local val = (((contract or owner)--[[# as TTable]]):Get(key) or Nil())--[[# as any]]
-
 				-- a field of a value of a type is a value of the field's type, which is this table's own
-				if
-					contract and
+				local of_type = contract and
 					contract ~= owner and
 					(self:GetAnalyzerEnvironment() == "runtime" or owner.is_value_of_type)
-				then
-					val = value_of_type(val)
-				end
 
 				-- a table that has no contract has the entry of a wide key, [string] = 1, if it
 				-- was set for some key, a variable that is a string might not be that key
@@ -1592,7 +1597,26 @@ do
 				end
 
 				-- initial says that it is what the table has, and not something that was written to it
-				table.insert(bucket, {scope = scope, value = own(val), contract = owner:GetContract(), key = key, initial = true})
+				if of_type then
+					-- the value of the type is made when it is read, most fields are written to before that
+					table.insert(
+						bucket,
+						setmetatable(
+							{
+								scope = scope,
+								of_type = val,
+								contract = contract,
+								key = key,
+								initial = true,
+								from_tracking = false,
+								invalidation = false,
+							},
+							value_when_read
+						)
+					)
+				else
+					table.insert(bucket, {scope = scope, value = own(val), contract = contract, key = key, initial = true})
+				end
 			end
 		end
 	end

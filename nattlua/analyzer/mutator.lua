@@ -23,6 +23,8 @@ local M = {}
 	invalidation = boolean | nil,
 	-- what the table has, and not what was written to it
 	initial = boolean | nil,
+	-- the type of a field of a value of a type, whose value is made when the entry's value is read (see TTable)
+	of_type = TypeObject | nil,
 	-- only on what is given to Track, what a bucket stores does not have them
 	hash = any,
 	limit = number | nil,
