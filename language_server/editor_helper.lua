@@ -28,6 +28,7 @@ local Lexer = require("nattlua.lexer.lexer").New
 local Emitter = require("nattlua.emitter.emitter").New
 local BuildBaseEnvironment = require("nattlua.base_environment").BuildBaseEnvironment
 local LString = require("nattlua.types.string").LString
+local Number = require("nattlua.types.number").Number
 local runtime_env, typesystem_env, base_node_to_type = BuildBaseEnvironment()
 
 -- A module that is required is analyzed once and kept in package.loaded of the base environment, which every
@@ -3034,6 +3035,34 @@ do
 
 		if obj.Type == "table" then
 			local out = {}
+			local override = obj:GetTypeOverride()
+
+			-- what the keys of a cdata are, are the fields of its struct (what a pointer points to) and what the
+			-- metatable that ffi.metatype gave it has, the rest of the table is how the analyzer models it
+			if override and override.Type == "string" and override:GetData() == "cdata" then
+				local T = obj:Get(LString("T"))
+
+				if not T or T.Type ~= "table" then return out end
+
+				local element = T:Get(Number())
+				local struct = element and element.Type == "table" and element or T
+
+				for _, kv in ipairs(struct:GetData()) do
+					if kv.key.Type == "string" then
+						out[tostring_key(kv.key)] = {val = tostring_val(kv.val), obj = kv.val}
+					end
+				end
+
+				local index = require("nattlua.definitions.lua.ffi.main").GetMetaIndexTable(T)
+
+				if index then
+					for _, kv in ipairs(index:GetData()) do
+						out[tostring_key(kv.key)] = {val = tostring_val(kv.val), obj = kv.val}
+					end
+				end
+
+				return out
+			end
 
 			for _, kv in ipairs(obj:GetData()) do
 				local key = tostring_key(kv.key)

@@ -811,6 +811,16 @@ do
 		return ret:GetWithNumber(1) or Nil()
 	end
 
+	-- the table that __index of the metatable of the struct is, what the language server completes the keys of
+	function cparser.GetMetaIndexTable(T)
+		local struct = struct_of(T)
+
+		if not struct then return nil end
+
+		local index = metatypes[struct]:Get(LString("__index"))
+		return index and index.Type == "table" and index or nil
+	end
+
 	function cparser.has_metamethod(T, name)
 		return get_metamethod(T, name:GetData()) and True() or False()
 	end

@@ -1248,3 +1248,27 @@ test("a hover of a cdata says what it is of, which a type function of the cdata 
 		assert(hover.contents.value:find("cdata<", nil, true), hover.contents.value)
 	end)
 end)
+
+test("completion of a cdata gives the fields of its struct and what its metatype has", function()
+	session(function(client)
+		local text = table.concat({
+			"local ffi = require(\"ffi\")",
+			"local META = {}",
+			"META.__index = META",
+			"function META.Length(v: any) return 1 end",
+			"local Point = ffi.metatype(\"struct { double x, y; }\", META)",
+			"local p = Point(1, 2)",
+			"local n = p.x",
+			"",
+		}, "\n")
+		local document = open(client, "main.nlua", text)
+		local result = client:Request("textDocument/completion", at(document, "p.|x"))
+		local labels = labels_of(result)
+
+		for _, key in ipairs{"x", "y", "Length"} do
+			assert(labels[key], "no " .. key .. " in the items: " .. json_of(result.items):sub(1, 400))
+		end
+
+		assert(not labels.T and not labels.__is_cdata_number, "the keys of how a cdata is modelled are in the items")
+	end)
+end)
