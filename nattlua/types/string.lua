@@ -17,7 +17,6 @@ META.Type = "string"
 --[[#type META.@Name = "TString"]]
 --[[#local type TString = META.@SelfArgument]]
 --[[#type TString.Type = "string"]]
---[[#type TString.lua_compiler = false | string]]
 -- where the text of a literal string is written: the token of it, or when it is made of the text of more, a list
 -- of the tokens and the text that has no token (a number, or a string that was not written). It is what a name
 -- that is built from strings is renamed by. It is not part of what a string is, which does not know about it when
@@ -53,7 +52,6 @@ end
 function META:Copy()--[[#: TString]]
 	local copy = new(self.Data or nil, self.PatternContract or nil, self.Hash)
 	copy.MetaTable = self:GetMetaTable()
-	copy.lua_compiler = self.lua_compiler
 	copy.Provenance = self.Provenance
 	return copy
 end
@@ -79,7 +77,6 @@ function new(data--[[#: string | nil]], pattern--[[#: string | nil]], hash--[[#:
 		Upvalue = false,
 		MetaTable = false,
 		Hash = hash or compute_hash(data, pattern),
-		lua_compiler = false,
 		Provenance = false,
 	}
 end

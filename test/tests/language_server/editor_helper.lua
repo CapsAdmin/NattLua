@@ -740,7 +740,9 @@ loadstring("local x = 'hello'")
 		local helper = single_file(str)
 		local integers = helper:GetSemanticTokens(path)
 		local tokens = convert_semantic_tokens_to_tokens(integers, str)
-		equal(#tokens, 31)
+		equal(#tokens, 34)
+		-- the code in the strings is where it is written each time it is asked for
+		equal(table.concat(integers, ","), table.concat(helper:GetSemanticTokens(path), ","))
 	end
 
 	do

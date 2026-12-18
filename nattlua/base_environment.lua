@@ -140,6 +140,7 @@ return {
 		if parent_analyzer then
 			analyzer = require("nattlua.analyzer.analyzer").New(parent_analyzer.config)
 			analyzer.type_to_node = parent_analyzer.type_to_node
+			analyzer.embedded_code = parent_analyzer.embedded_code
 		-- Ensure we're using a common statement count if we want to track it
 		-- but for base environment it might be noisy. Let's at least record parsed paths.
 		end

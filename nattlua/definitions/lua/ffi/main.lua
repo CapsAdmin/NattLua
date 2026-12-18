@@ -13,6 +13,7 @@ local table = _G.table
 local jit = _G.jit
 local cparser = {}
 local analysis = require("nattlua.analyzer.base.analysis")
+local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local call_operator = require("nattlua.analyzer.operators.call")
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local error_handling = require("nattlua.analyzer.base.error_handling")
@@ -205,9 +206,9 @@ local function analyze(c_code, mode, ...)
 		return vars, typs, captured
 	end
 
-	local c_code_string_obj = c_code
 	local c_code_raw = c_code:GetData()
 	assert(type(c_code_raw) == "string", "c_code:GetData() must return a string")
+	analyzer_state.MarkEmbeddedCode(assert(analyzer_context:GetCurrentAnalyzer(), "no analyzer in context"), c_code_raw, "c")
 
 	if mode == "typeof" then
 		c_code_raw = "typedef void (*TYPEOF_CDECL)(" .. c_code_raw .. ");"
@@ -218,7 +219,6 @@ local function analyze(c_code, mode, ...)
 	local code = Code(c_code_raw, "test.c")
 	local lex = Lexer(code)
 	local tokens = lex:GetTokens()
-	c_code_string_obj.c_tokens = tokens
 	local parser = Parser(tokens, code)
 	parser.OnError = function(parser, code, msg, start, stop, ...)
 		Compiler.OnDiagnostic({}, code, msg, "error", start, stop, nil, ...)

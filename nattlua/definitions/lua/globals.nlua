@@ -340,7 +340,7 @@ analyzer function load(
 	assert(compiler:Lex())
 	assert(compiler:Parse())
 	local f = types.Function()
-	code.lua_compiler = compiler
+	analyzer_state.MarkEmbeddedCode(analyzer, str, "lua")
 
 	f:SetAnalyzerFunction(function(...)
 		return analysis.AnalyzeRootStatement(analyzer, compiler.SyntaxTree, ...)

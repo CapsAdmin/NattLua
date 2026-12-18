@@ -122,4 +122,12 @@ function analyzer_state.GetTypeToNodeMap(self--[[#: Analyzer]])
 	return self.type_to_node
 end
 
+function analyzer_state.MarkEmbeddedCode(self--[[#: Analyzer]], text--[[#: string]], language--[[#: "c" | "lua"]])
+	self.embedded_code[text] = language
+end
+
+function analyzer_state.GetEmbeddedCodeMap(self--[[#: Analyzer]])
+	return self.embedded_code
+end
+
 return analyzer_state

@@ -103,6 +103,8 @@ local META = class.CreateTemplate("analyzer")
 	timeout = false | Map<|Node, number|>,
 	statement_count = number,
 	type_to_node = Map<|any, Node|>,
+	-- the text of the strings that were analyzed as code (ffi.cdef, load), which the language server highlights
+	embedded_code = Map<|string, "c" | "lua"|>,
 	scope_helpers = Map<|any, any|>,
 	out_of_memory = false | string,
 	-- the statements that were analyzed, when the config asks for them (count_statements)
@@ -166,6 +168,7 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			super_hack = false,
 			stem_types = false,
 			type_to_node = {},
+			embedded_code = {},
 			scope_helpers = {},
 			out_of_memory = false,
 			analyzed_root_statements = {},

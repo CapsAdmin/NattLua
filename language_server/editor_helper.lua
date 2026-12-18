@@ -24,6 +24,7 @@ local bit = require("nattlua.other.bit")
 local class = require("nattlua.other.class")
 local fs = require("nattlua.other.fs")
 local Code = require("nattlua.code").New
+local Lexer = require("nattlua.lexer.lexer").New
 local Emitter = require("nattlua.emitter.emitter").New
 local BuildBaseEnvironment = require("nattlua.base_environment").BuildBaseEnvironment
 local LString = require("nattlua.types.string").LString
@@ -113,6 +114,8 @@ local jit = _G.jit--[[# as jit | nil]]
 	OnResponse = function=(any, any)>(nil),
 	-- which node made a type, it is made of the nodes of the base environment and what is analyzed
 	node_to_type = Map<|any, any|>,
+	-- the text of the strings that were analyzed as C or Lua code, which are highlighted as that
+	embedded_code = Map<|string, "c" | "lua"|>,
 	workspace_config = nil | AnyTable,
 	-- what the files of the workspace give, by the path of the file, as it was when the text or the file was as it is
 	SymbolIndex = Map<|string, {stamp = string, symbols = List<|any|>}|>,
@@ -218,6 +221,7 @@ function META:ResetBaseEnvironment()--[[#: nil]]
 	cached_module_names = {}
 	cached_module_paths = {}
 	self.node_to_type = copy_base_node_to_type()
+	self.embedded_code = {}
 end
 
 function META.New()
@@ -246,6 +250,7 @@ function META.New()
 			Compiling = false--[[# as false | {path = string | nil, started = number}]],
 			debug = false--[[# as boolean]],
 			node_to_type = copy_base_node_to_type(),
+			embedded_code = {}--[[# as Map<|string, "c" | "lua"|>]],
 		},
 		true
 	)
@@ -1088,6 +1093,10 @@ function META:CompileFile(
 
 			for typ, node in pairs(analyzer_state.GetTypeToNodeMap(compiler.analyzer--[[# as Analyzer]])) do
 				self.node_to_type[typ] = node
+			end
+
+			for text, language in pairs(analyzer_state.GetEmbeddedCodeMap(compiler.analyzer--[[# as Analyzer]])) do
+				self.embedded_code[text] = language
 			end
 
 			self:MarkAnalyzed(name)
@@ -4253,6 +4262,10 @@ do
 			local prev2_sub_type = prev2 and prev2.sub_type
 			local types = token_info.FindType(token)
 			local first_type = types[1]
+			local embedded = first_type and
+				first_type.Type == "string" and
+				first_type:GetData() and
+				self.embedded_code[first_type:GetData()]
 
 			if
 				token.type == "string" and
@@ -4267,9 +4280,7 @@ do
 						prev2_sub_type == "cdef"
 					)
 					or
-					first_type and
-					first_type.Type == "string" and
-					first_type.lua_compiler or
+					embedded or
 					is_lua(token:GetValueString())
 				)
 			then
@@ -4279,29 +4290,9 @@ do
 				local tokens
 				local offset = token.start + #start - 1
 
-				if first_type and first_type.c_tokens then
-					tokens = first_type.c_tokens
-					local new_tokens = {}
-
-					for i, token in ipairs(tokens) do
-						if token:ValueEquals("TYPEOF_CDECL") then
-							local offset = tokens[i + 2].stop
-
-							for i = i + 3, #tokens - 3 do
-								local token = tokens[i]
-								token.start = token.start - offset
-								token.stop = token.stop - offset
-								table.insert(new_tokens, token)
-							end
-
-							break
-						end
-					end
-
-					if new_tokens[1] then tokens = new_tokens end
-				elseif first_type and first_type.lua_compiler then
-					tokens = first_type.lua_compiler.Tokens
-				elseif is_probably_lua(str) then
+				if embedded == "c" then
+					tokens = Lexer(Code(str, "temp.c")):GetTokens()
+				elseif embedded == "lua" or is_probably_lua(str) then
 					local compiler = Compiler(str, "temp")
 					compiler.OnDiagnostic = function() end
 					local ok, err = compiler:Lex()
