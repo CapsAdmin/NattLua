@@ -634,6 +634,23 @@ do
 
 		return result
 	end
+
+	-- whether what is read in the scope is what a condition narrowed it to, and not only what was assigned
+	function M.IsNarrowed(mutations--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]], obj--[[#: TypeObject]])--[[#: boolean]]
+		local last = mutations[#mutations]
+
+		if last and last.scope == scope then return last.from_tracking == true end
+
+		local visible = remove_redundant_mutations(mutations, scope, obj)
+
+		if not visible then return false end
+
+		for _, mut in ipairs(visible) do
+			if mut.from_tracking then return true end
+		end
+
+		return false
+	end
 end
 
 -- Narrowing says what a value is inside the scope it was made in, a read from anywhere else does not
@@ -769,6 +786,16 @@ do -- upvalues
 		if not self.mutations then return nil end
 
 		return M.SolveMutations(self.mutations, scope, obj)
+	end
+
+	function LinearMutator.IsNarrowed(
+		self--[[#: {mutations = false | List<|Mutation|>}]],
+		scope--[[#: LexicalScope]],
+		obj--[[#: TypeObject]]
+	)--[[#: boolean]]
+		if not self.mutations then return false end
+
+		return M.IsNarrowed(self.mutations, scope, obj)
 	end
 
 	function LinearMutator:Clear()

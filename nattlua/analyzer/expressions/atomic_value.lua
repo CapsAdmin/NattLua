@@ -42,10 +42,12 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 		if not obj then
 			current_environment.PushAnalyzerEnvironment(self, "runtime")
 			obj, err = variables.GetLocalOrGlobalValue(self, key)
-			current_environment.PopAnalyzerEnvironment(self, "runtime")
 
-			-- when in the typesystem we want to see the objects contract, not its runtime value
-			if obj and obj:GetContract() then obj = obj:GetContract() end
+			if obj then
+				obj = variables.GetTypesystemView(self, obj, variables.FindLocalUpvalue(self, key))
+			end
+
+			current_environment.PopAnalyzerEnvironment(self, "runtime")
 		end
 
 		if not obj then

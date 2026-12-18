@@ -16,6 +16,7 @@ local Union = require("nattlua.types.union").Union
 local shared = require("nattlua.types.shared")
 local Nil = require("nattlua.types.symbol").Nil
 local error_messages = require("nattlua.error_messages")
+local variables = require("nattlua.analyzer.base.variables")
 local LString = require("nattlua.types.string").LString
 local StringPattern = require("nattlua.types.string").StringPattern
 local ConstString = require("nattlua.types.string").ConstString
@@ -144,9 +145,12 @@ return {
 				current_environment.PushAnalyzerEnvironment(analyzer, "runtime")
 				analyzer_state.PushNilAccessAllowed(analyzer)
 				local obj = analyzer:AnalyzeExpression(node.right)
+				local upvalue = node.right.Type == "expression_value" and
+					variables.FindLocalUpvalue(analyzer, ConstString(node.right.value:GetValueString()))
+				obj = variables.GetTypesystemView(analyzer, obj, upvalue or nil)
 				analyzer_state.PopNilAccessAllowed(analyzer)
 				current_environment.PopAnalyzerEnvironment(analyzer)
-				return obj:GetContract() or obj
+				return obj
 			end
 		end
 

@@ -94,6 +94,20 @@ function variables.GetLocalOrGlobalValue(self--[[#: Analyzer]], key--[[#: TypeOb
 	return self:IndexOperator(environment.GetGlobalEnvironment(self, current_environment.GetCurrentAnalyzerEnvironment(self)), key)
 end
 
+-- what a runtime value is to the typesystem: a table is the type it was made as, a variable is what it is declared as,
+-- unless a condition narrowed it where it is looked at
+function variables.GetTypesystemView(self--[[#: Analyzer]], obj--[[#: TypeObject]], upvalue--[[#: TUpvalue | nil]])--[[#: TypeObject]]
+	if obj.Type == "table" and obj:GetContract() then return obj:GetContract() end
+
+	if upvalue then
+		local declared = upvalue:GetDeclaredContract()
+
+		if declared and not upvalue:IsNarrowedIn(scopes.GetScope(self)) then return declared end
+	end
+
+	return obj
+end
+
 -- a table the tests set to see which globals the analyzed code makes, there is none outside of the tests
 local TEST_GARBAGE = _G.TEST_GARBAGE--[[# as any]]
 

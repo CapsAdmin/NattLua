@@ -92,6 +92,10 @@ do
 		return self.mutator:Resolve(scope, self)
 	end
 
+	function META:IsNarrowedIn(scope)--[[#: boolean]]
+		return self.mutator:IsNarrowed(scope, self)
+	end
+
 	-- the tuples of the source are TTuple, which can't be imported here as the types import this
 	function META:Mutate(
 		val--[[#: any]],
