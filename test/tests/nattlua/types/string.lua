@@ -41,8 +41,8 @@ do -- where the text of a string is written
 	local LStringConcat = require("nattlua.types.string").LStringConcat
 	local token = {is_token = true}
 	local other = {is_token = true}
-	local written = LString("Get")
-	written.Provenance = token
+	local LStringOfToken = require("nattlua.types.string").LStringOfToken
+	local written = LStringOfToken("Get", token)
 	-- a copy of a string is written where the string is
 	equal(token, written:Copy().Provenance)
 	equal(token, written:CopyLiteralness(LString("x")).Provenance)
@@ -50,8 +50,7 @@ do -- where the text of a string is written
 	equal(false, written:CopyLiteralness(String()).Provenance)
 	equal(false, written:Widen().Provenance)
 	-- a string that is made of two is written where each of them is, and is not when none of them is
-	local name = LString("Origin")
-	name.Provenance = other
+	local name = LStringOfToken("Origin", other)
 	local both = LStringConcat(written, name, "Get", "Origin")
 	equal("GetOrigin", both:GetData())
 	equal(2, #both.Provenance)

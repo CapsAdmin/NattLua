@@ -16,7 +16,7 @@ local Any = require("nattlua.types.any").Any
 local True = require("nattlua.types.symbol").True
 local False = require("nattlua.types.symbol").False
 local Nil = require("nattlua.types.symbol").Nil
-local LString = require("nattlua.types.string").LString
+local LStringOfToken = require("nattlua.types.string").LStringOfToken
 local String = require("nattlua.types.string").String
 local Number = require("nattlua.types.number").Number
 local Boolean = require("nattlua.types.union").Boolean
@@ -130,9 +130,7 @@ return {
 
 			return num
 		elseif tk.type == "string" then
-			local str = LString(tk:GetStringValue())
-			str.Provenance = tk
-			return str
+			return LStringOfToken(tk:GetStringValue(), tk)
 		end
 
 		if node.force_upvalue then

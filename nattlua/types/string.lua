@@ -146,6 +146,12 @@ return {
 	LString = function(str--[[#: string]])
 		return META.New(str)
 	end,
+	-- the string of the text of a token
+	LStringOfToken = function(str--[[#: string]], token--[[#: any]])
+		local obj = META.New(str)
+		obj.Provenance = token
+		return obj
+	end,
 	StringPattern = function(str--[[#: string]])
 		return META.New(nil, str)
 	end,
