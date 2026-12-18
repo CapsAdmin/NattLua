@@ -612,6 +612,13 @@ do
 						first_mutation.value.Type ~= "union" and
 						first_mutation.value.Type ~= "function" and
 						union:HasTypeObject(value) and
+						-- one value object is now shared by every value of a type (number), a write of it in
+						-- another branch, or the same write again in a loop, can not tell that the first value was
+						-- replaced. Only narrowing can, or the first value is in what is written and is not lost
+						(
+							mut.from_tracking or
+							shared.IsSubsetOf(first_mutation.value, value)
+						) and
 						-- a value that the first one has, like 5 and number, does not say that it was replaced
 						not shared.IsSubsetOf(value, first_mutation.value)
 					then

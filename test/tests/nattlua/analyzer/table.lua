@@ -1499,3 +1499,13 @@ test("a key that is not known and is kept nowhere is not the same as another one
 		attest.equal(s[g() .. ""], _ as "a" | nil)
 	]]
 end)
+analyze[[
+    -- every number is the same type object, a write of one in another branch does not say the first value was replaced
+    local function f(a: number, b: number)
+        local t = {}
+        if math.random() > 0.5 then t.x = a end
+        if math.random() > 0.5 then t.x = b end
+        attest.equal(t.x, _ as nil | number)
+    end
+    f(1, 2)
+]]
