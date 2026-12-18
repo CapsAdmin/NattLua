@@ -72,3 +72,15 @@ analyze[[
         attest.equal(b, _ as 0 .. 255)
     end
 ]]
+analyze[[
+    -- what fails gives nil, the message and the error number
+    local function f(path: string): (true, nil) | (nil, string)
+        local file, err = io.open(path, "wb")
+        if not file then return nil, err end
+        attest.equal(err, nil)
+        file:write("x")
+        file:close()
+        return true
+    end
+    assert(f("x"))
+]]

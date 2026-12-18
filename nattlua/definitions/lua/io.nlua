@@ -26,26 +26,27 @@ local function check_read_args<|...: ...pattern|>
 end
 
 type io = {
-	flush = function=()>(boolean | nil, string | nil),
+	flush = function=()>((true, nil) | (nil, string, number)),
 	read = check_read_args,
 	lines = function=(filename: string | nil, ...(string | number))>(function=()>(string | nil)),
 }
 type File = {
-	close = function=(self)>(boolean | nil, string | nil, number | nil),
-	write = function=(self, ...(number | string))>(self | nil, string | nil),
-	flush = function=(self)>(boolean | nil, string | nil),
+	close = function=(self)>((true, nil) | (nil, string, number)),
+	write = function=(self, ...(number | string))>((self, nil) | (nil, string, number)),
+	flush = function=(self)>((true, nil) | (nil, string, number)),
 	read = function <|self: self, ...: ...pattern|>
 		return check_read_args<|...|>
 	end,
 	lines = function=(self, ...(string | number))>(function=()>(string | nil)),
-	setvbuf = function=(self, mode: "no" | "full" | "line", size: number | nil)>(boolean | nil, string | nil),
-	seek = function=(self, mode: "set" | "cur" | "end" | nil, offset: number | nil)>(number | nil, string | nil),
+	setvbuf = function=(self, mode: "no" | "full" | "line", size: number | nil)>((true, nil) | (nil, string, number)),
+	seek = function=(self, mode: "set" | "cur" | "end" | nil, offset: number | nil)>((number, nil) | (nil, string, number)),
 }
-type io.open = function=(string, string | nil)>(nil | File, nil | string)
-type io.popen = function=(string, string | nil)>(nil | File, nil | string)
+-- what fails gives nil, the message and the error number
+type io.open = function=(string, string | nil)>((File, nil) | (nil, string, number))
+type io.popen = function=(string, string | nil)>((File, nil) | (nil, string, number))
 type io.output = function=(nil | string | File)>(File)
 type io.input = function=(nil | string | File)>(File)
-type io.close = function=(nil | File)>(boolean | nil, string | nil, number | nil)
+type io.close = function=(nil | File)>((true, nil) | (nil, string, number))
 type io.tmpfile = function=()>(File)
 -- what is not a file is nil
 type io.type = function=(any)>("file" | "closed file" | nil)
