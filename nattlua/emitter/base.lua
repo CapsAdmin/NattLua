@@ -699,9 +699,21 @@ return function()
 						if root and root.Type ~= "statement_root" then root = root.RootStatement end
 
 						if root then
-							local content = (root--[[# as Node]]):Render(self.config)
+							-- a module is emitted like the file that imports it, on lines of its own as a line comment
+							-- in it would end the code after it
+							local render_config = {}
+
+							for k, v in pairs(self.config) do
+								render_config[k] = v
+							end
+
+							render_config.no_newlines = self.config.no_newlines or false
+							local content = (root--[[# as Node]]):Render(render_config)
 
 							if content:sub(1, 1) == "#" then content = "--" .. content end
+
+							-- a line comment at the end of it would end what is emitted after it too
+							if not render_config.no_newlines then content = content .. "\n" end
 
 							if node.left.value.value == "loadfile" then
 								self:Emit(

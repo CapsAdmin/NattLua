@@ -1207,3 +1207,13 @@ do
 	check(config, "--[[#type x = number]]\n-- a comment\n--[[#type y = number]]")
 	check(config, "-- a comment\n--[=[#type x = \"]]\"]=]")
 end
+
+do
+	-- an imported file keeps its lines, a line comment in it does not end the code after it
+	local output, _, results = emit_and_run[[local a = import("test/fixtures/emitter_import_comment/mod.lua")
+-- a comment in the file that imports it
+return a.x]]
+	equal(results[1], 1)
+	assert(output:find("\nreturn a.x", nil, true))
+end
+

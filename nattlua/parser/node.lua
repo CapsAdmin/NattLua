@@ -1755,13 +1755,15 @@ end
 META:IsSet("Unreachable", nil--[[# as boolean | nil]])
 
 function META:Render(config--[[#: Partial<|import("~/nattlua/emitter/config.nlua")|> | nil]])--[[#: string]]
-	config = config or
-		{
-			pretty_print = true,
-			no_newlines = true,
-			comment_type_annotations = false,
-			type_annotations = true,
-		}
+	-- the defaults are filled in on a copy, the config can be the one of the emitter that renders an imported file
+	local given = config
+	config = {}
+
+	if given then
+		for k, v in pairs(given) do
+			config[k] = v
+		end
+	end
 
 	if config.pretty_print == nil then config.pretty_print = true end
 
