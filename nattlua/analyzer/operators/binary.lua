@@ -659,7 +659,9 @@ local function BinaryWithUnion(
 						by_world[i] = world:Simplify()
 					end
 
-					self.narrowing:TagWorldValues(result, fact, by_world)
+					-- every world of an any is any, and the any is the one every Any() gives, which is not of this operation
+					if result.Type ~= "any" then self.narrowing:TagWorldValues(result, fact, by_world) end
+
 					return result
 				end
 			end

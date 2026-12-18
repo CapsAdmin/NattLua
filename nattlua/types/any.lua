@@ -56,7 +56,12 @@ function META.New()--[[#: TAny]]
 	}
 end
 
+-- what Any() gives is one any, which nothing writes to: a variable is given a copy of its own (see TUpvalue:Mutate)
+local shared_any = META.New()
+
 return {
 	TAny = TAny,
-	Any = META.New,
+	Any = function()--[[#: TAny]]
+		return shared_any
+	end,
 }

@@ -106,8 +106,19 @@ do
 		local other = val:GetUpvalue()
 
 		-- a value that is of another variable, like the any of a tuple that two are given, is one of its own for this one,
-		-- what the other is narrowed to is not what this is. A table or a function is the same one for both
-		if other and other ~= self and val.Type ~= "table" and val.Type ~= "function" and val.Type ~= "tuple" then
+		-- what the other is narrowed to is not what this is. A table or a function is the same one for both. An any that is
+		-- of no variable is the one every Any() gives
+		if
+			other ~= self and
+			(
+				other or
+				val.Type == "any"
+			)
+			and
+			val.Type ~= "table" and
+			val.Type ~= "function" and
+			val.Type ~= "tuple"
+		then
 			local source = val.Type == "union" and val:GetTupleSourceUnion()
 			val = val:Copy()
 
