@@ -667,6 +667,11 @@ return function()
 			self:EmitNonSpace("local package = package or {}\n")
 			self:EmitNonSpace("package.preload = package.preload or {}\n")
 			self:EmitNonSpace("package.loaded = package.loaded or {}\n")
+		end
+
+		-- the code of a data import is analyzed when it is loaded, like the definitions in a bundle, and it only
+		-- needs IMPORTS and package. What the bundle needs to fall back to import and require is in the bundle
+		if block.imports and not self.config.skip_import and not self.config.inside_data_import then
 			self:EmitNonSpace("local __NATTLUA_GETMETATABLE = getmetatable\n")
 			self:EmitNonSpace("local __NATTLUA_SETMETATABLE = setmetatable\n")
 			self:EmitNonSpace("local __NATTLUA_RAWGET = rawget\n")
@@ -685,7 +690,9 @@ return function()
 			self:EmitNonSpace(
 				"if not __NATTLUA_GETMETATABLE(IMPORTS) then __NATTLUA_SETMETATABLE(IMPORTS, {__index = function(_, key--[[#: any]]) return function(...--[[#: ...any]]) return __NATTLUA_REQUIRE(key) end end}) end\n"
 			)
+		end
 
+		if block.imports and not self.config.skip_import then
 			for i, node in ipairs(block.imports) do
 				if not self.done[node.key] then
 					if node.data then

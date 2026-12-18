@@ -1217,3 +1217,18 @@ return a.x]]
 	assert(output:find("\nreturn a.x", nil, true))
 end
 
+do
+	-- the code of a data import is analyzed when it is loaded, the fallbacks of the bundle are not in it
+	local output = assert(
+		nl.Compiler(
+			[[local a = import("test/fixtures/emitter_import_comment/mod.lua")]],
+			nil,
+			{
+				parser = {emit_environment = false, working_directory = "./"},
+				emitter = {pretty_print = true, inside_data_import = true},
+			}
+		):Emit()
+	)
+	assert(output:find("IMPORTS['test/fixtures/emitter_import_comment/mod.lua']", nil, true))
+	assert(not output:find("__NATTLUA_CALL_IMPORT_FALLBACK", nil, true))
+end
