@@ -810,3 +810,17 @@ do
 end
 
 _G.TEST = false
+
+do
+	-- the varargs of a file are what it is run with, not the config of the analyzer
+	local editor, diagnostics = single_file([[
+		local args = {...}
+		local t = {x = args}
+	]])
+
+	for _, d in ipairs(diagnostics) do
+		for _, item in ipairs(d.data) do
+			assert(not item.message:find("attempt to call"), item.message)
+		end
+	end
+end

@@ -1055,7 +1055,7 @@ function META:CompileFile(
 				end
 			end
 
-			local ok, err = compiler:Analyze(nil, cfg.analyzer)
+			local ok, err = compiler:Analyze()
 
 			if restore_import_roots then restore_import_roots() end
 
