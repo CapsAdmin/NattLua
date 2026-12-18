@@ -1473,6 +1473,32 @@ do
 	end
 end
 
+-- what a request of a document shows of its types is said by the analyzer of the document, which is pushed
+-- around the request as the types are not shown while that analyzer analyzes
+do
+	local analyzer_context = require("nattlua.analyzer.context")
+
+	local function pop_and_return(ok--[[#: boolean]], ...--[[#: ...any]])
+		analyzer_context:PopCurrentAnalyzer()
+
+		if not ok then error((...), 0) end
+
+		return ...
+	end
+
+	for name, method in pairs(lsp.methods) do
+		lsp.methods[name] = function(params--[[#: Params]], ...--[[#: ...any]])
+			local uri = type(params) == "table" and params.textDocument and params.textDocument.uri
+			local analyzer = uri and editor_helper:GetAnalyzerOf(to_fs_path(uri))
+
+			if not analyzer then return method(params, ...) end
+
+			analyzer_context:PushCurrentAnalyzer(analyzer)
+			return pop_and_return(xpcall(method, debug.traceback, params, ...))
+		end
+	end
+end
+
 -- this can be overriden
 function lsp.Call(params--[[#: Params]])
 	local method = lsp.methods[params.method]

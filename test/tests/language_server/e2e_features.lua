@@ -1239,3 +1239,12 @@ test("the server does not keep the semantic tokens of every change of a document
 		)
 	end)
 end)
+
+test("a hover of a cdata says what it is of, which a type function of the cdata says", function()
+	session(function(client)
+		local document = open(client, "main.nlua", "local ffi = require(\"ffi\")\nlocal buf = ffi.new(\"uint8_t[4]\")\nlocal x = buf\n")
+		local hover = client:Request("textDocument/hover", at(document, "local |x = buf"))
+		assert(hover and hover.contents, "no hover")
+		assert(hover.contents.value:find("cdata<", nil, true), hover.contents.value)
+	end)
+end)

@@ -385,6 +385,13 @@ do
 		return self.LoadedFiles[path] ~= nil
 	end
 
+	-- the analyzer that analyzed the file last, what the types it made are shown with (a cdata is named by a type
+	-- function of its own, which is called by an analyzer)
+	function META:GetAnalyzerOf(path--[[#: string]])--[[#: any]]
+		local file_data = self.LoadedFiles[path_util.Normalize(path)]
+		return file_data and file_data.compiler and file_data.compiler.analyzer or nil
+	end
+
 	function META:IsDirty(path--[[#: string]])--[[#: boolean]]
 		path = path_util.Normalize(path)
 		return self.DirtyFiles[path] == true
