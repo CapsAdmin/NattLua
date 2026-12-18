@@ -76,8 +76,25 @@ local function Number()
 	return META.New()
 end
 
+-- what LNumber gives is one number for each value, which nothing writes to: a variable is given a copy of its own
+-- (see TUpvalue:Mutate). A cdata number (1ULL) is one of its own
+local literals = setmetatable({}--[[# as Map<|string, TNumber|>]], {__mode = "v"})
+
+function META:IsShareable()
+	return self.Data ~= false and literals[self.Hash] == self
+end
+
 local function LNumber(num--[[#: number | nil]])
-	return META.New(num)
+	if type(num) ~= "number" then return META.New(num) end
+
+	local hash = compute_hash(num)
+	local obj = literals[hash]
+
+	if obj then return obj end
+
+	obj = META.New(num)
+	literals[hash] = obj
+	return obj
 end
 
 function META:GetHashForMutationTracking()

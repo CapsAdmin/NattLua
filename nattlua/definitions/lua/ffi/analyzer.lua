@@ -246,7 +246,8 @@ local function callback(decl, ident, typedef, _, self, process_type, mode)
 	end
 
 	local obj = cast(self, decl)
-	local key = LString(ident)
+	-- a declaration of only a type (struct foo {};) has no name
+	local key = ident and LString(ident) or String()
 
 	if typedef then
 		obj = process_type(key, obj, true, mode)

@@ -1,18 +1,31 @@
 local Any = require("nattlua.types.any").Any
 local symbol = require("nattlua.types.symbol")
+local LNumber = require("nattlua.types.number").LNumber
+local LString = require("nattlua.types.string").LString
 
--- Any(), Nil(), True() and False() give one of each, which a variable is given a copy of. Nothing that is done with them
+-- Any(), Nil(), True() and False() give one of each, and LNumber and LString one for each value, which a variable is
+-- given a copy of. Nothing that is done with them
 -- writes to them, which is seen by making them error when they are written to while code that has them in many places
 -- is analyzed
-test("what Any(), Nil(), True() and False() give is not written to", function()
-	local shared = {Any = Any(), Nil = symbol.Nil(), True = symbol.True(), False = symbol.False()}
-	assert(shared.Any == Any() and shared.Nil == symbol.Nil())
-	assert(shared.True == symbol.True() and shared.False == symbol.False())
+test("what Any(), Nil(), True(), False(), LNumber and LString give is not written to", function()
+	local shared = {
+		["Any()"] = Any(),
+		["Nil()"] = symbol.Nil(),
+		["True()"] = symbol.True(),
+		["False()"] = symbol.False(),
+		["LNumber(1)"] = LNumber(1),
+		["LNumber(0)"] = LNumber(0),
+		["LString(\"number\")"] = LString("number"),
+		["LString(\"ab\")"] = LString("ab"),
+	}
+	assert(shared["Any()"] == Any() and shared["Nil()"] == symbol.Nil())
+	assert(shared["True()"] == symbol.True() and shared["False()"] == symbol.False())
+	assert(shared["LNumber(1)"] == LNumber(1) and shared["LString(\"ab\")"] == LString("ab"))
 	local restore = {}
 
 	for name, obj in pairs(shared) do
 		-- the base environment that the tests share was analyzed before this
-		assert(not obj:GetUpvalue(), "what " .. name .. "() gives is of a variable")
+		assert(not obj:GetUpvalue(), "what " .. name .. " gives is of a variable")
 		local meta = getmetatable(obj)
 		local fields = {}
 
@@ -38,7 +51,7 @@ test("what Any(), Nil(), True() and False() give is not written to", function()
 			return meta[k]
 		end
 		frozen.__newindex = function(_, k)
-			error("what " .. name .. "() gives was written to: " .. tostring(k), 2)
+			error("what " .. name .. " gives was written to: " .. tostring(k), 2)
 		end
 		setmetatable(obj, frozen)
 		restore[obj] = {meta = meta, fields = fields}
@@ -92,6 +105,28 @@ test("what Any(), Nil(), True() and False() give is not written to", function()
 		end
 
 		if opt then attest.equal(opt, _ as number) else attest.equal(opt, nil) end
+
+		local one, zero = 1, 0
+		local counter = 0
+		counter = counter + 1
+		counter += 1
+		local list = {1, 1, 0}
+		local len = #list
+
+		for i = 1, #list do
+			list[i] = list[i] + 1
+		end
+
+		for i = 1, 10 do
+			if i == 1 then zero = 1 end
+		end
+
+		local kind = type(one)
+		local joined = "a" .. "b"
+		local named = {[joined] = 1}
+		named.ab = named[joined] + one
+		local s = maybe and "a" .. "b" or kind
+		attest.equal(s, _ as "ab" | "number")
 
 		local both = maybe and yes or no
 		local flags = {on = true, off = false, gone = nil}

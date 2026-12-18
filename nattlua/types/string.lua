@@ -90,6 +90,24 @@ function META.New(data--[[#: string | nil]], pattern--[[#: string | nil]])
 	return new(data, pattern)
 end
 
+-- what LString gives is one string for each text, which nothing writes to: a variable is given a copy of its own
+-- (see TUpvalue:Mutate). A string that is written somewhere (Provenance) is one of its own
+local literals = setmetatable({}--[[# as Map<|string, TString|>]], {__mode = "v"})
+
+function META:IsShareable()
+	return self.Data ~= false and literals[self.Data] == self
+end
+
+local function LString(str--[[#: string]])--[[#: TString]]
+	local obj = literals[str]
+
+	if obj then return obj end
+
+	obj = META.New(str)
+	literals[str] = obj
+	return obj
+end
+
 function META:IsLiteral()
 	return self.Data ~= false and self.PatternContract == false
 end
@@ -143,9 +161,7 @@ return {
 	String = function(data--[[#: string | nil]])
 		return META.New()
 	end,
-	LString = function(str--[[#: string]])
-		return META.New(str)
-	end,
+	LString = LString,
 	-- the string of the text of a token
 	LStringOfToken = function(str--[[#: string]], token--[[#: any]])
 		local obj = META.New(str)
@@ -157,15 +173,13 @@ return {
 	end,
 	-- the string that is the text of two that are known, where the text of each is written is where it is of the new
 	LStringConcat = function(l--[[#: any]], r--[[#: any]], left--[[#: string | number]], right--[[#: string | number]])
+		if not l.Provenance and not r.Provenance then return LString(left .. right) end
+
 		local str = META.New(left .. right)
-
-		if l.Provenance or r.Provenance then
-			local parts = {}
-			add_parts(l, left .. "", parts)
-			add_parts(r, right .. "", parts)
-			str.Provenance = parts
-		end
-
+		local parts = {}
+		add_parts(l, left .. "", parts)
+		add_parts(r, right .. "", parts)
+		str.Provenance = parts
 		return str
 	end,
 	ConstString = function(str--[[#: string]])

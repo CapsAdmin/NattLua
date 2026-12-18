@@ -153,7 +153,10 @@ return {
 					init.LengthSourceTable = max.LengthSourceTable
 				end
 
-				if init.Type == "number" then init:SetDontWiden(true) end
+				if init.Type == "number" then
+					init = init:Copy()
+					init:SetDontWiden(true)
+				end
 			else
 
 				if max.Type == "any" then
