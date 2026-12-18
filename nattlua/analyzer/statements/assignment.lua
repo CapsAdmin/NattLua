@@ -295,6 +295,8 @@ return {
 			local val = right[left_pos]
 
 			val = val or Nil()
+			-- what a local with a type expression is declared as, which what is assigned to it later is checked against
+			local declared = false--[[# as TypeObject | false]]
 
 			-- do we have a type expression? 
 			-- local a: >>number<< = 1
@@ -407,6 +409,9 @@ return {
 
 					set_contract(val, contract)
 				end
+
+				-- a table keeps its own type when that is narrower than the declared one, see is_narrower_value
+				declared = val.Type == "table" and val:GetContract() or contract
 			end
 
 			-- used by the emitter
@@ -436,7 +441,7 @@ return {
 				local result_upvalue = variables.CreateLocalValue(self, exp_key.value:GetValueString(), val, immutable, exp_key, tuple_sources[left_pos])
 
 				if exp_key.type_expression then
-					result_upvalue:SetDeclaredContract(val:GetContract() or false)
+					result_upvalue:SetDeclaredContract(declared)
 				end
 
 				if alias_states[left_pos] then

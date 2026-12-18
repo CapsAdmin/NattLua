@@ -586,6 +586,8 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	local body_contracts = {}--[[# as Map<|number, TypeObject|>]]
 	-- what a parameter x: T is to the return type, a T, as the body sees it as what T is declared as
 	local parameter_types = {}--[[# as Map<|TypeObject, TypeObject|>]]
+	-- what each parameter is declared as in the body, which what is assigned to it there is checked against
+	local declared_contracts = {}--[[# as Map<|number, TypeObject|>]]
 
 	if is_generic_function then
 		local frame = call_stack.GetCallFrame(self)
@@ -833,6 +835,11 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 			local bound = contract
 			contract = body_contracts[i] or contract
 
+			-- a ref parameter is what it is given
+			if not (obj--[[# as TFunction]]):IsInputModifier(identifier_index, "ref") then
+				declared_contracts[i] = contract
+			end
+
 			if current_environment.IsTypesystem(self) then
 				if is_generic_function then
 					--[[
@@ -1007,7 +1014,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				upvalue:SetParameterNode(identifier)
 
 				if identifier.type_expression then
-					upvalue:SetDeclaredContract(val:GetContract() or false)
+					upvalue:SetDeclaredContract(val.Type == "table" and val:GetContract() or declared_contracts[argi] or false)
 				end
 			end
 		end
