@@ -53,7 +53,6 @@ end
 function META:Copy()--[[#: TString]]
 	local copy = new(self.Data or nil, self.PatternContract or nil, self.Hash)
 	copy.MetaTable = self:GetMetaTable()
-	copy:CopyInternalsFrom(self)
 	copy.lua_compiler = self.lua_compiler
 	copy.Provenance = self.Provenance
 	return copy
@@ -78,7 +77,6 @@ function new(data--[[#: string | nil]], pattern--[[#: string | nil]], hash--[[#:
 		PatternContract = pattern or false,
 		TruthyFalsy = "truthy",
 		Upvalue = false,
-		Contract = false,
 		MetaTable = false,
 		Hash = hash or compute_hash(data, pattern),
 		lua_compiler = false,
@@ -86,17 +84,7 @@ function new(data--[[#: string | nil]], pattern--[[#: string | nil]], hash--[[#:
 	}
 end
 
-do
-	META:GetSet("MetaTable", false--[[# as TBaseType | false]])
-
-	function META:GetMetaTable()
-		local contract = self:GetContract()
-
-		if contract and contract.MetaTable then return contract.MetaTable end
-
-		return self.MetaTable
-	end
-end
+META:GetSet("MetaTable", false--[[# as TBaseType | false]])
 
 function META.New(data--[[#: string | nil]], pattern--[[#: string | nil]])
 	local self = new(data, pattern)

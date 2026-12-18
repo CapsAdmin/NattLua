@@ -20,9 +20,7 @@ end
 
 -- an any of its own, which a variable can be narrowed through without narrowing others that had the same any
 function META:Copy()--[[#: TAny]]
-	local copy = META.New()
-	copy:CopyInternalsFrom(self)
-	return copy
+	return META.New()
 end
 
 -- An unknown key can't be tracked by its value, but writes and reads through the same variable
@@ -55,7 +53,6 @@ function META.New()--[[#: TAny]]
 		TruthyFalsy = "unknown",
 		Data = false,
 		Upvalue = false,
-		Contract = false,
 	}
 end
 

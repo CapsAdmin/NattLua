@@ -61,7 +61,6 @@ function META.New(data--[[#: number | false | nil]])
 		Data = data or false,
 		TruthyFalsy = "truthy",
 		Upvalue = false,
-		Contract = false,
 		DontWiden = false,
 		Hash = compute_hash(data),
 	}
@@ -124,7 +123,6 @@ end
 
 function META:Copy()--[[#: TNumber]]
 	local copy = self.New(self.Data)
-	copy:CopyInternalsFrom(self)
 	copy.LengthSourceTable = self.LengthSourceTable
 	copy:SetDontWiden(self:IsDontWiden())
 	return copy
@@ -265,19 +263,7 @@ do
 
 		if not x.Data then return Number() end
 
-		local res = func(x.Data)
-		local lcontract = x:GetContract()
-
-		-- a literal number contract is the least it can be
-		if lcontract and lcontract.Type == "number" then
-			local min = lcontract.Data
-
-			if min and min > res then
-				return false, error_messages.number_underflow(x)
-			end
-		end
-
-		return LNumber(res)
+		return LNumber(func(x.Data))
 	end
 end
 

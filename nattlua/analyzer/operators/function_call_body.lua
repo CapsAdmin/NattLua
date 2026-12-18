@@ -158,12 +158,16 @@ local function get_argument_value(self--[[#: Analyzer]], arg--[[#: TypeObject | 
 		)
 	then
 		local val = type_values.NewValueOfType(self, first)
-		val:SetContract(contract)
+
+		if val.Type == "table" then val:SetContract(contract) end
+
 		return val
 	end
 
 	local val = first:Copy(nil, true)
-	val:SetContract(contract)
+
+	if val.Type == "table" then val:SetContract(contract) end
+
 	return val
 end
 

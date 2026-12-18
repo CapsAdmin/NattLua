@@ -74,10 +74,6 @@ return function()
 		function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TBaseType]]
 			return self
 		end
-
-		function META:CopyInternalsFrom(obj--[[#: TypeObject]])
-			self:SetContract(obj:GetContract())
-		end
 	end
 
 	do -- token, expression and statement association
@@ -110,10 +106,6 @@ return function()
 		function META:Get(key--[[#: TypeObject]])--[[#: false, Reason]]
 			return false, error_messages.undefined_get(self, key)
 		end
-	end
-
-	do -- contract
-		META:GetSet("Contract", false--[[# as TypeObject | false]])
 	end
 
 	function META:GetFirstValue()--[[#: TBaseType]]

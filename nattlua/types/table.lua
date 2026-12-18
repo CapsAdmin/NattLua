@@ -42,6 +42,9 @@ META.Type = "table"
 META:GetSet("Data", nil--[[# as List<|{key = TBaseType, val = TBaseType}|>]])
 META:GetSet("ReferenceId", nil--[[# as string | false]])
 META:GetSet("Contracts", nil--[[# as List<|TBaseType|>]])
+-- the type the table is a value of, which what is written to it is checked against and what it has when it is not
+-- written to. Only a table has one, a variable says what other values are declared as (TUpvalue.DeclaredContract)
+META:GetSet("Contract", false--[[# as TBaseType | false]])
 META:GetSet("CreationScope", nil--[[# as any]])
 META:GetSet("SelfArgument", nil--[[# as any]])
 
@@ -1254,7 +1257,6 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 		if k.Hash then literal_data_cache[k.Hash] = entry end
 	end
 
-	copy:CopyInternalsFrom(self)
 	-- the metatable is also copied if it is part of what is copied, as it is for a class and the self type of it
 	copy.MetaTable = self.MetaTable and map[self.MetaTable] or self.MetaTable
 	copy.Contract = self.Contract
@@ -1343,7 +1345,6 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TTable]]
 		if k.Hash then literal_data_cache[k.Hash] = entry end
 	end
 
-	copy:CopyInternalsFrom(self)
 	-- the metatable is also copied if it is part of what is copied, as it is for a class and the self type of it
 	copy.MetaTable = self.MetaTable and map[self.MetaTable] or self.MetaTable
 	copy.Contract = self.Contract

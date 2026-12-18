@@ -158,7 +158,6 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	copy.UpvaluePosition = self.UpvaluePosition
 	copy.AnalyzerFunction = self.AnalyzerFunction
 	copy.Scope = self.Scope
-	copy:CopyInternalsFrom(self)
 	copy.FunctionBodyNode = self.FunctionBodyNode
 	copy.InputIdentifiers = self.InputIdentifiers
 	copy.Called = self.Called
@@ -208,7 +207,6 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TFunction]]
 	copy.UpvaluePosition = self.UpvaluePosition
 	copy.AnalyzerFunction = self.AnalyzerFunction
 	copy.Scope = self.Scope
-	copy:CopyInternalsFrom(self)
 	copy.FunctionBodyNode = self.FunctionBodyNode
 	copy.InputIdentifiers = self.InputIdentifiers
 	copy.Called = self.Called
@@ -323,7 +321,6 @@ function META.New(input--[[#: TTuple | nil]], output--[[#: TTuple | nil]])
 		Type = "function",
 		Called = false,
 		CallCount = 0,
-		Contract = false,
 		Hash = false,
 		ExplicitInputSignature = false,
 		ExplicitOutputSignature = false,

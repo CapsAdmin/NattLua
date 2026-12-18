@@ -369,10 +369,6 @@ do -- operator errors
 	function error_messages.number_overflow()--[[#: Reason]]
 		return {"number overflow"}
 	end
-
-	function error_messages.number_underflow(l--[[#: any]], r--[[#: any]])--[[#: Reason]]
-		return {"number underflow", l, r}
-	end
 end
 
 function error_messages.mutating_function_argument(obj--[[#: any]], i--[[#: number]])--[[#: Reason]]

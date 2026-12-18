@@ -2135,7 +2135,9 @@ return function()
 		elseif node:GetLastAssociatedType() and self.config.type_annotations ~= "explicit" then
 			local str = {}--[[# as List<|string|>]]
 			-- this iterates the first return tuple
-			local obj = node:GetLastAssociatedType():GetContract() or node:GetLastAssociatedType()
+			local obj = node:GetLastAssociatedType()
+
+			if obj.Type == "table" then obj = obj:GetContract() or obj end
 
 			if obj.Type == "function" then
 				for i, v in ipairs(obj:GetOutputSignature():GetData()) do
@@ -2161,9 +2163,11 @@ return function()
 		if node.type_expression then
 			self:EmitTypeExpression(node.type_expression)
 		elseif node:GetLastAssociatedType() and self.config.type_annotations ~= "explicit" then
-			self:Emit(
-				tostring(node:GetLastAssociatedType():GetContract() or node:GetLastAssociatedType())
-			)
+			local obj = node:GetLastAssociatedType()
+
+			if obj.Type == "table" then obj = obj:GetContract() or obj end
+
+			self:Emit(tostring(obj))
 		end
 	end
 

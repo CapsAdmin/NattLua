@@ -120,7 +120,6 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	copy.Repeat = self.Repeat
 	copy.Remainder = self.Remainder and self.Remainder:Copy(map, copy_tables) or false
 	copy.Unpackable = self.Unpackable
-	copy:CopyInternalsFrom(self)
 	return copy
 end
 
@@ -192,7 +191,6 @@ function META:CopyForReturn(map--[[#: Map<|any, TTuple|> | nil]])--[[#: TTuple]]
 	end
 
 	copy.Unpackable = self.Unpackable
-	copy:CopyInternalsFrom(self)
 	return copy
 end
 
@@ -711,7 +709,6 @@ function META:Slice(start--[[#: number | nil]], stop--[[#: number | nil]])--[[#:
 	copy.Repeat = self.Repeat
 	copy.Remainder = self.Remainder and self.Remainder:Copy() or false
 	copy.Unpackable = self.Unpackable
-	copy:CopyInternalsFrom(self)
 	return copy
 end
 
@@ -765,7 +762,6 @@ function META.New(data--[[#: nil | List<|TBaseType|>]])--[[#: TTuple]]
 		Repeat = false,
 		TruthyFalsy = "unknown",
 		Upvalue = false,
-		Contract = false,
 		MetaTable = false,
 	}
 

@@ -558,7 +558,6 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: nil | bo
 		data[i] = obj
 	end
 
-	copy:CopyInternalsFrom(self)
 	return copy
 end
 
@@ -571,7 +570,6 @@ function META:ShallowCopy()--[[#: TUnion]]
 		add(copy, src[i])
 	end
 
-	copy:CopyInternalsFrom(self)
 	return copy
 end
 
@@ -609,7 +607,6 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TUnion]]
 		data[i] = obj
 	end
 
-	copy:CopyInternalsFrom(self)
 	return copy
 end
 
@@ -654,7 +651,6 @@ function META.New(data--[[#: nil | List<|TBaseType|>]])--[[#: TUnion]]
 		tuple_source_union = false,
 		TruthyFalsy = "unknown",
 		Upvalue = false,
-		Contract = false,
 	}
 
 	local list = data--[[# as List<|TBaseType|> | nil]]

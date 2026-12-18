@@ -43,7 +43,6 @@ function META.New(min--[[#: TNumber]], max--[[#: TNumber]])
 		MaxNumber = max,
 		TruthyFalsy = "truthy",
 		Upvalue = false,
-		Contract = false,
 		Hash = min.Hash .. ".." .. max.Hash,
 		DontWiden = false,
 	}
@@ -89,7 +88,6 @@ end
 
 function META:Copy()--[[#: TRange]]
 	local copy = LNumberRange(self:GetMin(), self:GetMax())
-	copy:CopyInternalsFrom(self)
 	copy.LengthSourceTable = self.LengthSourceTable
 	return copy
 end

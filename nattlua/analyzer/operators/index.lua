@@ -48,34 +48,30 @@ end
 -- what is read of a field is of the type the field is declared as, but a table is not of a union of tables the field is
 -- declared as, which would say that it has what each of them has
 local function set_field_contract(val--[[#: TypeObject]], contract--[[#: TypeObject]])
-	if val:GetContract() then return end
+	if val.Type ~= "table" or val:GetContract() then return end
 
-	if val.Type == "table" then
-		local resolved = contract.Type == "deferred" and contract:IsResolved() and contract:Unwrap() or contract
+	local resolved = contract.Type == "deferred" and contract:IsResolved() and contract:Unwrap() or contract
 
-		-- a field declared as T | nil has a table of T, the one table of the union
-		if resolved.Type == "union" then
-			local found = false
+	-- a field declared as T | nil has a table of T, the one table of the union
+	if resolved.Type == "union" then
+		local found = false
 
-			for _, member in ipairs(resolved:GetData()) do
-				if member.Type == "table" then
-					if found then return end
+		for _, member in ipairs(resolved:GetData()) do
+			if member.Type == "table" then
+				if found then return end
 
-					found = member
-				end
+				found = member
 			end
-
-			if not found then return end
-
-			resolved = found
 		end
 
-		if resolved.Type ~= "table" then return end
+		if not found then return end
 
-		contract = resolved
+		resolved = found
 	end
 
-	val:SetContract(contract)
+	if resolved.Type ~= "table" then return end
+
+	val:SetContract(resolved)
 end
 
 -- a condition said what the key is here, like t[1] in t[1] and t[1].x, which a key of a list past its end is not

@@ -54,7 +54,6 @@ end
 
 function META:Copy()--[[#: TSymbol]]
 	local copy = self.New(self.Data)
-	copy:CopyInternalsFrom(self)
 	return copy
 end
 
@@ -110,7 +109,6 @@ function META.New(data--[[#: true | false | nil | TSymbol.Data]])
 			"truthy" or
 			"unknown",
 		Upvalue = false,
-		Contract = false,
 		Hash = data == NIL and
 			"nil" or
 			data == TRUE and
