@@ -96,9 +96,11 @@ end
 -- what LString gives is one string for each text, which nothing writes to: a variable is given a copy of its own
 -- (see TUpvalue:Mutate). A string that is written somewhere (Provenance) is one of its own
 local literals = setmetatable({}--[[# as Map<|string, TString|>]], {__mode = "v"})
+-- what String() gives is one string, like what LString gives
+local shared_string = META.New()
 
 function META:IsShareable()
-	return self.Data ~= false and literals[self.Data] == self
+	return self == shared_string or self.Data ~= false and literals[self.Data] == self
 end
 
 local function LString(str--[[#: string]])--[[#: TString]]
@@ -118,7 +120,7 @@ end
 function META:Widen()
 	if self.PatternContract then return self end
 
-	return META.New()
+	return shared_string
 end
 
 function META:CopyLiteralness(obj--[[#: TBaseType]])--[[#: TString]]
@@ -160,8 +162,8 @@ end
 
 return {
 	TString = TString,
-	String = function(data--[[#: string | nil]])
-		return META.New()
+	String = function()--[[#: TString]]
+		return shared_string
 	end,
 	LString = LString,
 	-- the string of the text of a token

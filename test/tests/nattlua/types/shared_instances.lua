@@ -1,18 +1,22 @@
 local Any = require("nattlua.types.any").Any
 local symbol = require("nattlua.types.symbol")
 local LNumber = require("nattlua.types.number").LNumber
+local Number = require("nattlua.types.number").Number
 local LString = require("nattlua.types.string").LString
+local String = require("nattlua.types.string").String
 
--- Any(), Nil(), True() and False() give one of each, and LNumber and LString one for each value, which a variable is
--- given a copy of. Nothing that is done with them
+-- Any(), Nil(), True(), False(), Number() and String() give one of each, and LNumber and LString one for each value,
+-- which a variable or a field is given a copy of. Nothing that is done with them
 -- writes to them, which is seen by making them error when they are written to while code that has them in many places
 -- is analyzed
-test("what Any(), Nil(), True(), False(), LNumber and LString give is not written to", function()
+test("what Any(), Nil(), True(), False(), Number(), String(), LNumber and LString give is not written to", function()
 	local shared = {
 		["Any()"] = Any(),
 		["Nil()"] = symbol.Nil(),
 		["True()"] = symbol.True(),
 		["False()"] = symbol.False(),
+		["Number()"] = Number(),
+		["String()"] = String(),
 		["LNumber(1)"] = LNumber(1),
 		["LNumber(0)"] = LNumber(0),
 		["LString(\"number\")"] = LString("number"),
@@ -21,6 +25,7 @@ test("what Any(), Nil(), True(), False(), LNumber and LString give is not writte
 	assert(shared["Any()"] == Any() and shared["Nil()"] == symbol.Nil())
 	assert(shared["True()"] == symbol.True() and shared["False()"] == symbol.False())
 	assert(shared["LNumber(1)"] == LNumber(1) and shared["LString(\"ab\")"] == LString("ab"))
+	assert(shared["Number()"] == Number() and shared["String()"] == String())
 	local restore = {}
 
 	for name, obj in pairs(shared) do
@@ -127,6 +132,20 @@ test("what Any(), Nil(), True(), False(), LNumber and LString give is not writte
 		named.ab = named[joined] + one
 		local s = maybe and "a" .. "b" or kind
 		attest.equal(s, _ as "ab" | "number")
+		-- unknown keys, kept in a variable, in a field, and nowhere
+		local function wide(get: function=()>(number), name: string, obj: {i = number, name = string})
+			local keyed = {} as {[number | string] = boolean | nil}
+			keyed[get()] = true
+			keyed[name] = false
+			keyed[obj.i] = true
+			keyed[obj.name .. name] = true
+
+			if keyed[obj.i] then attest.equal(keyed[obj.i], true) end
+
+			obj.i = get()
+			local w = get() + obj.i
+			return w, keyed[name]
+		end
 
 		local both = maybe and yes or no
 		local flags = {on = true, off = false, gone = nil}

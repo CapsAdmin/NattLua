@@ -72,16 +72,17 @@ function META:GetLuaType()
 	return self.Type
 end
 
-local function Number()
-	return META.New()
-end
-
--- what LNumber gives is one number for each value, which nothing writes to: a variable is given a copy of its own
--- (see TUpvalue:Mutate). A cdata number (1ULL) is one of its own
+-- what Number() gives is one number, and what LNumber gives one for each value, which nothing writes to: a variable
+-- or a field is given a copy of its own (see TUpvalue:Mutate). A cdata number (1ULL) is one of its own
+local shared_number = META.New()
 local literals = setmetatable({}--[[# as Map<|string, TNumber|>]], {__mode = "v"})
 
+local function Number()
+	return shared_number
+end
+
 function META:IsShareable()
-	return self.Data ~= false and literals[self.Hash] == self
+	return self == shared_number or self.Data ~= false and literals[self.Hash] == self
 end
 
 local function LNumber(num--[[#: number | nil]])
