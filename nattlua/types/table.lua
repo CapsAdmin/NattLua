@@ -1233,9 +1233,10 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 		local k = keyval.key
 		local mapped = map[k]
 
+		-- what Any(), Nil(), LNumber(1) give is not written to, a copy can have it as it is
 		if mapped then
 			k = mapped
-		else
+		elseif not k:IsShareable() then
 			map[k] = k:Copy(map, copy_tables)
 			k = map[k]
 		end
@@ -1245,6 +1246,8 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 
 		if mapped then
 			v = mapped
+		elseif v:IsShareable() then
+
 		else
 			map[v] = v:Copy(map, copy_tables)
 			v = map[v]

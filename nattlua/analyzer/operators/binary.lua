@@ -261,9 +261,9 @@ end
 
 
 -- what an and, or or ?? gives is one of its sides, a table is the same table and not a copy of it, which would also
--- copy every table it refers to
+-- copy every table it refers to. What Any(), Nil(), LNumber(1) give is not of a variable, and is not written to
 local function operand(obj--[[#: TypeObject]])--[[#: TypeObject]]
-	if obj.Type == "table" then return obj end
+	if obj.Type == "table" or obj:IsShareable() then return obj end
 
 	return obj:Copy()
 end

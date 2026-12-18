@@ -543,6 +543,9 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: nil | bo
 
 		if mapped then
 			obj = mapped
+		elseif obj:IsShareable() then
+
+		-- what Any(), Nil(), LNumber(1) give is not written to, a copy can have it as it is
 		elseif obj.Type == "table" and not copy_tables then
 
 		-- keep shared table references when the caller explicitly asked for it

@@ -89,8 +89,14 @@ function META:IsLiteral()
 	return true
 end
 
+-- what Nil(), True() and False() give is one of each, which nothing writes to: a variable is given a copy of its own
+-- (see TUpvalue:Mutate)
+local shared_nil--[[#: TSymbol]]
+local shared_true--[[#: TSymbol]]
+local shared_false--[[#: TSymbol]]
+
 function META:IsShareable()
-	return true
+	return self == shared_nil or self == shared_true or self == shared_false
 end
 
 function META.New(data--[[#: true | false | nil | TSymbol.Data]])
@@ -125,11 +131,9 @@ function META.New(data--[[#: true | false | nil | TSymbol.Data]])
 end
 
 local Symbol = META.New
--- what Nil(), True() and False() give is one of each, which nothing writes to: a variable is given a copy of its own
--- (see TUpvalue:Mutate)
-local shared_nil = Symbol(NIL)
-local shared_true = Symbol(TRUE)
-local shared_false = Symbol(FALSE)
+shared_nil = Symbol(NIL)
+shared_true = Symbol(TRUE)
+shared_false = Symbol(FALSE)
 return {
 	Symbol = Symbol,
 	Nil = function()--[[#: TSymbol]]

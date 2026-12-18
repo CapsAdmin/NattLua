@@ -111,6 +111,9 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 
 		if mapped then
 			copy_data[i] = mapped
+		elseif val:IsShareable() then
+			-- what Any(), Nil(), LNumber(1) give is not written to, a copy can have it as it is
+			copy_data[i] = val
 		else
 			map[val] = val:Copy(map, copy_tables)
 			copy_data[i] = map[val]
