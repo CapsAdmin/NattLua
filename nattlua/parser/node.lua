@@ -104,6 +104,7 @@ local META = class.CreateTemplate("node")
 	-- set by the parser when the node needs it
 	standalone_letter = self | boolean | nil,
 	force_upvalue = boolean | nil,
+	teal_optional = boolean | nil,
 	parser_call = boolean | nil,
 	is_array = boolean | nil,
 	is_dictionary = boolean | nil,
@@ -577,6 +578,8 @@ local all_nodes = {
 		}
 	end,
 	["expression_value"] = function()
+		-- the most common node: keep it at 16 fields so its hash part is 16 slots and not 32. The rare
+		-- attribute, teal_optional and force_upvalue are left out and added by the parser when present
 		return {
 			Type = false--[[# as NodeKind]],
 			environment = false--[[# as "typesystem" | "runtime"]],
@@ -587,14 +590,12 @@ local all_nodes = {
 			is_expression = true,
 			modifiers = false--[[# as false | nil | {[number | string] = Token}]],
 			standalone_letter = false--[[# as boolean | Node]],
-			attribute = false--[[# as false | Token]],
-			teal_optional = false--[[# as boolean]],
+			first_node = false--[[# as false | Node]],
 			is_identifier = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
 			value = false--[[# as Token]],
 			self_call = false--[[# as boolean]],
 			is_left_assignment = false--[[# as boolean]],
-			force_upvalue = false--[[# as boolean]],
 			tokens = {
 				["lsx{"] = false--[[# as false | Token]],
 				["lsx}"] = false--[[# as false | Token]],
