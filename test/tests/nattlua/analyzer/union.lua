@@ -194,7 +194,8 @@ local pos = _ as number
 local b0, b1, b2, b3 = string.byte(_ as string, pos + 1, pos + 4)
 local op = bit.bor(bit.lshift(b3, 24), bit.lshift(b2, 16), bit.lshift(b1, 8), b0)
 local cond = bit.rshift(op, 28)
-attest.equal(cond <= 15, _ as boolean)
+-- a shift right by 28 leaves 4 bits
+attest.equal(cond <= 15, true)
 ]]
 analyze[[
     -- strings that look like numbers or symbols are different types from the number or symbol

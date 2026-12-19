@@ -15,15 +15,108 @@ do
 
 	analyzer function bit.band(...: ...number): number
 		local out = {}
+		-- an operand that is a mask of what is not negative, like 0xFF, has the bits that the result can have
+		local bound = false
+		local literal = true
 
 		for i, num in ipairs({...}) do
-			if not num:IsLiteral() then return types.Number() end
+			local max = false
 
-			out[i] = num:GetData()
+			if num.Type == "number" and num:IsLiteral() then
+				out[i] = num:GetData()
+				-- a 64 bit literal (1ll) is a cdata, it is no bound of 32 bits
+				max = type(out[i]) == "number" and out[i]
+			else
+				literal = false
+
+				-- the largest value that it can be, when it can not be negative
+				for _, member in ipairs(num.Type == "union" and num:GetData() or {num}) do
+					local member_max = false
+
+					if member.Type == "number" and member:IsLiteral() and type(member:GetData()) == "number" and member:GetData() >= 0 then
+						member_max = member:GetData()
+					elseif member.Type == "range" and member:GetMin() >= 0 then
+						member_max = member:GetMax()
+					end
+
+					if not member_max then
+						max = false
+
+						break
+					end
+
+					max = max and math.max(max, member_max) or member_max
+				end
+			end
+
+			if max and max >= 0 and max <= 0x7FFFFFFF and max % 1 == 0 then
+				bound = bound and math.min(bound, max) or max
+			end
 		end
 
-		return bit.band(table.unpack(out))
+		if literal then return bit.band(table.unpack(out)) end
+
+		-- operands that are each one of a few numbers give each of what they can give
+		do
+			local args = {...}
+			local results = {{}}
+
+			for _, num in ipairs(args) do
+				local values = {}
+
+				for _, member in ipairs(num.Type == "union" and num:GetData() or {num}) do
+					if member.Type ~= "number" or not member:IsLiteral() then
+						values = false
+
+						break
+					end
+
+					if type(member:GetData()) ~= "number" then
+						values = false
+
+						break
+					end
+
+					table.insert(values, member:GetData())
+				end
+
+				if not values or #results * #values > 64 then
+					results = false
+
+					break
+				end
+
+				local next_results = {}
+
+				for _, prefix in ipairs(results) do
+					for _, value in ipairs(values) do
+						local combination = {table.unpack(prefix)}
+						table.insert(combination, value)
+						table.insert(next_results, combination)
+					end
+				end
+
+				results = next_results
+			end
+
+			if results then
+				local union = types.Union()
+
+				for _, combination in ipairs(results) do
+					union:AddType(types.LNumber(bit.band(table.unpack(combination))))
+				end
+
+				return union
+			end
+		end
+
+		if bound then return types.LNumberRange(0, bound) end
+
+		return types.Number()
 	end
+
+	-- the range of a mask says what the result can be, which it does not when it is split in its values
+	SetPreventInputExpansionOnFunction<|bit.band, true|>
 
 	analyzer function bit.bxor(...: ...number): number
 		local out = {}
@@ -76,6 +169,13 @@ do
 	analyzer function bit.rshift(x: number, n: number): number
 		if x:IsLiteral() and n:IsLiteral() then
 			return bit.rshift(x:GetData(), n:GetData())
+		end
+
+		-- a logical shift right by n leaves 32 - n bits, which are not negative
+		if n.Type == "number" and n:IsLiteral() then
+			local shift = n:GetData() % 32
+
+			if shift > 0 then return types.LNumberRange(0, 2 ^ (32 - shift) - 1) end
 		end
 
 		return types.Number()

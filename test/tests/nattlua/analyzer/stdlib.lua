@@ -84,3 +84,19 @@ analyze[[
     end
     assert(f("x"))
 ]]
+analyze[[
+    -- a mask that is not negative bounds what band gives, a shift right leaves 32 - n bits
+    local bit = require("bit")
+    local x = _ as number
+    attest.equal(bit.band(x, 0xFF), _ as 0 .. 255)
+    attest.equal(bit.band(0xFF, x, 0x0F), _ as 0 .. 15)
+    attest.equal(bit.band(x, x), _ as number)
+    attest.equal(bit.band(x, -1), _ as number)
+    attest.equal(bit.band(x, _ as 0 .. 7), _ as 0 .. 7)
+    attest.equal(bit.band(x, _ as 3 | 7), _ as 0 .. 7)
+    attest.equal(bit.band(_ as 1 | 2, 3), _ as 1 | 2)
+    attest.equal(bit.band(6, 3), 2)
+    attest.equal(bit.rshift(x, 24), _ as 0 .. 255)
+    attest.equal(bit.rshift(x, 0), _ as number)
+    attest.equal(bit.rshift(256, 4), 16)
+]]
