@@ -108,3 +108,14 @@ analyze[[
 
     unwrap({name = "a", t = {name = "b", t = {name = "c"}}})
 ]]
+analyze[[
+    -- a function with typed arguments and no return type that calls itself does not know yet what it returns
+    local function f(depth: number)
+        local x = 1
+        if depth < 4 then
+            x = x + f(depth + 1)
+        end
+        return x
+    end
+    attest.equal(f(_ as number), _ as 1 | any)
+]]

@@ -398,6 +398,12 @@ do
 
 			if self.scope and self.scope.throws then control_flow.EndFlow(analyzer) end
 
+			-- a function that calls itself while its body is analyzed the first time does not know yet what it
+			-- returns when it is not declared, which is what is known when recursion is cut
+			if not self:IsExplicitOutputSignature() and call_stack.IsBeingCalled(analyzer, self) then
+				return Tuple():AddRemainder(Tuple({Any()}):SetRepeat(math_huge))
+			end
+
 			return call_body.ValuesOfReturnType(self, self:GetOutputSignature())
 		end
 

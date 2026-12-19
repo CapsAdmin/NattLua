@@ -39,6 +39,17 @@ do
 			obj
 	end
 
+	-- whether the body of the function is being analyzed, by a call that is on the stack
+	function call_stack.IsBeingCalled(self--[[#: Analyzer]], obj--[[#: TypeObject]])--[[#: boolean]]
+		local function_key = get_function_key(obj)
+
+		for _, frame in ipairs(call_stack.GetCallStack(self)) do
+			if get_function_key(frame.obj) == function_key then return true end
+		end
+
+		return false
+	end
+
 	function call_stack.PushCallFrame(
 		self--[[#: Analyzer]],
 		obj,
