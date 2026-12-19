@@ -1239,3 +1239,19 @@ do
 return a.x]]
 	assert(not output:find("package.preload[\"nattlua\"]", nil, true))
 end
+
+do
+	-- a module only the types import is not in a bundle without the types, unless the code imports it too
+	local function emit(code)
+		return assert(
+			nl.Compiler(code, nil, {parser = {working_directory = "./"}, emitter = {omit_invalid_code = true}}):Emit()
+		)
+	end
+
+	local key = "IMPORTS['test/fixtures/emitter_import_comment/mod.lua'] ="
+	assert(not emit[[type T = import("test/fixtures/emitter_import_comment/mod.lua")]]:find(key, nil, true))
+	assert(
+		emit[[type T = import("test/fixtures/emitter_import_comment/mod.lua")
+local a = import("test/fixtures/emitter_import_comment/mod.lua")]]:find(key, nil, true)
+	)
+end

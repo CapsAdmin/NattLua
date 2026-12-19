@@ -711,7 +711,14 @@ return function()
 
 		if block.imports and not self.config.skip_import then
 			for i, node in ipairs(block.imports) do
-				if not self.done[node.key] then
+				-- an import only the types use is not run, and its code is not emitted
+				if
+					not self.done[node.key] and
+					not (
+						node.environment == "typesystem" and
+						self.config.omit_invalid_code
+					)
+				then
 					if node.data then
 						self:Emit(
 							"IMPORTS['" .. node.key .. "'] = function(...--[[#: ...any]]) return [===" .. "===[ " .. node.data .. " ]===" .. "===] end\n"
