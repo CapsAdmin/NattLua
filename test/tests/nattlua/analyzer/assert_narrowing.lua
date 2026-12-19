@@ -16,3 +16,18 @@ analyze(
     call(_ as boolean, _ as nil | string)
 ]]
 )
+analyze[[
+	-- what a call that returns a value or nil and why gives to assert, is the value without the why
+	local function f(): ErrorReturn<|List<|string|>|>
+		if math.random() > 0.5 then return nil, "err" end
+
+		return {"a"}
+	end
+
+	local values = {assert(f())}
+	attest.equal(values, _ as {List<|string|>})
+
+	for _, v in ipairs(assert(f())) do
+		attest.equal(v, _ as string)
+	end
+]]

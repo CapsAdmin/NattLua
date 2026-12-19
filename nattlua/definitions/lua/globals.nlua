@@ -404,6 +404,32 @@ analyzer function assert(...: ...any)
 	-- the code after it is run when what it is given is true
 	control_flow.NarrowByAssertion(analyzer)
 
+	-- the values of a call that returns one of several tuples, like an ErrorReturn: it gives the one whose first
+	-- value is true, without the values of the others
+	do
+		local source = obj.Type == "union" and obj:GetTupleSourceUnion()
+
+		if source and source.index == 1 then
+			local found
+
+			for _, tup in ipairs(source.union:GetData()) do
+				local first = tup.Type == "tuple" and tup:GetWithNumber(1) or tup
+
+				if first and first:IsTruthy() then
+					if found ~= nil or first:IsFalsy() then
+						found = false
+
+						break
+					end
+
+					found = tup
+				end
+			end
+
+			if found then return found end
+		end
+	end
+
 	if not control_flow.IsDefinetlyReachable(analyzer) then
 		if obj.Type == "union" then return obj:RemoveCertainlyFalsy(), select(2, ...) end
 

@@ -63,6 +63,11 @@ local function normalize_tuples(self--[[#: Analyzer]], callable--[[#: any]], typ
 	end
 
 	local arguments = Tuple(temp)
+	-- the values of a call that returns one of several tuples know which of them they are from, like the values of
+	-- local a, b = f() do
+	local last_position = #temp
+	local last = temp[last_position]
+	local tuples = last and last.Type == "union" and last:HasTuples() and last
 	temp = {}
 
 	for i = 1, 128 do
@@ -76,6 +81,10 @@ local function normalize_tuples(self--[[#: Analyzer]], callable--[[#: any]], typ
 		end
 
 		if not v then break end
+
+		if tuples and i >= last_position and v.Type == "union" then
+			v:SetTupleSourceUnion(tuples, i - last_position + 1)
+		end
 
 		temp[i] = v
 	end
