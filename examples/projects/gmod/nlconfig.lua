@@ -1,6 +1,5 @@
--- Some things here are hardcoded for now.
--- When I'm happy with how things are I'll move general code to NattLua and make this more of a config
--- so you could just run something like nlc in the directory
+-- luajit ../../../nattlua.lua check lua/autorun     checks the addon from the files gmod runs first
+-- luajit build_glua_base.lua   downloads the wiki dump and generates nattlua/glua_base.nlua
 local function GetFilesRecursively(dir, ext)
 	ext = ext or ".lua"
 	local f = assert(io.popen("find " .. dir .. "/ -print0 | xargs -0 realpath"))
@@ -15,11 +14,9 @@ local function GetFilesRecursively(dir, ext)
 end
 
 local config = {commands = {}}
-config.commands["build-api"] = {
-	cb = function()
-		os.execute("nattlua run build_glua_base.lua")
-	end,
-}
+config.parser = {working_directory = "./", skip_import = false}
+config.analyzer = {working_directory = "./"}
+config.ignorefiles = {"^%./nattlua/", "^nattlua/", "build_glua_base%.lua", "nlconfig%.lua"}
 config.commands["fmt"] = {
 	cb = function()
 		local nl = require("nattlua")
@@ -79,11 +76,12 @@ config.commands["fmt"] = {
 		end
 	end,
 }
+-- what the language server compiles a file of the project with
 config.commands["get-compiler-config"] = {
 	cb = function()
 		return {
-			lsp = {entry_point = GetFilesRecursively("examples/projects/gmod/lua/autorun")},
-			parser = {emit_environment = false},
+			parser = {working_directory = "./", emit_environment = false},
+			analyzer = {working_directory = "./"},
 		}
 	end,
 }

@@ -1,665 +1,568 @@
+-- generates nattlua/glua_base.nlua from the json release of https://github.com/luttje/glua-api-snippets,
+-- a scrape of the garry's mod wiki. run from this folder: luajit build_glua_base.lua
+-- the release is downloaded to nattlua/wiki/, delete it to download the latest one
+package.path = "../../../?.lua;../../../?/init.lua;" .. package.path
+-- where the definitions of lua are loaded from, set by nattlua.lua when it is the entry point
+_G.ROOT_PATH = "../../../"
 local BuildBaseEnvironment = require("nattlua.base_environment").BuildBaseEnvironment
-local json = require("language_server.json")
-local tprint = require("nattlua.other.table_print").print
-local util = require("examples.util")
 local LString = require("nattlua.types.string").LString
-local nl = require("nattlua")
-local blob = assert(
-	util.FetchCode(
-		"examples/projects/gmod/nattlua/gmod_wiki.json",
-		"https://venner.io/gmod-wiki.json"
+local json = require("language_server.json")
+local fs = require("nattlua.other.fs")
+local wiki_directory = "nattlua/wiki/"
+
+local function run(cmd)
+	local status = os.execute(cmd)
+	return status == 0 or status == true
+end
+
+if not fs.is_directory(wiki_directory) then
+	local release = io.popen(
+		"curl --fail --silent --show-error --location https://api.github.com/repos/luttje/glua-api-snippets/releases/latest"
 	)
-)
-local wiki_json = json.decode(blob)
--- used for referencing existing types, like if we already have math.pi defined, don't add it
-local _, base_env = BuildBaseEnvironment()
-local BaseTables = {
-	IPlayer = "IEntity",
-	IVehicle = "IEntity",
-	INPC = "IEntity",
-	IWeapon = "IEntity",
+	local info = json.decode(assert(release):read("*all"))
+	release:close()
+	local url
+
+	for _, asset in ipairs(info.assets) do
+		if asset.name:find("%.json%.zip$") then url = asset.browser_download_url end
+	end
+
+	assert(url, "no json release found")
+	local zip = "nattlua/wiki.zip"
+	assert(run("curl --fail --silent --show-error --location --output " .. zip .. " " .. url))
+	assert(
+		run("unzip -q -o " .. zip .. " -d " .. wiki_directory) or
+			run("python3 -m zipfile -e " .. zip .. " " .. wiki_directory),
+		"unzip or python3 is needed to extract " .. zip
+	)
+	os.remove(zip)
+	fs.write(wiki_directory .. "release.txt", info.tag_name)
+end
+
+local release = fs.read(wiki_directory .. "release.txt") or "unknown release"
+local pages = {}
+
+for _, path in ipairs(fs.get_files_recursive(wiki_directory)) do
+	if path:sub(-5) == ".json" and not path:find("__metadata", nil, true) then
+		local data = json.decode(assert(fs.read(path)))
+
+		-- a page is one entry or, for a page that has several, a list of them
+		if data.type then data = {data} end
+
+		for _, entry in ipairs(data) do
+			table.insert(pages, entry)
+		end
+	end
+end
+
+table.sort(pages, function(a, b)
+	return a.address < b.address
+end)
+
+local by_type = {}
+
+for _, type in ipairs{"class", "classfunc", "panel", "panelfunc", "library", "libraryfunc", "hook", "struct", "enum"} do
+	by_type[type] = {}
+end
+
+for _, page in ipairs(pages) do
+	table.insert(by_type[page.type], page)
+end
+
+-- a class with hooks is the table a scripted entity, weapon or gamemode is defined in, not a class of values
+local scripted_classes = {}
+
+for _, page in ipairs(by_type.hook) do
+	scripted_classes[page.parent] = true
+end
+
+local classes = {}
+local structs = {}
+
+for _, page in ipairs(by_type.class) do
+	if not scripted_classes[page.name] then classes[page.name] = page end
+end
+
+for _, page in ipairs(by_type.panel) do
+	classes[page.name] = page
+end
+
+for _, page in ipairs(by_type.struct) do
+	structs[page.name] = page
+end
+
+-- the wiki names a few types differently where it uses them
+local type_aliases = {
+	file_class = "File",
+	Material = "IMaterial",
+	-- NULL is the entity that is not valid
+	NULL = "Entity",
+	-- ControlPanel:ColorPicker is the only user, the panel is CtrlColor in the code of gmod
+	CtrlColor = "Panel",
 }
--- i prefix all types with I to avoid conflicts when defining functions like Entity(entindex) in the typesystem
-local TypeMap = {}
 
-do
-	TypeMap["Color"] = "IColor"
-	TypeMap["color"] = "IColor"
+local function class_type(name)
+	-- the classes are prefixed so a global function like Entity(index) does not hide the class Entity
+	if name:match("^I%u") then return name end
+
+	return "I" .. name
 end
 
-TypeMap["VMatrix"] = "IMatrix"
-
-do
-	TypeMap["Vector"] = "IVector"
-	TypeMap["vector"] = "IVector"
+-- what FindMetaTable(name) gives in gmod, where the methods of the class are
+local function meta_type(name)
+	return "MetaTables." .. name
 end
 
-TypeMap["Angle"] = "IAngle"
--- aren't these two the same from lua's point of view?
-TypeMap["Entity"] = "IEntity"
-TypeMap["CSEnt"] = "IEntity"
-TypeMap["Player"] = "IPlayer"
-TypeMap["Vehicle"] = "IVehicle"
-TypeMap["NPC"] = "INPC"
-TypeMap["Weapon"] = "IWeapon"
-TypeMap["Panel"] = "IPanel"
--- unconventional
-TypeMap["bf_read"] = "IBfRead"
-
-do
-	TypeMap["pixelvis handle t"] = "IPixVis"
-	TypeMap["pixelvis_handle_t"] = "IPixVis"
-end
-
-TypeMap["sensor"] = "ISensor"
-
-do -- what's the difference?
-	TypeMap["File"] = "IFile"
-	TypeMap["file_class"] = "IFile"
-end
-
-TypeMap["IVideoWriter"] = "IVideoWriter"
-TypeMap["IMaterial"] = "IMaterial"
-TypeMap["CMoveData"] = "IMoveData"
-TypeMap["PhysObj"] = "IPhysObj"
-TypeMap["MarkupObject"] = "IMarkupObject"
-TypeMap["ITexture"] = "ITexture"
-TypeMap["IMesh"] = "IMesh"
-TypeMap["CEffectData"] = "IEffectData"
-TypeMap["CUserCmd"] = "IUserCmd"
-TypeMap["IRestore"] = "IRestore"
-TypeMap["CNavArea"] = "INavArea"
-TypeMap["Stack"] = "IStack"
-TypeMap["CNavLadder"] = "INavLadder"
-TypeMap["Task"] = "ITask"
-TypeMap["CTakeDamageInfo"] = "ITakeDamageInfo"
-TypeMap["ISave"] = "ISave"
-TypeMap["Tool"] = "ITool"
-TypeMap["SurfaceInfo"] = "ISurfaceInfo"
-TypeMap["Schedule"] = "ISchedule"
-TypeMap["ProjectedTexture"] = "IProjectedTexture"
-TypeMap["PhysCollide"] = "IPhysCollide"
-TypeMap["PathFollower"] = "IPathFollower"
-TypeMap["NextBot"] = "INextBot"
-TypeMap["IGModAudioChannel"] = "IGModAudioChannel"
-TypeMap["CNewParticleEffect"] = "INewParticleEffect"
-TypeMap["ConVar"] = "IConVar"
-TypeMap["CSoundPatch"] = "ISoundPatch"
-TypeMap["CRecipientFilter"] = "IRecipientFilter"
-TypeMap["CLuaParticle"] = "ILuaParticle"
-TypeMap["CLuaLocomotion"] = "ILuaLocomotion"
-TypeMap["CLuaEmitter"] = "ILuaEmitter"
 local code = {}
-local i = 1
-local e = function(str)
-	code[i] = str
-	i = i + 1
-end
-local t = 0
 
-local function indent()
-	e(string.rep("\t", t))
+local function e(str)
+	code[#code + 1] = str
 end
 
-local function sort(a, b)
-	return a.key > b.key
-end
+local unknown_types = {}
+local emit_type
+local emit_function_type
 
-local function to_list(map)
-	local list = {}
+local function split_union(str)
+	local parts = {}
+	local depth = 0
+	local start = 1
 
-	for k, v in pairs(map) do
-		table.insert(list, {key = k, val = v})
+	for i = 1, #str do
+		local c = str:sub(i, i)
+
+		if c == "<" or c == "{" then
+			depth = depth + 1
+		elseif c == ">" or c == "}" then
+			depth = depth - 1
+		elseif c == "|" and depth == 0 then
+			table.insert(parts, str:sub(start, i - 1))
+			start = i + 1
+		end
 	end
 
-	table.sort(list, sort)
-	return list
+	table.insert(parts, str:sub(start))
+	return parts
 end
 
-local function spairs(map)
-	local list = to_list(map)
-	local i = 0
-	return function()
-		i = i + 1
+local function emit_single_type(str, callback)
+	str = str:gsub("^%s+", ""):gsub("%s+$", "")
+	str = type_aliases[str] or str
+	local container, inner = str:match("^(%w+)(%b<>)$")
 
-		if not list[i] then return end
+	if container == "table" then
+		inner = inner:sub(2, -2)
+		local key, value = inner:match("^([^,]+),%s*(.+)$")
 
-		return list[i].key, list[i].val
-	end
-end
-
-local function Class(name)
-	if TypeMap[name] then return TypeMap[name] end
-
-	return name
-end
-
-local function emit_atomic_type(val)
-	if val.NAME then
-		if val.TYPE ~= "vararg" then e(val.NAME:gsub("[%p%s]", "_") .. ": ") end
-	end
-
-	if val.TYPE:find("|", nil, true) then
-		local values = {}(val.TYPE .. "|"):gsub("([^|]-)|", function(val)
-			table.insert(values, val)
-		end)
-
-		for i, val in ipairs(values) do
-			emit_atomic_type({TYPE = val})
-
-			if i ~= #values then e(" | ") end
+		if key then
+			e("{[")
+			emit_type(key)
+			e("] = ")
+			emit_type(value)
+			e("}")
+		else
+			e("{[number] = ")
+			emit_type(inner:match("^Structures/") and inner or (inner:gsub("/", "|")))
+			e("}")
 		end
 
 		return
 	end
 
-	if false then
+	-- number{ENUM} is one of an enum, table{Struct} a struct and Panel{DButton} a panel of that class
+	local base, name = str:match("^(%w+){(.+)}$")
 
-	elseif val.TYPE == "function" then
-		e("function=(...any)>(...any)")
-	elseif val.TYPE == "table" then
-		e("{[any] = any}")
-	elseif val.TYPE == "userdata" then
-		e("{[any] = any}")
-	elseif val.TYPE == "thread" then
-		e("{[any] = any}")
-	elseif val.TYPE == "vararg" then
-		e("...any")
-	elseif val.TYPE == "bool" then
-		e("boolean") -- ?
-	-- don't do anything special with these since they are already defined
-	elseif val.TYPE == "number" or val.TYPE == "Number" then
+	if base == "number" then
 		e("number")
-	elseif val.TYPE == "boolean" then
-		e(val.TYPE)
-	elseif val.TYPE == "string" then
-		e(val.TYPE)
-	elseif val.TYPE == "any" then
-		e(val.TYPE)
-	elseif val.TYPE == "nil" then
-		e(val.TYPE)
-	elseif TypeMap[val.TYPE] then
-		e(TypeMap[val.TYPE])
-	else
-		e("nil --[[NYI]] ")
-		tprint(val)
-		print("NYI")
-	end
-end
-
-local function emit(key, val, self_argument)
-	if val.MEMBERS then
-		e("{\n")
-
-		for key, val in pairs(val.MEMBERS) do
-			t = t + 1
-			indent()
-			e(key)
-			e(" = ")
-			emit(key, val, self_argument)
-			e(",\n")
-			t = t - 1
-		end
-
-		e("}\n")
-	elseif val.FUNCTION then
-		--e("function(...any): any")
-		e("function=(")
-
-		if not val.ARGUMENTS and self_argument then val.ARGUMENTS = {} end
-
-		if val.ARGUMENTS then
-			local list = val.ARGUMENTS
-
-			if self_argument then
-				table.insert(list, 1, {
-					TYPE = self_argument,
-				})
-			end
-
-			local rest_is_probably_optional = false
-
-			for i, val in ipairs(list) do
-				if rest_is_probably_optional or val.DEFAULT and val.DEFAULT ~= "" then
-					val.TYPE = val.TYPE .. "|nil"
-					rest_is_probably_optional = true
-				end
-
-				emit_atomic_type(val)
-
-				if i ~= #list then e(", ") end
-			end
-		end
-
-		e(")>(")
-
-		if val.RETURNS then
-			local list = val.RETURNS
-
-			for i, val in ipairs(list) do
-				val.NAME = nil
-				emit_atomic_type(val)
-
-				if i ~= #list then e(", ") end
-			end
+	elseif base == "table" then
+		if structs[name] then e("Struct_" .. name) else e("{[any] = any}") end
+	elseif base then
+		emit_single_type(classes[name] and name or base)
+	elseif str:match("^Structures/") then
+		emit_single_type("table{" .. str:match("^Structures/(.+)") .. "}")
+	elseif str == "number" or str == "string" or str == "boolean" or str == "any" or str == "nil" then
+		e(str)
+	elseif str == "table" then
+		e("{[any] = any}")
+	elseif str == "function" then
+		if callback then
+			emit_function_type(callback.arguments, callback.returns)
 		else
-			e("nil")
+			e("function=(...any)>(...any)")
 		end
-
-		e(")")
-	elseif val.LINK == "utf8.charpattern" then
-		e("\"[%z\x01-\x7F\xC2-\xF4][\x80-\xBF]*\"")
-	elseif val.LINK == "derma.Controls" then
-		e("{ClassName = string, Description = string, BaseClass = string}")
-	elseif val.LINK == "math.pi" then
-		e(tostring(math.pi))
-	elseif val.LINK == "math.huge" then
-		e("inf")
-	elseif val.LINK == "jit.version_num" then
-		e("number")
-	elseif val.LINK == "jit.version" then
-		e("string")
-	elseif val.LINK == "jit.os" then
-		e("\"Windows\" | \"Linux\" | \"OSX\" | \"BSD\" | \"POSIX\" | \"Other\"")
-	elseif val.LINK == "jit.arch" then
-		e("\"x86\" | \"x64\" | \"arm\" | \"ppc\" | \"ppcspe\" | \"mips\"")
-	elseif val.LINK == "derma.SkinList" then
-		e("{[number] = any}") -- numeric list?
-	elseif val.LINK == "Panel.PaintingDragging" then
-		e("boolean")
-	elseif val.LINK == "Global.BRANCH" then
-		e("\"unknown\" | \"chromium\" | \"dev\" | \"prerelease\" | \"x86-64\"")
-	elseif val.LINK == "net.Receivers" then
-		e("{[string] = string}")
-	elseif val.VALUE then
-		e(val.VALUE)
-	elseif val.TYPE then
-		emit_atomic_type({TYPE = val.TYPE})
+	elseif str == "vararg" then
+		e("...any")
+	elseif str == "userdata" or str == "thread" then
+		e("any")
+	elseif str:match("^I%u") and not classes[str] then
+		e(str)
+	elseif classes[str] then
+		e(class_type(str))
+	elseif structs[str] then
+		e("Struct_" .. str)
 	else
-		e("nil -- NYI")
-
-		for k, v in pairs(val) do
-			print(k, "\t\t=\t\t", v)
-		end
-
-		print("NYI")
+		unknown_types[str] = true
+		e("any")
 	end
 end
 
-local function get_env_guard(val)
-	local envs = {}
+-- what a function in the type is called with and returns is the callback of the argument or field, when it has one
+function emit_type(str, callback)
+	for i, part in ipairs(split_union(str)) do
+		if i > 1 then e(" | ") end
 
-	if val.CLIENT then table.insert(envs, "CLIENT") end
-
-	if val.SERVER then table.insert(envs, "SERVER") end
-
-	if val.MENU then table.insert(envs, "MENU") end
-
-	return table.concat(envs, " or ")
+		emit_single_type(part, callback)
+	end
 end
 
-local envs = {"CLIENT", "SERVER", "MENU"}
+local keywords = {}
 
-local function get_env(members)
-	local found = {}
-	local consistent = true
+for word in ("and break do else elseif end false for function goto if in local nil not or repeat return then true until while type"):gmatch("%S+") do
+	keywords[word] = true
+end
 
-	for key, val in spairs(members) do
-		for _, env in pairs(envs) do
-			if val[env] then found[env] = (found[env] or 0) + 1 end
-		end
+function emit_function_type(arguments, returns, self_type, optional_returns)
+	e("function=(")
+	local i = 1
+
+	if self_type then
+		e(self_type)
+		i = i + 1
 	end
 
-	local count
-	local out = {}
+	local rest_is_optional = false
 
-	for _, env in pairs(envs) do
-		for key, val in pairs(found) do
-			if count and count ~= val then
-				consistent = false
-			else
-				count = count or val
+	for _, arg in ipairs(arguments or {}) do
+		if i > 1 then e(", ") end
+
+		if arg.type == "vararg" or arg.name == "..." then
+			e("...any")
+		else
+			if arg.name and arg.name:match("^[%a_][%w_]*$") and not keywords[arg.name] then
+				e(arg.name .. ": ")
 			end
 
-			if key == env then table.insert(out, env) end
+			emit_type(arg.type, arg.callback)
+
+			if arg.altType then
+				e(" | ")
+				emit_type(arg.altType)
+			end
+
+			-- an argument after one that has a default can be left out too
+			if arg.default or rest_is_optional then
+				rest_is_optional = true
+				e(" | nil")
+			end
+		end
+
+		i = i + 1
+	end
+
+	e(")>(")
+
+	for i, ret in ipairs(returns or {}) do
+		if i > 1 then e(", ") end
+
+		if ret.type == "vararg" then
+			e("...any")
+		else
+			emit_type(ret.type)
+
+			if optional_returns then e(" | nil") end
 		end
 	end
 
-	return table.concat(out, " or "), consistent
+	e(")")
 end
 
-local function emit_if_guard(members)
-	local env_guard, consistent = get_env(members)
+local function emit_function(page, self_type, optional_returns)
+	local overloads = page.arguments or {}
+
+	if #overloads == 0 then overloads = {{args = {}}} end
+
+	for i, overload in ipairs(overloads) do
+		if i > 1 then e(" | ") end
+
+		emit_function_type(overload.args, page.returns, self_type, optional_returns)
+	end
+end
+
+local function emit_description(page, indent)
+	local desc = page.description
+
+	if not desc or desc == "" then return end
+
+	desc = desc:gsub("\r", ""):gsub("^%s+", ""):gsub("%s+$", "")
+	local level = ""
+
+	while desc:find("]" .. level .. "]", nil, true) do
+		level = level .. "="
+	end
+
+	e(indent .. "--[" .. level .. "[ " .. desc:gsub("\n", "\n" .. indent) .. " ]" .. level .. "]\n")
+end
+
+local realm_guards = {
+	shared = "CLIENT or SERVER",
+	client = "CLIENT",
+	server = "SERVER",
+	menu = "MENU",
+	["client and menu"] = "CLIENT or MENU",
+	["shared and menu"] = "CLIENT or SERVER or MENU",
+}
+
+local function realm_guard(page)
+	return realm_guards[page.realm or ""] or "CLIENT or SERVER or MENU"
+end
+
+-- emits what each page gives, inside an if of the realms it exists in, the pages of one realm together
+local function emit_guarded(pages, emit_page)
 	local guards = {}
-	local need_guard = 0
+	local order = {}
 
-	for key, val in spairs(members) do
-		local guard = get_env_guard(val)
+	for _, page in ipairs(pages) do
+		local guard = realm_guard(page)
 
-		if not guards[guard] then need_guard = need_guard + 1 end
+		if not guards[guard] then
+			guards[guard] = {}
+			table.insert(order, guard)
+		end
 
-		guards[guard] = guards[guard] or {}
-		guards[guard][key] = val
+		table.insert(guards[guard], page)
 	end
 
-	if consistent then
-		indent()
-		e("if " .. env_guard .. " then\n")
-		t = t + 1
-	else
-		e("do\n")
-		t = t + 1
-	end
+	table.sort(order)
 
-	return guards, need_guard > 1, consistent
+	for _, guard in ipairs(order) do
+		e("if " .. guard .. " then\n")
+
+		for _, page in ipairs(guards[guard]) do
+			emit_description(page, "\t")
+			e("\t")
+			emit_page(page)
+			e("\n")
+		end
+
+		e("end\n")
+	end
 end
 
-local function emit_description(desc)
-	desc = desc:gsub("\n", function()
-		return "\n" .. ("\t"):rep(t)
+local _, base_env = BuildBaseEnvironment()
+
+local function exists_in_lua(address)
+	local obj = base_env
+
+	for key in address:gmatch("[^%.]+") do
+		obj = obj and obj.Type == "table" and obj:Get(LString(key))
+
+		if not obj then return false end
+	end
+
+	return true
+end
+
+e("-- generated by build_glua_base.lua from glua-api-snippets " .. release .. ", do not edit\n")
+local class_names = {}
+
+for name in pairs(classes) do
+	table.insert(class_names, name)
+end
+
+table.sort(class_names)
+
+-- an instance of a class is a table whose metatable has the methods, and the metatable of a subclass falls back to
+-- the one of its base class, so an instance of a subclass is one of the base class too
+e("type MetaTables = {}\n")
+
+for _, name in ipairs(class_names) do
+	local t, m = class_type(name), meta_type(name)
+	e("type " .. m .. " = {}\n")
+	e("type " .. m .. ".@Name = \"" .. name .. "\"\n")
+	e("type " .. m .. ".__index = " .. m .. "\n")
+	e("type " .. t .. " = {}\n")
+	e("type " .. t .. ".@Name = \"" .. t .. "\"\n")
+	e("type " .. t .. ".@MetaTable = " .. m .. "\n")
+end
+
+for _, name in ipairs(class_names) do
+	local parent = classes[name].parent
+
+	if parent and classes[parent] then
+		e("type " .. meta_type(name) .. ".@MetaTable = {__index = " .. meta_type(parent) .. "}\n")
+	end
+end
+
+-- what the wiki has as fields in the description of the class, and the operators it has no pages for
+e([[
+type IVector.x = number
+type IVector.y = number
+type IVector.z = number
+type MetaTables.Vector.__add = function=(IVector, IVector)>(IVector)
+type MetaTables.Vector.__sub = function=(IVector, IVector)>(IVector)
+type MetaTables.Vector.__mul = function=(IVector, IVector | number)>(IVector)
+type MetaTables.Vector.__div = function=(IVector, IVector | number)>(IVector)
+type MetaTables.Vector.__unm = function=(IVector)>(IVector)
+type IAngle.p = number
+type IAngle.y = number
+type IAngle.r = number
+type MetaTables.Angle.__add = function=(IAngle, IAngle)>(IAngle)
+type MetaTables.Angle.__sub = function=(IAngle, IAngle)>(IAngle)
+type MetaTables.Angle.__mul = function=(IAngle, IAngle | number)>(IAngle)
+type MetaTables.Angle.__div = function=(IAngle, IAngle | number)>(IAngle)
+type MetaTables.Angle.__unm = function=(IAngle)>(IAngle)
+type MetaTables.VMatrix.__mul = function=(IVMatrix, IVMatrix | IVector)>(IVMatrix | IVector)
+type MetaTables.VMatrix.__add = function=(IVMatrix, IVMatrix)>(IVMatrix)
+type MetaTables.VMatrix.__sub = function=(IVMatrix, IVMatrix)>(IVMatrix)
+type IColor.r = number
+type IColor.g = number
+type IColor.b = number
+type IColor.a = number
+]])
+-- a struct given to a function is a table of options, the fields that have a default can be left out. One a hook
+-- or a function gives has every field
+local argument_structs = {}
+
+for _, page in ipairs(pages) do
+	if page.type ~= "hook" then
+		for _, overload in ipairs(page.arguments or {}) do
+		for _, arg in ipairs(overload.args) do
+			for _, part in ipairs(split_union(arg.type)) do
+				local name = part:match("^table{(.+)}$") or part:match("^Structures/(.+)$")
+
+				if name then argument_structs[name] = true end
+			end
+		end
+	end
+	end
+end
+
+for _, page in ipairs(by_type.struct) do
+	e("type Struct_" .. page.name .. " = {}\n")
+end
+
+for _, page in ipairs(by_type.struct) do
+	for _, field in ipairs(page.fields or {}) do
+		if field.name:match("^[%a_][%w_]*$") then
+			e("type Struct_" .. page.name .. "." .. field.name .. " = ")
+
+			emit_type(field.type, field.callback)
+
+			if field.default and argument_structs[page.name] then e(" | nil") end
+
+			e("\n")
+		end
+	end
+end
+
+do
+	local members = {}
+
+	for _, page in ipairs(by_type.classfunc) do
+		if classes[page.parent] then table.insert(members, page) end
+	end
+
+	for _, page in ipairs(by_type.panelfunc) do
+		if classes[page.parent] then table.insert(members, page) end
+	end
+
+	emit_guarded(members, function(page)
+		e("type " .. meta_type(page.parent) .. "." .. page.name .. " = ")
+		emit_function(page, class_type(page.parent))
 	end)
-	e("\n")
-	indent()
-	e("--[[ " .. desc .. " ]]\n")
 end
 
-for class_name in spairs(wiki_json.CLASSES) do
-	class_name = Class(class_name)
-	e("type ")
-	e(class_name)
-	e(" = {}\n")
-end
+do
+	local functions = {}
+	local tables = {}
+	local table_names = {}
 
-local function binary_operator(a, b, r)
-	return {
-		binary_operator = true,
-		CLIENT = true,
-		SERVER = true,
-		FUNCTION = true,
-		ARGUMENTS = {
-			{
-				TYPE = a,
-			},
-			{
-				TYPE = b,
-			},
-		},
-		RETURNS = {{
-			TYPE = r,
-		}},
-	}
-end
+	for _, page in ipairs(by_type.libraryfunc) do
+		-- a page name can have a part of the path too, like worldpicker.Start in util
+		local address = page.parent == "_G" and page.name or page.parent .. "." .. page.name
 
-for struct_name, lib in spairs(wiki_json.STRUCTS) do
-	indent()
-	e("do\n")
-	t = t + 1
-	local original_name = struct_name
-	struct_name = "Struct_" .. struct_name
-	indent()
-	e("type ")
-	e(struct_name)
-	e(" = {}")
-	e("\n")
+		if not exists_in_lua(address) then
+			local path = ""
 
-	for key, val in spairs(lib.MEMBERS) do
-		if val.DESCRIPTION then emit_description(val.DESCRIPTION) end
+			for part in address:gmatch("([^%.]+)%.") do
+				path = path == "" and part or path .. "." .. part
 
-		indent()
-		e("type ")
-		e(struct_name)
-		e(".")
-
-		if key == "StructureField (Order)" then key = "StructureField" end
-
-		e(key)
-		e(" = ")
-		emit(key, val, not val.binary_operator and original_name)
-		e("\n")
-	end
-
-	t = t - 1
-	indent()
-	e("end\n")
-end
-
-for class_name, lib in spairs(wiki_json.CLASSES) do
-	local original_name = class_name
-	class_name = Class(class_name)
-
-	if class_name == "IVector" or class_name == "IAngle" then
-		lib.MEMBERS.__add = binary_operator(original_name, original_name, original_name)
-		lib.MEMBERS.__sub = binary_operator(original_name, original_name, original_name)
-		lib.MEMBERS.__mul = binary_operator(original_name, original_name .. "|number", original_name)
-		lib.MEMBERS.__div = binary_operator(original_name, original_name .. "|number", original_name)
-	end
-
-	if class_name == "IMatrix" then
-		lib.MEMBERS.__mul = binary_operator(original_name, original_name .. "|Vector", original_name)
-		lib.MEMBERS.__sub = binary_operator(original_name, original_name, original_name)
-		lib.MEMBERS.__add = binary_operator(original_name, original_name, original_name)
-	end
-
-	local guards, need_guard, consistent = emit_if_guard(lib.MEMBERS)
-	indent()
-	e("type ")
-	e(class_name)
-	e(".@MetaTable = ")
-	e(class_name)
-	e("\n")
-
-	if BaseTables[class_name] then
-		indent()
-		e("type ")
-		e(class_name)
-		e(".@BaseTable = ")
-		e(BaseTables[class_name])
-		e("\n")
-	end
-
-	indent()
-	e("type ")
-	e(class_name)
-	e(".@Name = \"")
-	e(class_name)
-	e("\"\n")
-	indent()
-	e("type ")
-	e(class_name)
-	e(".__index = ")
-	e(class_name)
-	e("\n")
-
-	do -- these are not defined in the wiki json
-		if class_name == "IVector" then
-			for _, v in ipairs{"x", "y", "z", "X", "Y", "Z"} do
-				indent()
-				e("type ")
-				e(class_name)
-				e(".")
-				e(v)
-				e(" = ")
-				e("number")
-				e("\n")
+				if not tables[path] and not exists_in_lua(path) then
+					tables[path] = true
+					table.insert(table_names, path)
+				end
 			end
-		elseif class_name == "IAngle" then
-			for _, v in ipairs{"p", "y", "r", "P", "Y", "R"} do
-				indent()
-				e("type ")
-				e(class_name)
-				e(".")
-				e(v)
-				e(" = ")
-				e("number")
-				e("\n")
+
+			-- in the typesystem string is the type, the library is the value of it
+			page.lua_address = address:gsub("^string%.", "^string.")
+			table.insert(functions, page)
+		end
+	end
+
+	table.sort(table_names)
+
+	for _, name in ipairs(table_names) do
+		e("type " .. name .. " = {}\n")
+	end
+
+	emit_guarded(functions, function(page)
+		e("type " .. page.lua_address .. " = ")
+		emit_function(page)
+	end)
+end
+
+do
+	-- what the gamemode is called with, which hook.Add takes functions for
+	local hooks = {}
+
+	for _, page in ipairs(by_type.hook) do
+		if page.parent == "GM" or page.parent == "SANDBOX" then table.insert(hooks, page) end
+	end
+
+	e("type EventCallbacks = {}\n")
+
+	emit_guarded(hooks, function(page)
+		e("type EventCallbacks." .. page.name .. " = ")
+		-- a hook that returns nothing lets the next hook and the gamemode run
+		emit_function(page, nil, true)
+	end)
+end
+
+for _, page in ipairs(by_type.enum) do
+	local tables = {}
+
+	for _, item in ipairs(page.items) do
+		local value = tonumber(item.value) and tostring(tonumber(item.value)) or "number"
+		local table_name, key = item.key:match("^([%a_][%w_]*)%.([%a_][%w_]*)$")
+
+		if table_name then
+			if not tables[table_name] then
+				tables[table_name] = true
+				e("type " .. table_name .. " = {}\n")
 			end
+
+			e("type " .. table_name .. "." .. key .. " = " .. value .. "\n")
+		elseif item.key:match("^[%a_][%w_]*$") and not exists_in_lua(item.key) then
+			e("type " .. item.key .. " = " .. value .. "\n")
 		end
-	end
-
-	for guard, members in spairs(guards) do
-		if need_guard then
-			indent()
-			e("if ")
-			e(guard)
-			e(" then")
-			e("\n")
-			t = t + 1
-		end
-
-		for key, val in spairs(members) do
-			if val.DESCRIPTION then emit_description(val.DESCRIPTION) end
-
-			if class_name == "IPlayer" and key == "SetRenderAngles" then
-
-			else
-				indent()
-				e("type ")
-				e(class_name)
-				e(".")
-				e(key)
-				e(" = ")
-				emit(key, val, not val.binary_operator and original_name)
-				e("\n")
-			end
-		end
-
-		if need_guard then
-			t = t - 1
-			indent()
-			e("end\n")
-		end
-	end
-
-	indent()
-	e("type ")
-	e(class_name)
-	e(".@Contract = ")
-	e(class_name)
-	e("\n")
-
-	if consistent then
-		t = t - 1
-		indent()
-		e("end\n")
-	else
-		t = t - 1
-		e("end\n")
 	end
 end
 
-for key, val in spairs(wiki_json.GLOBALS) do
-	if not base_env:Get(LString(key)) then
-		if key == "Matrix" then val.ARGUMENTS[1].TYPE = "table|nil" end
-
-		if val.DESCRIPTION then emit_description(val.DESCRIPTION) end
-
-		e("type ")
-		e(key)
-		e(" = ")
-		emit(key, val)
-		e("\n")
-	end
+-- once a class has all of its methods its metatable is its own contract, so a method it does not have is an error
+for _, name in ipairs(class_names) do
+	e("type " .. meta_type(name) .. ".@Contract = " .. meta_type(name) .. "\n")
 end
 
-for lib_name, lib in spairs(wiki_json.LIBRARIES) do
-	local guards, need_guard, consistent = emit_if_guard(lib.MEMBERS)
+local names = {}
 
-	if lib_name == "string" then lib_name = "^string" end
-
-	local existing_lib = base_env:Get(LString(lib_name))
-
-	if not existing_lib then
-		indent()
-		e("type ")
-		e(lib_name)
-		e(" = {}\n")
-	end
-
-	for guard, members in spairs(guards) do
-		if need_guard and guard ~= "" then
-			indent()
-			e("if ")
-			e(guard)
-			e(" then")
-			e("\n")
-			t = t + 1
-		end
-
-		for key, val in spairs(members) do
-			if val.DESCRIPTION then emit_description(val.DESCRIPTION) end
-
-			indent()
-			local comment_out = existing_lib and existing_lib:Get(LString(key))
-
-			if comment_out then e("--[==[ ") end
-
-			e("type ")
-			e(lib_name)
-			e(".")
-			e(key, val)
-			e(" = ")
-			emit(key, val)
-			e("\n")
-
-			if comment_out then
-				e("\n")
-				e("]==] ")
-			end
-		end
-
-		if need_guard and guard ~= "" then
-			t = t - 1
-			indent()
-			e("end\n")
-		end
-	end
-
-	if consistent then
-		t = t - 1
-		indent()
-		e("end\n")
-	else
-		t = t - 1
-		e("end\n")
-	end
+for name in pairs(unknown_types) do
+	table.insert(names, name)
 end
 
-e("type EventCallbacks = {}\n")
+table.sort(names)
 
-for key, val in spairs(wiki_json.HOOKS.GM.MEMBERS) do
-	val.FUNCTION = true
-	e("if ")
-	e(get_env_guard(val))
-	e(" then\n")
-	t = t + 1
-	indent()
-	e("type EventCallbacks.")
-	e(key)
-	e(" = ")
-	emit(key, val)
-	e("\n")
-	t = t - 1
-	e("end\n")
+if names[1] then
+	io.write("types the wiki uses that are not known, emitted as any: ", table.concat(names, ", "), "\n")
 end
 
-for key, val in spairs(wiki_json.ENUMS) do
-	key = key:gsub("%.", "_")
-	indent()
-	e("type ")
-	e(key)
-	e(" = ")
-	emit(key, val)
-	e("\n")
-end
-
-code = table.concat(code)
--- pixvis and "sensor is never defined on the wiki as a class
-local header = ""
-header = header .. "type IPixVis = {}\n"
-header = header .. "type ISensor = {}\n"
-code = header .. code
-local f = io.open("examples/projects/gmod/nattlua/glua_base.nlua", "w")
-f:write(code)
-f:close()
-code = "local SERVER = true\nlocal CLIENT = true\nlocal MENU = true\n" .. code
-print(nl.Compiler(code):Analyze())
+assert(fs.write("nattlua/glua_base.nlua", table.concat(code)))

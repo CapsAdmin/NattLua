@@ -5,8 +5,6 @@ type INULL.__index = INULL
 type INULL.IsValid = function=(INULL)>(false)
 type INULL.@Contract = INULL
 
-§ if not io.open("examples/projects/gmod/nattlua/glua_base.nlua") then io.write("Cannot find examples/projects/gmod/nattlua/glua_base.nlua\nYou must run examples/projects/gmod/nattlua/build_glua_base.lua first\n") os.exit(1) end
-
 import("~/nattlua/glua_base.nlua")
 type NULL = INULL
 
@@ -20,6 +18,7 @@ analyzer function hook.Add(eventName: string, obj: any, callback: ref function=(
 	callback:SetOutputSignature(event_callback:GetOutputSignature())
 	callback:SetExplicitOutputSignature(true)
 	callback:SetInputSignature(event_callback:GetInputSignature())
+	callback:SetExplicitInputSignature(true)
 	callback:SetCalled(false)
 end
 
@@ -42,43 +41,33 @@ analyzer function CompileString(code: string, name: string, should_throw: boolea
 	end
 end
 
-analyzer function isstring(obj: any)
-	local typ = call_operator.Call(analyzer, env.typesystem.type, types.Tuple({obj}), analyzer_state.GetCurrentExpression(analyzer)):GetWithNumber(1)
-	local binary_operator = require("nattlua.analyzer.operators.binary").Binary
-	return binary_operator(
-		analyzer,
-		analyzer_state.GetCurrentExpression(analyzer),
-		typ,
-		types.LString("string"),
-		"runtime",
-		"=="
-	)
+function isstring(obj: any)
+	return type(obj) == "string"
 end
 
-analyzer function istable(obj: any)
-	local typ = call_operator.Call(analyzer, env.typesystem.type, types.Tuple({obj}), analyzer_state.GetCurrentExpression(analyzer)):GetWithNumber(1)
-	local binary_operator = require("nattlua.analyzer.operators.binary").Binary
-	return binary_operator(
-		analyzer,
-		analyzer_state.GetCurrentExpression(analyzer),
-		typ,
-		types.LString("table"),
-		"runtime",
-		"=="
-	)
+function istable(obj: any)
+	return type(obj) == "table"
 end
 
+-- an entity is a table whose metatable is the one of Entity or one that falls back to it, like the one of Player
 analyzer function isentity(obj: any)
-	local Entity = env.typesystem.Entity
-	local binary_operator = require("nattlua.analyzer.operators.binary").Binary
-	return binary_operator(
-		analyzer,
-		analyzer_state.GetCurrentExpression(analyzer),
-		obj:GetMetaTable() or obj,
-		Entity,
-		"typesystem",
-		"=="
-	)
+	local shared = require("nattlua.types.shared")
+	local Entity = env.typesystem.IEntity
+	local yes, no = false, false
+
+	for _, o in ipairs(obj.Type == "union" and obj:GetData() or {obj}) do
+		if o.Type == "any" then
+			yes, no = true, true
+		elseif o.Type == "table" and o:GetMetaTable() and shared.HasMetaTableOf(o, Entity) then
+			yes = true
+		else
+			no = true
+		end
+	end
+
+	if yes and no then return types.Boolean() end
+
+	return yes and types.True() or types.False()
 end
 
 function string.Implode(seperator: ref string, Table: ref {[1 .. inf] = string})
@@ -151,15 +140,14 @@ analyzer function include(path: string)
 	end
 
 	local path = path:GetData()
-	local root = analyzer.config.root_directory .. "lua/"
+	-- like gmod, the path is looked up next to the file that included the last one and then in lua/ of the addon
+	local root = (analyzer.config.working_directory or "./") .. "lua/"
 
 	do
 		analyzer.last_directory = analyzer.last_directory or root
 
 		if file_exists(analyzer.last_directory .. path) then
 			path = analyzer.last_directory .. path
-		elseif file_exists(root .. path) then
-			path = root .. path
 		else
 			path = root .. path
 		end
