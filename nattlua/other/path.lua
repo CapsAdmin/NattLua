@@ -39,29 +39,32 @@ function path.PathToUrlScheme(path--[[#: string]])
 	return path
 end
 
+-- forward slashes, without "." and the directories a ".." goes back out of. A ".." at the start of a relative
+-- path is kept, a trailing slash too
 function path.Normalize(str--[[#: string]])
 	str = stringx.replace(str, "\\", "/")
-	str = stringx.replace(str, "/./", "/")
-
-	while true do
-		local new = stringx.replace(str, "//", "/")
-
-		if new == str then break end
-
-		str = new
-	end
-
+	local absolute = str:sub(1, 1) == "/"
 	local new = {}
 
-	for i, v in ipairs(stringx.split(str, "/")) do
-		if v == ".." then new[#new] = nil else new[#new + 1] = v end
+	for _, v in ipairs(stringx.split(str, "/")) do
+		if v == ".." then
+			if new[1] and new[#new] ~= ".." then
+				new[#new] = nil
+			elseif not absolute then
+				new[#new + 1] = v
+			end
+		elseif v ~= "." and v ~= "" then
+			new[#new + 1] = v
+		end
 	end
 
-	str = table_concat(new, "/")
+	local out = table_concat(new, "/")
 
-	if str:sub(1, 2) == "./" then str = str:sub(3) end
+	if absolute then out = "/" .. out end
 
-	return str
+	if out ~= "" and out ~= "/" and str:sub(-1) == "/" then out = out .. "/" end
+
+	return out
 end
 
 function path.Exists(path--[[#: string]])
@@ -69,6 +72,7 @@ function path.Exists(path--[[#: string]])
 end
 
 local exists = path.Exists
+local path_normalize = path.Normalize
 
 local function directory_from_path(path--[[#: string]])
 	for i = #path, 1, -1 do
@@ -119,11 +123,12 @@ function path.Resolve(
 		do
 			working_directory = file_path and directory_from_path(file_path) or working_directory
 
+			-- the same file is one path however it is reached, like a/../b.lua and b.lua
 			if exists(working_directory .. path) then
-				return working_directory .. path
+				return path_normalize(working_directory .. path)
 			else
 				if exists(root_directory .. working_directory .. path) then
-					return root_directory .. working_directory .. path
+					return path_normalize(root_directory .. working_directory .. path)
 				end
 
 				return root_directory .. path
