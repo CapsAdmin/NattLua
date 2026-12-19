@@ -223,3 +223,117 @@ if false then
 		]], "redeclare")
 	end
 end
+
+do -- the type is made of all its words, in any order
+	reset()
+	local vars = cdef[[
+		unsigned char a;
+		char unsigned b;
+		volatile int c;
+		int const d;
+		long unsigned long int e;
+		signed char f;
+	]]
+	attest.equal(vars.a, _ as 0 .. 255)
+	attest.equal(vars.b, _ as 0 .. 255)
+	attest.equal(vars.c, _ as number)
+	attest.equal(vars.d, _ as number)
+	attest.equal(vars.e, _ as number)
+	attest.equal(vars.f, _ as -128 .. 127)
+end
+
+do -- declarators are read inside out
+	reset()
+	local vars = cdef[[
+		int (*a)[3];
+		void c(void);
+	]]
+	attest.equal(vars.a, _ as {[number] = {[0 .. 2] = number}})
+	attest.equal(vars.c, _ as function=()>())
+end
+
+do -- a syntax error is reported with where it is in the declaration
+	reset()
+	cdef_error("int x[3;", "expected ❲%]❳ but got ❲;❳ at 1:8")
+end
+
+do -- a $ where the name is, is the name given as an argument
+	reset()
+	local vars = cdef("unsigned char $; int $(int);", "foo", "bar")
+	attest.equal(vars.foo, _ as 0 .. 255)
+	attest.equal(vars.bar(1), _ as number)
+end
+
+do -- enum values and static consts are evaluated like LuaJIT does, ffi.C has them
+	reset()
+	local vars, typs = cdef[[
+		enum E { E_A = 5, E_B, E_C = E_A * 2, E_D = -1, E_E = 0x80000000 };
+		static const int K = 1 + 2 * 3;
+		static const char K2 = 300;
+		static const unsigned char K3 = -1;
+	]]
+	attest.equal(vars.E_A, 5)
+	attest.equal(vars.E_B, 6)
+	attest.equal(vars.E_C, 10)
+	attest.equal(vars.E_D, -1)
+	attest.equal(vars.E_E, 2147483648)
+	attest.equal(typs.E, _ as {E_A = 5, E_B = 6, E_C = 10, E_D = -1, E_E = 2147483648})
+	attest.equal(vars.K, 7)
+	attest.equal(vars.K2, 44)
+	attest.equal(vars.K3, 255)
+end
+
+do -- constants from earlier declarations give arrays their size
+	reset()
+	cdef[[
+		enum { N = 3 };
+		static const int M = N + 1;
+	]]
+	local vars = cdef[[
+		int a[N], b[M * 2], c[sizeof(int) * 2], d[(int)2];
+		struct S { static const int K = 2; } s;
+		int e[((struct S *)0)->K];
+	]]
+	attest.equal(vars.a, _ as {[0 .. 2] = number})
+	attest.equal(vars.b, _ as {[0 .. 7] = number})
+	attest.equal(vars.c, _ as {[0 .. 7] = number})
+	attest.equal(vars.d, _ as {[0 .. 1] = number})
+	attest.equal(vars.e, _ as {[0 .. 1] = number})
+	cdef_error("int x[UNDECLARED];", "UNDECLARED is not a declared constant")
+	cdef_error("static const double x = 1;", "only a const integer of up to 32 bits can be a constant")
+end
+
+do -- a reference is read as what it refers to, it is given a pointer or an array of one
+	reset()
+	local vars = cdef[[
+		int &get(void);
+		void set(int &x);
+	]]
+	attest.equal(vars.get(), _ as number)
+	local ffi = require("ffi")
+	vars.set(ffi.new("int[1]"))
+end
+
+do -- complex numbers and vectors
+	reset()
+	local vars = cdef[[
+		double complex c;
+		float v __attribute__((vector_size(16)));
+	]]
+	attest.equal(vars.c.re, _ as number)
+	attest.equal(vars.c.im, _ as number)
+	attest.equal(vars.v, _ as {[0 .. 3] = number})
+end
+
+do -- #pragma, line numbers and function bodies do not declare anything
+	reset()
+	local vars = cdef([[
+#pragma pack(push, 1)
+# 10 "foo.h"
+static inline int add(int a, int b) { return a + b; }
+#pragma pack(pop)
+int x;
+	]])
+	attest.equal(vars.add(1, 2), _ as number)
+	attest.equal(vars.x, _ as number)
+end

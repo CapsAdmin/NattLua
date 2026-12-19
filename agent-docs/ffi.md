@@ -1,6 +1,16 @@
 # ffi, cdata and ctypes
 
-The ffi model is in `nattlua/definitions/lua/ffi.nlua` (the typed `ffi` library) and `nattlua/definitions/lua/ffi/` (the C declaration parser `main.lua`, the analyzer side `analyzer.lua`). `test/tests/nattlua/analyzer/complex/ljsocket.nlua`, a typed port of a production socket library, is the stress test for it.
+The ffi model is in `nattlua/definitions/lua/ffi.nlua` (the typed `ffi` library) and `nattlua/definitions/lua/ffi/` (`main.lua` drives it, the analyzer side is `analyzer.lua`). `test/tests/nattlua/analyzer/complex/ljsocket.nlua`, a typed port of a production socket library, is the stress test for it.
+
+## The C declaration parser
+
+- `parser.lua` is recursive descent along LuaJIT's grammar (`lj_cparse.c`), on the Lua lexer and base parser. It stops at the first error. Constant expressions have their own precedence climbing parser with C's operators (`^` is xor, `&` binds less than `==`), casts, `sizeof`, `.` and `->`; they are not Lua expressions.
+- It reads what LuaJIT reads that C does not: references (`&`, `&&` is one), `#pragma pack`, line directives, function bodies (skipped), empty `;`, static consts in structs, attributes with what they say (`aligned`, `packed`, `vector_size`, `mode`) parsed into `attribute_values`. Any other `#` is an error, there is no preprocessor.
+- Declarators nest the way C reads them: the name is the innermost node, each node around it (pointer, reference, array, function, parentheses) says what the name is made of. `ast_walker.lua` folds them from the outside in, so no parent pointers are needed; it also rejects types C can't make (a function returning an array).
+- A typedef name is a type only if no type word came before it (`int foo_t` declares `foo_t`). The one ambiguity is `(` in a declarator without a name, `int (T)` is a function if `T` is a type, so the parser is given the typedef names declared so far.
+- `ast_walker.lua` evaluates enum values, static consts, array sizes, bitfield widths and attribute arguments like `lj_cparse.c` does: 32 bit values whose type is int32, uint32 or other (only int32 is signed, the larger one wins), `sizeof` with LuaJIT's struct layout, and what was declared before. That is kept in a state (`NewState`) that lives as long as the declarations: `main.lua` resets it with them. `sizeof(long)` and pointers take the sizes of the LuaJIT that runs the analyzer.
+- `$` is a type, an array size or a name, filled in by the arguments in the order they are written. `ast_walker.BaseTypeName` works out the base type from all the specifier words (`char unsigned` is `unsigned char`).
+- `test/tests/nattlua/c_declarations/parsing.lua` checks round trips, the folded types, the evaluated constants and the errors against what LuaJIT accepts. `cdef.nlua` checks the types the analyzer makes of them.
 
 ## Decided
 

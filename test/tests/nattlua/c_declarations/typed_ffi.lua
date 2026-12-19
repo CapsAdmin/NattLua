@@ -468,7 +468,7 @@ analyze[=[
     if math.random() > 0.5 then
         ffi.cdef[[
             uint32_t FormatMessageA(
-                uint32_t dwFlags,
+                uint32_t dwFlags
             );
         ]]
         

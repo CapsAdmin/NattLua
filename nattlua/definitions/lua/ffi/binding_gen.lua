@@ -2,9 +2,8 @@ local preprocess = require("nattlua.definitions.lua.ffi.preprocessor.preprocesso
 local Lexer = require("nattlua.lexer.lexer").New
 local Parser = require("nattlua.definitions.lua.ffi.parser").New
 local Code = require("nattlua.code").New
-local Compiler = require("nattlua.compiler")
 local Emitter = require("nattlua.definitions.lua.ffi.emitter").New
-local walk_cdeclarations = require("nattlua.definitions.lua.ffi.ast_walker")
+local ast_walker = require("nattlua.definitions.lua.ffi.ast_walker")
 local buffer = require("string.buffer")
 
 local function build_lua(c_header, expanded_defines, extra_lua, options)
@@ -15,9 +14,6 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 	local lex = Lexer(code)
 	local tokens = lex:GetTokens()
 	local parser = Parser(tokens, code)
-	parser.OnError = function(parser, code, msg, start, stop, ...)
-		Compiler.OnDiagnostic({}, code, msg, "error", start, stop, nil, ...)
-	end
 	local ast = parser:ParseRootNode()
 	local buf = buffer.new()
 	local typedefs = {}
@@ -27,7 +23,7 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 		["float"] = true,
 		["int8_t"] = true,
 		["uint8_t"] = true,
-		["int16__t"] = true,
+		["int16_t"] = true,
 		["uint16_t"] = true,
 		["int32_t"] = true,
 		["uint32_t"] = true,
@@ -106,8 +102,7 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 	-- Maps struct name -> { fields = { {name=..., type_name=...}, ... } }
 	local struct_metadata = {}
 
-	-- Helper to extract type name from a field declaration
-	-- The last modifier in a field's type is typically the identifier, not the type
+	-- the name of the type a field is declared with, nil for pointers and the types C has
 	local function get_field_type_name(decl)
 		if decl.type == "root" then return get_field_type_name(decl.of) end
 
@@ -115,12 +110,15 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 
 		if decl.type == "pointer" then return nil end -- pointers are not translated
 		if decl.type == "type" then
-			-- For struct fields, modifiers are like [TypeName, fieldName]
-			-- So we want the second-to-last non-qualifier modifier
-			for i = #decl.modifiers - 1, 1, -1 do
+			for i = #decl.modifiers, 1, -1 do
 				local mod = decl.modifiers[i]
 
-				if type(mod) == "string" and not valid_qualifiers[mod] then
+				if
+					type(mod) == "string" and
+					not valid_qualifiers[mod] and
+					mod ~= "const" and
+					mod ~= "volatile"
+				then
 					return mod
 				end
 			end
@@ -147,12 +145,11 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 	local defined_structs = {}
 
 	-- Emit a type reference, either as-is or as $ with parameterization
-	-- skip_identifier: if true, don't emit the identifier part (for struct fields)
 	-- self_struct: name of the struct being defined (for self-referential structs)
 	-- keep_const: if true, keep const/volatile qualifiers (needed for pointer base types like const char*)
-	local function emit_type_ref(decl, parameterized, skip_name, skip_identifier, self_struct, keep_const)
+	local function emit_type_ref(decl, parameterized, self_struct, keep_const)
 		if decl.type == "root" then
-			return emit_type_ref(decl.of, parameterized, skip_name, skip_identifier, self_struct, keep_const)
+			return emit_type_ref(decl.of, parameterized, self_struct, keep_const)
 		end
 
 		if decl.type == "type" then
@@ -160,19 +157,7 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 
 			for i, mod in ipairs(decl.modifiers) do
 				if type(mod) == "string" then
-					if skip_name and skip_name == mod then
-
-					-- Skip this modifier (it's the typedef name itself)
-					elseif
-						skip_identifier and
-						i == #decl.modifiers and
-						not valid_qualifiers[mod] and
-						not is_custom_type(mod)
-					then
-
-					-- Skip the last modifier if it's likely an identifier (not a type keyword)
-					-- This handles cases where the parser puts the identifier as the last modifier
-					elseif self_struct and mod == self_struct then
+					if self_struct and mod == self_struct then
 						-- Self-referential struct: use struct tag name for forward reference
 						-- Don't parameterize it
 						buf:put("struct ", mod, " ")
@@ -206,9 +191,8 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 			return tostring(buf)
 		elseif decl.type == "pointer" then
 			local buf = buffer.new()
-			-- Pass skip_identifier through for pointer types
 			-- Pass keep_const=true to preserve const for pointer base types (e.g., const char*)
-			local base = emit_type_ref(decl.of, parameterized, skip_name, skip_identifier, self_struct, true)
+			local base = emit_type_ref(decl.of, parameterized, self_struct, true)
 			-- Trim trailing whitespace from base
 			base = base:gsub("%s+$", "")
 			buf:put(base)
@@ -216,14 +200,7 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 
 			for _, mod in ipairs(decl.modifiers or {}) do
 				if type(mod) == "string" then
-					-- Skip the typedef name if it matches
-					if skip_name and skip_name == mod then
-
-					-- Skip it
-					elseif skip_identifier and not valid_qualifiers[mod] then
-
-					-- Skip it (likely an identifier)
-					elseif not keep_const and (mod == "const" or mod == "volatile") then
+					if not keep_const and (mod == "const" or mod == "volatile") then
 
 					-- Skip const/volatile on the pointer itself when not keeping const
 					else
@@ -234,7 +211,7 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 
 			return tostring(buf)
 		elseif decl.type == "array" then
-			local base = emit_type_ref(decl.of, parameterized, skip_name, skip_identifier, self_struct, keep_const)
+			local base = emit_type_ref(decl.of, parameterized, self_struct, keep_const)
 			base = base:gsub("%s+$", "")
 			local size_str = decl.size or ""
 			return base .. "[" .. size_str .. "]"
@@ -254,13 +231,11 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 			local params = {}
 			local func = decl.of
 			buf:put("mod.", ident, " = ffi.typeof([[")
-			buf:put(emit_type_ref(func.rets, params, nil, true))
+			buf:put(emit_type_ref(func.rets, params))
 			buf:put("(*)(")
 
 			for i, arg in ipairs(func.args) do
-				buf:put(emit_type_ref(arg, params, nil, true))
-
-				if arg.identifier then buf:put(" ", arg.identifier) end
+				buf:put(emit_type_ref(arg, params))
 
 				if i < #func.args then buf:put(", ") end
 			end
@@ -303,7 +278,7 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 				-- Use void* for opaque handles
 				buf:put("void*")
 			else
-				buf:put(emit_type_ref(decl, params, ident))
+				buf:put(emit_type_ref(decl, params))
 			end
 
 			buf:put("]]")
@@ -325,88 +300,19 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 						local buf = buffer.new()
 						buf:put("mod.", ident, " = {\n")
 
-						-- Collect enum metadata
+						-- the values are evaluated, so the enum does not need to refer to its other fields
+						local values = {}
+
+						for _, field in ipairs(v.fields or {}) do
+							buf:put("\t", field.identifier, " = ", tostring(field.value), ",\n")
+							table.insert(values, {name = field.identifier, value = field.value})
+						end
+
 						if v.fields and options.collect_metadata then
-							local values = {}
-
-							for _, field in ipairs(v.fields) do
-								local val = nil
-
-								if field.expression then
-									local ok, result = pcall(function()
-										return field.expression:Render()
-									end)
-
-									if ok then val = result end
-								end
-
-								table.insert(values, {name = field.identifier, value = val})
-							end
-
 							enum_metadata[ident] = {values = values}
 						end
 
-						-- Build a set of field names for detecting self-references
-						local field_names = {}
-
-						if v.fields then
-							for _, field in ipairs(v.fields) do
-								field_names[field.identifier] = true
-							end
-						end
-
-						-- Track fields that reference other fields (need to be set after table creation)
-						local deferred_fields = {}
-
-						if v.fields then
-							for i, field in ipairs(v.fields) do
-								local expr_str = nil
-
-								if field.expression then
-									local ok, result = pcall(function()
-										return field.expression:Render()
-									end)
-
-									if ok then expr_str = result end
-								end
-
-								-- Check if expression references another field in this enum
-								local is_self_ref = false
-
-								if expr_str then
-									for other_name in pairs(field_names) do
-										if
-											expr_str:match("^" .. other_name .. "$") or
-											expr_str:match("[^%w_]" .. other_name .. "[^%w_]") or
-											expr_str:match("^" .. other_name .. "[^%w_]") or
-											expr_str:match("[^%w_]" .. other_name .. "$")
-										then
-											is_self_ref = true
-
-											break
-										end
-									end
-								end
-
-								if is_self_ref then
-									-- Defer this field to after table creation
-									table.insert(deferred_fields, {name = field.identifier, expr = expr_str})
-								else
-									buf:put("\t", field.identifier)
-
-									if expr_str then buf:put(" = ", expr_str) end
-
-									buf:put(",\n")
-								end
-							end
-						end
-
 						buf:put("}")
-
-						-- Emit deferred self-referencing fields after table creation
-						for _, def in ipairs(deferred_fields) do
-							buf:put("\nmod.", ident, ".", def.name, " = mod.", ident, ".", def.expr)
-						end
 
 						enum_typedefs[ident] = true
 						typedefss[ident] = true
@@ -511,7 +417,7 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 											field_type = "void*"
 										end
 									else
-										field_type = emit_type_ref(field, params, nil, true, struct_name)
+										field_type = emit_type_ref(field, params, struct_name)
 									end
 								else
 									-- Get base type without array dimensions
@@ -525,7 +431,7 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 										end
 									end
 
-									field_type = emit_type_ref(base_type_decl, params, nil, true, struct_name)
+									field_type = emit_type_ref(base_type_decl, params, struct_name)
 								end
 
 								-- Trim whitespace
@@ -632,7 +538,7 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 			local buf = buffer.new()
 			local params = {}
 			buf:put("mod.", ident, " = ffi.typeof([[")
-			buf:put(emit_type_ref(decl, params, ident))
+			buf:put(emit_type_ref(decl, params))
 			buf:put("]]")
 
 			-- Add parameterized types
@@ -647,13 +553,11 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 			local buf = buffer.new()
 			local params = {}
 			buf:put("ffi.cdef([[")
-			buf:put(emit_type_ref(decl.rets, params, nil, true))
+			buf:put(emit_type_ref(decl.rets, params))
 			buf:put(" ", ident, "(")
 
 			for i, arg in ipairs(decl.args) do
-				buf:put(emit_type_ref(arg, params, nil, true))
-
-				if arg.identifier then buf:put(" ", arg.identifier) end
+				buf:put(emit_type_ref(arg, params))
 
 				if i < #decl.args then buf:put(", ") end
 			end
@@ -700,72 +604,19 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 		buf:put("end\n")
 	end
 
-	-- Helper to get the statement node from real_node
-	local function get_statement_node(node)
-		-- Walk up the parent chain to find the statement (expression_c_declaration)
-		while node do
-			if node.Type == "expression_c_declaration" then return node end
-
-			node = node.parent
-		end
-
-		return nil
-	end
-
 	-- Single pass: emit all declarations in order
-	walk_cdeclarations(ast, function(decl, ident, is_typedef, real_node)
-		-- Handle non-typedef declarations
-		if not is_typedef then
-			-- Check if this is a static const variable (a constant)
-			if decl.type ~= "function" then
-				-- This is a variable - check if it has an initializer
-				local has_static = false
-				local has_const = false
-				-- Check modifiers in the declaration
-				local check_decl = decl
-
-				while check_decl do
-					if check_decl.type == "type" then
-						for _, mod in ipairs(check_decl.modifiers or {}) do
-							if mod == "static" then has_static = true end
-
-							if mod == "const" then has_const = true end
-						end
-
-						break
-					elseif check_decl.type == "root" then
-						check_decl = check_decl.of
-					else
-						break
-					end
-				end
-
-				-- Check if real_node has an expression (initializer)
-				if has_static and has_const then
-					-- Try to find the value in the statement node
-					local stmt = get_statement_node(real_node)
-					local value = nil
-
-					if stmt and stmt.default_expression then
-						local ok, result = pcall(function()
-							return stmt.default_expression:Render()
-						end)
-
-						if ok then value = result end
-					end
-
-					if value then
-						-- Clean up the value (remove ULL suffix for Lua, convert to proper format)
-						value = value:gsub("ULL$", "ULL") -- Keep ULL for now
-						buf:put("mod.", ident, " = ", value, "\n")
-						return
-					end
-				end
-
-				-- Skip non-function, non-constant variables
-				return
+	ast_walker.Walk(ast, ast_walker.NewState(), function(decl, ident, is_typedef)
+		if decl.type == "constant" then
+			-- the values of an enum are in the table of the enum
+			if not decl.enum and decl.value then
+				buf:put("mod.", ident, " = ", tostring(decl.value), "\n")
 			end
+
+			return
 		end
+
+		-- variables are not bound
+		if not is_typedef and decl.type ~= "function" then return end
 
 		local result = emit(decl, ident, is_typedef)
 

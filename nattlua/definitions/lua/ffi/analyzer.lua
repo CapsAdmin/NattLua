@@ -4,10 +4,10 @@
 local math = _G.math
 local setmetatable = _G.setmetatable
 local ipairs = _G.ipairs
+local pairs = _G.pairs
 local table = _G.table
 local type = _G.type
 local assert = _G.assert
-local tonumber = _G.tonumber
 local class = require("nattlua.other.class")
 local META = class.CreateTemplate("analyzer")
 local Table = require("nattlua.types.table").Table
@@ -15,7 +15,6 @@ local Tuple = require("nattlua.types.tuple").Tuple
 local Function = require("nattlua.types.function").Function
 local Number = require("nattlua.types.number").Number
 local LNumberRange = require("nattlua.types.range").LNumberRange
-local String = require("nattlua.types.string").String
 local LString = require("nattlua.types.string").LString
 local LNumber = require("nattlua.types.number").LNumber
 local Nil = require("nattlua.types.symbol").Nil
@@ -24,7 +23,8 @@ local Union = require("nattlua.types.union").Union
 local Any = require("nattlua.types.any").Any
 local shared = require("nattlua.types.shared")
 local ERROR_REDECLARE = false
-local walk_cdeclarations = require("nattlua.definitions.lua.ffi.ast_walker")
+local ast_walker = require("nattlua.definitions.lua.ffi.ast_walker")
+local base_type_name = ast_walker.BaseTypeName
 require("nattlua.other.context_mixin")(META)
 local valid_qualifiers = {
 	["double"] = true,
@@ -90,10 +90,10 @@ local function cast(self, decl)
 	if decl.type == "array" then
 		local size
 
-		if decl.size == "?" then
+		if decl.dollar_sign then
 			size = self.dollar_signs_vars[decl.dollar_sign]
 		else
-			size = LNumber(tonumber(decl.size) or math.huge)
+			size = LNumber(decl.length or math.huge)
 		end
 
 		if size.Type == "number" then
@@ -111,6 +111,19 @@ local function cast(self, decl)
 		local arr = Table()
 		arr:Set(size, cast(self, assert(decl.of)))
 		return arr
+	elseif decl.type == "constant" then
+		if decl.value then return LNumber(decl.value) end
+
+		return cast(self, decl.of)
+	elseif decl.type == "reference" then
+		-- a reference is read as what it refers to, it is given a pointer or an array of one
+		if self:GetContextRef("function_argument") == true then
+			local arr = Table()
+			arr:Set(Number(), cast(self, decl.of))
+			return arr
+		end
+
+		return cast(self, decl.of)
 	elseif decl.type == "pointer" then
 		local arr = Table()
 		arr:Set(Number(), cast(self, assert(decl.of)))
@@ -123,11 +136,7 @@ local function cast(self, decl)
 		end
 
 		if self:GetContextRef("function_argument") == true then
-			if
-				decl.of.type == "type" and
-				decl.of.modifiers[1] == "const" and
-				decl.of.modifiers[2] == "char"
-			then
+			if decl.of.type == "type" and arr.const_pointer and base_type_name(decl.of.modifiers) == "char" then
 				arr.is_string = true
 			end
 		end
@@ -149,14 +158,29 @@ local function cast(self, decl)
 						end
 
 						for _, v in ipairs(v.fields) do
-							local obj = cast(self, v)
+							if not v.padding then
+								local obj = cast(self, v)
 
-							if not v.identifier then
-								for _, kv in ipairs(obj:GetData()) do
-									tbl:Set(kv.key, kv.val)
+								if v.bits and obj.Type == "range" then
+									-- a bitfield holds as many bits as it says
+									if obj:GetMin() < 0 then
+										obj = LNumberRange(-2 ^ (v.bits - 1), 2 ^ (v.bits - 1) - 1)
+									else
+										obj = LNumberRange(0, 2 ^ v.bits - 1)
+									end
 								end
-							else
-								tbl:Set(LString(v.identifier), obj)
+
+								if not v.identifier then
+									-- the fields of an anonymous struct or union are the fields of this one, an
+									-- anonymous enum only declares its values
+									if obj.Type == "table" then
+										for _, kv in ipairs(obj:GetData()) do
+											tbl:Set(kv.key, kv.val)
+										end
+									end
+								else
+									tbl:Set(LString(v.identifier), obj)
+								end
 							end
 						end
 
@@ -183,11 +207,9 @@ local function cast(self, decl)
 				elseif v.type == "enum" then
 					local ident = v.identifier
 					local tbl = Table()
-					local i = 0
 
 					for _, v in ipairs(v.fields) do
-						tbl:Set(LString(v.identifier), LNumber(i))
-						i = i + 1
+						tbl:Set(LString(v.identifier), v.value and LNumber(v.value) or Number())
 					end
 
 					if ident then
@@ -209,9 +231,7 @@ local function cast(self, decl)
 			end
 		end
 
-		local t = decl.modifiers[1]
-
-		if t == "const" or t == "static" then t = assert(decl.modifiers[2]) end
+		local t = base_type_name(decl.modifiers)
 
 		if integer_ranges[t] then
 			return LNumberRange(integer_ranges[t][1], integer_ranges[t][2])
@@ -219,6 +239,11 @@ local function cast(self, decl)
 			return Number()
 		elseif t == "bool" or t == "_Bool" then
 			return Boolean()
+		elseif t == "complex float" or t == "complex double" then
+			local tbl = Table()
+			tbl:Set(LString("re"), Number())
+			tbl:Set(LString("im"), Number())
+			return tbl
 		elseif t == "void" then
 			return Any()
 		elseif t == "$" or t == "?" then
@@ -267,13 +292,23 @@ local function cast(self, decl)
 	error("unknown type " .. decl.type)
 end
 
-local function callback(decl, ident, typedef, _, self, process_type, mode)
+local function callback(decl, ident, typedef, node, self, process_type, mode)
 	if ident == "TYPEOF_CDECL" then self.super_hack = true -- TODO
 	end
 
 	local obj = cast(self, decl)
-	-- a declaration of only a type (struct foo {};) has no name
-	local key = ident and LString(ident) or String()
+
+	-- a declaration of only a type (struct foo {}; enum {A};) declares no variable, cast declared the type
+	if node.Type == "expression_c_declaration" then return end
+
+	local key
+
+	if type(ident) == "table" then
+		-- a name given as an argument to $ is whatever string type the argument is
+		key = self.dollar_signs_vars[ident]
+	else
+		key = LString(ident)
+	end
 
 	if typedef then
 		obj = process_type(key, obj, true, mode)
@@ -291,10 +326,21 @@ local function callback(decl, ident, typedef, _, self, process_type, mode)
 	end
 end
 
-function META:AnalyzeRoot(ast, vars, typs, process_type, mode)
+-- state is the C declarations that were made before, which the constant expressions can use
+function META:AnalyzeRoot(ast, vars, typs, process_type, mode, state)
 	self.type_table = typs or Table()
 	self.vars_table = vars or Table()
-	walk_cdeclarations(ast, callback, self, process_type, mode)
+	state.dollar_values = {}
+
+	if self.dollar_signs_vars then
+		for node, obj in pairs(self.dollar_signs_vars) do
+			if obj.Type == "number" and obj:IsLiteral() then
+				state.dollar_values[node] = obj:GetData()
+			end
+		end
+	end
+
+	ast_walker.Walk(ast, state, callback, self, process_type, mode)
 	return self.vars_table, self.type_table
 end
 

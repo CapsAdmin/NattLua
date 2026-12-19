@@ -38,12 +38,13 @@ local False = require("nattlua.types.symbol").False
 local shared = require("nattlua.types.shared")
 local Lexer = require("nattlua.lexer.lexer").New
 local Parser = require("nattlua.definitions.lua.ffi.parser").New
-local Emitter = require("nattlua.definitions.lua.ffi.emitter").New
 local Analyzer = require("nattlua.definitions.lua.ffi.analyzer").New
 local Code = require("nattlua.code").New
-local Compiler = require("nattlua.compiler")
+local ast_walker = require("nattlua.definitions.lua.ffi.ast_walker")
 local variables = Table()
 local types = Table()
+-- the C side of what was declared, the constants, typedefs and structs constant expressions can use
+local c_state = ast_walker.NewState()
 local analyzer_context = require("nattlua.analyzer.context")
 local metatypes = require("nattlua.definitions.lua.ffi.metatypes")
 
@@ -218,20 +219,23 @@ local function analyze(c_code, mode, ...)
 	local code = Code(c_code_raw, "test.c")
 	local lex = Lexer(code)
 	local tokens = lex:GetTokens()
-	local parser = Parser(tokens, code)
-	parser.OnError = function(parser, code, msg, start, stop, ...)
-		Compiler.OnDiagnostic({}, code, msg, "error", start, stop, nil, ...)
+	local typedef_names = {}
+
+	for _, kv in ipairs(types:GetData()) do
+		if kv.key.Type == "string" and kv.key:IsLiteral() then
+			typedef_names[kv.key:GetData()] = true
+		end
 	end
+
+	local parser = Parser(tokens, code, typedef_names)
 	local ast = parser:ParseRootNode()
-	local emitter = Emitter({skip_translation = true})
-	local res = emitter:BuildCode(ast)
 	local a = Analyzer()
 
 	if parser.dollar_signs then
 		a.dollar_signs_vars = gen(parser, ...)
 	end
 
-	local vars, typs = a:AnalyzeRoot(ast, variables, types, process_type, mode)
+	local vars, typs = a:AnalyzeRoot(ast, variables, types, process_type, mode, c_state)
 	return vars, typs, a.captured, parser.dollar_signs
 end
 
@@ -261,11 +265,13 @@ end
 function cparser.forget_declarations()
 	variables = Table()
 	types = Table()
+	c_state = ast_walker.NewState()
 end
 
 function cparser.reset()
 	variables = Table()
 	types = Table()
+	c_state = ast_walker.NewState()
 	local analyzer = assert(analyzer_context:GetCurrentAnalyzer(), "no analyzer in context")
 	local env = lua_functions.GetScopeHelper(analyzer, analyzer.function_scope)
 	env.runtime.ffi.mutator:Clear()
