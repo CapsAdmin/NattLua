@@ -101,6 +101,8 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 	local enum_metadata = {}
 	-- Maps struct name -> { fields = { {name=..., type_name=...}, ... } }
 	local struct_metadata = {}
+	-- Maps a typedef name -> the enum or struct typedef it renames
+	local type_aliases = {}
 
 	-- the name of the type a field is declared with, nil for pointers and the types C has
 	local function get_field_type_name(decl)
@@ -547,6 +549,17 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 				end
 			end
 
+			-- an alias of an enum is the same lua table, an alias of a struct is noted for the builders
+			local target = get_field_type_name(decl)
+
+			if target and enum_typedefs[target] then
+				enum_typedefs[ident] = true
+				type_aliases[ident] = target
+				return "mod." .. ident .. " = mod." .. target
+			end
+
+			if target and struct_metadata[target] then type_aliases[ident] = target end
+
 			-- Simple typedef
 			local buf = buffer.new()
 			local params = {}
@@ -643,7 +656,7 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 	buf:put("\nreturn mod\n")
 
 	if options.collect_metadata then
-		return tostring(buf), {enums = enum_metadata, structs = struct_metadata}
+		return tostring(buf), {enums = enum_metadata, structs = struct_metadata, aliases = type_aliases}
 	end
 
 	return tostring(buf)

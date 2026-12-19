@@ -416,7 +416,18 @@ extra_code:put([[
 
 -- Helper to find the enum type for a field
 -- Handles both direct enums (VkImageViewType) and flag types (VkImageAspectFlags -> VkImageAspectFlagBits)
+-- a typedef that renames an enum or struct, VkDeviceFaultAddressTypeEXT -> VkDeviceFaultAddressTypeKHR
+local function resolve_alias(name)
+	while name and metadata.aliases[name] do
+		name = metadata.aliases[name]
+	end
+
+	return name
+end
+
 local function get_enum_for_field(field_type_name)
+	field_type_name = resolve_alias(field_type_name)
+
 	if not field_type_name then return nil end
 
 	-- Direct enum match
@@ -426,6 +437,8 @@ local function get_enum_for_field(field_type_name)
 	-- Also handles vendor extensions like FlagsKHR -> FlagBitsKHR, FlagsEXT -> FlagBitsEXT
 	if field_type_name:match("Flags") then
 		local bits_name = field_type_name:gsub("Flags(%d*)", "FlagBits%1")
+
+		bits_name = resolve_alias(bits_name)
 
 		if enum_lookups[bits_name] then return bits_name end
 	end
@@ -495,9 +508,9 @@ for struct_name in sorted_pairs(structs_needing_builders) do
 				t_access,
 				"),\n"
 			)
-		elseif field.type_name and structs_needing_builders[field.type_name] then
+		elseif field.type_name and structs_needing_builders[resolve_alias(field.type_name)] then
 			-- Nested struct that has a builder
-			local nested_short_name = field.type_name:gsub("^Vk", "")
+			local nested_short_name = resolve_alias(field.type_name):gsub("^Vk", "")
 			extra_code:put(
 				"\t\t",
 				key,
@@ -514,6 +527,18 @@ for struct_name in sorted_pairs(structs_needing_builders) do
 
 	extra_code:put("\t} or nil)\n")
 	extra_code:put("end\n")
+end
+
+-- aliases share the helpers of what they rename
+for alias, target in sorted_pairs(metadata.aliases) do
+	target = resolve_alias(target)
+
+	if enum_lookups[target] then
+		extra_code:put("mod.e.", alias, " = mod.e.", target, "\n")
+		extra_code:put("mod.str.", alias, " = mod.str.", target, "\n")
+	elseif structs_needing_builders[target] then
+		extra_code:put("mod.s.", alias:gsub("^Vk", ""), " = mod.s.", target:gsub("^Vk", ""), "\n")
+	end
 end
 
 -- Insert the extra code before "return mod"
