@@ -525,7 +525,7 @@ do -- custom commands specific for nattlua
 					if name and name.Type == "string" and name:GetData() then return name:GetData() end
 
 					-- a kind of type without a name is told by its Type, {Type = "number"}
-					local kind = obj:FindKeyValExact(require("nattlua.types.string").ConstString("Type"))
+					local kind = obj:FindKeyValExact(require("nattlua.types.string").LString("Type"))
 
 					if kind and kind.val.Type == "string" and kind.val:GetData() then
 						return "{Type = \"" .. kind.val:GetData() .. "\"}"
@@ -561,7 +561,7 @@ do -- custom commands specific for nattlua
 								info.line_start,
 								info.character_start,
 								source,
-								analyzer:GetCurrentAnalyzerEnvironment()
+								require("nattlua.analyzer.base.current_environment").GetCurrentAnalyzerEnvironment(analyzer)
 							)
 						)
 						io.write(
@@ -571,7 +571,7 @@ do -- custom commands specific for nattlua
 									"nothing, " .. short(require("nattlua.error_messages").ErrorMessageToString(err), 300)
 								) .. "\n"
 						)
-						local stack = analyzer:GetCallStack()
+						local stack = require("nattlua.analyzer.call_stack").GetCallStack(analyzer)
 						local calls = {}
 
 						for i = #stack, math.max(1, #stack - 5), -1 do
@@ -598,10 +598,10 @@ do -- custom commands specific for nattlua
 							for name in source:gmatch("[%a_][%w_]*") do
 								if not seen[name] then
 									seen[name] = true
-									local upvalue = analyzer:FindLocalUpvalue(name)
+									local upvalue = require("nattlua.analyzer.base.variables").FindLocalUpvalue(analyzer, name)
 
 									if upvalue then
-										local val = analyzer:GetMutatedUpvalue(upvalue) or upvalue:GetValue()
+										local val = require("nattlua.analyzer.mutator_helpers").GetMutatedUpvalue(analyzer, upvalue) or upvalue:GetValue()
 										local contract = val.GetContract and val:GetContract()
 										io.write(
 											"  " .. name .. " = " .. short(describe(val), options.full and 3000 or 300) .. (
