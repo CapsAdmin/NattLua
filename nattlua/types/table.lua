@@ -267,14 +267,15 @@ function META:__tostring()--[[#: string]]
 					return tostring(str:GetData())
 				end
 
+				-- a string that is not known says nothing of the table, so it is shown as a table
+				if not str or str.Type ~= "string" then
+					self:PopSuppress()
+					return "DEBUG: __tostring returned: " .. tostring(str)
+				end
+			else
 				self:PopSuppress()
-
-				return "DEBUG: __tostring returned: " .. tostring(str)
+				return "DEBUG: no analyzer in context to call __tostring"
 			end
-
-			self:PopSuppress()
-
-			return "DEBUG: no analyzer in context to call __tostring"
 		end
 	end
 

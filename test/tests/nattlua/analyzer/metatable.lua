@@ -3052,6 +3052,21 @@ do
 	local _ = tostring(obj)
 	equal(false, obj:IsSuppressed())
 end
+-- a __tostring that gives a string that is not known shows the table as a table
+analyze(
+	[[
+		local META = {}
+		META.__index = META
+
+		function META.__tostring(self)
+			return self.name
+		end
+
+		local obj = setmetatable({name = _ as string}, META)
+		local n: number = obj
+	]],
+	"name"
+)
 analyze[[
     -- what a table has through the __index of its metatable is what it has when it is checked against a type
     local type R = {x = number | nil, get = function=(R)>(number)}
