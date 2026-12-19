@@ -1083,8 +1083,7 @@ local function apply_guard(
 	t--[[#: Refinement]],
 	f--[[#: Refinement]]
 )
-	local types = guard.right:GetAssociatedTypes()
-	local guarded = types[#types]
+	local guarded = guard.right:GetLastAssociatedType()
 
 	if not guarded then return end
 

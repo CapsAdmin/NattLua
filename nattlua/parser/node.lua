@@ -36,9 +36,8 @@ local META = class.CreateTemplate("node")
 	@Name = "Node",
 	readonly Type = string,
 	Code = Code,
-	-- made when the first type is associated with the node
-	inferred_types = nil | List<|any|>,
-	inferred_types_done = nil | Map<|any, any|>,
+	-- the type the node was analyzed as, or a list of them when there are more (see AssociateType)
+	inferred_types = any,
 	environment = "typesystem" | "runtime",
 	parent = false | self,
 	code_start = number,
@@ -1843,8 +1842,7 @@ local all_tokens = {
 	parent = false | Node,
 	code_start = number,
 	code_stop = number,
-	inferred_types = nil | List<|any|>,
-	inferred_types_done = nil | Map<|any, any|>,
+	inferred_types = any,
 	scope = any,
 }]]
 -- a kind of node is what its constructor makes with the fields every node has, its tokens and its kind as its Type.
@@ -2108,60 +2106,105 @@ function META:HasNodes()
 	return self.statements ~= nil
 end
 
-local STRING_TYPE = {}
-local NUMBER_TYPE = {}
-local NAN_TYPE = {}
-local ANY_TYPE = {}
+-- the types a node was analyzed as: one type, which most have, or a list of them
+do
+	local STRING_TYPE = {}
+	local NUMBER_TYPE = {}
+	local NAN_TYPE = {}
+	local ANY_TYPE = {}
+	local SETS_FROM = 8
+	-- the types of a long list by their key, which a short list is searched for instead
+	local sets = setmetatable({}, {__mode = "k"})
+	local no_types = {}
 
-function META:AssociateType(obj)
-	local done = self.inferred_types_done
-	local types = self.inferred_types
+	-- a type is associated once: literals by their value, others by themselves
+	local function type_key(obj)
+		local obj_type = obj.Type
 
-	if not done then
-		done = {}
-		self.inferred_types_done = done
+		if obj_type == "symbol" then
+			return obj.Data
+		elseif obj_type == "string" then
+			return obj.Data or STRING_TYPE
+		elseif obj_type == "number" then
+			local data = obj.Data
+
+			if data == nil then return NUMBER_TYPE end
+
+			if data ~= data then return NAN_TYPE end
+
+			return data
+		elseif obj_type == "any" then
+			return ANY_TYPE
+		end
+
+		return obj
 	end
 
-	if not types then
-		types = {}
-		self.inferred_types = types
+	function META:AssociateType(obj)
+		local types = self.inferred_types
+
+		if not types then
+			self.inferred_types = obj
+			return
+		end
+
+		local key = type_key(obj)
+
+		-- a type object has a Type, a list of them has not
+		if types.Type then
+			if type_key(types) == key then return end
+
+			self.inferred_types = {types, obj}
+			return
+		end
+
+		local len = #types
+
+		if len < SETS_FROM then
+			for i = 1, len do
+				if type_key(types[i]) == key then return end
+			end
+
+			types[len + 1] = obj
+
+			if len + 1 == SETS_FROM then
+				local set = {}
+
+				for i = 1, SETS_FROM do
+					set[type_key(types[i])] = true
+				end
+
+				sets[types] = set
+			end
+
+			return
+		end
+
+		local set = sets[types]
+
+		if set[key] then return end
+
+		set[key] = true
+		types[len + 1] = obj
 	end
 
-	local obj_type = obj.Type
-	local hash = obj
+	function META:GetAssociatedTypes()--[[#: List<|any|>]]
+		local types = self.inferred_types
 
-	if obj_type == "symbol" then
-		hash = obj.Data
-	elseif obj_type == "string" then
-		hash = obj.Data or STRING_TYPE
-	elseif obj_type == "number" then
-		hash = obj.Data or NUMBER_TYPE
+		if not types then return no_types end
 
-		if hash ~= hash then hash = NAN_TYPE end
-	elseif obj_type == "any" then
-		hash = ANY_TYPE
+		if types.Type then return {types} end
+
+		return types
 	end
 
-	if done[hash] then return end
+	function META:GetLastAssociatedType()--[[#: any]]
+		local types = self.inferred_types
 
-	done[hash] = true
-	types[#types + 1] = obj
-end
+		if not types or types.Type then return types or nil end
 
-function META:GetAssociatedTypes()--[[#: List<|any|>]]
-	local types = self.inferred_types
-
-	if not types then
-		types = {}
-		self.inferred_types = types
+		return types[#types]
 	end
-
-	return types
-end
-
-function META:GetLastAssociatedType()--[[#: any]]
-	local types = self:GetAssociatedTypes()
-	return types[#types]
 end
 
 local function find_by_type(
