@@ -856,3 +856,29 @@ test("the left of a postfix expression has it as its parent", function()
 	equal(field.parent, method)
 	equal(field.left.parent, field)
 end)
+
+test("a require in an analyzer function is run by the analyzer and not parsed as an import", function()
+	local parsed = {}
+	local compiler = assert(
+		nl.Compiler(
+			[[
+				local analyzer function require_in_body(x: any)
+					local _ = require("nattlua.analyzer.operators.binary")
+					return x
+				end
+				attest.equal(require_in_body(1), 1)
+			]],
+			"test",
+			{
+				parser = {
+					skip_import = false,
+					on_parsed_file = function(path)
+						table.insert(parsed, path)
+					end,
+				},
+			}
+		)
+	)
+	assert(compiler:Analyze())
+	equal(#parsed, 0)
+end)

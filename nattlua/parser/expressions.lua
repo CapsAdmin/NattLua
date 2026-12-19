@@ -1208,6 +1208,19 @@ return function(META--[[#: ref any]])
 			-- in the definitions of the analyzer
 			if tkname.sub_type == "require" and str:sub(1, 4) == "jit." then return end
 
+			-- the body of an analyzer function is run by the analyzer, where require is the require of luajit
+			if
+				tkname.sub_type == "require" and
+				(
+					_G.dont_hoist_import--[[# as number | nil]]
+				) and
+				(
+					_G.dont_hoist_import--[[# as number]]
+				) > 0
+			then
+				return
+			end
+
 			if tkname.sub_type == "require" then path = path_util.ResolveRequire(str) end
 
 			path = path_util.Resolve(
