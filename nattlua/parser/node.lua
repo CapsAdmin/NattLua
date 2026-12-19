@@ -25,6 +25,7 @@ local type { Token } = import("~/nattlua/lexer/token.lua")]]
 }]]
 --[[#local type TealRecordField = {name = string, type = any, metamethod = boolean, macroexp = any}]]
 local ipairs = _G.ipairs
+local pairs = _G.pairs
 local type = _G.type
 local setmetatable = _G.setmetatable
 local table = _G.table
@@ -1758,6 +1759,17 @@ do
 	function META:IsStatement()--[[#: boolean]]
 		return expression_kinds[self.Type] ~= true
 	end
+end
+
+function META.GetKinds()--[[#: List<|NodeKind|>]]
+	local kinds = {}
+
+	for kind in pairs(all_nodes) do
+		kinds[#kinds + 1] = kind
+	end
+
+	table.sort(kinds)
+	return kinds
 end
 
 function META.New(
