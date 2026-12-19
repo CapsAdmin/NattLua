@@ -452,6 +452,12 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 									buf:put("[", dim, "]")
 								end
 
+								if field.bits_unknown then
+									error("the width of bitfield " .. tostring(field.identifier) .. " in " .. struct_name .. " is not a constant")
+								end
+
+								if field.bits then buf:put(" : ", field.bits) end
+
 								buf:put(";\n")
 							end
 
