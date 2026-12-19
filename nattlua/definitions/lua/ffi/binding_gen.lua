@@ -211,10 +211,16 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 
 			return tostring(buf)
 		elseif decl.type == "array" then
-			local base = emit_type_ref(decl.of, parameterized, self_struct, keep_const)
-			base = base:gsub("%s+$", "")
-			local size_str = decl.size or ""
-			return base .. "[" .. size_str .. "]"
+			-- int x[2][3] is an array of 2 arrays of 3, the outermost size is written first
+			local dims = buffer.new()
+
+			while decl.type == "array" do
+				dims:put("[", decl.size or "", "]")
+				decl = decl.of
+			end
+
+			local base = emit_type_ref(decl, parameterized, self_struct, keep_const)
+			return base:gsub("%s+$", "") .. tostring(dims)
 		end
 
 		return ""
@@ -278,7 +284,8 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 				-- Use void* for opaque handles
 				buf:put("void*")
 			else
-				buf:put(emit_type_ref(decl, params))
+				-- a space keeps int[2] from closing the long string early: [[int[2] ]]
+				buf:put(emit_type_ref(decl, params), " ")
 			end
 
 			buf:put("]]")
@@ -381,7 +388,7 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 									if base_decl.type == "root" then
 										base_decl = base_decl.of
 									elseif base_decl.type == "array" then
-										table.insert(array_dims, 1, base_decl.size or "")
+										table.insert(array_dims, base_decl.size or "")
 										base_decl = base_decl.of
 									else
 										break
