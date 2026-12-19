@@ -43,6 +43,7 @@ function META.New(min--[[#: TNumber]], max--[[#: TNumber]])
 		MaxNumber = max,
 		TruthyFalsy = "truthy",
 		Upvalue = false,
+		DerivedKey = false,
 		Hash = min.Hash .. ".." .. max.Hash,
 		DontWiden = false,
 	}
@@ -68,6 +69,8 @@ function META:GetHashForMutationTracking()
 	local upvalue = self:GetUpvalue()
 
 	if upvalue then return upvalue:GetHashForMutationTracking() end
+
+	if self.DerivedKey then return self.DerivedKey end
 
 	return self
 end

@@ -77,6 +77,7 @@ function new(data--[[#: string | nil]], pattern--[[#: string | nil]], hash--[[#:
 		PatternContract = pattern or false,
 		TruthyFalsy = "truthy",
 		Upvalue = false,
+		DerivedKey = false,
 		Hash = hash or compute_hash(data, pattern),
 		Provenance = false,
 	}

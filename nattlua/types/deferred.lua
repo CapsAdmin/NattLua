@@ -202,6 +202,7 @@ function META.New(name--[[#: string | nil]])--[[#: TDeferred]]
 			Type = "deferred",
 			Reference = false,
 			Upvalue = false,
+			DerivedKey = false,
 		}--[[# as any]]
 	)
 end

@@ -1539,3 +1539,14 @@ analyze[[
     for i = 0, 254 do partial[i] = "x" end
     attest.equal(partial[byte()], _ as nil | "x")
 ]]
+analyze[[
+    -- what is written to t[i + 1] is what is read of t[i + 1], and t[i] is another field
+    local function f(i: number)
+        local t = {}
+        t[i] = 1
+        t[i + 1] = "x"
+        attest.equal(t[i + 1], "x")
+        attest.equal(t[i], 1)
+    end
+    f(_ as number)
+]]

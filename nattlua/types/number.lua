@@ -61,6 +61,7 @@ function META.New(data--[[#: number | false | nil]])
 		Data = data or false,
 		TruthyFalsy = "truthy",
 		Upvalue = false,
+		DerivedKey = false,
 		DontWiden = false,
 		Hash = compute_hash(data),
 	}
@@ -106,6 +107,8 @@ function META:GetHashForMutationTracking()
 	local upvalue = self:GetUpvalue()
 
 	if upvalue then return upvalue:GetHashForMutationTracking() end
+
+	if self.DerivedKey then return self.DerivedKey end
 
 	-- an unknown number is the one value of where it is kept, a variable or a field that has a copy of its own. The
 	-- one every caller is given is kept nowhere, and can't be named again

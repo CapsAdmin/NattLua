@@ -893,3 +893,22 @@ test("t[k] is narrowed when k is a range, and only t[k] of that k", function()
 		end
 	]]
 end)
+
+test("t[i - 1] is a field of its own until i is given another value", function()
+	applied[[
+		local type T = {[number] = number}
+		local function f(t: {[number] = T | nil}, i: number, j: number)
+			if t[i - 1] then
+				attest.equal(t[i - 1], _ as T)
+				attest.equal(t[-1 + i], _ as T)
+				attest.equal(t[i + 1], _ as nil | T)
+				attest.equal(t[i], _ as nil | T)
+				attest.equal(t[j - 1], _ as nil | T)
+				i = i + 1
+				attest.equal(t[i - 1], _ as nil | T)
+			end
+
+			if t[1 + j] then attest.equal(t[j + 1], _ as T) end
+		end
+	]]
+end)

@@ -227,6 +227,7 @@ function M.PathOf(
 		local parent = M.PathOf(analyzer, node.left, bindings, value)
 		local key = parent and M.LiteralOf(node.expression)
 		local key_path
+		local derived_name = nil--[[# as nil | string]]
 
 		-- t[i] where the analysis gave i one value, like the index of a loop that is unrolled, or t[k] where k is a
 		-- path (k, s.i), whose value is the key of the field until the path is given another
@@ -250,7 +251,13 @@ function M.PathOf(
 			then
 				key_path = M.PathOf(analyzer, node.expression, bindings, value)
 
-				if key_path then key = obj end
+				if key_path then
+					key = obj
+				elseif obj.DerivedKey then
+					-- t[i - 1], a key that is the same field until i is given another value
+					key = obj
+					derived_name = obj.DerivedKey.name
+				end
 			end
 		end
 
@@ -265,7 +272,7 @@ function M.PathOf(
 			return nil
 		end
 
-		return M.FieldPath(parent--[[# as Path]], key, key_path and key_path.name)
+		return M.FieldPath(parent--[[# as Path]], key, key_path and key_path.name or derived_name)
 	end
 
 	return nil

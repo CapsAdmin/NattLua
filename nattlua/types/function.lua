@@ -332,6 +332,7 @@ function META.New(input--[[#: TTuple | nil]], output--[[#: TTuple | nil]])
 		AnalyzerFunction = false,
 		FunctionBodyNode = false,
 		Upvalue = false,
+		DerivedKey = false,
 		UpvaluePosition = false,
 		InputIdentifiers = false,
 		LiteralFunction = false,

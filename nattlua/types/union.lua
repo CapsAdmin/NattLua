@@ -52,6 +52,8 @@ do
 	-- The text of a table or a function is all of its fields and signatures, and theirs, which can be more than
 	-- there is time for. A union that has one, or is large, is tracked as the variable it is of or as itself
 	function META:GetHashForMutationTracking()
+		if self.DerivedKey then return self.DerivedKey end
+
 		local data = self.Data
 		local by_identity = #data > MAX_MEMBERS
 
@@ -654,6 +656,7 @@ function META.New(data--[[#: nil | List<|TBaseType|>]])--[[#: TUnion]]
 		tuple_source_union = false,
 		TruthyFalsy = "unknown",
 		Upvalue = false,
+		DerivedKey = false,
 	}
 
 	local list = data--[[# as List<|TBaseType|> | nil]]

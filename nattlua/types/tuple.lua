@@ -765,6 +765,7 @@ function META.New(data--[[#: nil | List<|TBaseType|>]])--[[#: TTuple]]
 		Repeat = false,
 		TruthyFalsy = "unknown",
 		Upvalue = false,
+		DerivedKey = false,
 		MetaTable = false,
 	}
 

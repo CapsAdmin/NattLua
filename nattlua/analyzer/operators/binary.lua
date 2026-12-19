@@ -830,6 +830,32 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 		print("Binary operator failed without error message", node, op, l, r)
 	end
 
+	-- i + 1 or i - 1 of a variable i that is not known is a key of its own, t[i - 1] is the same field each time
+	if ok and (op == "+" or op == "-") and current_environment.IsRuntime(self) and not ok:IsLiteral() then
+		local upvalue, offset = false, false
+
+		if r.Type == "number" and r:IsLiteral() and type(r:GetData()) == "number" and l:GetUpvalue() then
+			upvalue = l:GetUpvalue()
+			offset = op == "+" and r:GetData() or -r:GetData()
+		elseif op == "+" and l.Type == "number" and l:IsLiteral() and type(l:GetData()) == "number" and r:GetUpvalue() then
+			upvalue = r:GetUpvalue()
+			offset = l:GetData()
+		end
+
+		if
+			upvalue and
+			(
+				ok.Type == "number" or
+				ok.Type == "range" or
+				ok.Type == "union"
+			)
+		then
+			if ok:IsShareable() then ok = ok:Copy() end
+
+			ok:SetDerivedKey(upvalue:GetDerivedKey(offset))
+		end
+	end
+
 	return ok, err
 end
 

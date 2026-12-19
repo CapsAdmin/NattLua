@@ -14,6 +14,8 @@ local META = class.CreateTemplate("upvalue")
 	key_users = any,
 	-- what refinement.lua keeps of the variable
 	RefinementPath = any,
+	-- the keys of what the variable is with a number added (i + 1, i - 1), until it is given another value
+	derived_keys = false | Map<|string, {upvalue = any, offset = number, name = string}|>,
 }]]
 --[[#local type TUpvalue = META.@SelfArgument]]
 --[[#type META.TUpvalue = TUpvalue]]
@@ -86,6 +88,24 @@ do
 		end
 	end
 
+	-- t[i - 1] is the same field each time i - 1 is computed, until i is given another value
+	function META:GetDerivedKey(offset--[[#: number]])
+		self.derived_keys = self.derived_keys or {}
+		local name = tostring(offset)
+		local key = self.derived_keys[name]
+
+		if not key then
+			key = {
+				upvalue = self,
+				offset = offset,
+				name = tostring(self:GetKey()) .. (offset < 0 and " - " or " + ") .. math.abs(offset),
+			}
+			self.derived_keys[name] = key
+		end
+
+		return key
+	end
+
 	function META:GetMutatedValue(scope)
 		self.mutator:Init()
 		self.UseCount = self.UseCount + 1
@@ -136,6 +156,9 @@ do
 		val:SetUpvalue(self)
 		self.mutator:Track{scope = scope, value = val, from_tracking = from_tracking, tuple_source = tuple_source}
 
+		-- what i - 1 was before i was given another value is not what it is now
+		if not from_tracking then self.derived_keys = false end
+
 		if from_tracking then scope:AddTrackedObject(self) end
 	end
 end
@@ -161,6 +184,7 @@ function META.New(obj--[[#: any]])
 		statement = false,
 		key_users = false,
 		RefinementPath = false,
+		derived_keys = false,
 	}
 	id = id + 1
 	self:SetValue(obj)

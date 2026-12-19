@@ -119,6 +119,7 @@ function META.New(data--[[#: true | false | nil | TSymbol.Data]])
 			"truthy" or
 			"unknown",
 		Upvalue = false,
+		DerivedKey = false,
 		Hash = data == NIL and
 			"nil" or
 			data == TRUE and

@@ -1843,6 +1843,7 @@ function META.New()--[[#: TTable]]
 		CreationScope = false,
 		AnalyzerEnvironment = false,
 		Upvalue = false,
+		DerivedKey = false,
 		UniqueID = false,
 		Name = false,
 		Self = false,

@@ -64,6 +64,7 @@ function META.New()--[[#: TAny]]
 		TruthyFalsy = "unknown",
 		Data = false,
 		Upvalue = false,
+		DerivedKey = false,
 	}
 end
 
