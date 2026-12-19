@@ -1,4 +1,4 @@
--- luajit ../../../nattlua.lua check lua/autorun     checks the addon from the files gmod runs first
+-- luajit ../../../nattlua.lua check     runs the addon in the lua states of gmod, see nattlua/states.nlua
 -- luajit build_glua_base.lua   downloads the wiki dump and generates nattlua/glua_base.nlua
 local function GetFilesRecursively(dir, ext)
 	ext = ext or ".lua"
@@ -16,6 +16,7 @@ end
 local config = {commands = {}}
 config.parser = {working_directory = "./", skip_import = false}
 config.analyzer = {working_directory = "./"}
+config.entry_point = "./nattlua/states.nlua"
 config.ignorefiles = {"^%./nattlua/", "^nattlua/", "build_glua_base%.lua", "nlconfig%.lua"}
 config.commands["fmt"] = {
 	cb = function()
@@ -80,8 +81,9 @@ config.commands["fmt"] = {
 config.commands["get-compiler-config"] = {
 	cb = function()
 		return {
-			parser = {working_directory = "./", emit_environment = false},
+			parser = {working_directory = "./", emit_environment = false, skip_import = false},
 			analyzer = {working_directory = "./"},
+			lsp = {entry_point = "./nattlua/states.nlua"},
 		}
 	end,
 }

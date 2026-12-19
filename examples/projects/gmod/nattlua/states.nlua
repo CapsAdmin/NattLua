@@ -1,0 +1,77 @@
+-- gmod runs an addon in up to three lua states, each with globals of its own and CLIENT, SERVER and MENU set for
+-- it. This runs the files of the addon in each state in the order gmod loads them, in one analysis, so a condition
+-- like if SERVER then is constant in each state but not in all of them
+analyzer function RunStates()
+	local environment = require("nattlua.analyzer.base.environment")
+	local fs = require("nattlua.other.fs")
+	local root = analyzer.config.working_directory or "./"
+	local base_runtime = environment.GetDefaultEnvironment(analyzer, "runtime")
+	local base_typesystem = environment.GetDefaultEnvironment(analyzer, "typesystem")
+	local base_loaded_modules, base_required_by_path = analyzer.loaded_modules, analyzer.required_by_path
+
+	local function copy_env(env)
+		local copy = types.Table()
+		copy:SetMutationLimit(env:GetMutationLimit())
+
+		for _, kv in ipairs(env:GetData()) do
+			copy:Set(kv.key, kv.val)
+		end
+
+		copy.string_metatable = env.string_metatable
+		return copy
+	end
+
+	local function files_in(dir)
+		local out = {}
+
+		for _, name in ipairs(fs.get_files(root .. dir) or {}) do
+			if name:sub(-4) == ".lua" then table.insert(out, root .. dir .. name) end
+		end
+
+		table.sort(out)
+		return out
+	end
+
+	local states = {
+		{name = "server", SERVER = true, CLIENT = false, MENU = false, dirs = {"lua/autorun/", "lua/autorun/server/"}},
+		{name = "client", SERVER = false, CLIENT = true, MENU = false, dirs = {"lua/autorun/", "lua/autorun/client/"}},
+		{name = "menu", SERVER = false, CLIENT = false, MENU = true, dirs = {"lua/menu_plugins/"}},
+	}
+
+	for _, state in ipairs(states) do
+		local files = {}
+
+		for _, dir in ipairs(state.dirs) do
+			for _, path in ipairs(files_in(dir)) do
+				table.insert(files, path)
+			end
+		end
+
+		if files[1] then
+			local runtime = copy_env(base_runtime)
+			local typesystem = copy_env(base_typesystem)
+
+			for _, key in ipairs({"SERVER", "CLIENT", "MENU"}) do
+				typesystem:Set(types.LString(key), state[key] and types.True() or types.False())
+			end
+
+			-- what is loaded is loaded in one state, like package.loaded
+			analyzer.loaded_modules = {}
+			analyzer.required_by_path = {}
+			environment.SetDefaultEnvironment(analyzer, runtime, "runtime")
+			environment.SetDefaultEnvironment(analyzer, typesystem, "typesystem")
+			analysis.AnalyzeRootStatement(analyzer, analysis.ParseFile(analyzer, root .. "nattlua/glua.nlua"))
+
+			for _, path in ipairs(files) do
+				analyzer.last_directory = nil
+				analysis.AnalyzeRootStatement(analyzer, analysis.ParseFile(analyzer, path))
+			end
+		end
+	end
+
+	environment.SetDefaultEnvironment(analyzer, base_runtime, "runtime")
+	environment.SetDefaultEnvironment(analyzer, base_typesystem, "typesystem")
+	analyzer.loaded_modules, analyzer.required_by_path = base_loaded_modules, base_required_by_path
+end
+
+RunStates()
