@@ -392,7 +392,7 @@ end
 
 function control_flow.AnalyzeStatementsAndCollectOutputSignatures(self--[[#: Analyzer]], statement)
 	local scope = scopes.GetScope(self)
-	scope:MakeFunctionScope(statement)
+	scope:MakeFunctionScope(statement, self)
 	control_flow.AnalyzeStatements(self, statement.statements)
 
 	if scope.missing_return and control_flow.IsMaybeReachable(self) then

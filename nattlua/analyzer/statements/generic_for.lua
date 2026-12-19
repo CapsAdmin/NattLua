@@ -4,6 +4,7 @@
 local table = _G.table
 local ipairs = ipairs
 local analysis = require("nattlua.analyzer.base.analysis")
+local node_results = require("nattlua.analyzer.base.node_results")
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local control_flow = require("nattlua.analyzer.control_flow")
@@ -122,7 +123,7 @@ return {
 
 				local upvalue = variables.CreateLocalValue(self, identifier.value:GetValueString(), obj, nil, identifier)
 				upvalue:SetFromForLoop(true)
-				identifier:AssociateType(obj)
+				node_results.AssociateType(self, identifier, obj)
 			end
 
 			local inner_scope = scopes.CreateAndPushScope(self)

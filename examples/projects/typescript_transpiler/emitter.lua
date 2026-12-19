@@ -31,7 +31,7 @@ function META:EmitExpression(node)
 			self:EmitToken(node.value, "")
 			node.value.whitespace = nil
 
-			if not node:GetLastAssociatedType() or not node:GetLastAssociatedType():GetUpvalue() then
+			if not self:GetLastAssociatedType(node) or not self:GetLastAssociatedType(node):GetUpvalue() then
 				self:Emit("globalThis.")
 			end
 
@@ -61,7 +61,7 @@ function META:EmitExpression(node)
 end
 
 function META:EmitVarargTuple(node)
-	self:Emit(tostring(node:GetLastAssociatedType()))
+	self:Emit(tostring(self:GetLastAssociatedType(node)))
 end
 
 function META:EmitExpressionIndex(node)
@@ -157,13 +157,13 @@ do
 
 		if
 			self.config.type_annotations and
-			node:GetLastAssociatedType() and
+			self:GetLastAssociatedType(node) and
 			not analyzer_function
 		then
 			--self:Emit(" --[[ : ")
 			local str = {}
 			-- this iterates the first return tuple
-			local obj = node:GetLastAssociatedType()
+			local obj = self:GetLastAssociatedType(node)
 
 			if obj.Type == "table" then obj = obj:GetContract() or obj end
 
@@ -276,8 +276,8 @@ end
 function META:EmitTable(tree)
 	if tree.spread then self:Emit("table.mergetables") end
 
-	local is_array = tree:GetLastAssociatedType() and
-		tree:GetLastAssociatedType():IsNumericallyIndexed()
+	local is_array = self:GetLastAssociatedType(tree) and
+		self:GetLastAssociatedType(tree):IsNumericallyIndexed()
 	local during_spread = false
 
 	if is_array then
@@ -763,9 +763,9 @@ function META:EmitIdentifier(node)
 		if node.type_expression then
 			self:EmitToken(node:GetToken(":"))
 			self:EmitTypeExpression(node.type_expression)
-		elseif node:GetLastAssociatedType() then
+		elseif self:GetLastAssociatedType(node) then
 			self:Emit(": ")
-			local obj = node:GetLastAssociatedType()
+			local obj = self:GetLastAssociatedType(node)
 
 			if obj.Type == "table" then obj = obj:GetContract() or obj end
 

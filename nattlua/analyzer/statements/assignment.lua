@@ -6,6 +6,7 @@
 local ipairs = ipairs
 local tostring = tostring
 local table = _G.table
+local node_results = require("nattlua.analyzer.base.node_results")
 local type_values = require("nattlua.analyzer.type_values")
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local environment = require("nattlua.analyzer.base.environment")
@@ -423,7 +424,7 @@ return {
 			end
 
 			-- used by the emitter
-			exp_key:AssociateType(val)
+			node_results.AssociateType(self, exp_key, val)
 
 			if val.Type == "table" then
 				val:SetAnalyzerEnvironment(current_environment.GetCurrentAnalyzerEnvironment(self))

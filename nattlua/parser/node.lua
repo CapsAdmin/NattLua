@@ -25,7 +25,6 @@ local type { Token } = import("~/nattlua/lexer/token.lua")]]
 }]]
 --[[#local type TealRecordField = {name = string, type = any, metamethod = boolean, macroexp = any}]]
 local ipairs = _G.ipairs
-local setmetatable = _G.setmetatable
 local type = _G.type
 local table = _G.table
 local formating = require("nattlua.other.formating")
@@ -36,19 +35,14 @@ local META = class.CreateTemplate("node")
 	@Name = "Node",
 	readonly Type = string,
 	Code = Code,
-	-- the type the node was analyzed as, or a list of them when there are more (see AssociateType)
-	inferred_types = any,
 	environment = "typesystem" | "runtime",
 	parent = false | self,
 	code_start = number,
 	code_stop = number,
 	lua_code = any,
 	--
-	scope = any,
-	scopes = any,
 	type_expression = any,
 	identifier = any,
-	environments = any,
 	identifiers_typesystem = any,
 	is_identifier = nil | boolean,
 	is_left_assignment = nil | boolean,
@@ -101,7 +95,6 @@ local META = class.CreateTemplate("node")
 	force_upvalue = boolean | nil,
 	teal_optional = boolean | nil,
 	modifiers = any,
-	environments_override = any,
 	-- the c declarations of the ffi definitions
 	decls = any,
 	fields = any,
@@ -180,7 +173,6 @@ local all_nodes = {
 			return_types = false--[[# as false | List<|Node|>]],
 			statements = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
-			environments_override = false,
 			self_call = false--[[# as boolean]],
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
@@ -200,7 +192,6 @@ local all_nodes = {
 			identifiers = false--[[# as List<|ValueNode|>]],
 			parameters = false--[[# as List<|ValueNode|>]],
 			expression = false--[[# as false | Node]],
-			environments_override = false,
 			self_call = false--[[# as boolean]],
 			body_type = false--[[# as "block" | "expression"]],
 			type_expression = false--[[# as false | Node]],
@@ -989,11 +980,9 @@ local all_nodes = {
 			code = false--[[# as false | Code]],
 			imports = false--[[# as false | List<|Node|>]],
 			data_import = false,
-			environments = false,
 			statements = false--[[# as List<|Node|>]],
 			imported = false--[[# as false | Map<|string, Node | false|>]],
 			lexer_tokens = false--[[# as false | List<|Token|>]],
-			environments_override = false,
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -1025,7 +1014,6 @@ local all_nodes = {
 			return_types = false--[[# as false | List<|Node|>]],
 			statements = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
-			environments_override = false,
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
 			self_call = false--[[# as boolean]],
 			tokens = false--[[# as any]],
@@ -1044,7 +1032,6 @@ local all_nodes = {
 			statements = false--[[# as List<|Node|>]],
 			expression = false--[[# as ValueNode | BinaryOperatorNode]],
 			identifiers = false--[[# as List<|ValueNode|>]],
-			environments_override = false,
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
 			tokens = false--[[# as any]],
 		}
@@ -1758,8 +1745,6 @@ local all_tokens = {
 	parent = false | Node,
 	code_start = number,
 	code_stop = number,
-	inferred_types = any,
-	scope = any,
 }]]
 -- a kind of node is what its constructor makes with the fields every node has, its tokens and its kind as its Type.
 -- This is what the analyzer knows of a node once it is parsed, a field that the parser sets after it is made is typed
@@ -1916,8 +1901,6 @@ function META:__tostring()
 	return str .. "]"
 end
 
-META:IsSet("Unreachable", nil--[[# as boolean | nil]])
-
 function META:Render(config--[[#: Partial<|import("~/nattlua/emitter/config.nlua")|> | nil]])--[[#: string]]
 	-- the defaults are filled in on a copy, the config can be the one of the emitter that renders an imported file
 	local given = config
@@ -2027,107 +2010,6 @@ end
 
 function META:HasNodes()
 	return self.statements ~= nil
-end
-
--- the types a node was analyzed as: one type, which most have, or a list of them
-do
-	local STRING_TYPE = {}
-	local NUMBER_TYPE = {}
-	local NAN_TYPE = {}
-	local ANY_TYPE = {}
-	local SETS_FROM = 8
-	-- the types of a long list by their key, which a short list is searched for instead
-	local sets = setmetatable({}, {__mode = "k"})
-	local no_types = {}
-
-	-- a type is associated once: literals by their value, others by themselves
-	local function type_key(obj)
-		local obj_type = obj.Type
-
-		if obj_type == "symbol" then
-			return obj.Data
-		elseif obj_type == "string" then
-			return obj.Data or STRING_TYPE
-		elseif obj_type == "number" then
-			local data = obj.Data
-
-			if data == nil then return NUMBER_TYPE end
-
-			if data ~= data then return NAN_TYPE end
-
-			return data
-		elseif obj_type == "any" then
-			return ANY_TYPE
-		end
-
-		return obj
-	end
-
-	function META:AssociateType(obj)
-		local types = self.inferred_types
-
-		if not types then
-			self.inferred_types = obj
-			return
-		end
-
-		local key = type_key(obj)
-
-		-- a type object has a Type, a list of them has not
-		if types.Type then
-			if type_key(types) == key then return end
-
-			self.inferred_types = {types, obj}
-			return
-		end
-
-		local len = #types
-
-		if len < SETS_FROM then
-			for i = 1, len do
-				if type_key(types[i]) == key then return end
-			end
-
-			types[len + 1] = obj
-
-			if len + 1 == SETS_FROM then
-				local set = {}
-
-				for i = 1, SETS_FROM do
-					set[type_key(types[i])] = true
-				end
-
-				sets[types] = set
-			end
-
-			return
-		end
-
-		local set = sets[types]
-
-		if set[key] then return end
-
-		set[key] = true
-		types[len + 1] = obj
-	end
-
-	function META:GetAssociatedTypes()--[[#: List<|any|>]]
-		local types = self.inferred_types
-
-		if not types then return no_types end
-
-		if types.Type then return {types} end
-
-		return types
-	end
-
-	function META:GetLastAssociatedType()--[[#: any]]
-		local types = self.inferred_types
-
-		if not types or types.Type then return types or nil end
-
-		return types[#types]
-	end
 end
 
 local function find_by_type(

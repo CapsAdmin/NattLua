@@ -21,7 +21,6 @@ local not_children = {
 	Code = true,
 	standalone_letter = true,
 	teal = true,
-	inferred_types = true,
 }
 local lua_keywords = {
 	["and"] = true,

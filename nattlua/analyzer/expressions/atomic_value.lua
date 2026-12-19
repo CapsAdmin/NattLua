@@ -4,6 +4,7 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
+local node_results = require("nattlua.analyzer.base.node_results")
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
@@ -30,7 +31,7 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 	local key = LString(tk:GetValueString())
 	local upvalue = variables.FindLocalUpvalue(self, key)
 
-	if upvalue then tk:AssociateType(upvalue) end
+	if upvalue then node_results.AssociateType(self, tk, upvalue) end
 
 	local obj, err = variables.GetLocalOrGlobalValue(self, key)
 

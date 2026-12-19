@@ -9,6 +9,7 @@ local ipairs = ipairs
 local tonumber = tonumber
 local table = _G.table
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
+local node_results = require("nattlua.analyzer.base.node_results")
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
@@ -749,7 +750,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 
 	-- the left side of x is T is a value of the code, which the refinements narrow (see refinement.lua)
 	if op == "is" and current_environment.IsTypesystem(self) then
-		node.right:AssociateType(self:AnalyzeExpression(node.right))
+		node_results.AssociateType(self, node.right, self:AnalyzeExpression(node.right))
 		return Boolean()
 	end
 

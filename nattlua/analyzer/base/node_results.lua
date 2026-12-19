@@ -1,0 +1,153 @@
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+
+--[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
+
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
+
+-- what an analyzer found out about the nodes and tokens it analyzed. It is kept by the analyzer and not on the
+-- nodes, so a syntax tree is the same data whatever analyzed it, and nodes that are shared between analyses (the
+-- ones of the base environment) do not keep what each of them found
+local setmetatable = _G.setmetatable
+local node_results = {}
+
+do
+	local STRING_TYPE = {}
+	local NUMBER_TYPE = {}
+	local NAN_TYPE = {}
+	local ANY_TYPE = {}
+	local SETS_FROM = 8
+	-- the types of a long list by their key, which a short list is searched for instead
+	local sets = setmetatable({}, {__mode = "k"})
+	local no_types = {}
+
+	-- a type is associated once: literals by their value, others by themselves
+	local function type_key(obj--[[#: TypeObject]])
+		local obj_type = obj.Type
+
+		if obj_type == "symbol" then
+			return obj.Data
+		elseif obj_type == "string" then
+			return obj.Data or STRING_TYPE
+		elseif obj_type == "number" then
+			local data = obj.Data
+
+			if data == nil then return NUMBER_TYPE end
+
+			if data ~= data then return NAN_TYPE end
+
+			return data
+		elseif obj_type == "any" then
+			return ANY_TYPE
+		end
+
+		return obj
+	end
+
+	-- the types of a node are one type, which most have, or a list of them
+	function node_results.AssociateType(self--[[#: Analyzer]], node--[[#: Node | Token]], obj--[[#: TypeObject]])
+		local node_types = self.node_types
+		local types = node_types[node]
+
+		if not types then
+			node_types[node] = obj
+			return
+		end
+
+		local key = type_key(obj)
+
+		-- a type object has a Type, a list of them has not
+		if types.Type then
+			if type_key(types) == key then return end
+
+			node_types[node] = {types, obj}
+			return
+		end
+
+		local len = #types
+
+		if len < SETS_FROM then
+			for i = 1, len do
+				if type_key(types[i]) == key then return end
+			end
+
+			types[len + 1] = obj
+
+			if len + 1 == SETS_FROM then
+				local set = {}
+
+				for i = 1, SETS_FROM do
+					set[type_key(types[i])] = true
+				end
+
+				sets[types] = set
+			end
+
+			return
+		end
+
+		local set = sets[types]
+
+		if set[key] then return end
+
+		set[key] = true
+		types[len + 1] = obj
+	end
+
+	function node_results.GetAssociatedTypes(self--[[#: Analyzer]], node--[[#: Node | Token]])--[[#: List<|TypeObject|>]]
+		local types = self.node_types[node]
+
+		if not types then return no_types end
+
+		if types.Type then return {types} end
+
+		return types
+	end
+
+	function node_results.GetLastAssociatedType(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeObject | nil]]
+		local types = self.node_types[node]
+
+		if not types or types.Type then return types or nil end
+
+		return types[#types]
+	end
+end
+
+-- the scope a node was analyzed in, the last time it was
+function node_results.SetScope(self--[[#: Analyzer]], node--[[#: Node]], scope--[[#: LexicalScope]])
+	self.node_scopes[node] = scope
+end
+
+function node_results.GetScope(self--[[#: Analyzer]], node--[[#: Node]])--[[#: LexicalScope | nil]]
+	return self.node_scopes[node]
+end
+
+-- the scopes that were made while a statement was analyzed
+function node_results.AddStatementScope(self--[[#: Analyzer]], statement--[[#: Node]], scope--[[#: LexicalScope]])
+	local list = self.statement_scopes[statement]
+
+	if not list then
+		list = {}
+		self.statement_scopes[statement] = list
+	end
+
+	list[#list + 1] = scope
+end
+
+function node_results.GetStatementScopes(self--[[#: Analyzer]], statement--[[#: Node]])--[[#: List<|LexicalScope|> | nil]]
+	return self.statement_scopes[statement]
+end
+
+-- nil until it is known, true when the statement is never reached and false when it is
+function node_results.SetUnreachable(self--[[#: Analyzer]], statement--[[#: Node]], unreachable--[[#: boolean]])
+	self.unreachable_statements[statement] = unreachable
+end
+
+function node_results.GetUnreachable(self--[[#: Analyzer]], statement--[[#: Node]])--[[#: boolean | nil]]
+	return self.unreachable_statements[statement]
+end
+
+return node_results

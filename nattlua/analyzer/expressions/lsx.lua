@@ -1,6 +1,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 local current_environment = require("nattlua.analyzer.base.current_environment")
+local node_results = require("nattlua.analyzer.base.node_results")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
@@ -14,7 +15,7 @@ return {
 		current_environment.PushAnalyzerEnvironment(self, "runtime")
 		local func = self:AnalyzeExpression(node.tag)
 
-		if node:GetToken("type2") then node:GetToken("type2"):AssociateType(func) end
+		if node:GetToken("type2") then node_results.AssociateType(self, node:GetToken("type2"), func) end
 
 		local tbl = Table()
 

@@ -2,6 +2,7 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local timeout = require("nattlua.analyzer.base.timeout")
+local node_results = require("nattlua.analyzer.base.node_results")
 local type_values = require("nattlua.analyzer.type_values")
 local analysis = require("nattlua.analyzer.base.analysis")
 local current_environment = require("nattlua.analyzer.base.current_environment")
@@ -222,7 +223,7 @@ do
 			error_handling.FatalError(self, "unhandled statement: " .. tostring(node))
 		end
 
-		node.scope = scopes.GetScope(self)
+		node_results.SetScope(self, node, scopes.GetScope(self))
 		current_environment.PopAnalyzerEnvironment(self)
 		analyzer_state.PopCurrentStatement(self)
 	end
@@ -374,8 +375,8 @@ do
 			analyzer_state.PopCurrentExpression(self)
 		end
 
-		node:AssociateType(obj)
-		node.scope = scopes.GetScope(self)
+		node_results.AssociateType(self, node, obj)
+		node_results.SetScope(self, node, scopes.GetScope(self))
 
 		if self.type_report and current_environment.IsRuntime(self) then type_report.Record(self, node, before, obj) end
 

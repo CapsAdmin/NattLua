@@ -16,6 +16,7 @@ local setmetatable = _G.setmetatable
 local rawset = _G.rawset
 local BinaryInner = require("nattlua.analyzer.operators.binary").BinaryInner
 local variables = require("nattlua.analyzer.base.variables")
+local node_results = require("nattlua.analyzer.base.node_results")
 local scopes = require("nattlua.analyzer.base.scopes")
 local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
 local refinement = require("nattlua.analyzer.refinement")
@@ -429,7 +430,7 @@ function META:BeginIf(analyzer--[[#: any]], statement--[[#: Nodes["statement_if"
 		refinement.CollectValueNodes(analyzer, exp, values)
 	end
 
-	ctx.value = function(node)
+	ctx.value = function(_, node)
 		return values[node] or nil
 	end
 
@@ -991,18 +992,14 @@ function META:ApplyAfter(analyzer--[[#: any]], statement--[[#: Nodes["statement_
 end
 
 do
-	-- the value the analysis gave of an expression that was analyzed
-	local function last_value(node--[[#: Node]])--[[#: TypeObject | nil]]
-		return node:GetLastAssociatedType() or nil
-	end
-
 	-- assert(x): what x says when it is true is what the paths are after it, the code after it is not run when it is not
 	function META:ApplyAssertion(analyzer--[[#: any]], node--[[#: Node]])
 		if not analyzer.apply_refinements then return end
 
 		local ctx = context_at(analyzer, scopes.GetScope(analyzer))
 		ctx.aliases = self.aliases
-		ctx.value = last_value
+		-- the value the analysis gave of an expression that was analyzed
+		ctx.value = node_results.GetLastAssociatedType
 		local when_true = refinement.Refine(analyzer, ctx, node, {})
 		self:Correlate(analyzer, ctx, when_true)
 		apply(analyzer, {ctx = ctx}, when_true, true, {})
@@ -1037,7 +1034,7 @@ function META:BeginExpression(analyzer--[[#: any]], node--[[#: Node]])--[[#: nil
 	ctx.aliases = self.aliases
 	local values = self.values
 	refinement.CollectValueNodes(analyzer, node, values)
-	ctx.value = function(node)
+	ctx.value = function(_, node)
 		return values[node] or nil
 	end
 	return {node = node, paths = paths, ctx = ctx}

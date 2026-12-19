@@ -27,6 +27,7 @@ local META = class.CreateTemplate("lexical_scope")
 	returns = false | List<|{node = any, types = any}|>,
 	statement = any,
 	node = any,
+	analyzer = any,
 	missing_return = boolean,
 	missing_types = boolean,
 	lua_silent_error = boolean,
@@ -363,9 +364,23 @@ function META:FindFirstConditionalScope()--[[#: any]]
 end
 
 do
-	function META:MakeFunctionScope(node--[[#: any]])
+	-- the analyzer tells what the node was last analyzed as, which is the function that is called
+	function META:MakeFunctionScope(node--[[#: any]], analyzer--[[#: any]])
 		self.returns = {}
 		self.node = node
+		self.analyzer = analyzer
+	end
+
+	-- what the node of the function scope was last analyzed as, see node_results.GetLastAssociatedType. That file is
+	-- not required here, what it imports imports this file
+	function META:GetAnalyzedFunction()--[[#: any]]
+		if not self.node then return nil end
+
+		local types = self.analyzer.node_types[self.node]
+
+		if not types or types.Type then return types end
+
+		return types[#types]
 	end
 
 	function META:IsFunctionScope()
@@ -456,13 +471,10 @@ do
 			if scope == from then break end
 
 			if scope:IsFunctionScope() then
-				if
-					scope.node and
-					scope.node:GetLastAssociatedType() and
-					scope.node:GetLastAssociatedType().Type == "function" and
-					not scope:Contains(from)
-				then
-					return not scope.node:GetLastAssociatedType():IsCalled()
+				local func = scope:GetAnalyzedFunction()
+
+				if func and func.Type == "function" and not scope:Contains(from) then
+					return not func:IsCalled()
 				end
 			end
 
@@ -493,7 +505,7 @@ do
 		for _, scope in ipairs(self.ParentList) do
 			if scope == from then break end
 
-			local func = scope.node and scope.node:GetLastAssociatedType()
+			local func = scope:GetAnalyzedFunction()
 
 			if func and func.Type ~= "function" then func = false end
 
@@ -625,6 +637,7 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		returns = false,
 		statement = false,
 		node = false,
+		analyzer = false,
 		missing_return = false,
 		missing_types = false,
 		lua_silent_error = false,

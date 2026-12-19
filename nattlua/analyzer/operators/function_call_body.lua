@@ -7,6 +7,7 @@
 local ipairs = ipairs
 local table = _G.table
 local type_values = require("nattlua.analyzer.type_values")
+local node_results = require("nattlua.analyzer.base.node_results")
 local analysis = require("nattlua.analyzer.base.analysis")
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
@@ -929,7 +930,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	-- a function with a declared signature is analyzed once for all of its calls, unless it takes something by ref
 	scope.AnalyzedPerCall = not (obj--[[# as TFunction]]):IsExplicitInputSignature() or
 		(obj--[[# as TFunction]]):HasReferenceTypes()
-	function_node.scope = scope
+	node_results.SetScope(self, function_node, scope)
 	obj.scope = scope
 	environment.PushGlobalEnvironment(self, 
 		function_node,
@@ -1097,11 +1098,11 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 			for i, node in ipairs(function_node.identifiers) do
 				local obj = input_signature_of(obj):GetWithNumber(i)
 
-				if obj then node:AssociateType(obj) end
+				if obj then node_results.AssociateType(self, node, obj) end
 			end
 		end
 
-		function_node:AssociateType(obj)
+		node_results.AssociateType(self, function_node, obj)
 	end
 
 	local output--[[#: TTuple]]

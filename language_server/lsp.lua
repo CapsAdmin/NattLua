@@ -9,6 +9,7 @@
 local b64 = require("language_server.base64")
 local json = require("language_server.json")
 local EditorHelper = require("language_server.editor_helper")
+local node_results = require("nattlua.analyzer.base.node_results")
 local formating = require("nattlua.other.formating")
 local path = require("nattlua.other.path")
 local table_print = require("nattlua.other.table_print").print
@@ -1321,6 +1322,7 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 	if not editor_helper:EnsureAnalyzed(path) then return {} end
 
 	local data = editor_helper:GetHover(path, byte_position(path, params.position))
+	local analyzer = editor_helper:GetAnalyzerOf(path)
 
 	if not data or not data.obj then return {} end
 
@@ -1343,7 +1345,7 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 
 	local obj = data.obj
 	-- the variable of the token, and not of the value, which can be the one it was given from (foo = x)
-	local upvalue = token_info.FindUpvalue(data.token)
+	local upvalue = token_info.FindUpvalue(analyzer, data.token)
 
 	-- a variable has a copy of the unknown number it is declared with (local d = i - 1), which is its own
 	if upvalue and obj.DerivedKey then obj = obj:Copy() end
@@ -1401,7 +1403,7 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 			end
 		end
 
-		local types, found_parents, scope = token_info.FindType(data.token)
+		local types, found_parents, scope = token_info.FindType(analyzer, data.token)
 		local associated = "associated types:\n"
 		local parents = "parent nodes:\n"
 
@@ -1410,7 +1412,7 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 			parents = parents .. "\t" .. tostring(node) .. " len=" .. tostring(max - min) .. "\n"
 			associated = associated .. "\t" .. tostring(node) .. "\n"
 
-			for _, associated_obj in ipairs(node:GetAssociatedTypes()) do
+			for _, associated_obj in ipairs(analyzer and node_results.GetAssociatedTypes(analyzer, node) or {}) do
 				if associated_obj.Type == "table" then
 					associated_obj = associated_obj:GetMutatedFromScope(scope)
 				end

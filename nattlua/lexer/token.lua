@@ -32,7 +32,6 @@ local assert = _G.assert
 	whitespace = nil | List<|Token|>,
 	-- the node, which can't be imported as it imports the token
 	parent = nil | any,
-	inferred_types = nil | List<|any|>,
 	c_keyword = nil | true,
 	unexpanded_form = nil | Token,
 }]]
@@ -76,16 +75,6 @@ function META:Copy()--[[#: META.@SelfArgument]]
 	copy.string_value = self.string_value
 	copy.parent = self.parent
 	copy.unexpanded_form = self.unexpanded_form
-	local inferred_types = self.inferred_types
-
-	if inferred_types then
-		copy.inferred_types = {}
-
-		for i, v in ipairs(inferred_types) do
-			copy.inferred_types[i] = v
-		end
-	end
-
 	local whitespace = self.whitespace
 
 	if whitespace then
@@ -103,20 +92,6 @@ function META:__tostring()
 	return "[token - " .. self.type .. " - " .. formating.QuoteToken(self:GetValueString()) .. "]"
 end
 
-function META:AssociateType(obj)
-	self.inferred_types = self.inferred_types or {}
-	self.inferred_types[#self.inferred_types + 1] = obj
-end
-
-function META:GetAssociatedTypes()
-	self.inferred_types = self.inferred_types or {}
-	return self.inferred_types
-end
-
-function META:GetLastAssociatedType()
-	self.inferred_types = self.inferred_types or {}
-	return self.inferred_types[#self.inferred_types]
-end
 
 function META:GetStringValue()
 	if self.string_value then return self.string_value end

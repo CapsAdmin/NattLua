@@ -1,4 +1,5 @@
 local current_environment = require("nattlua.analyzer.base.current_environment")
+local environment = require("nattlua.analyzer.base.environment")
 local scopes = require("nattlua.analyzer.base.scopes")
 local variables = require("nattlua.analyzer.base.variables")
 local LString = require("nattlua.types.string").LString
@@ -105,8 +106,8 @@ test("default declaration is literal", function()
 end)
 
 test("runtime block scopes", function()
-	local analyzer, syntax_tree = analyze("do local a = 1 end")
-	equal(false, (syntax_tree.environments.runtime:Get(LString("a"))))
+	local analyzer = analyze("do local a = 1 end")
+	equal(false, (environment.GetDefaultEnvironment(analyzer, "runtime"):Get(LString("a"))))
 	equal(
 		1,
 		scopes.GetScope(analyzer):GetChildren()[1]:GetUpvalues("runtime")[1]:GetValue():GetData()

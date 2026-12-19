@@ -11,6 +11,7 @@
 }]]
 local ipairs = _G.ipairs
 local current_environment = require("nattlua.analyzer.base.current_environment")
+local node_results = require("nattlua.analyzer.base.node_results")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
@@ -71,8 +72,8 @@ return {
 						error_handling.ConstantIfExpressionWarning(self, error_messages.if_always_false())
 
 						for _, statement in ipairs(statements) do
-							if statement.Unreachable == nil then
-								statement:SetUnreachable(true)
+							if node_results.GetUnreachable(self, statement) == nil then
+								node_results.SetUnreachable(self, statement, true)
 							end
 						end
 					elseif obj:IsUncertain() then
@@ -81,8 +82,8 @@ return {
 						error_handling.ConstantIfExpressionWarning(self)
 
 						for _, statement in ipairs(statements) do
-							if statement.Unreachable == nil then
-								statement:SetUnreachable(false)
+							if node_results.GetUnreachable(self, statement) == nil then
+								node_results.SetUnreachable(self, statement, false)
 							end
 						end
 					elseif obj:IsCertainlyTrue() then
@@ -99,7 +100,7 @@ return {
 						end
 
 						for _, statement in ipairs(statements) do
-							statement:SetUnreachable(false)
+							node_results.SetUnreachable(self, statement, false)
 						end
 
 						local ii = i
@@ -124,7 +125,7 @@ return {
 								end
 
 								for _, stmt in ipairs(statements) do
-									if stmt.Unreachable == nil then stmt:SetUnreachable(true) end
+									if node_results.GetUnreachable(self, stmt) == nil then node_results.SetUnreachable(self, stmt, true) end
 								end
 							end
 						end
@@ -132,7 +133,7 @@ return {
 						error_handling.ConstantIfExpressionWarning(self)
 
 						for _, statement in ipairs(statements) do
-							statement:SetUnreachable(false)
+							node_results.SetUnreachable(self, statement, false)
 						end
 					end
 				end
@@ -168,7 +169,7 @@ return {
 					-- it is reached, a time the if is analyzed with a condition that is true does not make it unreachable
 					if current_environment.IsRuntime(self) then
 						for _, statement in ipairs(statements) do
-							statement:SetUnreachable(false)
+							node_results.SetUnreachable(self, statement, false)
 						end
 					end
 				end

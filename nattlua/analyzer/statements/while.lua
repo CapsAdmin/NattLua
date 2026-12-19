@@ -1,23 +1,24 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 local current_environment = require("nattlua.analyzer.base.current_environment")
+local node_results = require("nattlua.analyzer.base.node_results")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local error_messages = require("nattlua.error_messages")
 local ipairs = _G.ipairs
 
-local function clear_unreachable(statements--[[#: List<|Node|>]])
+local function clear_unreachable(self--[[#: Analyzer]], statements--[[#: List<|Node|>]])
 	for _, stmt in ipairs(statements) do
-		stmt.Unreachable = false
+		node_results.SetUnreachable(self, stmt, false)
 
 		if stmt.statements then
 			if stmt.Type == "statement_if" then
 				for _, s in ipairs(stmt.statements) do
-					clear_unreachable(s)
+					clear_unreachable(self, s)
 				end
 			else
-				clear_unreachable(stmt.statements)
+				clear_unreachable(self, stmt.statements)
 			end
 		end
 	end
@@ -32,7 +33,7 @@ local function analyze_next_times(self--[[#: Analyzer]], statement--[[#: Node]],
 	scope:SetLoopScope(true)
 	scope.AnyNumberOfTimes = true
 	analyzer_state.PushUncertainLoop(self, scope)
-	clear_unreachable(statement.statements)
+	clear_unreachable(self, statement.statements)
 	control_flow.AnalyzeStatements(self, statement.statements)
 	analyzer_state.PopUncertainLoop(self)
 	control_flow.PopConditionalScope(self)
@@ -73,7 +74,7 @@ return {
 			analyzer_state.PopCurrentExpression(self)
 
 			for _, statement in ipairs(statement.statements) do
-				if statement.Unreachable == nil then statement:SetUnreachable(true) end
+				if node_results.GetUnreachable(self, statement) == nil then node_results.SetUnreachable(self, statement, true) end
 			end
 
 			return
@@ -96,7 +97,7 @@ return {
 			count = count + 1
 			local return_count = #returns
 
-			clear_unreachable(statement.statements)
+			clear_unreachable(self, statement.statements)
 			control_flow.AnalyzeStatements(self, statement.statements)
 			local should_continue, break_reason = control_flow.ShouldContinueLoop(self, loop_scope)
 
@@ -161,7 +162,7 @@ return {
 							self.narrowing:ApplyCondition(self, next_refined, "while", true, false)
 						end
 
-						clear_unreachable(statement.statements)
+						clear_unreachable(self, statement.statements)
 						control_flow.AnalyzeStatements(self, statement.statements)
 						control_flow.ClearBreak(self)
 

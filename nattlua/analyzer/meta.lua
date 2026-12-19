@@ -86,6 +86,13 @@ local META = class.CreateTemplate("analyzer")
 	global_environments = {runtime = List<|TTable|>, typesystem = List<|TTable|>},
 	-- the nodes the global environments were pushed for, which setfenv can override
 	global_environment_nodes = List<|Node|>,
+	-- the global environments setfenv gave a function
+	environment_overrides = Map<|Node, {runtime = nil | TTable, typesystem = nil | TTable}|>,
+	-- what was found out about the nodes and tokens that were analyzed (see node_results.lua)
+	node_types = Map<|any, any|>,
+	node_scopes = Map<|Node, LexicalScope|>,
+	statement_scopes = Map<|Node, List<|LexicalScope|>|>,
+	unreachable_statements = Map<|Node, boolean|>,
 	nil_access_allowed_depth = number,
 	type_protected_call_depth = number,
 	-- what a function that calls itself gives, by what it is told apart by
@@ -190,6 +197,11 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			current_types = {["function"] = {}, table = {}, tuple = {}, union = {}},
 			global_environments = {runtime = {}, typesystem = {}},
 			global_environment_nodes = {},
+			environment_overrides = {},
+			node_types = {},
+			node_scopes = {},
+			statement_scopes = {},
+			unreachable_statements = {},
 			nil_access_allowed_depth = 0,
 			type_protected_call_depth = 0,
 			recursively_called = {},

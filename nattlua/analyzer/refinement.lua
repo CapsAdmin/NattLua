@@ -11,6 +11,7 @@ local tostring = _G.tostring
 local lua_type = _G.type
 local math_huge = math.huge
 local current_environment = require("nattlua.analyzer.base.current_environment")
+local node_results = require("nattlua.analyzer.base.node_results")
 local variables = require("nattlua.analyzer.base.variables")
 local environment = require("nattlua.analyzer.base.environment")
 local Union = require("nattlua.types.union").Union
@@ -50,7 +51,7 @@ local Boolean = require("nattlua.types.union").Boolean
 	modeled = boolean,
 	reasons = nil | Map<|string, number|>,
 	-- what the analysis gave of an expression in the condition that is not a path or a constant
-	value = nil | function=(Node)>(TypeObject | nil),
+	value = nil | function=(any, Node)>(TypeObject | nil),
 	-- what the names in the body of a function a call is refined with are, see call
 	bindings = nil | Map<|string, any|>,
 	depth = nil | number,
@@ -171,7 +172,7 @@ function M.PathOf(
 	analyzer--[[#: any]],
 	node--[[#: Node]],
 	bindings--[[#: nil | Map<|string, Path | TypeObject|>]],
-	value--[[#: nil | function=(Node)>(TypeObject | nil)]]
+	value--[[#: nil | function=(any, Node)>(TypeObject | nil)]]
 )--[[#: Path | nil]]
 	-- x as T is what the cast says, not what x is
 	if node.type_expression then return nil end
@@ -232,7 +233,7 @@ function M.PathOf(
 		-- t[i] where the analysis gave i one value, like the index of a loop that is unrolled, or t[k] where k is a
 		-- path (k, s.i), whose value is the key of the field until the path is given another
 		if parent and not key and value and not bindings then
-			local obj = value(node.expression)
+			local obj = value(analyzer, node.expression)
 
 			if obj and (obj.Type == "string" or obj.Type == "number") and obj:IsLiteral() then
 				key = obj
@@ -317,7 +318,7 @@ local function constant_of(ctx--[[#: Context]], node--[[#: Node]])--[[#: TypeObj
 		return nil
 	end
 
-	local value = ctx.value and ctx.value(node)
+	local value = ctx.value and ctx.value(ctx.analyzer, node)
 
 	if
 		value and
@@ -909,14 +910,14 @@ function given_argument(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: No
 
 	if node.Type ~= "expression_postfix_call" or not value_of or ctx.bindings then return nil end
 
-	local value = value_of(node)
+	local value = value_of(analyzer, node)
 
 	if value and value.Type == "tuple" then value = value:GetWithNumber(1) end
 
 	if not value then return nil end
 
 	for _, arg in ipairs(node.expressions) do
-		if value_of(arg) == value and M.PathOf(analyzer, arg, nil, value_of) then return arg end
+		if value_of(analyzer, arg) == value and M.PathOf(analyzer, arg, nil, value_of) then return arg end
 	end
 
 	return nil
@@ -961,7 +962,7 @@ local function comparison(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 	if literal then return equal_literal(ctx, env, path, literal) end
 
 	-- the path is one of the values that the other side can be, which can be several
-	local value = ctx.value and ctx.value(other)
+	local value = ctx.value and ctx.value(analyzer, other)
 
 	if not value then return nil end
 
@@ -1083,7 +1084,7 @@ local function apply_guard(
 	t--[[#: Refinement]],
 	f--[[#: Refinement]]
 )
-	local guarded = guard.right:GetLastAssociatedType()
+	local guarded = node_results.GetLastAssociatedType(analyzer, guard.right)
 
 	if not guarded then return end
 
@@ -1142,7 +1143,7 @@ local function call(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes[
 	if (ctx.depth or 0) > 8 then return nil end
 
 	local callee = node.left
-	local func = ctx.value and ctx.value(callee)
+	local func = ctx.value and ctx.value(analyzer, callee)
 
 	if not func or func.Type ~= "function" then return nil end
 
@@ -1283,7 +1284,7 @@ end
 
 -- what is not modeled of an expression says what the value the analysis gave of it says, a number is never false
 local function by_value(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]])--[[#: Refinement, Refinement]]
-	local value = ctx.value and not ctx.bindings and ctx.value(node)
+	local value = ctx.value and not ctx.bindings and ctx.value(analyzer, node)
 
 	if value and value.Type == "tuple" then value = value:GetWithNumber(1) end
 

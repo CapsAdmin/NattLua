@@ -1,3 +1,4 @@
+local node_results = require("nattlua.analyzer.base.node_results")
 analyze([[
     local a = 1
     local function b(lol)
@@ -1743,7 +1744,7 @@ end
 ]]
 
 do
-	local _, ast, _, _ = analyze[[
+	local analyzer, ast, _, _ = analyze[[
 local s = nil
 
 for i = 1, 2 do
@@ -1758,14 +1759,14 @@ end
 	for i = 1, 2 do
 		for _, statements in ipairs(ast.statements[2].statements[i].statements) do
 			for _, node in ipairs(statements) do
-				assert(node:IsUnreachable() == false)
+				assert(node_results.GetUnreachable(analyzer, node) == false)
 			end
 		end
 	end
 end
 
 do
-	local _, ast, _, _ = analyze[[
+	local analyzer, ast, _, _ = analyze[[
 local s = nil
 
 for i = 1, 2 do
@@ -1781,7 +1782,7 @@ end
 	for i = 1, 2 do
 		for _, statements in ipairs(ast.statements[2].statements[i].statements) do
 			for _, node in ipairs(statements) do
-				assert(node:IsUnreachable() == true)
+				assert(node_results.GetUnreachable(analyzer, node) == true)
 			end
 		end
 	end
@@ -1877,7 +1878,7 @@ test("an else that one time around a loop runs is not unreachable when another t
 
 	for _, block in ipairs(if_statement.statements) do
 		for _, statement in ipairs(block) do
-			assert(not statement.Unreachable, "marked unreachable: " .. statement:Render())
+			assert(not node_results.GetUnreachable(analyzer, statement), "marked unreachable: " .. statement:Render())
 		end
 	end
 end)

@@ -16,12 +16,20 @@ function environment.SetEnvironmentOverride(
 	obj--[[#: TTable]],
 	env--[[#: "runtime" | "typesystem"]]
 )--[[#: nil]]
-	node.environments_override = node.environments_override or {}
-	node.environments_override[env] = obj
+	local overrides = self.environment_overrides[node]
+
+	if not overrides then
+		overrides = {}
+		self.environment_overrides[node] = overrides
+	end
+
+	overrides[env] = obj
 end
 
 function environment.GetGlobalEnvironmentOverride(self--[[#: Analyzer]], node--[[#: Node]], env--[[#: "runtime" | "typesystem"]])--[[#: TypeObject | nil]]
-	if node.environments_override then return node.environments_override[env] end
+	local overrides = self.environment_overrides[node]
+
+	if overrides then return overrides[env] end
 end
 
 function environment.SetDefaultEnvironment(self--[[#: Analyzer]], obj--[[#: TTable]], env--[[#: "runtime" | "typesystem"]])--[[#: nil]]
@@ -38,8 +46,6 @@ function environment.PushGlobalEnvironment(
 	obj--[[#: TTable]],
 	env--[[#: "runtime" | "typesystem"]]
 )--[[#: nil]]
-	node.environments = node.environments or {}
-	node.environments[env] = obj
 	table_insert(self.global_environments[env], obj)
 	table_insert(self.global_environment_nodes, node)
 end
@@ -54,9 +60,9 @@ function environment.GetGlobalEnvironment(self--[[#: Analyzer]], env--[[#: "runt
 	local g = stack[#stack] or environment.GetDefaultEnvironment(self, env)
 	local node = self.global_environment_nodes[#self.global_environment_nodes]
 
-	if node and node.environments_override and node.environments_override[env] then
-		g = node.environments_override[env]
-	end
+	local overrides = node and self.environment_overrides[node]
+
+	if overrides and overrides[env] then g = overrides[env] end
 
 	return g
 end

@@ -11,6 +11,7 @@
 local type = _G.type
 local table_insert = _G.table.insert
 local table_remove = _G.table.remove
+local node_results = require("nattlua.analyzer.base.node_results")
 local analyzer_state = {}
 
 function analyzer_state.PushNilAccessAllowed(self--[[#: Analyzer]])
@@ -91,7 +92,7 @@ function analyzer_state.MapTypeToNode(self--[[#: Analyzer]], typ, node--[[#: Nod
 
 	self.type_to_node[typ] = node
 
-	if node.AssociateType then node:AssociateType(typ) end
+	node_results.AssociateType(self, node, typ)
 end
 
 do

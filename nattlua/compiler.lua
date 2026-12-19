@@ -339,7 +339,7 @@ function META:Emit(cfg--[[#: CompilerConfig.emitter | nil]])
 		if not ok then return ok, err end
 	end
 
-	local emitter = Emitter(cfg or self.Config and self.Config.emitter or {})
+	local emitter = Emitter(cfg or self.Config and self.Config.emitter or {}, self.analyzer)
 	return emitter:BuildCode(self.SyntaxTree)
 end
 

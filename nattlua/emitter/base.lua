@@ -3,6 +3,7 @@ local characters = require("nattlua.syntax.characters")
 local Code = require("nattlua.code").New
 local Lexer = require("nattlua.lexer.lexer").New
 local class = require("nattlua.other.class")
+local node_results = require("nattlua.analyzer.base.node_results")
 local print = _G.print
 local error = _G.error
 local debug = _G.debug
@@ -50,10 +51,28 @@ return function()
 	--[[#type META.@SelfArgument.tracking_indents = false | Map<|string, List<|{info = any, level = number}|>|>]]
 	--[[#type META.@SelfArgument.done = false | Map<|string, true|>]]
 	--[[#type META.@SelfArgument.FFI_DECLARATION_EMITTER = false | any]]
+	-- the analyzer that analyzed what is emitted, the types of the nodes are emitted from it
+	--[[#type META.@SelfArgument.analyzer = false | any]]
 	--[[#type META.@SelfArgument.pre_toggle_level = nil | number]]
 	--[[#type META.@SelfArgument.emitting_function_signature = boolean | nil]]
 	--[[#type META.@SelfArgument.measuring_flat = boolean | nil]]
 	--[[#type META.@SelfArgument.flat_lengths = Map<|Node, number|> | nil]]
+
+	do
+		local no_types = {}
+
+		function META:GetAssociatedTypes(node--[[#: Node]])--[[#: List<|any|>]]
+			if not self.analyzer then return no_types end
+
+			return node_results.GetAssociatedTypes(self.analyzer, node)
+		end
+
+		function META:GetLastAssociatedType(node--[[#: Node]])--[[#: any]]
+			if not self.analyzer then return nil end
+
+			return node_results.GetLastAssociatedType(self.analyzer, node)
+		end
+	end
 
 	do -- internal
 		function META:IsNodeUnused(node--[[#: Node]])
@@ -61,7 +80,7 @@ return function()
 
 			local has_upvalue = false
 
-			for _, typ in ipairs(node:GetAssociatedTypes()) do
+			for _, typ in ipairs(self:GetAssociatedTypes(node)) do
 				if type(typ) == "table" and typ.Type == "upvalue" then
 					has_upvalue = true
 
@@ -1043,7 +1062,7 @@ return function()
 	end
 
 	function META:EmitVarargTuple(node--[[#: Node]])
-		self:Emit(tostring(node:GetLastAssociatedType()))
+		self:Emit(tostring(self:GetLastAssociatedType(node)))
 	end
 
 	function META:EmitExpressionIndex(node--[[#: Nodes["expression_postfix_expression_index"] ]])
@@ -2127,7 +2146,7 @@ return function()
 	end
 
 	function META:HasTypeNotation(node--[[#: Node]])
-		return node.type_expression or node:GetLastAssociatedType() or node.return_types
+		return node.type_expression or self:GetLastAssociatedType(node) or node.return_types
 	end
 
 	function META:EmitFunctionReturnAnnotationExpression(node--[[#: Node]], analyzer_function--[[#: Node | nil]])
@@ -2149,10 +2168,10 @@ return function()
 					self:Whitespace(" ")
 				end
 			end
-		elseif node:GetLastAssociatedType() and self.config.type_annotations ~= "explicit" then
+		elseif self:GetLastAssociatedType(node) and self.config.type_annotations ~= "explicit" then
 			local str = {}--[[# as List<|string|>]]
 			-- this iterates the first return tuple
-			local obj = node:GetLastAssociatedType()
+			local obj = self:GetLastAssociatedType(node)
 
 			if obj.Type == "table" then obj = obj:GetContract() or obj end
 
@@ -2179,8 +2198,8 @@ return function()
 	function META:EmitAnnotationExpression(node--[[#: Node]])
 		if node.type_expression then
 			self:EmitTypeExpression(node.type_expression)
-		elseif node:GetLastAssociatedType() and self.config.type_annotations ~= "explicit" then
-			local obj = node:GetLastAssociatedType()
+		elseif self:GetLastAssociatedType(node) and self.config.type_annotations ~= "explicit" then
+			local obj = self:GetLastAssociatedType(node)
 
 			if obj.Type == "table" then obj = obj:GetContract() or obj end
 
@@ -2757,7 +2776,7 @@ return function()
 		return nil
 	end
 
-	function META.New(config--[[#: EmitterConfig | nil]])
+	function META.New(config--[[#: EmitterConfig | nil]], analyzer--[[#: any]])
 		config = config or {}
 		config.max_argument_length = config.max_argument_length or 5
 		config.max_line_length = config.max_line_length or 80
@@ -2789,6 +2808,7 @@ return function()
 				toggled_indents = false,
 				done = false,
 				FFI_DECLARATION_EMITTER = false,
+				analyzer = analyzer or false,
 			},
 			true
 		)

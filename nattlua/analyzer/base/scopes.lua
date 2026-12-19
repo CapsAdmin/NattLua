@@ -5,6 +5,7 @@
 --[[#local type { TFunction, TTable } = import("~/nattlua/types/kinds.lua")]]
 
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
+local node_results = require("nattlua.analyzer.base.node_results")
 local LexicalScope = require("nattlua.analyzer.base.lexical_scope").New
 local table = _G.table
 local table_remove = _G.table.remove
@@ -23,8 +24,7 @@ local function store_scope(self--[[#: Analyzer]], scope--[[#: LexicalScope]])--[
 	local node = analyzer_state.GetCurrentStatement(self)
 
 	if node then
-		node.scopes = node.scopes or {}
-		table.insert(node.scopes, scope)
+		node_results.AddStatementScope(self, node, scope)
 	end
 end
 
