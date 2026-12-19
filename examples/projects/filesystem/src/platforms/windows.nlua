@@ -1,0 +1,472 @@
+-- paths are utf-8 and given to the wide (W) functions, the A functions would use the ansi code page
+local type I = import("../interface.nlua")
+local ffi = require("ffi")
+local bit = require("bit")
+ffi.cdef([[
+	uint32_t GetLastError(void);
+	uint32_t FormatMessageA(uint32_t flags, const void *source, uint32_t message_id, uint32_t language_id, char *buffer, uint32_t size, void *arguments);
+	int MultiByteToWideChar(uint32_t code_page, uint32_t flags, const char *str, int str_length, uint16_t *out, int out_length);
+	int WideCharToMultiByte(uint32_t code_page, uint32_t flags, const uint16_t *str, int str_length, char *out, int out_length, const char *default_char, int *used_default_char);
+
+	int CreateDirectoryW(const uint16_t *path, void *security);
+	int RemoveDirectoryW(const uint16_t *path);
+	int DeleteFileW(const uint16_t *path);
+	int MoveFileExW(const uint16_t *from, const uint16_t *to, uint32_t flags);
+	uint32_t GetCurrentDirectoryW(uint32_t length, uint16_t *buffer);
+	int SetCurrentDirectoryW(const uint16_t *path);
+	void Sleep(uint32_t milliseconds);
+
+	void *CreateFileW(const uint16_t *path, uint32_t access, uint32_t share, void *security, uint32_t disposition, uint32_t flags, void *template_file);
+	int CloseHandle(void *handle);
+	int CancelIoEx(void *handle, void *overlapped);
+	int GetOverlappedResult(void *handle, void *overlapped, uint32_t *transferred, int wait);
+	int ReadDirectoryChangesW(void *handle, void *buffer, uint32_t length, int watch_subtree, uint32_t filter, uint32_t *returned, void *overlapped, void *completion_routine);
+]])
+local INVALID_HANDLE = ffi.cast("void *", -1)
+local CP_UTF8 = 65001
+local FILE_ATTRIBUTE_DIRECTORY = 0x10
+local FILE_ATTRIBUTE_REPARSE_POINT = 0x400
+local OPEN_EXISTING = 3
+local FILE_SHARE_ALL = 7
+local FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
+local FILE_FLAG_OVERLAPPED = 0x40000000
+
+local function last_error(): string
+	local code = ffi.C.GetLastError()
+	local buffer = ffi.new("char[?]", 1024)
+	-- FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS
+	local length = ffi.C.FormatMessageA(0x1200, nil, code, 0, buffer, 1024, nil)
+
+	if length == 0 then return "error " .. code end
+
+	return (ffi.string(buffer, length):gsub("[\r\n]+$", ""))
+end
+
+local function to_wide(str: string): cdata
+	local length = ffi.C.MultiByteToWideChar(CP_UTF8, 0, str, #str, nil, 0)
+	local out = ffi.new("uint16_t[?]", length + 1)
+	ffi.C.MultiByteToWideChar(CP_UTF8, 0, str, #str, out, length)
+	out[length] = 0
+	return out
+end
+
+-- length is in characters, -1 when the string ends with a zero
+local function from_wide(ptr: ffi.get_type<|"const uint16_t *"|>, length: number): string
+	local size = ffi.C.WideCharToMultiByte(CP_UTF8, 0, ptr, length, nil, 0, nil, nil)
+
+	if size <= 0 then return "" end
+
+	local out = ffi.new("char[?]", size)
+	ffi.C.WideCharToMultiByte(CP_UTF8, 0, ptr, length, out, size, nil, nil)
+	-- with -1 the size counts the zero
+	return ffi.string(out, length == -1 and size - 1 or size)
+end
+
+local filetime = ffi.typeof("struct { uint32_t low; uint32_t high; }")
+
+-- 100 nanosecond intervals since 1601 to seconds since 1970
+local function posix_time(time: ffi.get_type<|"struct { uint32_t low; uint32_t high; }"|>): number
+	return (time.high * 4294967296 + time.low) / 10000000 - 11644473600
+end
+
+local function entry_type(attributes: number): I.EntryType
+	if bit.band(attributes, FILE_ATTRIBUTE_REPARSE_POINT) ~= 0 then return "link" end
+
+	if bit.band(attributes, FILE_ATTRIBUTE_DIRECTORY) ~= 0 then return "directory" end
+
+	return "file"
+end
+
+local get_attributes
+
+do
+	local attribute_data = ffi.typeof(
+		[[
+		struct {
+			uint32_t attributes;
+			$ creation_time;
+			$ last_access_time;
+			$ last_write_time;
+			uint32_t size_high;
+			uint32_t size_low;
+		}
+	]],
+		filetime,
+		filetime,
+		filetime
+	)
+	local handle_information = ffi.typeof(
+		[[
+		struct {
+			uint32_t attributes;
+			$ creation_time;
+			$ last_access_time;
+			$ last_write_time;
+			uint32_t volume_serial_number;
+			uint32_t size_high;
+			uint32_t size_low;
+			uint32_t number_of_links;
+			uint32_t index_high;
+			uint32_t index_low;
+		}
+	]],
+		filetime,
+		filetime,
+		filetime
+	)
+	ffi.cdef(
+		[[
+		int GetFileAttributesExW(const uint16_t *path, int level, $ *out);
+		int GetFileInformationByHandle(void *handle, $ *out);
+	]],
+		attribute_data,
+		handle_information
+	)
+	local attribute_box = ffi.typeof("$[1]", attribute_data)
+	local information_box = ffi.typeof("$[1]", handle_information)
+
+	get_attributes = function(path: string, follow_links: boolean | nil): ErrorReturn<|I.Attributes|>
+		local wide = to_wide(path)
+		local box = attribute_box()
+
+		if ffi.C.GetFileAttributesExW(wide, 0, box) == 0 then return nil, last_error() end
+
+		local s = box[0]
+
+		if
+			follow_links ~= false and
+			bit.band(s.attributes, FILE_ATTRIBUTE_REPARSE_POINT) ~= 0
+		then
+			-- opening the path goes through the link, reading the attributes of the path does not
+			local handle = ffi.C.CreateFileW(wide, 0, FILE_SHARE_ALL, nil, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nil)
+
+			if handle == INVALID_HANDLE then return nil, last_error() end
+
+			local info = information_box()
+			local ok = ffi.C.GetFileInformationByHandle(handle, info)
+			local err = ok == 0 and last_error()
+			ffi.C.CloseHandle(handle)
+
+			if err then return nil, err end
+
+			local t = info[0]
+			return {
+				type = entry_type(t.attributes),
+				size = t.size_high * 4294967296 + t.size_low,
+				last_accessed = posix_time(t.last_access_time),
+				last_modified = posix_time(t.last_write_time),
+				last_changed = posix_time(t.last_write_time),
+				creation_time = posix_time(t.creation_time),
+			}
+		end
+
+		return {
+			type = entry_type(s.attributes),
+			size = s.size_high * 4294967296 + s.size_low,
+			last_accessed = posix_time(s.last_access_time),
+			last_modified = posix_time(s.last_write_time),
+			last_changed = posix_time(s.last_write_time),
+			creation_time = posix_time(s.creation_time),
+		}
+	end
+end
+
+local read_directory
+
+do
+	local find_data = ffi.typeof(
+		[[
+		struct {
+			uint32_t attributes;
+			$ creation_time;
+			$ last_access_time;
+			$ last_write_time;
+			uint32_t size_high;
+			uint32_t size_low;
+			uint32_t reserved0;
+			uint32_t reserved1;
+			uint16_t name[260];
+			uint16_t alternate_name[14];
+		}
+	]],
+		filetime,
+		filetime,
+		filetime
+	)
+	ffi.cdef(
+		[[
+		void *FindFirstFileW(const uint16_t *pattern, $ *out);
+		int FindNextFileW(void *handle, $ *out);
+		int FindClose(void *handle);
+	]],
+		find_data,
+		find_data
+	)
+	local find_box = ffi.typeof("$[1]", find_data)
+	local DOT = string.byte(".")
+	local ERROR_FILE_NOT_FOUND = 2
+	local ERROR_NO_MORE_FILES = 18
+
+	read_directory = function(path: string): ErrorReturn<|List<|I.Entry|>|>
+		local box = find_box()
+		local pattern = path:sub(-1) == "/" and path .. "*" or path .. "/*"
+		local handle = ffi.C.FindFirstFileW(to_wide(pattern), box)
+
+		if handle == INVALID_HANDLE then
+			-- a directory with nothing in it, not even "." (the root of a drive)
+			if ffi.C.GetLastError() == ERROR_FILE_NOT_FOUND then return {} end
+
+			return nil, last_error()
+		end
+
+		local out: List<|I.Entry|> = {}
+
+		repeat
+			local data = box[0]
+			local name = data.name
+
+			if
+				not (
+					name[0] == DOT and
+					(
+						name[1] == 0 or
+						(
+							name[1] == DOT and
+							name[2] == 0
+						)
+					)
+				)
+			then
+				table.insert(out, {name = from_wide(name, -1), type = entry_type(data.attributes)})
+			end
+		until ffi.C.FindNextFileW(handle, box) == 0
+
+		local err = ffi.C.GetLastError() ~= ERROR_NO_MORE_FILES and last_error()
+		ffi.C.FindClose(handle)
+
+		if err then return nil, err end
+
+		return out
+	end
+end
+
+local function create_directory(path: string): ErrorReturn<|true|>
+	if ffi.C.CreateDirectoryW(to_wide(path), nil) == 0 then return nil, last_error() end
+
+	return true
+end
+
+local function remove_file(path: string): ErrorReturn<|true|>
+	if ffi.C.DeleteFileW(to_wide(path)) == 0 then return nil, last_error() end
+
+	return true
+end
+
+local function remove_directory(path: string): ErrorReturn<|true|>
+	if ffi.C.RemoveDirectoryW(to_wide(path)) == 0 then return nil, last_error() end
+
+	return true
+end
+
+local function rename(from: string, to: string): ErrorReturn<|true|>
+	-- MOVEFILE_REPLACE_EXISTING | MOVEFILE_COPY_ALLOWED, so it works across drives like posix rename does not
+	if ffi.C.MoveFileExW(to_wide(from), to_wide(to), 3) == 0 then
+		return nil, last_error()
+	end
+
+	return true
+end
+
+local function get_current_directory(): ErrorReturn<|string|>
+	local size = ffi.C.GetCurrentDirectoryW(0, nil)
+
+	if size == 0 then return nil, last_error() end
+
+	local buffer = ffi.new("uint16_t[?]", size)
+	local length = ffi.C.GetCurrentDirectoryW(size, buffer)
+
+	if length == 0 then return nil, last_error() end
+
+	return (from_wide(buffer, length):gsub("\\", "/"))
+end
+
+local function set_current_directory(path: string): ErrorReturn<|true|>
+	if ffi.C.SetCurrentDirectoryW(to_wide(path)) == 0 then return nil, last_error() end
+
+	return true
+end
+
+local function sleep(seconds: number)
+	ffi.C.Sleep(math.floor(seconds * 1000))
+end
+
+local watch
+
+do
+	local overlapped_type = ffi.typeof([[
+		struct {
+			uintptr_t internal;
+			uintptr_t internal_high;
+			uint32_t offset;
+			uint32_t offset_high;
+			void *event;
+		}
+	]])
+	local notify_information_ptr = ffi.typeof([[
+		struct {
+			uint32_t next_entry_offset;
+			uint32_t action;
+			uint32_t name_length;
+			uint16_t name[1];
+		} *
+	]])
+	local FILE_LIST_DIRECTORY = 0x1
+	-- FILE_NOTIFY_CHANGE_FILE_NAME | DIR_NAME | SIZE | LAST_WRITE
+	local NOTIFY_FILTER = 0x1B
+	local ERROR_IO_INCOMPLETE = 996
+	local BUFFER_SIZE = 64 * 1024
+	local ACTION_KINDS: Map<|number, I.ChangeKind|> = {
+		[1] = "created",
+		[2] = "deleted",
+		[3] = "modified",
+		[4] = "renamed",
+		[5] = "renamed",
+	}
+	local META = {}
+	META.__index = META
+	type META.@Name = "WindowsWatcher"
+	type META.@SelfArgument = {
+		handle = cdata,
+		root = string,
+		recursive = boolean,
+		-- written by the kernel while a read is pending, so it lives as long as the watcher
+		buffer = ffi.get_type<|"uint8_t *"|>,
+		storage = cdata,
+		overlapped = cdata,
+		transferred = ffi.get_type<|"uint32_t[1]"|>,
+		closed = boolean,
+	}
+	local type WindowsWatcher = META.@SelfArgument
+
+	function META:Start(): ErrorReturn<|true|>
+		if
+			ffi.C.ReadDirectoryChangesW(
+				self.handle,
+				self.buffer,
+				BUFFER_SIZE,
+				self.recursive and 1 or 0,
+				NOTIFY_FILTER,
+				nil,
+				self.overlapped,
+				nil
+			) == 0
+		then
+			return nil, last_error()
+		end
+
+		return true
+	end
+
+	function META:Poll(): ErrorReturn<|List<|I.Change|>|>
+		if self.closed then return nil, "watcher is closed" end
+
+		local changes: List<|I.Change|> = {}
+
+		while true do
+			if
+				ffi.C.GetOverlappedResult(self.handle, self.overlapped, self.transferred, 0) == 0
+			then
+				if ffi.C.GetLastError() == ERROR_IO_INCOMPLETE then break end
+
+				return nil, last_error()
+			end
+
+			-- 0 bytes means the buffer overflowed and the changes are lost
+			if self.transferred[0] > 0 then
+				local offset = 0
+
+				while true do
+					local info = ffi.cast(notify_information_ptr, self.buffer + offset)
+					local name = from_wide(info.name, info.name_length / 2):gsub("\\", "/")
+					table.insert(
+						changes,
+						{path = self.root .. "/" .. name, kind = ACTION_KINDS[info.action] or "modified"}
+					)
+
+					if info.next_entry_offset == 0 then break end
+
+					offset = offset + info.next_entry_offset
+				end
+			end
+
+			local ok, err = self:Start()
+
+			if not ok then return nil, err end
+		end
+
+		return changes
+	end
+
+	function META:Close()
+		if self.closed then return end
+
+		self.closed = true
+		-- wait for the pending read to be cancelled before the buffer can be collected
+		ffi.C.CancelIoEx(self.handle, self.overlapped)
+		ffi.C.GetOverlappedResult(self.handle, self.overlapped, self.transferred, 1)
+		ffi.C.CloseHandle(self.handle)
+	end
+
+	watch = function(path: string, recursive: boolean): ErrorReturn<|I.Watcher|>
+		local handle = ffi.C.CreateFileW(
+			to_wide(path),
+			FILE_LIST_DIRECTORY,
+			FILE_SHARE_ALL,
+			nil,
+			OPEN_EXISTING,
+			bit.bor(FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OVERLAPPED),
+			nil
+		)
+
+		if handle == INVALID_HANDLE then return nil, last_error() end
+
+		-- FILE_NOTIFY_INFORMATION entries are aligned to 4 bytes
+		local storage = ffi.new("uint32_t[?]", BUFFER_SIZE / 4)
+		local self: WindowsWatcher = setmetatable(
+			{
+				handle = handle,
+				root = path,
+				recursive = recursive,
+				buffer = ffi.cast("uint8_t *", storage),
+				storage = storage,
+				overlapped = overlapped_type(),
+				transferred = ffi.new("uint32_t[1]"),
+				closed = false,
+			},
+			META
+		)
+		local ok, err = self:Start()
+
+		if not ok then
+			ffi.C.CloseHandle(handle)
+			return nil, err
+		end
+
+		return self
+	end
+end
+
+local platform: I.Platform = {
+	name = "windows",
+	get_attributes = get_attributes,
+	read_directory = read_directory,
+	create_directory = create_directory,
+	remove_file = remove_file,
+	remove_directory = remove_directory,
+	rename = rename,
+	get_current_directory = get_current_directory,
+	set_current_directory = set_current_directory,
+	sleep = sleep,
+	watch = watch,
+}
+return platform

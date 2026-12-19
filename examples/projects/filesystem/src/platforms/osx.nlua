@@ -1,0 +1,85 @@
+local type I = import("../interface.nlua")
+local posix = import("./posix.nlua")
+local poll_watch = import("./poll_watch.nlua")
+local ffi = require("ffi")
+-- the struct stat of 64 bit inodes, the only one on arm64
+local stat_type = ffi.typeof([[
+	struct {
+		int32_t st_dev;
+		uint16_t st_mode;
+		uint16_t st_nlink;
+		uint64_t st_ino;
+		uint32_t st_uid;
+		uint32_t st_gid;
+		int32_t st_rdev;
+		int64_t st_atime;
+		int64_t st_atime_nsec;
+		int64_t st_mtime;
+		int64_t st_mtime_nsec;
+		int64_t st_ctime;
+		int64_t st_ctime_nsec;
+		int64_t st_birthtime;
+		int64_t st_birthtime_nsec;
+		int64_t st_size;
+		int64_t st_blocks;
+		int32_t st_blksize;
+		uint32_t st_flags;
+		uint32_t st_gen;
+		int32_t st_lspare;
+		int64_t st_qspare[2];
+	}
+]])
+
+-- on x64 the 64 bit inode variant has its own symbol
+if ffi.arch == "x64" then
+	ffi.cdef([[
+		int fs_stat(const char *path, void *buf) asm("stat$INODE64");
+		int fs_lstat(const char *path, void *buf) asm("lstat$INODE64");
+	]])
+else
+	ffi.cdef([[
+		int fs_stat(const char *path, void *buf) asm("stat");
+		int fs_lstat(const char *path, void *buf) asm("lstat");
+	]])
+end
+
+local stat_box = ffi.typeof("$[1]", stat_type)
+
+local function get_attributes(path: string, follow_links: boolean | nil): ErrorReturn<|I.Attributes|>
+	local buf = stat_box()
+	local ret = follow_links == false and ffi.C.fs_lstat(path, buf) or ffi.C.fs_stat(path, buf)
+
+	if ret ~= 0 then return nil, posix.last_error() end
+
+	local s = buf[0]
+	return {
+		type = posix.entry_type(s.st_mode),
+		size = tonumber(s.st_size),
+		last_accessed = tonumber(s.st_atime),
+		last_modified = tonumber(s.st_mtime),
+		last_changed = tonumber(s.st_ctime),
+		creation_time = tonumber(s.st_birthtime),
+	}
+end
+
+local function read_directory(path: string): ErrorReturn<|List<|I.Entry|>|>
+	return posix.read_directory(path, get_attributes)
+end
+
+local platform: I.Platform = {
+	name = "osx",
+	get_attributes = get_attributes,
+	read_directory = read_directory,
+	create_directory = posix.create_directory,
+	remove_file = posix.remove_file,
+	remove_directory = posix.remove_directory,
+	rename = posix.rename,
+	get_current_directory = posix.get_current_directory,
+	set_current_directory = posix.set_current_directory,
+	sleep = posix.sleep,
+	-- FSEvents needs a CoreFoundation run loop, comparing snapshots is enough for an example
+	watch = function(path: string, recursive: boolean)
+		return poll_watch(read_directory, get_attributes, path, recursive)
+	end,
+}
+return platform

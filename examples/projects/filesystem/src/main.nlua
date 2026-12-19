@@ -1,0 +1,197 @@
+-- a small command line tool on top of the library
+local fs = import("./filesystem.nlua")
+local type Command = {
+	usage = string,
+	description = string,
+	run = function=(List<|string|>)>(),
+}
+
+local function fail(msg: string)
+	io.stderr:write("fs: ", msg, "\n")
+	os.exit(1)
+end
+
+local function check<|T: any|>(value: T | nil, err: string | nil): T
+	if value == nil then fail(err or "unknown error") end
+
+	return value
+end
+
+local function format_size(size: number): string
+	local units = {"B", "K", "M", "G", "T"}
+	local i = 1
+
+	while size >= 1024 and i < #units do
+		size = size / 1024
+		i = i + 1
+	end
+
+	if i == 1 then return string.format("%d%s", size, units[i]) end
+
+	return string.format("%.1f%s", size, units[i])
+end
+
+local commands: Map<|string, Command|> = {}
+commands.ls = {
+	usage = "ls [dir]",
+	description = "list a directory",
+	run = function(args: List<|string|>)
+		local dir = args[1] or "."
+		local entries = check(fs.read_directory(dir))
+		table.sort(entries, function(a, b)
+			return a.name < b.name
+		end)
+
+		for _, entry in ipairs(entries) do
+			local attributes = fs.get_attributes(fs.path.join(dir, entry.name), false)
+			local size = attributes and format_size(attributes.size) or "?"
+			print(string.format("%-9s %8s  %s", entry.type, size, entry.name))
+		end
+	end,
+}
+commands.tree = {
+	usage = "tree [dir]",
+	description = "list everything below a directory",
+	run = function(args: List<|string|>)
+		local root = args[1] or "."
+		local entries, errors = fs.walk(root, {directories = true})
+
+		for _, entry in ipairs(entries) do
+			print(entry.type == "directory" and entry.path .. "/" or entry.path)
+		end
+
+		for _, err in ipairs(errors) do
+			io.stderr:write(err.path, ": ", err.error, "\n")
+		end
+	end,
+}
+commands.stat = {
+	usage = "stat <path>",
+	description = "print the attributes of a path",
+	run = function(args: List<|string|>)
+		local path = check(args[1], "missing path")
+		local attributes = check(fs.get_attributes(path, false))
+		print("type", attributes.type)
+		print("size", attributes.size)
+
+		for _, key in ipairs({"last_accessed", "last_modified", "last_changed", "creation_time"}) do
+			local time = attributes[key]
+			print(key, time and os.date("%Y-%m-%d %H:%M:%S", time) or "-")
+		end
+	end,
+}
+commands.du = {
+	usage = "du [dir]",
+	description = "the size of the files below a directory",
+	run = function(args: List<|string|>)
+		local root = args[1] or "."
+		local entries = fs.walk(root)
+		local total = 0
+
+		for _, entry in ipairs(entries) do
+			local attributes = fs.get_attributes(entry.path, false)
+
+			if attributes then total = total + attributes.size end
+		end
+
+		print(format_size(total), #entries .. " files")
+	end,
+}
+commands.find = {
+	usage = "find <dir> <lua pattern>",
+	description = "the paths below a directory that match a pattern",
+	run = function(args: List<|string|>)
+		local root = check(args[1], "missing directory")
+		local pattern = check(args[2], "missing pattern")
+
+		for _, entry in ipairs((fs.walk(root))) do
+			if entry.path:find(pattern) then print(entry.path) end
+		end
+	end,
+}
+commands.watch = {
+	usage = "watch <dir> [seconds]",
+	description = "print what changes below a directory",
+	run = function(args: List<|string|>)
+		local root = check(args[1], "missing directory")
+		local seconds = args[2] and tonumber(args[2]) or math.huge
+		local watcher = check(fs.watch(root, true))
+		local start = os.clock()
+		local waited = 0
+
+		while waited < seconds do
+			for _, change in ipairs(check(watcher:Poll())) do
+				print(change.kind, change.path)
+			end
+
+			io.stdout:flush()
+			fs.sleep(0.1)
+			waited = waited + 0.1
+		end
+
+		watcher:Close()
+	end,
+}
+commands.pwd = {
+	usage = "pwd",
+	description = "print the current directory",
+	run = function(args: List<|string|>)
+		print(check(fs.get_current_directory()))
+	end,
+}
+commands.mkdir = {
+	usage = "mkdir <dir>",
+	description = "create a directory and the ones above it",
+	run = function(args: List<|string|>)
+		check(fs.create_directories(check(args[1], "missing directory")))
+	end,
+}
+commands.rm = {
+	usage = "rm <path>",
+	description = "remove a file or a directory with everything in it",
+	run = function(args: List<|string|>)
+		check(fs.remove_recursive(check(args[1], "missing path")))
+	end,
+}
+commands.mv = {
+	usage = "mv <from> <to>",
+	description = "rename a file or directory",
+	run = function(args: List<|string|>)
+		check(fs.rename(check(args[1], "missing source"), check(args[2], "missing destination")))
+	end,
+}
+commands.cp = {
+	usage = "cp <from> <to>",
+	description = "copy a file",
+	run = function(args: List<|string|>)
+		check(fs.copy_file(check(args[1], "missing source"), check(args[2], "missing destination")))
+	end,
+}
+
+local function help()
+	local names: List<|string|> = {}
+
+	for name in pairs(commands) do
+		table.insert(names, name)
+	end
+
+	table.sort(names)
+	print("fs, running on " .. fs.platform)
+
+	for _, name in ipairs(names) do
+		local command = assert(commands[name])
+		print(string.format("  %-28s %s", command.usage, command.description))
+	end
+end
+
+local args = {...} as List<|string|>
+local name = table.remove(args, 1)
+local command = name and commands[name]
+
+if not command then
+	help()
+
+	if name and name ~= "help" then os.exit(1) end
+else
+	command.run(args)
+end

@@ -1,0 +1,66 @@
+-- string functions for paths, they never touch the disk
+local path = {}
+
+-- forward slashes, no repeated or trailing ones, "." and ".." resolved where they can be
+function path.normalize(str: string): string
+	str = str:gsub("\\", "/")
+	local absolute = str:sub(1, 1) == "/"
+	local drive = str:match("^%a:")
+
+	if drive then str = str:sub(3) end
+
+	local parts: List<|string|> = {}
+
+	for part in str:gmatch("[^/]+") do
+		if part == ".." then
+			if #parts > 0 and parts[#parts] ~= ".." then
+				table.remove(parts)
+			elseif not absolute then
+				table.insert(parts, part)
+			end
+		elseif part ~= "." then
+			table.insert(parts, part)
+		end
+	end
+
+	local out = table.concat(parts, "/")
+
+	if absolute or (drive and str:sub(1, 1) == "/") then out = "/" .. out end
+
+	if drive then out = drive .. out end
+
+	if out == "" then return "." end
+
+	return out
+end
+
+function path.join(...: ...string): string
+	return path.normalize(table.concat({...}, "/"))
+end
+
+-- the directory part, "." when there is none
+function path.parent(str: string): string
+	str = path.normalize(str)
+	local dir = str:match("^(.*)/[^/]*$")
+
+	if not dir then return "." end
+
+	if dir == "" then return "/" end
+
+	return dir
+end
+
+function path.name(str: string): string
+	return str:match("([^/\\]*)[/\\]*$") or str
+end
+
+-- without the dot, "" when there is none
+function path.extension(str: string): string
+	return path.name(str):match("[^.]%.([^.]*)$") or ""
+end
+
+function path.is_absolute(str: string): boolean
+	return str:sub(1, 1) == "/" or str:sub(1, 1) == "\\" or str:match("^%a:[/\\]") ~= nil
+end
+
+return path

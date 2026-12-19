@@ -1,0 +1,57 @@
+-- what every platform module implements, platforms/*.nlua are cast to Platform
+local type EntryType = "file" | "directory" | "link" | "other"
+-- times are seconds since 1970
+local type Attributes = {
+	type = EntryType,
+	size = number,
+	last_accessed = number,
+	last_modified = number,
+	-- when the metadata changed, on windows when the content changed
+	last_changed = number,
+	-- linux does not keep it in stat
+	creation_time = number | nil,
+}
+local type Entry = {name = string, type = EntryType}
+local type WalkEntry = {path = string, type = EntryType}
+local type WalkError = {path = string, error = string}
+local type WalkOptions = {
+	-- called for each directory below the root, false skips it
+	enter = nil | function=(path: string)>(boolean),
+	-- include the directories in the result
+	directories = nil | boolean,
+}
+local type ChangeKind = "created" | "deleted" | "modified" | "renamed"
+local type Change = {path = string, kind = ChangeKind}
+local type Watcher = {
+	-- the changes since the last call, it does not block
+	Poll = function=(self)>(ErrorReturn<|List<|Change|>|>),
+	Close = function=(self)>(),
+}
+local type Platform = {
+	name = "linux" | "osx" | "windows",
+	-- a link is followed to what it points to unless follow_links is false
+	get_attributes = function=(path: string, follow_links: boolean | nil)>(ErrorReturn<|Attributes|>),
+	-- without "." and ".."
+	read_directory = function=(path: string)>(ErrorReturn<|List<|Entry|>|>),
+	create_directory = function=(path: string)>(ErrorReturn<|true|>),
+	remove_file = function=(path: string)>(ErrorReturn<|true|>),
+	remove_directory = function=(path: string)>(ErrorReturn<|true|>),
+	-- replaces the destination if it is a file
+	rename = function=(from: string, to: string)>(ErrorReturn<|true|>),
+	get_current_directory = function=()>(ErrorReturn<|string|>),
+	set_current_directory = function=(path: string)>(ErrorReturn<|true|>),
+	watch = function=(path: string, recursive: boolean)>(ErrorReturn<|Watcher|>),
+	sleep = function=(seconds: number)>(),
+}
+return {
+	EntryType = EntryType,
+	Attributes = Attributes,
+	Entry = Entry,
+	WalkEntry = WalkEntry,
+	WalkError = WalkError,
+	WalkOptions = WalkOptions,
+	ChangeKind = ChangeKind,
+	Change = Change,
+	Watcher = Watcher,
+	Platform = Platform,
+}

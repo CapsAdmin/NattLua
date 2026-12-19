@@ -1,0 +1,110 @@
+-- a watcher that compares snapshots of a directory, for platforms where the native api is not worth the binding
+local type I = import("../interface.nlua")
+local walk = import("../walk.nlua")
+local type Snapshot = Map<|string, string|>
+local META = {}
+META.__index = META
+type META.@Name = "PollWatcher"
+type META.@SelfArgument = {
+	read_directory = I.Platform.read_directory,
+	get_attributes = I.Platform.get_attributes,
+	root = string,
+	recursive = boolean,
+	snapshot = Snapshot,
+	closed = boolean,
+}
+local type PollWatcher = META.@SelfArgument
+
+-- what changes when a file is written to, keyed by path
+function META:Snapshot(): ErrorReturn<|Snapshot|>
+	local paths: List<|string|> = {}
+
+	if self.recursive then
+		local entries = walk(self.read_directory, self.root, {directories = true})
+
+		for _, entry in ipairs(entries) do
+			table.insert(paths, entry.path)
+		end
+	else
+		local entries, err = self.read_directory(self.root)
+
+		if not entries then return nil, err end
+
+		for _, entry in ipairs(entries) do
+			table.insert(paths, self.root .. "/" .. entry.name)
+		end
+	end
+
+	local out: Snapshot = {}
+
+	for _, path in ipairs(paths) do
+		local attributes = self.get_attributes(path, false)
+
+		-- removed between listing and stat, the next poll sees it as deleted
+		if attributes then
+			out[path] = attributes.type .. ":" .. attributes.size .. ":" .. attributes.last_modified
+		end
+	end
+
+	return out
+end
+
+function META:Poll(): ErrorReturn<|List<|I.Change|>|>
+	if self.closed then return nil, "watcher is closed" end
+
+	local new, err = self:Snapshot()
+
+	if not new then return nil, err end
+
+	local old = self.snapshot
+	local changes: List<|I.Change|> = {}
+
+	for path, signature in pairs(new) do
+		local before = old[path]
+
+		if not before then
+			table.insert(changes, {path = path, kind = "created"})
+		elseif before ~= signature then
+			table.insert(changes, {path = path, kind = "modified"})
+		end
+	end
+
+	for path in pairs(old) do
+		if not new[path] then table.insert(changes, {path = path, kind = "deleted"}) end
+	end
+
+	self.snapshot = new
+	return changes
+end
+
+function META:Close()
+	self.closed = true
+	self.snapshot = {}
+end
+
+local function watch(
+	read_directory: I.Platform.read_directory,
+	get_attributes: I.Platform.get_attributes,
+	root: string,
+	recursive: boolean
+): ErrorReturn<|I.Watcher|>
+	local self: PollWatcher = setmetatable(
+		{
+			read_directory = read_directory,
+			get_attributes = get_attributes,
+			root = root,
+			recursive = recursive,
+			snapshot = {},
+			closed = false,
+		},
+		META
+	)
+	local snapshot, err = self:Snapshot()
+
+	if not snapshot then return nil, err end
+
+	self.snapshot = snapshot
+	return self
+end
+
+return watch

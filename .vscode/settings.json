@@ -1,7 +1,7 @@
 {
   "search.exclude": {
     "build_output.lua": true,
-    "examples/projects/luajit/out.lua": true,
+    "examples/projects/filesystem/fs.lua": true,
     "language_server/vscode": true,
     "**.js": true
   },

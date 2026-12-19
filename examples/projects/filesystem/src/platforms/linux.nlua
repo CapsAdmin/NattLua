@@ -1,0 +1,312 @@
+local type I = import("../interface.nlua")
+local ffi = require("ffi")
+local bit = require("bit")
+local posix = import("./posix.nlua")
+local walk = import("../walk.nlua")
+-- the layout of struct stat differs by arch
+local stat_type
+local stat
+local lstat
+
+if ffi.arch == "x64" or ffi.arch == "x86" then
+	-- glibc before 2.33 does not export stat, only __xstat, so the kernel is called directly
+	ffi.cdef("long syscall(long number, ...);")
+
+	if ffi.arch == "x64" then
+		stat_type = ffi.typeof([[
+			struct {
+				uint64_t st_dev;
+				uint64_t st_ino;
+				uint64_t st_nlink;
+				uint32_t st_mode;
+				uint32_t st_uid;
+				uint32_t st_gid;
+				uint32_t __pad0;
+				uint64_t st_rdev;
+				int64_t st_size;
+				int64_t st_blksize;
+				int64_t st_blocks;
+				int64_t st_atime;
+				uint64_t st_atime_nsec;
+				int64_t st_mtime;
+				uint64_t st_mtime_nsec;
+				int64_t st_ctime;
+				uint64_t st_ctime_nsec;
+				int64_t __unused[3];
+			}
+		]])
+	else
+		-- struct stat64
+		stat_type = ffi.typeof([[
+			struct {
+				uint64_t st_dev;
+				uint8_t __pad0[4];
+				uint32_t __st_ino;
+				uint32_t st_mode;
+				uint32_t st_nlink;
+				uint32_t st_uid;
+				uint32_t st_gid;
+				uint64_t st_rdev;
+				uint8_t __pad3[4];
+				int64_t st_size;
+				uint32_t st_blksize;
+				uint64_t st_blocks;
+				uint32_t st_atime;
+				uint32_t st_atime_nsec;
+				uint32_t st_mtime;
+				uint32_t st_mtime_nsec;
+				uint32_t st_ctime;
+				uint32_t st_ctime_nsec;
+				uint64_t st_ino;
+			}
+		]])
+	end
+
+	local SYS_stat = ffi.arch == "x64" and 4 or 195
+	local SYS_lstat = ffi.arch == "x64" and 6 or 196
+	stat = function(path: string, buf: cdata): number
+		return ffi.C.syscall(SYS_stat, path, buf)
+	end
+	lstat = function(path: string, buf: cdata): number
+		return ffi.C.syscall(SYS_lstat, path, buf)
+	end
+elseif ffi.arch == "arm64" then
+	-- the generic layout of struct stat, glibc exports stat since 2.33
+	stat_type = ffi.typeof([[
+		struct {
+			uint64_t st_dev;
+			uint64_t st_ino;
+			uint32_t st_mode;
+			uint32_t st_nlink;
+			uint32_t st_uid;
+			uint32_t st_gid;
+			uint64_t st_rdev;
+			uint64_t __pad1;
+			int64_t st_size;
+			int32_t st_blksize;
+			int32_t __pad2;
+			int64_t st_blocks;
+			int64_t st_atime;
+			uint64_t st_atime_nsec;
+			int64_t st_mtime;
+			uint64_t st_mtime_nsec;
+			int64_t st_ctime;
+			uint64_t st_ctime_nsec;
+			uint32_t __unused4;
+			uint32_t __unused5;
+		}
+	]])
+	ffi.cdef([[
+		int fs_stat(const char *path, void *buf) asm("stat");
+		int fs_lstat(const char *path, void *buf) asm("lstat");
+	]])
+	stat = function(path: string, buf: cdata): number
+		return ffi.C.fs_stat(path, buf)
+	end
+	lstat = function(path: string, buf: cdata): number
+		return ffi.C.fs_lstat(path, buf)
+	end
+else
+	error("no struct stat layout for linux " .. ffi.arch)
+end
+
+local get_attributes
+
+do
+	local stat_box = ffi.typeof("$[1]", stat_type)
+
+	-- linux does not keep the creation time in struct stat, only statx has it
+	get_attributes = function(path: string, follow_links: boolean | nil): ErrorReturn<|I.Attributes|>
+		local buf = stat_box()
+		local ret = follow_links == false and lstat(path, buf) or stat(path, buf)
+
+		if ret ~= 0 then return nil, posix.last_error() end
+
+		local s = buf[0]
+		return {
+			type = posix.entry_type(s.st_mode),
+			size = tonumber(s.st_size),
+			last_accessed = tonumber(s.st_atime),
+			last_modified = tonumber(s.st_mtime),
+			last_changed = tonumber(s.st_ctime),
+		}
+	end
+end
+
+local function read_directory(path: string): ErrorReturn<|List<|I.Entry|>|>
+	return posix.read_directory(path, get_attributes)
+end
+
+ffi.cdef([[
+	int inotify_init1(int flags);
+	int inotify_add_watch(int fd, const char *path, uint32_t mask);
+	int inotify_rm_watch(int fd, int wd);
+	ssize_t read(int fd, void *buf, size_t count);
+	int close(int fd);
+]])
+local inotify_event = ffi.typeof([[
+	struct {
+		int wd;
+		uint32_t mask;
+		uint32_t cookie;
+		uint32_t len;
+	}
+]])
+local inotify_event_ptr = ffi.typeof("$ *", inotify_event)
+local EVENT_SIZE = ffi.sizeof(inotify_event)
+local IN_NONBLOCK = 0x800
+local IN_CLOEXEC = 0x80000
+local IN_MODIFY = 0x2
+local IN_CLOSE_WRITE = 0x8
+local IN_MOVED_FROM = 0x40
+local IN_MOVED_TO = 0x80
+local IN_CREATE = 0x100
+local IN_DELETE = 0x200
+local IN_IGNORED = 0x8000
+local IN_ISDIR = 0x40000000
+local EAGAIN = 11
+local WATCH_MASK = bit.bor(IN_MODIFY, IN_CLOSE_WRITE, IN_MOVED_FROM, IN_MOVED_TO, IN_CREATE, IN_DELETE)
+local BUFFER_SIZE = 64 * 1024
+local META = {}
+META.__index = META
+type META.@Name = "InotifyWatcher"
+type META.@SelfArgument = {
+	fd = number,
+	recursive = boolean,
+	-- watch descriptor to the directory it watches
+	paths = Map<|number, string|>,
+	buffer = ffi.get_type<|"uint8_t *"|>,
+	-- keeps the allocation alive, buffer points into it
+	storage = cdata,
+}
+local type InotifyWatcher = META.@SelfArgument
+
+function META:Add(path: string): ErrorReturn<|true|>
+	local wd = ffi.C.inotify_add_watch(self.fd, path, WATCH_MASK)
+
+	if wd == -1 then return nil, posix.last_error() end
+
+	self.paths[wd] = path
+
+	if self.recursive then
+		local entries = walk(read_directory, path, {directories = true})
+
+		for _, entry in ipairs(entries) do
+			if entry.type == "directory" then
+				local sub = ffi.C.inotify_add_watch(self.fd, entry.path, WATCH_MASK)
+
+				-- a directory that is gone or not readable is left out, like walk does
+				if sub ~= -1 then self.paths[sub] = entry.path end
+			end
+		end
+	end
+
+	return true
+end
+
+function META:Poll(): ErrorReturn<|List<|I.Change|>|>
+	local changes: List<|I.Change|> = {}
+
+	while true do
+		local length = ffi.C.read(self.fd, self.buffer, BUFFER_SIZE)
+
+		if length == -1 then
+			if ffi.errno() == EAGAIN then break end
+
+			return nil, posix.last_error()
+		end
+
+		if length <= 0 then break end
+
+		local offset = 0
+
+		while offset < length do
+			local event = ffi.cast(inotify_event_ptr, self.buffer + offset)
+			local mask = event.mask
+			local dir = self.paths[event.wd]
+
+			if bit.band(mask, IN_IGNORED) ~= 0 then
+				-- the directory was removed or unmounted, its descriptor is free to be reused
+				self.paths[event.wd] = nil
+			elseif dir then
+				-- the name follows the header, padded with zeros
+				local path = event.len > 0 and
+					dir .. "/" .. ffi.string(self.buffer + offset + EVENT_SIZE) or
+					dir
+				local kind: I.ChangeKind = "modified"
+
+				if bit.band(mask, IN_CREATE) ~= 0 then
+					kind = "created"
+				elseif bit.band(mask, IN_DELETE) ~= 0 then
+					kind = "deleted"
+				elseif bit.band(mask, bit.bor(IN_MOVED_FROM, IN_MOVED_TO)) ~= 0 then
+					kind = "renamed"
+				end
+
+				table.insert(changes, {path = path, kind = kind})
+
+				if
+					self.recursive and
+					bit.band(mask, IN_ISDIR) ~= 0 and
+					bit.band(mask, bit.bor(IN_CREATE, IN_MOVED_TO)) ~= 0
+				then
+					self:Add(path)
+				end
+			end
+
+			offset = offset + EVENT_SIZE + event.len
+		end
+	end
+
+	return changes
+end
+
+function META:Close()
+	if self.fd == -1 then return end
+
+	-- closing the descriptor removes every watch on it
+	ffi.C.close(self.fd)
+	self.fd = -1
+	self.paths = {}
+end
+
+local function watch(path: string, recursive: boolean): ErrorReturn<|I.Watcher|>
+	local fd = ffi.C.inotify_init1(bit.bor(IN_NONBLOCK, IN_CLOEXEC))
+
+	if fd == -1 then return nil, posix.last_error() end
+
+	local storage = ffi.new("uint8_t[?]", BUFFER_SIZE)
+	local self: InotifyWatcher = setmetatable(
+		{
+			fd = fd,
+			recursive = recursive,
+			paths = {},
+			buffer = ffi.cast("uint8_t *", storage),
+			storage = storage,
+		},
+		META
+	)
+	local ok, err = self:Add(path)
+
+	if not ok then
+		self:Close()
+		return nil, err
+	end
+
+	return self
+end
+
+local platform: I.Platform = {
+	name = "linux",
+	get_attributes = get_attributes,
+	read_directory = read_directory,
+	create_directory = posix.create_directory,
+	remove_file = posix.remove_file,
+	remove_directory = posix.remove_directory,
+	rename = posix.rename,
+	get_current_directory = posix.get_current_directory,
+	set_current_directory = posix.set_current_directory,
+	sleep = posix.sleep,
+	watch = watch,
+}
+return platform

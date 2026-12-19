@@ -1,0 +1,57 @@
+-- depth first walk over what a platform's read_directory gives, shared by filesystem.nlua and the polling watcher
+local type I = import("./interface.nlua")
+local type WalkEntry = I.WalkEntry
+local type WalkError = I.WalkError
+
+local function walk(
+	read_directory: I.Platform.read_directory,
+	root: string,
+	options: I.WalkOptions | nil
+): List<|WalkEntry|>, List<|WalkError|>
+	local out: List<|WalkEntry|> = {}
+	local errors: List<|WalkError|> = {}
+	local enter = options and options.enter
+	local directories = options and options.directories
+	local stack: List<|string|> = {root}
+	local stack_size = 1
+
+	while stack_size > 0 do
+		local dir = assert(stack[stack_size])
+		stack[stack_size] = nil
+		stack_size = stack_size - 1
+		local entries, err = read_directory(dir)
+
+		if not entries then
+			table.insert(errors, {path = dir, error = err})
+		else
+			local prefix = dir:sub(-1) == "/" and dir or dir .. "/"
+			-- pushed in reverse so the first directory is walked first
+			local subdirs: List<|string|> = {}
+
+			for _, entry in ipairs(entries) do
+				local path = prefix .. entry.name
+
+				if entry.type == "directory" then
+					if not enter or enter(path) then
+						if directories then
+							table.insert(out, {path = path, type = entry.type})
+						end
+
+						table.insert(subdirs, path)
+					end
+				else
+					table.insert(out, {path = path, type = entry.type})
+				end
+			end
+
+			for i = #subdirs, 1, -1 do
+				stack_size = stack_size + 1
+				stack[stack_size] = subdirs[i]
+			end
+		end
+	end
+
+	return out, errors
+end
+
+return walk

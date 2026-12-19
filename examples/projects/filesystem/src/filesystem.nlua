@@ -1,0 +1,160 @@
+-- the platform module for this os and what is built on top of it, which is the same on every platform
+local type I = import("./interface.nlua")
+local walk = import("./walk.nlua")
+local path = import("./path.nlua")
+local platform: I.Platform
+
+if jit.os == "Windows" then
+	platform = import("./platforms/windows.nlua")
+elseif jit.os == "OSX" then
+	platform = import("./platforms/osx.nlua")
+else
+	platform = import("./platforms/linux.nlua")
+end
+
+local fs = {
+	platform = platform.name,
+	path = path,
+	get_attributes = platform.get_attributes,
+	read_directory = platform.read_directory,
+	create_directory = platform.create_directory,
+	remove_file = platform.remove_file,
+	remove_directory = platform.remove_directory,
+	rename = platform.rename,
+	get_current_directory = platform.get_current_directory,
+	set_current_directory = platform.set_current_directory,
+	watch = platform.watch,
+	sleep = platform.sleep,
+}
+
+function fs.exists(path: string): boolean
+	return platform.get_attributes(path) ~= nil
+end
+
+function fs.is_directory(path: string): boolean
+	local attributes = platform.get_attributes(path)
+	return attributes ~= nil and attributes.type == "directory"
+end
+
+function fs.is_file(path: string): boolean
+	local attributes = platform.get_attributes(path)
+	return attributes ~= nil and attributes.type == "file"
+end
+
+-- the names in a directory, sorted
+function fs.get_files(dir: string): ErrorReturn<|List<|string|>|>
+	local entries, err = platform.read_directory(dir)
+
+	if not entries then return nil, err end
+
+	local out: List<|string|> = {}
+
+	for i, entry in ipairs(entries) do
+		out[i] = entry.name
+	end
+
+	table.sort(out)
+	return out
+end
+
+function fs.walk(root: string, options: I.WalkOptions | nil)
+	return walk(platform.read_directory, root, options)
+end
+
+-- like mkdir -p
+function fs.create_directories(dir: string): ErrorReturn<|true|>
+	dir = path.normalize(dir)
+	local current = ""
+
+	for part in dir:gmatch("[^/]+") do
+		if current == "" then
+			current = dir:sub(1, 1) == "/" and "/" .. part or part
+		else
+			current = current .. "/" .. part
+		end
+
+		-- a drive letter like C: is there already
+		if not current:match("^%a:$") and not fs.is_directory(current) then
+			local ok, err = platform.create_directory(current)
+
+			if not ok then return nil, err end
+		end
+	end
+
+	return true
+end
+
+-- like rm -r, links are removed and not followed
+function fs.remove_recursive(target: string): ErrorReturn<|true|>
+	local attributes, err = platform.get_attributes(target, false)
+
+	if not attributes then return nil, err end
+
+	if attributes.type ~= "directory" then return platform.remove_file(target) end
+
+	local entries, errors = walk(platform.read_directory, target, {directories = true})
+
+	if errors[1] then return nil, errors[1].path .. ": " .. errors[1].error end
+
+	-- the walk gives a directory before what is in it, so going backwards empties each one first
+	for i = #entries, 1, -1 do
+		local entry = assert(entries[i])
+		local ok, err
+
+		if entry.type == "directory" then
+			ok, err = platform.remove_directory(entry.path)
+		else
+			ok, err = platform.remove_file(entry.path)
+		end
+
+		if not ok then return nil, entry.path .. ": " .. err end
+	end
+
+	return platform.remove_directory(target)
+end
+
+function fs.read_file(path: string): ErrorReturn<|string|>
+	local file, err = io.open(path, "rb")
+
+	if not file then return nil, err end
+
+	local content = file:read("*a")
+	file:close()
+
+	if not content then return nil, path .. ": could not read" end
+
+	return content
+end
+
+function fs.write_file(path: string, content: string): ErrorReturn<|true|>
+	local file, err = io.open(path, "wb")
+
+	if not file then return nil, err end
+
+	local ok, err = file:write(content)
+	file:close()
+
+	if not ok then return nil, err end
+
+	return true
+end
+
+function fs.copy_file(from: string, to: string): ErrorReturn<|true|>
+	local content, err = fs.read_file(from)
+
+	if not content then return nil, err end
+
+	return fs.write_file(to, content)
+end
+
+function fs.get_temp_directory(): string
+	local dir = os.getenv("TMPDIR") or os.getenv("TEMP") or os.getenv("TMP")
+
+	if dir then return path.normalize(dir) end
+
+	if platform.name == "windows" then return "C:/Windows/Temp" end
+
+	return "/tmp"
+end
+
+return fs

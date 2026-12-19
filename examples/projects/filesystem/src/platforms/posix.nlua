@@ -1,0 +1,183 @@
+-- what linux and osx share, platforms/linux.nlua and platforms/osx.nlua build their Platform from it.
+-- struct stat is in each of them, as its layout and the functions that fill it differ
+local type I = import("../interface.nlua")
+local ffi = require("ffi")
+local bit = require("bit")
+local posix = {}
+ffi.cdef([[
+	char *strerror(int errnum);
+	int mkdir(const char *path, uint32_t mode);
+	int rmdir(const char *path);
+	int unlink(const char *path);
+	int rename(const char *from, const char *to);
+	int chdir(const char *path);
+	char *getcwd(char *buf, size_t size);
+	void *opendir(const char *name);
+	int closedir(void *dir);
+	int poll(void *fds, unsigned long nfds, int timeout);
+]])
+
+function posix.last_error(): string
+	local num = ffi.errno()
+	local str = ffi.string(ffi.C.strerror(num))
+	return str == "" and tostring(num) or str
+end
+
+do
+	local S_IFMT = 0xF000
+	local S_IFDIR = 0x4000
+	local S_IFREG = 0x8000
+	local S_IFLNK = 0xA000
+
+	-- what the st_mode of struct stat says the path is
+	function posix.entry_type(mode: number): I.EntryType
+		local format = bit.band(mode, S_IFMT)
+
+		if format == S_IFDIR then return "directory" end
+
+		if format == S_IFREG then return "file" end
+
+		if format == S_IFLNK then return "link" end
+
+		return "other"
+	end
+end
+
+do
+	local dirent_type
+
+	if ffi.os == "OSX" then
+		dirent_type = ffi.typeof([[
+			struct {
+				uint64_t d_ino;
+				uint64_t d_seekoff;
+				uint16_t d_reclen;
+				uint16_t d_namlen;
+				uint8_t d_type;
+				char d_name[1024];
+			}
+		]])
+
+		if ffi.arch == "x64" then
+			ffi.cdef([[$ *fs_readdir(void *dir) asm("readdir$INODE64");]], dirent_type)
+		else
+			ffi.cdef([[$ *fs_readdir(void *dir) asm("readdir");]], dirent_type)
+		end
+	else
+		-- struct dirent64, the same on every linux arch
+		dirent_type = ffi.typeof([[
+			struct {
+				uint64_t d_ino;
+				int64_t d_off;
+				uint16_t d_reclen;
+				uint8_t d_type;
+				char d_name[256];
+			}
+		]])
+		ffi.cdef([[$ *fs_readdir(void *dir) asm("readdir64");]], dirent_type)
+	end
+
+	local DT_UNKNOWN = 0
+	local DT_DIR = 4
+	local DT_REG = 8
+	local DT_LNK = 10
+	local DOT = string.byte(".")
+
+	-- get_attributes is the platform's, for the filesystems that do not say what an entry is
+	function posix.read_directory(path: string, get_attributes: I.Platform.get_attributes): ErrorReturn<|List<|I.Entry|>|>
+		local dir = ffi.C.opendir(path)
+
+		if dir == nil then return nil, posix.last_error() end
+
+		local out: List<|I.Entry|> = {}
+
+		while true do
+			local entry = ffi.C.fs_readdir(dir)
+
+			if entry == nil then break end
+
+			local name = entry.d_name
+			-- skip "." and ".."
+			if
+				not (
+					name[0] == DOT and
+					(
+						name[1] == 0 or
+						(
+							name[1] == DOT and
+							name[2] == 0
+						)
+					)
+				)
+			then
+				local str = ffi.string(name)
+				local kind = entry.d_type
+				local type: I.EntryType = "other"
+
+				if kind == DT_DIR then
+					type = "directory"
+				elseif kind == DT_REG then
+					type = "file"
+				elseif kind == DT_LNK then
+					type = "link"
+				elseif kind == DT_UNKNOWN then
+					-- some filesystems do not fill in d_type
+					local attributes = get_attributes(path .. "/" .. str, false)
+
+					if attributes then type = attributes.type end
+				end
+
+				table.insert(out, {name = str, type = type})
+			end
+		end
+
+		ffi.C.closedir(dir)
+		return out
+	end
+end
+
+function posix.create_directory(path: string): ErrorReturn<|true|>
+	-- rwxr-xr-x, minus the umask
+	if ffi.C.mkdir(path, 493) ~= 0 then return nil, posix.last_error() end
+
+	return true
+end
+
+function posix.remove_file(path: string): ErrorReturn<|true|>
+	if ffi.C.unlink(path) ~= 0 then return nil, posix.last_error() end
+
+	return true
+end
+
+function posix.remove_directory(path: string): ErrorReturn<|true|>
+	if ffi.C.rmdir(path) ~= 0 then return nil, posix.last_error() end
+
+	return true
+end
+
+function posix.rename(from: string, to: string): ErrorReturn<|true|>
+	if ffi.C.rename(from, to) ~= 0 then return nil, posix.last_error() end
+
+	return true
+end
+
+function posix.get_current_directory(): ErrorReturn<|string|>
+	local buf = ffi.new("char[?]", 4096)
+
+	if ffi.C.getcwd(buf, 4096) == nil then return nil, posix.last_error() end
+
+	return ffi.string(buf)
+end
+
+function posix.set_current_directory(path: string): ErrorReturn<|true|>
+	if ffi.C.chdir(path) ~= 0 then return nil, posix.last_error() end
+
+	return true
+end
+
+-- poll with no fds is a portable sleep with millisecond precision
+function posix.sleep(seconds: number)
+	ffi.C.poll(nil, 0, math.floor(seconds * 1000))
+end
+
+return posix

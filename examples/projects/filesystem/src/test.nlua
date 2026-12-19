@@ -1,0 +1,83 @@
+-- checked by the analyzer (test/tests/nattlua/project.lua) and then run, in a directory of its own in the temp directory
+local fs = import("./filesystem.nlua")
+local path = fs.path
+local type I = import("./interface.nlua")
+attest.equal(fs.platform, _ as "linux" | "osx" | "windows")
+attest.equal(path.join("a", "b/../c", "./d.lua"), _ as string)
+assert(path.join("a", "b/../c", "./d.lua") == "a/c/d.lua")
+assert(path.normalize("/x/../../y") == "/y")
+assert(path.normalize("../a/./b//") == "../a/b")
+assert(path.parent("a/b/c.txt") == "a/b")
+assert(path.parent("c.txt") == ".")
+assert(path.parent("/c.txt") == "/")
+assert(path.name("a/b/c.txt") == "c.txt")
+assert(path.extension("a/b/c.tar.gz") == "gz")
+assert(path.extension("a/.hidden") == "")
+assert(path.is_absolute("C:/x") and path.is_absolute("/x") and not path.is_absolute("x"))
+local root = path.join(fs.get_temp_directory(), "nattlua_fs_test_" .. os.time() .. "_" .. math.random(1, 1000000))
+assert(fs.create_directories(path.join(root, "a/b/c")))
+assert(fs.is_directory(path.join(root, "a/b/c")))
+assert(fs.write_file(path.join(root, "a/one.txt"), "hello"))
+assert(fs.write_file(path.join(root, "a/b/two.txt"), "world!"))
+local attributes = assert(fs.get_attributes(path.join(root, "a/b/two.txt")))
+attest.equal(attributes, _ as I.Attributes)
+assert(attributes.type == "file")
+assert(attributes.size == 6)
+assert(math.abs(attributes.last_modified - os.time()) < 60)
+assert(assert(fs.get_attributes(path.join(root, "a"))).type == "directory")
+local missing, err = fs.get_attributes(path.join(root, "missing"))
+assert(missing == nil and type(err) == "string")
+local names = assert(fs.get_files(path.join(root, "a")))
+attest.equal(names, _ as List<|string|>)
+assert(#names == 2 and names[1] == "b" and names[2] == "one.txt")
+local entries, errors = fs.walk(root, {directories = true})
+assert(#errors == 0)
+local found: Map<|string, I.EntryType|> = {}
+
+for _, entry in ipairs(entries) do
+	found[entry.path:sub(#root + 2)] = entry.type
+end
+
+assert(found["a"] == "directory")
+assert(found["a/b/c"] == "directory")
+assert(found["a/b/two.txt"] == "file")
+assert(found["a/one.txt"] == "file")
+local skipped = fs.walk(
+	root,
+	{
+		enter = function(dir: string)
+			return path.name(dir) ~= "b"
+		end,
+	}
+)
+assert(skipped[1] and skipped[1].path == path.join(root, "a/one.txt") and not skipped[2])
+assert(fs.copy_file(path.join(root, "a/one.txt"), path.join(root, "copy.txt")))
+assert(fs.read_file(path.join(root, "copy.txt")) == "hello")
+assert(fs.rename(path.join(root, "copy.txt"), path.join(root, "moved.txt")))
+assert(not fs.exists(path.join(root, "copy.txt")))
+assert(fs.is_file(path.join(root, "moved.txt")))
+-- the watcher sees what is done after it is made, a poll does not wait for it
+local watcher = assert(fs.watch(root, true))
+assert(fs.write_file(path.join(root, "a/b/c/new.txt"), "new"))
+assert(fs.remove_file(path.join(root, "moved.txt")))
+local seen: Map<|string, boolean|> = {}
+
+for _ = 1, 20 do
+	for _, change in ipairs(assert(watcher:Poll())) do
+		seen[change.kind .. " " .. change.path:sub(#root + 2)] = true
+	end
+
+	if seen["created a/b/c/new.txt"] and seen["deleted moved.txt"] then break end
+
+	fs.sleep(0.05)
+end
+
+watcher:Close()
+assert(seen["created a/b/c/new.txt"], "the watcher did not see a file that was created")
+assert(seen["deleted moved.txt"], "the watcher did not see a file that was removed")
+local cwd = assert(fs.get_current_directory())
+assert(fs.set_current_directory(root))
+assert(fs.is_file("a/one.txt"))
+assert(fs.set_current_directory(cwd))
+assert(fs.remove_recursive(root))
+assert(not fs.exists(root))
