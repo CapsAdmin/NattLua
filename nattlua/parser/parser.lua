@@ -398,9 +398,6 @@ function META:ParseString(str--[[#: string]], config--[[#: nil | any]])--[[#: No
 		})
 	end
 
-	node.lexer_tokens = tokens
-	node.parser = parser
-	node.code = code
 	return node
 end
 

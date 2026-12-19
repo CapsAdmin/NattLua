@@ -270,7 +270,6 @@ function META:Parse()
 	if self.errors[1] then return nil, table.concat(self.errors, "\n") end
 
 	self.SyntaxTree = res
-	self.SyntaxTree.code = self.Code
 	return self
 end
 

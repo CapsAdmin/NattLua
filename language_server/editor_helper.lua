@@ -887,7 +887,10 @@ function META:CompileFile(
 
 		if not self.TempFiles[path] then self:SetFileContent(path, content) end
 	end
+	-- the tokens of the files that are imported, by their path, which the root node of a file does not have
+	local imported_tokens = {}--[[# as Map<|string, List<|Token|>|>]]
 	cfg.parser.on_parsed_file = function(path--[[#: string]], compiler--[[#: any]])
+		imported_tokens[absolute_path(self, path)] = compiler.Tokens
 		self:LoadFile(path, compiler.Code, compiler.Tokens, compiler, false)
 	end
 	cfg.parser.inline_require = not light_lsp_mode and not syntax_only
@@ -955,21 +958,22 @@ function META:CompileFile(
 				local root = root_node.RootStatement
 
 				if root_node.RootStatement then
-					if not root_node.RootStatement.parser then
+					-- an import that imports what is being imported is the import expression, see ParseImportExpression
+					if root_node.RootStatement.Type ~= "statement_root" then
 						root = root_node.RootStatement.RootStatement
 					end
 
 					-- if root is false it failed to import and will be reported shortly after
 					if root then
+						local imported_path = absolute_path(self, root.Code:GetName())
+
 						if path then
 							self.ImportsOf[path] = self.ImportsOf[path] or {}
-							self.ImportsOf[path][absolute_path(self, root.parser.config.file_path)] = true
+							self.ImportsOf[path][imported_path] = true
 						end
 
-						local imported_path = absolute_path(self, root.parser.config.file_path)
-						local root_code = assert(root.code)
-						self:SetFileContent(imported_path, root_code:GetString())
-						self:LoadFile(imported_path, root_code, assert(root.lexer_tokens), root.parser.compiler or compiler, compiler)
+						self:SetFileContent(imported_path, root.Code:GetString())
+						self:LoadFile(imported_path, root.Code, assert(imported_tokens[imported_path]), compiler, compiler)
 						diagnostics[imported_path] = diagnostics[imported_path] or {}
 					end
 				end
@@ -1134,13 +1138,11 @@ function META:CompileFile(
 					local root = root_node.RootStatement
 
 					if root then
-						if not root.parser and root.RootStatement then
+						if root.Type ~= "statement_root" and root.RootStatement then
 							root = root.RootStatement
 						end
 
-						if root and root.parser and root.parser.config and root.parser.config.file_path then
-							self:MarkAnalyzed(root.parser.config.file_path)
-						end
+						if root and root.Type == "statement_root" then self:MarkAnalyzed(root.Code:GetName()) end
 					end
 				end
 			end
@@ -1159,17 +1161,11 @@ function META:CompileFile(
 				self:DebugLog("checking roots for on_save_path: " .. tostring(on_save_path))
 				local roots = {}
 
-				if compiler.SyntaxTree.code then
-					self:DebugLog(
-						"compiler.SyntaxTree.code:GetName() = " .. tostring(compiler.SyntaxTree.code:GetName())
-					)
+				self:DebugLog("compiler.Code:GetName() = " .. tostring(compiler.Code:GetName()))
 
-					if
-						normalize_path(compiler.SyntaxTree.code:GetName()) == normalize_path(on_save_path)
-					then
-						self:DebugLog("found compiler.SyntaxTree match")
-						table.insert(roots, compiler.SyntaxTree)
-					end
+				if normalize_path(compiler.Code:GetName()) == normalize_path(on_save_path) then
+					self:DebugLog("found compiler.SyntaxTree match")
+					table.insert(roots, compiler.SyntaxTree)
 				end
 
 				if compiler.SyntaxTree.imports then
@@ -1177,25 +1173,20 @@ function META:CompileFile(
 						local root = root_node.RootStatement
 
 						if root_node.RootStatement then
-							if not root_node.RootStatement.parser then
+							if root_node.RootStatement.Type ~= "statement_root" then
 								root = root_node.RootStatement.RootStatement
 							end
 
-							if root and root.code then
-								if normalize_path(root.code:GetName()) == normalize_path(on_save_path) then
-									self:DebugLog("found import match: " .. tostring(root.code:GetName()))
-									table.insert(roots, root)
-								-- else
-								-- 	self:DebugLog("not matching import: " .. tostring(root.code:GetName()))
-								end
+							if root and normalize_path(root.Code:GetName()) == normalize_path(on_save_path) then
+								self:DebugLog("found import match: " .. tostring(root.Code:GetName()))
+								table.insert(roots, root)
 							end
 						end
 					end
 				end
 
 				for _, root in ipairs(roots) do
-					-- a root is only added once it has its code, see above
-					local root_code = assert(root.code)
+					local root_code = root.Code
 					self:DebugLog("REMOVING UNUSED IN: " .. tostring(root_code:GetName()))
 					local ok, new_code = pcall(function()
 						local cfg_copy = {}
@@ -1217,14 +1208,9 @@ function META:CompileFile(
 					if not ok then
 						self:DebugLog("[ " .. entry_point .. " ] emitter failed: " .. new_code)
 					elseif new_code ~= root_code:GetString() then
-						local path = on_save_path
-
-						if root.parser and root.parser.config then
-							path = root.parser.config.file_path
-						end
-
-						fs.write(path, new_code)
-						self:SetFileContent(path, new_code)
+						-- a root is only removed from when its code is of the file that is saved, see above
+						fs.write(on_save_path, new_code)
+						self:SetFileContent(on_save_path, new_code)
 					end
 				end
 			end

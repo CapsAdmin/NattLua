@@ -178,7 +178,7 @@ do
 		local called_count = 0
 		local done = {}
 		-- the code that is analyzed when the config says the functions of what it imports are only analyzed when called
-		local only_code = self.config.crawl_imported_functions == false and self.compiler.SyntaxTree.code
+		local only_code = self.config.crawl_imported_functions == false and self.compiler.Code
 
 		while true do
 			-- the functions that are found while these are analyzed are added to a list of their own, as
