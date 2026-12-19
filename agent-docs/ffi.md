@@ -10,6 +10,7 @@ The ffi model is in `nattlua/definitions/lua/ffi.nlua` (the typed `ffi` library)
 - Writes to cdata are mutations tracked per scope, like table writes. Initializers are written at creation.
 - Passing cdata to a C function through a non-const pointer resets it to its declared field types after the call (`SetAfterCall`), and so do `ffi.copy` / `ffi.fill` for the destination (`reset_cdata`).
 - `ffi.metatype` gives the struct (the `T` of its cdata) a metatable, kept by `T` in `main.lua`. Its cdata and pointers to it read keys that are not fields through `__index` (a table or a function) and call its operator metamethods. A typedef is one struct, every anonymous `struct {...}` declaration is another, like in LuaJIT.
+- The integer types that are as wide on every platform (`int8_t` .. `uint32_t`, `signed char`, `unsigned char`) are ranges. A write converts to them like LuaJIT (a literal is cut to an integer and wraps, anything else is the range), and an argument of such a type takes any number. `char`, `int`, `long`, `size_t` stay `number`.
 - A maybe-nil value written to a field drops the nil; only a certain nil is an error. A maybe-NULL dereference would be a diagnostic in a strict mode, which does not exist yet.
 
 ## Undecided: ask before changing

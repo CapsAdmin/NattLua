@@ -72,6 +72,18 @@ local valid_qualifiers = {
 	["unsigned long long int"] = true,
 }
 
+-- the integer types that are as wide on every platform, what is read of them is a number of the range
+local integer_ranges = {
+	["int8_t"] = {-128, 127},
+	["uint8_t"] = {0, 255},
+	["signed char"] = {-128, 127},
+	["unsigned char"] = {0, 255},
+	["int16_t"] = {-32768, 32767},
+	["uint16_t"] = {0, 65535},
+	["int32_t"] = {-2147483648, 2147483647},
+	["uint32_t"] = {0, 4294967295},
+}
+
 local function cast(self, decl)
 	if decl.type == "array" then
 		local size
@@ -199,7 +211,9 @@ local function cast(self, decl)
 
 		if t == "const" or t == "static" then t = assert(decl.modifiers[2]) end
 
-		if valid_qualifiers[t] then
+		if integer_ranges[t] then
+			return LNumberRange(integer_ranges[t][1], integer_ranges[t][2])
+		elseif valid_qualifiers[t] then
 			return Number()
 		elseif t == "bool" or t == "_Bool" then
 			return Boolean()
@@ -228,7 +242,12 @@ local function cast(self, decl)
 		if not self.super_hack then self:PushContextRef("function_argument") end
 
 		for i, v in ipairs(decl.args) do
-			table.insert(args, cast(self, v))
+			local arg = cast(self, v)
+
+			-- luajit converts any number that is given to an integer argument to it
+			if arg.Type == "range" then arg = Number() end
+
+			table.insert(args, arg)
 		end
 
 		if not self.super_hack then self:PopContextRef("function_argument") end

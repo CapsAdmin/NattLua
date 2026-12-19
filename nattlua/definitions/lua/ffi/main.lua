@@ -340,7 +340,7 @@ function cparser.element(obj)
 		return out
 	end
 
-	if obj.Type == "number" or obj.Type == "symbol" then return obj end
+	if obj.Type == "number" or obj.Type == "range" or obj.Type == "symbol" then return obj end
 
 	if obj.Type == "table" then
 		local data = obj:GetData()
@@ -412,7 +412,31 @@ local function convert(decl, value)
 
 	if value.Type == "any" then return cparser.element(decl) end
 
-	if decl.Type == "number" or decl.Type == "range" then
+	-- an integer type is a range, what is written to it is converted to it like luajit does: a number is cut to an
+	-- integer and wraps around, what is not known is any number of the range
+	if decl.Type == "range" then
+		if value.Type == "number" and value:IsLiteral() and type(value:GetData()) == "number" then
+			local min, max = decl:GetMin(), decl:GetMax()
+			local n = value:GetData()
+			n = n < 0 and math.ceil(n) or math.floor(n)
+
+			if n ~= n or n == math.huge or n == -math.huge then return decl end
+
+			if n < min or n > max then n = (n - min) % (max - min + 1) + min end
+
+			return LNumber(n)
+		end
+
+		if value.Type == "range" and value:GetMin() >= decl:GetMin() and value:GetMax() <= decl:GetMax() then
+			return value
+		end
+
+		if value.Type == "number" or value.Type == "range" or is_cdata(value) then return decl end
+
+		return nil, {"cannot convert ", value, " to ", decl}
+	end
+
+	if decl.Type == "number" then
 		if value.Type == "number" or value.Type == "range" then return value end
 
 		-- a boxed number, like an int64_t

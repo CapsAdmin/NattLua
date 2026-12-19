@@ -171,7 +171,7 @@ analyze[=[
 	]])
 
 	local lol = ffi.new("struct in6_addr")
-	attest.equal(lol.u6_addr.u6_addr16, _ as TCData<|{[0..7] = number}|>)
+	attest.equal(lol.u6_addr.u6_addr16, _ as TCData<|{[0..7] = 0 .. 65535}|>)
 ]=]
 analyze[=[
 	ffi.cdef[[
@@ -261,7 +261,7 @@ analyze[==[
 		);
 	]])
 	
-	attest.equal(ffi.C.FormatMessageA(0, nil, true, true, false, {}, "LOL"), _ as number)
+	attest.equal(ffi.C.FormatMessageA(0, nil, true, true, false, {}, "LOL"), _ as 0 .. 4294967295)
 
 ]==]
 analyze[=[
@@ -557,7 +557,7 @@ analyze[=[
 	local statbox = ffi.typeof("$[1]", stat_struct)
 	local buff = statbox()
 	local s = assert(buff[0])
-	attest.equal(s.st_dev, _ as number)
+	attest.equal(s.st_dev, _ as 0 .. 4294967295 | number)
 
 ]=]
 analyze[=[
@@ -634,7 +634,7 @@ analyze[=[
 ]=]
 analyze[=[
 	local result = ffi.cast(ffi.typeof("uint8_t *"), nil)
-	attest.equal(result, _ as TCData<|{[number] = number}|>)
+	attest.equal(result, _ as TCData<|{[number] = 0 .. 255}|>)
 	attest.expect_diagnostic<|"error", "attempt to index null cdata"|>
 	local x = result[0] -- this should error
 ]=]
@@ -671,9 +671,9 @@ analyze[=[
 	local b = ffi.new("uint32_t[?]", 10)
 	local c = ffi.new("uint32_t *")
 	local i = _ as number
-	attest.equal(a[i], _ as number)
-	attest.equal(b[i], _ as number)
-	attest.equal(c[i], _ as number)
+	attest.equal(a[i], _ as 0 .. 4294967295)
+	attest.equal(b[i], _ as 0 .. 4294967295)
+	attest.equal(c[i], _ as 0 .. 4294967295)
 	local x = a[i] * 7
 ]=]
 analyze[=[

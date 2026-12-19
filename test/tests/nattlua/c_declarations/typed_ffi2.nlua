@@ -183,10 +183,10 @@ do
 	-- an index that can be out of the bounds of an array is not checked by luajit, it reads an element
 	local arr = ffi.new("uint8_t[3]", {1, 2, 3})
 	local i = _ as -inf .. 2
-	attest.equal(arr[i], _ as number)
+	attest.equal(arr[i], _ as 0 .. 255)
 	local big = ffi.new("uint16_t[288]")
 	local j = _ as 0 .. 287
-	attest.equal(big[j], _ as number)
+	attest.equal(big[j], _ as 0 .. 65535)
 end
 
 do
@@ -253,3 +253,24 @@ do
 	attest.equal(t.other, _ as string)
 end
 
+
+do
+	-- the integer types that are as wide on every platform are ranges, what is written to them is converted like
+	-- luajit does it, and what is given to an integer argument is any number
+	local a = ffi.new("uint8_t[4]")
+	attest.equal(a[0], _ as 0 .. 255)
+	a[1] = 300
+	attest.equal(a[1], 44)
+	a[2] = _ as number
+	attest.equal(a[2], _ as 0 .. 255)
+	local s = ffi.new("struct { int16_t x; uint32_t y; double z; }")
+	s.x = 40000
+	attest.equal(s.x, -25536)
+	s.y = -1
+	attest.equal(s.y, 4294967295)
+	s.z = 1.5
+	attest.equal(s.z, 1.5)
+	attest.equal(ffi.cast("const uint8_t *", "abc")[0], _ as 0 .. 255)
+	ffi.cdef("uint32_t ranges_htonl(uint32_t x);")
+	attest.equal(ffi.C.ranges_htonl(_ as number), _ as 0 .. 4294967295)
+end
