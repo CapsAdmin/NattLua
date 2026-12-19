@@ -102,6 +102,16 @@ local function newindex_table(
 				error_handling.Error(analyzer, error_messages.readonly_field(key))
 			end
 
+			-- what is written has to be to a key that the contract has, a string is not one of "a" | "b". What is read
+			-- with it is what those keys have (and nil), which is not what a write can do
+			if contract.Type == "table" then
+				for _, member in ipairs(key.Type == "union" and key:GetData() or {key}) do
+					local keyval, reason = (contract--[[# as TTable]]):FindKeyValWide(member)
+
+					if not keyval then return false, reason end
+				end
+			end
+
 			local existing
 			local err
 

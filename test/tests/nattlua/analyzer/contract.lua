@@ -221,3 +221,24 @@ analyze[[
         end
     end
 ]]
+analyze(
+	[[
+    -- a write is to a key that the contract has, a key that is wider is not one of them
+    local type Name = "a" | "b"
+    local m: Map<|Name, number|> = {}
+    m[_ as Name] = 1
+    m.a = 2
+    local rec: {x = number, y = number} = {x = 1, y = 2}
+    rec[_ as "x" | "y"] = 3
+    m[_ as string] = 1
+]],
+	"has no key string"
+)
+analyze(
+	[[
+    local r: {[1 .. 4] = number | nil} = {}
+    r[_ as 1 .. 3] = 1
+    r[_ as number] = 1
+]],
+	"has no key number"
+)
