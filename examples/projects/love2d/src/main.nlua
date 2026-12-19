@@ -3,20 +3,21 @@ type love = import("./love_api.nlua")
 -- these imports will be bundled
 local Maze = import("./maze.nlua")
 local Vec2 = import("./vec2.nlua")
--- not sure about this, Vec2 the metatable and which doubles as a constructor and NOT the type Vec2
+-- the Vec2 module is the metatable and the constructor, a vector is its @SelfArgument
 local type Vec2 = Vec2.@SelfArgument
 local type Node = {
 	pos = Vec2,
 	wall = boolean,
-	goal = nil | boolean,
-	distance = number,
+	goal = boolean,
+	-- steps to the goal, nil until the search reaches it
+	distance = nil | number,
 	visited = boolean,
 	direction = nil | Vec2,
 }
 local maze_width = 13
 local maze_height = 13
 local cell_size = 30
-local grid = {} as {[1 .. maze_height] = {[1 .. maze_width] = Node}}
+local grid: List<|List<|Node|>|> = {}
 
 do
 	local maze = Maze(maze_width, maze_height)
@@ -36,29 +37,25 @@ do
 		return tbl
 	end
 
-	local stop: Node
+	for y = 1, maze_height do
+		local row: List<|Node|> = {}
 
-	for y = 1, maze.height do
-		grid[y] = grid[y] or {}
-
-		for x = 1, maze.width do
-			local state = {
+		for x = 1, maze_width do
+			row[x] = {
 				pos = Vec2(x, y),
-				wall = maze:Get(x - 1, y - 1) == 1,
+				wall = maze:Get(x - 1, y - 1) == 1 and not (x > 1 and y > 5 and x < 10 and y < 8),
+				goal = false,
+				visited = false,
 			}
-
-			if x > 1 and y > 5 and x < 10 and y < 8 then state.wall = false end
-
-			if x == maze.width and y == maze.height then
-				stop = state
-				stop.goal = true
-			end
-
-			grid[y][x] = state
 		end
+
+		grid[y] = row
 	end
 
+	local stop = grid[maze_height][maze_width]
+	stop.goal = true
 	stop.distance = 0
+	stop.visited = true
 	local to_visit = {stop}
 
 	for _, node in ipairs(to_visit) do
@@ -168,8 +165,6 @@ function love.update()
 	local info = love.filesystem.getInfo("main.lua")
 
 	if info and _G.hot_reload_last_modified < info.modtime then
-		£ parser.dont_hoist_next_import = true
-
 		assert(love.filesystem.load("main.lua"))()
 		print("RELOAD")
 	end

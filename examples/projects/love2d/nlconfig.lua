@@ -1,53 +1,19 @@
+-- luajit ../../../nattlua.lua check                                checks all of it from src/main.nlua
+-- luajit ../../../nattlua.lua build src/main.nlua dist/main.lua    builds the game, nix-shell -p love --run "love dist"
 local config = {commands = {}}
-config.commands["build-api"] = {
-	cb = function()
-		os.execute("nattlua run build_api.nlua")
-	end,
+config.entry_point = "./src/main.nlua"
+config.entry_point_config = {
+	parser = {skip_import = false, working_directory = "./src/"},
+	analyzer = {working_directory = "./src/"},
 }
-config.commands["build"] = {
-	cb = function()
-		local nl = require("nattlua")
-		local compiler = assert(
-			nl.File(
-				"src/main.nlua",
-				{
-					parser = {working_directory = "src/", inline_require = true},
-				}
-			)
-		)
-		local code = compiler:Emit{
-			pretty_print = true,
-			string_quote = "\"",
-			no_semicolon = true,
-			omit_invalid_code = true,
-			comment_type_annotations = true,
-			type_annotations = true,
-			force_parenthesis = true,
-			extra_indent = {
-				Start = {to = "Stop"},
-				Toggle = "toggle",
-			},
-		}
-		local f = assert(io.open("dist/main.lua", "w"))
-		f:write(code)
-		f:close()
-		-- analyze after file write so hotreload is faster
-		compiler:Analyze()
-	end,
-}
-config.commands["run"] = {
-	cb = function()
-		if not io.open("dist/main.lua") then os.execute("nattlua build") end
-
-		os.execute("love dist/")
-	end,
-}
+-- dist/main.lua is plain lua for love, without the types
+config.emitter = {omit_invalid_code = true, type_annotations = false}
+-- what the language server compiles a file of the project with
 config.commands["get-compiler-config"] = {
 	cb = function()
 		return {
-			lsp = {entry_point = "main.nlua"},
-			parser = {working_directory = "src/", emit_environment = false},
-			analyzer = {working_directory = "src/"},
+			parser = {working_directory = "./src/"},
+			analyzer = {working_directory = "./src/"},
 		}
 	end,
 }

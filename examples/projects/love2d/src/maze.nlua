@@ -1,8 +1,8 @@
 local Maze = {}
 Maze.__index = Maze
 type Maze.@SelfArgument = {
-	width = 0 .. inf,
-	height = 0 .. inf,
+	width = 1 .. inf,
+	height = 1 .. inf,
 	grid = {[0 .. inf] = 1 | 0},
 }
 
@@ -25,11 +25,16 @@ function Maze:__tostring()
 	return table.concat(out)
 end
 
+-- outside the maze is nil, a negative x would otherwise read the end of the row above
 function Maze:Get(x: -inf .. inf, y: -inf .. inf)
+	if x < 0 or y < 0 or x >= self.width or y >= self.height then return nil end
+
 	return self.grid[y * self.width + x]
 end
 
 function Maze:Set(x: -inf .. inf, y: -inf .. inf, v: 1 | 0)
+	if x < 0 or y < 0 or x >= self.width or y >= self.height then return end
+
 	self.grid[y * self.width + x] = v
 end
 
@@ -70,11 +75,11 @@ function Maze:Build(seed: number)
 	end
 
 	build(2, 2)
-	self.grid[self.width + 2] = 0
-	self.grid[(self.height - 2) * self.width + self.width - 3] = 0
+	self:Set(2, 1, 0)
+	self:Set(self.width - 3, self.height - 2, 0)
 end
 
-local function constructor(_, width: 0 .. inf, height: 0 .. inf)
+local function constructor(_, width: 1 .. inf, height: 1 .. inf)
 	local self = setmetatable(
 		{
 			grid = {},

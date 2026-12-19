@@ -1,28 +1,32 @@
-local type print = any
+-- generates src/love_api.nlua from https://github.com/love2d-community/love-api
+-- run from this folder: luajit ../../../nattlua.lua run build_api.nlua
 local type LAPIType = {
 	@Name = "LAPIType",
 	type = string,
-	name = string,
-	description = string,
-	constructors = nil | List<|string|>,
+	name = nil | string,
+	description = nil | string,
 	default = nil | string,
-	supertypes = nil | List<|string|>,
 	table = nil | List<|self|>,
-	functions = nil,
-	table = nil | List<|self|>,
+}
+local type LAPIVariant = {
+	@Name = "LAPIVariant",
+	description = nil | string,
+	returns = nil | List<|LAPIType|>,
+	arguments = nil | List<|LAPIType|>,
 }
 local type LAPIFunction = {
 	@Name = "LAPIFunction",
 	name = string,
 	description = string,
-	variants = List<|
-		{
-			@Name = "Variant",
-			description = nil | string,
-			returns = nil | List<|LAPIType|>,
-			arguments = nil | List<|LAPIType|>,
-		}
-	|>,
+	variants = List<|LAPIVariant|>,
+}
+local type LAPIObject = {
+	@Name = "LAPIObject",
+	name = string,
+	description = string,
+	constructors = nil | List<|string|>,
+	supertypes = nil | List<|string|>,
+	functions = nil | List<|LAPIFunction|>,
 }
 local type LAPIEnum = {
 	@Name = "LAPIEnum",
@@ -37,282 +41,307 @@ local type LAPIModule = {
 	@Name = "LAPIModule",
 	name = string,
 	description = string,
-	types = List<|LAPIType|>,
+	types = nil | List<|LAPIObject|>,
 	functions = List<|LAPIFunction|>,
-	enums = List<|LAPIEnum|>,
+	enums = nil | List<|LAPIEnum|>,
 }
-local type LAPITable = LAPIType
 local type LoveApi = {
 	version = string,
 	functions = List<|LAPIFunction|>,
 	modules = List<|LAPIModule|>,
-	types = List<|LAPIType|>,
+	types = List<|LAPIObject|>,
 	callbacks = List<|LAPIFunction|>,
 }
-type LAPIType.functions = nil | List<|LAPIFunction|>
 
 if io.open("love-api/love_api.lua", "r") then
-	os.execute("git -C love-api pull")
+	os.execute("git -C love-api pull --quiet")
 else
-	os.execute("git clone git@github.com:love2d-community/love-api.git love-api")
+	os.execute("git clone --quiet --depth 1 https://github.com/love2d-community/love-api.git love-api")
 end
 
-local love_api: LoveApi = require("love-api.love_api")
-type love_api = LoveApi
-
-local function string_split(str: string, separator: string)
-	local tbl = {}
-	local current_pos = 1
-
-	for i = 1, #str do
-		local start_pos, end_pos = str:find(separator, current_pos, true)
-
-		if not start_pos or not end_pos then break end
-
-		tbl[i] = str:sub(current_pos, start_pos - 1)
-		current_pos = end_pos + 1
-	end
-
-	if current_pos > 1 then
-		tbl[#tbl + 1] = str:sub(current_pos)
-	else
-		tbl[1] = str
-	end
-
-	return tbl
-end
-
--- i prefix all types with I to avoid conflicts when defining functions like Entity(entindex) in the typesystem
-local code = {}
-local i = 1
-local e = function(str: string)
-	code[i] = str
-	i = i + 1
-end
-e("local type love = {}\n")
+local love_api = require("love-api.love_api") as LoveApi
+-- types love-api uses that are not objects or enums of love
+local builtin_types = {
+	["number"] = "number",
+	["string"] = "string",
+	["boolean"] = "boolean",
+	["nil"] = "nil",
+	["any"] = "any",
+	["table"] = "Table",
+	["function"] = "Function",
+	["cdata"] = "cdata",
+	["light userdata"] = "userdata",
+	["Variant"] = "any",
+	-- a table described in the wiki text of love.graphics.setCanvas only
+	["RenderTargetSetup"] = "any",
+	["tables and strings"] = "Table | string",
+}
 local known_types: Map<|string, true|> = {}
-local emit_type
+local objects: Map<|string, LAPIObject|> = {}
+local code: List<|string|> = {}
 
-local function emit_table(info: List<|LAPITable|>)
+local function e(str: string)
+	code[#code + 1] = str
+end
+
+local emit_type: function=(LAPIType, boolean)>()
+
+local function emit_type_name(name: string)
+	local builtin = builtin_types[name]
+
+	if builtin then
+		e(builtin)
+	elseif known_types[name] then
+		e(name)
+	elseif name:find(" or ", nil, true) then
+		local i = 1
+
+		for part in (name .. " or "):gmatch("(.-) or ") do
+			if i > 1 then e(" | ") end
+
+			emit_type_name(part)
+			i = i + 1
+		end
+	else
+		error("unknown love-api type " .. name)
+	end
+end
+
+-- a table is a list up to and including a field named "...", named fields after it are the fields of the table
+-- the fields of a table given as an argument are optional when any of them is: it is a table of options
+local function emit_table(fields: List<|LAPIType|>, is_argument: boolean)
+	local list_end = 0
+
+	for i, field in ipairs(fields) do
+		if field.name == "..." then list_end = i end
+	end
+
+	local options = false
+
+	if is_argument then
+		for _, field in ipairs(fields) do
+			if field.default then options = true end
+		end
+	end
+
 	e("{")
 
-	for i, v in ipairs(info) do
-		if v.name and not tonumber(v.name) and v.name ~= "..." then -- TODO
-			e(v.name .. " = ")
-			emit_type(v)
-		else
-			emit_type(v)
+	if list_end > 0 then
+		e("[number] = ")
+		local seen: Map<|string, true|> = {}
+		local i = 1
+
+		for index = 1, list_end do
+			local field = fields[index]
+
+			if field and not seen[field.type] then
+				seen[field.type] = true
+
+				if i > 1 then e(" | ") end
+
+				emit_type(field, is_argument)
+				i = i + 1
+			end
 		end
 
 		e(", ")
 	end
 
+	for index = list_end + 1, #fields do
+		local field = fields[index]
+
+		if field then
+			local name = field.name
+
+			if name and not tonumber(name) then e(name .. " = ") end
+
+			emit_type(field, is_argument)
+
+			if options and not field.default then e(" | nil") end
+
+			e(", ")
+		end
+	end
+
 	e("}")
 end
 
-function emit_type(t: LAPIType): nil
-	if t.type == "RenderTargetSetup" then -- TODO
-		e("any")
-	elseif t.type == "tables and strings" then -- TODO
-		e("(Table | string)")
-	elseif t.name == "..." then
-		e("...") --
-		emit_type({type = t.type})
-	elseif t.type:find(" or ", nil, true) then
-		local tbl = string_split(t.type, " or ")
+function emit_type(t: LAPIType, is_argument: boolean)
+	local fields = t.table
 
-		for i, v in ipairs(tbl) do
-			emit_type{
-				type = v,
-			}
-
-			if i ~= #tbl then e(" | ") end
-		end
-	elseif
-		t.type == "number" or
-		t.type == "string" or
-		t.type == "boolean" or
-		t.type == "nil" or
-		t.type == "any"
-	then
-		e(t.type)
-	elseif t.type == "Variant" then
-		e("any")
-	elseif t.type == "table" and t.name == "format" then
-		e("Table") -- TODO
-	elseif t.type == "table" then
-		local TYPE_TODO = t.table
-
-		if TYPE_TODO then emit_table(TYPE_TODO) else e("Table") end
-	elseif t.type == "cdata" then
-		e("cdata")
-	elseif t.type == "function" then
-		e("Function")
-	elseif t.type == "light userdata" then
-		e("userdata")
-	elseif known_types[t.type] then
-		e(t.type)
+	if t.type == "table" and fields then
+		emit_table(fields, is_argument)
 	else
-		print("NYI " .. t.type)
-		e("any")
+		emit_type_name(t.type)
 	end
 
 	if t.default then e(" | nil") end
 end
 
-local function emit_tuple(tuple: List<|LAPIType|>)
-	for i, t in ipairs(tuple) do
-		emit_type(t)
+local function emit_tuple(tuple: List<|LAPIType|>, is_argument: boolean, i: number)
+	for _, t in ipairs(tuple) do
+		if i > 1 then e(", ") end
 
-		if i ~= #tuple then e(", ") end
-	end
-end
+		if t.name == "..." then
+			e("...(")
+			emit_type_name(t.type)
+			e(")")
+		else
+			emit_type(t, is_argument)
 
-local function emit_function_variant(func: LAPIFunction.variants[number] ~ nil, self: nil | string)
-	e("function=(")
-
-	if self then
-		e(self)
-
-		if func.arguments then e(", ") end
-	end
-
-	if func.arguments then emit_tuple(func.arguments) end
-
-	e(")>(")
-
-	if func.returns then emit_tuple(func.returns) end
-
-	e(")")
-end
-
-local function emit_function(func_info: LAPIFunction, self: nil | string)
-	local variants = func_info.variants
-
-	for i, variant in ipairs(func_info.variants) do
-		emit_function_variant(variant, self)
-
-		if i ~= #variants then e("|") end
-	end
-
-	e("\n")
-end
-
-local function emit_type_declaration(info: LAPIType)
-	e("local type " .. info.name .. " = {}" .. "\n")
-	e("type " .. info.name .. ".__index = " .. info.name .. "\n")
-	e("type " .. info.name .. ".@MetaTable = " .. info.name .. "\n")
-	e("type " .. info.name .. ".@Name = \"" .. info.name .. "\"\n")
-	known_types[info.name] = true
-end
-
-local function emit_type_body(info: LAPIType)
-	local supertypes = info.supertypes
-
-	if supertypes then
-		local TYPE_TODO = supertypes[1]
-
-		if TYPE_TODO then
-			e("type " .. info.name .. ".@BaseTable = " .. TYPE_TODO .. "\n")
+			-- love-api has no field for what may be nil, only the description says it
+			if not is_argument and t.description and t.description:find("%f[%w]nil%f[%W]") then
+				e(" | nil")
+			end
 		end
-	end
 
-	for _, func_info in ipairs(info.functions) do
-		e("type " .. info.name .. "." .. func_info.name .. " = ")
-		emit_function(func_info, info.name)
+		i = i + 1
+	end
+end
+
+local function emit_function(func_info: LAPIFunction, self_type: nil | string)
+	for i, variant in ipairs(func_info.variants) do
+		if i > 1 then e(" | ") end
+
+		e("function=(")
+
+		if self_type then e(self_type) end
+
+		local arguments = variant.arguments
+
+		if arguments then emit_tuple(arguments, true, self_type and 2 or 1) end
+
+		e(")>(")
+		local returns = variant.returns
+
+		if returns then emit_tuple(returns, false, 1) end
+
+		e(")")
 	end
 
 	e("\n")
 end
 
 local function emit_enum(info: LAPIEnum)
-	e("local type " .. info.name .. " =\n\t")
+	e("local type " .. info.name .. " = ")
 
 	for i, constant in ipairs(info.constants) do
-		-- TODO: proper escape
-		if info.name == "KeyConstant" or info.name == "Scancode" then
-			if constant.name == "]" then
-				e("\"" .. constant.name .. "\"")
-			else
-				e("[[" .. constant.name .. "]]")
-			end
-		else
-			e("\"" .. constant.name .. "\"")
-		end
+		if i > 1 then e(" | ") end
 
-		if i ~= #info.constants then e("\n\t| ") end
+		e(string.format("%q", constant.name))
 	end
 
 	e("\n")
 	known_types[info.name] = true
 end
 
-do
-	for _, module in ipairs(love_api.modules) do
-		for _, info in ipairs(module.enums) do
+local function emit_object_declaration(info: LAPIObject)
+	local name = info.name
+	e("local type " .. name .. " = {}\n")
+	e("type " .. name .. ".@Name = \"" .. name .. "\"\n")
+	e("type " .. name .. ".@MetaTable = " .. name .. "\n")
+	e("type " .. name .. ".__index = " .. name .. "\n")
+	known_types[name] = true
+	objects[name] = info
+end
+
+-- an object has the methods of all its supertypes, with itself as self, so it can be given where a supertype is expected
+local function emit_object_methods(info: LAPIObject)
+	local name = info.name
+	local done: Map<|string, true|> = {}
+
+	local function emit_methods(from: LAPIObject)
+		local functions = from.functions
+
+		if not functions then return end
+
+		for _, func_info in ipairs(functions) do
+			if not done[func_info.name] then
+				done[func_info.name] = true
+				e("type " .. name .. "." .. func_info.name .. " = ")
+				emit_function(func_info, name)
+			end
+		end
+	end
+
+	emit_methods(info)
+	local supertypes = info.supertypes
+
+	if supertypes then
+		for _, supertype in ipairs(supertypes) do
+			local super = objects[supertype]
+
+			if super then emit_methods(super) end
+		end
+	end
+
+	e("\n")
+end
+
+e("-- generated by build_api.nlua from love-api " .. love_api.version .. ", do not edit\n")
+e("local type love = {}\n")
+
+for _, module in ipairs(love_api.modules) do
+	local enums = module.enums
+
+	if enums then
+		for _, info in ipairs(enums) do
 			emit_enum(info)
 		end
 	end
 end
 
-do
-	for _, info in ipairs(love_api.types) do
-		emit_type_declaration(info)
-	end
+local all_objects: List<|LAPIObject|> = {}
 
-	for _, module in ipairs(love_api.modules) do
-		for _, info in ipairs(module.types) do
-			emit_type_declaration(info)
-		end
-	end
+for _, info in ipairs(love_api.types) do
+	all_objects[#all_objects + 1] = info
+end
 
-	for _, info in ipairs(love_api.types) do
-		emit_type_body(info)
-	end
+for _, module in ipairs(love_api.modules) do
+	local types = module.types
 
-	for _, module in ipairs(love_api.modules) do
-		for _, info in ipairs(module.types) do
-			emit_type_body(info)
+	if types then
+		for _, info in ipairs(types) do
+			all_objects[#all_objects + 1] = info
 		end
 	end
 end
 
-do
-	for _, info in ipairs(love_api.functions) do
-		e("type love." .. info.name .. " = ")
+for _, info in ipairs(all_objects) do
+	emit_object_declaration(info)
+end
+
+for _, info in ipairs(all_objects) do
+	emit_object_methods(info)
+end
+
+for _, info in ipairs(love_api.functions) do
+	e("type love." .. info.name .. " = ")
+	emit_function(info)
+end
+
+for _, info in ipairs(love_api.callbacks) do
+	e("type love." .. info.name .. " = ")
+	emit_function(info)
+end
+
+for _, module in ipairs(love_api.modules) do
+	e("type love." .. module.name .. " = {}\n")
+
+	for _, info in ipairs(module.functions) do
+		e("type love." .. module.name .. "." .. info.name .. " = ")
 		emit_function(info)
-		e("\n")
-	end
-
-	for _, info in ipairs(love_api.callbacks) do
-		e("type love." .. info.name .. " = ")
-		emit_function(info)
-		e("\n")
-	end
-
-	for _, module in ipairs(love_api.modules) do
-		e("type love." .. module.name .. " = {}")
-		e("\n")
-
-		for _, info in ipairs(module.functions) do
-			e("type love." .. module.name .. "." .. info.name .. " = ")
-			emit_function(info)
-		end
-
-		e("\n")
 	end
 end
 
+-- assigning a field love does not have is a typo of a callback name
 e([[type love.@MetaTable = {
-    __newindex = function(_, key: ref any) 
-        if not love[key] then
-            type_error("bad!", 2) 
-        end
-    end
-}]])
-e("return love")
-code = table.concat(code)
--- pixvis and "sensor is never defined on the wiki as a class
+	__newindex = function(_, key: ref any)
+		if not love[key] then type_error("love has no field " .. tostring(key), 2) end
+	end,
+}
+return love
+]])
 local f = assert(io.open("src/love_api.nlua", "w"))
-f:write(code)
+f:write(table.concat(code))
 f:close()

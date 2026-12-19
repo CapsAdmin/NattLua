@@ -1,15 +1,10 @@
-This a löve example written in Nattlua (lua with a typesystem and some other things)
+A [LÖVE](https://love2d.org) 11.5 example written in NattLua. `src/main.nlua` finds the way out of a maze and draws an arrow on each cell pointing along it.
 
-First clone [nattlua](https://github.com/CapsAdmin/NattLua) somewhere and run
-```
-luajit build.lua
-sudo cp build_output.lua /usr/local/bin/nattlua
-```
+From this folder:
 
-Then you can run the following commands:
+* `luajit ../../../nattlua.lua check` type checks the game from `src/main.nlua`
+* `luajit ../../../nattlua.lua build src/main.nlua dist/main.lua` builds the game into one Lua file without the types
+* `love dist` runs it (on NixOS: `nix-shell -p love --run "love dist"`)
+* `luajit ../../../nattlua.lua run build_api.nlua` clones or updates [love-api](https://github.com/love2d-community/love-api) into `love-api/` and generates the types of LÖVE in `src/love_api.nlua` from it
 
-* `nattlua build-api` build and update love type defintions from https://github.com/love2d-community/love-api
-* `nattlua build` build dist/main.lua from src/main.nlua
-* `nattlua run` run the output with love
-
-running `nattlua build` will build `dist/main.lua` which is a single lua file based on the imports of `src/main.nlua` and type information stripped.
+While the game runs, it reloads `dist/main.lua` when it changes, so building again updates the running game.
