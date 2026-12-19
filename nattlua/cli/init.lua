@@ -843,9 +843,10 @@ function cli.get_files(tbl--[[#: AnyTable]])--[[#: List<|string|>]]
 		end
 	else
 		local files = assert(fs.get_files(tbl.path))
+		local directory = tbl.path:sub(-1) == "/" and tbl.path or tbl.path .. "/"
 
 		for _, path in ipairs(files) do
-			path = tbl.path .. path
+			path = directory .. path
 
 			if is_ext_allowed(path) and is_path_allowed(path) then
 				table.insert(out, path)

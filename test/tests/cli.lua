@@ -288,3 +288,14 @@ test(
 	setup,
 	teardown
 )
+
+test(
+	"the files of a directory are found with or without a slash at the end of it",
+	function()
+		local expected = TEST_DIR .. "/sample.nlua"
+		equal(table.concat(cli.get_files{path = TEST_DIR, ext = {".nlua"}}, ";"), expected)
+		equal(table.concat(cli.get_files{path = TEST_DIR .. "/", ext = {".nlua"}}, ";"), expected)
+	end,
+	setup,
+	teardown
+)
