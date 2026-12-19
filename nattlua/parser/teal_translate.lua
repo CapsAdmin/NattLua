@@ -116,7 +116,7 @@ local function replace_node(old--[[#: any]], new--[[#: Node]])
 
 	old.parent = parent
 
-	if comma then old.tokens[","] = comma end
+	if comma then old:SetToken(",", comma) end
 
 	if type(lparen) == "table" and lparen[1] then
 		local lparens = type(old.tokens["("]) == "table" and old.tokens["("] or {}
@@ -130,8 +130,8 @@ local function replace_node(old--[[#: any]], new--[[#: Node]])
 			table_insert(rparens, tk)
 		end
 
-		old.tokens["("] = lparens
-		old.tokens[")"] = rparens
+		old:SetToken("(", lparens)
+		old:SetToken(")", rparens)
 	end
 
 	for k, v in pairs(old) do

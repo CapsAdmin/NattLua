@@ -592,7 +592,7 @@ return function()
 
 			if not self:IsToken(",") then break end
 
-			node.tokens[","] = self:ExpectTokenValue(",")
+			node:SetToken(",", self:ExpectTokenValue(","))
 		end
 
 		return out
@@ -616,7 +616,7 @@ return function()
 
 			if not self:IsToken(",") then break end
 
-			node.tokens[","] = self:ExpectTokenValue(",")
+			node:SetToken(",", self:ExpectTokenValue(","))
 		end
 
 		return out
@@ -638,7 +638,7 @@ return function()
 
 			if not self:IsToken(",") then break end
 
-			node.tokens[","] = self:ExpectTokenValue(",")
+			node:SetToken(",", self:ExpectTokenValue(","))
 		end
 
 		return out

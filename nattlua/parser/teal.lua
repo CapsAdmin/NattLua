@@ -288,11 +288,11 @@ return function(META--[[#: ref any]])
 			local node = self:StartNode("expression_value")
 			node.is_identifier = true
 			node.value = self:NewToken("letter", arg.name)
-			node.tokens[":"] = self:NewToken("symbol", ":")
+			node:SetToken(":", self:NewToken("symbol", ":"))
 			node.type_expression = self:NewTealTypeNode(arg.constraint or {kind = "nominal", names = {"any"}}, start)
 			node = self:EndNode(node)
 
-			if out[1] then out[#out].tokens[","] = self:NewToken("symbol", ",") end
+			if out[1] then out[#out]:SetToken(",", self:NewToken("symbol", ",")) end
 
 			table_insert(out, node)
 		end
@@ -312,7 +312,7 @@ return function(META--[[#: ref any]])
 				typ = {kind = "nilable", type = typ}
 			end
 
-			if out[1] then out[#out].tokens[","] = self:NewToken("symbol", ",") end
+			if out[1] then out[#out]:SetToken(",", self:NewToken("symbol", ",")) end
 
 			table_insert(out, self:NewTealTypeNode(typ, start))
 		end
@@ -323,7 +323,7 @@ return function(META--[[#: ref any]])
 	function META:ParseTealIsExpression(left--[[#: Node]])--[[#: Node]]
 		self.teal_used = true
 		local node = self:StartNode("expression_teal_is", left)
-		node.tokens["is"] = self:ExpectTokenValue("is")
+		node:SetToken("is", self:ExpectTokenValue("is"))
 		node.left = left
 		left.parent = node
 		local start = self:GetToken()
@@ -463,7 +463,7 @@ return function(META--[[#: ref any]])
 	end
 
 	function META:ParseTealMacroexpBody(node--[[#: Node]])--[[#: Node]]
-		node.tokens["macroexp"] = self:ExpectTokenValue("macroexp")
+		node:SetToken("macroexp", self:ExpectTokenValue("macroexp"))
 
 		if self:IsTokenType("letter") then
 			node.name = self:ExpectTokenType("letter"):GetValueString()

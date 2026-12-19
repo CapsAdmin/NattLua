@@ -147,13 +147,7 @@ local all_nodes = {
 			type_expression = false--[[# as false | Node]],
 			key_expression = false--[[# as Node]],
 			spread = false--[[# as false | Node]],
-			tokens = {
-				["]"] = false--[[# as Token]],
-				["="] = false--[[# as Token]],
-				[":"] = false--[[# as false | Token]],
-				["["] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["sub_statement_table_index_value"] = function()
@@ -168,9 +162,7 @@ local all_nodes = {
 			value_expression = false--[[# as false | Node]],
 			spread = false--[[# as false | Node]],
 			key = false--[[# as number]],
-			tokens = {
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["sub_statement_table_key_value"] = function()
@@ -185,15 +177,7 @@ local all_nodes = {
 			value_expression = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
 			spread = false--[[# as false | Node]],
-			tokens = {
-				["readonly"] = false--[[# as false | Token]],
-				["{"] = false--[[# as false | Token]],
-				["}"] = false--[[# as false | Token]],
-				[":"] = false--[[# as false | Token]],
-				["="] = false--[[# as false | Token]],
-				["identifier"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_function"] = function()
@@ -212,19 +196,7 @@ local all_nodes = {
 			self_call = false--[[# as boolean]],
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["arguments_typesystem)"] = false--[[# as false | Token]],
-				["arguments_typesystem("] = false--[[# as false | Token]],
-				["function"] = false--[[# as Token]],
-				["end"] = false--[[# as Token]],
-				["arguments)"] = false--[[# as Token]],
-				["return:"] = false--[[# as false | Token]],
-				["arguments("] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_short_function"] = function()
@@ -245,16 +217,7 @@ local all_nodes = {
 			self_call = false--[[# as boolean]],
 			body_type = false--[[# as "block" | "expression"]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["||"] = false--[[# as false | Token]],
-				["->"] = false--[[# as Token]],
-				["|"] = false--[[# as false | Token]],
-				["do"] = false--[[# as false | Token]],
-				["end"] = false--[[# as false | Token]],
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_analyzer_function"] = function()
@@ -273,20 +236,7 @@ local all_nodes = {
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
 			self_call = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["arguments_typesystem)"] = false--[[# as false | Token]],
-				["arguments_typesystem("] = false--[[# as false | Token]],
-				["analyzer"] = false--[[# as Token]],
-				["function"] = false--[[# as Token]],
-				["arguments)"] = false--[[# as Token]],
-				["table"] = false,
-				["return:"] = false--[[# as false | Token]],
-				["arguments("] = false--[[# as Token]],
-				["end"] = false--[[# as Token]],
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_type_function"] = function()
@@ -304,20 +254,7 @@ local all_nodes = {
 			self_call = false--[[# as boolean]],
 			return_types = false--[[# as false | List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["!"] = false--[[# as false | Token]],
-				["arguments_typesystem)"] = false--[[# as false | Token]],
-				["arguments_typesystem("] = false--[[# as false | Token]],
-				["return:"] = false--[[# as false | Token]],
-				["function"] = false--[[# as Token]],
-				["arguments)"] = false--[[# as Token]],
-				["end"] = false--[[# as Token]],
-				["arguments("] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_function_signature"] = function()
@@ -333,21 +270,7 @@ local all_nodes = {
 			identifiers = false--[[# as List<|Node|>]],
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["<"] = false--[[# as false | Token]],
-				["="] = false--[[# as Token]],
-				["arguments("] = false--[[# as Token]],
-				["arguments)"] = false--[[# as Token]],
-				[">"] = false--[[# as Token]],
-				["return)"] = false--[[# as false | Token]],
-				["function"] = false--[[# as Token]],
-				[":"] = false--[[# as false | Token]],
-				["table"] = false,
-				["return("] = false--[[# as Token]],
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_attribute_expression"] = function()
@@ -361,15 +284,7 @@ local all_nodes = {
 			is_expression = true,
 			expression = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				[")"] = false--[[# as Token]],
-				["__attribute__"] = false--[[# as Token]],
-				["("] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_tuple"] = function()
@@ -383,14 +298,7 @@ local all_nodes = {
 			is_expression = true,
 			expressions = false--[[# as List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				[")"] = false--[[# as Token]],
-				["("] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_vararg"] = function()
@@ -404,14 +312,7 @@ local all_nodes = {
 			is_expression = true,
 			value = false--[[# as false | Node | Token]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["..."] = false--[[# as Token]],
-				[":"] = false--[[# as false | Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_empty_union"] = function()
@@ -424,13 +325,7 @@ local all_nodes = {
 			Code = false--[[# as Code]],
 			is_expression = true,
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["|"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_error"] = function()
@@ -442,7 +337,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			Code = false--[[# as Code]],
 			is_expression = true,
-			tokens = {},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_type_table"] = function()
@@ -457,15 +352,7 @@ local all_nodes = {
 			children = false--[[# as List<|Node|>]],
 			spread = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["}"] = false--[[# as Token]],
-				["separators"] = false--[[# as List<|Token|>]],
-				["{"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_prefix_operator"] = function()
@@ -480,13 +367,7 @@ local all_nodes = {
 			value = false--[[# as Token]],
 			right = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				[1] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_table"] = function()
@@ -503,15 +384,7 @@ local all_nodes = {
 			spread = false--[[# as boolean]],
 			is_dictionary = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["}"] = false--[[# as Token]],
-				["separators"] = false--[[# as List<|Token|>]],
-				["{"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_postfix_expression_index"] = function()
@@ -529,14 +402,7 @@ local all_nodes = {
 			safe_navigation = false--[[# as boolean]],
 			value = false--[[# as false | Token]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["]"] = false--[[# as Token]],
-				["["] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_postfix_call"] = function()
@@ -565,16 +431,7 @@ local all_nodes = {
 			safe_navigation = false--[[# as boolean]],
 			value = false--[[# as false | Token]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["call)"] = false--[[# as false | Token]],
-				["call_typesystem("] = false--[[# as false | Token]],
-				["call_typesystem)"] = false--[[# as false | Token]],
-				["table"] = false,
-				["call("] = false--[[# as false | Token]],
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_value"] = function()
@@ -596,15 +453,7 @@ local all_nodes = {
 			value = false--[[# as Token]],
 			self_call = false--[[# as boolean]],
 			is_left_assignment = false--[[# as boolean]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				[">"] = false--[[# as false | Token]],
-				["<"] = false--[[# as false | Token]],
-				[":"] = false--[[# as false | Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_union"] = function()
@@ -619,18 +468,7 @@ local all_nodes = {
 			fields = false--[[# as false | List<|Node|>]],
 			decls = false--[[# as false | List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				[","] = false--[[# as false | Token]],
-				[";"] = false--[[# as false | Token]],
-				["{"] = false--[[# as false | Token]],
-				["}"] = false--[[# as false | Token]],
-				["union"] = false--[[# as Token]],
-				["identifier"] = false--[[# as false | Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_typedef"] = function()
@@ -644,16 +482,7 @@ local all_nodes = {
 			is_expression = true,
 			decls = false--[[# as List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				[","] = false--[[# as false | Token]],
-				[";"] = false--[[# as false | Token]],
-				["potential_identifier"] = false--[[# as false | Token]],
-				["typedef"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_binary_operator"] = function()
@@ -671,12 +500,7 @@ local all_nodes = {
 			right = false--[[# as Node]],
 			safe_navigation = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_ternary"] = function()
@@ -692,14 +516,7 @@ local all_nodes = {
 			then_expr = false--[[# as Node]],
 			else_expr = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["?"] = false--[[# as Token]],
-				[":"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_dollar_sign"] = function()
@@ -712,13 +529,7 @@ local all_nodes = {
 			Code = false--[[# as Code]],
 			is_expression = true,
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["$"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_lsx"] = function()
@@ -734,18 +545,7 @@ local all_nodes = {
 			tag = false--[[# as Node]],
 			props = false--[[# as List<|Nodes["expression_table_spread"] | Nodes["sub_statement_table_key_value"]|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				[">"] = false--[[# as Token]],
-				["<"] = false--[[# as Token]],
-				["/"] = false--[[# as false | Token]],
-				["<2"] = false--[[# as false | Token]],
-				["type2"] = false--[[# as false | Token]],
-				[">2"] = false--[[# as false | Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_postfix_operator"] = function()
@@ -760,12 +560,7 @@ local all_nodes = {
 			left = false--[[# as Node]],
 			value = false--[[# as Token]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_table_spread"] = function()
@@ -779,15 +574,7 @@ local all_nodes = {
 			is_expression = true,
 			expression = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["}"] = false--[[# as false | Token]],
-				["{"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["..."] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_enum_field"] = function()
@@ -801,15 +588,7 @@ local all_nodes = {
 			is_expression = true,
 			expression = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				[","] = false--[[# as false | Token]],
-				["="] = false--[[# as false | Token]],
-				["identifier"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_enum"] = function()
@@ -824,18 +603,7 @@ local all_nodes = {
 			fields = false--[[# as false | List<|Node|>]],
 			decls = false--[[# as false | List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				[","] = false--[[# as false | Token]],
-				[";"] = false--[[# as false | Token]],
-				["enum"] = false--[[# as Token]],
-				["{"] = false--[[# as false | Token]],
-				["}"] = false--[[# as false | Token]],
-				["identifier"] = false--[[# as false | Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_struct"] = function()
@@ -850,18 +618,7 @@ local all_nodes = {
 			fields = false--[[# as false | List<|Node|>]],
 			decls = false--[[# as false | List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				[","] = false--[[# as false | Token]],
-				[";"] = false--[[# as false | Token]],
-				["struct"] = false--[[# as Token]],
-				["{"] = false--[[# as false | Token]],
-				["}"] = false--[[# as false | Token]],
-				["identifier"] = false--[[# as false | Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_c_declaration"] = function()
@@ -884,30 +641,7 @@ local all_nodes = {
 			multi_values = false--[[# as false | List<|Node|>]],
 			bitfield_expression = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				[","] = false--[[# as false | Token]],
-				[";"] = false--[[# as false | Token]],
-				["first_comma"] = false--[[# as false | Token]],
-				[":"] = false--[[# as false | Token]],
-				["="] = false--[[# as false | Token]],
-				["identifier_("] = false--[[# as false | Token]],
-				["identifier_)"] = false--[[# as false | Token]],
-				["arguments_("] = false--[[# as false | Token]],
-				["arguments_)"] = false--[[# as false | Token]],
-				["..."] = false--[[# as false | Token]],
-				["asm"] = false--[[# as false | Token]],
-				["table"] = false,
-				["asm_)"] = false--[[# as false | Token]],
-				["asm_string"] = false--[[# as false | Token]],
-				["asm_("] = false--[[# as false | Token]],
-				[")"] = false--[[# as false | Token]],
-				["potential_identifier"] = false--[[# as false | Token]],
-				["identifier"] = false--[[# as false | Token]],
-				["("] = false--[[# as false | Token]],
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_array"] = function()
@@ -921,18 +655,12 @@ local all_nodes = {
 			is_expression = true,
 			expression = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = {
-				["lsx{"] = false--[[# as false | Token]],
-				["lsx}"] = false--[[# as false | Token]],
-				["as"] = false--[[# as false | Token]],
-				["]"] = false--[[# as Token]],
-				["["] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_expression"] = function()
 		return {
+			tokens = false--[[# as any]],
 			Type = false--[[# as NodeKind]],
 			environment = false--[[# as "typesystem" | "runtime"]],
 			code_start = false--[[# as number]],
@@ -953,13 +681,7 @@ local all_nodes = {
 			Code = false--[[# as Code]],
 			is_statement = true,
 			value = false--[[# as Node]],
-			tokens = {
-				["call)"] = false--[[# as false | Token]],
-				["call_typesystem("] = false--[[# as false | Token]],
-				["call_typesystem)"] = false--[[# as false | Token]],
-				["table"] = false,
-				["call("] = false--[[# as false | Token]],
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_generic_for"] = function()
@@ -975,13 +697,7 @@ local all_nodes = {
 			expressions = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
 			on_pop = false,
-			tokens = {
-				["for"] = false--[[# as Token]],
-				["end"] = false--[[# as Token]],
-				["in"] = false--[[# as Token]],
-				["do"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_numeric_for"] = function()
@@ -997,13 +713,7 @@ local all_nodes = {
 			expressions = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
 			on_pop = false,
-			tokens = {
-				["for"] = false--[[# as Token]],
-				["="] = false--[[# as Token]],
-				["end"] = false--[[# as Token]],
-				["do"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_assignment"] = function()
@@ -1018,11 +728,7 @@ local all_nodes = {
 			left = false--[[# as List<|Node|>]],
 			right = false--[[# as false | List<|Node|>]],
 			is_compound_assignment = false--[[# as boolean]],
-			tokens = {
-				["type"] = false--[[# as false | Token]],
-				["table"] = false,
-				["="] = false--[[# as false | Token]],
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_local_assignment"] = function()
@@ -1036,13 +742,7 @@ local all_nodes = {
 			is_statement = true,
 			left = false--[[# as List<|ValueNode|>]],
 			right = false--[[# as false | List<|Node|>]],
-			tokens = {
-				["="] = false--[[# as false | Token]],
-				["type"] = false--[[# as false | Token]],
-				["local"] = false--[[# as false | Token]],
-				["const"] = false--[[# as false | Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_local_destructure_assignment"] = function()
@@ -1058,14 +758,7 @@ local all_nodes = {
 			default_comma = false--[[# as false | Token]],
 			left = false--[[# as List<|ValueNode|>]],
 			right = false--[[# as Node]],
-			tokens = {
-				["type"] = false--[[# as false | Token]],
-				["{"] = false--[[# as Token]],
-				["}"] = false--[[# as Token]],
-				["="] = false--[[# as Token]],
-				["local"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_if"] = function()
@@ -1079,12 +772,7 @@ local all_nodes = {
 			is_statement = true,
 			statements = false--[[# as List<|List<|Node|>|>]],
 			expressions = false--[[# as List<|Node|>]],
-			tokens = {
-				["then"] = false--[[# as List<|Token|>]],
-				["if/else/elseif"] = false--[[# as List<|Token|>]],
-				["end"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_break"] = function()
@@ -1096,10 +784,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			Code = false--[[# as Code]],
 			is_statement = true,
-			tokens = {
-				["break"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_continue"] = function()
@@ -1111,10 +796,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			Code = false--[[# as Code]],
 			is_statement = true,
-			tokens = {
-				["continue"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_do"] = function()
@@ -1127,11 +809,7 @@ local all_nodes = {
 			Code = false--[[# as Code]],
 			is_statement = true,
 			statements = false--[[# as List<|Node|>]],
-			tokens = {
-				["end"] = false--[[# as Token]],
-				["do"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	-- Teal syntax, until nattlua/parser/teal_translate.lua makes NattLua of it
@@ -1145,9 +823,7 @@ local all_nodes = {
 			Code = false--[[# as Code]],
 			is_expression = true,
 			teal = false--[[# as TealType]],
-			tokens = {
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["expression_teal_is"] = function()
@@ -1161,10 +837,7 @@ local all_nodes = {
 			is_expression = true,
 			left = false--[[# as Node]],
 			right = false--[[# as Node]],
-			tokens = {
-				["is"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_teal_type"] = function()
@@ -1190,9 +863,7 @@ local all_nodes = {
 			array = false--[[# as false | TealType]],
 			where = false--[[# as false | Node]],
 			userdata = false--[[# as boolean]],
-			tokens = {
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_teal_macroexp"] = function()
@@ -1209,10 +880,7 @@ local all_nodes = {
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
 			return_types = false--[[# as false | List<|Node|>]],
 			expression = false--[[# as Node]],
-			tokens = {
-				["macroexp"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_teal_global"] = function()
@@ -1226,9 +894,7 @@ local all_nodes = {
 			is_statement = true,
 			left = false--[[# as List<|Node|>]],
 			right = false--[[# as false | List<|Node|>]],
-			tokens = {
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_shebang"] = function()
@@ -1240,10 +906,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			Code = false--[[# as Code]],
 			is_statement = true,
-			tokens = {
-				["shebang"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_repeat"] = function()
@@ -1258,11 +921,7 @@ local all_nodes = {
 			statements = false--[[# as List<|Node|>]],
 			expression = false--[[# as Node]],
 			on_pop = false,
-			tokens = {
-				["until"] = false--[[# as Token]],
-				["repeat"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_return"] = function()
@@ -1275,10 +934,7 @@ local all_nodes = {
 			Code = false--[[# as Code]],
 			is_statement = true,
 			expressions = false--[[# as List<|Node|>]],
-			tokens = {
-				["return"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_goto_label"] = function()
@@ -1290,11 +946,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			Code = false--[[# as Code]],
 			is_statement = true,
-			tokens = {
-				["::"] = false--[[# as Token]],
-				["identifier"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_while"] = function()
@@ -1309,12 +961,7 @@ local all_nodes = {
 			statements = false--[[# as List<|Node|>]],
 			expression = false--[[# as Node]],
 			on_pop = false,
-			tokens = {
-				["while"] = false--[[# as Token]],
-				["table"] = false,
-				["do"] = false--[[# as Token]],
-				["end"] = false--[[# as Token]],
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_goto"] = function()
@@ -1326,11 +973,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			Code = false--[[# as Code]],
 			is_statement = true,
-			tokens = {
-				["goto"] = false--[[# as Token]],
-				["identifier"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_destructure_assignment"] = function()
@@ -1346,12 +989,7 @@ local all_nodes = {
 			left = false--[[# as List<|ValueNode|>]],
 			right = false--[[# as Node]],
 			default_comma = false--[[# as false | Token]],
-			tokens = {
-				["}"] = false--[[# as Token]],
-				["table"] = false,
-				["{"] = false--[[# as Token]],
-				["="] = false--[[# as Token]],
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_semicolon"] = function()
@@ -1363,10 +1001,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			Code = false--[[# as Code]],
 			is_statement = true,
-			tokens = {
-				[";"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_analyzer_debug_code"] = function()
@@ -1380,9 +1015,7 @@ local all_nodes = {
 			is_statement = true,
 			lua_code = false--[[# as Node]],
 			compiled_function = false,
-			tokens = {
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_parser_debug_code"] = function()
@@ -1395,9 +1028,7 @@ local all_nodes = {
 			Code = false--[[# as Code]],
 			is_statement = true,
 			lua_code = false--[[# as Node]],
-			tokens = {
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_end_of_file"] = function()
@@ -1409,10 +1040,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			Code = false--[[# as Code]],
 			is_statement = true,
-			tokens = {
-				["end_of_file"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_error"] = function()
@@ -1424,7 +1052,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			Code = false--[[# as Code]],
 			is_statement = true,
-			tokens = {},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_root"] = function()
@@ -1445,11 +1073,7 @@ local all_nodes = {
 			imported = false--[[# as false | Map<|string, Node | false|>]],
 			lexer_tokens = false--[[# as false | List<|Token|>]],
 			environments_override = false,
-			tokens = {
-				["shebang"] = false--[[# as false | Token]],
-				["eof"] = false--[[# as false | Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_local_analyzer_function"] = function()
@@ -1467,19 +1091,7 @@ local all_nodes = {
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
 			identifiers = false--[[# as List<|Node|>]],
 			self_call = false--[[# as boolean]],
-			tokens = {
-				["arguments_typesystem)"] = false--[[# as false | Token]],
-				["arguments_typesystem("] = false--[[# as false | Token]],
-				["return:"] = false--[[# as false | Token]],
-				["arguments("] = false--[[# as Token]],
-				["arguments)"] = false--[[# as Token]],
-				["analyzer"] = false--[[# as Token]],
-				["function"] = false--[[# as Token]],
-				["end"] = false--[[# as Token]],
-				["local"] = false--[[# as Token]],
-				["identifier"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_local_function"] = function()
@@ -1497,19 +1109,7 @@ local all_nodes = {
 			environments_override = false,
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
 			self_call = false--[[# as boolean]],
-			tokens = {
-				["const"] = false--[[# as false | Token]],
-				["arguments_typesystem)"] = false--[[# as false | Token]],
-				["arguments_typesystem("] = false--[[# as false | Token]],
-				["table"] = false,
-				["arguments)"] = false--[[# as Token]],
-				["function"] = false--[[# as Token]],
-				["arguments("] = false--[[# as Token]],
-				["local"] = false--[[# as false | Token]],
-				["return:"] = false--[[# as false | Token]],
-				["identifier"] = false--[[# as Token]],
-				["end"] = false--[[# as Token]],
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_function"] = function()
@@ -1528,17 +1128,7 @@ local all_nodes = {
 			identifiers = false--[[# as List<|ValueNode|>]],
 			environments_override = false,
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
-			tokens = {
-				["!"] = false--[[# as false | Token]],
-				["arguments_typesystem)"] = false--[[# as false | Token]],
-				["arguments_typesystem("] = false--[[# as false | Token]],
-				["function"] = false--[[# as Token]],
-				["end"] = false--[[# as Token]],
-				["arguments)"] = false--[[# as Token]],
-				["return:"] = false--[[# as false | Token]],
-				["arguments("] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_local_type_function"] = function()
@@ -1555,19 +1145,7 @@ local all_nodes = {
 			statements = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
 			self_call = false--[[# as boolean]],
-			tokens = {
-				["!"] = false--[[# as false | Token]],
-				["arguments_typesystem("] = false--[[# as false | Token]],
-				["arguments_typesystem)"] = false--[[# as false | Token]],
-				["return:"] = false--[[# as false | Token]],
-				["arguments("] = false--[[# as Token]],
-				["arguments)"] = false--[[# as Token]],
-				["function"] = false--[[# as Token]],
-				["end"] = false--[[# as Token]],
-				["identifier"] = false--[[# as Token]],
-				["local"] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_analyzer_function"] = function()
@@ -1586,18 +1164,7 @@ local all_nodes = {
 			expression = false--[[# as ValueNode | BinaryOperatorNode]],
 			identifiers = false--[[# as List<|Node|>]],
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
-			tokens = {
-				["arguments_typesystem)"] = false--[[# as false | Token]],
-				["arguments_typesystem("] = false--[[# as false | Token]],
-				["^"] = false--[[# as false | Token]],
-				["analyzer"] = false--[[# as Token]],
-				["function"] = false--[[# as Token]],
-				["table"] = false,
-				["arguments)"] = false--[[# as Token]],
-				["return:"] = false--[[# as false | Token]],
-				["arguments("] = false--[[# as Token]],
-				["end"] = false--[[# as Token]],
-			},
+			tokens = false--[[# as any]],
 		}
 	end,
 	["statement_type_function"] = function()
@@ -1615,17 +1182,656 @@ local all_nodes = {
 			identifiers = false--[[# as List<|ValueNode|>]],
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
 			return_types = false--[[# as false | List<|Node|>]],
-			tokens = {
-				["!"] = false--[[# as false | Token]],
-				["return:"] = false--[[# as false | Token]],
-				["arguments)"] = false--[[# as Token]],
-				["function"] = false--[[# as Token]],
-				["arguments_typesystem("] = false--[[# as false | Token]],
-				["arguments_typesystem)"] = false--[[# as false | Token]],
-				["end"] = false--[[# as Token]],
-				["arguments("] = false--[[# as Token]],
-				["table"] = false,
-			},
+			tokens = false--[[# as any]],
+		}
+	end,
+}
+-- the tokens of each kind of node, made when the parser sets the first one. Most nodes have none, which share
+-- empty_tokens
+local all_tokens = {
+	["sub_statement_table_expression_value"] = function()
+		return {
+			["]"] = false--[[# as Token]],
+			["="] = false--[[# as Token]],
+			[":"] = false--[[# as false | Token]],
+			["["] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["sub_statement_table_index_value"] = function()
+		return {
+			["table"] = false,
+		}
+	end,
+	["sub_statement_table_key_value"] = function()
+		return {
+			["readonly"] = false--[[# as false | Token]],
+			["{"] = false--[[# as false | Token]],
+			["}"] = false--[[# as false | Token]],
+			[":"] = false--[[# as false | Token]],
+			["="] = false--[[# as false | Token]],
+			["identifier"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_function"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["arguments_typesystem)"] = false--[[# as false | Token]],
+			["arguments_typesystem("] = false--[[# as false | Token]],
+			["function"] = false--[[# as Token]],
+			["end"] = false--[[# as Token]],
+			["arguments)"] = false--[[# as Token]],
+			["return:"] = false--[[# as false | Token]],
+			["arguments("] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_short_function"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["||"] = false--[[# as false | Token]],
+			["->"] = false--[[# as Token]],
+			["|"] = false--[[# as false | Token]],
+			["do"] = false--[[# as false | Token]],
+			["end"] = false--[[# as false | Token]],
+		}
+	end,
+	["expression_analyzer_function"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["arguments_typesystem)"] = false--[[# as false | Token]],
+			["arguments_typesystem("] = false--[[# as false | Token]],
+			["analyzer"] = false--[[# as Token]],
+			["function"] = false--[[# as Token]],
+			["arguments)"] = false--[[# as Token]],
+			["table"] = false,
+			["return:"] = false--[[# as false | Token]],
+			["arguments("] = false--[[# as Token]],
+			["end"] = false--[[# as Token]],
+		}
+	end,
+	["expression_type_function"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["!"] = false--[[# as false | Token]],
+			["arguments_typesystem)"] = false--[[# as false | Token]],
+			["arguments_typesystem("] = false--[[# as false | Token]],
+			["return:"] = false--[[# as false | Token]],
+			["function"] = false--[[# as Token]],
+			["arguments)"] = false--[[# as Token]],
+			["end"] = false--[[# as Token]],
+			["arguments("] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_function_signature"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["<"] = false--[[# as false | Token]],
+			["="] = false--[[# as Token]],
+			["arguments("] = false--[[# as Token]],
+			["arguments)"] = false--[[# as Token]],
+			[">"] = false--[[# as Token]],
+			["return)"] = false--[[# as false | Token]],
+			["function"] = false--[[# as Token]],
+			[":"] = false--[[# as false | Token]],
+			["table"] = false,
+			["return("] = false--[[# as Token]],
+		}
+	end,
+	["expression_attribute_expression"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			[")"] = false--[[# as Token]],
+			["__attribute__"] = false--[[# as Token]],
+			["("] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_tuple"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			[")"] = false--[[# as Token]],
+			["("] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_vararg"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["..."] = false--[[# as Token]],
+			[":"] = false--[[# as false | Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_empty_union"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["|"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_error"] = function()
+		return {}
+	end,
+	["expression_type_table"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["}"] = false--[[# as Token]],
+			["separators"] = false--[[# as List<|Token|>]],
+			["{"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_prefix_operator"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			[1] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_table"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["}"] = false--[[# as Token]],
+			["separators"] = false--[[# as List<|Token|>]],
+			["{"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_postfix_expression_index"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["]"] = false--[[# as Token]],
+			["["] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_postfix_call"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["call)"] = false--[[# as false | Token]],
+			["call_typesystem("] = false--[[# as false | Token]],
+			["call_typesystem)"] = false--[[# as false | Token]],
+			["table"] = false,
+			["call("] = false--[[# as false | Token]],
+		}
+	end,
+	["expression_value"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			[">"] = false--[[# as false | Token]],
+			["<"] = false--[[# as false | Token]],
+			[":"] = false--[[# as false | Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_union"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			[","] = false--[[# as false | Token]],
+			[";"] = false--[[# as false | Token]],
+			["{"] = false--[[# as false | Token]],
+			["}"] = false--[[# as false | Token]],
+			["union"] = false--[[# as Token]],
+			["identifier"] = false--[[# as false | Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_typedef"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			[","] = false--[[# as false | Token]],
+			[";"] = false--[[# as false | Token]],
+			["potential_identifier"] = false--[[# as false | Token]],
+			["typedef"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_binary_operator"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_ternary"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["?"] = false--[[# as Token]],
+			[":"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_dollar_sign"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["$"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_lsx"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			[">"] = false--[[# as Token]],
+			["<"] = false--[[# as Token]],
+			["/"] = false--[[# as false | Token]],
+			["<2"] = false--[[# as false | Token]],
+			["type2"] = false--[[# as false | Token]],
+			[">2"] = false--[[# as false | Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_postfix_operator"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_table_spread"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["}"] = false--[[# as false | Token]],
+			["{"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["..."] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_enum_field"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			[","] = false--[[# as false | Token]],
+			["="] = false--[[# as false | Token]],
+			["identifier"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_enum"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			[","] = false--[[# as false | Token]],
+			[";"] = false--[[# as false | Token]],
+			["enum"] = false--[[# as Token]],
+			["{"] = false--[[# as false | Token]],
+			["}"] = false--[[# as false | Token]],
+			["identifier"] = false--[[# as false | Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_struct"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			[","] = false--[[# as false | Token]],
+			[";"] = false--[[# as false | Token]],
+			["struct"] = false--[[# as Token]],
+			["{"] = false--[[# as false | Token]],
+			["}"] = false--[[# as false | Token]],
+			["identifier"] = false--[[# as false | Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_c_declaration"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			[","] = false--[[# as false | Token]],
+			[";"] = false--[[# as false | Token]],
+			["first_comma"] = false--[[# as false | Token]],
+			[":"] = false--[[# as false | Token]],
+			["="] = false--[[# as false | Token]],
+			["identifier_("] = false--[[# as false | Token]],
+			["identifier_)"] = false--[[# as false | Token]],
+			["arguments_("] = false--[[# as false | Token]],
+			["arguments_)"] = false--[[# as false | Token]],
+			["..."] = false--[[# as false | Token]],
+			["asm"] = false--[[# as false | Token]],
+			["table"] = false,
+			["asm_)"] = false--[[# as false | Token]],
+			["asm_string"] = false--[[# as false | Token]],
+			["asm_("] = false--[[# as false | Token]],
+			[")"] = false--[[# as false | Token]],
+			["potential_identifier"] = false--[[# as false | Token]],
+			["identifier"] = false--[[# as false | Token]],
+			["("] = false--[[# as false | Token]],
+		}
+	end,
+	["expression_array"] = function()
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+			["]"] = false--[[# as Token]],
+			["["] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_expression"] = function()
+		return {}
+	end,
+	["statement_call_expression"] = function()
+		return {
+			["call)"] = false--[[# as false | Token]],
+			["call_typesystem("] = false--[[# as false | Token]],
+			["call_typesystem)"] = false--[[# as false | Token]],
+			["table"] = false,
+			["call("] = false--[[# as false | Token]],
+		}
+	end,
+	["statement_generic_for"] = function()
+		return {
+			["for"] = false--[[# as Token]],
+			["end"] = false--[[# as Token]],
+			["in"] = false--[[# as Token]],
+			["do"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_numeric_for"] = function()
+		return {
+			["for"] = false--[[# as Token]],
+			["="] = false--[[# as Token]],
+			["end"] = false--[[# as Token]],
+			["do"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_assignment"] = function()
+		return {
+			["type"] = false--[[# as false | Token]],
+			["table"] = false,
+			["="] = false--[[# as false | Token]],
+		}
+	end,
+	["statement_local_assignment"] = function()
+		return {
+			["="] = false--[[# as false | Token]],
+			["type"] = false--[[# as false | Token]],
+			["local"] = false--[[# as false | Token]],
+			["const"] = false--[[# as false | Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_local_destructure_assignment"] = function()
+		return {
+			["type"] = false--[[# as false | Token]],
+			["{"] = false--[[# as Token]],
+			["}"] = false--[[# as Token]],
+			["="] = false--[[# as Token]],
+			["local"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_if"] = function()
+		return {
+			["then"] = false--[[# as List<|Token|>]],
+			["if/else/elseif"] = false--[[# as List<|Token|>]],
+			["end"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_break"] = function()
+		return {
+			["break"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_continue"] = function()
+		return {
+			["continue"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_do"] = function()
+		return {
+			["end"] = false--[[# as Token]],
+			["do"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["expression_teal_type"] = function()
+		return {
+			["table"] = false,
+		}
+	end,
+	["expression_teal_is"] = function()
+		return {
+			["is"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_teal_type"] = function()
+		return {
+			["table"] = false,
+		}
+	end,
+	["statement_teal_macroexp"] = function()
+		return {
+			["macroexp"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_teal_global"] = function()
+		return {
+			["table"] = false,
+		}
+	end,
+	["statement_shebang"] = function()
+		return {
+			["shebang"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_repeat"] = function()
+		return {
+			["until"] = false--[[# as Token]],
+			["repeat"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_return"] = function()
+		return {
+			["return"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_goto_label"] = function()
+		return {
+			["::"] = false--[[# as Token]],
+			["identifier"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_while"] = function()
+		return {
+			["while"] = false--[[# as Token]],
+			["table"] = false,
+			["do"] = false--[[# as Token]],
+			["end"] = false--[[# as Token]],
+		}
+	end,
+	["statement_goto"] = function()
+		return {
+			["goto"] = false--[[# as Token]],
+			["identifier"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_destructure_assignment"] = function()
+		return {
+			["}"] = false--[[# as Token]],
+			["table"] = false,
+			["{"] = false--[[# as Token]],
+			["="] = false--[[# as Token]],
+		}
+	end,
+	["statement_semicolon"] = function()
+		return {
+			[";"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_analyzer_debug_code"] = function()
+		return {
+			["table"] = false,
+		}
+	end,
+	["statement_parser_debug_code"] = function()
+		return {
+			["table"] = false,
+		}
+	end,
+	["statement_end_of_file"] = function()
+		return {
+			["end_of_file"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_error"] = function()
+		return {}
+	end,
+	["statement_root"] = function()
+		return {
+			["shebang"] = false--[[# as false | Token]],
+			["eof"] = false--[[# as false | Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_local_analyzer_function"] = function()
+		return {
+			["arguments_typesystem)"] = false--[[# as false | Token]],
+			["arguments_typesystem("] = false--[[# as false | Token]],
+			["return:"] = false--[[# as false | Token]],
+			["arguments("] = false--[[# as Token]],
+			["arguments)"] = false--[[# as Token]],
+			["analyzer"] = false--[[# as Token]],
+			["function"] = false--[[# as Token]],
+			["end"] = false--[[# as Token]],
+			["local"] = false--[[# as Token]],
+			["identifier"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_local_function"] = function()
+		return {
+			["const"] = false--[[# as false | Token]],
+			["arguments_typesystem)"] = false--[[# as false | Token]],
+			["arguments_typesystem("] = false--[[# as false | Token]],
+			["table"] = false,
+			["arguments)"] = false--[[# as Token]],
+			["function"] = false--[[# as Token]],
+			["arguments("] = false--[[# as Token]],
+			["local"] = false--[[# as false | Token]],
+			["return:"] = false--[[# as false | Token]],
+			["identifier"] = false--[[# as Token]],
+			["end"] = false--[[# as Token]],
+		}
+	end,
+	["statement_function"] = function()
+		return {
+			["!"] = false--[[# as false | Token]],
+			["arguments_typesystem)"] = false--[[# as false | Token]],
+			["arguments_typesystem("] = false--[[# as false | Token]],
+			["function"] = false--[[# as Token]],
+			["end"] = false--[[# as Token]],
+			["arguments)"] = false--[[# as Token]],
+			["return:"] = false--[[# as false | Token]],
+			["arguments("] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_local_type_function"] = function()
+		return {
+			["!"] = false--[[# as false | Token]],
+			["arguments_typesystem("] = false--[[# as false | Token]],
+			["arguments_typesystem)"] = false--[[# as false | Token]],
+			["return:"] = false--[[# as false | Token]],
+			["arguments("] = false--[[# as Token]],
+			["arguments)"] = false--[[# as Token]],
+			["function"] = false--[[# as Token]],
+			["end"] = false--[[# as Token]],
+			["identifier"] = false--[[# as Token]],
+			["local"] = false--[[# as Token]],
+			["table"] = false,
+		}
+	end,
+	["statement_analyzer_function"] = function()
+		return {
+			["arguments_typesystem)"] = false--[[# as false | Token]],
+			["arguments_typesystem("] = false--[[# as false | Token]],
+			["^"] = false--[[# as false | Token]],
+			["analyzer"] = false--[[# as Token]],
+			["function"] = false--[[# as Token]],
+			["table"] = false,
+			["arguments)"] = false--[[# as Token]],
+			["return:"] = false--[[# as false | Token]],
+			["arguments("] = false--[[# as Token]],
+			["end"] = false--[[# as Token]],
+		}
+	end,
+	["statement_type_function"] = function()
+		return {
+			["!"] = false--[[# as false | Token]],
+			["return:"] = false--[[# as false | Token]],
+			["arguments)"] = false--[[# as Token]],
+			["function"] = false--[[# as Token]],
+			["arguments_typesystem("] = false--[[# as false | Token]],
+			["arguments_typesystem)"] = false--[[# as false | Token]],
+			["end"] = false--[[# as Token]],
+			["arguments("] = false--[[# as Token]],
+			["table"] = false,
 		}
 	end,
 }
@@ -1641,10 +1847,10 @@ local all_nodes = {
 	inferred_types_done = nil | Map<|any, any|>,
 	scope = any,
 }]]
--- a kind of node is what its constructor makes with the fields every node has, and its kind as its Type. This is
--- what the analyzer knows of a node once it is parsed, a field that the parser sets after it is made is typed by
--- what it is set to
---[[#analyzer function KindsOf(constructors: Table, base: Table, meta: Table): Table
+-- a kind of node is what its constructor makes with the fields every node has, its tokens and its kind as its Type.
+-- This is what the analyzer knows of a node once it is parsed, a field that the parser sets after it is made is typed
+-- by what it is set to
+--[[#analyzer function KindsOf(constructors: Table, token_constructors: Table, base: Table, meta: Table): Table
 	local out = types.Table()
 	local scope = scopes.GetScope(analyzer)
 
@@ -1668,8 +1874,13 @@ local all_nodes = {
 		return flat
 	end
 
+	local function make(constructor)
+		return flatten(error_handling.GetFirstValue(analyzer, error_handling.Assert(analyzer, call_operator.Call(analyzer, constructor, types.Tuple()))))
+	end
+
 	for _, keyval in ipairs(constructors:GetData()) do
-		local made = flatten(error_handling.GetFirstValue(analyzer, error_handling.Assert(analyzer, call_operator.Call(analyzer, keyval.val, types.Tuple()))))
+		local made = make(keyval.val)
+		made:Set(types.LString("tokens"), make(error_handling.Assert(analyzer, token_constructors:Get(keyval.key))))
 
 		for _, base_keyval in ipairs(base:GetData()) do
 			made:Set(base_keyval.key, base_keyval.val)
@@ -1682,7 +1893,7 @@ local all_nodes = {
 
 	return out
 end]]
---[[#type Nodes = KindsOf<|all_nodes, BaseNode, META|>]]
+--[[#type Nodes = KindsOf<|all_nodes, all_tokens, BaseNode, META|>]]
 --[[#type Node = Nodes[NodeKind] ]]
 --[[#type ValueNode = Nodes["expression_value"] ]]
 --[[#type BinaryOperatorNode = Nodes["expression_binary_operator"] ]]
@@ -1690,6 +1901,28 @@ end]]
 --[[#type StatementKind = NodeKind]]
 --[[#type expression = Map<|string, Node|>]]
 --[[#type statement = Map<|string, Node|>]]
+
+-- the tokens of a node that has none yet, which is most of them. They are shared, so they are only written by SetToken
+local empty_tokens = setmetatable(
+	{},
+	{
+		__newindex = function()
+			error("the tokens of a node are set with SetToken", 2)
+		end,
+	}
+)
+
+function META:SetToken(key--[[#: string | number]], token--[[#: Token | List<|Token|> | false | nil]])
+	local tokens = self.tokens
+
+	if tokens == empty_tokens then
+		tokens = all_tokens[self.Type--[[# as NodeKind]]]()
+		self.tokens = tokens
+	end
+
+	-- which keys a kind has is in its type, and this is any kind
+	(tokens--[[# as Map<|string, any|>]])[key] = token
+end
 
 function META.New(
 	type--[[#: ref NodeKind]],
@@ -1704,6 +1937,7 @@ function META.New(
 	-- the fields every node has are in the literal of its kind too, so they are set in a table that has room for them
 	local init = all_nodes[type]()
 	init.Type = type
+	init.tokens = empty_tokens
 	init.environment = environment
 	init.code_start = code_start
 	init.code_stop = code_stop

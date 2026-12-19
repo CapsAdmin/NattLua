@@ -120,9 +120,9 @@ function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifier
 		node.value = self:ExpectName()
 
 		if self:IsToken("<") and not node.modifiers then
-			node.tokens["<"] = self:ExpectToken("<")
+			node:SetToken("<", self:ExpectToken("<"))
 			node.attribute = self:ExpectTokenType("letter")
-			node.tokens[">"] = self:ExpectToken(">")
+			node:SetToken(">", self:ExpectToken(">"))
 		end
 
 		-- x?: T in Teal is x: T | nil
@@ -134,7 +134,7 @@ function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifier
 
 	if expect_type ~= false then
 		if self:IsToken(":") or expect_type then
-			node.tokens[":"] = self:ExpectToken(":")
+			node:SetToken(":", self:ExpectToken(":"))
 
 			if expect_modifiers then
 				local more_modifiers = self:ParseModifiers()
@@ -209,21 +209,21 @@ function META:ParseFunctionBody(
 )
 	-- function<|T: any|>(x: T) is a generic function, like local function f<|T: any|>(x: T)
 	if self:IsToken("<|") then
-		node.tokens["arguments_typesystem("] = self:ExpectToken("<|")
+		node:SetToken("arguments_typesystem(", self:ExpectToken("<|"))
 		node.identifiers_typesystem = self:ParseMultipleValues(self.ParseIdentifier, true)
-		node.tokens["arguments_typesystem)"] = self:ExpectToken("|>")
+		node:SetToken("arguments_typesystem)", self:ExpectToken("|>"))
 	elseif self.TealCompat and self:IsToken("<") then
-		node.tokens["arguments_typesystem("] = self:NewToken("symbol", "<|")
+		node:SetToken("arguments_typesystem(", self:NewToken("symbol", "<|"))
 		node.identifiers_typesystem = self:ParseTealFunctionTypeArguments()
-		node.tokens["arguments_typesystem)"] = self:NewToken("symbol", "|>")
+		node:SetToken("arguments_typesystem)", self:NewToken("symbol", "|>"))
 	end
 
-	node.tokens["arguments("] = self:ExpectToken("(")
+	node:SetToken("arguments(", self:ExpectToken("("))
 	node.identifiers = self:ParseMultipleValues(self.ParseIdentifier, nil, true)
-	node.tokens["arguments)"] = self:ExpectToken(")", node.tokens["arguments("])
+	node:SetToken("arguments)", self:ExpectToken(")", node.tokens["arguments("]))
 
 	if self:IsToken(":") then
-		node.tokens["return:"] = self:ExpectToken(":")
+		node:SetToken("return:", self:ExpectToken(":"))
 		self:PushParserEnvironment("typesystem")
 
 		if self.TealCompat then
@@ -239,7 +239,7 @@ function META:ParseFunctionBody(
 	self.in_ternary_middle = nil
 	node.statements = self:ParseStatementsUntilEnd()
 	self.in_ternary_middle = in_ternary_middle
-	node.tokens["end"] = self:ExpectToken("end", node.tokens["function"])
+	node:SetToken("end", self:ExpectToken("end", node.tokens["function"]))
 	return node
 end
 
@@ -247,24 +247,24 @@ function META:ParseTypeFunctionBody(
 	node--[[#: Nodes["expression_type_function"] | Nodes["statement_type_function"] | Nodes["statement_function"] | Nodes["statement_local_type_function"] ]]
 )
 	if self:IsToken("!") then
-		node.tokens["!"] = self:ExpectToken("!")
-		node.tokens["arguments("] = self:ExpectToken("(")
+		node:SetToken("!", self:ExpectToken("!"))
+		node:SetToken("arguments(", self:ExpectToken("("))
 		node.identifiers = self:ParseMultipleValues(self.ParseIdentifier, true)
 
 		if self:IsToken("...") then
 			table_insert(node.identifiers, self:ParseValueExpressionToken("..."))
 		end
 
-		node.tokens["arguments)"] = self:ExpectToken(")")
+		node:SetToken("arguments)", self:ExpectToken(")"))
 	else
-		node.tokens["arguments("] = self:ExpectToken("<|")
+		node:SetToken("arguments(", self:ExpectToken("<|"))
 		node.identifiers = self:ParseMultipleValues(self.ParseIdentifier, true, true)
 
 		if self:IsToken("...") then
 			table_insert(node.identifiers, self:ParseValueExpressionToken("..."))
 		end
 
-		node.tokens["arguments)"] = self:ExpectToken("|>", node.tokens["arguments("])
+		node:SetToken("arguments)", self:ExpectToken("|>", node.tokens["arguments("]))
 
 		if self:IsToken("(") then
 			local lparen = self:ExpectToken("(")
@@ -272,15 +272,15 @@ function META:ParseTypeFunctionBody(
 			local rparen = self:ExpectToken(")")
 			node.identifiers_typesystem = node.identifiers or false
 			node.identifiers = identifiers
-			node.tokens["arguments_typesystem("] = node.tokens["arguments("]
-			node.tokens["arguments_typesystem)"] = node.tokens["arguments)"]
-			node.tokens["arguments("] = lparen
-			node.tokens["arguments)"] = rparen
+			node:SetToken("arguments_typesystem(", node.tokens["arguments("])
+			node:SetToken("arguments_typesystem)", node.tokens["arguments)"])
+			node:SetToken("arguments(", lparen)
+			node:SetToken("arguments)", rparen)
 		end
 	end
 
 	if self:IsToken(":") then
-		node.tokens["return:"] = self:ExpectToken(":")
+		node:SetToken("return:", self:ExpectToken(":"))
 		self:PushParserEnvironment("typesystem")
 		node.return_types = self:ParseMultipleValues(self.ExpectTypeExpression, 0)
 		self:PopParserEnvironment()
@@ -296,7 +296,7 @@ function META:ParseTypeFunctionBody(
 
 	local start = self:GetToken()
 	node.statements = self:ParseStatementsUntilEnd()
-	node.tokens["end"] = self:ExpectToken("end", start, start)
+	node:SetToken("end", self:ExpectToken("end", start, start))
 	self:PopParserEnvironment()
 	return node
 end
@@ -310,7 +310,7 @@ function META:ParseTypeFunctionArgument(expect_type--[[#: nil | boolean]])--[[#:
 		local identifier = self:ParseToken()
 		local token = self:ExpectToken(":")
 		local exp = self:ExpectTypeExpression(0)
-		exp.tokens[":"] = token
+		exp:SetToken(":", token)
 		exp.identifier = identifier
 		return exp
 	end
@@ -323,7 +323,7 @@ function META:ParseAnalyzerFunctionBody(
 	type_args--[[#: boolean | nil]]
 )
 	self:PushParserEnvironment("runtime")
-	node.tokens["arguments("] = self:ExpectToken("(")
+	node:SetToken("arguments(", self:ExpectToken("("))
 	node.identifiers = self:ParseMultipleValues(self.ParseTypeFunctionArgument, type_args)
 
 	if self:IsToken("...") then
@@ -331,7 +331,7 @@ function META:ParseAnalyzerFunctionBody(
 		vararg.value = self:ExpectToken("...")
 
 		if self:IsToken(":") or type_args then
-			vararg.tokens[":"] = self:ExpectToken(":")
+			vararg:SetToken(":", self:ExpectToken(":"))
 			vararg.type_expression = self:ExpectTypeExpression(0)
 		else
 			if self:IsTokenType("letter") then
@@ -343,10 +343,10 @@ function META:ParseAnalyzerFunctionBody(
 		table_insert(node.identifiers, vararg)
 	end
 
-	node.tokens["arguments)"] = self:ExpectToken(")", node.tokens["arguments("])
+	node:SetToken("arguments)", self:ExpectToken(")", node.tokens["arguments("]))
 
 	if self:IsToken(":") then
-		node.tokens["return:"] = self:ExpectToken(":")
+		node:SetToken("return:", self:ExpectToken(":"))
 		self:PushParserEnvironment("typesystem")
 		node.return_types = self:ParseMultipleValues(self.ParseTypeExpression, 0)
 		self:PopParserEnvironment()
@@ -354,13 +354,13 @@ function META:ParseAnalyzerFunctionBody(
 		_G.dont_hoist_import = (_G.dont_hoist_import or 0) + 1
 		node.statements = self:ParseStatementsUntilEnd()
 		_G.dont_hoist_import = (_G.dont_hoist_import or 0) - 1
-		node.tokens["end"] = self:ExpectToken("end", start, start)
+		node:SetToken("end", self:ExpectToken("end", start, start))
 	elseif not self:IsToken(",") then
 		local start = self:GetToken()
 		_G.dont_hoist_import = (_G.dont_hoist_import or 0) + 1
 		node.statements = self:ParseStatementsUntilEnd()
 		_G.dont_hoist_import = (_G.dont_hoist_import or 0) - 1
-		node.tokens["end"] = self:ExpectToken("end", start, start)
+		node:SetToken("end", self:ExpectToken("end", start, start))
 	end
 
 	self:PopParserEnvironment()
@@ -477,9 +477,9 @@ function META:ParseRootNode()--[[#: Node]]
 
 	if self:IsTokenType("shebang") then
 		shebang = self:StartNode("statement_shebang")
-		shebang.tokens["shebang"] = self:ExpectTokenType("shebang")
+		shebang:SetToken("shebang", self:ExpectTokenType("shebang"))
 		shebang = self:EndNode(shebang)
-		node.tokens["shebang"] = shebang.tokens["shebang"]
+		node:SetToken("shebang", shebang.tokens["shebang"])
 		table_insert(statements, shebang)
 	end
 
@@ -505,10 +505,10 @@ function META:ParseRootNode()--[[#: Node]]
 
 	if self:IsTokenType("end_of_file") then
 		local eof = self:StartNode("statement_end_of_file")
-		eof.tokens["end_of_file"] = self.tokens[#self.tokens]
+		eof:SetToken("end_of_file", self.tokens[#self.tokens])
 		eof = self:EndNode(eof)
 		table_insert(statements, eof)
-		node.tokens["eof"] = eof.tokens["end_of_file"]
+		node:SetToken("eof", eof.tokens["end_of_file"])
 	end
 
 	if self.teal_used and not self.config.skip_teal_translate then

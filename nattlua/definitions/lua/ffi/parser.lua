@@ -53,10 +53,10 @@ function META:ParseRootNode()
 	local node = self:StartNode("statement_root")
 	node.statements = self:ParseStatementsUntilCondition()
 	local eof = self:StartNode("statement_end_of_file")
-	eof.tokens["end_of_file"] = self:ExpectTokenType("end_of_file")
+	eof:SetToken("end_of_file", self:ExpectTokenType("end_of_file"))
 	eof = self:EndNode(eof)
 	table.insert(node.statements, eof)
-	node.tokens["eof"] = eof.tokens["end_of_file"]
+	node:SetToken("eof", eof.tokens["end_of_file"])
 	return self:EndNode(node)
 end
 
@@ -88,13 +88,13 @@ function META:ParseStatement()
 			local typ = self:ParseDeclarationStatement()
 			table.insert(decls, typ)
 
-			if self:IsToken(",") then typ.tokens[","] = self:ExpectTokenValue(",") end
+			if self:IsToken(",") then typ:SetToken(",", self:ExpectTokenValue(",")) end
 
 			node.decls = decls
 		end
 	end
 
-	node.tokens[";"] = self:ExpectTokenValue(";")
+	node:SetToken(";", self:ExpectTokenValue(";"))
 	return node
 end
 
@@ -132,7 +132,7 @@ function META:ParseCDeclaration()
 	local node = self:StartNode("expression_c_declaration")
 
 	if self:IsToken("...") then
-		node.tokens["..."] = self:ExpectTokenValue("...")
+		node:SetToken("...", self:ExpectTokenValue("..."))
 		return self:EndNode(node)
 	end
 
@@ -162,7 +162,7 @@ function META:ParseCDeclaration()
 		self:ParseCTypeDeclaration(node)
 	end
 
-	node.tokens["potential_identifier"] = self:FindPotentialIdentifier(node)
+	node:SetToken("potential_identifier", self:FindPotentialIdentifier(node))
 	return self:EndNode(node)
 end
 
@@ -170,7 +170,7 @@ function META:ParseDeclarationStatement()
 	local node = self:ParseCDeclaration()
 
 	if self:IsToken("=") then
-		node.tokens["="] = self:ExpectTokenValue("=")
+		node:SetToken("=", self:ExpectTokenValue("="))
 		node.default_expression = self:ParseRuntimeExpression()
 	end
 
@@ -181,12 +181,12 @@ function META:ParseStructField()
 	local node = self:ParseCDeclaration()
 
 	if self:IsToken(":") then
-		node.tokens[":"] = self:ExpectTokenValue(":")
+		node:SetToken(":", self:ExpectTokenValue(":"))
 		node.bitfield_expression = self:ParseRuntimeExpression()
 	end
 
 	if self:IsToken("=") then
-		node.tokens["="] = self:ExpectTokenValue("=")
+		node:SetToken("=", self:ExpectTokenValue("="))
 		node.default_expression = self:ParseRuntimeExpression()
 	end
 
@@ -286,9 +286,9 @@ function META:ParseDollarSign()
 	local node = self:StartNode("expression_dollar_sign")
 
 	if self:IsTokenValue("?") then
-		node.tokens["$"] = self:ExpectTokenValue("?")
+		node:SetToken("$", self:ExpectTokenValue("?"))
 	else
-		node.tokens["$"] = self:ExpectTokenValue("$")
+		node:SetToken("$", self:ExpectTokenValue("$"))
 	end
 
 	node = self:EndNode(node)
@@ -339,14 +339,14 @@ function META:ParseCFunctionDeclaration(node)
 			self:HasOpeningParenthesis()
 		)
 	then
-		node.tokens["("] = self:ExpectTokenValue("(")
+		node:SetToken("(", self:ExpectTokenValue("("))
 		-- void (>>**foo<<()) or void (>>**foo<<)()
 		node.pointers = self:ParsePointers()
 
 		-- void (* volatile * volatile >>foo<<())
 		if self:IsTokenType("letter") then
 			-- TODO, completely neglecting the name of the declaration
-			node.tokens["identifier"] = self:ExpectTokenType("letter")
+			node:SetToken("identifier", self:ExpectTokenType("letter"))
 		end
 
 		-- void (*foo>>()<<)()
@@ -360,7 +360,7 @@ function META:ParseCFunctionDeclaration(node)
 
 		node.array_expression = self:ParseArrayIndex()
 		-- void (*foo()>>)<<
-		node.tokens[")"] = self:ExpectTokenValue(")")
+		node:SetToken(")", self:ExpectTokenValue(")"))
 	else
 		if
 			self:IsToken("(") and
@@ -370,17 +370,17 @@ function META:ParseCFunctionDeclaration(node)
 			not self:IsTokenOffset(";", 3)
 		then
 			-- void >>(foo)<<()
-			node.tokens["identifier_("] = self:ExpectTokenValue("(")
+			node:SetToken("identifier_(", self:ExpectTokenValue("("))
 			-- TODO, completely neglecting the name of the declaration
-			node.tokens["identifier"] = self:ExpectTokenType("letter")
-			node.tokens["identifier_)"] = self:ExpectTokenValue(")")
+			node:SetToken("identifier", self:ExpectTokenType("letter"))
+			node:SetToken("identifier_)", self:ExpectTokenValue(")"))
 		end
 	end
 
 	if self:IsToken("(") then
-		node.tokens["arguments_("] = self:ExpectTokenValue("(")
+		node:SetToken("arguments_(", self:ExpectTokenValue("("))
 		node.arguments = self:ParseFunctionArguments()
-		node.tokens["arguments_)"] = self:ExpectTokenValue(")")
+		node:SetToken("arguments_)", self:ExpectTokenValue(")"))
 	end
 
 	self:ParseAsmCall(node)
@@ -388,10 +388,10 @@ end
 
 function META:ParseAsmCall(node)
 	if self:IsTokenValue("asm") then
-		node.tokens["asm"] = self:ExpectTokenValue("asm")
-		node.tokens["asm_("] = self:ExpectTokenValue("(")
-		node.tokens["asm_string"] = self:ExpectTokenType("string")
-		node.tokens["asm_)"] = self:ExpectTokenValue(")")
+		node:SetToken("asm", self:ExpectTokenValue("asm"))
+		node:SetToken("asm_(", self:ExpectTokenValue("("))
+		node:SetToken("asm_string", self:ExpectTokenType("string"))
+		node:SetToken("asm_)", self:ExpectTokenValue(")"))
 	end
 end
 
@@ -399,7 +399,7 @@ function META:ParseTypeDef()
 	if not self:IsTokenValue("typedef") then return end
 
 	local node = self:StartNode("expression_typedef")
-	node.tokens["typedef"] = self:ExpectTokenValue("typedef")
+	node:SetToken("typedef", self:ExpectTokenValue("typedef"))
 	local decls = {}
 
 	for i = 1, self:GetLength() do
@@ -408,46 +408,46 @@ function META:ParseTypeDef()
 		local typ = self:ParseCDeclaration()
 		table.insert(decls, typ)
 
-		if self:IsToken(",") then typ.tokens[","] = self:ExpectTokenValue(",") end
+		if self:IsToken(",") then typ:SetToken(",", self:ExpectTokenValue(",")) end
 	end
 
 	node.decls = decls
-	node.tokens["potential_identifier"] = decls[1] and decls[1].tokens["potential_identifier"] or false
+	node:SetToken("potential_identifier", decls[1] and decls[1].tokens["potential_identifier"] or false)
 	return self:EndNode(node)
 end
 
 function META:ParseEnum()
 	local node = self:StartNode("expression_enum")
-	node.tokens["enum"] = self:ExpectTokenValue("enum")
+	node:SetToken("enum", self:ExpectTokenValue("enum"))
 
 	if self:IsTokenType("letter") then
-		node.tokens["identifier"] = self:ExpectTokenType("letter")
+		node:SetToken("identifier", self:ExpectTokenType("letter"))
 	end
 
 	if not self:IsToken("{") then -- forward declaration
 		return self:EndNode(node)
 	end
 
-	node.tokens["{"] = self:ExpectTokenValue("{")
+	node:SetToken("{", self:ExpectTokenValue("{"))
 	node.fields = {}
 
 	for i = 1, self:GetLength() do
 		if self:IsToken("}") then break end
 
 		local field = self:StartNode("expression_enum_field")
-		field.tokens["identifier"] = self:ExpectTokenType("letter")
+		field:SetToken("identifier", self:ExpectTokenType("letter"))
 
 		if self:IsToken("=") then
-			field.tokens["="] = self:ExpectTokenValue("=")
+			field:SetToken("=", self:ExpectTokenValue("="))
 			field.expression = self:ParseRuntimeExpression()
 		end
 
 		table.insert(node.fields, self:EndNode(field))
 
-		if self:IsToken(",") then field.tokens[","] = self:ExpectTokenValue(",") end
+		if self:IsToken(",") then field:SetToken(",", self:ExpectTokenValue(",")) end
 	end
 
-	node.tokens["}"] = self:ExpectTokenValue("}")
+	node:SetToken("}", self:ExpectTokenValue("}"))
 	return self:EndNode(node)
 end
 
@@ -457,17 +457,17 @@ for _, type in ipairs({"Struct", "Union"}) do
 	-- META:ParseStruct, META:ParseUnion
 	META["Parse" .. Type] = function(self)
 		local node = self:StartNode("expression_" .. type)
-		node.tokens[type] = self:ExpectTokenValue(type)
+		node:SetToken(type, self:ExpectTokenValue(type))
 
 		if self:IsTokenType("letter") then
-			node.tokens["identifier"] = self:ExpectTokenType("letter")
+			node:SetToken("identifier", self:ExpectTokenType("letter"))
 		end
 
 		if not self:IsToken("{") then -- forward declaration
 			return self:EndNode(node)
 		end
 
-		node.tokens["{"] = self:ExpectTokenValue("{")
+		node:SetToken("{", self:ExpectTokenValue("{"))
 		local fields = {}
 
 		for i = 1, self:GetLength() do
@@ -476,14 +476,14 @@ for _, type in ipairs({"Struct", "Union"}) do
 			local CDeclaration = self:ParseStructField()
 
 			if self:IsToken(",") then
-				CDeclaration.tokens["first_comma"] = self:ConsumeToken()
+				CDeclaration:SetToken("first_comma", self:ConsumeToken())
 				CDeclaration.multi_values = {}
 
 				for i = 1, self:GetLength() do
 					local t = self:ParseStructField()
 
 					if not self:IsToken(";") then
-						t.tokens[","] = self:ExpectTokenValue(",")
+						t:SetToken(",", self:ExpectTokenValue(","))
 					end
 
 					table.insert(CDeclaration.multi_values, t)
@@ -495,12 +495,12 @@ for _, type in ipairs({"Struct", "Union"}) do
 			table.insert(fields, CDeclaration)
 
 			if self:IsToken(";") then
-				CDeclaration.tokens[";"] = self:ExpectTokenValue(";")
+				CDeclaration:SetToken(";", self:ExpectTokenValue(";"))
 			end
 		end
 
 		node.fields = fields
-		node.tokens["}"] = self:ExpectTokenValue("}")
+		node:SetToken("}", self:ExpectTokenValue("}"))
 		return self:EndNode(node)
 	end
 end
@@ -511,7 +511,7 @@ function META:ParseArrayIndex()
 	for i = 1, self:GetLength() do
 		if self:IsToken("[") then
 			local node = self:StartNode("expression_array")
-			node.tokens["["] = self:ExpectTokenValue("[")
+			node:SetToken("[", self:ExpectTokenValue("["))
 
 			if self:IsTokenValue("?") then
 				node.expression = self:ParseDollarSign()
@@ -519,7 +519,7 @@ function META:ParseArrayIndex()
 				node.expression = self:ParseRuntimeExpression()
 			end
 
-			node.tokens["]"] = self:ExpectTokenValue("]")
+			node:SetToken("]", self:ExpectTokenValue("]"))
 			table.insert(out, self:EndNode(node))
 		else
 			break
@@ -569,10 +569,10 @@ end
 
 function META:ParseAttributeExtension()
 	local node = self:StartNode("expression_attribute_expression")
-	node.tokens["__attribute__"] = self:ExpectTokenType("letter")
-	node.tokens["("] = self:ExpectTokenValue("(")
+	node:SetToken("__attribute__", self:ExpectTokenType("letter"))
+	node:SetToken("(", self:ExpectTokenValue("("))
 	node.expression = self:ExpectRuntimeExpression()
-	node.tokens[")"] = self:ExpectTokenValue(")")
+	node:SetToken(")", self:ExpectTokenValue(")"))
 	return self:EndNode(node)
 end
 
@@ -585,7 +585,7 @@ function META:ParseFunctionArguments()
 		local arg = self:ParseCDeclaration()
 		table.insert(out, arg)
 
-		if self:IsToken(",") then arg.tokens[","] = self:ConsumeToken() end
+		if self:IsToken(",") then arg:SetToken(",", self:ConsumeToken()) end
 	end
 
 	return out

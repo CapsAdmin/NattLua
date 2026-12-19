@@ -35,8 +35,8 @@ local function inject_call_expression(parser, node, start, stop)
 	local call_expression = parser:ParseString(" " .. FUNC_NAME .. "(" .. start .. "," .. stop .. ",x)").statements[1].value
 
 	if node.Type == "expression_postfix_call" and not node.tokens["call("] then
-		node.tokens["call("] = parser:NewToken("symbol", "(")
-		node.tokens["call)"] = parser:NewToken("symbol", ")")
+		node:SetToken("call(", parser:NewToken("symbol", "("))
+		node:SetToken("call)", parser:NewToken("symbol", ")"))
 	end
 
 	call_expression.expressions[3] = node

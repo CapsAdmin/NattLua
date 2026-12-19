@@ -46,10 +46,10 @@ return function(META--[[#: ref any]])
 					node.default_comma = self:ExpectToken(",")
 				end
 
-				node.tokens["{"] = self:ExpectToken("{")
+				node:SetToken("{", self:ExpectToken("{"))
 				node.left = self:ParseMultipleValues(self.ParseIdentifier)
-				node.tokens["}"] = self:ExpectToken("}")
-				node.tokens["="] = self:ExpectToken("=")
+				node:SetToken("}", self:ExpectToken("}"))
+				node:SetToken("=", self:ExpectToken("="))
 				node.right = self:ExpectRuntimeExpression(0)
 			end
 
@@ -61,10 +61,10 @@ return function(META--[[#: ref any]])
 			if not self:IsLocalDestructureAssignmentStatement() then return false end
 
 			local node = self:StartNode("statement_local_destructure_assignment")
-			node.tokens["local"] = self:ExpectToken("local")
+			node:SetToken("local", self:ExpectToken("local"))
 
 			if self:IsToken("type") then
-				node.tokens["type"] = self:ExpectToken("type")
+				node:SetToken("type", self:ExpectToken("type"))
 				node.environment = "typesystem"
 			end
 
@@ -74,10 +74,10 @@ return function(META--[[#: ref any]])
 					node.default_comma = self:ExpectToken(",")
 				end
 
-				node.tokens["{"] = self:ExpectToken("{")
+				node:SetToken("{", self:ExpectToken("{"))
 				node.left = self:ParseMultipleValues(self.ParseIdentifier)
-				node.tokens["}"] = self:ExpectToken("}")
-				node.tokens["="] = self:ExpectToken("=")
+				node:SetToken("}", self:ExpectToken("}"))
+				node:SetToken("=", self:ExpectToken("="))
 				node.right = self:ExpectRuntimeExpression(0)
 			end
 
@@ -143,7 +143,7 @@ return function(META--[[#: ref any]])
 			if not self:IsToken("function") then return false end
 
 			local node = self:StartNode(is_type_function_statement(self) and "statement_type_function" or "statement_function")
-			node.tokens["function"] = self:ExpectToken("function")
+			node:SetToken("function", self:ExpectToken("function"))
 			node.expression = expect_function_name(self)
 
 			if node.expression.Type == "expression_binary_operator" then
@@ -171,13 +171,13 @@ return function(META--[[#: ref any]])
 			end
 
 			local node = self:StartNode("statement_analyzer_function")
-			node.tokens["analyzer"] = self:ExpectToken("analyzer")
-			node.tokens["function"] = self:ExpectToken("function")
+			node:SetToken("analyzer", self:ExpectToken("analyzer"))
+			node:SetToken("function", self:ExpectToken("function"))
 			local force_upvalue = false
 
 			if self:IsToken("^") then
 				force_upvalue = true
-				node.tokens["^"] = self:ParseToken()
+				node:SetToken("^", self:ParseToken())
 			end
 
 			node.expression = expect_function_name(self)
@@ -216,13 +216,13 @@ return function(META--[[#: ref any]])
 		local node = self:StartNode("statement_local_function")
 
 		if self:IsToken("local") then
-			node.tokens["local"] = self:ExpectToken("local")
+			node:SetToken("local", self:ExpectToken("local"))
 		else
-			node.tokens["const"] = self:ExpectToken("const")
+			node:SetToken("const", self:ExpectToken("const"))
 		end
 
-		node.tokens["function"] = self:ExpectToken("function")
-		node.tokens["identifier"] = self:ExpectName()
+		node:SetToken("function", self:ExpectToken("function"))
+		node:SetToken("identifier", self:ExpectName())
 		self:ParseFunctionBody(node)
 		node = self:EndNode(node)
 		return node
@@ -240,10 +240,10 @@ return function(META--[[#: ref any]])
 		end
 
 		local node = self:StartNode("statement_local_analyzer_function")
-		node.tokens["local"] = self:ExpectToken("local")
-		node.tokens["analyzer"] = self:ExpectToken("analyzer")
-		node.tokens["function"] = self:ExpectToken("function")
-		node.tokens["identifier"] = self:ExpectName()
+		node:SetToken("local", self:ExpectToken("local"))
+		node:SetToken("analyzer", self:ExpectToken("analyzer"))
+		node:SetToken("function", self:ExpectToken("function"))
+		node:SetToken("identifier", self:ExpectName())
 		self:ParseAnalyzerFunctionBody(node, true)
 		node = self:EndNode(node)
 		return node
@@ -264,9 +264,9 @@ return function(META--[[#: ref any]])
 		end
 
 		local node = self:StartNode("statement_local_type_function")
-		node.tokens["local"] = self:ExpectToken("local")
-		node.tokens["function"] = self:ExpectToken("function")
-		node.tokens["identifier"] = self:ExpectName()
+		node:SetToken("local", self:ExpectToken("local"))
+		node:SetToken("function", self:ExpectToken("function"))
+		node:SetToken("identifier", self:ExpectName())
 		self:ParseTypeFunctionBody(node)
 		node = self:EndNode(node)
 		return node
@@ -299,7 +299,7 @@ return function(META--[[#: ref any]])
 			if not self:IsToken("break") then return false end
 
 			local node = self:StartNode("statement_break")
-			node.tokens["break"] = self:ExpectToken("break")
+			node:SetToken("break", self:ExpectToken("break"))
 
 			if not is_in_loop(self) then
 				self:Error("$1 is not inside a loop", node.tokens["break"], node.tokens["break"], "break")
@@ -314,9 +314,9 @@ return function(META--[[#: ref any]])
 		if not self:IsToken("do") then return false end
 
 		local node = self:StartNode("statement_do")
-		node.tokens["do"] = self:ExpectToken("do")
+		node:SetToken("do", self:ExpectToken("do"))
 		node.statements = self:ParseStatementsUntilEnd()
-		node.tokens["end"] = self:ExpectToken("end", node.tokens["do"])
+		node:SetToken("end", self:ExpectToken("end", node.tokens["do"]))
 		node = self:EndNode(node)
 		return node
 	end
@@ -325,13 +325,13 @@ return function(META--[[#: ref any]])
 		if not self:IsToken("for") then return false end
 
 		local node = self:StartNode("statement_generic_for")
-		node.tokens["for"] = self:ExpectToken("for")
+		node:SetToken("for", self:ExpectToken("for"))
 		node.identifiers = self:ParseMultipleValues(self.ParseIdentifier)
-		node.tokens["in"] = self:ExpectToken("in")
+		node:SetToken("in", self:ExpectToken("in"))
 		node.expressions = self:ParseMultipleValues(self.ExpectRuntimeExpression, 0)
-		node.tokens["do"] = self:ExpectToken("do")
+		node:SetToken("do", self:ExpectToken("do"))
 		node.statements = self:ParseStatementsUntilEnd()
-		node.tokens["end"] = self:ExpectToken("end", node.tokens["do"])
+		node:SetToken("end", self:ExpectToken("end", node.tokens["do"]))
 		node = self:EndNode(node)
 		return node
 	end
@@ -340,9 +340,9 @@ return function(META--[[#: ref any]])
 		if not self:IsToken("::") then return false end
 
 		local node = self:StartNode("statement_goto_label")
-		node.tokens["::"] = self:ExpectToken("::")
-		node.tokens["identifier"] = self:ExpectName()
-		node.tokens["::"] = self:ExpectToken("::")
+		node:SetToken("::", self:ExpectToken("::"))
+		node:SetToken("identifier", self:ExpectName())
+		node:SetToken("::", self:ExpectToken("::"))
 		node = self:EndNode(node)
 		return node
 	end
@@ -353,8 +353,8 @@ return function(META--[[#: ref any]])
 		end
 
 		local node = self:StartNode("statement_goto")
-		node.tokens["goto"] = self:ExpectToken("goto")
-		node.tokens["identifier"] = self:ExpectName()
+		node:SetToken("goto", self:ExpectToken("goto"))
+		node:SetToken("identifier", self:ExpectName())
 		node = self:EndNode(node)
 		return node
 	end
@@ -383,8 +383,8 @@ return function(META--[[#: ref any]])
 			local node = self:StartNode("statement_if")
 			node.expressions = {}
 			node.statements = {}
-			node.tokens["if/else/elseif"] = {}
-			node.tokens["then"] = {}
+			node:SetToken("if/else/elseif", {})
+			node:SetToken("then", {})
 			local i = 1--[[# as number]]
 
 			for _ = self:GetPosition(), self:GetLength() do
@@ -414,7 +414,7 @@ return function(META--[[#: ref any]])
 				i = i + 1
 			end
 
-			node.tokens["end"] = self:ExpectToken("end")
+			node:SetToken("end", self:ExpectToken("end"))
 			node = self:EndNode(node)
 			return node
 		end
@@ -431,9 +431,9 @@ return function(META--[[#: ref any]])
 		local node = self:StartNode("statement_local_assignment")
 
 		if self:IsToken("local") then
-			node.tokens["local"] = self:ExpectToken("local")
+			node:SetToken("local", self:ExpectToken("local"))
 		else
-			node.tokens["const"] = self:ExpectToken("const")
+			node:SetToken("const", self:ExpectToken("const"))
 		end
 
 		if self.TealCompat and self:IsTokenOffset(",", 1) then
@@ -445,7 +445,7 @@ return function(META--[[#: ref any]])
 
 				for i, v in ipairs(node.left) do
 					v.type_expression = expressions[i]
-					v.tokens[":"] = self:NewToken("symbol", ":")
+					v:SetToken(":", self:NewToken("symbol", ":"))
 				end
 			end
 		else
@@ -455,7 +455,7 @@ return function(META--[[#: ref any]])
 		if not node.left[1] then self:ErrorExpected("a name") end
 
 		if self:IsToken("=") then
-			node.tokens["="] = self:ExpectToken("=")
+			node:SetToken("=", self:ExpectToken("="))
 			node.right = self:ParseMultipleValues(self.ExpectRuntimeExpression, 0)
 		end
 
@@ -478,17 +478,17 @@ return function(META--[[#: ref any]])
 		end
 
 		local node = self:StartNode("statement_numeric_for")
-		node.tokens["for"] = self:ExpectToken("for")
+		node:SetToken("for", self:ExpectToken("for"))
 		node.identifiers = self:ParseFixedMultipleValues(1, self.ParseIdentifier)
-		node.tokens["="] = self:ExpectToken("=")
+		node:SetToken("=", self:ExpectToken("="))
 		node.expressions = self:ParseFixedMultipleValues(3, self.ExpectRuntimeExpression, 0)
 
 		-- there is a start and a limit, the step is optional
 		if not node.expressions[2] then self:ErrorExpected(formating.QuoteToken(",")) end
 
-		node.tokens["do"] = self:ExpectToken("do")
+		node:SetToken("do", self:ExpectToken("do"))
 		node.statements = self:ParseStatementsUntilEnd()
-		node.tokens["end"] = self:ExpectToken("end", node.tokens["do"])
+		node:SetToken("end", self:ExpectToken("end", node.tokens["do"]))
 		node = self:EndNode(node)
 		return node
 	end
@@ -502,9 +502,9 @@ return function(META--[[#: ref any]])
 			if not self:IsToken("repeat") then return false end
 
 			local node = self:StartNode("statement_repeat")
-			node.tokens["repeat"] = self:ExpectToken("repeat")
+			node:SetToken("repeat", self:ExpectToken("repeat"))
 			node.statements = self:ParseStatementsUntilCondition(condition)
-			node.tokens["until"] = self:ExpectToken("until")
+			node:SetToken("until", self:ExpectToken("until"))
 			node.expression = self:ExpectRuntimeExpression()
 			node = self:EndNode(node)
 			return node
@@ -515,7 +515,7 @@ return function(META--[[#: ref any]])
 		if not self:IsToken(";") then return false end
 
 		local node = self:StartNode("statement_semicolon")
-		node.tokens[";"] = self:ExpectToken(";")
+		node:SetToken(";", self:ExpectToken(";"))
 		node = self:EndNode(node)
 		return node
 	end
@@ -524,7 +524,7 @@ return function(META--[[#: ref any]])
 		if not self:IsToken("return") then return false end
 
 		local node = self:StartNode("statement_return")
-		node.tokens["return"] = self:ExpectToken("return")
+		node:SetToken("return", self:ExpectToken("return"))
 		node.expressions = self:ParseMultipleValues(self.ParseRuntimeExpression, 0)
 		node = self:EndNode(node)
 		return node
@@ -534,11 +534,11 @@ return function(META--[[#: ref any]])
 		if not self:IsToken("while") then return false end
 
 		local node = self:StartNode("statement_while")
-		node.tokens["while"] = self:ExpectToken("while")
+		node:SetToken("while", self:ExpectToken("while"))
 		node.expression = self:ExpectRuntimeExpression()
-		node.tokens["do"] = self:ExpectToken("do")
+		node:SetToken("do", self:ExpectToken("do"))
 		node.statements = self:ParseStatementsUntilEnd()
-		node.tokens["end"] = self:ExpectToken("end", node.tokens["do"])
+		node:SetToken("end", self:ExpectToken("end", node.tokens["do"]))
 		node = self:EndNode(node)
 		return node
 	end
@@ -547,7 +547,7 @@ return function(META--[[#: ref any]])
 		if not self:IsToken("continue") then return false end
 
 		local node = self:StartNode("statement_continue")
-		node.tokens["continue"] = self:ExpectToken("continue")
+		node:SetToken("continue", self:ExpectToken("continue"))
 		node = self:EndNode(node)
 		return node
 	end
@@ -727,13 +727,13 @@ return function(META--[[#: ref any]])
 		end
 
 		local node = self:StartNode("statement_local_assignment")
-		node.tokens["local"] = self:ExpectToken("local")
-		node.tokens["type"] = self:ExpectToken("type")
+		node:SetToken("local", self:ExpectToken("local"))
+		node:SetToken("type", self:ExpectToken("type"))
 		node.left = self:ParseMultipleValues(self.ParseIdentifier)
 		node.environment = "typesystem"
 
 		if self:IsToken("=") then
-			node.tokens["="] = self:ExpectToken("=")
+			node:SetToken("=", self:ExpectToken("="))
 			self:PushParserEnvironment("typesystem")
 			node.right = self:ParseMultipleValues(self.ExpectTypeExpression, 0)
 			self:PopParserEnvironment()
@@ -757,12 +757,12 @@ return function(META--[[#: ref any]])
 		end
 
 		local node = self:StartNode("statement_assignment")
-		node.tokens["type"] = self:ExpectToken("type")
+		node:SetToken("type", self:ExpectToken("type"))
 		node.left = self:ParseMultipleValues(self.ExpectTypeExpression, 0)
 		node.environment = "typesystem"
 
 		if self:IsToken("=") then
-			node.tokens["="] = self:ExpectToken("=")
+			node:SetToken("=", self:ExpectToken("="))
 			self:PushParserEnvironment("typesystem")
 			node.right = self:ParseMultipleValues(self.ExpectTypeExpression, 0)
 			self:PopParserEnvironment()
@@ -799,7 +799,7 @@ return function(META--[[#: ref any]])
 
 			local compound_token = self:ParseToken()
 			local node = self:StartNode("statement_assignment", left[1])
-			node.tokens["="] = compound_token
+			node:SetToken("=", compound_token)
 			node.left = left
 			node.is_compound_assignment = true
 
@@ -815,7 +815,7 @@ return function(META--[[#: ref any]])
 
 		if self:IsToken("=") then
 			local node = self:StartNode("statement_assignment", left[1])
-			node.tokens["="] = self:ExpectToken("=")
+			node:SetToken("=", self:ExpectToken("="))
 			node.left = left
 
 			for i, v in ipairs(node.left) do

@@ -7,7 +7,7 @@ return function(META--[[#: ref any]])
 		end
 
 		local node = self:StartNode("expression_lsx")
-		node.tokens["<"] = self:ExpectToken("<")
+		node:SetToken("<", self:ExpectToken("<"))
 		node.tag = self:ParseFunctionNameIndex()
 		node.props = {}
 		node.children = {}
@@ -23,23 +23,23 @@ return function(META--[[#: ref any]])
 				end
 
 				local right = self:ExpectToken("}")
-				spread.tokens["{"] = left
-				spread.tokens["}"] = right
+				spread:SetToken("{", left)
+				spread:SetToken("}", right)
 				table_insert(node.props, spread)
 			elseif self:IsTokenType("letter") and self:IsTokenOffset("=", 1) then
 				if self:IsTokenOffset("{", 2) then
 					local keyval = self:StartNode("sub_statement_table_key_value")
-					keyval.tokens["identifier"] = self:ExpectTokenType("letter")
-					keyval.tokens["="] = self:ExpectToken("=")
-					keyval.tokens["{"] = self:ExpectToken("{")
+					keyval:SetToken("identifier", self:ExpectTokenType("letter"))
+					keyval:SetToken("=", self:ExpectToken("="))
+					keyval:SetToken("{", self:ExpectToken("{"))
 					keyval.value_expression = self:ExpectRuntimeExpression()
-					keyval.tokens["}"] = self:ExpectToken("}")
+					keyval:SetToken("}", self:ExpectToken("}"))
 					keyval = self:EndNode(keyval)
 					table_insert(node.props, keyval)
 				elseif self:IsTokenTypeOffset("string", 2) or self:IsTokenType("number", 2) then
 					local keyval = self:StartNode("sub_statement_table_key_value")
-					keyval.tokens["identifier"] = self:ExpectTokenType("letter")
-					keyval.tokens["="] = self:ExpectToken("=")
+					keyval:SetToken("identifier", self:ExpectTokenType("letter"))
+					keyval:SetToken("=", self:ExpectToken("="))
 					local value = self:ParseKeywordValueTypeExpression()
 
 					if not value then
@@ -53,8 +53,8 @@ return function(META--[[#: ref any]])
 				else
 					self:Error("expected = { or = string or = number got " .. self:GetTokenOffset(3).type)
 					local keyval = self:StartNode("sub_statement_table_key_value")
-					keyval.tokens["identifier"] = self:NewToken("letter", "_")
-					keyval.tokens["="] = self:NewToken("symbol", "=")
+					keyval:SetToken("identifier", self:NewToken("letter", "_"))
+					keyval:SetToken("=", self:NewToken("symbol", "="))
 					keyval.value_expression = self:ErrorExpression()
 					keyval = self:EndNode(keyval)
 					table_insert(node.props, keyval)
@@ -65,21 +65,21 @@ return function(META--[[#: ref any]])
 		end
 
 		if self:IsToken("/") then
-			node.tokens["/"] = self:ExpectToken("/")
-			node.tokens[">"] = self:ExpectToken(">")
+			node:SetToken("/", self:ExpectToken("/"))
+			node:SetToken(">", self:ExpectToken(">"))
 			node = self:EndNode(node)
 			return node
 		end
 
-		node.tokens[">"] = self:ExpectToken(">")
+		node:SetToken(">", self:ExpectToken(">"))
 
 		for _ = self:GetPosition(), self:GetLength() do
 			if self:IsToken("{") then
 				local left = self:ExpectToken("{")
 				local child = self:ExpectRuntimeExpression()
-				child.tokens["lsx{"] = left
+				child:SetToken("lsx{", left)
 				table_insert(node.children, child)
-				child.tokens["lsx}"] = self:ExpectToken("}")
+				child:SetToken("lsx}", self:ExpectToken("}"))
 			end
 
 			for _ = self:GetPosition(), self:GetLength() do
@@ -102,10 +102,10 @@ return function(META--[[#: ref any]])
 			end
 		end
 
-		node.tokens["<2"] = self:ExpectToken("<")
-		node.tokens["/"] = self:ExpectToken("/")
-		node.tokens["type2"] = self:ExpectTokenType("letter")
-		node.tokens[">2"] = self:ExpectToken(">")
+		node:SetToken("<2", self:ExpectToken("<"))
+		node:SetToken("/", self:ExpectToken("/"))
+		node:SetToken("type2", self:ExpectTokenType("letter"))
+		node:SetToken(">2", self:ExpectToken(">"))
 		node = self:EndNode(node)
 		return node
 	end
