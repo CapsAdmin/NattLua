@@ -240,6 +240,7 @@ function M.PathOf(
 				(
 					obj.Type == "string" or
 					obj.Type == "number" or
+					obj.Type == "range" or
 					obj.Type == "any" or
 					is_key_union(obj)
 				)
@@ -257,6 +258,7 @@ function M.PathOf(
 			not key or
 			key.Type ~= "string" and
 			key.Type ~= "number" and
+			key.Type ~= "range" and
 			key.Type ~= "any" and
 			not is_key_union(key)
 		then

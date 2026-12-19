@@ -882,3 +882,14 @@ test("t[k] is narrowed when k is one of several numbers", function()
 		f(_ as 0 | number, 2)
 	]]
 end)
+
+test("t[k] is narrowed when k is a range, and only t[k] of that k", function()
+	applied[[
+		local function h(t: {[number] = {[number] = number} | nil}, i: 1 .. inf, j: 1 .. inf)
+			if t[i] then
+				attest.equal(t[i], _ as {[number] = number})
+				attest.equal(t[j], _ as nil | {[number] = number})
+			end
+		end
+	]]
+end)

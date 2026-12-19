@@ -60,10 +60,16 @@ local function LNumberRange(from--[[#: number]], to--[[#: number]])
 	return META.New(LNumber(from), LNumber(to))
 end
 
+-- a range is one value that is not known, like a number that is not, it is the value of where it is kept and not
+-- of every range that is the same
 function META:GetHashForMutationTracking()
 	if self:IsNan() then return nil end
 
-	return self.Hash
+	local upvalue = self:GetUpvalue()
+
+	if upvalue then return upvalue:GetHashForMutationTracking() end
+
+	return self
 end
 
 function META:IsLiteral()
