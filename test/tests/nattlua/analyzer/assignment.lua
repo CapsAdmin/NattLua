@@ -239,3 +239,50 @@ analyze[[
         t.types = {}
     end
 ]]
+analyze[[
+	-- a branch that returns or throws does not get past the if, the value before it is not what it is after it
+	local function returns(x: "a" | "b" | "c")
+		local f
+
+		if x == "a" then f = 1 else return end
+
+		attest.equal(f, 1)
+	end
+
+	local function throws(x: "a" | "b" | "c")
+		local f
+
+		if x == "a" then f = 1 elseif x == "b" then f = 2 else error("no") end
+
+		attest.equal(f, _ as 1 | 2)
+	end
+
+	local function loops(x: "a" | "b" | "c")
+		local f
+
+		if x == "a" then f = 1 else while true do end end
+
+		attest.equal(f, 1)
+	end
+]]
+analyze[[
+	-- a branch that does not write keeps the value from before the if
+	local x = _ as "a" | "b" | "c"
+	local f
+
+	if x == "a" then f = 1 elseif x == "b" then  else f = 2 end
+
+	attest.equal(f, _ as 1 | 2 | nil)
+]]
+analyze[[
+	-- a return in an else leaves the function only when the branches before it do too
+	local function test(x: "a" | "b" | "c")
+		local f
+
+		if x == "a" then f = 1 else return "left" end
+
+		return f
+	end
+
+	attest.equal(test(_ as "a" | "b" | "c"), _ as 1 | "left")
+]]

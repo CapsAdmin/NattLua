@@ -421,6 +421,21 @@ function control_flow.NarrowByAssertion(self--[[#: Analyzer]])
 	end
 end
 
+-- what comes after this in the function is not run from here: a return, an error that is always thrown or a loop that
+-- never ends. The scopes that always run it, up to the branch that does, are left for the rest of the function
+local function leave_function(scope--[[#: LexicalScope]])
+	local function_scope = scope:GetNearestFunctionScope()
+	scope:End(function_scope)
+
+	for _, left in ipairs(scope.ParentList) do
+		if left == function_scope then break end
+
+		left.left_function = true
+
+		if left:IsUncertain() then break end
+	end
+end
+
 function control_flow.ThrowSilentError(self--[[#: Analyzer]], assert_expression)
 	if assert_expression and assert_expression:IsCertainlyTrue() then return end
 
@@ -436,7 +451,7 @@ function control_flow.ThrowSilentError(self--[[#: Analyzer]], assert_expression)
 		)
 
 	if certain then
-		scopes.GetScope(self):End(scopes.GetScope(self):GetNearestFunctionScope())
+		leave_function(scopes.GetScope(self))
 	end
 
 	local frames = call_stack.GetCallStack(self)
@@ -482,7 +497,7 @@ end
 -- throws does, and a loop that never ends
 function control_flow.EndFlow(self--[[#: Analyzer]])
 	local scope = scopes.GetScope(self)
-	scope:End(scope:GetNearestFunctionScope())
+	leave_function(scope)
 
 	-- the root scope of a function is certain, as it is for a return
 	if scope ~= scope:GetNearestFunctionScope() and scope:IsUncertain() then
@@ -524,19 +539,22 @@ function control_flow.ThrowError(self--[[#: Analyzer]], msg, level--[[#: number]
 	analyzer_state.PopCurrentExpression(self)
 end
 
+local function every_branch_before_left(scope--[[#: LexicalScope]])--[[#: boolean]]
+	local sibling = scope:GetPreviousConditionalSibling()
+
+	while sibling do
+		if not sibling.left_function then return false end
+
+		sibling = sibling:GetPreviousConditionalSibling()
+	end
+
+	return true
+end
+
 function control_flow.Return(self--[[#: Analyzer]], node--[[#: Node]], types--[[#: List<|TypeObject|>]])
 	local scope = scopes.GetScope(self)
 	local function_scope = scope:GetNearestFunctionScope()
-	scope:End(function_scope)
-
-	-- the scopes that always return, up to the branch that does, are left for the rest of the function
-	for _, left in ipairs(scope.ParentList) do
-		if left == function_scope then break end
-
-		left.left_by_return = true
-
-		if left:IsUncertain() then break end
-	end
+	leave_function(scope)
 
 	if scope == function_scope then
 		-- the root scope of the function when being called is definetly certain
@@ -544,9 +562,9 @@ function control_flow.Return(self--[[#: Analyzer]], node--[[#: Node]], types--[[
 	elseif scope:IsUncertain() then
 		function_scope.uncertain_function_return = true
 
-		-- else always hits, so even if the else part is uncertain
-		-- it does mean that this function at least returns something
-		if scope:IsElseConditionalScope() then
+		-- one of the branches is always run, so when the else and every branch before it leave the function, nothing
+		-- after the if is run
+		if scope:IsElseConditionalScope() and every_branch_before_left(scope) then
 			function_scope.uncertain_function_return = false
 			function_scope:CertainReturn()
 		end

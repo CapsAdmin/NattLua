@@ -121,7 +121,7 @@ do
 		for _, ended in ipairs(mutation_scope.ParentList--[[# as List<|LexicalScope|>]]) do
 			if ended:Contains(scope) then return false end
 
-			if ended.left_by_return then
+			if ended.left_function then
 				local function_scope = ended:GetNearestFunctionScope()
 
 				if function_scope and function_scope:Contains(scope) then return true end
@@ -203,66 +203,30 @@ do
 		return filtered
 	end
 
-	-- if the scope is a branch that comes after the other one in the same if statement, like an else after
-	-- the branch before it. The branch of the same statement from an earlier time, like the one of the last
-	-- time around a loop, is not
-	local function comes_after_branch(scope--[[#: LexicalScope]], other--[[#: LexicalScope]], mutations--[[#: List<|Mutation|>]])--[[#: boolean]]
-		-- the siblings are told by the scope, which is any, as a scope has scopes
-		local sibling = scope:GetPreviousConditionalSibling()
-
-		while sibling do
-			if sibling == other then return true end
-
-			-- the other is in the branch before, like the branch of an if in a branch, when it is set on all of the ways
-			-- through that branch
-			if
-				(sibling--[[# as LexicalScope]]):FlowContains(other) and
-				reached_by_every_way(other, sibling--[[# as LexicalScope]], mutations, 1)
-			then
-				return true
-			end
-
-			sibling = sibling:GetPreviousConditionalSibling()
-		end
-
-		return false
-	end
-
-	-- Handle else conditional cases by removing redundant certain mutations
+	-- a write in a branch of an if is what the value is after it, and not what it was before the if, when every
+	-- other way past the if gives a value too or leaves the function
 	local function handle_else_conditionals(mutations--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]])--[[#: List<|Mutation|>]]
-		local result = shallow_copy(mutations)--[[# as List<|Mutation|>]]
+		for i = #mutations, 2, -1 do
+			local mut = mutations[i]--[[# as Mutation]]
 
-		for i = #result, 1, -1 do
-			local mut = result[i]--[[# as Mutation]]
+			if
+				not mut.from_tracking and
+				mut.scope:IsFlowUncertainFromScope(scope) and
+				reached_by_every_way(mut.scope, scope, mutations, 1)
+			then
+				local result = shallow_copy(mutations)--[[# as List<|Mutation|>]]
 
-			if mut.scope:IsElseConditionalScope() then
-				-- Find first non-certain mutation before else
-				for j = i - 1, 1, -1 do
-					local prev_mut = result[j]--[[# as Mutation]]
-
-					-- the mutations of the branches before the else and of the else are all the ways to get past the
-					-- if, so it is only then that what was certain before it can't be seen
-					if
-						comes_after_branch(mut.scope, prev_mut.scope, result) and
-						not prev_mut.scope:IsSameIfExecution(scope) and
-						not prev_mut.scope:IsFlowCertainFromScope(scope)
-					then
-						-- Remove redundant certain mutations
-						for k = j, 1, -1 do
-							if (result[k]--[[# as Mutation]]).scope:IsFlowCertainFromScope(scope) then
-								table.remove(result, k)
-							end
-						end
-
-						break
+				for k = i - 1, 1, -1 do
+					if (result[k]--[[# as Mutation]]).scope:IsFlowCertainFromScope(scope) then
+						table.remove(result, k)
 					end
 				end
 
-				break
+				return result
 			end
 		end
 
-		return result
+		return mutations
 	end
 
 	-- Process final mutations based on certain overrides
@@ -404,6 +368,9 @@ do
 
 	-- if the value is given in the scope by one of the mutations
 	local function gives_value_in(mutations--[[#: List<|Mutation|>]], branch--[[#: LexicalScope]])--[[#: boolean]]
+		-- what comes after the if is not reached from it
+		if branch.left_function then return true end
+
 		for _, mut in ipairs(mutations) do
 			if
 				not mut.from_tracking and

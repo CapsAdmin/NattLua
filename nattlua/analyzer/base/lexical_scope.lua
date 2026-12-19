@@ -34,8 +34,8 @@ local META = class.CreateTemplate("lexical_scope")
 	certain_return = boolean,
 	-- the loop that a break in this scope, or in one that always runs it, left
 	broke_out_of = any,
-	-- that a return in this scope, or in one that always runs it, left the function
-	left_by_return = boolean,
+	-- that a return, an error or a loop that never ends in this scope, or in one that always runs it, left the function
+	left_function = boolean,
 	-- that what comes after it in the scope is not run: a return, a break, a continue or an error in it, or in a scope
 	-- that always runs it
 	ended = boolean,
@@ -643,7 +643,7 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		lua_silent_error = false,
 		certain_return = false,
 		broke_out_of = false,
-		left_by_return = false,
+		left_function = false,
 		ended = false,
 		receivers = {},
 		receiver_snapshots = {},

@@ -134,9 +134,8 @@ analyze[[
         next_id()
     end
 
-    -- TODO: it is 1 | 2, both branches call it. An if with an else that writes in all of its branches makes what was
-    -- written before it go away, but not when the write is in a function that is called
-    attest.equal(id, _ as 0 | 1 | 2)
+    -- both branches call it, what was written before the if is not what it is after it
+    attest.equal(id, _ as 1 | 2)
 ]]
 analyze[[
     -- a value that is any is not replaced by what is written in a branch
