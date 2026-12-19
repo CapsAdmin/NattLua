@@ -927,3 +927,25 @@ test("a variable that is one number narrows what it is compared with like the nu
 		attest.equal(g(_ as number, 1), _ as 1 .. inf)
 	]]
 end)
+
+test("an unknown number of i - 1 is written with what it is of", function()
+	applied[=[
+		local analyzer function text(x: any)
+			return types.LString(tostring(x))
+		end
+		local function f(i: number, r: 0 .. inf, u: 1 | number)
+			attest.equal(text(i - 1), "number --[[i - 1]]")
+			attest.equal(text(-1 + i), "number --[[i - 1]]")
+			attest.equal(text(u - 1), "(0 | number) --[[u - 1]]")
+			attest.equal(text(i * 2), "number")
+			local d = i - 1
+			attest.equal(text(d), "number")
+			local t = {}
+			t[i - 1] = true
+			attest.equal(text(t), "{ [number --[[i - 1]]] = true }")
+			local t2 = {}
+			t2[r + 2] = true
+			attest.equal(text(t2), "{ [2..inf --[[r + 2]]] = true }")
+		end
+	]=]
+end)

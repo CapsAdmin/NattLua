@@ -106,6 +106,10 @@ function META:__tostring()--[[#: string]]
 
 	if limit and #str > limit then str = str:sub(1, limit + 1) end
 
+	if self.DerivedKey then
+		return "(" .. str .. ") --[[" .. self.DerivedKey.name .. "]]"
+	end
+
 	return str
 end
 

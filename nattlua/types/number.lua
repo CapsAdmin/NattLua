@@ -168,6 +168,11 @@ function META:__tostring()--[[#: string]]
 
 	if (self.Data--[[# as number | false]]) then return tostring(self.Data) end
 
+	-- the value of i - 1, which is another value than the one of i - 2
+	if self.DerivedKey and not self:GetUpvalue() then
+		return "number --[[" .. self.DerivedKey.name .. "]]"
+	end
+
 	return "number"
 end
 

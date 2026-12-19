@@ -1342,12 +1342,24 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 	end
 
 	local obj = data.obj
+	-- the variable of the token, and not of the value, which can be the one it was given from (foo = x)
+	local upvalue = token_info.FindUpvalue(data.token)
+
+	-- a variable has a copy of the unknown number it is declared with (local d = i - 1), which is its own
+	if upvalue and obj.DerivedKey then obj = obj:Copy() end
+
 	local text = tostring(obj)
 
 	if #text > 1000 then text = text:sub(1, 1000) .. "..." end
 
-	-- the variable of the token, and not of the value, which can be the one it was given from (foo = x)
-	local upvalue = token_info.FindUpvalue(data.token)
+	-- an unknown number that is a variable's (t.k = k), which tells it apart from another number
+	if not upvalue then
+		local identity = obj:GetHashForMutationTracking()
+
+		if type(identity) == "table" and identity.Type == "upvalue" then
+			text = text .. " --[[" .. tostring(identity:GetKey()) .. "]]"
+		end
+	end
 
 	if data.token.type == "letter" and not token_info.IsKeyword(data.token) then
 		local kind = ""

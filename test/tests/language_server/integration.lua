@@ -604,6 +604,52 @@ do
 	test_hover("local |a =", "1")
 end
 
+-- an unknown number shows what it is of, which tells it apart from another number
+do
+	local client = LSPClient.New()
+	local root_uri = "file:///workspace"
+	client:SetWorkingDirectory("/workspace")
+	client:Initialize(lsp, root_uri)
+	local file_uri = root_uri .. "/test.nlua"
+	local code = [[local function f(i: number, k: number)
+	local t = {}
+	t[i - 1] = true
+	local d = i - 1
+	local o = {k = k}
+	return o.k, t, d
+end]]
+	client:Notify(
+		lsp,
+		"textDocument/didOpen",
+		{
+			textDocument = {
+				uri = file_uri,
+				languageId = "nattlua",
+				version = 1,
+				text = code,
+			},
+		}
+	)
+
+	local function hover(pattern)
+		local res = client:Call(
+			lsp,
+			"textDocument/hover",
+			{
+				textDocument = {uri = file_uri},
+				position = find_position(code, pattern),
+			}
+		)
+		return res.contents.value:match("```lua\n(.-)\n```")
+	end
+
+	equal("number --[[i - 1]]", hover("t[i |- 1] = true"))
+	equal("local t: { [number --[[i - 1]]] = true }", hover("local |t"))
+	equal("local d: number", hover("local |d"))
+	equal("k: number --[[k]]", hover("return o.|k"))
+	equal("(parameter) k: number", hover("local o = {k = |k}"))
+end
+
 -- Test unreachable code is dimmed via Unnecessary diagnostic tag
 do
 	local client = LSPClient.New()

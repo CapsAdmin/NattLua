@@ -102,7 +102,13 @@ function META:Copy()--[[#: TRange]]
 end
 
 function META:__tostring()
-	return tostring(self:GetMin()) .. ".." .. tostring(self:GetMax())
+	local str = tostring(self:GetMin()) .. ".." .. tostring(self:GetMax())
+
+	if self.DerivedKey and not self:GetUpvalue() then
+		return str .. " --[[" .. self.DerivedKey.name .. "]]"
+	end
+
+	return str
 end
 
 function META:GetMax()--[[#: number]]
