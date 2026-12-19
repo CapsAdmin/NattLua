@@ -24,17 +24,17 @@ local function inject_call_expression(parser, node, start, stop)
 
 	if node.Type == "expression_function" then
 		-- don't mark the funciton body as being called
-		start, stop = node.tokens["function"].start, node.tokens["function"].stop
+		start, stop = node:GetToken("function").start, node:GetToken("function").stop
 	end
 
 	if node.Type == "expression_table" then
 		-- don't mark the funciton body as being called
-		start, stop = node.tokens["{"].start, node.tokens["{"].stop
+		start, stop = node:GetToken("{").start, node:GetToken("{").stop
 	end
 
 	local call_expression = parser:ParseString(" " .. FUNC_NAME .. "(" .. start .. "," .. stop .. ",x)").statements[1].value
 
-	if node.Type == "expression_postfix_call" and not node.tokens["call("] then
+	if node.Type == "expression_postfix_call" and not node:GetToken("call(") then
 		node:SetToken("call(", parser:NewToken("symbol", "("))
 		node:SetToken("call)", parser:NewToken("symbol", ")"))
 	end
@@ -62,11 +62,11 @@ local function on_parsed_coverage_node(parser, node)
 	if node.is_statement then
 		-- inject a call right before the token itself which uses the token for range
 		if node.Type == "statement_return" then
-			inject_token(node.tokens["return"])
+			inject_token(node:GetToken("return"))
 		elseif node.Type == "statement_break" then
-			inject_token(node.tokens["break"])
+			inject_token(node:GetToken("break"))
 		elseif node.Type == "statement_continue" then
-			inject_token(node.tokens["continue"])
+			inject_token(node:GetToken("continue"))
 		elseif node.Type == "statement_call_expression" then
 			local start, stop = node:GetStartStop()
 			node.value = inject_call_expression(parser, node.value, start, stop)

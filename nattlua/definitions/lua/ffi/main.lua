@@ -68,7 +68,7 @@ local function gen(parser, ...)
 		local ct = select(i, ...)
 
 		if not ct then
-			if v.tokens["$"]:GetValueString() == "?" then
+			if v:GetToken("$"):GetValueString() == "?" then
 				-- the length of a variable length array can be given later by ffi.new(ct, n) or ct(n)
 				ct = Number()
 			else

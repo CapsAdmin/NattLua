@@ -150,7 +150,7 @@ local compiler = nl.Compiler(
 					not_called[start .. "," .. stop] = {start, stop}
 					local call_expression = parser:ParseString(" Æ('" .. start .. "," .. stop .. "') ").statements[1].value
 					-- add comma to last expression since we're adding a new one
-					call_expression.expressions[#call_expression.expressions].tokens[","] = parser:NewToken("symbol", ",")
+					call_expression.expressions[#call_expression.expressions]:SetToken(",", parser:NewToken("symbol", ","))
 					table.insert(call_expression.expressions, node)
 
 					if node.right then call_expression.right = node.right end

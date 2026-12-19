@@ -84,7 +84,7 @@ do
 	-- goto continue with ::continue:: as the last statement of a loop it is in is a continue, of that loop or out of
 	-- the loops in it, the code after it in the loop it is in runs when it is not taken either way
 	local function jumps_to_end_of_loop(node--[[#: Nodes["statement_goto"] ]])--[[#: boolean]]
-		local name = node.tokens["identifier"]:GetValueString()
+		local name = node:GetToken("identifier"):GetValueString()
 		local current = node
 
 		while current.parent do
@@ -101,7 +101,7 @@ do
 				if
 					last and
 					last.Type == "statement_goto_label" and
-					last.tokens["identifier"]:GetValueString() == name
+					last:GetToken("identifier"):GetValueString() == name
 				then
 					return true
 				end
@@ -177,7 +177,7 @@ do
 		then
 			current_environment.PushAnalyzerEnvironment(self, node.Type == "statement_local_function" and "runtime" or "typesystem")
 			local val = AnalyzeFunction(self, node)
-			local ident_token = node.tokens["identifier"]
+			local ident_token = node:GetToken("identifier")
 			local upvalue = variables.CreateLocalValue(self, ident_token:GetValueString(), val, false, ident_token)
 			analyzer_state.MapTypeToNode(self, val, ident_token)
 			analyzer_state.MapTypeToNode(self, upvalue, ident_token)
@@ -276,7 +276,7 @@ do
 		elseif node.Type == "expression_vararg" then
 			if node.value then return VarArg(self:AnalyzeExpression(node.value)) end
 
-			return LookupValue(self, node.tokens["..."])
+			return LookupValue(self, node:GetToken("..."))
 		elseif node.Type == "expression_postfix_operator" then
 			if node.value.sub_type == "++" then
 				local r = self:AnalyzeExpression(node.left)

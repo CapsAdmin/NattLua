@@ -302,7 +302,7 @@ return function(META--[[#: ref any]])
 			node:SetToken("break", self:ExpectToken("break"))
 
 			if not is_in_loop(self) then
-				self:Error("$1 is not inside a loop", node.tokens["break"], node.tokens["break"], "break")
+				self:Error("$1 is not inside a loop", node:GetToken("break"), node:GetToken("break"), "break")
 			end
 
 			node = self:EndNode(node)
@@ -316,7 +316,7 @@ return function(META--[[#: ref any]])
 		local node = self:StartNode("statement_do")
 		node:SetToken("do", self:ExpectToken("do"))
 		node.statements = self:ParseStatementsUntilEnd()
-		node:SetToken("end", self:ExpectToken("end", node.tokens["do"]))
+		node:SetToken("end", self:ExpectToken("end", node:GetToken("do")))
 		node = self:EndNode(node)
 		return node
 	end
@@ -331,7 +331,7 @@ return function(META--[[#: ref any]])
 		node.expressions = self:ParseMultipleValues(self.ExpectRuntimeExpression, 0)
 		node:SetToken("do", self:ExpectToken("do"))
 		node.statements = self:ParseStatementsUntilEnd()
-		node:SetToken("end", self:ExpectToken("end", node.tokens["do"]))
+		node:SetToken("end", self:ExpectToken("end", node:GetToken("do")))
 		node = self:EndNode(node)
 		return node
 	end
@@ -400,11 +400,11 @@ return function(META--[[#: ref any]])
 				end
 
 				if not token then return false end -- TODO: what happens here? :End is never called
-				node.tokens["if/else/elseif"][i] = token
+				node:GetToken("if/else/elseif")[i] = token
 
 				if token.sub_type ~= "else" then
 					node.expressions[i] = self:ExpectRuntimeExpression(0)
-					node.tokens["then"][i] = self:ExpectToken("then")
+					node:GetToken("then")[i] = self:ExpectToken("then")
 				end
 
 				node.statements[i] = self:ParseStatementsUntilCondition(condition)
@@ -488,7 +488,7 @@ return function(META--[[#: ref any]])
 
 		node:SetToken("do", self:ExpectToken("do"))
 		node.statements = self:ParseStatementsUntilEnd()
-		node:SetToken("end", self:ExpectToken("end", node.tokens["do"]))
+		node:SetToken("end", self:ExpectToken("end", node:GetToken("do")))
 		node = self:EndNode(node)
 		return node
 	end
@@ -538,7 +538,7 @@ return function(META--[[#: ref any]])
 		node.expression = self:ExpectRuntimeExpression()
 		node:SetToken("do", self:ExpectToken("do"))
 		node.statements = self:ParseStatementsUntilEnd()
-		node:SetToken("end", self:ExpectToken("end", node.tokens["do"]))
+		node:SetToken("end", self:ExpectToken("end", node:GetToken("do")))
 		node = self:EndNode(node)
 		return node
 	end
@@ -839,7 +839,6 @@ return function(META--[[#: ref any]])
 		if left[1] and left[1].Type == "expression_postfix_call" and not left[2] then
 			local node = self:StartNode("statement_call_expression", left[1])
 			node.value = left[1]
-			node.tokens = left[1].tokens
 			self:ReRunOnNode(left)
 			node = self:EndNode(node)
 			return node

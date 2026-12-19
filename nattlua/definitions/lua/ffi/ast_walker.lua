@@ -15,8 +15,8 @@ local map = {
 local function handle_struct(state, node)
 	local struct = {type = map[node.Type]}
 
-	if node.tokens["identifier"] then
-		struct.identifier = node.tokens["identifier"]:GetValueString()
+	if node:GetToken("identifier") then
+		struct.identifier = node:GetToken("identifier"):GetValueString()
 	end
 
 	local old = state.cdecl
@@ -26,8 +26,8 @@ local function handle_struct(state, node)
 
 		for _, field in ipairs(node.fields) do
 			local _, t = walk_cdecl(state, field)
-			t.of.identifier = field.tokens["potential_identifier"] and
-				field.tokens["potential_identifier"]:GetValueString() or
+			t.of.identifier = field:GetToken("potential_identifier") and
+				field:GetToken("potential_identifier"):GetValueString() or
 				nil
 			table.insert(struct.fields, t.of)
 
@@ -55,8 +55,8 @@ local function handle_struct(state, node)
 						leaf.of = new_base
 					end
 
-					o.of.identifier = other.tokens["potential_identifier"] and
-						other.tokens["potential_identifier"]:GetValueString() or
+					o.of.identifier = other:GetToken("potential_identifier") and
+						other:GetToken("potential_identifier"):GetValueString() or
 						nil
 					table.insert(struct.fields, o.of)
 				end
@@ -72,7 +72,7 @@ local function handle_enum(state, node)
 	local struct = {
 		type = "enum",
 		fields = {},
-		identifier = node.tokens["identifier"] and node.tokens["identifier"]:GetValueString(),
+		identifier = node:GetToken("identifier") and node:GetToken("identifier"):GetValueString(),
 	}
 
 	if node.fields then
@@ -81,7 +81,7 @@ local function handle_enum(state, node)
 				struct.fields,
 				{
 					type = "enum_field",
-					identifier = field.tokens["identifier"]:GetValueString(),
+					identifier = field:GetToken("identifier"):GetValueString(),
 					expression = field.expression,
 				}
 			)
@@ -187,7 +187,7 @@ function walk_cdecl(state, node)
 
 		if node.modifiers then handle_modifiers(state, node) end
 
-		if node.tokens["..."] and node.is_expression then
+		if node:GetToken("...") and node.is_expression then
 			state.cdecl.of = {
 				type = "va_list",
 			}
@@ -211,8 +211,8 @@ local function find_ident(node, real_node)
 		return node.modifiers[#node.modifiers]
 	end
 
-	if real_node.tokens["potential_identifier"] then
-		return real_node.tokens["potential_identifier"]:GetValueString()
+	if real_node:GetToken("potential_identifier") then
+		return real_node:GetToken("potential_identifier"):GetValueString()
 	end
 end
 

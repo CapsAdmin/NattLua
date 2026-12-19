@@ -1198,7 +1198,7 @@ function META:StoreCopyFact(analyzer--[[#: any]], target--[[#: Path]], source_no
 			if entry.Type == "sub_statement_table_key_value" and entry.value_expression then
 				self:StoreCopyFact(
 					analyzer,
-					refinement.FieldPath(target, LString(entry.tokens["identifier"]:GetValueString())),
+					refinement.FieldPath(target, LString(entry:GetToken("identifier"):GetValueString())),
 					entry.value_expression
 				)
 			end

@@ -56,7 +56,7 @@ function META:ParseRootNode()
 	eof:SetToken("end_of_file", self:ExpectTokenType("end_of_file"))
 	eof = self:EndNode(eof)
 	table.insert(node.statements, eof)
-	node:SetToken("eof", eof.tokens["end_of_file"])
+	node:SetToken("eof", eof:GetToken("end_of_file"))
 	return self:EndNode(node)
 end
 
@@ -194,22 +194,22 @@ function META:ParseStructField()
 end
 
 function META:FindPotentialIdentifier(node)
-	if node.expression and node.expression.tokens["potential_identifier"] then
-		return node.expression.tokens["potential_identifier"]
+	if node.expression and node.expression:GetToken("potential_identifier") then
+		return node.expression:GetToken("potential_identifier")
 	end
 
-	if node.tokens["potential_identifier"] then return node.tokens["potential_identifier"] end
+	if node:GetToken("potential_identifier") then return node:GetToken("potential_identifier") end
 
-	if node.tokens["identifier"] then
-		return node.tokens["identifier"]
+	if node:GetToken("identifier") then
+		return node:GetToken("identifier")
 	else
 		local last_pointer = node.pointers and node.pointers[#node.pointers]
 
 		if last_pointer and last_pointer[2] and last_pointer[2].type == "letter" then
 			return last_pointer[2]
 		else
-			if node.expression and node.expression.tokens["potential_identifier"] then
-				return node.expression.tokens["potential_identifier"]
+			if node.expression and node.expression:GetToken("potential_identifier") then
+				return node.expression:GetToken("potential_identifier")
 			else
 				local last_modifier = node.modifiers[#node.modifiers]
 
@@ -222,7 +222,7 @@ function META:FindPotentialIdentifier(node)
 							modifier.Type == "expression_union" or
 							modifier.Type == "expression_enum"
 						then
-							return modifier.tokens["identifier"]
+							return modifier:GetToken("identifier")
 						end
 					end
 				end
@@ -352,9 +352,9 @@ function META:ParseCFunctionDeclaration(node)
 		-- void (*foo>>()<<)()
 		-- TODO: this is just a nested function..
 		if self:IsToken("(") then
-			--node.tokens["inner_("] = self:ExpectTokenValue("(")
+			--node:GetToken("inner_(") = self:ExpectTokenValue("(")
 			--node.inner_arguments = self:ParseFunctionArguments()
-			--node.tokens["inner_)"] = self:ExpectTokenValue(")")
+			--node:GetToken("inner_)") = self:ExpectTokenValue(")")
 			node.expression = self:ParseCDeclaration()
 		end
 
@@ -412,7 +412,7 @@ function META:ParseTypeDef()
 	end
 
 	node.decls = decls
-	node:SetToken("potential_identifier", decls[1] and decls[1].tokens["potential_identifier"] or false)
+	node:SetToken("potential_identifier", decls[1] and decls[1]:GetToken("potential_identifier") or false)
 	return self:EndNode(node)
 end
 

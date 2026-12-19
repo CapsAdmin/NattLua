@@ -39,7 +39,7 @@ function variables.CreateLocalValue(
 		existing and
 		existing:IsImmutable() and
 		existing.statement and
-		existing.statement.tokens["const"]
+		existing.statement:GetToken("const")
 	then
 		error_handling.Error(self, error_messages.const_redeclaration(key))
 	end

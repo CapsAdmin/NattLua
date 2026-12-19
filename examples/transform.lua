@@ -23,7 +23,7 @@ local translate = {
 
 function em:EmitForStatement(node)
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["for"])
+	self:EmitToken(node:GetToken("for"))
 	self:Whitespace(" ")
 	self:Emit("(")
 
@@ -31,7 +31,7 @@ function em:EmitForStatement(node)
 		self:Emit("let ")
 		self:EmitIdentifierList(node.identifiers)
 		self:Whitespace(" ")
-		self:EmitToken(node.tokens["="])
+		self:EmitToken(node:GetToken("="))
 		self:Whitespace(" ")
 		self:EmitExpression(node.expressions[1])
 		self:Emit("; ")
@@ -52,18 +52,18 @@ function em:EmitForStatement(node)
 	else
 		self:EmitIdentifierList(node.identifiers)
 		self:Whitespace(" ")
-		self:EmitToken(node.tokens["in"])
+		self:EmitToken(node:GetToken("in"))
 		self:Whitespace(" ")
 		self:EmitExpressionList(node.expressions)
 	end
 
 	self:Emit(")")
 	self:Whitespace(" ")
-	self:EmitToken(node.tokens["do"])
+	self:EmitToken(node:GetToken("do"))
 	self:Whitespace("\n")
 	self:EmitBlock(node.statements)
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["end"])
+	self:EmitToken(node:GetToken("end"))
 end
 
 function em:TranslateToken(token)

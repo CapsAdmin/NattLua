@@ -433,7 +433,7 @@ return {
 			if statement.Type == "statement_local_assignment" then
 				local immutable = false
 
-				if statement.tokens["const"] then
+				if statement:GetToken("const") then
 					immutable = true
 				elseif exp_key.attribute then
 					if exp_key.attribute.value == "const" or exp_key.attribute.sub_type == "const" then
@@ -480,7 +480,7 @@ return {
 					#statement.left == 1
 				then
 					-- Extract base operator from compound token (e.g., "+=" -> "+")
-					local compound_str = statement.tokens["="]:GetValueString()
+					local compound_str = statement:GetToken("="):GetValueString()
 					local base_op = compound_str:sub(1, compound_str:len() - 1)
 					-- The LHS is a chain of "." binary operators
 					-- x.y.z.field = ((x . y) . z) . field
@@ -511,7 +511,7 @@ return {
 					#statement.left == 1
 				then
 					-- Extract base operator from compound token (e.g., "+=" -> "+")
-					local compound_str = statement.tokens["="]:GetValueString()
+					local compound_str = statement:GetToken("="):GetValueString()
 					local base_op = compound_str:sub(1, compound_str:len() - 1)
 					-- For indexed access: get the object part (everything except last index)
 					local obj_expr = exp_key
@@ -565,7 +565,7 @@ return {
 				then
 					-- compound assignment: a += 1, a *= 2, etc.
 					-- Extract base operator from compound token (e.g., "+=" -> "+")
-					local compound_str = statement.tokens["="]:GetValueString()
+					local compound_str = statement:GetToken("="):GetValueString()
 					local base_op = compound_str:sub(1, compound_str:len() - 1)
 					-- Create a binary operator node: left op right
 					local bop = {

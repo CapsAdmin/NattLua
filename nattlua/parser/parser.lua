@@ -220,7 +220,7 @@ function META:ParseFunctionBody(
 
 	node:SetToken("arguments(", self:ExpectToken("("))
 	node.identifiers = self:ParseMultipleValues(self.ParseIdentifier, nil, true)
-	node:SetToken("arguments)", self:ExpectToken(")", node.tokens["arguments("]))
+	node:SetToken("arguments)", self:ExpectToken(")", node:GetToken("arguments(")))
 
 	if self:IsToken(":") then
 		node:SetToken("return:", self:ExpectToken(":"))
@@ -239,7 +239,7 @@ function META:ParseFunctionBody(
 	self.in_ternary_middle = nil
 	node.statements = self:ParseStatementsUntilEnd()
 	self.in_ternary_middle = in_ternary_middle
-	node:SetToken("end", self:ExpectToken("end", node.tokens["function"]))
+	node:SetToken("end", self:ExpectToken("end", node:GetToken("function")))
 	return node
 end
 
@@ -264,7 +264,7 @@ function META:ParseTypeFunctionBody(
 			table_insert(node.identifiers, self:ParseValueExpressionToken("..."))
 		end
 
-		node:SetToken("arguments)", self:ExpectToken("|>", node.tokens["arguments("]))
+		node:SetToken("arguments)", self:ExpectToken("|>", node:GetToken("arguments(")))
 
 		if self:IsToken("(") then
 			local lparen = self:ExpectToken("(")
@@ -272,8 +272,8 @@ function META:ParseTypeFunctionBody(
 			local rparen = self:ExpectToken(")")
 			node.identifiers_typesystem = node.identifiers or false
 			node.identifiers = identifiers
-			node:SetToken("arguments_typesystem(", node.tokens["arguments("])
-			node:SetToken("arguments_typesystem)", node.tokens["arguments)"])
+			node:SetToken("arguments_typesystem(", node:GetToken("arguments("))
+			node:SetToken("arguments_typesystem)", node:GetToken("arguments)"))
 			node:SetToken("arguments(", lparen)
 			node:SetToken("arguments)", rparen)
 		end
@@ -343,7 +343,7 @@ function META:ParseAnalyzerFunctionBody(
 		table_insert(node.identifiers, vararg)
 	end
 
-	node:SetToken("arguments)", self:ExpectToken(")", node.tokens["arguments("]))
+	node:SetToken("arguments)", self:ExpectToken(")", node:GetToken("arguments(")))
 
 	if self:IsToken(":") then
 		node:SetToken("return:", self:ExpectToken(":"))
@@ -368,12 +368,12 @@ function META:ParseAnalyzerFunctionBody(
 	do
 		local em = Emitter({type_annotations = false})
 		em:EmitFunctionBody(node, true)
-		em:EmitToken(node.tokens["end"])
+		em:EmitToken(node:GetToken("end"))
 		local func, code = self:CompileLuaAnalyzerDebugCode(
 			"return function " .. em:Concat(),
 			node,
-			node.tokens["arguments)"],
-			node.tokens["end"]
+			node:GetToken("arguments)"),
+			node:GetToken("end")
 		)
 		node.compiled_function = func()
 	end
@@ -479,7 +479,7 @@ function META:ParseRootNode()--[[#: Node]]
 		shebang = self:StartNode("statement_shebang")
 		shebang:SetToken("shebang", self:ExpectTokenType("shebang"))
 		shebang = self:EndNode(shebang)
-		node:SetToken("shebang", shebang.tokens["shebang"])
+		node:SetToken("shebang", shebang:GetToken("shebang"))
 		table_insert(statements, shebang)
 	end
 
@@ -508,7 +508,7 @@ function META:ParseRootNode()--[[#: Node]]
 		eof:SetToken("end_of_file", self.tokens[#self.tokens])
 		eof = self:EndNode(eof)
 		table_insert(statements, eof)
-		node:SetToken("eof", eof.tokens["end_of_file"])
+		node:SetToken("eof", eof:GetToken("end_of_file"))
 	end
 
 	if self.teal_used and not self.config.skip_teal_translate then

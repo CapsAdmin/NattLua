@@ -266,17 +266,17 @@ local function test(c_code, error_level)
 		local node = ast.statements[1]
 
 		if using_name then
-			if not node.tokens["potential_identifier"] then
+			if not node:GetToken("potential_identifier") then
 				print_node(node)
 				print(c_code)
 				error("unable to find name", error_level)
 			end
 
-			if not node.tokens["potential_identifier"]:GetValueString():find("NAME") then
+			if not node:GetToken("potential_identifier"):GetValueString():find("NAME") then
 				print_node(node)
 				print(c_code)
 				error(
-					"name is not right " .. node.tokens["potential_identifier"]:GetValueString(),
+					"name is not right " .. node:GetToken("potential_identifier"):GetValueString(),
 					error_level
 				)
 			end

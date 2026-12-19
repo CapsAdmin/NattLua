@@ -520,7 +520,7 @@ return function()
 				out[i] = node
 
 				if node.Type == "statement_goto_label" then
-					block.labels[node.tokens["identifier"]:GetValueString()] = true
+					block.labels[node:GetToken("identifier"):GetValueString()] = true
 				elseif node.Type == "statement_goto" then
 					table.insert(block.gotos, node)
 				elseif node.Type == "statement_return" then
@@ -546,7 +546,7 @@ return function()
 							block_end[next_token.sub_type or ""]
 						)
 					then
-						self:Error("$1 has to be the last statement of a block", node.tokens["return"], self:GetTokenOffset(-1), "return")
+						self:Error("$1 has to be the last statement of a block", node:GetToken("return"), self:GetTokenOffset(-1), "return")
 					end
 				end
 			else
@@ -561,7 +561,7 @@ return function()
 
 		-- a goto goes to a label that is in the block of it or in a block around that in the same function
 		for _, goto_node in ipairs(block.gotos) do
-			local identifier = goto_node.tokens["identifier"]
+			local identifier = goto_node:GetToken("identifier")
 
 			if not block.labels[identifier:GetValueString()] then
 				if is_function_boundary(owner) or not blocks[#blocks] then

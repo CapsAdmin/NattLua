@@ -23,21 +23,21 @@ function META:EmitStatement(node)
 		self:EmitCDeclaration(node)
 	end
 
-	if node.tokens[";"] then self:EmitToken(node.tokens[";"]) end
+	if node:GetToken(";") then self:EmitToken(node:GetToken(";")) end
 
 	if node.Type == "statement_end_of_file" then
-		self:EmitToken(node.tokens["end_of_file"])
+		self:EmitToken(node:GetToken("end_of_file"))
 	end
 end
 
 function META:EmitTypeDef(node)
-	self:EmitToken(node.tokens["typedef"])
+	self:EmitToken(node:GetToken("typedef"))
 	self:Whitespace(" ")
 
 	for _, v in ipairs(node.decls) do
 		self:EmitCDeclaration(v)
 
-		if v.tokens[","] then self:EmitToken(v.tokens[","]) end
+		if v:GetToken(",") then self:EmitToken(v:GetToken(",")) end
 	end
 end
 
@@ -46,8 +46,8 @@ function META:EmitCDeclaration(node)
 		self:Emit("/*")
 	end
 
-	if node.tokens["..."] then
-		self:EmitToken(node.tokens["..."])
+	if node:GetToken("...") then
+		self:EmitToken(node:GetToken("..."))
 		return
 	end
 
@@ -77,16 +77,16 @@ function META:EmitCDeclaration(node)
 		if i < #node.modifiers then self:Whitespace(" ") end
 	end
 
-	if node.tokens["("] then self:EmitToken(node.tokens["("]) end
+	if node:GetToken("(") then self:EmitToken(node:GetToken("(")) end
 
-	if node.tokens["identifier_("] then
-		self:EmitToken(node.tokens["identifier_("])
+	if node:GetToken("identifier_(") then
+		self:EmitToken(node:GetToken("identifier_("))
 	end
 
 	if node.pointers then self:EmitPointers(node.pointers) end
 
-	if node.tokens["identifier"] then
-		self:EmitToken(node.tokens["identifier"])
+	if node:GetToken("identifier") then
+		self:EmitToken(node:GetToken("identifier"))
 	end
 
 	if node.expression then self:EmitCDeclaration(node.expression) end
@@ -95,32 +95,32 @@ function META:EmitCDeclaration(node)
 		self:EmitArrayExpression(node.array_expression)
 	end
 
-	if node.tokens["identifier_)"] then
-		self:EmitToken(node.tokens["identifier_)"])
+	if node:GetToken("identifier_)") then
+		self:EmitToken(node:GetToken("identifier_)"))
 	end
 
-	if node.tokens[")"] then self:EmitToken(node.tokens[")"]) end
+	if node:GetToken(")") then self:EmitToken(node:GetToken(")")) end
 
-	if node.tokens["arguments_("] then
-		self:EmitToken(node.tokens["arguments_("])
+	if node:GetToken("arguments_(") then
+		self:EmitToken(node:GetToken("arguments_("))
 	end
 
 	if node.arguments then self:EmitArguments(node.arguments) end
 
-	if node.tokens["arguments_)"] then
-		self:EmitToken(node.tokens["arguments_)"])
+	if node:GetToken("arguments_)") then
+		self:EmitToken(node:GetToken("arguments_)"))
 	end
 
-	if node.tokens["asm"] then
-		self:EmitToken(node.tokens["asm"])
-		self:EmitToken(node.tokens["asm_("])
-		self:EmitToken(node.tokens["asm_string"])
-		self:EmitToken(node.tokens["asm_)"])
+	if node:GetToken("asm") then
+		self:EmitToken(node:GetToken("asm"))
+		self:EmitToken(node:GetToken("asm_("))
+		self:EmitToken(node:GetToken("asm_string"))
+		self:EmitToken(node:GetToken("asm_)"))
 	end
 
 	if node.default_expression then
 		self:Whitespace(" ")
-		self:EmitToken(node.tokens["="])
+		self:EmitToken(node:GetToken("="))
 		self:Whitespace(" ")
 		self:EmitExpression(node.default_expression)
 	end
@@ -129,7 +129,7 @@ function META:EmitCDeclaration(node)
 		for _, v in ipairs(node.decls) do
 			self:EmitCDeclaration(v)
 
-			if v.tokens[","] then self:EmitToken(v.tokens[","]) end
+			if v:GetToken(",") then self:EmitToken(v:GetToken(",")) end
 		end
 	end
 
@@ -139,14 +139,14 @@ function META:EmitCDeclaration(node)
 end
 
 function META:EmitDollarSign(node)
-	self:EmitToken(node.tokens["$"])
+	self:EmitToken(node:GetToken("$"))
 end
 
 function META:EmitArguments(args)
 	for i, v in ipairs(args) do
 		self:EmitCDeclaration(v)
 
-		if v.tokens[","] then self:EmitToken(v.tokens[","]) end
+		if v:GetToken(",") then self:EmitToken(v:GetToken(",")) end
 	end
 end
 
@@ -167,19 +167,19 @@ end
 
 function META:EmitArrayExpression(expressions)
 	for _, node in ipairs(expressions) do
-		self:EmitToken(node.tokens["["])
+		self:EmitToken(node:GetToken("["))
 
 		if node.expression then self:EmitExpression(node.expression) end
 
-		self:EmitToken(node.tokens["]"])
+		self:EmitToken(node:GetToken("]"))
 	end
 end
 
 function META:EmitAttributeExpression(node)
-	self:EmitToken(node.tokens["__attribute__"])
-	self:EmitToken(node.tokens["("])
+	self:EmitToken(node:GetToken("__attribute__"))
+	self:EmitToken(node:GetToken("("))
 	self:EmitExpression(node.expression)
-	self:EmitToken(node.tokens[")"])
+	self:EmitToken(node:GetToken(")"))
 end
 
 function META:EmitNumberTokenUNUSED(token--[[#: Token]])
@@ -197,8 +197,8 @@ end
 function META:EmitStructField(node)
 	self:EmitCDeclaration(node)
 
-	if node.tokens[":"] then
-		self:EmitToken(node.tokens[":"])
+	if node:GetToken(":") then
+		self:EmitToken(node:GetToken(":"))
 		self:EmitExpression(node.bitfield_expression)
 	end
 end
@@ -208,17 +208,17 @@ for _, type in ipairs({"Struct", "Union"}) do
 	local type = type:lower()
 	-- EmitStruct, EmitUnion
 	META["Emit" .. Type] = function(self, node)
-		self:EmitToken(node.tokens[type])
+		self:EmitToken(node:GetToken(type))
 		self:Whitespace(" ")
 
-		if node.tokens["identifier"] then
-			self:EmitToken(node.tokens["identifier"])
+		if node:GetToken("identifier") then
+			self:EmitToken(node:GetToken("identifier"))
 		end
 
 		self:Whitespace(" ")
 
-		if node.tokens["{"] then
-			self:EmitToken(node.tokens["{"])
+		if node:GetToken("{") then
+			self:EmitToken(node:GetToken("{"))
 			self:Indent()
 			self:Whitespace("\n")
 
@@ -226,58 +226,58 @@ for _, type in ipairs({"Struct", "Union"}) do
 				self:Whitespace("\t")
 				self:EmitStructField(field)
 
-				if field.tokens["first_comma"] then
-					self:EmitToken(field.tokens["first_comma"])
+				if field:GetToken("first_comma") then
+					self:EmitToken(field:GetToken("first_comma"))
 
 					for _, v in ipairs(field.multi_values) do
 						self:EmitStructField(v)
 
-						if v.tokens[","] then self:EmitToken(v.tokens[","]) end
+						if v:GetToken(",") then self:EmitToken(v:GetToken(",")) end
 					end
 				end
 
-				if field.tokens[";"] then self:EmitToken(field.tokens[";"]) end
+				if field:GetToken(";") then self:EmitToken(field:GetToken(";")) end
 
 				self:Whitespace("\n")
 			end
 
 			self:Outdent()
-			self:EmitToken(node.tokens["}"])
+			self:EmitToken(node:GetToken("}"))
 		end
 	end
 end
 
 function META:EmitEnum(node)
-	self:EmitToken(node.tokens["enum"])
+	self:EmitToken(node:GetToken("enum"))
 	self:Whitespace(" ")
 
-	if node.tokens["identifier"] then
-		self:EmitToken(node.tokens["identifier"])
+	if node:GetToken("identifier") then
+		self:EmitToken(node:GetToken("identifier"))
 	end
 
-	if node.tokens["{"] then
-		self:EmitToken(node.tokens["{"])
+	if node:GetToken("{") then
+		self:EmitToken(node:GetToken("{"))
 		self:Whitespace("\n")
 		self:Indent()
 
 		for _, v in ipairs(node.fields) do
 			self:Whitespace("\t")
-			self:EmitToken(v.tokens["identifier"])
+			self:EmitToken(v:GetToken("identifier"))
 
-			if v.tokens["="] then
+			if v:GetToken("=") then
 				self:Whitespace(" ")
-				self:EmitToken(v.tokens["="])
+				self:EmitToken(v:GetToken("="))
 				self:Whitespace(" ")
 				self:EmitExpression(v.expression)
 			end
 
-			if v.tokens[","] then self:EmitToken(v.tokens[","]) end
+			if v:GetToken(",") then self:EmitToken(v:GetToken(",")) end
 
 			self:Whitespace("\n")
 		end
 
 		self:Outdent()
-		self:EmitToken(node.tokens["}"])
+		self:EmitToken(node:GetToken("}"))
 	end
 end
 

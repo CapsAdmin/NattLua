@@ -1902,15 +1902,13 @@ end]]
 --[[#type expression = Map<|string, Node|>]]
 --[[#type statement = Map<|string, Node|>]]
 
--- the tokens of a node that has none yet, which is most of them. They are shared, so they are only written by SetToken
-local empty_tokens = setmetatable(
-	{},
-	{
-		__newindex = function()
-			error("the tokens of a node are set with SetToken", 2)
-		end,
-	}
-)
+-- the tokens of a node that has none yet, which is most of them. They are shared, so the tokens of a node are only
+-- read and written with GetToken and SetToken
+local empty_tokens = {}
+
+function META:GetToken(key--[[#: ref string | number]])
+	return self.tokens[key]
+end
 
 function META:SetToken(key--[[#: string | number]], token--[[#: Token | List<|Token|> | false | nil]])
 	local tokens = self.tokens

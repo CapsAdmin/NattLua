@@ -1772,7 +1772,7 @@ do
 		for _, assignment in ipairs(assignments) do
 			if assignment.environment == "runtime" then
 				for i, left in ipairs(assignment.left) do
-					if not left.tokens[":"] and assignment.right and assignment.right[i] then
+					if not left:GetToken(":") and assignment.right and assignment.right[i] then
 						local types = left:GetAssociatedTypes()
 
 						if
@@ -1982,7 +1982,7 @@ local function field_of(token--[[#: Token]])--[[#: any, string | nil]]
 			return parent.left, token:GetValueString()
 		end
 
-		if node.Type == "sub_statement_table_key_value" and node.tokens["identifier"] == token then
+		if node.Type == "sub_statement_table_key_value" and node:GetToken("identifier") == token then
 			return parent, token:GetValueString()
 		end
 	elseif token.type == "string" then
@@ -3504,13 +3504,13 @@ do
 
 				if child.Type == "statement_local_function" and not only_functions then
 					symbol = add_symbol(
-						child.tokens["identifier"] and
-							child.tokens["identifier"]:GetValueString() or
+						child:GetToken("identifier") and
+							child:GetToken("identifier"):GetValueString() or
 							"function",
 						"Function",
 						child,
 						current_symbols,
-						child.tokens["identifier"]
+						child:GetToken("identifier")
 					)
 				elseif child.Type == "statement_function" and child.expression then
 					local expression = child.expression
@@ -3573,13 +3573,13 @@ do
 					end
 				elseif child.Type == "statement_local_type_function" and not only_functions then
 					symbol = add_symbol(
-						child.tokens["identifier"] and
-							child.tokens["identifier"]:GetValueString() or
+						child:GetToken("identifier") and
+							child:GetToken("identifier"):GetValueString() or
 							"type function",
 						"Function",
 						child,
 						current_symbols,
-						child.tokens["identifier"]
+						child:GetToken("identifier")
 					)
 				end
 
@@ -3600,7 +3600,7 @@ do
 				for _, func in ipairs(anonymous) do
 					local list = symbol and symbol.children or current_symbols
 					local holder = func.parent
-					local key = holder and holder.Type == "sub_statement_table_key_value" and holder.tokens["identifier"]
+					local key = holder and holder.Type == "sub_statement_table_key_value" and holder:GetToken("identifier")
 
 					if key and not defines_functions(func) then
 						-- a function that is the value of a field of a table is the function of that name, and all of what is in it is its
@@ -3952,37 +3952,33 @@ do
 				if value.Code ~= code then return end
 
 				seen[value] = true
-				local tokens = value.tokens
+				if value.Type == "statement_if" then
+					local heads = value:GetToken("if/else/elseif")
+					local thens = value:GetToken("then")
 
-				if tokens then
-					if value.Type == "statement_if" then
-						local heads = tokens["if/else/elseif"]
-						local thens = tokens["then"]
+					if heads then
+						local then_index = 0
 
-						if heads then
-							local then_index = 0
+						for i, head in ipairs(heads) do
+							local opener = head
 
-							for i, head in ipairs(heads) do
-								local opener = head
-
-								if head:GetValueString() ~= "else" then
-									then_index = then_index + 1
-									opener = thens[then_index]
-								end
-
-								block(opener, heads[i + 1] or tokens["end"])
+							if head:GetValueString() ~= "else" then
+								then_index = then_index + 1
+								opener = thens[then_index]
 							end
-						end
-					elseif tokens["arguments)"] and tokens["end"] then
-						block(tokens["arguments)"], tokens["end"])
-					elseif tokens["do"] and tokens["end"] then
-						block(tokens["do"], tokens["end"])
-					elseif tokens["repeat"] and tokens["until"] then
-						block(tokens["repeat"], tokens["until"])
-					end
 
-					if tokens["{"] and tokens["}"] then block(tokens["{"], tokens["}"]) end
+							block(opener, heads[i + 1] or value:GetToken("end"))
+						end
+					end
+				elseif value:GetToken("arguments)") and value:GetToken("end") then
+					block(value:GetToken("arguments)"), value:GetToken("end"))
+				elseif value:GetToken("do") and value:GetToken("end") then
+					block(value:GetToken("do"), value:GetToken("end"))
+				elseif value:GetToken("repeat") and value:GetToken("until") then
+					block(value:GetToken("repeat"), value:GetToken("until"))
 				end
+
+				if value:GetToken("{") and value:GetToken("}") then block(value:GetToken("{"), value:GetToken("}")) end
 
 				for key, child in pairs(value) do
 					if not not_nodes[key] then visit(child, 0) end

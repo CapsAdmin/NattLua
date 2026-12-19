@@ -102,9 +102,9 @@ end
 local function replace_node(old--[[#: any]], new--[[#: Node]])
 	local parent = old.parent
 	-- the comma after it in a list of nodes and the parentheses around it are its tokens
-	local comma = old.tokens and old.tokens[","]
-	local lparen = old.tokens and old.tokens["("]
-	local rparen = old.tokens and old.tokens[")"]
+	local comma = old:GetToken(",")
+	local lparen = old:GetToken("(")
+	local rparen = old:GetToken(")")
 
 	for k in pairs(old) do
 		old[k] = nil
@@ -119,8 +119,8 @@ local function replace_node(old--[[#: any]], new--[[#: Node]])
 	if comma then old:SetToken(",", comma) end
 
 	if type(lparen) == "table" and lparen[1] then
-		local lparens = type(old.tokens["("]) == "table" and old.tokens["("] or {}
-		local rparens = type(old.tokens[")"]) == "table" and old.tokens[")"] or {}
+		local lparens = type(old:GetToken("(")) == "table" and old:GetToken("(") or {}
+		local rparens = type(old:GetToken(")")) == "table" and old:GetToken(")") or {}
 
 		for i, tk in ipairs(lparen) do
 			table_insert(lparens, i, tk)

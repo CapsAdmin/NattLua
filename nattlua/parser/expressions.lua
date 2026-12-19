@@ -319,10 +319,10 @@ return function(META--[[#: ref any]])
 				return node
 			end
 
-			node:SetToken("(", node.tokens["("] or {})
-			table_insert(node.tokens["("], pleft)
-			node:SetToken(")", node.tokens[")"] or {})
-			table_insert(node.tokens[")"], self:ExpectToken(")"))
+			node:SetToken("(", node:GetToken("(") or {})
+			table_insert(node:GetToken("("), pleft)
+			node:SetToken(")", node:GetToken(")") or {})
+			table_insert(node:GetToken(")"), self:ExpectToken(")"))
 			return node
 		end
 
@@ -499,10 +499,10 @@ return function(META--[[#: ref any]])
 						not self:IsToken("}")
 					then
 						self:ErrorExpected(formating.QuoteTokens({",", ";", "}"}))
-						tree.tokens["separators"][i] = self:NewToken("symbol", ",")
+						tree:GetToken("separators")[i] = self:NewToken("symbol", ",")
 					else
 						if not self:IsToken("}") then
-							tree.tokens["separators"][i] = self:ParseToken()
+							tree:GetToken("separators")[i] = self:ParseToken()
 						end
 					end
 
@@ -906,10 +906,10 @@ return function(META--[[#: ref any]])
 						not self:IsToken("}")
 					then
 						self:ErrorExpected(formating.QuoteTokens({",", ";", "}"}))
-						tree.tokens["separators"][i] = self:NewToken("symbol", ",")
+						tree:GetToken("separators")[i] = self:NewToken("symbol", ",")
 					else
 						if not self:IsToken("}") then
-							tree.tokens["separators"][i] = self:ParseToken()
+							tree:GetToken("separators")[i] = self:ParseToken()
 						end
 					end
 
@@ -957,8 +957,8 @@ return function(META--[[#: ref any]])
 
 					node.expressions_typesystem = node.expressions
 					node.expressions = expressions
-					node:SetToken("call_typesystem(", node.tokens["call("])
-					node:SetToken("call_typesystem)", node.tokens["call)"])
+					node:SetToken("call_typesystem(", node:GetToken("call("))
+					node:SetToken("call_typesystem)", node:GetToken("call)"))
 					node:SetToken("call(", lparen)
 					node:SetToken("call)", rparen)
 				end
@@ -1023,7 +1023,7 @@ return function(META--[[#: ref any]])
 			end
 
 			if primary_node and primary_node.Type == "expression_function" then
-				if not primary_node.tokens[")"] then return end
+				if not primary_node:GetToken(")") then return end
 			end
 
 			local node = self:StartNode("expression_postfix_call", left_node)
@@ -1086,7 +1086,7 @@ return function(META--[[#: ref any]])
 			if not (self:IsToken("?.") and self:IsCallExpression(1)) then return end
 
 			if primary_node and primary_node.Type == "expression_function" then
-				if not primary_node.tokens[")"] then return end
+				if not primary_node:GetToken(")") then return end
 			end
 
 			local node = self:StartNode("expression_postfix_call", left_node)
@@ -1191,10 +1191,10 @@ return function(META--[[#: ref any]])
 			self.in_ternary_middle = nil
 			local node = self:ExpectRuntimeExpression(0)
 			self.in_ternary_middle = in_ternary_middle
-			node:SetToken("(", node.tokens["("] or {})
-			table_insert(node.tokens["("], pleft)
-			node:SetToken(")", node.tokens[")"] or {})
-			table_insert(node.tokens[")"], self:ExpectToken(")"))
+			node:SetToken("(", node:GetToken("(") or {})
+			table_insert(node:GetToken("("), pleft)
+			node:SetToken(")", node:GetToken(")") or {})
+			table_insert(node:GetToken(")"), self:ExpectToken(")"))
 			return node
 		end
 

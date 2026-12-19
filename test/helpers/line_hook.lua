@@ -49,7 +49,7 @@ function line_hook.Preprocess(code, key, path)
 		if node.Type == "statement_return" and node.expressions[1] then
 			self:Emit(" LINE_OPEN(LINE_PATH, " .. start .. ", " .. stop .. ");")
 			self:Emit("return LINE_RETURN(LINE_PATH, " .. start .. ", " .. stop .. ", ")
-			node.tokens["return"].value = ""
+			node:GetToken("return").value = ""
 			old(self, node)
 			self:Emit(");")
 		else

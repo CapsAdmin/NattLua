@@ -116,8 +116,8 @@ return {
 									local exp = statement.expressions[i - 1]
 									analyzer_state.PushCurrentExpression(self, exp)
 
-									if og_statement.tokens["if/else/elseif"] then
-										error_handling.ConstantIfExpressionWarning(self, nil, og_statement.tokens["if/else/elseif"][i])
+									if og_statement:GetToken("if/else/elseif") then
+										error_handling.ConstantIfExpressionWarning(self, nil, og_statement:GetToken("if/else/elseif")[i])
 									end
 
 									analyzer_state.PopCurrentExpression(self)
@@ -149,9 +149,9 @@ return {
 
 				if current_environment.IsRuntime(self) then
 					if prev_obj:IsUncertain() then
-						error_handling.ConstantIfExpressionWarning(self, nil, og_statement.tokens["if/else/elseif"][i])
+						error_handling.ConstantIfExpressionWarning(self, nil, og_statement:GetToken("if/else/elseif")[i])
 					elseif prev_obj:IsCertainlyFalse() then
-						error_handling.ConstantIfExpressionWarning(self, error_messages.if_else_always_true(), og_statement.tokens["if/else/elseif"][i])
+						error_handling.ConstantIfExpressionWarning(self, error_messages.if_else_always_true(), og_statement:GetToken("if/else/elseif")[i])
 					end
 				end
 

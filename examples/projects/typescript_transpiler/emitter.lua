@@ -4,9 +4,9 @@ local assert = assert
 local META = loadfile("nattlua/emitter/emitter.lua")()
 
 function META:EmitExpression(node)
-	if node.tokens["("] then
-		for i = #node.tokens["("], 1, -1 do
-			self:EmitToken(node.tokens["("][i])
+	if node:GetToken("(") then
+		for i = #node:GetToken("("), 1, -1 do
+			self:EmitToken(node:GetToken("(")[i])
 		end
 	end
 
@@ -39,7 +39,7 @@ function META:EmitExpression(node)
 		elseif node.value.value == "..." then
 			self:EmitToken(node.value, "__args")
 		else
-			if node.tokens["is"] then
+			if node:GetToken("is") then
 				self:EmitToken(node.value, tostring(node.result_is))
 			else
 				self:EmitToken(node.value)
@@ -53,8 +53,8 @@ function META:EmitExpression(node)
 		error("unhandled token type " .. node.kind)
 	end
 
-	if node.tokens[")"] then
-		for _, node in ipairs(node.tokens[")"]) do
+	if node:GetToken(")") then
+		for _, node in ipairs(node:GetToken(")")) do
 			self:EmitToken(node)
 		end
 	end
@@ -66,11 +66,11 @@ end
 
 function META:EmitExpressionIndex(node)
 	self:Emit("OP['.']")
-	self:EmitToken(node.tokens["["], "(")
+	self:EmitToken(node:GetToken("["), "(")
 	self:EmitExpression(node.left)
 	self:Emit(",")
 	self:EmitExpression(node.expression)
-	self:EmitToken(node.tokens["]"], ")")
+	self:EmitToken(node:GetToken("]"), ")")
 end
 
 function META:EmitCall(node)
@@ -81,11 +81,11 @@ function META:EmitCall(node)
 	if node.expressions[1] then
 		self:Emit(",")
 
-		if node.tokens["call("] then self:EmitToken(node.tokens["call("], "") end
+		if node:GetToken("call(") then self:EmitToken(node:GetToken("call("), "") end
 
 		self:EmitExpressionList(node.expressions)
 
-		if node.tokens["call)"] then self:EmitToken(node.tokens["call)"], "") end
+		if node:GetToken("call)") then self:EmitToken(node:GetToken("call)"), "") end
 	end
 
 	self:Emit(")")
@@ -143,7 +143,7 @@ end
 
 do
 	local function emit_function_body(self, node, analyzer_function)
-		self:EmitToken(node.tokens["arguments("])
+		self:EmitToken(node:GetToken("arguments("))
 
 		if node.self_call then
 			self:Emit("self")
@@ -152,7 +152,7 @@ do
 		end
 
 		self:EmitIdentifierList(node.identifiers)
-		self:EmitToken(node.tokens["arguments)"])
+		self:EmitToken(node:GetToken("arguments)"))
 		self:Emit(" => {")
 
 		if
@@ -185,7 +185,7 @@ do
 		self:Whitespace("\n")
 		self:EmitBlock(node.statements)
 		self:Whitespace("\t")
-		self:EmitToken(node.tokens["end"], "}")
+		self:EmitToken(node:GetToken("end"), "}")
 	end
 
 	function META:EmitAnonymousFunction(node)
@@ -194,22 +194,22 @@ do
 
 	function META:EmitLocalFunction(node)
 		self:Whitespace("\t")
-		self:EmitToken(node.tokens["function"], "")
-		self:EmitToken(node.tokens["local"], "let")
-		self:EmitToken(node.tokens["identifier"])
+		self:EmitToken(node:GetToken("function"), "")
+		self:EmitToken(node:GetToken("local"), "let")
+		self:EmitToken(node:GetToken("identifier"))
 		self:Emit(";")
-		self:EmitToken(node.tokens["identifier"])
+		self:EmitToken(node:GetToken("identifier"))
 		self:Emit("=")
 		emit_function_body(self, node)
 	end
 
 	function META:EmitLocalTypeFunction(node)
 		self:Whitespace("\t")
-		self:EmitToken(node.tokens["local"])
+		self:EmitToken(node:GetToken("local"))
 		self:Whitespace(" ")
-		self:EmitToken(node.tokens["type"])
+		self:EmitToken(node:GetToken("type"))
 		self:Whitespace(" ")
-		self:EmitToken(node.tokens["function"])
+		self:EmitToken(node:GetToken("function"))
 		self:Whitespace(" ")
 		self:EmitIdentifier(node.identifier)
 		emit_function_body(self, node)
@@ -217,9 +217,9 @@ do
 
 	function META:EmitLocalGenericsTypeFunction(node)
 		self:Whitespace("\t")
-		self:EmitToken(node.tokens["local"])
+		self:EmitToken(node:GetToken("local"))
 		self:Whitespace(" ")
-		self:EmitToken(node.tokens["function"])
+		self:EmitToken(node:GetToken("function"))
 		self:Whitespace(" ")
 		self:EmitIdentifier(node.identifier)
 		emit_function_body(self, node, true)
@@ -228,14 +228,14 @@ do
 	function META:EmitFunction(node)
 		self:Whitespace("\t")
 
-		if node.tokens["local"] then
-			self:EmitToken(node.tokens["local"])
+		if node:GetToken("local") then
+			self:EmitToken(node:GetToken("local"))
 			self:Whitespace(" ")
 		end
 
-		self:EmitToken(node.tokens["function"], "")
+		self:EmitToken(node:GetToken("function"), "")
 		self:Whitespace(" ")
-		self:EmitToken(node.tokens["function"], "")
+		self:EmitToken(node:GetToken("function"), "")
 
 		if
 			node.expression and
@@ -261,12 +261,12 @@ do
 	function META:EmitTypeFunctionStatement(node)
 		self:Whitespace("\t")
 
-		if node.tokens["local"] then
-			self:EmitToken(node.tokens["local"])
+		if node:GetToken("local") then
+			self:EmitToken(node:GetToken("local"))
 			self:Whitespace(" ")
 		end
 
-		self:EmitToken(node.tokens["function"])
+		self:EmitToken(node:GetToken("function"))
 		self:Whitespace(" ")
 		self:EmitExpression(node.expression or node.identifier)
 		emit_function_body(self, node)
@@ -281,9 +281,9 @@ function META:EmitTable(tree)
 	local during_spread = false
 
 	if is_array then
-		self:EmitToken(tree.tokens["{"], "[")
+		self:EmitToken(tree:GetToken("{"), "[")
 	else
-		self:EmitToken(tree.tokens["{"])
+		self:EmitToken(tree:GetToken("{"))
 	end
 
 	if tree.children[1] then
@@ -310,21 +310,21 @@ function META:EmitTable(tree)
 					self:Emit("{")
 				end
 
-				self:EmitToken(node.tokens["identifier"])
-				self:EmitToken(node.tokens["="], ":")
+				self:EmitToken(node:GetToken("identifier"))
+				self:EmitToken(node:GetToken("="), ":")
 				self:EmitExpression(node.value_expression)
 			elseif node.Type == "statement_table_expression_value" then
-				self:EmitToken(node.tokens["["])
+				self:EmitToken(node:GetToken("["))
 				self:Whitespace("(")
 				self:EmitExpression(node.expressions[1])
 				self:Whitespace(")")
-				self:EmitToken(node.tokens["]"])
-				self:EmitToken(node.tokens["="], ":")
+				self:EmitToken(node:GetToken("]"))
+				self:EmitToken(node:GetToken("="), ":")
 				self:EmitExpression(node.expressions[2])
 			end
 
-			if tree.tokens["separators"][i] then
-				self:EmitToken(tree.tokens["separators"][i])
+			if tree:GetToken("separators")[i] then
+				self:EmitToken(tree:GetToken("separators")[i])
 			else
 				self:Emit(",")
 			end
@@ -339,9 +339,9 @@ function META:EmitTable(tree)
 	if during_spread then self:Emit("}") end
 
 	if is_array then
-		self:EmitToken(tree.tokens["}"], "]")
+		self:EmitToken(tree:GetToken("}"), "]")
 	else
-		self:EmitToken(tree.tokens["}"])
+		self:EmitToken(tree:GetToken("}"))
 	end
 end
 
@@ -418,21 +418,21 @@ function META:EmitIfStatement(node)
 		self:Whitespace("\t")
 
 		if node.expressions[i] then
-			if node.tokens["if/else/elseif"][i].value == "if" then
-				self:EmitToken(node.tokens["if/else/elseif"][i], "if")
-			elseif node.tokens["if/else/elseif"][i].value == "elseif" then
-				self:EmitToken(node.tokens["if/else/elseif"][i], "else if")
+			if node:GetToken("if/else/elseif")[i].value == "if" then
+				self:EmitToken(node:GetToken("if/else/elseif")[i], "if")
+			elseif node:GetToken("if/else/elseif")[i].value == "elseif" then
+				self:EmitToken(node:GetToken("if/else/elseif")[i], "else if")
 			end
 
-			if not node.expressions[i].tokens["("] then self:Emit("(") end
+			if not node.expressions[i]:GetToken("(") then self:Emit("(") end
 
 			self:EmitExpression(node.expressions[i])
 
-			if not node.expressions[i].tokens[")"] then self:Emit(")") end
+			if not node.expressions[i]:GetToken(")") then self:Emit(")") end
 
-			self:EmitToken(node.tokens["then"][i], "{")
-		elseif node.tokens["if/else/elseif"][i] then
-			self:EmitToken(node.tokens["if/else/elseif"][i])
+			self:EmitToken(node:GetToken("then")[i], "{")
+		elseif node:GetToken("if/else/elseif")[i] then
+			self:EmitToken(node:GetToken("if/else/elseif")[i])
 			self:Whitespace(" ")
 			self:Emit("{")
 		end
@@ -446,12 +446,12 @@ function META:EmitIfStatement(node)
 	end
 
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["end"], "}")
+	self:EmitToken(node:GetToken("end"), "}")
 end
 
 function META:EmitGenericForStatement(node)
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["for"])
+	self:EmitToken(node:GetToken("for"))
 	self:Emit("(")
 	self:Emit("let ")
 	self:Emit("[")
@@ -459,38 +459,38 @@ function META:EmitGenericForStatement(node)
 	self:EmitIdentifierList(node.identifiers)
 	self:Whitespace(" ")
 	self:Emit("]")
-	self:EmitToken(node.tokens["in"], "of")
+	self:EmitToken(node:GetToken("in"), "of")
 	self:Whitespace(" ")
 	self:Emit("(")
 	self:EmitExpressionList(node.expressions)
 	self:Emit(")")
 	self:Whitespace(" ")
 	self:Emit(")")
-	self:EmitToken(node.tokens["do"], "{")
+	self:EmitToken(node:GetToken("do"), "{")
 	self:Whitespace("\n")
 	self:EmitBlock(node.statements)
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["end"], "}")
+	self:EmitToken(node:GetToken("end"), "}")
 end
 
 function META:EmitNumericForStatement(node)
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["for"])
+	self:EmitToken(node:GetToken("for"))
 	self:Emit("(")
 	self:Emit("let")
 	self:Whitespace(" ")
 	self:EmitIdentifier(node.identifiers[1])
 	self:Whitespace(" ")
-	self:EmitToken(node.tokens["="])
+	self:EmitToken(node:GetToken("="))
 	self:Whitespace(" ")
 	self:EmitExpression(node.expressions[1])
-	self:EmitToken(node.expressions[1].tokens[","], ";")
+	self:EmitToken(node.expressions[1]:GetToken(","), ";")
 	self:EmitIdentifier(node.identifiers[1])
 	self:Emit("<=")
 	self:EmitExpression(node.expressions[2])
 
-	if node.expressions[2].tokens[","] then
-		self:EmitToken(node.expressions[2].tokens[","], ";")
+	if node.expressions[2]:GetToken(",") then
+		self:EmitToken(node.expressions[2]:GetToken(","), ";")
 	else
 		self:Emit(";")
 	end
@@ -508,77 +508,77 @@ function META:EmitNumericForStatement(node)
 
 	self:Whitespace(" ")
 	self:Emit(")")
-	self:EmitToken(node.tokens["do"], "{")
+	self:EmitToken(node:GetToken("do"), "{")
 	self:Whitespace("\n")
 	self:EmitBlock(node.statements)
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["end"], "}")
+	self:EmitToken(node:GetToken("end"), "}")
 end
 
 function META:EmitWhileStatement(node)
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["while"])
+	self:EmitToken(node:GetToken("while"))
 	self:Whitespace(" ")
 	self:Emit("(")
 	self:EmitExpression(node.expression)
 	self:Emit(")")
 	self:Whitespace(" ")
-	self:EmitToken(node.tokens["do"], "{")
+	self:EmitToken(node:GetToken("do"), "{")
 	self:Whitespace("\n")
 	self:EmitBlock(node.statements)
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["end"], "}")
+	self:EmitToken(node:GetToken("end"), "}")
 end
 
 function META:EmitRepeatStatement(node)
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["repeat"], "while (true) {")
+	self:EmitToken(node:GetToken("repeat"), "while (true) {")
 	self:Whitespace("\n")
 	self:EmitBlock(node.statements)
 	self:Whitespace("\t")
 	self:Emit(";if (")
 	self:EmitExpression(node.expression)
 	self:Emit(") break;")
-	self:EmitToken(node.tokens["until"], "}")
+	self:EmitToken(node:GetToken("until"), "}")
 end
 
 function META:EmitLabelStatement(node)
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["::"][1])
-	self:EmitToken(node.tokens["identifier"])
-	self:EmitToken(node.tokens["::"][2])
+	self:EmitToken(node:GetToken("::")[1])
+	self:EmitToken(node:GetToken("identifier"))
+	self:EmitToken(node:GetToken("::")[2])
 end
 
 function META:EmitGotoStatement(node)
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["goto"])
+	self:EmitToken(node:GetToken("goto"))
 	self:Whitespace(" ")
-	self:EmitToken(node.tokens["identifier"])
+	self:EmitToken(node:GetToken("identifier"))
 end
 
 function META:EmitBreakStatement(node)
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["break"])
+	self:EmitToken(node:GetToken("break"))
 end
 
 function META:EmitDoStatement(node)
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["do"], "{")
+	self:EmitToken(node:GetToken("do"), "{")
 	self:Whitespace("\n")
 	self:EmitBlock(node.statements)
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["end"], "}")
+	self:EmitToken(node:GetToken("end"), "}")
 end
 
 function META:EmitReturnStatement(node)
 	self:Whitespace("\t")
-	self:EmitToken(node.tokens["return"])
+	self:EmitToken(node:GetToken("return"))
 	self:Whitespace(" ")
 	self:EmitExpressionList(node.expressions)
 end
 
 function META:EmitSemicolonStatement(node)
-	self:EmitToken(node.tokens[";"])
+	self:EmitToken(node:GetToken(";"))
 end
 
 function META:EmitLocalAssignment(node)
@@ -587,24 +587,24 @@ function META:EmitLocalAssignment(node)
 	self:Whitespace("\t")
 
 	if node.environment == "typesystem" then
-		self:EmitToken(node.tokens["type"])
+		self:EmitToken(node:GetToken("type"))
 	end
 
 	self:Whitespace(" ")
-	self:EmitToken(node.tokens["local"], "let")
+	self:EmitToken(node:GetToken("local"), "let")
 
 	for i, left in ipairs(node.left) do
 		local right = node.right and node.right[i]
 		self:EmitIdentifier(left)
 
 		if right then
-			self:EmitToken(node.tokens["="])
+			self:EmitToken(node:GetToken("="))
 			self:EmitExpression(right)
 
-			if right.tokens[","] then self:EmitToken(right.tokens[","], "") end
+			if right:GetToken(",") then self:EmitToken(right:GetToken(","), "") end
 		end
 
-		if left.tokens[","] then self:EmitToken(left.tokens[","]) end
+		if left:GetToken(",") then self:EmitToken(left:GetToken(",")) end
 	end
 end
 
@@ -614,7 +614,7 @@ function META:EmitAssignment(node)
 	self:Whitespace("\t")
 
 	if node.environment == "typesystem" then
-		self:EmitToken(node.tokens["type"])
+		self:EmitToken(node:GetToken("type"))
 	end
 
 	for i, left in ipairs(node.left) do
@@ -712,7 +712,7 @@ function META:EmitStatement(node)
 		self:Whitespace("\t")
 		self:EmitExpression(node.value)
 	elseif node.Type == "statement_shebang" then
-		self:EmitToken(node.tokens["shebang"])
+		self:EmitToken(node:GetToken("shebang"))
 	elseif node.Type == "statement_semicolon" then
 		self:EmitSemicolonStatement(node)
 
@@ -722,7 +722,7 @@ function META:EmitStatement(node)
 			end
 		end
 	elseif node.Type == "statement_end_of_file" then
-		self:EmitToken(node.tokens["end_of_file"])
+		self:EmitToken(node:GetToken("end_of_file"))
 	elseif node.Type == "statement_root" then
 		self:EmitStatements(node.statements)
 	else
@@ -748,7 +748,7 @@ function META:EmitExpressionList(tbl, delimiter)
 		self:EmitExpression(tbl[i])
 
 		if i ~= #tbl then
-			self:EmitToken(tbl[i].tokens[","], delimiter)
+			self:EmitToken(tbl[i]:GetToken(","), delimiter)
 			self:Whitespace(" ")
 		end
 	end
@@ -761,7 +761,7 @@ function META:EmitIdentifier(node)
 
 	if self.config.type_annotations then
 		if node.type_expression then
-			self:EmitToken(node.tokens[":"])
+			self:EmitToken(node:GetToken(":"))
 			self:EmitTypeExpression(node.type_expression)
 		elseif node:GetLastAssociatedType() then
 			self:Emit(": ")
@@ -779,7 +779,7 @@ function META:EmitIdentifierList(tbl)
 		self:EmitIdentifier(tbl[i])
 
 		if i ~= #tbl then
-			self:EmitToken(tbl[i].tokens[","])
+			self:EmitToken(tbl[i]:GetToken(","))
 			self:Whitespace(" ")
 		end
 	end
@@ -804,24 +804,24 @@ do -- types
 		self:EmitToken(node.value)
 
 		if node.type_expression then
-			self:EmitToken(node.tokens[":"])
+			self:EmitToken(node:GetToken(":"))
 			self:EmitTypeExpression(node.type_expression)
 		end
 	end
 
 	function META:EmitTypeList(node)
-		self:EmitToken(node.tokens["["])
+		self:EmitToken(node:GetToken("["))
 
 		for i = 1, #node.types do
 			self:EmitTypeExpression(node.types[i])
 
 			if i ~= #node.types then
-				self:EmitToken(node.types[i].tokens[","])
+				self:EmitToken(node.types[i]:GetToken(","))
 				self:Whitespace(" ")
 			end
 		end
 
-		self:EmitToken(node.tokens["]"])
+		self:EmitToken(node:GetToken("]"))
 	end
 
 	function META:EmitListType(node)
@@ -831,7 +831,7 @@ do -- types
 
 	function META:EmitTableType(node)
 		local tree = node
-		self:EmitToken(node.tokens["{"])
+		self:EmitToken(node:GetToken("{"))
 
 		if node.children[1] then
 			self:Whitespace("\n")
@@ -843,21 +843,21 @@ do -- types
 				if node.Type == "sub_statement_table_index_value" then
 					self:EmitTypeExpression(node.value_expression)
 				elseif node.Type == "sub_statement_table_key_value" then
-					self:EmitToken(node.tokens["identifier"])
-					self:EmitToken(node.tokens["="], ":")
+					self:EmitToken(node:GetToken("identifier"))
+					self:EmitToken(node:GetToken("="), ":")
 					self:EmitTypeExpression(node.value_expression)
 				elseif node.Type == "sub_statement_table_expression_value" then
-					self:EmitToken(node.tokens["["])
+					self:EmitToken(node:GetToken("["))
 					self:Whitespace("(")
 					self:EmitTypeExpression(node.key_expression)
 					self:Whitespace(")")
-					self:EmitToken(node.tokens["]"])
-					self:EmitToken(node.tokens["="], ":")
+					self:EmitToken(node:GetToken("]"))
+					self:EmitToken(node:GetToken("="), ":")
 					self:EmitTypeExpression(node.value_expression)
 				end
 
-				if tree.tokens["separators"][i] then
-					self:EmitToken(tree.tokens["separators"][i])
+				if tree:GetToken("separators")[i] then
+					self:EmitToken(tree:GetToken("separators")[i])
 				else
 					self:Whitespace(",")
 				end
@@ -869,13 +869,13 @@ do -- types
 			self:Whitespace("\t")
 		end
 
-		self:EmitToken(node.tokens["}"])
+		self:EmitToken(node:GetToken("}"))
 	end
 
 	function META:EmitTypeFunction(node)
-		self:EmitToken(node.tokens["function"])
+		self:EmitToken(node:GetToken("function"))
 
-		if node.tokens["("] then self:EmitToken(node.tokens["("]) end
+		if node:GetToken("(") then self:EmitToken(node:GetToken("(")) end
 
 		for i, exp in ipairs(node.identifiers) do
 			if not self.config.type_annotations and node.statements then
@@ -887,39 +887,39 @@ do -- types
 			else
 				if exp.identifier then
 					self:EmitToken(exp.identifier)
-					self:EmitToken(exp.tokens[":"])
+					self:EmitToken(exp:GetToken(":"))
 				end
 
 				self:EmitTypeExpression(exp)
 			end
 
 			if i ~= #node.identifiers then
-				if exp.tokens[","] then self:EmitToken(exp.tokens[","]) end
+				if exp:GetToken(",") then self:EmitToken(exp:GetToken(",")) end
 			end
 		end
 
-		if node.tokens[")"] then self:EmitToken(node.tokens[")"]) end
+		if node:GetToken(")") then self:EmitToken(node:GetToken(")")) end
 
-		if node.tokens[":"] then
-			self:EmitToken(node.tokens[":"])
+		if node:GetToken(":") then
+			self:EmitToken(node:GetToken(":"))
 
 			for i, exp in ipairs(node.return_types) do
 				self:EmitTypeExpression(exp)
 
-				if i ~= #node.return_types then self:EmitToken(exp.tokens[","]) end
+				if i ~= #node.return_types then self:EmitToken(exp:GetToken(",")) end
 			end
 		else
 			self:Whitespace("\n")
 			self:EmitBlock(node.statements)
 			self:Whitespace("\t")
-			self:EmitToken(node.tokens["end"])
+			self:EmitToken(node:GetToken("end"))
 		end
 	end
 
 	function META:EmitTypeExpression(node)
-		if node.tokens["("] then
-			for i = #node.tokens["("], 1, -1 do
-				self:EmitToken(node.tokens["("][i])
+		if node:GetToken("(") then
+			for i = #node:GetToken("("), 1, -1 do
+				self:EmitToken(node:GetToken("(")[i])
 			end
 		end
 
@@ -945,8 +945,8 @@ do -- types
 			error("unhandled token type " .. node.kind)
 		end
 
-		if node.tokens[")"] then
-			for _, node in ipairs(node.tokens[")"]) do
+		if node:GetToken(")") then
+			for _, node in ipairs(node:GetToken(")")) do
 				self:EmitToken(node)
 			end
 		end
@@ -956,19 +956,19 @@ end
 do -- extra
 	function META:EmitDestructureAssignment(node)
 		self:Whitespace("\t")
-		self:EmitToken(node.tokens["{"], "")
+		self:EmitToken(node:GetToken("{"), "")
 
 		if node.default then
 			self:EmitToken(node.default.value)
 			self:EmitToken(node.default_comma)
 		end
 
-		self:EmitToken(node.tokens["{"], "")
+		self:EmitToken(node:GetToken("{"), "")
 		self:Whitespace(" ")
 		self:EmitIdentifierList(node.left)
-		self:EmitToken(node.tokens["}"], "")
+		self:EmitToken(node:GetToken("}"), "")
 		self:Whitespace(" ")
-		self:EmitToken(node.tokens["="])
+		self:EmitToken(node:GetToken("="))
 		self:Whitespace(" ")
 		self:Emit("table.destructure(")
 		self:EmitExpression(node.right)
@@ -992,7 +992,7 @@ do -- extra
 
 	function META:EmitLocalDestructureAssignment(node)
 		self:Whitespace("\t")
-		self:EmitToken(node.tokens["local"])
+		self:EmitToken(node:GetToken("local"))
 		self:EmitDestructureAssignment(node)
 	end
 

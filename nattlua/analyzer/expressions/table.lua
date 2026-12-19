@@ -56,10 +56,10 @@ return {
 
 		for _, node in ipairs(tree.children) do
 			if node.Type == "sub_statement_table_key_value" then
-				local key = LString(node.tokens["identifier"]:GetValueString())
+				local key = LString(node:GetToken("identifier"):GetValueString())
 
-				if node.tokens["readonly"] then
-					tbl:AddReadOnlyKey(node.tokens["identifier"]:GetValueString())
+				if node:GetToken("readonly") then
+					tbl:AddReadOnlyKey(node:GetToken("identifier"):GetValueString())
 				end
 
 				if node.type_expression then

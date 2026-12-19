@@ -14,7 +14,7 @@ return {
 		current_environment.PushAnalyzerEnvironment(self, "runtime")
 		local func = self:AnalyzeExpression(node.tag)
 
-		if node.tokens["type2"] then node.tokens["type2"]:AssociateType(func) end
+		if node:GetToken("type2") then node:GetToken("type2"):AssociateType(func) end
 
 		local tbl = Table()
 
@@ -24,7 +24,7 @@ return {
 
 			for _, node in ipairs(node.props) do
 				if node.Type == "sub_statement_table_key_value" then
-					local key = LString(node.tokens["identifier"].value)
+					local key = LString(node:GetToken("identifier").value)
 					local val = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or Nil()
 					self:NewIndexOperator(tbl, key, val)
 				end
