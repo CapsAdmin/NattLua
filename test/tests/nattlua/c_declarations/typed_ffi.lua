@@ -863,3 +863,15 @@ analyze[=[
 	attest.equal(ffi.C.wide(nil), _ as number)
 ]=]
 
+-- each $ is the argument at its place in the declaration, also when the arguments of a function are read before what it returns
+analyze[=[
+	local a = ffi.typeof("struct { uint32_t a; }")
+	local b = ffi.typeof("struct { uint16_t b; }")
+	local both = ffi.typeof("struct { $ x; $ y; }", a, b)
+	attest.equal(both().x.a, _ as 0 .. 4294967295)
+	attest.equal(both().y.b, _ as 0 .. 65535)
+	ffi.cdef("int take_a($ *out); int take_b($ *out); $ *b_to_a($ *in);", a, b, a, b)
+	ffi.C.take_a(ffi.new("$[1]", a))
+	ffi.C.take_b(ffi.new("$[1]", b))
+	attest.equal(ffi.C.b_to_a(ffi.new("$[1]", b))[0].a, _ as 0 .. 4294967295)
+]=]

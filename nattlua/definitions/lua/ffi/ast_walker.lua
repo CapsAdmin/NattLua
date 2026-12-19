@@ -93,6 +93,7 @@ end
 
 local function handle_modifiers(state, node)
 	local modifiers = {}
+	local dollar_sign
 
 	for k, v in ipairs(node.modifiers) do
 		if v.Type == "expression_struct" or v.Type == "expression_union" then
@@ -101,6 +102,7 @@ local function handle_modifiers(state, node)
 			table.insert(modifiers, handle_enum(state, v))
 		elseif v.Type == "expression_dollar_sign" then
 			table.insert(modifiers, "$")
+			dollar_sign = v
 		elseif v.is_token then
 			table.insert(modifiers, v:GetValueString())
 		else
@@ -112,6 +114,7 @@ local function handle_modifiers(state, node)
 		state.cdecl.of = {
 			type = "type",
 			modifiers = modifiers,
+			dollar_sign = dollar_sign,
 		}
 		state.cdecl = assert(state.cdecl.of)
 	end
@@ -122,6 +125,7 @@ local function handle_array_expression(state, node)
 		state.cdecl.of = {
 			type = "array",
 			size = v.expression:Render(),
+			dollar_sign = v.expression.Type == "expression_dollar_sign" and v.expression or nil,
 		}
 		state.cdecl = state.cdecl.of
 	end

@@ -91,7 +91,7 @@ local function cast(self, decl)
 		local size
 
 		if decl.size == "?" then
-			size = table.remove(self.dollar_signs_vars)
+			size = self.dollar_signs_vars[decl.dollar_sign]
 		else
 			size = LNumber(tonumber(decl.size) or math.huge)
 		end
@@ -222,7 +222,7 @@ local function cast(self, decl)
 		elseif t == "void" then
 			return Any()
 		elseif t == "$" or t == "?" then
-			return table.remove(self.dollar_signs_vars)
+			return self.dollar_signs_vars[decl.dollar_sign]
 		elseif t == "va_list" then
 			return Tuple():AddRemainder(Tuple({Any()}):SetRepeat(math.huge))
 		else
@@ -308,7 +308,6 @@ function META.New()
 		super_hack = false,
 		env = false,
 		dollar_signs_vars = false,
-		dollar_signs_typs = false,
 		current_decls = {},
 	}
 end

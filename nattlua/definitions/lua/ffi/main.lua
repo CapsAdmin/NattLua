@@ -92,7 +92,8 @@ local function gen(parser, ...)
 
 		if ct.Type == "table" then ct = error_handling.Assert(analyzer, ct:Get(LString("T"))) end
 
-		table.insert(new, ct)
+		-- keyed by the node, the analyzer does not visit them in the order they are written
+		new[v] = ct
 	end
 
 	return new
@@ -227,7 +228,6 @@ local function analyze(c_code, mode, ...)
 	local a = Analyzer()
 
 	if parser.dollar_signs then
-		a.dollar_signs_typs = gen(parser, ...)
 		a.dollar_signs_vars = gen(parser, ...)
 	end
 
