@@ -595,8 +595,8 @@ return function(META--[[#: ref any]])
 
 		-- x--[[# as T]] or y: the type ends where the comment does, or would be T or y
 		function META:IsAfterCommentTypeEnd()--[[#: boolean]]
-			local start = self:GetToken().whitespace_start
-			return start ~= nil and self.Code:GetByte(start) == 93 -- ]
+			local whitespace = self:GetToken().whitespace_text
+			return whitespace ~= nil and whitespace:byte(1) == 93 -- ]
 		end
 
 		function META:ParseTypeSubExpression(node--[[#: Node]])--[[#: Node | nil]]

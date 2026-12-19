@@ -3,25 +3,17 @@ local formating = require("nattlua.other.formating")
 local class = require("nattlua.other.class")
 local META = class.CreateTemplate("token")
 local reverse_escape_string = require("nattlua.other.reverse_escape_string")
+local Code = require("nattlua.code").New
 local setmetatable = _G.setmetatable
 local ipairs = _G.ipairs
 local tostring = _G.tostring
 local assert = _G.assert
-
---[[#local type { Code } = import<|"~/nattlua/code.lua"|>]]
 
 --[[#type META.@Name = "Token"]]
 --[[#type META.TokenWhitespaceType = "line_comment" | "multiline_comment" | "comment_escape" | "space"]]
 -- fake is the type of tokens that the language server makes for the parts of a string it shows as code
 --[[#type META.TokenType = "analyzer_debug_code" | "parser_debug_code" | "letter" | "string" | "number" | "symbol" | "end_of_file" | "shebang" | "unknown" | "fake" | META.TokenWhitespaceType]]
 --[[#local type Token = deferred]]
--- what a token reads of the lexer it is from. The lexer imports the token, which can't import it back
---[[#local type TokenLexer = {
-	Code = Code,
-	SetPosition = function=(self, number)>(),
-	IsString = function=(self, string)>(boolean),
-	ReadSimple = function=(self)>(META.TokenType, boolean, number, number, string | nil),
-}]]
 -- what the parser and the analyzer tell of a token later, and what the ffi definitions' c parser tells of it
 --[[#local type TokenFields = {
 	type = META.TokenType,
@@ -35,21 +27,19 @@ local assert = _G.assert
 	c_keyword = nil | true,
 	unexpanded_form = nil | Token,
 }]]
--- a token that is read by a lexer, which its value is read from when it is asked for
+-- a token that is read by a lexer, with the whitespace and comments before it as they are written
 --[[#type META.ReadToken = TokenFields & {
 	@Name = "Token",
 	@MetaTable = META,
-	value = false | string,
-	lexer = TokenLexer,
-	whitespace_start = nil | number,
+	value = string,
+	whitespace_text = nil | string,
 }]]
 -- a token that is made with its value, like the ones the parser adds
 --[[#type META.VirtualToken = TokenFields & {
 	@Name = "VirtualToken",
 	@MetaTable = META,
 	value = string,
-	lexer = nil,
-	whitespace_start = nil,
+	whitespace_text = nil | string,
 }]]
 --[[#type META.@SelfArgument = META.ReadToken | META.VirtualToken]]
 --[[#type Token = META.@SelfArgument]]
@@ -62,15 +52,7 @@ function META:GetRoot()
 end
 
 function META:Copy()--[[#: META.@SelfArgument]]
-	local copy
-
-	if self.lexer then
-		copy = META.New(self.type, self.lexer, self.start, self.stop, self.whitespace_start)
-		copy.value = self.value
-	else
-		copy = META.NewVirtualToken(self.type, self.value, self.start, self.stop)
-	end
-
+	local copy = META.New(self.type, self.value, self.start, self.stop, self.whitespace_text)
 	copy.sub_type = self.sub_type
 	copy.string_value = self.string_value
 	copy.parent = self.parent
@@ -142,45 +124,46 @@ end
 META.is_token = true
 
 function META:HasWhitespace()--[[#: boolean]]
-	return self.whitespace_start ~= nil
+	return self.whitespace_text ~= nil
 end
 
+-- the whitespace is the text before the token, which is read into tokens when they are asked for
 function META:GetWhitespace()--[[#: List<|META.@SelfArgument|>]]
 	if self.whitespace then return self.whitespace end
 
-	if self.whitespace_start then
-		local start = self.whitespace_start
-		self.whitespace = {}
-		local i = 1
-		self.lexer:SetPosition(start)
+	local text = self.whitespace_text
 
-		if self.lexer:IsString("]]") then
-			self.whitespace[i] = META.NewVirtualToken("comment_escape", "]]", start, start + 2)
-			i = i + 1
-			start = start + 2
-		elseif self.lexer:IsString("]=]") then
-			self.whitespace[i] = META.NewVirtualToken("comment_escape", "]=]", start, start + 3)
-			i = i + 1
-			start = start + 3
-		end
+	if not text then error("no whitespace") end
 
-		self.lexer:SetPosition(start)
+	local offset = self.start - #text - 1
+	local whitespace = {}
+	self.whitespace = whitespace
 
-		while true do
-			local type, is_whitespace, start, stop = self.lexer:ReadSimple()
-
-			if not is_whitespace then break end
-
-			self.whitespace[i] = META.NewVirtualToken(type, self.lexer.Code:GetStringSlice(start, stop), start, stop)
-			i = i + 1
-
-			if stop >= self.start then break end
-		end
-
-		return self.whitespace
+	-- most is only spaces, which the lexer reads as one token (see ReadSpace)
+	if not text:find("[^\1- ]") then
+		whitespace[1] = META.NewVirtualToken("space", text, offset + 1, offset + #text)
+		return whitespace
 	end
 
-	error("no whitespace")
+	-- the lexer requires this file, so it is not required at the top
+	local Lexer = require("nattlua.lexer.lexer").New
+	local i = 1
+	local lexer = Lexer(Code(text, "whitespace"))
+	-- a ]] that is not in a comment is where a type comment ends, --[[# as T]], which the lexer is told is open
+	lexer.comment_escape = text:find("]=]", 1, true) and "]=]" or "]]"
+
+	while true do
+		local type, is_whitespace, start, stop = lexer:ReadSimple()
+
+		if not is_whitespace then break end
+
+		whitespace[i] = META.NewVirtualToken(type, text:sub(start, stop), offset + start, offset + stop)
+		i = i + 1
+
+		if stop >= #text then break end
+	end
+
+	return whitespace
 end
 
 function META:GetLength()
@@ -188,17 +171,11 @@ function META:GetLength()
 end
 
 function META:GetByte(offset--[[#: number]])
-	if self.value then return self.value:byte(offset + 1) or 0 end
-
-	return self.lexer.Code:GetByte(self.start + offset)
+	return self.value:byte(offset + 1) or 0
 end
 
 function META:ValueEquals(str--[[#: string]])
-	if self.value then return self.value == str end
-
-	if self.sub_type then return self.sub_type == str end
-
-	return self.lexer.Code:IsStringSlice2(self.start, self.stop, str)
+	return self.value == str
 end
 
 function META:ReplaceValue(new_str--[[#: string]])
@@ -206,25 +183,23 @@ function META:ReplaceValue(new_str--[[#: string]])
 end
 
 function META:GetValueString()--[[#: string]]
-	self.value = self.value or self.lexer.Code:GetStringSlice(self.start, self.stop)
 	return self.value
 end
 
 function META.New(
 	type--[[#: META.TokenType]],
-	lexer--[[#: TokenLexer]],
+	value--[[#: string]],
 	start--[[#: number]],
 	stop--[[#: number]],
-	whitespace_start--[[#: nil | number]]
+	whitespace_text--[[#: nil | string]]
 )--[[#: META.ReadToken]]
 	return META.NewObject{
 		type = type,
-		lexer = lexer,
 		sub_type = false,
-		value = false,
+		value = value,
 		start = start,
 		stop = stop,
-		whitespace_start = whitespace_start,
+		whitespace_text = whitespace_text,
 	}
 end
 

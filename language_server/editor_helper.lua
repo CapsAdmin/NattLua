@@ -4019,9 +4019,7 @@ do
 
 		for _, token in ipairs(data.tokens) do
 			if token:HasWhitespace() then
-				local start = token.whitespace_start
-
-				local slice = start and code:GetStringSlice(start, token.start - 1)
+				local slice = token.whitespace_text
 
 				if slice and (slice:find("--", 1, true) or (annotation_open and slice:find("]", 1, true))) then
 					for _, space in ipairs(token:GetWhitespace()) do

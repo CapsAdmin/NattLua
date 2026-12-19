@@ -828,7 +828,7 @@ lsp.methods["textDocument/references"] = function(params--[[#: Params]])
 			source_path = item:GetSourcePath()
 		else
 			start, stop = item.start, item.stop
-			source_path = item.lexer.Code:GetName()
+			source_path = item.parent:GetCode():GetName()
 		end
 
 		source_path = source_path or path

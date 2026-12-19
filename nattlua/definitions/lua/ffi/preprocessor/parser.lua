@@ -1056,7 +1056,7 @@ local function transfer_token_whitespace(original_token, tokens, strip_newlines)
 
 	if original_token:HasWhitespace() then
 		tokens[1].whitespace = original_token:GetWhitespace()
-		tokens[1].whitespace_start = original_token.whitespace_start
+		tokens[1].whitespace_text = original_token.whitespace_text
 
 		if strip_newlines and tokens[1]:HasWhitespace() then
 			for _, v in ipairs(tokens[1]:GetWhitespace()) do
@@ -1066,7 +1066,7 @@ local function transfer_token_whitespace(original_token, tokens, strip_newlines)
 		end
 	else
 		tokens[1].whitespace = nil
-		tokens[1].whitespace_start = nil
+		tokens[1].whitespace_text = nil
 	end
 end
 
@@ -1175,7 +1175,7 @@ function META:HandleVAOPT()
 
 		if #content_tokens > 0 and va_opt_token:HasWhitespace() then
 			content_tokens[1].whitespace = va_opt_token:GetWhitespace()
-			content_tokens[1].whitespace_start = va_opt_token.whitespace_start
+			content_tokens[1].whitespace_text = va_opt_token.whitespace_text
 		end
 
 		self:AddTokens(content_tokens)
@@ -1362,7 +1362,7 @@ local function handle_empty_macro(self, current_token)
 	if has_ws then
 		local empty_ws_token = self:NewToken("symbol", "")
 		empty_ws_token.whitespace = ws
-		empty_ws_token.whitespace_start = current_token.whitespace_start
+		empty_ws_token.whitespace_text = current_token.whitespace_text
 		self:AddTokens({empty_ws_token})
 	end
 

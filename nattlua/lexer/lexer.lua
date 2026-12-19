@@ -227,11 +227,16 @@ function META:GetTokens()--[[#: List<|Token|>]]
 		if is_whitespace then
 			whitespace_start = whitespace_start or start
 		else
-			local tk = Token(type, self, start, stop, whitespace_start)
+			local tk = Token(
+				type,
+				type == "symbol" and content or self.Code:GetStringSlice(start, stop),
+				start,
+				stop,
+				whitespace_start and self.Code:GetStringSlice(whitespace_start, start - 1)
+			)
 			whitespace_start = nil
 
 			if type == "symbol" and content then
-				tk.value = content
 				tk.sub_type = content
 			elseif type == "letter" then
 				local sub_type = read_letter(tk)
