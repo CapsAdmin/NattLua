@@ -61,7 +61,7 @@ return function()
 	do
 		local no_types = {}
 
-		function META:GetAssociatedTypes(node--[[#: Node]])--[[#: List<|any|>]]
+		function META:GetAssociatedTypes(node--[[#: Node | Token]])--[[#: List<|any|>]]
 			if not self.analyzer then return no_types end
 
 			return node_results.GetAssociatedTypes(self.analyzer, node)
@@ -75,7 +75,7 @@ return function()
 	end
 
 	do -- internal
-		function META:IsNodeUnused(node--[[#: Node]])
+		function META:IsNodeUnused(node--[[#: Node | Token]])
 			if not self.config.remove_unused then return false end
 
 			local has_upvalue = false
