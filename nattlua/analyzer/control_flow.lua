@@ -111,10 +111,8 @@ local function check_expected_diagnostics(self--[[#: any]], statement--[[#: any]
 		if expected.statement == statement then
 			local msg = "expected to find diagnostic: " .. expected.msg .. " (" .. expected.severity .. "), the statement after attest.expect_diagnostic did not report it"
 
-			if statement.Code then
-				local start, stop = statement:GetStartStop()
-				msg = statement.Code:BuildSourceCodePointMessage(msg, start, stop, 1)
-			end
+			local start, stop = statement:GetStartStop()
+			msg = statement:GetCode():BuildSourceCodePointMessage(msg, start, stop, 1)
 
 			error(msg)
 		end
@@ -668,7 +666,7 @@ function control_flow.Print(self--[[#: Analyzer]], ...)
 		str[i] = tostring(select(i, ...))
 	end
 
-	print(node.Code:BuildSourceCodePointMessage(table.concat(str, ", "), start, stop, 1))
+	print(node:GetCode():BuildSourceCodePointMessage(table.concat(str, ", "), start, stop, 1))
 end
 
 function control_flow.PushConditionalScope(

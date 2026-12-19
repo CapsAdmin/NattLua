@@ -130,10 +130,10 @@ local function compile(self--[[#: Analyzer]], code--[[#: string]], node--[[#: No
 		end
 	end
 	-- append newlines so that potential runtime line errors are correct
-	local line = node.Code:SubPosToLineChar(node.code_start, node.code_stop).line_start
+	local line = node:GetCode():SubPosToLineChar(node.code_start, node.code_stop).line_start
 	code = ("\n"):rep(line - 1) .. code
 
-	local name = node.Code:GetName()
+	local name = node:GetCode():GetName()
 
 	if name:sub(1, 1) ~= "@" and name:sub(1, 1) ~= "=" then name = "@" .. name end
 

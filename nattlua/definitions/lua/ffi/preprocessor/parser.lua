@@ -553,6 +553,8 @@ do
 
 			if not ast then return false end
 
+			ast:SetCode(self.Code)
+
 			local result = evaluate_ast(self, ast)
 			return result ~= 0
 		end

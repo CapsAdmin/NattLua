@@ -18,7 +18,6 @@ local translate = {}
 local not_children = {
 	parent = true,
 	tokens = true,
-	Code = true,
 	standalone_letter = true,
 	teal = true,
 }
@@ -100,6 +99,8 @@ end
 -- node in place, which the type of a node cannot follow, so it is any
 local function replace_node(old--[[#: any]], new--[[#: Node]])
 	local parent = old.parent
+	-- what it becomes was parsed from other code, which its positions are in
+	local code = new:GetCode()
 	-- the comma after it in a list of nodes and the parentheses around it are its tokens
 	local comma = old:GetToken(",")
 	local lparen = old:GetToken("(")
@@ -114,6 +115,7 @@ local function replace_node(old--[[#: any]], new--[[#: Node]])
 	end
 
 	old.parent = parent
+	old:SetCode(code)
 
 	if comma then old:SetToken(",", comma) end
 
@@ -154,7 +156,11 @@ local function parse_statements(T, code--[[#: string]])--[[#: List<|Node|>]]
 	local out = {}
 
 	for _, st in ipairs(root.statements) do
-		if st.Type ~= "statement_end_of_file" then table_insert(out, st) end
+		if st.Type ~= "statement_end_of_file" then
+			-- it is put in the tree of the teal code, its positions are in the code that is parsed here
+			st:SetCode(root:GetCode())
+			table_insert(out, st)
+		end
 	end
 
 	return out
@@ -1373,9 +1379,9 @@ end
 
 -- (a).b = 1 starts where a does, after the (
 local function starts_with_parenthesis(st--[[#: Node]])--[[#: boolean]]
-	if not st.Code or st.code_start < 2 then return false end
+	if st.code_start < 2 then return false end
 
-	return st.Code:GetStringSlice(math.max(1, st.code_start - 64), st.code_start - 1):find("%(%s*$") ~= nil
+	return st:GetCode():GetStringSlice(math.max(1, st.code_start - 64), st.code_start - 1):find("%(%s*$") ~= nil
 end
 
 translate_block = function(T, statements--[[#: List<|Node|>]])

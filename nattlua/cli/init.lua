@@ -241,15 +241,17 @@ config.commands["check"] = {
 				seen[value] = true
 				local n = 0
 
-				-- a node of another file is one that it imports
-				if value.Type and value.Code then
-					if value.Code ~= code then return 0 end
+				if value.Type and value.code_start then
+					-- the root of another file is a file that it imports
+					local own = value:GetOwnCode()
+
+					if own and own ~= code then return 0 end
 
 					if is_counted(value) then n = 1 end
 				end
 
 				for key, child in pairs(value) do
-					if type(child) == "table" and key ~= "parent" and key ~= "Code" and key ~= "tokens" then
+					if type(child) == "table" and key ~= "parent" and key ~= "tokens" then
 						n = n + count(child, code, seen)
 					end
 				end
@@ -284,11 +286,11 @@ config.commands["check"] = {
 			local list = {}--[[# as List<|{path = string, analyzed = number, total = number, ratio = number}|>]]
 
 			for root, file in pairs(files) do
-				local total = math.max(count(root, root.Code, {}), file.analyzed)
+				local total = math.max(count(root, root:GetCode(), {}), file.analyzed)
 				table.insert(
 					list,
 					{
-						path = root.Code:GetName():gsub("^@", ""),
+						path = root:GetCode():GetName():gsub("^@", ""),
 						analyzed = file.analyzed,
 						total = total,
 						ratio = file.analyzed / total,

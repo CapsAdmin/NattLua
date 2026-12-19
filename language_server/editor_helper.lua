@@ -87,7 +87,7 @@ local jit = _G.jit--[[# as jit | nil]]
 --[[#type Symbol = {name = string, kind = string, range = LspRange, selectionRange = LspRange, children = List<|any|>, searchable = boolean | nil}]]
 --[[#type KeyValue = {val = string, obj = any}]]
 -- a node of the syntax tree, or one that is made to point at a file that is not code, which has the same methods
---[[#type SourceNode = {Code = Code, GetStartStop = function=()>(number, number), GetSourcePath = function=()>(string)}]]
+--[[#type SourceNode = {GetCode = function=(any)>(Code), GetStartStop = function=()>(number, number), GetSourcePath = function=()>(string)}]]
 --[[#type FileData = {code = Code, tokens = List<|Token|>, compiler = any, analyzed_by = any, parsed = boolean, analyzed = boolean, analysis_skipped = boolean | nil}]]
 --[[#type META.@SelfArgument = {
 	TempFiles = Map<|string, string|>,
@@ -965,15 +965,15 @@ function META:CompileFile(
 
 					-- if root is false it failed to import and will be reported shortly after
 					if root then
-						local imported_path = absolute_path(self, root.Code:GetName())
+						local imported_path = absolute_path(self, root:GetCode():GetName())
 
 						if path then
 							self.ImportsOf[path] = self.ImportsOf[path] or {}
 							self.ImportsOf[path][imported_path] = true
 						end
 
-						self:SetFileContent(imported_path, root.Code:GetString())
-						self:LoadFile(imported_path, root.Code, assert(imported_tokens[imported_path]), compiler, compiler)
+						self:SetFileContent(imported_path, root:GetCode():GetString())
+						self:LoadFile(imported_path, root:GetCode(), assert(imported_tokens[imported_path]), compiler, compiler)
 						diagnostics[imported_path] = diagnostics[imported_path] or {}
 					end
 				end
@@ -1142,7 +1142,7 @@ function META:CompileFile(
 							root = root.RootStatement
 						end
 
-						if root and root.Type == "statement_root" then self:MarkAnalyzed(root.Code:GetName()) end
+						if root and root.Type == "statement_root" then self:MarkAnalyzed(root:GetCode():GetName()) end
 					end
 				end
 			end
@@ -1177,8 +1177,8 @@ function META:CompileFile(
 								root = root_node.RootStatement.RootStatement
 							end
 
-							if root and normalize_path(root.Code:GetName()) == normalize_path(on_save_path) then
-								self:DebugLog("found import match: " .. tostring(root.Code:GetName()))
+							if root and normalize_path(root:GetCode():GetName()) == normalize_path(on_save_path) then
+								self:DebugLog("found import match: " .. tostring(root:GetCode():GetName()))
 								table.insert(roots, root)
 							end
 						end
@@ -1186,7 +1186,7 @@ function META:CompileFile(
 				end
 
 				for _, root in ipairs(roots) do
-					local root_code = root.Code
+					local root_code = root:GetCode()
 					self:DebugLog("REMOVING UNUSED IN: " .. tostring(root_code:GetName()))
 					local ok, new_code = pcall(function()
 						local cfg_copy = {}
@@ -1856,8 +1856,11 @@ function META:GetCode(path--[[#: string]])--[[#: Code]]
 end
 
 local function create_source_node(path--[[#: string]], content--[[#: string]], start--[[#: number]], stop--[[#: number]])--[[#: SourceNode]]
+	local code = Code(content, path)
 	return {
-		Code = Code(content, path),
+		GetCode = function()
+			return code
+		end,
 		GetStartStop = function()
 			return start, stop
 		end,
@@ -2247,7 +2250,7 @@ do
 
 	-- where the text of a token is written is the same where the token is in another analysis of the same file
 	local function token_id(token--[[#: Token]])--[[#: string]]
-		local code = token.parent and token.parent.Code
+		local code = token.parent and token.parent:GetCode()
 		return (code and code:GetName() or "?") .. ":" .. token.start
 	end
 
@@ -2377,7 +2380,7 @@ do
 
 		if not literal then return edits, notes end
 
-		local literal_path = absolute_path(self, (literal.parent.Code:GetName():gsub("^@", "")))
+		local literal_path = absolute_path(self, (literal.parent:GetCode():GetName():gsub("^@", "")))
 
 		if not self.LoadedFiles[literal_path] or literal:GetValueString():sub(1, 1):find("[\"']") == nil then
 			table.insert(notes, name .. " is made of a string that is not written where it can be renamed")
@@ -2505,7 +2508,7 @@ do
 		end
 
 		-- what the language declares is not in the code that is looked at, where a rename would change what is used
-		local code = token.parent.Code
+		local code = token.parent:GetCode()
 		local from = code:SubPosToLineChar(token.start, token.start)
 		local definition = self:GetDefinition(path, from.line_start - 1, from.character_start - 1)
 		local source = definition and definition.GetSourcePath and definition:GetSourcePath() or ""
@@ -2702,7 +2705,7 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 
 		-- a field that is only read in the code that is looked at is declared elsewhere, like in what is built in
 		if best and best_rank < 3 then
-			local code = best.token.parent.Code
+			local code = best.token.parent:GetCode()
 			return create_source_node(code:GetName(), code:GetString(), best.token.start, best.token.stop)
 		end
 
@@ -2710,7 +2713,7 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 		local _, _, literal = self:GetGeneratedNames(token, nil)
 
 		if literal then
-			local code = literal.parent.Code
+			local code = literal.parent:GetCode()
 			return create_source_node(code:GetName(), code:GetString(), literal.start, literal.stop)
 		end
 	end
@@ -2726,11 +2729,11 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 			local name = declaration.Type == "expression_value" and declaration.value
 
 			if name and name.start and declaration.type_expression then
-				return create_source_node(declaration.Code:GetName(), declaration.Code:GetString(), name.start, name.stop)
+				return create_source_node(declaration:GetCode():GetName(), declaration:GetCode():GetString(), name.start, name.stop)
 			end
 
 			if not declaration.GetStartStop then
-				local code = declaration.parent.Code
+				local code = declaration.parent:GetCode()
 				return create_source_node(code:GetName(), code:GetString(), declaration.start, declaration.stop)
 			end
 
@@ -3461,7 +3464,6 @@ do
 
 		local not_expressions = {
 			parent = true,
-			Code = true,
 			tokens = true,
 			imports = true,
 			RootStatement = true,
@@ -3947,7 +3949,6 @@ do
 		local seen = {}
 		local not_nodes = {
 			parent = true,
-			Code = true,
 			tokens = true,
 			imports = true,
 			RootStatement = true,
@@ -3957,8 +3958,12 @@ do
 			if type(value) ~= "table" or seen[value] or depth > 3 then return end
 
 			if value.Type then
-				-- what is imported is the code of another file
-				if value.Code ~= code then return end
+				-- a table that is not a node, or the root of another file that is imported
+				if not value.code_start then return end
+
+				local own = value:GetOwnCode()
+
+				if own and own ~= code then return end
 
 				seen[value] = true
 				if value.Type == "statement_if" then

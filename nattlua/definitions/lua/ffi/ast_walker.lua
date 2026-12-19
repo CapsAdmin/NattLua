@@ -132,7 +132,6 @@ local function handle_function(state, node)
 	local old = state.cdecl
 
 	for i, v in ipairs(node.arguments) do
-		v.parent = {type = "root"}
 		local _, cdecl = walk_cdecl(state, v, nil)
 		table.insert(args, cdecl.of)
 	end
@@ -194,7 +193,7 @@ function walk_cdecl(state, node)
 			state.cdecl = assert(state.cdecl.of)
 		end
 
-		if node.parent.Type ~= "expression_c_declaration" then break end
+		if node == real_node or node.parent.Type ~= "expression_c_declaration" then break end
 
 		node = node.parent
 	end

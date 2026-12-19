@@ -453,6 +453,7 @@ local imported_index = nil
 
 function META:ParseRootNode()--[[#: Node]]
 	local node = self:StartNode("statement_root")
+	node:SetCode(self.Code)
 	self.RootStatement = self.config and self.config.root_statement_override or node
 	local shebang
 	local statements = {}

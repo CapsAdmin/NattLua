@@ -129,7 +129,6 @@ return function(META--[[#: ref any]])
 			local return_node = NewNode(
 				"statement_return",
 				node.environment,
-				node.Code,
 				expression.code_start,
 				expression.code_stop,
 				node

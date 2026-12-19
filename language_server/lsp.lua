@@ -1310,7 +1310,7 @@ lsp.methods["textDocument/definition"] = function(params--[[#: Params]])
 		-- imports, for every file that a person goes to the definition in
 		return {
 			uri = to_lsp_path(path),
-			range = get_range(node.Code, start, stop),
+			range = get_range(node:GetCode(), start, stop),
 		}
 	end
 
@@ -1326,7 +1326,7 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 
 	if not data or not data.obj then return {} end
 
-	local code = data.token.parent and data.token.parent.Code
+	local code = data.token.parent and data.token.parent:GetCode()
 
 	if not code then return {} end
 

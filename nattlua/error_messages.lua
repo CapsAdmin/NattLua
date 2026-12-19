@@ -471,10 +471,10 @@ end
 function error_messages.function_call_limit(function_node--[[#: any]])--[[#: Reason]]
 	local reason = {"function"}
 
-	if function_node and function_node.Code then
+	if function_node then
 		local start, stop = function_node:GetStartStop()
-		local info = function_node.Code:SubPosToLineChar(start, stop)
-		table_insert(reason, "at " .. function_node.Code:GetName() .. ":" .. info.line_start)
+		local info = function_node:GetCode():SubPosToLineChar(start, stop)
+		table_insert(reason, "at " .. function_node:GetCode():GetName() .. ":" .. info.line_start)
 	end
 
 	table_insert(

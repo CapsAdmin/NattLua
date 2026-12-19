@@ -313,7 +313,7 @@ function error_handling.Error(
 
 	if node then start, stop = (node--[[# as Node]]):GetStartStop() end
 
-	error_handling.ReportDiagnostic(self, msg, "error", level, node, node and node.Code, start, stop)
+	error_handling.ReportDiagnostic(self, msg, "error", level, node, node and node:GetCode(), start, stop)
 end
 
 function error_handling.Warning(
@@ -337,7 +337,7 @@ function error_handling.Warning(
 
 	if node then start, stop = (node--[[# as Node]]):GetStartStop() end
 
-	error_handling.ReportDiagnostic(self, msg, "warning", level, node, node and node.Code, start, stop)
+	error_handling.ReportDiagnostic(self, msg, "warning", level, node, node and node:GetCode(), start, stop)
 end
 
 function error_handling.FatalError(
@@ -361,7 +361,7 @@ function error_handling.FatalError(
 
 	if node then start, stop = (node--[[# as Node]]):GetStartStop() end
 
-	error_handling.ReportDiagnostic(self, msg, "fatal", level, node, node and node.Code, start, stop)
+	error_handling.ReportDiagnostic(self, msg, "fatal", level, node, node and node:GetCode(), start, stop)
 	error(msg, 2)
 end
 

@@ -51,6 +51,7 @@ end
 
 function META:ParseRootNode()
 	local node = self:StartNode("statement_root")
+	node:SetCode(self.Code)
 	node.statements = self:ParseStatementsUntilCondition()
 	local eof = self:StartNode("statement_end_of_file")
 	eof:SetToken("end_of_file", self:ExpectTokenType("end_of_file"))

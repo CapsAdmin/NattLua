@@ -199,7 +199,7 @@ do
 					not done[func] and
 					(
 						not only_code or
-						func:GetFunctionBodyNode().Code == only_code
+						func:GetFunctionBodyNode():GetCode() == only_code
 					)
 				then
 					analysis.CrawlFunctionWithoutOrigin(self, func)
@@ -219,7 +219,7 @@ do
 					not done[func] and
 					(
 						not only_code or
-						func:GetFunctionBodyNode().Code == only_code
+						func:GetFunctionBodyNode():GetCode() == only_code
 					)
 				then
 					analysis.CrawlFunctionWithoutOrigin(self, func)

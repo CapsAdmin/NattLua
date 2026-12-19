@@ -157,7 +157,6 @@ return function()
 		local node = NewNode(
 			node_type,
 			self:GetCurrentParserEnvironment(),
-			self.Code,
 			code_start,
 			code_start,
 			self:GetParentNode()

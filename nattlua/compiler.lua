@@ -105,8 +105,8 @@ function META:OnDiagnostic(
 				local node = v.call_node or v.obj:GetFunctionBodyNode()
 
 				if node then
-					local info = node.Code:SubPosToLineChar(node:GetStartStop())
-					local path = node.Code:GetName()
+					local info = node:GetCode():SubPosToLineChar(node:GetStartStop())
+					local path = node:GetCode():GetName()
 
 					if path:sub(1, 1) == "@" then path = path:sub(2) end
 
@@ -125,8 +125,8 @@ function META:OnDiagnostic(
 		local uncalled = self.analyzer.uncalled_functions[#self.analyzer.uncalled_functions]
 
 		if uncalled then
-			local info = uncalled.Code:SubPosToLineChar(uncalled:GetStartStop())
-			local path = uncalled.Code:GetName()
+			local info = uncalled:GetCode():SubPosToLineChar(uncalled:GetStartStop())
+			local path = uncalled:GetCode():GetName()
 
 			if path:sub(1, 1) == "@" then path = path:sub(2) end
 

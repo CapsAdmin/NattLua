@@ -1137,11 +1137,11 @@ return function()
 
 			if not start or not stop then return false end
 
-			local data = node.Code:SubPosToLineChar(start, stop)
+			local data = node:GetCode():SubPosToLineChar(start, stop)
 
 			if data.line_start ~= data.line_stop then return true end
 
-			local source = node.Code:GetStringSlice(start, stop)
+			local source = node:GetCode():GetStringSlice(start, stop)
 			return count_significant_tokens(source) > OMIT_PAREN_TABLE_CALL_TOKEN_LIMIT
 		end
 	end
@@ -1845,7 +1845,7 @@ return function()
 	-- a statement that starts with a parenthesis is a part of the statement before it without the
 	-- semicolon between them
 	local function is_followed_by_parenthesis(node--[[#: Node]])--[[#: boolean]]
-		local code = node.Code:GetString()
+		local code = node:GetCode():GetString()
 		local position = code:find("%S", node.code_stop + 1)
 		return position ~= nil and code:sub(position, position) == "("
 	end

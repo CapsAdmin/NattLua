@@ -34,8 +34,8 @@ function M.New()--[[#: Report]]
 end
 
 local function location(node--[[#: Node]])--[[#: string]]
-	local name = node.Code:GetName():gsub("^@", ""):gsub("^%./", "")
-	local data = node.Code:SubPosToLineChar(node:GetStartStop())
+	local name = node:GetCode():GetName():gsub("^@", ""):gsub("^%./", "")
+	local data = node:GetCode():SubPosToLineChar(node:GetStartStop())
 	return name .. ":" .. data.line_start
 end
 

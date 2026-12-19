@@ -26,6 +26,7 @@ local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type TealRecordField = {name = string, type = any, metamethod = boolean, macroexp = any}]]
 local ipairs = _G.ipairs
 local type = _G.type
+local setmetatable = _G.setmetatable
 local table = _G.table
 local formating = require("nattlua.other.formating")
 local class = require("nattlua.other.class")
@@ -34,7 +35,6 @@ local META = class.CreateTemplate("node")
 --[[#type META.@SelfArgument = {
 	@Name = "Node",
 	readonly Type = string,
-	Code = Code,
 	environment = "typesystem" | "runtime",
 	parent = false | self,
 	code_start = number,
@@ -123,7 +123,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			value_expression = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
 			key_expression = false--[[# as Node]],
@@ -138,7 +137,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			value_expression = false--[[# as false | Node]],
 			spread = false--[[# as false | Node]],
 			key = false--[[# as number]],
@@ -152,7 +150,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			value_expression = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
 			spread = false--[[# as false | Node]],
@@ -166,7 +163,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			return_types = false--[[# as false | List<|Node|>]],
 			statements = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
@@ -183,7 +179,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			return_types = false--[[# as false | List<|Node|>]],
 			statements = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
@@ -202,7 +197,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			return_types = false--[[# as false | List<|Node|>]],
 			statements = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|Node|>]],
@@ -219,7 +213,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			statements = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
@@ -236,7 +229,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			return_types = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|Node|>]],
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
@@ -251,7 +243,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			expression = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
@@ -264,7 +255,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			expressions = false--[[# as List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
@@ -277,7 +267,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			value = false--[[# as false | Node | Token]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
@@ -290,7 +279,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
 		}
@@ -302,7 +290,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -313,7 +300,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			children = false--[[# as List<|Node|>]],
 			spread = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
@@ -327,7 +313,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			value = false--[[# as Token]],
 			right = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
@@ -341,7 +326,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			children = false--[[# as List<|Node|>]],
 			spread = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
@@ -355,7 +339,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			left = false--[[# as Node]],
 			expression = false--[[# as Node]],
 			is_left_assignment = false--[[# as boolean]],
@@ -372,7 +355,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			RootStatement = false--[[# as false | Node]],
 			key = false--[[# as false | string]],
 			cache_imports_like_require = false--[[# as boolean]],
@@ -400,7 +382,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			modifiers = false--[[# as false | nil | {[number | string] = Token}]],
 			standalone_letter = false--[[# as boolean | Node]],
 			is_identifier = false--[[# as boolean]],
@@ -418,7 +399,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			fields = false--[[# as false | List<|Node|>]],
 			decls = false--[[# as false | List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
@@ -432,7 +412,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			decls = false--[[# as List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
@@ -445,7 +424,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			is_left_assignment = false--[[# as boolean]],
 			value = false--[[# as Token]],
 			left = false--[[# as Node]],
@@ -462,7 +440,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			condition = false--[[# as Node]],
 			then_expr = false--[[# as Node]],
 			else_expr = false--[[# as Node]],
@@ -477,7 +454,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
 		}
@@ -489,7 +465,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			children = false--[[# as List<|Node|>]],
 			tag = false--[[# as Node]],
 			props = false--[[# as List<|Nodes["expression_table_spread"] | Nodes["sub_statement_table_key_value"]|>]],
@@ -504,7 +479,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			left = false--[[# as Node]],
 			value = false--[[# as Token]],
 			type_expression = false--[[# as false | Node]],
@@ -518,7 +492,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			expression = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
@@ -531,7 +504,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			expression = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
@@ -544,7 +516,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			fields = false--[[# as false | List<|Node|>]],
 			decls = false--[[# as false | List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
@@ -558,7 +529,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			fields = false--[[# as false | List<|Node|>]],
 			decls = false--[[# as false | List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
@@ -572,7 +542,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			pointers = false--[[# as false | List<|any|>]],
 			arguments = false--[[# as false | List<|Node|>]],
 			strings = false--[[# as false | List<|Token|>]],
@@ -594,7 +563,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			expression = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
@@ -608,7 +576,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			value = false--[[# as Node]],
 		}
 	end,
@@ -619,7 +586,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			value = false--[[# as Node]],
 			tokens = false--[[# as any]],
 		}
@@ -631,7 +597,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			statements = false--[[# as List<|Node|>]],
 			expressions = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
@@ -645,7 +610,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			statements = false--[[# as List<|Node|>]],
 			expressions = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
@@ -659,7 +623,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			left = false--[[# as List<|Node|>]],
 			right = false--[[# as false | List<|Node|>]],
 			is_compound_assignment = false--[[# as boolean]],
@@ -673,7 +636,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			left = false--[[# as List<|ValueNode|>]],
 			right = false--[[# as false | List<|Node|>]],
 			tokens = false--[[# as any]],
@@ -686,7 +648,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			default = false--[[# as false | ValueNode]],
 			default_comma = false--[[# as false | Token]],
 			left = false--[[# as List<|ValueNode|>]],
@@ -701,7 +662,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			statements = false--[[# as List<|List<|Node|>|>]],
 			expressions = false--[[# as List<|Node|>]],
 			tokens = false--[[# as any]],
@@ -714,7 +674,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -725,7 +684,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -736,7 +694,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			statements = false--[[# as List<|Node|>]],
 			tokens = false--[[# as any]],
 		}
@@ -749,7 +706,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			teal = false--[[# as TealType]],
 			tokens = false--[[# as any]],
 		}
@@ -761,7 +717,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			left = false--[[# as Node]],
 			right = false--[[# as Node]],
 			tokens = false--[[# as any]],
@@ -774,7 +729,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			scope = false--[[# as "local" | "global" | "field"]],
 			kind = false--[[# as "record" | "interface" | "enum" | "alias" | "require" | "declaration"]],
 			name = false--[[# as string]],
@@ -798,7 +752,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			name = false--[[# as false | string]],
 			identifiers = false--[[# as List<|Node|>]],
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
@@ -814,7 +767,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			left = false--[[# as List<|Node|>]],
 			right = false--[[# as false | List<|Node|>]],
 			tokens = false--[[# as any]],
@@ -827,7 +779,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -838,7 +789,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			statements = false--[[# as List<|Node|>]],
 			expression = false--[[# as Node]],
 			tokens = false--[[# as any]],
@@ -851,7 +801,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			expressions = false--[[# as List<|Node|>]],
 			tokens = false--[[# as any]],
 		}
@@ -863,7 +812,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -874,7 +822,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			statements = false--[[# as List<|Node|>]],
 			expression = false--[[# as Node]],
 			tokens = false--[[# as any]],
@@ -887,7 +834,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -898,7 +844,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			default = false--[[# as false | ValueNode]],
 			left = false--[[# as List<|ValueNode|>]],
 			right = false--[[# as Node]],
@@ -913,7 +858,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -924,7 +868,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			lua_code = false--[[# as Node]],
 			tokens = false--[[# as any]],
 		}
@@ -936,7 +879,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			lua_code = false--[[# as Node]],
 			tokens = false--[[# as any]],
 		}
@@ -948,7 +890,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -959,7 +900,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -970,7 +910,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			imports = false--[[# as false | List<|Node|>]],
 			data_import = false,
 			statements = false--[[# as List<|Node|>]],
@@ -985,7 +924,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			return_types = false--[[# as false | List<|Node|>]],
 			statements = false--[[# as List<|Node|>]],
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
@@ -1001,7 +939,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			return_types = false--[[# as false | List<|Node|>]],
 			statements = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
@@ -1017,7 +954,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			return_types = false--[[# as false | List<|Node|>]],
 			self_call = false--[[# as boolean]],
 			statements = false--[[# as List<|Node|>]],
@@ -1034,7 +970,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			return_types = false--[[# as false | List<|Node|>]],
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
 			statements = false--[[# as List<|Node|>]],
@@ -1050,7 +985,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			return_types = false--[[# as false | List<|Node|>]],
 			self_call = false--[[# as boolean]],
 			statements = false--[[# as List<|Node|>]],
@@ -1067,7 +1001,6 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			Code = false--[[# as Code]],
 			self_call = false--[[# as boolean]],
 			statements = false--[[# as List<|Node|>]],
 			expression = false--[[# as ValueNode | BinaryOperatorNode]],
@@ -1730,7 +1663,6 @@ local all_tokens = {
 --[[#type NodeKind = keysof<|all_nodes|>]]
 -- the fields every kind of node has, which the constructors of the kinds have without their types
 --[[#local type BaseNode = {
-	Code = Code,
 	environment = "typesystem" | "runtime",
 	parent = false | Node,
 	code_start = number,
@@ -1831,7 +1763,6 @@ end
 function META.New(
 	type--[[#: ref NodeKind]],
 	environment--[[#: "typesystem" | "runtime"]],
-	code--[[#: Code]],
 	code_start--[[#: number]],
 	code_stop--[[#: number]],
 	parent--[[#: any]]
@@ -1846,19 +1777,47 @@ function META.New(
 	init.code_start = code_start
 	init.code_stop = code_stop
 	init.parent = parent
-	init.Code = code
 	-- what the constructor of the kind made, the fields of which are typed as what the parser sets them to
 	return META.NewObject(init)--[[# as Nodes[type] ]]
+end
+
+do
+	-- the code that a node was parsed from is not on the node, so a tree is plain data. It is kept for the root of
+	-- the tree, and for a node of other code that is put in a tree (the code that is parsed to translate teal)
+	local codes = setmetatable({}--[[# as Map<|any, Code|>]], {__mode = "k"})
+
+	function META:SetCode(code--[[#: Code]])
+		codes[self] = code
+	end
+
+	function META:GetCode()--[[#: Code]]
+		local node = self
+
+		while node do
+			local code = codes[node]
+
+			if code then return code end
+
+			node = node.parent
+		end
+
+		error("node has no code: " .. self.Type, 2)
+	end
+
+	-- the code of the node itself when it is the root of the code, nil when it has the code of its parent
+	function META:GetOwnCode()--[[#: Code | nil]]
+		return codes[self]
+	end
 end
 
 function META:__tostring()
 	local str = "[" .. self.Type
 
 	if self:IsStatement() then
-		local name = self.Code:GetName()
+		local name = self:GetCode():GetName()
 
 		if name:sub(-4) == ".lua" or name:sub(-5) == ".nlua" then
-			local data = self.Code:SubPosToLineChar(self:GetStartStop())
+			local data = self:GetCode():SubPosToLineChar(self:GetStartStop())
 			local name = name
 
 			if name:sub(1, 1) == "@" then name = name:sub(2) end
@@ -1867,10 +1826,10 @@ function META:__tostring()
 		end
 	elseif self:IsExpression() then
 		if self.Type == "expression_postfix_call" then
-			local name = self.Code:GetName()
+			local name = self:GetCode():GetName()
 
 			if name and self.lua_code and (name:sub(-4) == ".lua" or name:sub(-5) == ".nlua") then
-				local data = self.Code:SubPosToLineChar(self:GetStartStop())
+				local data = self:GetCode():SubPosToLineChar(self:GetStartStop())
 				local name = name
 
 				if name:sub(1, 1) == "@" then name = name:sub(2) end
@@ -1938,7 +1897,7 @@ function META:Render(config--[[#: Partial<|import("~/nattlua/emitter/config.nlua
 end
 
 function META:GetSourcePath()--[[#: string]]
-	local path = self.Code:GetName()
+	local path = self:GetCode():GetName()
 
 	if path:sub(1, 1) == "@" then path = path:sub(2) end
 

@@ -1794,7 +1794,7 @@ function META:Print(write--[[#: function=(string)>()]], max--[[#: number]], filt
 		if shown >= max then break end
 
 		local node = diff.node
-		local where = node.Code:GetName() .. ":" .. node.Code:SubPosToLineChar(node.code_start, node.code_stop).line_start
+		local where = node:GetCode():GetName() .. ":" .. node:GetCode():SubPosToLineChar(node.code_start, node.code_stop).line_start
 		local line = where .. " [" .. diff.kind .. (
 				diff.modeled and
 				"" or
