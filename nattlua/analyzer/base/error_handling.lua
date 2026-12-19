@@ -21,7 +21,7 @@ local error = error
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local scopes = require("nattlua.analyzer.base.scopes")
-local Any = require("nattlua.types.any").Any
+local ErrorAny = require("nattlua.types.any").ErrorAny
 local error_messages = require("nattlua.error_messages")
 local callstack = require("nattlua.other.callstack")
 local math_abs = math.abs
@@ -59,7 +59,7 @@ function error_handling.Assert(
 	err--[[#: Reason | string | nil]],
 	...--[[#: ...any]]
 )--[[#: TypeObject, ...any]]
-	return error_handling.AssertFallback(self, Any(), ok, err, ...)
+	return error_handling.AssertFallback(self, ErrorAny(), ok, err, ...)
 end
 
 -- the helpers below take what a function returned, a value or nothing and why, which their parameters can't
@@ -71,7 +71,7 @@ function error_handling.GetFirstValue(
 )--[[#: TypeObject]]
 	if not obj then
 		error_handling.Error(self, assert(err))
-		return Any()
+		return ErrorAny()
 	end
 
 	local val, err = obj:GetFirstValue()
@@ -124,7 +124,7 @@ function error_handling.AssertWithNode(
 )--[[#: TypeObject, ...any]]
 	if not ok then
 		error_handling.Error(self, assert(err), node)
-		return Any()
+		return ErrorAny()
 	end
 
 	return ok, err, ...

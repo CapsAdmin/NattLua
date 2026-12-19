@@ -8,6 +8,7 @@ local META = require("nattlua.types.base")()
 --[[#type META.@Name = "TAny"]]
 --[[#local type TAny = META.@SelfArgument]]
 --[[#type TAny.Type = "any"]]
+--[[#type TAny.FromError = boolean]]
 META.Type = "any"
 
 function META:Get(key--[[#: TBaseType]])--[[#: TBaseType]]
@@ -20,7 +21,14 @@ end
 
 -- an any of its own, which a variable can be narrowed through without narrowing others that had the same any
 function META:Copy()--[[#: TAny]]
-	return META.New()
+	local copy = META.New()
+	copy.FromError = self.FromError
+	return copy
+end
+
+-- what is left of an expression whose error was reported, so what is done with it does not report more
+function META:IsFromError()--[[#: boolean]]
+	return self.FromError
 end
 
 -- An unknown key can't be tracked by its value, but writes and reads through where it is kept are the same key
@@ -45,9 +53,10 @@ end
 
 -- what Any() gives is one any, which nothing writes to: a variable is given a copy of its own (see TUpvalue:Mutate)
 local shared_any--[[#: TAny]]
+local error_any--[[#: TAny]]
 
 function META:IsShareable()
-	return self == shared_any
+	return self == shared_any or self == error_any
 end
 
 function META:CanBeNil()
@@ -65,14 +74,20 @@ function META.New()--[[#: TAny]]
 		Data = false,
 		Upvalue = false,
 		DerivedKey = false,
+		FromError = false,
 	}
 end
 
 shared_any = META.New()
+error_any = META.New()
+error_any.FromError = true
 
 return {
 	TAny = TAny,
 	Any = function()--[[#: TAny]]
 		return shared_any
+	end,
+	ErrorAny = function()--[[#: TAny]]
+		return error_any
 	end,
 }

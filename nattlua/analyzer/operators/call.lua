@@ -1,4 +1,4 @@
---[[#local type { TFunction, TUnion, TTable } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { TFunction, TUnion, TTable, TAny } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
@@ -489,10 +489,13 @@ local function base_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], inp
 	return false, error_messages.invalid_type_call(self)
 end
 
+local empty_list = {}
+
 local function any_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 	-- it's ok to call any types, it will just return any
-	-- check arguments that can be mutated
-	for _, arg in ipairs(input:GetData()) do
+	-- check arguments that can be mutated, unless the any is what is left of a reported error, like a method that
+	-- does not exist, which is not a call that can do anything
+	for _, arg in ipairs((self--[[# as TAny]]):IsFromError() and empty_list or input:GetData()) do
 		-- a class type is what values of it are, which a call does not change
 		if
 			arg.Type == "table" and

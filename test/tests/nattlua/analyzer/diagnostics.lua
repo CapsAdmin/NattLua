@@ -351,6 +351,18 @@ test("a table with a contract that is not any is reported as mutated by a call t
 	equal(d.text, "g(l)")
 end)
 
+test("calling a method that does not exist reports only that it does not exist", function()
+	local d = only[[
+		local type META = {}
+		type META.__index = META
+		type META.@Contract = META
+		local type Obj = setmetatable<|{x = number}, META|>
+		local o: Obj = {x = 1}
+		o:Missing()
+	]]
+	equal(d.msg, "{ [\"x\"] = number } has no key \"Missing\"")
+end)
+
 test("a loop that is always true and can only end by a return that is not certain is not reported", function()
 	local diagnostics = diagnose[[
 		local function f(x: boolean, y: string)
