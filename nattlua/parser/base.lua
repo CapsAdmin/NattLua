@@ -178,7 +178,7 @@ return function()
 
 		if self.config.on_parsed_node then
 			if
-				node.is_expression and
+				node:IsExpression() and
 				self.suppress_on_parsed_node and
 				self.suppress_on_parsed_node.parent == self:GetParentNode()
 			then

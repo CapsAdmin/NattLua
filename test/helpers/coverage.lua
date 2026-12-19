@@ -59,7 +59,7 @@ local function inject_token(token)
 end
 
 local function on_parsed_coverage_node(parser, node)
-	if node.is_statement then
+	if node:IsStatement() then
 		-- inject a call right before the token itself which uses the token for range
 		if node.Type == "statement_return" then
 			inject_token(node:GetToken("return"))
@@ -71,7 +71,7 @@ local function on_parsed_coverage_node(parser, node)
 			local start, stop = node:GetStartStop()
 			node.value = inject_call_expression(parser, node.value, start, stop)
 		end
-	elseif node.is_expression then
+	elseif node:IsExpression() then
 		if
 			node.is_left_assignment or
 			node.is_identifier or

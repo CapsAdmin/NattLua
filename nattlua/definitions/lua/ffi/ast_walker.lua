@@ -187,7 +187,7 @@ function walk_cdecl(state, node)
 
 		if node.modifiers then handle_modifiers(state, node) end
 
-		if node:GetToken("...") and node.is_expression then
+		if node:GetToken("...") and node:IsExpression() then
 			state.cdecl.of = {
 				type = "va_list",
 			}

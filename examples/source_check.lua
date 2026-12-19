@@ -42,7 +42,7 @@ for _, path in ipairs(paths) do
 
 		if node.Type == "statement_numeric_for" then stats.locals = stats.locals + 1 end
 
-		if node.is_expression then
+		if node:IsExpression() then
 			stats.expressions[node.Type] = (stats.expressions[node.Type] or 0) + 1
 		else
 			stats.statements[node.Type] = (stats.statements[node.Type] or 0) + 1

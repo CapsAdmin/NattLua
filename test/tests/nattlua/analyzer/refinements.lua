@@ -788,7 +788,7 @@ end)
 analyze[[
 	local type T = {parent = nil | any}
 	local function f(t: T)
-		if t.parent and t.parent.is_statement then
+		if t.parent and t.parent:IsStatement() then
 			attest.equal(t.parent, _ as any)
 		end
 	end

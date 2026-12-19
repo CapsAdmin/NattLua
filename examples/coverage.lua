@@ -140,7 +140,7 @@ local compiler = nl.Compiler(
 		parser = {
 			on_parsed_node = function(parser, node)
 				if
-					node.is_expression and
+					node:IsExpression() and
 					not node.is_left_assignment and
 					not node.is_identifier
 				then

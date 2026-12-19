@@ -113,7 +113,7 @@ function M.IsKeyword(token--[[#: Token]])--[[#: boolean]]
 		)
 		and
 		-- check if it's used in a statement, because foo.>>continue<< = true should not highlight as a keyword
-		token.parent.is_statement
+		token.parent:IsStatement()
 	then
 		return true
 	end

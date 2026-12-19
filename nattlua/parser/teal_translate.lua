@@ -10,7 +10,9 @@ local type = _G.type
 local tostring = _G.tostring
 local table_insert = _G.table.insert
 local table_concat = _G.table.concat
+local getmetatable = _G.getmetatable
 local VirtualToken = require("nattlua.lexer.token").NewVirtualToken
+local Node = require("nattlua.parser.node")
 local translate = {}
 -- fields of a node that are not its children
 local not_children = {
@@ -78,7 +80,7 @@ local stdlib_type_names = {
 }
 
 local function is_node(v)
-	return type(v) == "table" and (v.is_expression or v.is_statement) and true or false
+	return type(v) == "table" and getmetatable(v) == Node
 end
 
 local function field_key(name--[[#: string]])--[[#: string]]

@@ -2646,7 +2646,7 @@ return function()
 				for i, child in ipairs(node.children) do
 					if child.Type == "expression_value" then
 						self:EmitExpression(child)
-					elseif child.is_expression and child.Type == "expression_lsx" then
+					elseif child:IsExpression() and child.Type == "expression_lsx" then
 						self:EmitLSXExpression(child)
 					else
 						self:EmitToken(assert(child:GetToken("lsx{")))
@@ -2723,7 +2723,7 @@ return function()
 				for i, child in ipairs(node.children) do
 					if child.Type == "expression_value" then
 						self:EmitExpression(child)
-					elseif child.is_expression and child.Type == "expression_lsx" then
+					elseif child:IsExpression() and child.Type == "expression_lsx" then
 						self:EmitTranspiledLSXExpression(child)
 					else
 						self:EmitToken(assert(child:GetToken("lsx{")), "")
