@@ -45,6 +45,7 @@ local Compiler = require("nattlua.compiler")
 local variables = Table()
 local types = Table()
 local analyzer_context = require("nattlua.analyzer.context")
+local metatypes = require("nattlua.definitions.lua.ffi.metatypes")
 
 local function C_DECLARATIONS()
 	local analyzer = assert(analyzer_context:GetCurrentAnalyzer(), "no analyzer in context")
@@ -757,10 +758,6 @@ function cparser.new(cdecl, ...)
 end
 
 do
-	-- the metatable of a struct (the T of its cdata) that ffi.metatype gave it. Every cdata of the struct and every
-	-- pointer to it has it, like in luajit. A struct that is declared again is another one, and has none
-	local metatypes = setmetatable({}, {__mode = "k"})
-
 	function cparser.metatype(ctype, meta)
 		local T
 
@@ -773,31 +770,17 @@ do
 
 		if not T then return ctype end
 
-		if meta.Type == "table" then metatypes[T] = meta end
+		if meta.Type == "table" then metatypes.Set(T, meta) end
 
 		return TCType(T)
 	end
 
-	-- the struct a cdata is of, which a pointer to it has the metatable of too
-	local function struct_of(T)
-		if metatypes[T] then return T end
-
-		if T.Type ~= "table" then return nil end
-
-		local element = T:Get(Number())
-
-		if element and element.Type == "table" and metatypes[element] then return element end
-
-		return nil
-	end
-
 	local function get_metamethod(T, name)
-		local struct = struct_of(T)
+		local _, meta = metatypes.Get(T)
 
-		if not struct then return nil end
+		if not meta then return nil end
 
-		local func = metatypes[struct]:Get(LString(name))
-		return func or nil
+		return meta:Get(LString(name)) or nil
 	end
 
 	local function call_in_runtime(func, args)
@@ -811,16 +794,6 @@ do
 		return ret:GetWithNumber(1) or Nil()
 	end
 
-	-- the table that __index of the metatable of the struct is, what the language server completes the keys of
-	function cparser.GetMetaIndexTable(T)
-		local struct = struct_of(T)
-
-		if not struct then return nil end
-
-		local index = metatypes[struct]:Get(LString("__index"))
-		return index and index.Type == "table" and index or nil
-	end
-
 	function cparser.has_metamethod(T, name)
 		return get_metamethod(T, name:GetData()) and True() or False()
 	end
@@ -831,17 +804,18 @@ do
 
 	-- a key that is not a field of the struct is looked up in the __index of its metatable
 	function cparser.has_meta_index(T, key)
-		local struct = struct_of(T)
+		local struct, meta = metatypes.Get(T)
 
 		if not struct or key.Type ~= "string" or not key:IsLiteral() then return False() end
 
 		if struct:Get(key) then return False() end
 
-		return metatypes[struct]:Get(LString("__index")) and True() or False()
+		return meta:Get(LString("__index")) and True() or False()
 	end
 
 	function cparser.meta_index(self, T, key)
-		local index = metatypes[struct_of(T)]:Get(LString("__index"))
+		local _, meta = metatypes.Get(T)
+		local index = meta:Get(LString("__index"))
 
 		if index.Type == "function" then return call_in_runtime(index, {self, key}) end
 

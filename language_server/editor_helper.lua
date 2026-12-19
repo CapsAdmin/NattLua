@@ -29,6 +29,7 @@ local Emitter = require("nattlua.emitter.emitter").New
 local BuildBaseEnvironment = require("nattlua.base_environment").BuildBaseEnvironment
 local LString = require("nattlua.types.string").LString
 local Number = require("nattlua.types.number").Number
+local metatypes = require("nattlua.definitions.lua.ffi.metatypes")
 local runtime_env, typesystem_env, base_node_to_type = BuildBaseEnvironment()
 
 -- A module that is required is analyzed once and kept in package.loaded of the base environment, which every
@@ -3053,9 +3054,10 @@ do
 					end
 				end
 
-				local index = require("nattlua.definitions.lua.ffi.main").GetMetaIndexTable(T)
+				local _, meta = metatypes.Get(T)
+				local index = meta and meta:Get(LString("__index"))
 
-				if index then
+				if index and index.Type == "table" then
 					for _, kv in ipairs(index:GetData()) do
 						out[tostring_key(kv.key)] = {val = tostring_val(kv.val), obj = kv.val}
 					end
