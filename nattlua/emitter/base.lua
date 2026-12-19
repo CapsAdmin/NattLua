@@ -50,7 +50,6 @@ return function()
 	--[[#type META.@SelfArgument.loop_nodes = false | List<|Node|>]]
 	--[[#type META.@SelfArgument.tracking_indents = false | Map<|string, List<|{info = any, level = number}|>|>]]
 	--[[#type META.@SelfArgument.done = false | Map<|string, true|>]]
-	--[[#type META.@SelfArgument.FFI_DECLARATION_EMITTER = false | any]]
 	-- the analyzer that analyzed what is emitted, the types of the nodes are emitted from it
 	--[[#type META.@SelfArgument.analyzer = false | any]]
 	--[[#type META.@SelfArgument.pre_toggle_level = nil | number]]
@@ -989,8 +988,6 @@ return function()
 			emitted_invalid_code = self:EmitInvalidLuaCode("EmitFunctionSignature", node)
 		elseif node.Type == "expression_vararg" then
 			self:EmitVararg(node)
-		elseif self.FFI_DECLARATION_EMITTER and node.Type == "expression_c_declaration" then
-			self:EmitCDeclaration(node)
 		elseif node.Type == "expression_dollar_sign" then
 			self:EmitToken(node:GetToken("$"))
 		elseif node.Type == "expression_error" then
@@ -2817,7 +2814,6 @@ return function()
 				tracking_indents = false,
 				toggled_indents = false,
 				done = false,
-				FFI_DECLARATION_EMITTER = false,
 				analyzer = analyzer or false,
 			},
 			true

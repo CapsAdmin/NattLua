@@ -955,16 +955,7 @@ return function(META--[[#: ref any]])
 			else
 				node:SetToken("call(", self:ExpectToken("("))
 
-				if
-					-- hack for sizeof as it expects a c declaration expression in the C declaration parser
-					self.FFI_DECLARATION_PARSER and
-					primary_node.Type == "expression_value" and
-					primary_node.value.sub_type == "sizeof"
-				then
-					node.expressions = self:ParseMultipleValues((self--[[# as any]]).ParseCDeclaration, 0)
-				else
-					node.expressions = self:ParseMultipleValues(self.ParseRuntimeExpression, 0)
-				end
+				node.expressions = self:ParseMultipleValues(self.ParseRuntimeExpression, 0)
 
 				node:SetToken("call)", self:ExpectToken(")"))
 			end

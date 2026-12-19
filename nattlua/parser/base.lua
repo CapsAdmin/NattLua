@@ -46,7 +46,6 @@ return function()
 		dollar_signs = any,
 		value = any,
 		context_values = any,
-		FFI_DECLARATION_PARSER = boolean,
 		OnPreCreateNode = function=(self: any, node: any)>(),
 		OnError = function=(
 			self: any,
@@ -100,7 +99,6 @@ return function()
 				last_checkpoint_time = false,
 				dollar_signs = false,
 				value = false,
-				FFI_DECLARATION_PARSER = false,
 				-- the values of the contexts are made when it is made, they are here for what it is
 				context_values = {},
 				context_ref = {},
