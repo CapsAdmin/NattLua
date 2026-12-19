@@ -63,6 +63,8 @@ local function field_key(field_name)
 	end
 end
 
+local VULKAN_INCLUDE = "/home/caps/Downloads/1.4.370.0/x86_64/include"
+local OUTPUT_PATH = "tmp/vk.lua"
 local c_header, parser = preprocess(
 	[[
 	typedef int VkSamplerYcbcrConversion;
@@ -96,8 +98,8 @@ local c_header, parser = preprocess(
 	#include <vulkan/vulkan.h>
 	]],
 	{
-		working_directory = "/nix/store/j0jc9819vx3gdky3jfxp9fwza54xk184-vulkan-headers-1.4.328.0/include",
-		system_include_paths = {"/nix/store/j0jc9819vx3gdky3jfxp9fwza54xk184-vulkan-headers-1.4.328.0/include"},
+		working_directory = VULKAN_INCLUDE,
+		system_include_paths = {VULKAN_INCLUDE},
 		defines = {__LP64__ = true},
 	}
 )
@@ -131,55 +133,6 @@ local res, metadata = build_lua(
 
 		local func = ffi.cast(mod["PFN_" .. name], ptr)
 		return func
-	end
-
-	function mod.find_library()
-		local function try_load(tbl)
-			local errors = {}
-
-			for _, name in ipairs(tbl) do
-				local status, lib = pcall(ffi.load, name)
-
-				if status then
-					llog("Loaded Vulkan library:", name)
-					return lib
-				else
-					table.insert(errors, lib)
-				end
-			end
-
-			return nil, table.concat(errors, "\n")
-		end
-
-		if ffi.os == "Windows" then
-			return assert(try_load({"vulkan-1.dll"}))
-		elseif ffi.os == "OSX" then
-			local home = os.getenv("HOME")
-			local vulkan_sdk = os.getenv("VULKAN_SDK")
-			local paths = {}
-			-- Load the Vulkan LOADER (not the ICD directly)
-			-- The loader will automatically find kosmickrisp via the ICD system
-			table.insert(paths, "/opt/homebrew/lib/libvulkan.dylib")
-			table.insert(paths, "/opt/homebrew/lib/libvulkan.1.dylib")
-			table.insert(paths, "/usr/local/lib/libvulkan.dylib")
-			table.insert(paths, "libvulkan.dylib")
-			table.insert(paths, "libvulkan.1.dylib")
-
-			-- Try VULKAN_SDK paths
-			if vulkan_sdk then
-				table.insert(paths, vulkan_sdk .. "/lib/libvulkan.dylib")
-				table.insert(paths, vulkan_sdk .. "/lib/libvulkan.1.dylib")
-			end
-
-			-- Try VulkanSDK in home directory
-			if home and vulkan_sdk then
-				table.insert(paths, home .. "/VulkanSDK/1.4.328.1/macOS/lib/libvulkan.1.dylib")
-			end
-
-			return assert(try_load(paths))
-		end
-
-		return assert(try_load({"libvulkan.so", "libvulkan.so.1"}))
 	end
 ]],
 	{collect_metadata = true}
@@ -543,7 +496,7 @@ end
 
 -- Insert the extra code before "return mod"
 res = res:gsub("\nreturn mod\n", tostring(extra_code) .. "\nreturn mod\n")
-local f = io.open("/home/caps/projects/goluwa3/goluwa/bindings/vk.lua", "w")
+local f = assert(io.open(OUTPUT_PATH, "w"))
 f:write(res)
 f:close()
-os.execute("luajit nattlua.lua fmt /home/caps/projects/goluwa3/goluwa/bindings/vk.lua")
+os.execute("luajit nattlua.lua fmt " .. OUTPUT_PATH)
