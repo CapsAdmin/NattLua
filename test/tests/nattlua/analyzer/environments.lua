@@ -38,3 +38,13 @@ test("a file that is run again is parsed once, so an if that differs between run
 		assert(not d.msg:find("always", nil, true), d.msg)
 	end
 end)
+
+test("a function has the globals of where it was made, also when it is analyzed after they are gone", function()
+	local diagnostics = diagnose(RUN_IN_STATES)
+
+	for _, d in ipairs(diagnostics) do
+		assert(not d.msg:find("not defined", nil, true), d.msg)
+	end
+
+	equal(#diagnostics, 0)
+end)

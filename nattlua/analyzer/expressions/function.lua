@@ -8,6 +8,7 @@ local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
+local environment = require("nattlua.analyzer.base.environment")
 local variables = require("nattlua.analyzer.base.variables")
 local Union = require("nattlua.types.union").Union
 local Table = require("nattlua.types.table").Table
@@ -270,6 +271,8 @@ return {
 		local obj = Function()
 		obj:SetUpvaluePosition(scopes.IncrementUpvaluePosition(self))
 		obj:SetScope(scopes.GetScope(self))
+		obj:SetRuntimeEnvironment(environment.GetGlobalEnvironment(self, "runtime"))
+		obj:SetTypesystemEnvironment(environment.GetGlobalEnvironment(self, "typesystem"))
 		obj:SetInputIdentifiers(node.identifiers)
 		analyzer_state.PushCurrentType(self, "function", obj)
 		scopes.CreateAndPushFunctionScope(self, obj)

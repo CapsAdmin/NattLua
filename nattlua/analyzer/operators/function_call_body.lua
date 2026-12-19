@@ -214,6 +214,20 @@ local function check_argument_against_contract(self--[[#: Analyzer]], arg--[[#: 
 	return true
 end
 
+-- the body of a function has the globals of where it was made, both of them, as a global the runtime does not have
+-- is looked up in the typesystem
+local function push_function_environments(self--[[#: Analyzer]], obj--[[#: TFunction]], function_node--[[#: Node]])
+	local runtime = obj:GetRuntimeEnvironment() or environment.GetDefaultEnvironment(self, "runtime")
+	local typesystem = obj:GetTypesystemEnvironment() or environment.GetDefaultEnvironment(self, "typesystem")
+	environment.PushGlobalEnvironment(self, function_node, runtime, "runtime")
+	environment.PushGlobalEnvironment(self, function_node, typesystem, "typesystem")
+end
+
+local function pop_function_environments(self--[[#: Analyzer]])
+	environment.PopGlobalEnvironment(self, "typesystem")
+	environment.PopGlobalEnvironment(self, "runtime")
+end
+
 -- a function that is called has a body and what it takes and gives, the ones that don't are
 -- function signatures that are not called
 local function input_signature_of(obj--[[#: TypeObject]])--[[#: TTuple]]
@@ -613,6 +627,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	-- before we call the function we have to compute the new input signature
 	if (obj--[[# as TFunction]]):IsExplicitInputSignature() then
 		scopes.CreateAndPushFunctionScope(self, obj)
+		push_function_environments(self, obj--[[# as TFunction]], function_node)
 		current_environment.PushAnalyzerEnvironment(self, "typesystem")
 
 		if is_type_function or is_generic_function then
@@ -802,6 +817,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 		end
 
 		current_environment.PopAnalyzerEnvironment(self)
+		pop_function_environments(self)
 		scopes.PopScope(self)
 
 		-- finally check the input against the generated signature
@@ -932,11 +948,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 		(obj--[[# as TFunction]]):HasReferenceTypes()
 	node_results.SetScope(self, function_node, scope)
 	obj.scope = scope
-	environment.PushGlobalEnvironment(self, 
-		function_node,
-		environment.GetDefaultEnvironment(self, current_environment.GetCurrentAnalyzerEnvironment(self)),
-		current_environment.GetCurrentAnalyzerEnvironment(self)
-	)
+	push_function_environments(self, obj--[[# as TFunction]], function_node)
 	local output_signature
 
 	do -- create upvalues for the function's generics if any, arguments and output
@@ -1044,7 +1056,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 		(obj--[[# as TFunction]]):IsExplicitOutputSignature() and
 		is_called_in_itself(self, function_node)
 	then
-		environment.PopGlobalEnvironment(self, current_environment.GetCurrentAnalyzerEnvironment(self))
+		pop_function_environments(self)
 		scopes.PopScope(self)
 		self.narrowing:RemovePersistentNarrowing(scope)
 		pop_receiver_contracts(self)
@@ -1060,7 +1072,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 	if is_type_function then current_environment.PopAnalyzerEnvironment(self) end
 
-	environment.PopGlobalEnvironment(self, current_environment.GetCurrentAnalyzerEnvironment(self))
+	pop_function_environments(self)
 	scopes.PopScope(self)
 	self.narrowing:RemovePersistentNarrowing(scope)
 

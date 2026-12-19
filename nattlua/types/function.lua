@@ -38,6 +38,10 @@ META:GetSet("InputSignature", false--[[# as TTuple]])
 META:GetSet("OutputSignature", false--[[# as TTuple]])
 META:GetSet("FunctionBodyNode", false--[[# as false | any]])
 META:GetSet("Scope", false--[[# as false | any]])
+-- the globals of where the function was made, which its body has like a closure in lua has the environment of the
+-- function that made it, also when what the analyzer starts new code with is a different one by then
+META:GetSet("RuntimeEnvironment", false--[[# as false | any]])
+META:GetSet("TypesystemEnvironment", false--[[# as false | any]])
 META:GetSet("UpvaluePosition", false--[[# as false | number]])
 META:GetSet("InputIdentifiers", false--[[# as false | List<|any|>]])
 META:GetSet("AnalyzerFunction", false--[[# as false | Function]])
@@ -158,6 +162,8 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	copy.UpvaluePosition = self.UpvaluePosition
 	copy.AnalyzerFunction = self.AnalyzerFunction
 	copy.Scope = self.Scope
+	copy.RuntimeEnvironment = self.RuntimeEnvironment
+	copy.TypesystemEnvironment = self.TypesystemEnvironment
 	copy.FunctionBodyNode = self.FunctionBodyNode
 	copy.InputIdentifiers = self.InputIdentifiers
 	copy.Called = self.Called
@@ -207,6 +213,8 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TFunction]]
 	copy.UpvaluePosition = self.UpvaluePosition
 	copy.AnalyzerFunction = self.AnalyzerFunction
 	copy.Scope = self.Scope
+	copy.RuntimeEnvironment = self.RuntimeEnvironment
+	copy.TypesystemEnvironment = self.TypesystemEnvironment
 	copy.FunctionBodyNode = self.FunctionBodyNode
 	copy.InputIdentifiers = self.InputIdentifiers
 	copy.Called = self.Called
