@@ -1232,3 +1232,10 @@ do
 	assert(output:find("IMPORTS['test/fixtures/emitter_import_comment/mod.lua']", nil, true))
 	assert(not output:find("__NATTLUA_CALL_IMPORT_FALLBACK", nil, true))
 end
+
+do
+	-- a bundle only makes require("nattlua") load nattlua when nattlua is in it
+	local output = emit_and_run[[local a = import("test/fixtures/emitter_import_comment/mod.lua")
+return a.x]]
+	assert(not output:find("package.preload[\"nattlua\"]", nil, true))
+end

@@ -787,9 +787,12 @@ return function()
 				end
 			end
 
-			self:EmitNonSpace(
-				"package.preload[\"nattlua\"] = package.preload[\"nattlua\"] or IMPORTS[\"nattlua.init\"]\n"
-			)
+			-- the bundle of nattlua itself is loaded with require("nattlua")
+			if self.done["nattlua.init"] then
+				self:EmitNonSpace(
+					"package.preload[\"nattlua\"] = package.preload[\"nattlua\"] or IMPORTS[\"nattlua.init\"]\n"
+				)
+			end
 		end
 
 		if has_leading_shebang then
