@@ -9,6 +9,8 @@
 local ipairs = _G.ipairs
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local scopes = require("nattlua.analyzer.base.scopes")
+local type_values = require("nattlua.analyzer.type_values")
+local shared = require("nattlua.types.shared")
 local LNumber = require("nattlua.types.number").LNumber
 local LNumberRange = require("nattlua.types.range").LNumberRange
 local mutator_helpers = {}
@@ -138,7 +140,12 @@ function mutator_helpers.MutateTable(
 )
 	local scope = scopes.GetScope(self)
 
-	if analyzer_state.IsInUncertainLoop(self, scope) and tbl:GetCreationScope() then
+	-- like for an upvalue, narrowing is not a write that is done any number of times, it says what the field is there
+	if
+		analyzer_state.IsInUncertainLoop(self, scope) and
+		tbl:GetCreationScope() and
+		not from_tracking
+	then
 		if
 			(
 				val.Type == "number" and
@@ -146,7 +153,8 @@ function mutator_helpers.MutateTable(
 					val
 				--[[# as TNumber]]):IsDontWiden()
 			) or
-			scope:Contains(tbl:GetCreationScope())
+			-- a table made in the loop is a new one each time around it
+			scope:GetNearestLoopScope():Contains(tbl:GetCreationScope())
 		then
 			val = val:Copy()
 		else
@@ -191,11 +199,25 @@ function mutator_helpers.MutateUpvalue(
 					val
 				--[[# as TNumber]]):IsDontWiden()
 			) or
-			scope:Contains(upvalue:GetScope())
+			-- a variable made in the loop is a new one each time around it
+			scope:GetNearestLoopScope():Contains(upvalue:GetScope())
 		then
 			val = val:Copy()
 		else
-			val = val:Widen()
+			local widened = val:Widen()
+			local contract = upvalue:GetDeclaredContract()
+
+			-- a variable declared with a type is not widened to more than it can be
+			if
+				contract and
+				contract.Type ~= "tuple" and
+				widened.Type ~= "table" and
+				not shared.IsSubsetOfWithoutReason(widened, contract)
+			then
+				val = type_values.NewValueOfType(self, contract)
+			else
+				val = widened
+			end
 		end
 
 		if source and val.Type == "union" then

@@ -402,3 +402,40 @@ test("a loop that runs any number of times is analyzed again with what it wrote"
     g({1, 2, 3}, 3)
 ]], 0)
 end)
+analyze[[
+	-- narrowing a field in a loop that runs any number of times is not a write that is widened
+	local type Entry = {name = string, type = "file" | "directory"}
+
+	local function each(entries: {[number] = Entry})
+		for _, entry in pairs(entries) do
+			if entry.type == "directory" then attest.equal(entry.type, _ as "directory") end
+		end
+	end
+
+	local function loop(entry: Entry)
+		while math.random() > 0.5 do
+			if entry.type == "directory" then attest.equal(entry.type, _ as "directory") end
+		end
+	end
+]]
+analyze[[
+	-- what is assigned in a loop that runs any number of times is widened, but not to more than the variable is
+	-- declared as, and not for a variable that is made in the loop
+	local type Kind = "a" | "b" | "c"
+
+	while math.random() > 0.5 do
+		local k: Kind = "a"
+
+		if math.random() > 0.5 then k = "b" end
+
+		attest.equal(k, _ as "a" | "b")
+	end
+
+	local k: Kind = "a"
+
+	while math.random() > 0.5 do
+		if math.random() > 0.5 then k = "b" end
+	end
+
+	attest.equal(k, _ as Kind)
+]]
