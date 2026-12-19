@@ -14,9 +14,9 @@ end
 attest.subset_of<|ffi.new<|"int[1]"|>, ffi.new<|"int*"|>|>
 attest.equal<|tostring(ffi.new<|"int[1]"|>), "cdata<{ [0] = number }>"|>
 attest.equal<|tostring(ffi.new<|"int[2]"|>), "cdata<{ [0..1] = number }>"|>
-attest.equal<|(ffi.new<|"int (*)(int)"|>)(1), ffi.new<|"int"|>|>
-attest.equal<|(ffi.new<|"int (*)()"|>)(), ffi.new<|"int"|>|>
-attest.equal<|(ffi.new<|"void (*)()"|>)(), ffi.new<|"void"|>|>
+attest.equal<|(ffi.new<|"int (*)(int)"|>)(1), number|>
+attest.equal<|(ffi.new<|"int (*)()"|>)(), number|>
+attest.equal<|(ffi.new<|"void (*)()"|>)(), nil|>
 
 do
 	local x = ffi.new<|"struct { int foo; }"|>
@@ -273,4 +273,14 @@ do
 	attest.equal(ffi.cast("const uint8_t *", "abc")[0], _ as 0 .. 255)
 	ffi.cdef("uint32_t ranges_htonl(uint32_t x);")
 	attest.equal(ffi.C.ranges_htonl(_ as number), _ as 0 .. 4294967295)
+end
+
+do
+	-- what a function pointer returns is a lua number for a number, a cdata for a pointer and nothing for void
+	local n = _ as number
+	attest.equal(ffi.cast("int(*)(int)", nil)(1), _ as number)
+	attest.equal(ffi.cast("uint16_t(*)(int)", nil)(1), _ as 0 .. 65535)
+	attest.equal(ffi.cast("const char *(*)(int)", nil)(1), _ as ffi.get_type<|"const char *"|>)
+	attest.expect_diagnostic<|"error", "{mismatch}"|>
+	ffi.cast("int(*)(int)", nil)("x")
 end

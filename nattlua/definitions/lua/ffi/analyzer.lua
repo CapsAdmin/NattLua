@@ -252,7 +252,12 @@ local function cast(self, decl)
 
 		if not self.super_hack then self:PopContextRef("function_argument") end
 
-		return (Function(Tuple(args), Tuple{cast(self, assert(decl.rets))}))
+		local ret = cast(self, assert(decl.rets))
+
+		-- void is any, which is what a void pointer points to, a function that returns void returns nothing
+		if ret.Type == "any" then return (Function(Tuple(args), Tuple({}))) end
+
+		return (Function(Tuple(args), Tuple{ret}))
 	elseif decl.type == "root" then
 		return (cast(self, assert(decl.of)))
 	end

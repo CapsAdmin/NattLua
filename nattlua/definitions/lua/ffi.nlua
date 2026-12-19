@@ -16,6 +16,14 @@ analyzer function cdata_init(self: any, ...: ...any)
 	context.cdecl_parser.init(self, ...)
 end
 
+-- what a c function that a cdata points to returns, a lua number or boolean, a cdata of what it is like a field
+-- is read, or nothing for void
+analyzer function cdata_call(func: any, ...: ...any)
+	return context.cdecl_parser.call(func, ...)
+end
+
+SetPreventInputExpansionOnFunction<|cdata_call, true|>
+
 -- what ffi.metatype gave the struct of a cdata (or the struct a pointer points to)
 analyzer function cdata_has_metamethod(T: any, name: string)
 	return context.cdecl_parser.has_metamethod(T, name)
@@ -55,7 +63,7 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 		end,
 		__call = function <|self: self, ...: any|>
 			if is_pointer and type(T[number]) == "function" then
-				return TCData<|T[number](...)|>
+				return cdata_call<|T[number], ...|>
 			end
 
 			if cdata_has_metamethod<|T, "__call"|> then

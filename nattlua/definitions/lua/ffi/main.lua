@@ -168,9 +168,7 @@ local function process_type(key, obj, is_typedef, mode)
 		local ret = obj:GetOutputSignature():GetFirstValue()
 
 		if ret then
-			if ret.Type == "any" then
-				obj:SetOutputSignature(Tuple({}))
-			elseif ret.Type == "table" then
+			if ret.Type == "table" then
 				if
 					ret:GetData()[1].key.Type == "number" and
 					not ret:GetData()[1].key:IsLiteral()
@@ -348,6 +346,19 @@ function cparser.element(obj)
 	end
 
 	return TCData(obj)
+end
+
+function cparser.call(func, ...)
+	local analyzer = analyzer_context:GetCurrentAnalyzer()
+	local ret = error_handling.Assert(analyzer, call_operator.Call(analyzer, func, Tuple({...})))
+
+	if not ret then return Any() end
+
+	local first = ret:GetWithNumber(1)
+
+	if not first then return end
+
+	return cparser.element(first)
 end
 
 local function is_cdata(obj)
