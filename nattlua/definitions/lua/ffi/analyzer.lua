@@ -161,11 +161,13 @@ local function cast(self, decl)
 							if not v.padding then
 								local obj = cast(self, v)
 
-								if v.bits and obj.Type == "range" then
+								if v.bits then
 									-- a bitfield holds as many bits as it says
-									if obj:GetMin() < 0 then
+									local base = ast_walker.BaseTypeOf(v, self.c_state)
+
+									if base and base.kind == "signed" then
 										obj = LNumberRange(-2 ^ (v.bits - 1), 2 ^ (v.bits - 1) - 1)
-									else
+									elseif base and base.kind == "unsigned" then
 										obj = LNumberRange(0, 2 ^ v.bits - 1)
 									end
 								end
@@ -330,6 +332,7 @@ end
 function META:AnalyzeRoot(ast, vars, typs, process_type, mode, state)
 	self.type_table = typs or Table()
 	self.vars_table = vars or Table()
+	self.c_state = state
 	state.dollar_values = {}
 
 	if self.dollar_signs_vars then
@@ -355,6 +358,7 @@ function META.New()
 		env = false,
 		dollar_signs_vars = false,
 		current_decls = {},
+		c_state = false,
 	}
 end
 

@@ -293,6 +293,7 @@ local function is_const(typ, state)
 	return false
 end
 
+ast_walker.BaseTypeOf = base_type_of
 local size_of
 
 do

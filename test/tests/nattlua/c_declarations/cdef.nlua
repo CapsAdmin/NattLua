@@ -99,7 +99,8 @@ do
 			int a : +1+1;
 		} foo;
 	]]
-	attest.equal(typs.foo, _ as {a = number})
+	-- a bitfield of 2 bits
+	attest.equal(typs.foo, _ as {a = -2..1})
 end
 
 do
@@ -301,6 +302,14 @@ do -- constants from earlier declarations give arrays their size
 	attest.equal(vars.e, _ as {[0 .. 1] = number})
 	cdef_error("int x[UNDECLARED];", "UNDECLARED is not a declared constant")
 	cdef_error("static const double x = 1;", "only a const integer of up to 32 bits can be a constant")
+end
+
+do -- a bitfield holds what fits its bits
+	reset()
+	local vars, typs = cdef[[
+		struct S { unsigned a : 3; int b : 3; bool c : 1; int : 0; };
+	]]
+	attest.equal(typs.S, _ as {a = 0 .. 7, b = -4 .. 3, c = boolean})
 end
 
 do -- a reference is read as what it refers to, it is given a pointer or an array of one
