@@ -854,3 +854,12 @@ analyze[=[
 	buf[i] = 1
 	attest.equal(buf[i], 1)
 ]=]
+
+-- the types luajit knows without a typedef
+analyze[=[
+	ffi.cdef("ssize_t ssize_read(int fd); ptrdiff_t diff(int x); wchar_t wide(wchar_t *s);")
+	attest.equal(ffi.C.ssize_read(1), _ as number)
+	attest.equal(ffi.C.diff(1), _ as number)
+	attest.equal(ffi.C.wide(nil), _ as number)
+]=]
+
