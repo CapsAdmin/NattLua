@@ -3160,3 +3160,23 @@ analyze[[
     local function take_a(x: typeof setmetatable({}, A)) end
     take_a(setmetatable({}, B))
 ]]
+analyze(
+	[[
+    -- a key that no metatable of the lookup has is one the indexed table does not have
+    local type BASE = {}
+    type BASE.__index = BASE
+    type BASE.@Name = "BASE"
+    type BASE.Foo = function=(self: any)>()
+    local type SUB = setmetatable<|{}, {__index = BASE}|>
+    type SUB.__index = SUB
+    type SUB.@Name = "SUB"
+    type BASE.@Contract = BASE
+    type SUB.@Contract = SUB
+    local type Sub = setmetatable<|{}, SUB|>
+    type Sub.@Name = "Sub"
+    local s = _ as Sub
+    s:Foo()
+    s:Bar()
+]],
+	"Sub has no key \"Bar\""
+)

@@ -135,21 +135,18 @@ local function index_table(
 
 			local index_meta = index.Type == "table" and index:GetMetaTable()
 
-			if
-				index.Type == "table" and
-				(
-					(
-						index:GetContract() or
-						index
-					):HasKey(key) or
-					(
-						index_meta and
-						index_meta.Type == "table" and
-						index_meta:HasKey(LString("__index"))
-					)
-				)
-			then
-				return index_operator.IndexOperator(analyzer, index:GetContract() or index, key)
+			if index.Type == "table" then
+				local has_key = (index:GetContract() or index):HasKey(key)
+
+				if has_key or (index_meta and index_meta.Type == "table" and index_meta:HasKey(LString("__index"))) then
+					local val, err = index_operator.IndexOperator(analyzer, index:GetContract() or index, key)
+
+					-- a key that is not anywhere the lookup goes is one the table that was indexed does not have, not the
+					-- last metatable the lookup went through
+					if not val and not has_key then return val, error_messages.table_index(self, key) end
+
+					return val, err
+				end
 			end
 
 			if index.Type == "function" then
