@@ -3,6 +3,7 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local timeout = require("nattlua.analyzer.base.timeout")
 local node_results = require("nattlua.analyzer.base.node_results")
+local analyzer_code = require("nattlua.analyzer.base.analyzer_code")
 local type_values = require("nattlua.analyzer.type_values")
 local analysis = require("nattlua.analyzer.base.analysis")
 local current_environment = require("nattlua.analyzer.base.current_environment")
@@ -210,7 +211,9 @@ do
 		elseif node.Type == "statement_numeric_for" then
 			AnalyzeNumericFor(self, node)
 		elseif node.Type == "statement_analyzer_debug_code" then
-			lua_functions.CallLuaTypeFunction(self, node.compiled_function, scopes.GetScope(self), {})
+			local func = analyzer_code.GetFunction(self, node)
+
+			if func then lua_functions.CallLuaTypeFunction(self, func, scopes.GetScope(self), {}) end
 		elseif
 			node.Type ~= "statement_end_of_file" and
 			node.Type ~= "statement_semicolon" and

@@ -17,7 +17,7 @@ local Function = require("nattlua.types.function").Function
 local Any = require("nattlua.types.any").Any
 local VarArg = require("nattlua.types.tuple").VarArg
 local ipairs = _G.ipairs
-local Emitter = require("nattlua.emitter.emitter").New
+local analyzer_code = require("nattlua.analyzer.base.analyzer_code")
 local assert = _G.assert
 
 local function collect_modifiers(modifiers--[[#: any]])
@@ -286,7 +286,7 @@ return {
 			node.Type == "statement_analyzer_function" or
 			node.Type == "statement_local_analyzer_function"
 		then
-			obj:SetAnalyzerFunction(node.compiled_function)
+			obj:SetAnalyzerFunction(analyzer_code.GetFunction(self, node))
 		end
 
 		if node.Type ~= "expression_function_signature" then

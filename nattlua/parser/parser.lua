@@ -5,7 +5,6 @@
 --ANALYZE
 local Code = require("nattlua.code").New
 local Lexer = require("nattlua.lexer.lexer").New
-local Emitter = require("nattlua.emitter.emitter").New
 local path_util = require("nattlua.other.path")
 local math = _G.math
 local math_huge = math.huge
@@ -364,19 +363,6 @@ function META:ParseAnalyzerFunctionBody(
 	end
 
 	self:PopParserEnvironment()
-
-	do
-		local em = Emitter({type_annotations = false})
-		em:EmitFunctionBody(node, true)
-		em:EmitToken(node:GetToken("end"))
-		local func, code = self:CompileLuaAnalyzerDebugCode(
-			"return function " .. em:Concat(),
-			node,
-			node:GetToken("arguments)"),
-			node:GetToken("end")
-		)
-		node.compiled_function = func()
-	end
 
 	return node
 end
