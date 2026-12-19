@@ -1349,11 +1349,20 @@ analyze([[
     end
 ]])
 analyze([[
-    -- Range narrowing with <
+    -- Range narrowing with <, x is below the largest y can be (10 < 11)
     local x: 0 .. 10
     local y: 5 .. 15
     if x < y then
-        attest.equal(x, _ as 0 .. 4)
+        attest.equal(x, _ as 0 .. 10)
+    end
+    local a: 0 .. 20
+    local b: 5 .. 15
+    if a < b then
+        attest.equal(a, _ as 0 .. 14)
+    end
+    if a > b then
+        attest.equal(a, _ as 6 .. 20)
+        attest.equal(b, _ as 5 .. 15)
     end
 ]])
 analyze([[

@@ -231,14 +231,14 @@ function M.NarrowRangeByRelational(range_a--[[#: TRange | TNumber]], range_b--[[
 	local new_a_min, new_a_max, new_b_min, new_b_max
 
 	if op == "<" then
-		-- a < b: a's max can't exceed b's min - 1, b's min can't go below a's min + 1
+		-- a < b: a is below the largest b can be, b is above the smallest a can be
 		new_a_min = a_min
-		new_a_max = b_min_finite and math.min(a_max, b_min - 1) or a_max
+		new_a_max = b_max_finite and math.min(a_max, b_max - 1) or a_max
 		new_b_min = a_min_finite and math.max(b_min, a_min + 1) or b_min
 		new_b_max = b_max
 	elseif op == ">" then
-		-- a > b: a's min must be at least b's max + 1, b's max can't exceed a's max - 1
-		new_a_min = b_max_finite and math.max(a_min, b_max + 1) or a_min
+		-- a > b: a is above the smallest b can be, b is below the largest a can be
+		new_a_min = b_min_finite and math.max(a_min, b_min + 1) or a_min
 		new_a_max = a_max
 		new_b_min = b_min
 		new_b_max = a_max_finite and math.min(b_max, a_max - 1) or b_max
