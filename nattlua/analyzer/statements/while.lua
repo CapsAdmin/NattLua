@@ -65,16 +65,22 @@ return {
 		local refined = self.narrowing:BeginExpression(self, statement.expression)
 		local obj = self:AnalyzeConditionalExpression(statement.expression)
 
+		-- it is always false when it is for every time the while is analyzed, like each time around a loop it is in
+		analyzer_state.PushCurrentExpression(self, statement.expression)
+
 		if obj:IsCertainlyFalse() then
+			error_handling.ConstantIfExpressionWarning(self, error_messages.loop_always_false(), statement)
+			analyzer_state.PopCurrentExpression(self)
+
 			for _, statement in ipairs(statement.statements) do
-				statement:SetUnreachable(true)
+				if statement.Unreachable == nil then statement:SetUnreachable(true) end
 			end
 
-			analyzer_state.PushCurrentExpression(self, statement.expression)
-			error_handling.ConstantIfExpressionWarning(self, error_messages.loop_always_false())
-			analyzer_state.PopCurrentExpression(self)
 			return
 		end
+
+		error_handling.ConstantIfExpressionWarning(self, nil, statement)
+		analyzer_state.PopCurrentExpression(self)
 
 		local max_iterations = 32
 		local count = 0

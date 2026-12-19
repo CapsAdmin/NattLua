@@ -225,3 +225,18 @@ do
 		assert(#diagnostics == 0, inner .. ": " .. tostring(diagnostics[1] and diagnostics[1].msg))
 	end
 end
+
+test("the condition of a loop is constant when it is for every time the loop is analyzed", function()
+	equal(#diagnose[[
+		local function f(x: ref number)
+			while x > 5 do x = x - 1 end
+		end
+		f(10)
+		f(1)
+		local function g(x: ref number)
+			repeat x = x - 1 until x < 5
+		end
+		g(10)
+		g(1)
+	]], 0)
+end)

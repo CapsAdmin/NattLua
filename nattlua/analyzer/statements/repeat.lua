@@ -60,7 +60,7 @@ return {
 
 					if current_environment.IsRuntime(self) then
 						analyzer_state.PushCurrentExpression(self, statement.expression)
-						error_handling.ConstantIfExpressionWarning(self, "uncertain break in repeat loop")
+						error_handling.ConstantIfExpressionWarning(self)
 						analyzer_state.PopCurrentExpression(self)
 					end
 
@@ -122,16 +122,21 @@ return {
 		analyzer_state.PopCurrentExpression(self)
 
 		-- Handle runtime warnings for condition analysis
+		-- the condition is always true or false when it is for every time the repeat is analyzed, like each time
+		-- around a loop it is in
 		if current_environment.IsRuntime(self) and not ended_by_return then
-			if final_condition:IsCertainlyFalse() then
-				analyzer_state.PushCurrentExpression(self, statement.expression)
-				error_handling.ConstantIfExpressionWarning(self, error_messages.loop_always_false())
-				analyzer_state.PopCurrentExpression(self)
+			analyzer_state.PushCurrentExpression(self, statement.expression)
+
+			-- a loop that is left with a break, until false, says that it is
+			if final_condition:IsCertainlyFalse() and not ended_by_break then
+				error_handling.ConstantIfExpressionWarning(self, error_messages.loop_always_false(), statement)
 			elseif final_condition:IsCertainlyTrue() and count <= 1 then
-				analyzer_state.PushCurrentExpression(self, statement.expression)
-				error_handling.ConstantIfExpressionWarning(self, error_messages.loop_always_true())
-				analyzer_state.PopCurrentExpression(self)
+				error_handling.ConstantIfExpressionWarning(self, error_messages.loop_always_true(), statement)
+			else
+				error_handling.ConstantIfExpressionWarning(self, nil, statement)
 			end
+
+			analyzer_state.PopCurrentExpression(self)
 		end
 
 		-- Clean up the loop context
