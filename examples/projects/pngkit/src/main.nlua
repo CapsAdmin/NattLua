@@ -1,0 +1,211 @@
+-- pngkit: png encoder and decoder, image filters and a ray tracer, in plain luajit
+local png = import("./png.nlua")
+local render = import("./render.nlua")
+local Image = import("./image.nlua")
+local type TImage = Image.META.@SelfArgument
+local type Command = {
+	usage = string,
+	description = string,
+	run = function=(List<|string|>)>(),
+}
+
+local function fail(msg: string)
+	io.stderr:write("pngkit: ", msg, "\n")
+	os.exit(1)
+end
+
+local function load(path: string): TImage
+	local img, err = png.ReadFile(path)
+
+	if not img then fail(err) end
+
+	return img
+end
+
+local function save(path: string, img: TImage)
+	local ok, err = png.WriteFile(path, img)
+
+	if not ok then fail(err) end
+end
+
+local function number_arg(args: List<|string|>, i: number, name: string, default: number | nil): number
+	local str = args[i]
+
+	if not str then
+		if default then return default end
+
+		fail("missing " .. name)
+	end
+
+	local n = tonumber(str)
+
+	if not n or n < 0 or n ~= math.floor(n) then
+		fail(name .. " must be a whole number, got " .. str)
+	end
+
+	return n
+end
+
+local function path_arg(args: List<|string|>, i: number, name: string): string
+	local str = args[i]
+
+	if not str then fail("missing " .. name) end
+
+	return str
+end
+
+local commands: Map<|string, Command|> = {}
+commands.render = {
+	usage = "render <out.png> [width] [height] [samples]",
+	description = "ray trace a scene of spheres",
+	run = function(args: List<|string|>)
+		local out = path_arg(args, 1, "output path")
+		local img = render.Render(
+			number_arg(args, 2, "width", 640),
+			number_arg(args, 3, "height", 400),
+			number_arg(args, 4, "samples", 2)
+		)
+		save(out, img)
+	end,
+}
+commands.info = {
+	usage = "info <in.png>",
+	description = "print the size and channels of an image",
+	run = function(args: List<|string|>)
+		local img = load(path_arg(args, 1, "input path"))
+		local names = {"gray", "gray+alpha", "rgb", "rgba"}
+		print(string.format("%dx%d %s", img.width, img.height, names[img.channels]))
+	end,
+}
+commands.convert = {
+	usage = "convert <in.png> <out.png> <gray|graya|rgb|rgba>",
+	description = "change the channels of an image",
+	run = function(args: List<|string|>)
+		local img = load(path_arg(args, 1, "input path"))
+		local format = path_arg(args, 3, "format")
+		local channels: Map<|string, 1 | 2 | 3 | 4|> = {gray = 1, graya = 2, rgb = 3, rgba = 4}
+		local c = channels[format]
+
+		if not c then fail("unknown format " .. format) end
+
+		save(path_arg(args, 2, "output path"), img:ConvertTo(c))
+	end,
+}
+commands.blur = {
+	usage = "blur <in.png> <out.png> [radius]",
+	description = "box blur",
+	run = function(args: List<|string|>)
+		local img = load(path_arg(args, 1, "input path"))
+		save(path_arg(args, 2, "output path"), img:BoxBlur(number_arg(args, 3, "radius", 2)))
+	end,
+}
+commands.resize = {
+	usage = "resize <in.png> <out.png> <width> <height>",
+	description = "bilinear resize",
+	run = function(args: List<|string|>)
+		local img = load(path_arg(args, 1, "input path"))
+		local w = number_arg(args, 3, "width")
+		local h = number_arg(args, 4, "height")
+
+		if w == 0 or h == 0 then fail("the size can not be 0") end
+
+		save(path_arg(args, 2, "output path"), img:Resize(w, h))
+	end,
+}
+commands.edges = {
+	usage = "edges <in.png> <out.png>",
+	description = "sobel edge detection",
+	run = function(args: List<|string|>)
+		save(path_arg(args, 2, "output path"), load(path_arg(args, 1, "input path")):Edges())
+	end,
+}
+commands.flip = {
+	usage = "flip <in.png> <out.png>",
+	description = "flip upside down",
+	run = function(args: List<|string|>)
+		local img = load(path_arg(args, 1, "input path"))
+		img:FlipVertical()
+		save(path_arg(args, 2, "output path"), img)
+	end,
+}
+commands.crop = {
+	usage = "crop <in.png> <out.png> <x> <y> <width> <height>",
+	description = "cut out a rectangle",
+	run = function(args: List<|string|>)
+		local img = load(path_arg(args, 1, "input path"))
+		local x = number_arg(args, 3, "x")
+		local y = number_arg(args, 4, "y")
+		local w = number_arg(args, 5, "width")
+		local h = number_arg(args, 6, "height")
+
+		if w == 0 or h == 0 or x + w > img.width or y + h > img.height then
+			fail("the rectangle is not inside of the image")
+		end
+
+		save(path_arg(args, 2, "output path"), img:Crop(x, y, w, h))
+	end,
+}
+commands.compare = {
+	usage = "compare <a.png> <b.png>",
+	description = "print the mean absolute difference of two images of the same size",
+	run = function(args: List<|string|>)
+		local a = load(path_arg(args, 1, "first path"))
+		local b = load(path_arg(args, 2, "second path"))
+
+		if a.width ~= b.width or a.height ~= b.height then
+			fail("the images are not the same size")
+		end
+
+		if a.channels ~= b.channels then b = b:ConvertTo(a.channels) end
+
+		print(string.format("%.4f", a:Difference(b) / a:GetSize()))
+	end,
+}
+commands.raw = {
+	usage = "raw <in.png> <out.rgba>",
+	description = "write the pixels as 8 bit rgba, row after row",
+	run = function(args: List<|string|>)
+		local img = load(path_arg(args, 1, "input path")):ConvertTo(4)
+		local out_path = path_arg(args, 2, "output path")
+		local f, err = io.open(out_path, "wb")
+
+		if not f then fail(err) end
+
+		f:write(require("ffi").string(img.pixels, img:GetSize()))
+		f:close()
+	end,
+}
+
+local function help()
+	print("usage: pngkit <command> [arguments]\n")
+	local names: List<|string|> = {}
+
+	for name in pairs(commands) do
+		table.insert(names, name)
+	end
+
+	table.sort(names)
+
+	for _, name in ipairs(names) do
+		local cmd = commands[name]
+
+		if cmd then print(string.format("  %-55s %s", cmd.usage, cmd.description)) end
+	end
+end
+
+local args: List<|string|> = {...}
+local name = table.remove(args, 1)
+
+if not name or name == "help" or name == "--help" then
+	help()
+	return
+end
+
+local cmd = commands[name]
+
+if not cmd then
+	help()
+	fail("unknown command " .. name)
+end
+
+cmd.run(args)

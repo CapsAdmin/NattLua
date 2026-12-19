@@ -1,0 +1,633 @@
+-- zlib (rfc 1950) and deflate (rfc 1951) compression: lz77 with hash chains and dynamic huffman blocks
+local ffi = require("ffi")
+local bit = require("bit")
+local Buffer = import("./buffer.nlua")
+local band, bor, bxor, lshift, rshift = bit.band, bit.bor, bit.bxor, bit.lshift, bit.rshift
+local type Bytes = ffi.get_type<|"const uint8_t *"|>
+local type OutBuffer = ReturnType<|Buffer.New|>[1]
+local WINDOW_SIZE = 32768
+local WINDOW_MASK = WINDOW_SIZE - 1
+local HASH_BITS = 15
+local HASH_SIZE = lshift(1, HASH_BITS)
+local MIN_MATCH = 3
+local MAX_MATCH = 258
+local MAX_CHAIN = 64
+-- how many symbols one block has before its huffman tables are made
+local BLOCK_SYMBOLS = 32768
+local LENGTH_BASE = {
+	3,
+	4,
+	5,
+	6,
+	7,
+	8,
+	9,
+	10,
+	11,
+	13,
+	15,
+	17,
+	19,
+	23,
+	27,
+	31,
+	35,
+	43,
+	51,
+	59,
+	67,
+	83,
+	99,
+	115,
+	131,
+	163,
+	195,
+	227,
+	258,
+}
+local LENGTH_EXTRA = {
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	1,
+	1,
+	1,
+	1,
+	2,
+	2,
+	2,
+	2,
+	3,
+	3,
+	3,
+	3,
+	4,
+	4,
+	4,
+	4,
+	5,
+	5,
+	5,
+	5,
+	0,
+}
+local DIST_BASE = {
+	1,
+	2,
+	3,
+	4,
+	5,
+	7,
+	9,
+	13,
+	17,
+	25,
+	33,
+	49,
+	65,
+	97,
+	129,
+	193,
+	257,
+	385,
+	513,
+	769,
+	1025,
+	1537,
+	2049,
+	3073,
+	4097,
+	6145,
+	8193,
+	12289,
+	16385,
+	24577,
+}
+local DIST_EXTRA = {
+	0,
+	0,
+	0,
+	0,
+	1,
+	1,
+	2,
+	2,
+	3,
+	3,
+	4,
+	4,
+	5,
+	5,
+	6,
+	6,
+	7,
+	7,
+	8,
+	8,
+	9,
+	9,
+	10,
+	10,
+	11,
+	11,
+	12,
+	12,
+	13,
+	13,
+}
+local CLEN_ORDER = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15}
+-- the length and distance codes of every length and distance, 0 based like the symbols are
+local length_code = ffi.new("uint8_t[259]")
+local dist_code = ffi.new("uint8_t[32769]")
+
+for code = 0, 28 do
+	local base = LENGTH_BASE[code + 1]
+
+	for len = base, base + lshift(1, LENGTH_EXTRA[code + 1]) - 1 do
+		if len <= MAX_MATCH then length_code[len] = code end
+	end
+end
+
+-- 258 has a code of its own, 227 + 31 would be it too
+length_code[258] = 28
+
+for code = 0, 29 do
+	local base = DIST_BASE[code + 1]
+
+	for d = base, math.min(base + lshift(1, DIST_EXTRA[code + 1]) - 1, WINDOW_SIZE) do
+		dist_code[d] = code
+	end
+end
+
+local type BitWriter = {
+	out = OutBuffer,
+	bit_buf = number,
+	bit_count = number,
+}
+
+local function write_bits(w: BitWriter, value: number, count: number)
+	w.bit_buf = bor(w.bit_buf, lshift(value, w.bit_count))
+	w.bit_count = w.bit_count + count
+
+	while w.bit_count >= 8 do
+		w.out:WriteByte(band(w.bit_buf, 0xFF))
+		w.bit_buf = rshift(w.bit_buf, 8)
+		w.bit_count = w.bit_count - 8
+	end
+end
+
+local function flush_bits(w: BitWriter)
+	if w.bit_count > 0 then w.out:WriteByte(band(w.bit_buf, 0xFF)) end
+
+	w.bit_buf = 0
+	w.bit_count = 0
+end
+
+-- huffman codes are written with their first bit first, the bit writer writes the lowest bit first
+local function reverse_bits(code: number, len: number): number
+	local res = 0
+
+	for _ = 1, len do
+		res = bor(lshift(res, 1), band(code, 1))
+		code = rshift(code, 1)
+	end
+
+	return res
+end
+
+local type Counts = ffi.get_type<|"uint32_t[288]"|>
+local type Lengths = ffi.get_type<|"uint8_t[288]"|>
+local type Codes = ffi.get_type<|"uint16_t[288]"|>
+local type Node = {freq = number, symbol = number, left = Node | false, right = Node | false}
+
+-- the code lengths of a huffman code for the counts, none longer than max_bits
+local function build_lengths(freqs: Counts, n: number, max_bits: number, lengths: Lengths)
+	local nodes: List<|Node|> = {}
+
+	for i = 0, n - 1 do
+		lengths[i] = 0
+
+		if freqs[i] > 0 then
+			table.insert(nodes, {freq = freqs[i], symbol = i, left = false, right = false})
+		end
+	end
+
+	-- one symbol still needs a code of one bit, and a decoder wants two codes
+	if #nodes == 0 then
+		lengths[0] = 1
+		lengths[1] = 1
+		return
+	elseif #nodes == 1 then
+		local only = nodes[1]
+
+		if only then
+			lengths[only.symbol] = 1
+			lengths[only.symbol == 0 and 1 or 0] = 1
+		end
+
+		return
+	end
+
+	local leaves: List<|Node|> = {}
+
+	for i, node in ipairs(nodes) do
+		leaves[i] = node
+	end
+
+	-- a sorted list is enough for the few hundred symbols there are
+	table.sort(nodes, function(a: Node, b: Node)
+		return a.freq > b.freq
+	end)
+
+	while #nodes > 1 do
+		local a = table.remove(nodes)
+		local b = table.remove(nodes)
+
+		if not a or not b then break end
+
+		local parent: Node = {freq = a.freq + b.freq, symbol = -1, left = a, right = b}
+		local pos = #nodes + 1
+
+		-- keep it sorted with the smallest last
+		while pos > 1 do
+			local before = nodes[pos - 1]
+
+			if not before or before.freq >= parent.freq then break end
+
+			nodes[pos] = before
+			pos = pos - 1
+		end
+
+		nodes[pos] = parent
+	end
+
+	local root = nodes[1]
+
+	if not root then return end
+
+	local depths: Map<|Node, number|> = {}
+	depths[root] = 0
+	local stack: List<|Node|> = {root}
+
+	while #stack > 0 do
+		local node = table.remove(stack)
+
+		if not node then break end
+
+		local depth = depths[node] or 0
+		local left = node.left
+		local right = node.right
+
+		if left and right then
+			depths[left] = depth + 1
+			depths[right] = depth + 1
+			table.insert(stack, left)
+			table.insert(stack, right)
+		else
+			lengths[node.symbol] = math.min(depth, max_bits)
+		end
+	end
+
+	-- lengths that were cut to max_bits make a code with more codes than there is room for, lengthen the
+	-- shortest codes of the rarest symbols until it fits
+	local limit = lshift(1, max_bits)
+	local total = 0
+
+	for _, leaf in ipairs(leaves) do
+		total = total + lshift(1, max_bits - lengths[leaf.symbol])
+	end
+
+	table.sort(leaves, function(a: Node, b: Node)
+		return a.freq < b.freq
+	end)
+
+	while total > limit do
+		for _, leaf in ipairs(leaves) do
+			local len = lengths[leaf.symbol]
+
+			if len < max_bits then
+				lengths[leaf.symbol] = len + 1
+				total = total - lshift(1, max_bits - len - 1)
+
+				break
+			end
+		end
+	end
+end
+
+-- the canonical codes of the lengths, bit reversed to be written
+local function build_codes(lengths: Lengths, n: number, codes: Codes)
+	local bl_count = {}
+	local next_code = {}
+
+	for i = 0, 15 do
+		bl_count[i] = 0
+	end
+
+	for i = 0, n - 1 do
+		local len = lengths[i]
+		bl_count[len] = (bl_count[len] or 0) + 1
+	end
+
+	bl_count[0] = 0
+	local code = 0
+
+	for bits = 1, 15 do
+		code = lshift(code + (bl_count[bits - 1] or 0), 1)
+		next_code[bits] = code
+	end
+
+	for i = 0, n - 1 do
+		local len = lengths[i]
+
+		if len ~= 0 then
+			local c = next_code[len] or 0
+			codes[i] = reverse_bits(c, len)
+			next_code[len] = c + 1
+		end
+	end
+end
+
+local type Block = {
+	-- a literal (0 .. 255), the end (256) or a length (257 ..) and the distance after it
+	symbols = ffi.get_type<|"uint16_t *"|>,
+	dists = ffi.get_type<|"uint16_t *"|>,
+	count = number,
+}
+
+local function write_block(w: BitWriter, block: Block, final: boolean)
+	local lit_freqs = ffi.new("uint32_t[288]")
+	local dist_freqs = ffi.new("uint32_t[288]")
+
+	for i = 0, block.count - 1 do
+		local sym = block.symbols[i]
+
+		if sym > 256 then
+			lit_freqs[257 + length_code[sym - 257 + MIN_MATCH]] = lit_freqs[257 + length_code[sym - 257 + MIN_MATCH]] + 1
+			local code = dist_code[block.dists[i]]
+			dist_freqs[code] = dist_freqs[code] + 1
+		else
+			lit_freqs[sym] = lit_freqs[sym] + 1
+		end
+	end
+
+	lit_freqs[256] = 1
+	local lit_lengths = ffi.new("uint8_t[288]")
+	local dist_lengths = ffi.new("uint8_t[288]")
+	local lit_codes = ffi.new("uint16_t[288]")
+	local dist_codes = ffi.new("uint16_t[288]")
+	build_lengths(lit_freqs, 286, 15, lit_lengths)
+	build_lengths(dist_freqs, 30, 15, dist_lengths)
+	build_codes(lit_lengths, 286, lit_codes)
+	build_codes(dist_lengths, 30, dist_codes)
+	local hlit = 286
+
+	while hlit > 257 and lit_lengths[hlit - 1] == 0 do
+		hlit = hlit - 1
+	end
+
+	local hdist = 30
+
+	while hdist > 1 and dist_lengths[hdist - 1] == 0 do
+		hdist = hdist - 1
+	end
+
+	-- the lengths of both codes one after the other, run length encoded with the symbols 16, 17 and 18
+	local all: List<|number|> = {}
+
+	for i = 0, hlit - 1 do
+		table.insert(all, lit_lengths[i])
+	end
+
+	for i = 0, hdist - 1 do
+		table.insert(all, dist_lengths[i])
+	end
+
+	local type Run = {symbol = number, extra = number, extra_bits = number}
+	local runs: List<|Run|> = {}
+	local clen_freqs = ffi.new("uint32_t[288]")
+	local i = 1
+
+	while i <= #all do
+		local len = all[i] or 0
+		local run = 1
+
+		while i + run <= #all and all[i + run] == len do
+			run = run + 1
+		end
+
+		if len == 0 and run >= 3 then
+			run = math.min(run, 138)
+
+			if run <= 10 then
+				table.insert(runs, {symbol = 17, extra = run - 3, extra_bits = 3})
+			else
+				table.insert(runs, {symbol = 18, extra = run - 11, extra_bits = 7})
+			end
+		elseif len ~= 0 and run >= 4 then
+			-- the first one is written as it is, the ones after it repeat it
+			table.insert(runs, {symbol = len, extra = 0, extra_bits = 0})
+			run = math.min(run - 1, 6)
+			table.insert(runs, {symbol = 16, extra = run - 3, extra_bits = 2})
+			run = run + 1
+		else
+			table.insert(runs, {symbol = len, extra = 0, extra_bits = 0})
+			run = 1
+		end
+
+		i = i + run
+	end
+
+	for _, r in ipairs(runs) do
+		clen_freqs[r.symbol] = clen_freqs[r.symbol] + 1
+	end
+
+	local clen_lengths = ffi.new("uint8_t[288]")
+	local clen_codes = ffi.new("uint16_t[288]")
+	build_lengths(clen_freqs, 19, 7, clen_lengths)
+	build_codes(clen_lengths, 19, clen_codes)
+	local hclen = 19
+
+	while hclen > 4 and clen_lengths[CLEN_ORDER[hclen] or 0] == 0 do
+		hclen = hclen - 1
+	end
+
+	write_bits(w, final and 1 or 0, 1)
+	write_bits(w, 2, 2)
+	write_bits(w, hlit - 257, 5)
+	write_bits(w, hdist - 1, 5)
+	write_bits(w, hclen - 4, 4)
+
+	for j = 1, hclen do
+		write_bits(w, clen_lengths[CLEN_ORDER[j] or 0], 3)
+	end
+
+	for _, r in ipairs(runs) do
+		write_bits(w, clen_codes[r.symbol], clen_lengths[r.symbol])
+
+		if r.extra_bits > 0 then write_bits(w, r.extra, r.extra_bits) end
+	end
+
+	for j = 0, block.count - 1 do
+		local sym = block.symbols[j]
+
+		if sym > 256 then
+			local len = sym - 257 + MIN_MATCH
+			local lcode = length_code[len]
+			write_bits(w, lit_codes[257 + lcode], lit_lengths[257 + lcode])
+			local lextra = LENGTH_EXTRA[lcode + 1] or 0
+
+			if lextra > 0 then
+				write_bits(w, len - (LENGTH_BASE[lcode + 1] or 0), lextra)
+			end
+
+			local dist = block.dists[j]
+			local dcode = dist_code[dist]
+			write_bits(w, dist_codes[dcode], dist_lengths[dcode])
+			local dextra = DIST_EXTRA[dcode + 1] or 0
+
+			if dextra > 0 then write_bits(w, dist - (DIST_BASE[dcode + 1] or 0), dextra) end
+		else
+			write_bits(w, lit_codes[sym], lit_lengths[sym])
+		end
+	end
+
+	write_bits(w, lit_codes[256], lit_lengths[256])
+end
+
+local deflate = {}
+
+-- raw deflate data, without the zlib header
+function deflate.Raw(src: Bytes, len: number, out: OutBuffer)
+	local w: BitWriter = {out = out, bit_buf = 0, bit_count = 0}
+
+	if len == 0 then
+		-- one final block with a fixed code that is only the end of the block
+		write_bits(w, 1, 1)
+		write_bits(w, 1, 2)
+		write_bits(w, 0, 7)
+		flush_bits(w)
+		return
+	end
+
+	local head = ffi.new("int32_t[?]", HASH_SIZE)
+	local prev = ffi.new("int32_t[?]", WINDOW_SIZE)
+	ffi.fill(head, ffi.sizeof(head), 0xFF)
+	local block: Block = {
+		symbols = ffi.new("uint16_t[?]", BLOCK_SYMBOLS),
+		dists = ffi.new("uint16_t[?]", BLOCK_SYMBOLS),
+		count = 0,
+	}
+	local pos = 0
+
+	while pos < len do
+		local best_len = 0
+		local best_dist = 0
+
+		if pos + MIN_MATCH <= len then
+			local h = band(bxor(lshift(src[pos], 10), lshift(src[pos + 1], 5), src[pos + 2]), HASH_SIZE - 1)
+			local candidate = head[h]
+			local chain = MAX_CHAIN
+			local max_len = math.min(MAX_MATCH, len - pos)
+
+			while candidate >= 0 and pos - candidate <= WINDOW_SIZE and chain > 0 do
+				if src[candidate + best_len] == src[pos + best_len] then
+					local l = 0
+
+					while l < max_len and src[candidate + l] == src[pos + l] do
+						l = l + 1
+					end
+
+					if l > best_len then
+						best_len = l
+						best_dist = pos - candidate
+
+						if l == max_len then break end
+					end
+				end
+
+				local next_candidate = prev[band(candidate, WINDOW_MASK)]
+
+				-- the chain went back to a position that was overwritten by a newer one
+				if next_candidate >= candidate then
+					break
+				end
+
+				candidate = next_candidate
+				chain = chain - 1
+			end
+
+			prev[band(pos, WINDOW_MASK)] = head[h]
+			head[h] = pos
+		end
+
+		if best_len >= MIN_MATCH then
+			block.symbols[block.count] = 257 + best_len - MIN_MATCH
+			block.dists[block.count] = best_dist
+			block.count = block.count + 1
+
+			-- the positions in the match are hashed too so later matches can find them
+			for p = pos + 1, pos + best_len - 1 do
+				if p + MIN_MATCH <= len then
+					local h = band(bxor(lshift(src[p], 10), lshift(src[p + 1], 5), src[p + 2]), HASH_SIZE - 1)
+					prev[band(p, WINDOW_MASK)] = head[h]
+					head[h] = p
+				end
+			end
+
+			pos = pos + best_len
+		else
+			block.symbols[block.count] = src[pos]
+			block.count = block.count + 1
+			pos = pos + 1
+		end
+
+		if block.count == BLOCK_SYMBOLS then
+			write_block(w, block, pos >= len)
+			block.count = 0
+		end
+	end
+
+	if block.count > 0 then write_block(w, block, true) end
+
+	flush_bits(w)
+end
+
+function deflate.Adler32(src: Bytes, len: number): number
+	local a = 1
+	local b = 0
+	local i = 0
+
+	while i < len do
+		-- 5552 bytes can be summed before the sums can overflow what a double holds exactly as an integer
+		local stop = math.min(i + 5552, len)
+
+		for j = i, stop - 1 do
+			a = a + src[j]
+			b = b + a
+		end
+
+		a = a % 65521
+		b = b % 65521
+		i = stop
+	end
+
+	return b * 65536 + a
+end
+
+function deflate.Zlib(src: Bytes, len: number): string
+	local out = Buffer.New(math.floor(len / 2) + 64)
+	-- deflate with a 32k window, the default compression level
+	out:WriteByte(0x78)
+	out:WriteByte(0x9C)
+	deflate.Raw(src, len, out)
+	out:WriteU32BE(deflate.Adler32(src, len))
+	return out:ToString()
+end
+
+return deflate

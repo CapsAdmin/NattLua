@@ -1,0 +1,38 @@
+local ffi = require("ffi")
+local bit = require("bit")
+local band, bxor, rshift = bit.band, bit.bxor, bit.rshift
+local table_ = ffi.new("uint32_t[256]")
+
+for n = 0, 255 do
+	local c = n
+
+	for _ = 1, 8 do
+		if band(c, 1) ~= 0 then
+			c = bxor(0xEDB88320, rshift(c, 1))
+		else
+			c = rshift(c, 1)
+		end
+	end
+
+	table_[n] = c
+end
+
+local crc32 = {}
+
+-- crc is the running value (0 to start), what is returned is the crc of everything so far
+function crc32.Update(crc: number, buf: cdata, offset: number, len: number): number
+	local p = ffi.cast("const uint8_t *", buf)
+	local c = bxor(crc, 0xFFFFFFFF)
+
+	for i = offset, offset + len - 1 do
+		c = bxor(table_[band(bxor(c, p[i]), 0xFF)], rshift(c, 8))
+	end
+
+	return bit.tobit(bxor(c, 0xFFFFFFFF)) % 0x100000000
+end
+
+function crc32.String(str: string): number
+	return crc32.Update(0, ffi.cast("const uint8_t *", str), 0, #str)
+end
+
+return crc32

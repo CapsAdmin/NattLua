@@ -1,0 +1,265 @@
+-- an image of 8 bit channels, the pixels are rows of width * channels bytes from the top
+local ffi = require("ffi")
+local META = {}
+META.__index = META
+type META.@Name = "Image"
+local type Channels = 1 | 2 | 3 | 4
+type META.@SelfArgument = {
+	width = number,
+	height = number,
+	channels = Channels,
+	pixels = ffi.get_type<|"uint8_t *"|>,
+	storage = cdata,
+}
+local type Image = META.@SelfArgument
+
+local function clamp_byte(v: number): number
+	if v < 0 then return 0 end
+
+	if v > 255 then return 255 end
+
+	return math.floor(v + 0.5)
+end
+
+local function new(width: number, height: number, channels: Channels): Image
+	assert(width > 0 and height > 0, "an image needs a size")
+	local storage = ffi.new("uint8_t[?]", width * height * channels)
+	local self: Image = {
+		width = width,
+		height = height,
+		channels = channels,
+		pixels = ffi.cast("uint8_t *", storage),
+		storage = storage,
+	}
+	return setmetatable(self, META)
+end
+
+function META:GetSize(): number
+	return self.width * self.height * self.channels
+end
+
+function META:Copy(): Image
+	local copy = new(self.width, self.height, self.channels)
+	ffi.copy(copy.pixels, self.pixels, self:GetSize())
+	return copy
+end
+
+-- rgba of the pixel, gray is copied to rgb and what has no alpha is opaque
+function META:GetPixel(x: number, y: number): (number, number, number, number)
+	local c = self.channels
+	local i = (y * self.width + x) * c
+	local p = self.pixels
+
+	if c == 1 then
+		return p[i], p[i], p[i], 255
+	elseif c == 2 then
+		return p[i], p[i], p[i], p[i + 1]
+	elseif c == 3 then
+		return p[i], p[i + 1], p[i + 2], 255
+	end
+
+	return p[i], p[i + 1], p[i + 2], p[i + 3]
+end
+
+function META:SetPixel(x: number, y: number, r: number, g: number, b: number, a: number)
+	local c = self.channels
+	local i = (y * self.width + x) * c
+	local p = self.pixels
+
+	if c == 1 or c == 2 then
+		-- rec. 601 luma
+		p[i] = clamp_byte(r * 0.299 + g * 0.587 + b * 0.114)
+
+		if c == 2 then p[i + 1] = clamp_byte(a) end
+
+		return
+	end
+
+	p[i] = clamp_byte(r)
+	p[i + 1] = clamp_byte(g)
+	p[i + 2] = clamp_byte(b)
+
+	if c == 4 then p[i + 3] = clamp_byte(a) end
+end
+
+function META:ConvertTo(channels: Channels): Image
+	local out = new(self.width, self.height, channels)
+
+	for y = 0, self.height - 1 do
+		for x = 0, self.width - 1 do
+			local r, g, b, a = self:GetPixel(x, y)
+			out:SetPixel(x, y, r, g, b, a)
+		end
+	end
+
+	return out
+end
+
+function META:Fill(r: number, g: number, b: number, a: number)
+	for y = 0, self.height - 1 do
+		for x = 0, self.width - 1 do
+			self:SetPixel(x, y, r, g, b, a)
+		end
+	end
+end
+
+function META:FlipVertical()
+	local row = self.width * self.channels
+	local tmp = ffi.new("uint8_t[?]", row)
+
+	for y = 0, math.floor(self.height / 2) - 1 do
+		local a = self.pixels + y * row
+		local b = self.pixels + (self.height - 1 - y) * row
+		ffi.copy(tmp, a, row)
+		ffi.copy(a, b, row)
+		ffi.copy(b, tmp, row)
+	end
+end
+
+function META:Crop(x: number, y: number, width: number, height: number): Image
+	assert(
+		x >= 0 and y >= 0 and x + width <= self.width and y + height <= self.height,
+		"crop is outside of the image"
+	)
+	local out = new(width, height, self.channels)
+	local row = width * self.channels
+
+	for j = 0, height - 1 do
+		ffi.copy(
+			out.pixels + j * row,
+			self.pixels + ((y + j) * self.width + x) * self.channels,
+			row
+		)
+	end
+
+	return out
+end
+
+-- bilinear, each output pixel samples the input where its center is
+function META:Resize(width: number, height: number): Image
+	local out = new(width, height, self.channels)
+	local c = self.channels
+	local src = self.pixels
+	local dst = out.pixels
+	local sx = self.width / width
+	local sy = self.height / height
+
+	for y = 0, height - 1 do
+		local fy = math.max((y + 0.5) * sy - 0.5, 0)
+		local y0 = math.floor(fy)
+		local y1 = math.min(y0 + 1, self.height - 1)
+		local ty = fy - y0
+
+		for x = 0, width - 1 do
+			local fx = math.max((x + 0.5) * sx - 0.5, 0)
+			local x0 = math.floor(fx)
+			local x1 = math.min(x0 + 1, self.width - 1)
+			local tx = fx - x0
+			local i00 = (y0 * self.width + x0) * c
+			local i10 = (y0 * self.width + x1) * c
+			local i01 = (y1 * self.width + x0) * c
+			local i11 = (y1 * self.width + x1) * c
+			local o = (y * width + x) * c
+
+			for k = 0, c - 1 do
+				local top = src[i00 + k] + (src[i10 + k] - src[i00 + k]) * tx
+				local bottom = src[i01 + k] + (src[i11 + k] - src[i01 + k]) * tx
+				dst[o + k] = clamp_byte(top + (bottom - top) * ty)
+			end
+		end
+	end
+
+	return out
+end
+
+-- a box blur done as a horizontal and a vertical pass with running sums, edges repeat the edge pixel
+function META:BoxBlur(radius: number): Image
+	local c = self.channels
+	local w = self.width
+	local h = self.height
+	local tmp = new(w, h, c)
+	local out = new(w, h, c)
+	local size = radius * 2 + 1
+
+	for y = 0, h - 1 do
+		for k = 0, c - 1 do
+			local sum = 0
+
+			for i = -radius, radius do
+				sum = sum + self.pixels[(y * w + math.min(math.max(i, 0), w - 1)) * c + k]
+			end
+
+			for x = 0, w - 1 do
+				tmp.pixels[(y * w + x) * c + k] = clamp_byte(sum / size)
+				local add = math.min(x + radius + 1, w - 1)
+				local sub = math.max(x - radius, 0)
+				sum = sum + self.pixels[(y * w + add) * c + k] - self.pixels[(y * w + sub) * c + k]
+			end
+		end
+	end
+
+	for x = 0, w - 1 do
+		for k = 0, c - 1 do
+			local sum = 0
+
+			for i = -radius, radius do
+				sum = sum + tmp.pixels[(math.min(math.max(i, 0), h - 1) * w + x) * c + k]
+			end
+
+			for y = 0, h - 1 do
+				out.pixels[(y * w + x) * c + k] = clamp_byte(sum / size)
+				local add = math.min(y + radius + 1, h - 1)
+				local sub = math.max(y - radius, 0)
+				sum = sum + tmp.pixels[(add * w + x) * c + k] - tmp.pixels[(sub * w + x) * c + k]
+			end
+		end
+	end
+
+	return out
+end
+
+-- a 3x3 sobel edge detection on the luma, a gray image
+function META:Edges(): Image
+	local w = self.width
+	local h = self.height
+	local gray = self.channels == 1 and self or self:ConvertTo(1)
+	local out = new(w, h, 1)
+	local p = gray.pixels
+
+	for y = 0, h - 1 do
+		local ya = math.max(y - 1, 0)
+		local yb = math.min(y + 1, h - 1)
+
+		for x = 0, w - 1 do
+			local xa = math.max(x - 1, 0)
+			local xb = math.min(x + 1, w - 1)
+			local gx = -p[ya * w + xa] - 2 * p[y * w + xa] - p[yb * w + xa] + p[ya * w + xb] + 2 * p[y * w + xb] + p[yb * w + xb]
+			local gy = -p[ya * w + xa] - 2 * p[ya * w + x] - p[ya * w + xb] + p[yb * w + xa] + 2 * p[yb * w + x] + p[yb * w + xb]
+			out.pixels[y * w + x] = clamp_byte(math.sqrt(gx * gx + gy * gy))
+		end
+	end
+
+	return out
+end
+
+-- the sum of the absolute differences of every channel, 0 when they are the same
+function META:Difference(other: Image): number
+	assert(
+		self.width == other.width and
+			self.height == other.height and
+			self.channels == other.channels,
+		"images of different sizes"
+	)
+	local sum = 0
+
+	for i = 0, self:GetSize() - 1 do
+		sum = sum + math.abs(self.pixels[i] - other.pixels[i])
+	end
+
+	return sum
+end
+
+return {
+	New = new,
+	META = META,
+}

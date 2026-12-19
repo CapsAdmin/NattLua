@@ -1,0 +1,506 @@
+-- zlib (rfc 1950) and deflate (rfc 1951) decompression
+local ffi = require("ffi")
+local bit = require("bit")
+local Buffer = import("./buffer.nlua")
+local band, bor, lshift, rshift = bit.band, bit.bor, bit.lshift, bit.rshift
+local type Bytes = ffi.get_type<|"const uint8_t *"|>
+local type Reader = {
+	src = Bytes,
+	len = number,
+	pos = number,
+	bit_buf = number,
+	bit_count = number,
+}
+-- a canonical huffman table, symbols are sorted by code length
+local type Huffman = {
+	counts = ffi.get_type<|"uint16_t[16]"|>,
+	symbols = ffi.get_type<|"uint16_t[288]"|>,
+}
+local type Result = (string, nil) | (nil, string)
+local LENGTH_BASE = ffi.new(
+	"uint16_t[29]",
+	{
+		3,
+		4,
+		5,
+		6,
+		7,
+		8,
+		9,
+		10,
+		11,
+		13,
+		15,
+		17,
+		19,
+		23,
+		27,
+		31,
+		35,
+		43,
+		51,
+		59,
+		67,
+		83,
+		99,
+		115,
+		131,
+		163,
+		195,
+		227,
+		258,
+	}
+)
+local LENGTH_EXTRA = ffi.new(
+	"uint8_t[29]",
+	{
+		0,
+		0,
+		0,
+		0,
+		0,
+		0,
+		0,
+		0,
+		1,
+		1,
+		1,
+		1,
+		2,
+		2,
+		2,
+		2,
+		3,
+		3,
+		3,
+		3,
+		4,
+		4,
+		4,
+		4,
+		5,
+		5,
+		5,
+		5,
+		0,
+	}
+)
+local DIST_BASE = ffi.new(
+	"uint16_t[30]",
+	{
+		1,
+		2,
+		3,
+		4,
+		5,
+		7,
+		9,
+		13,
+		17,
+		25,
+		33,
+		49,
+		65,
+		97,
+		129,
+		193,
+		257,
+		385,
+		513,
+		769,
+		1025,
+		1537,
+		2049,
+		3073,
+		4097,
+		6145,
+		8193,
+		12289,
+		16385,
+		24577,
+	}
+)
+local DIST_EXTRA = ffi.new(
+	"uint8_t[30]",
+	{
+		0,
+		0,
+		0,
+		0,
+		1,
+		1,
+		2,
+		2,
+		3,
+		3,
+		4,
+		4,
+		5,
+		5,
+		6,
+		6,
+		7,
+		7,
+		8,
+		8,
+		9,
+		9,
+		10,
+		10,
+		11,
+		11,
+		12,
+		12,
+		13,
+		13,
+	}
+)
+-- the order code length code lengths are stored in
+local CLEN_ORDER = ffi.new(
+	"uint8_t[19]",
+	{16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15}
+)
+
+local function new_huffman(): Huffman
+	return {
+		counts = ffi.new("uint16_t[16]"),
+		symbols = ffi.new("uint16_t[288]"),
+	}
+end
+
+-- lengths[0 .. n-1] are the code lengths of the symbols, false when the lengths can not make a code
+local function build_huffman(h: Huffman, lengths: ffi.get_type<|"uint8_t *"|>, n: number): boolean
+	local offsets = ffi.new("uint16_t[16]")
+
+	for i = 0, 15 do
+		h.counts[i] = 0
+	end
+
+	for i = 0, n - 1 do
+		h.counts[lengths[i]] = h.counts[lengths[i]] + 1
+	end
+
+	h.counts[0] = 0
+	local left = 1
+
+	for len = 1, 15 do
+		left = left * 2 - h.counts[len]
+
+		if left < 0 then return false end
+	end
+
+	offsets[1] = 0
+
+	for len = 1, 14 do
+		offsets[len + 1] = offsets[len] + h.counts[len]
+	end
+
+	for sym = 0, n - 1 do
+		local len = lengths[sym]
+
+		if len ~= 0 then
+			h.symbols[offsets[len]] = sym
+			offsets[len] = offsets[len] + 1
+		end
+	end
+
+	return true
+end
+
+local function need_bits(r: Reader, n: number): boolean
+	while r.bit_count < n do
+		if r.pos >= r.len then return false end
+
+		r.bit_buf = bor(r.bit_buf, lshift(r.src[r.pos], r.bit_count))
+		r.pos = r.pos + 1
+		r.bit_count = r.bit_count + 8
+	end
+
+	return true
+end
+
+-- false when the input ends before the bits
+local function read_bits(r: Reader, n: number): number | false
+	if n == 0 then return 0 end
+
+	if not need_bits(r, n) then return false end
+
+	local val = band(r.bit_buf, lshift(1, n) - 1)
+	r.bit_buf = rshift(r.bit_buf, n)
+	r.bit_count = r.bit_count - n
+	return val
+end
+
+-- huffman codes are stored with their first bit first, so they are read one bit at a time
+local function decode_symbol(r: Reader, h: Huffman): number | false
+	local code = 0
+	local first = 0
+	local index = 0
+
+	for len = 1, 15 do
+		local b = read_bits(r, 1)
+
+		if not b then return false end
+
+		code = bor(code, b)
+		local count = h.counts[len]
+
+		if code - count < first then return h.symbols[index + (code - first)] end
+
+		index = index + count
+		first = (first + count) * 2
+		code = code * 2
+	end
+
+	return false
+end
+
+local function inflate_stored(r: Reader, out: ReturnType<|Buffer.New|>[1]): string | nil
+	-- stored blocks start on a byte
+	r.bit_buf = 0
+	r.bit_count = 0
+
+	if r.pos + 4 > r.len then return "stored block header is cut off" end
+
+	local len = bor(r.src[r.pos], lshift(r.src[r.pos + 1], 8))
+	local nlen = bor(r.src[r.pos + 2], lshift(r.src[r.pos + 3], 8))
+	r.pos = r.pos + 4
+
+	if band(bit.bnot(nlen), 0xFFFF) ~= len then
+		return "stored block length does not match its complement"
+	end
+
+	if r.pos + len > r.len then return "stored block is cut off" end
+
+	out:WriteBytes(r.src + r.pos, len)
+	r.pos = r.pos + len
+	return nil
+end
+
+local function inflate_codes(r: Reader, out: ReturnType<|Buffer.New|>[1], lit: Huffman, dist: Huffman): string | nil
+	while true do
+		local sym = decode_symbol(r, lit)
+
+		if not sym then return "invalid literal/length code" end
+
+		if sym < 256 then
+			out:WriteByte(sym)
+		elseif sym == 256 then
+			return nil
+		else
+			sym = sym - 257
+
+			if sym >= 29 then return "invalid length symbol" end
+
+			local extra = read_bits(r, LENGTH_EXTRA[sym])
+
+			if not extra then return "input ends in a length" end
+
+			local len = LENGTH_BASE[sym] + extra
+			local dsym = decode_symbol(r, dist)
+
+			if not dsym or dsym >= 30 then return "invalid distance code" end
+
+			local dextra = read_bits(r, DIST_EXTRA[dsym])
+
+			if not dextra then return "input ends in a distance" end
+
+			local distance = DIST_BASE[dsym] + dextra
+
+			if distance > out.size then
+				return "distance is before the start of the output"
+			end
+
+			out:Reserve(len)
+			local data = out.data
+			local from = out.size - distance
+
+			-- the copy can overlap what it writes, so it is done a byte at a time
+			for i = 0, len - 1 do
+				data[out.size + i] = data[from + i]
+			end
+
+			out.size = out.size + len
+		end
+	end
+end
+
+local fixed_lit = new_huffman()
+local fixed_dist = new_huffman()
+
+do
+	local lengths = ffi.new("uint8_t[288]")
+
+	for i = 0, 143 do
+		lengths[i] = 8
+	end
+
+	for i = 144, 255 do
+		lengths[i] = 9
+	end
+
+	for i = 256, 279 do
+		lengths[i] = 7
+	end
+
+	for i = 280, 287 do
+		lengths[i] = 8
+	end
+
+	build_huffman(fixed_lit, lengths, 288)
+
+	for i = 0, 29 do
+		lengths[i] = 5
+	end
+
+	build_huffman(fixed_dist, lengths, 30)
+end
+
+local function read_dynamic_tables(r: Reader, lit: Huffman, dist: Huffman): string | nil
+	local hlit = read_bits(r, 5)
+	local hdist = read_bits(r, 5)
+	local hclen = read_bits(r, 4)
+
+	if not hlit or not hdist or not hclen then
+		return "dynamic block header is cut off"
+	end
+
+	hlit = hlit + 257
+	hdist = hdist + 1
+	hclen = hclen + 4
+
+	if hlit > 286 or hdist > 30 then return "too many length or distance codes" end
+
+	local lengths = ffi.new("uint8_t[320]")
+
+	for i = 0, hclen - 1 do
+		local len = read_bits(r, 3)
+
+		if not len then return "code length codes are cut off" end
+
+		lengths[CLEN_ORDER[i]] = len
+	end
+
+	local clen = new_huffman()
+
+	if not build_huffman(clen, lengths, 19) then
+		return "invalid code length code"
+	end
+
+	local i = 0
+
+	while i < hlit + hdist do
+		local sym = decode_symbol(r, clen)
+
+		if not sym then return "invalid code length" end
+
+		if sym < 16 then
+			lengths[i] = sym
+			i = i + 1
+		else
+			local value = 0
+			local count: number
+
+			if sym == 16 then
+				if i == 0 then return "repeat of a length with no length before it" end
+
+				value = lengths[i - 1]
+				local n = read_bits(r, 2)
+
+				if not n then return "repeat count is cut off" end
+
+				count = 3 + n
+			elseif sym == 17 then
+				local n = read_bits(r, 3)
+
+				if not n then return "repeat count is cut off" end
+
+				count = 3 + n
+			else
+				local n = read_bits(r, 7)
+
+				if not n then return "repeat count is cut off" end
+
+				count = 11 + n
+			end
+
+			if i + count > hlit + hdist then return "code lengths repeat past the end" end
+
+			for _ = 1, count do
+				lengths[i] = value
+				i = i + 1
+			end
+		end
+	end
+
+	if lengths[256] == 0 then return "no end of block code" end
+
+	if not build_huffman(lit, lengths, hlit) then
+		return "invalid literal/length lengths"
+	end
+
+	if not build_huffman(dist, lengths + hlit, hdist) then
+		return "invalid distance lengths"
+	end
+
+	return nil
+end
+
+local inflate = {}
+
+-- raw deflate data, without the zlib header
+function inflate.Raw(src: Bytes, len: number, size_hint: number | nil): Result
+	local r: Reader = {
+		src = src,
+		len = len,
+		pos = 0,
+		bit_buf = 0,
+		bit_count = 0,
+	}
+	local out = Buffer.New(size_hint or len * 4)
+	local lit = new_huffman()
+	local dist = new_huffman()
+
+	repeat
+		local final = read_bits(r, 1)
+		local kind = read_bits(r, 2)
+
+		if not final or not kind then return nil, "block header is cut off" end
+
+		local err: string | nil
+
+		if kind == 0 then
+			err = inflate_stored(r, out)
+		elseif kind == 1 then
+			err = inflate_codes(r, out, fixed_lit, fixed_dist)
+		elseif kind == 2 then
+			err = read_dynamic_tables(r, lit, dist) or inflate_codes(r, out, lit, dist)
+		else
+			err = "invalid block type"
+		end
+
+		if err then return nil, err end	
+	until final == 1
+
+	return out:ToString()
+end
+
+function inflate.Zlib(src: Bytes, len: number, size_hint: number | nil): Result
+	if len < 6 then return nil, "zlib stream is too short" end
+
+	local cmf = src[0]
+	local flg = src[1]
+
+	if band(cmf, 0x0F) ~= 8 then return nil, "zlib stream is not deflate" end
+
+	if (cmf * 256 + flg) % 31 ~= 0 then return nil, "zlib header check failed" end
+
+	if band(flg, 0x20) ~= 0 then
+		return nil, "zlib preset dictionaries are not supported"
+	end
+
+	-- the adler32 at the end is not checked, the png crcs already cover the data
+	return inflate.Raw(src + 2, len - 6, size_hint)
+end
+
+return inflate

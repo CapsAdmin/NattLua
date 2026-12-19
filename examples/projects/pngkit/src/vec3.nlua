@@ -1,0 +1,57 @@
+-- a 3d vector of doubles with arithmetic operators
+local ffi = require("ffi")
+ffi.cdef("typedef struct { double x, y, z; } pngkit_vec3;")
+local type Vec3 = ffi.get_type<|"pngkit_vec3"|>
+local new = ffi.typeof("pngkit_vec3")
+local META = {}
+META.__index = META
+
+function META.__add(a: Vec3, b: Vec3): Vec3
+	return new(a.x + b.x, a.y + b.y, a.z + b.z)
+end
+
+function META.__sub(a: Vec3, b: Vec3): Vec3
+	return new(a.x - b.x, a.y - b.y, a.z - b.z)
+end
+
+-- a vector times a number, or two vectors multiplied per component like colors are
+function META.__mul(a: Vec3, b: Vec3 | number): Vec3
+	if type(b) == "number" then return new(a.x * b, a.y * b, a.z * b) end
+
+	return new(a.x * b.x, a.y * b.y, a.z * b.z)
+end
+
+function META.__unm(a: Vec3): Vec3
+	return new(-a.x, -a.y, -a.z)
+end
+
+function META.__tostring(a: Vec3): string
+	return string.format("Vec3(%g, %g, %g)", a.x, a.y, a.z)
+end
+
+function META.Dot(a: Vec3, b: Vec3): number
+	return a.x * b.x + a.y * b.y + a.z * b.z
+end
+
+function META.Cross(a: Vec3, b: Vec3): Vec3
+	return new(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x)
+end
+
+function META.Length(a: Vec3): number
+	return math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z)
+end
+
+function META.Normalize(a: Vec3): Vec3
+	local len = a:Length()
+
+	if len == 0 then return new(0, 0, 0) end
+
+	return new(a.x / len, a.y / len, a.z / len)
+end
+
+-- the direction a ray going in the direction of a leaves a surface with the normal n in
+function META.Reflect(a: Vec3, n: Vec3): Vec3
+	return a - n * (2 * a:Dot(n))
+end
+
+return ffi.metatype("pngkit_vec3", META)

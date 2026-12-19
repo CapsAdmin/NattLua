@@ -1,0 +1,222 @@
+-- a small ray tracer: spheres on a checkered plane with shadows, reflections and a sky
+local Vec3 = import("./vec3.nlua")
+local Image = import("./image.nlua")
+local type V = ffi.get_type<|"pngkit_vec3"|>
+local type TImage = Image.META.@SelfArgument
+local type Material = {
+	color = V,
+	reflectivity = number,
+	specular = number,
+	checkered = boolean,
+}
+local type Sphere = {center = V, radius = number, material = Material}
+local type Light = {position = V, color = V}
+local type Scene = {
+	spheres = List<|Sphere|>,
+	lights = List<|Light|>,
+	plane_y = number,
+	plane_material = Material,
+	ambient = number,
+}
+local type Hit = {distance = number, point = V, normal = V, material = Material}
+local EPSILON = 1e-4
+local MAX_DEPTH = 4
+
+local function material(r: number, g: number, b: number, reflectivity: number, specular: number): Material
+	return {
+		color = Vec3(r, g, b),
+		reflectivity = reflectivity,
+		specular = specular,
+		checkered = false,
+	}
+end
+
+-- the distance along the ray where it enters the sphere, or false when it misses it
+local function intersect_sphere(origin: V, dir: V, sphere: Sphere): number | false
+	local oc = origin - sphere.center
+	local b = oc:Dot(dir)
+	local c = oc:Dot(oc) - sphere.radius * sphere.radius
+	local disc = b * b - c
+
+	if disc < 0 then return false end
+
+	local sq = math.sqrt(disc)
+	local t = -b - sq
+
+	if t > EPSILON then return t end
+
+	t = -b + sq
+
+	if t > EPSILON then return t end
+
+	return false
+end
+
+local function closest_hit(scene: Scene, origin: V, dir: V): Hit | false
+	local best: Hit | false = false
+
+	for _, sphere in ipairs(scene.spheres) do
+		local t = intersect_sphere(origin, dir, sphere)
+
+		if t and (not best or t < best.distance) then
+			local point = origin + dir * t
+			best = {
+				distance = t,
+				point = point,
+				normal = (point - sphere.center):Normalize(),
+				material = sphere.material,
+			}
+		end
+	end
+
+	-- the plane faces up, a ray going down hits it
+	if dir.y < -EPSILON then
+		local t = (scene.plane_y - origin.y) / dir.y
+
+		if t > EPSILON and (not best or t < best.distance) then
+			best = {
+				distance = t,
+				point = origin + dir * t,
+				normal = Vec3(0, 1, 0),
+				material = scene.plane_material,
+			}
+		end
+	end
+
+	return best
+end
+
+local function sky(dir: V): V
+	local t = 0.5 * (dir.y + 1)
+	return Vec3(1, 1, 1) * (1 - t) + Vec3(0.45, 0.65, 1.0) * t
+end
+
+local function surface_color(hit: Hit): V
+	local m = hit.material
+
+	if m.checkered then
+		local check = (math.floor(hit.point.x) + math.floor(hit.point.z)) % 2
+
+		if check == 0 then return m.color end
+
+		return m.color * 0.3
+	end
+
+	return m.color
+end
+
+local function trace(scene: Scene, origin: V, dir: V, depth: number): V
+	local hit = closest_hit(scene, origin, dir)
+
+	if not hit then return sky(dir) end
+
+	local base = surface_color(hit)
+	local color = base * scene.ambient
+
+	for _, light in ipairs(scene.lights) do
+		local to_light = light.position - hit.point
+		local distance = to_light:Length()
+		local l = to_light * (1 / distance)
+		local shadow = closest_hit(scene, hit.point + hit.normal * EPSILON, l)
+
+		if not shadow or shadow.distance > distance then
+			local diffuse = math.max(hit.normal:Dot(l), 0)
+			color = color + base * light.color * diffuse
+
+			if hit.material.specular > 0 then
+				local h = (l - dir):Normalize()
+				local spec = math.max(hit.normal:Dot(h), 0) ^ hit.material.specular
+				color = color + light.color * spec
+			end
+		end
+	end
+
+	local reflectivity = hit.material.reflectivity
+
+	if reflectivity > 0 and depth < MAX_DEPTH then
+		local reflected = dir:Reflect(hit.normal):Normalize()
+		local bounce = trace(scene, hit.point + hit.normal * EPSILON, reflected, depth + 1)
+		color = color * (1 - reflectivity) + bounce * reflectivity
+	end
+
+	return color
+end
+
+local function default_scene(): Scene
+	local plane = material(0.9, 0.9, 0.9, 0.15, 0)
+	plane.checkered = true
+	return {
+		spheres = {
+			{
+				center = Vec3(0, 1, 0),
+				radius = 1,
+				material = material(0.9, 0.2, 0.2, 0.25, 40),
+			},
+			{
+				center = Vec3(-2.2, 0.7, 1),
+				radius = 0.7,
+				material = material(0.2, 0.8, 0.3, 0.1, 20),
+			},
+			{
+				center = Vec3(2.1, 0.8, 0.6),
+				radius = 0.8,
+				material = material(0.95, 0.95, 0.95, 0.8, 120),
+			},
+			{
+				center = Vec3(0.6, 0.35, 2.2),
+				radius = 0.35,
+				material = material(0.2, 0.4, 0.95, 0.3, 60),
+			},
+		},
+		lights = {
+			{position = Vec3(-4, 6, 4), color = Vec3(0.8, 0.8, 0.75)},
+			{position = Vec3(5, 4, 3), color = Vec3(0.3, 0.3, 0.4)},
+		},
+		plane_y = 0,
+		plane_material = plane,
+		ambient = 0.12,
+	}
+end
+
+local function to_byte(v: number): number
+	-- gamma 2.2
+	return math.min(math.max(v, 0), 1) ^ (1 / 2.2) * 255
+end
+
+local render = {}
+
+-- samples is how many rays per pixel along each axis, 2 is 4 rays
+function render.Render(width: number, height: number, samples: number): TImage
+	local scene = default_scene()
+	local img = Image.New(width, height, 3)
+	local eye = Vec3(0, 1.6, 6.5)
+	local target = Vec3(0, 0.7, 0)
+	local forward = (target - eye):Normalize()
+	local right = forward:Cross(Vec3(0, 1, 0)):Normalize()
+	local up = right:Cross(forward)
+	local fov = math.tan(math.rad(50) / 2)
+	local aspect = width / height
+	local inv = 1 / (samples * samples)
+
+	for y = 0, height - 1 do
+		for x = 0, width - 1 do
+			local color = Vec3(0, 0, 0)
+
+			for sy = 0, samples - 1 do
+				for sx = 0, samples - 1 do
+					local u = (2 * ((x + (sx + 0.5) / samples) / width) - 1) * fov * aspect
+					local v = (1 - 2 * ((y + (sy + 0.5) / samples) / height)) * fov
+					local dir = (forward + right * u + up * v):Normalize()
+					color = color + trace(scene, eye, dir, 0)
+				end
+			end
+
+			color = color * inv
+			img:SetPixel(x, y, to_byte(color.x), to_byte(color.y), to_byte(color.z), 255)
+		end
+	end
+
+	return img
+end
+
+return render

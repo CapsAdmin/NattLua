@@ -1,0 +1,81 @@
+-- a growable byte buffer backed by c memory
+local ffi = require("ffi")
+local bit = require("bit")
+local band, rshift = bit.band, bit.rshift
+local META = {}
+META.__index = META
+type META.@Name = "Buffer"
+type META.@SelfArgument = {
+	data = ffi.get_type<|"uint8_t *"|>,
+	size = number,
+	capacity = number,
+	-- keeps the allocation alive, data points into it
+	storage = cdata,
+}
+local type Buffer = META.@SelfArgument
+
+local function new(capacity: number | nil): Buffer
+	local cap = math.max(capacity or 256, 16)
+	local storage = ffi.new("uint8_t[?]", cap)
+	local self: Buffer = {
+		data = ffi.cast("uint8_t *", storage),
+		size = 0,
+		capacity = cap,
+		storage = storage,
+	}
+	return setmetatable(self, META)
+end
+
+function META:Reserve(extra: number)
+	local needed = self.size + extra
+
+	if needed <= self.capacity then return end
+
+	local cap = self.capacity
+
+	while cap < needed do
+		cap = cap * 2
+	end
+
+	local storage = ffi.new("uint8_t[?]", cap)
+	ffi.copy(storage, self.data, self.size)
+	self.storage = storage
+	self.data = ffi.cast("uint8_t *", storage)
+	self.capacity = cap
+end
+
+function META:WriteByte(b: number)
+	self:Reserve(1)
+	self.data[self.size] = b
+	self.size = self.size + 1
+end
+
+function META:WriteBytes(src: cdata | string, len: number)
+	self:Reserve(len)
+	ffi.copy(self.data + self.size, src, len)
+	self.size = self.size + len
+end
+
+function META:WriteString(str: string)
+	self:WriteBytes(str, #str)
+end
+
+function META:WriteU32BE(n: number)
+	self:Reserve(4)
+	local d = self.data
+	local s = self.size
+	d[s] = band(rshift(n, 24), 0xFF)
+	d[s + 1] = band(rshift(n, 16), 0xFF)
+	d[s + 2] = band(rshift(n, 8), 0xFF)
+	d[s + 3] = band(n, 0xFF)
+	self.size = s + 4
+end
+
+function META:ToString(): string
+	return ffi.string(self.data, self.size)
+end
+
+return {
+	New = new,
+	META = META,
+}
