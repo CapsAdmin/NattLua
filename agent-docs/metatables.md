@@ -33,6 +33,10 @@ Inside a called method there is also a typesystem `self`: the receiver's `@SelfA
 - Fields can be added from anywhere, which is how getter/setter generators work: `type META.@SelfArgument[name] = T`.
 - `setmetatable` does not look at `@SelfArgument`: `setmetatable({}, META)` is not checked against it and the result is the table as written, with `META` as its metatable. To check a constructor, annotate the table: `local self: META.@SelfArgument = {...}`.
 
+## Instances and inheritance
+
+A table type with a metatable is a class: a table fits it only if looking keys up on the table reaches that metatable (`shared.HasMetaTableOf`, used by `IsSubsetOf` and `FollowsContract`). The lookup follows `__index` tables and the `__index` of a metatable's metatable, as Lua does, so the instance of `setmetatable(SUB, {__index = BASE})` is also an instance of `BASE`. Methods live on the metatable and are not compared, so an override with other parameters does not stop a subclass from fitting. A table without a metatable (a constructor's `self` before `setmetatable`) and a lookup that goes through an `__index` function are not told apart and fall back to comparing fields. Inheritance needs no annotation beyond the `setmetatable` of the code; `examples/projects/gmod` models its classes as instance types `IX` with metatable `MetaTables.X` in the same way.
+
 ## Casting to a class type
 
 At runtime `x as T` with a table type is a new value of `T`, whatever `x` is, so writing to it (or calling a method that writes to `self`) does not change `T`. Only `{} as T` makes the table literal itself have `T` as its contract.

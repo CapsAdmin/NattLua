@@ -236,6 +236,55 @@ local function is_non_nullable(t--[[#: TBaseType]])--[[#: boolean]]
 	return false
 end
 
+-- a table that has a metatable, like an instance of a class, is only one whose lookup goes through that metatable,
+-- like the instance of a subclass that has setmetatable(SUB, {__index = BASE}). A lookup that goes through what is
+-- not a table, like an __index function, may go anywhere
+do
+	local function get_index(t--[[#: TTable]])--[[#: TypeObject | nil]]
+		for _, kv in ipairs(t:GetData()) do
+			if kv.key.Type == "string" and kv.key:GetData() == "__index" then return kv.val end
+		end
+
+		return nil
+	end
+
+	function shared.HasMetaTableOf(a--[[#: TTable]], b--[[#: TTable]])--[[#: boolean]]
+		local b_meta = b:GetMetaTable()
+
+		if not b_meta or b_meta.Type ~= "table" or b_meta == b then return true end
+
+		local t = a:GetMetaTable()
+
+		-- a table without one can still be given it, like self in a constructor before setmetatable(self, META)
+		if not t then return true end
+
+		for _ = 1, 32 do
+			if t.Type ~= "table" then return true end
+
+			-- the class table itself is the type of its instances where it is their metatable, as in a: Vector
+			if t == b_meta or t == b then return true end
+
+			local index = get_index(t)
+
+			if not index or index == t then
+				local up = t:GetMetaTable()
+
+				if not up then return false end
+
+				if up.Type ~= "table" or up == t then return true end
+
+				index = get_index(up)
+
+				if not index then return false end
+			end
+
+			t = index
+		end
+
+		return true
+	end
+end
+
 -- what a table has through the __index table of its metatable, like the methods of an instance
 local function find_in_index(a--[[#: TTable]], key--[[#: TBaseType]])--[[#: any]]
 	local meta = a:GetMetaTable()
@@ -546,6 +595,10 @@ function is_subset_of(
 
 			if (b--[[# as TTable]]):GetMetaTable() and (b--[[# as TTable]]):GetMetaTable() == a then
 				return true, "same metatable"
+			end
+
+			if not shared.HasMetaTableOf(a, b--[[# as TTable]]) then
+				return false, error_messages.metatable_subset(a, b)
 			end
 
 			if a:IsEmpty() then

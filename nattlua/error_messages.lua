@@ -334,6 +334,12 @@ do -- subset errors
 
 		return {a, phrases.mismatch, b}
 	end
+
+	function error_messages.metatable_subset(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+		if error_messages.quiet then return QUIET end
+
+		return {a, phrases.mismatch, b, "because its metatable is not the one of", b, "or one that falls back to it"}
+	end
 end
 
 do -- operator errors

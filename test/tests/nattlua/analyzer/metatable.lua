@@ -3103,3 +3103,60 @@ analyze[[
         return self.name
     end
 ]]
+analyze(
+	[[
+    -- an instance of a class is only one whose metatable is that of the class or falls back to it
+    local ENTITY = {}
+    ENTITY.__index = ENTITY
+    type ENTITY.@SelfArgument = {}
+    function ENTITY:GetPos() return 1 end
+
+    local PLAYER = setmetatable({}, {__index = ENTITY})
+    PLAYER.__index = PLAYER
+    type PLAYER.@SelfArgument = {}
+    function PLAYER:Nick() return "" end
+
+    local VECTOR = {}
+    VECTOR.__index = VECTOR
+    type VECTOR.@SelfArgument = {}
+
+    local e = setmetatable({}, ENTITY)
+    local p = setmetatable({}, PLAYER)
+    local v = setmetatable({}, VECTOR)
+    attest.equal(p:GetPos(), 1)
+    local function take_entity(x: typeof e) return x:GetPos() end
+    take_entity(e)
+    take_entity(p)
+    take_entity(v)
+]],
+	"because its metatable is not the one of"
+)
+analyze[[
+    -- a subclass that overrides a method with other parameters is still an instance of the base class
+    local type ENTITY = {}
+    type ENTITY.__index = ENTITY
+    local type Entity = setmetatable<|{}, ENTITY|>
+    local type PLAYER = setmetatable<|{}, {__index = ENTITY}|>
+    type PLAYER.__index = PLAYER
+    local type Player = setmetatable<|{}, PLAYER|>
+    type ENTITY.Use = function=(Entity, Player)>(number)
+    type PLAYER.Use = function=(Player, Entity)>(string)
+    type PLAYER.Nick = function=(Player)>(string)
+
+    local function take_entity(x: Entity) return x:Use(_ as Player) end
+    local p = _ as Player
+    attest.equal(p:Use(_ as Entity), _ as string)
+    attest.equal(take_entity(p), _ as number)
+    attest.subset_of<|Player, Entity|>
+]]
+analyze[[
+    -- a lookup through an __index function may go anywhere, so it is not told apart
+    local A = {}
+    A.__index = A
+    type A.@SelfArgument = {}
+    local B = {}
+    B.__index = function(_, key) return A[key] end
+    type B.@SelfArgument = {}
+    local function take_a(x: typeof setmetatable({}, A)) end
+    take_a(setmetatable({}, B))
+]]

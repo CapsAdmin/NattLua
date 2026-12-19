@@ -426,6 +426,10 @@ function META:FollowsContract(contract--[[#: TTable]])--[[#: (true, nil) | (fals
 
 	if self:GetContract() == contract then return true end
 
+	if not shared.HasMetaTableOf(self, contract) then
+		return false, error_messages.metatable_subset(self, contract)
+	end
+
 	if not self.Data[1] and contract:CanBeEmpty() then return true end
 
 	for _, keyval in ipairs(contract:GetData()) do
