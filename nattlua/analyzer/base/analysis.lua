@@ -277,6 +277,10 @@ function analysis.ParseFile(self--[[#: Analyzer]], path)
 		if imported[path] then return imported[path] end
 	end
 
+	-- a file that is run again is the same code, so what is found of it in one run is found of it in the other, like
+	-- an if that is true in one and false in another is not constant
+	if self.parsed_files[path] then return self.parsed_files[path] end
+
 	local code = read_file(self, path)
 	local compiler = require("nattlua.compiler").New(
 		code,
@@ -289,6 +293,7 @@ function analysis.ParseFile(self--[[#: Analyzer]], path)
 	)
 	assert(compiler:Lex())
 	assert(compiler:Parse())
+	self.parsed_files[path] = compiler.SyntaxTree
 	return compiler.SyntaxTree
 end
 
