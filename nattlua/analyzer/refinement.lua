@@ -990,30 +990,43 @@ local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 	local t, f = copy(env), copy(env)
 	local negated = relational_ops.NegateRelationalOp(op)
 
+	local path, literal
+
 	if left_path and right_path then
 		local a, b = M.TypeOf(ctx, env, left_path), M.TypeOf(ctx, env, right_path)
 
 		if not a or not b or has_cdata(a) or has_cdata(b) then return nil end
 
-		local ta, tb = relational_ops.NarrowByRelational(a, b, op)
-		local fa, fb = relational_ops.NarrowByRelational(a, b, negated)
+		local a_literal = a.Type == "number" and a:IsLiteral()
+		local b_literal = b.Type == "number" and b:IsLiteral()
 
-		if ta then narrow(ctx, t, left_path, ta) end
+		-- a variable that is one number narrows the other side like that number written there does
+		if b_literal and not a_literal then
+			path, literal = left_path, b
+		elseif a_literal and not b_literal then
+			path, literal = right_path, a
+			op, negated = relational_ops.InvertRelationalOp(op), relational_ops.InvertRelationalOp(negated)
+		else
+			local ta, tb = relational_ops.NarrowByRelational(a, b, op)
+			local fa, fb = relational_ops.NarrowByRelational(a, b, negated)
 
-		if tb then narrow(ctx, t, right_path, tb) end
+			if ta then narrow(ctx, t, left_path, ta) end
 
-		if fa then narrow(ctx, f, left_path, fa) end
+			if tb then narrow(ctx, t, right_path, tb) end
 
-		if fb then narrow(ctx, f, right_path, fb) end
+			if fa then narrow(ctx, f, left_path, fa) end
 
-		return t, f
-	end
+			if fb then narrow(ctx, f, right_path, fb) end
 
-	local path, literal = left_path, constant_of(ctx, node.right)
+			return t, f
+		end
+	else
+		path, literal = left_path, constant_of(ctx, node.right)
 
-	if not path then
-		path, literal = right_path, constant_of(ctx, node.left)
-		op, negated = relational_ops.InvertRelationalOp(op), relational_ops.InvertRelationalOp(negated)
+		if not path then
+			path, literal = right_path, constant_of(ctx, node.left)
+			op, negated = relational_ops.InvertRelationalOp(op), relational_ops.InvertRelationalOp(negated)
+		end
 	end
 
 	if not path or not literal then return nil end

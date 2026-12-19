@@ -116,7 +116,20 @@ end
 
 -- Narrow a domain (union or range) against a literal numeric value
 -- Returns narrowed domain or nil if no change
+local narrow_domain_by_literal
+
+-- what is narrowed is still the length of the table it was the length of (#t), which bounds an index of it
 function M.NarrowDomainByLiteral(domain--[[#: TypeObject]], literal_val--[[#: TypeObject]], op--[[#: string]])--[[#: TypeObject | nil, boolean | nil]]
+	local narrowed, empty = narrow_domain_by_literal(domain, literal_val, op)
+
+	if narrowed and domain.LengthSourceTable and narrowed.Type == "range" then
+		narrowed.LengthSourceTable = domain.LengthSourceTable
+	end
+
+	return narrowed, empty
+end
+
+narrow_domain_by_literal = function(domain--[[#: TypeObject]], literal_val--[[#: TypeObject]], op--[[#: string]])--[[#: TypeObject | nil, boolean | nil]]
 	local lit_num = extract_numeric(literal_val)
 
 	if not lit_num then return nil end

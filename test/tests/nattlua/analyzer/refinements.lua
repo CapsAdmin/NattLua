@@ -912,3 +912,18 @@ test("t[i - 1] is a field of its own until i is given another value", function()
 		end
 	]]
 end)
+
+test("a variable that is one number narrows what it is compared with like the number does", function()
+	applied[[
+		local function f(n: number)
+			local m = 1
+			if n < m then error("") end
+			attest.equal(n, _ as 1 .. inf)
+		end
+		local function g(n: number, min: ref (0 | 1))
+			if n < min then error("") end
+			return n
+		end
+		attest.equal(g(_ as number, 1), _ as 1 .. inf)
+	]]
+end)
