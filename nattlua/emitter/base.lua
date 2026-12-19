@@ -424,9 +424,7 @@ return function()
 			end
 
 			function META:PopLoop()
-				local node = table.remove(assert(self.loop_nodes))--[[# as Node]]
-
-				if node.on_pop then node:on_pop() end
+				table.remove(assert(self.loop_nodes))
 			end
 
 			function META:GetLoopNode()

@@ -3448,7 +3448,6 @@ do
 			scope = true,
 			tokens = true,
 			inferred_types = true,
-			first_node = true,
 			imports = true,
 			RootStatement = true,
 		}
@@ -3937,7 +3936,6 @@ do
 			scope = true,
 			tokens = true,
 			inferred_types = true,
-			first_node = true,
 			imports = true,
 			RootStatement = true,
 		}

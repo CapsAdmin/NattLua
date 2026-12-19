@@ -17,7 +17,6 @@ local not_children = {
 	parent = true,
 	tokens = true,
 	Code = true,
-	first_node = true,
 	standalone_letter = true,
 	teal = true,
 	inferred_types = true,

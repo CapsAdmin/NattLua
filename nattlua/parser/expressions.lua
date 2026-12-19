@@ -614,13 +614,6 @@ return function(META--[[#: ref any]])
 
 				if not found then break end
 
-				if
-					left_node.Type == "expression_binary_operator" and
-					left_node.value.sub_type == ":"
-				then
-					found.parser_call = true
-				end
-
 				node = found
 			end
 
@@ -698,8 +691,6 @@ return function(META--[[#: ref any]])
 			end
 
 			self:PopParserEnvironment()
-
-			if node and first then node.first_node = first end
 
 			return node
 		end
@@ -886,12 +877,6 @@ return function(META--[[#: ref any]])
 					if self:IsToken("}") then break end
 
 					local entry = self:read_table_entry(i)
-
-					if entry.Type == "sub_statement_table_index_value" then
-						tree.is_array = true
-					else
-						tree.is_dictionary = true
-					end
 
 					if entry.Type == "sub_statement_table_index_value" and entry.spread then
 						tree.spread = true
@@ -1161,10 +1146,6 @@ return function(META--[[#: ref any]])
 					self:ParsePostfixIndexExpressionSubExpression(left_node)
 
 				if not found then break end
-
-				if left_node.Type == "expression_value" and left_node.value.sub_type == ":" then
-					found.parser_call = true
-				end
 
 				node = found
 			end
@@ -1513,8 +1494,6 @@ return function(META--[[#: ref any]])
 				node.right = self:ExpectRuntimeExpression(info.right_priority)
 				node = self:EndNode(node)
 			end
-
-			if node and first then node.first_node = first end
 
 			return node or false
 		end

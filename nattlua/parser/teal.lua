@@ -358,7 +358,6 @@ return function(META--[[#: ref any]])
 					node.array = self:ReadTealBaseType()
 				elseif self:IsTokenValue("userdata") then
 					self:ExpectTokenValue("userdata")
-					node.userdata = true
 				else
 					table_insert(node.interfaces, self:ReadTealNominal())
 				end
@@ -377,7 +376,6 @@ return function(META--[[#: ref any]])
 		while not self:IsToken("end") and not self:IsTokenType("end_of_file") do
 			if self:IsTokenValue("userdata") and not self:IsTokenOffset(":", 1) then
 				self:ExpectTokenValue("userdata")
-				node.userdata = true
 			elseif self:IsToken("type") and not self:IsTokenOffset(":", 1) then
 				local nested = self:StartNode("statement_teal_type")
 				nested.scope = "field"

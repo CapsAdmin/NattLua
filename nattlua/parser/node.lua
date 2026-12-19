@@ -42,7 +42,6 @@ local META = class.CreateTemplate("node")
 	parent = false | self,
 	code_start = number,
 	code_stop = number,
-	first_node = nil | false | self,
 	lua_code = any,
 	--
 	scope = any,
@@ -94,7 +93,6 @@ local META = class.CreateTemplate("node")
 	attribute = any,
 	is_compound_assignment = any,
 	expressions_typesystem = any,
-	on_pop = nil | function=(self)>(nil),
 	imported = any,
 	data_import = any,
 	compiled_function = any,
@@ -104,9 +102,6 @@ local META = class.CreateTemplate("node")
 	standalone_letter = self | boolean | nil,
 	force_upvalue = boolean | nil,
 	teal_optional = boolean | nil,
-	parser_call = boolean | nil,
-	is_array = boolean | nil,
-	is_dictionary = boolean | nil,
 	modifiers = any,
 	environments_override = any,
 	-- the c declarations of the ffi definitions
@@ -378,10 +373,8 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			Code = false--[[# as Code]],
 			is_expression = true,
-			is_array = false--[[# as boolean]],
 			children = false--[[# as List<|Node|>]],
 			spread = false--[[# as boolean]],
-			is_dictionary = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
 		}
@@ -420,13 +413,11 @@ local all_nodes = {
 			type_call = false--[[# as boolean]],
 			data = false,
 			right = false,
-			first_node = false--[[# as false | Node]],
 			expressions_typesystem = false--[[# as false | List<|Node|>]],
 			require_expression = false--[[# as boolean]],
 			left = false--[[# as Node]],
 			expressions = false--[[# as List<|Node|>]],
 			path = false--[[# as false | string]],
-			parser_call = false--[[# as boolean]],
 			safe_navigation = false--[[# as boolean]],
 			value = false--[[# as false | Token]],
 			type_expression = false--[[# as false | Node]],
@@ -446,7 +437,6 @@ local all_nodes = {
 			is_expression = true,
 			modifiers = false--[[# as false | nil | {[number | string] = Token}]],
 			standalone_letter = false--[[# as boolean | Node]],
-			first_node = false--[[# as false | Node]],
 			is_identifier = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
 			value = false--[[# as Token]],
@@ -695,7 +685,6 @@ local all_nodes = {
 			statements = false--[[# as List<|Node|>]],
 			expressions = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
-			on_pop = false,
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -711,7 +700,6 @@ local all_nodes = {
 			statements = false--[[# as List<|Node|>]],
 			expressions = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
-			on_pop = false,
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -861,7 +849,6 @@ local all_nodes = {
 			interfaces = false--[[# as false | List<|TealType|>]],
 			array = false--[[# as false | TealType]],
 			where = false--[[# as false | Node]],
-			userdata = false--[[# as boolean]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -919,7 +906,6 @@ local all_nodes = {
 			is_statement = true,
 			statements = false--[[# as List<|Node|>]],
 			expression = false--[[# as Node]],
-			on_pop = false,
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -959,7 +945,6 @@ local all_nodes = {
 			is_statement = true,
 			statements = false--[[# as List<|Node|>]],
 			expression = false--[[# as Node]],
-			on_pop = false,
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -2071,16 +2056,6 @@ end
 
 function META:GetLength()--[[#: number]]
 	local start, stop = self:GetStartStop()
-	local first_node = self.first_node
-
-	if first_node then
-		local start2, stop2 = first_node:GetStartStop()
-
-		if start2 < start then start = start2 end
-
-		if stop2 > stop then stop = stop2 end
-	end
-
 	return stop - start
 end
 
