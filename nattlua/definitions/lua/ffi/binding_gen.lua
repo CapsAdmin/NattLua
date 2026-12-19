@@ -605,11 +605,14 @@ local function build_lua(c_header, expanded_defines, extra_lua, options)
 	end
 
 	-- Single pass: emit all declarations in order
-	ast_walker.Walk(ast, ast_walker.NewState(), function(decl, ident, is_typedef)
+	local state = ast_walker.NewState()
+	state.wide_constants = true
+
+	ast_walker.Walk(ast, state, function(decl, ident, is_typedef)
 		if decl.type == "constant" then
-			-- the values of an enum are in the table of the enum
-			if not decl.enum and decl.value then
-				buf:put("mod.", ident, " = ", tostring(decl.value), "\n")
+			-- the values of an enum are in the table of the enum, a 64 bit constant is written as it is: 1ULL
+			if not decl.enum then
+				buf:put("mod.", ident, " = ", decl.value and tostring(decl.value) or ast_walker.Render(decl.expression), "\n")
 			end
 
 			return

@@ -33,6 +33,9 @@ function ast_walker.NewState()
 		dollar_values = false,
 		-- the enum constants of the declaration that is folded, they are given to the callback
 		pending_constants = {},
+		-- keep the constants of 64 bit integers, which LuaJIT does not have, without a value:
+		-- binding_gen makes them lua numbers like 1ULL
+		wide_constants = false,
 	}
 end
 
@@ -886,6 +889,10 @@ do
 	function ast_walker.MakeConstant(typ, node, state)
 		local base = base_type_of(typ, state)
 
+		if state.wide_constants and base and base.size > 4 and is_const(typ, state) then
+			return {value = nil, id = OTHER, number = nil, ctype = typ}
+		end
+
 		if
 			not base or
 			(
@@ -1129,6 +1136,7 @@ do
 							type = "constant",
 							value = constant.number,
 							constant = constant,
+							expression = decl.default_expression,
 							of = typ,
 						}
 					elseif is_static(base) then
@@ -1426,6 +1434,7 @@ do
 							type = "constant",
 							value = constant.number,
 							constant = constant,
+							expression = decl.default_expression,
 							of = typ,
 						}
 
