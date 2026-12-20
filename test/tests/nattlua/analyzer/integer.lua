@@ -126,3 +126,11 @@ analyze[[
     if s == 1LL then attest.equal(s, 1LL) else attest.equal(s, _ as string) end
 ]]
 
+-- ranges of integers that overlap or are next to each other are one range
+analyze[[
+    attest.equal<|0LL .. 4LL | 5LL .. 10LL, 0LL .. 10LL|>
+    local b = _ as int64_t
+    local r
+    if b < 0 then r = b else r = b end
+    attest.equal(r, _ as int64_t)
+]]

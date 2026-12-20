@@ -121,20 +121,53 @@ local function hash(obj--[[#: TBaseType]])
 	return obj.Hash
 end
 
-local function add(self--[[#: TUnion]], obj--[[#: any]])
-	local s = hash(obj)
-
-	if s then self.literal_data_cache[s] = obj end
-
-	self.Data[#self.Data + 1] = obj
-end
-
 local function remove(self--[[#: TUnion]], index--[[#: number]])
 	local obj = assert(self.Data[index])
 	table_remove(self.Data, index)
 	local s = hash(obj)
 
 	if s then self.literal_data_cache[s] = nil end
+end
+
+local LIntegerRange = require("nattlua.types.integer").LIntegerRange
+
+local function add(self--[[#: TUnion]], obj--[[#: any]])
+	-- ranges of integers that overlap or are next to each other are one range, 0LL..4LL | 5LL..9LL is 0LL..9LL. A
+	-- literal stays itself, 1LL | 2LL is what x == 1 narrows
+	if obj.Type == "integer" and obj.Data == false then
+		local i = 1
+
+		while i <= #self.Data do
+			local m = self.Data[i]
+
+			if
+				m.Type == "integer" and
+				m.Data == false and
+				m.CType == obj.CType and
+				(
+					m.Max >= obj.Min or
+					m.Max + 1 == obj.Min
+				)
+				and
+				(
+					obj.Max >= m.Min or
+					obj.Max + 1 == m.Min
+				)
+			then
+				remove(self, i)
+				obj = LIntegerRange(m.Min < obj.Min and m.Min or obj.Min, m.Max > obj.Max and m.Max or obj.Max)
+				i = 1
+			else
+				i = i + 1
+			end
+		end
+	end
+
+	local s = hash(obj)
+
+	if s then self.literal_data_cache[s] = obj end
+
+	self.Data[#self.Data + 1] = obj
 end
 
 local function find_index(self--[[#: TUnion]], obj--[[#: any]])
@@ -164,7 +197,7 @@ end
 
 -- shared.Equal only compares the hash of these types, so if the union has no entry
 -- for the hash it cannot contain an equal type, and there is no need to scan it
-local equal_by_hash = {number = true, string = true, range = true}
+local equal_by_hash = {number = true, string = true, range = true, integer = true}
 
 local function contains_equal(self--[[#: TUnion]], obj--[[#: any]])
 	local s = hash(obj)
