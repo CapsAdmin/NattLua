@@ -229,8 +229,26 @@ end)
 test("Arithmetic with infinite ranges", function()
 	local positiveInf = LNumberRange(0, math.huge)
 	local negativeInf = LNumberRange(-math.huge, 0)
+	-- inf + -inf is nan
 	local result = positiveInf:BinaryOperator(negativeInf, "+")
-	assert(rangesEqual(result, LNumberRange(-math.huge, math.huge)))
+	assert(result == Number())
+	result = positiveInf:BinaryOperator(LNumberRange(1, math.huge), "+")
+	assert(rangesEqual(result, LNumberRange(1, math.huge)))
+end)
+
+test("Arithmetic on ranges that can give nan", function()
+	-- 0 * inf
+	local result = LNumberRange(0, math.huge):BinaryOperator(LNumber(0), "*")
+	assert(tostring(result) == "0 | nan")
+	-- 0 / 0
+	result = LNumberRange(-1, 1):BinaryOperator(LNumberRange(-1, 1), "/")
+	assert(result == Number())
+	-- inf / inf, the other quotients are 0 .. inf
+	result = LNumberRange(1, math.huge):BinaryOperator(LNumberRange(1, math.huge), "/")
+	assert(tostring(result) == "0..inf | nan")
+	-- a number that is not known can be nan
+	result = LNumberRange(1, 2):BinaryOperator(Number(), "+")
+	assert(result == Number())
 end)
 
 -- the smallest and the largest value of an operation on ranges

@@ -130,18 +130,39 @@ end
 
 local math_huge = math.huge
 
--- the smallest and the largest value of l op r when l is somewhere in lmin..lmax and r in rmin..rmax
+-- the smallest and the largest value of l op r when l is somewhere in lmin..lmax and r in rmin..rmax, and whether
+-- it can be nan. A range has its ends in it, so one that ends at inf has inf in it
 local function interval_operator(
 	op--[[#: string]],
 	lmin--[[#: number]],
 	lmax--[[#: number]],
 	rmin--[[#: number]],
 	rmax--[[#: number]]
-)--[[#: number | nil, number | nil]]
+)--[[#: number | nil, number | nil, boolean | nil]]
 	if op == "+" then
-		return lmin + rmin, lmax + rmax
+		return lmin + rmin,
+		lmax + rmax,
+		(
+			lmin == -math_huge and
+			rmax == math_huge
+		)
+		or
+		(
+			lmax == math_huge and
+			rmin == -math_huge
+		)
 	elseif op == "-" then
-		return lmin - rmax, lmax - rmin
+		return lmin - rmax,
+		lmax - rmin,
+		(
+			lmax == math_huge and
+			rmax == math_huge
+		)
+		or
+		(
+			lmin == -math_huge and
+			rmin == -math_huge
+		)
 	elseif op == "*" then
 		local lo, hi = math_huge, -math_huge
 
@@ -149,7 +170,7 @@ local function interval_operator(
 			for _, b in ipairs{rmin, rmax} do
 				local product = a * b
 
-				-- 0 * inf is nan, but a range that has 0 in it has 0
+				-- 0 * inf is nan, the other values of that end are 0 or the other ends
 				if product ~= product then product = 0 end
 
 				if product < lo then lo = product end
@@ -158,10 +179,31 @@ local function interval_operator(
 			end
 		end
 
-		return lo, hi
+		local l_zero = lmin <= 0 and lmax >= 0
+		local r_zero = rmin <= 0 and rmax >= 0
+		local l_inf = lmin == -math_huge or lmax == math_huge
+		local r_inf = rmin == -math_huge or rmax == math_huge
+		return lo, hi, (l_zero and r_inf) or (r_zero and l_inf)
 	elseif op == "/" then
-		-- dividing by something that has 0 in it can give anything
-		if rmin <= 0 and rmax >= 0 then return -math_huge, math_huge end
+		local l_inf = lmin == -math_huge or lmax == math_huge
+
+		-- dividing by something that has 0 in it can give anything, 0 / 0 is nan
+		if rmin <= 0 and rmax >= 0 then
+			return -math_huge,
+			math_huge,
+			(
+				lmin <= 0 and
+				lmax >= 0
+			)
+			or
+			(
+				l_inf and
+				(
+					rmin == -math_huge or
+					rmax == math_huge
+				)
+			)
+		end
 
 		local lo, hi = math_huge, -math_huge
 
@@ -169,15 +211,16 @@ local function interval_operator(
 			for _, b in ipairs{rmin, rmax} do
 				local quotient = a / b
 
-				if quotient ~= quotient then return -math_huge, math_huge end
+				-- inf / inf is nan, the other values of that end are between those of the other ends
+				if quotient == quotient then
+					if quotient < lo then lo = quotient end
 
-				if quotient < lo then lo = quotient end
-
-				if quotient > hi then hi = quotient end
+					if quotient > hi then hi = quotient end
+				end
 			end
 		end
 
-		return lo, hi
+		return lo, hi, l_inf and (rmin == -math_huge or rmax == math_huge)
 	elseif op == "%" then
 		if rmin > 0 then
 			-- the result is 0 .. divisor - 1, but if the left side is a short range that doesn't
@@ -203,19 +246,24 @@ local function interval_operator(
 	end
 end
 
-local function interval_result(lo--[[#: number | nil]], hi--[[#: number | nil]])
+local function interval_result(lo--[[#: number | nil]], hi--[[#: number | nil]], nan--[[#: boolean | nil]])--[[#: TBaseType | nil]]
 	if lo == nil or hi == nil then return nil end
 
-	if lo ~= lo or hi ~= hi then return META.New(LNumber(-math_huge), LNumber(math_huge)) end
+	if lo ~= lo or hi ~= hi or (nan and lo == -math_huge and hi == math_huge) then
+		mod = mod or require("nattlua.types.number")
+		return mod.Number()
+	end
 
 	-- not -0
 	if lo == 0 then lo = 0 end
 
 	if hi == 0 then hi = 0 end
 
-	if lo == hi then return LNumber(lo) end
+	local result = lo == hi and LNumber(lo) or META.New(LNumber(lo), LNumber(hi))
 
-	return META.New(LNumber(lo), LNumber(hi))
+	if nan then return require("nattlua.types.union").Union({result, LNumber(0 / 0)}) end
+
+	return result
 end
 
 function META.BinaryOperator(l--[[#: TRange]], r--[[#: TRange | TNumber]], op--[[#: string]])
@@ -227,7 +275,16 @@ function META.BinaryOperator(l--[[#: TRange]], r--[[#: TRange | TNumber]], op--[
 			rmin, rmax = r:GetMin(), r:GetMax()
 		else
 			local data = r:GetData()
-			rmin, rmax = data or -math_huge, data or math_huge
+
+			-- a number that is not known can be nan, and nan op anything is nan
+			if not data then
+				mod = mod or require("nattlua.types.number")
+				return mod.Number()
+			end
+
+			if data ~= data then return r end
+
+			rmin, rmax = data, data
 		end
 
 		if type(lmin--[[# as any]]) == "number" and type(lmax--[[# as any]]) == "number" and type(rmin--[[# as any]]) == "number" then
@@ -306,6 +363,8 @@ local function number_range_operator(
 	rmin--[[#: number]],
 	rmax--[[#: number]]
 )
+	if l ~= l then return LNumber(l) end
+
 	return interval_result(interval_operator(op, l, l, rmin, rmax))
 end
 

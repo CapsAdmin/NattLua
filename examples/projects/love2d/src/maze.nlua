@@ -1,8 +1,8 @@
 local Maze = {}
 Maze.__index = Maze
 type Maze.@SelfArgument = {
-	width = 1 .. inf,
-	height = 1 .. inf,
+	width = 1 .. max,
+	height = 1 .. max,
 	grid = {[0 .. inf] = 1 | 0},
 }
 
@@ -79,7 +79,7 @@ function Maze:Build(seed: number)
 	self:Set(self.width - 3, self.height - 2, 0)
 end
 
-local function constructor(_, width: 1 .. inf, height: 1 .. inf)
+local function constructor(_, width: 1 .. max, height: 1 .. max)
 	local self = setmetatable(
 		{
 			grid = {},

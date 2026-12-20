@@ -132,3 +132,13 @@ analyze[[
     local x = _ as 0.1 .. max
     attest.equal<|tostring(x), "0.1..max"|>
 ]]
+
+-- a range that ends at inf has inf in it, and 0 * inf is nan, but a length is never inf
+analyze[[
+    local x = _ as 0 .. inf
+    attest.equal(x * 0, _ as 0 | nan)
+    local s = _ as string
+    attest.equal(#s * 0, 0)
+    attest.equal(#s - #s, _ as -max .. max)
+    attest.equal(#s + #s, _ as 0 .. inf)
+]]
