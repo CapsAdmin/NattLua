@@ -104,7 +104,13 @@ do -- Formatting functions
 				not (
 					v.Type == "string" or
 					v.Type == "number" or
-					v.Type == "symbol"
+					v.Type == "symbol" or
+					-- the value is a real cdata, so luajit formats it, or rejects it for %f
+					v.Type == "integer" and
+					(
+						v.CType == "int64" or
+						v.CType == "uint64"
+					)
 				) or
 				not v:IsLiteral()
 			then

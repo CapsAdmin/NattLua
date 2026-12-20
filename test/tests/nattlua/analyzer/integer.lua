@@ -219,10 +219,12 @@ analyze[[
     §assert(#variables.GetLocalOrGlobalValue(analyzer, types.LString("b")):GetData() == 2)
 ]]
 
--- the lua library takes no integers
+-- the lua library takes no integers, but string.format formats them as integers and %s
 analyze[[
+    attest.equal(string.format("%d %x %s", 5LL, 255ULL, 5LL), "5 ff 5LL")
     attest.equal(tostring(5LL), "5LL")
     attest.equal(tonumber(9007199254740993LL), 9007199254740992)
 ]]
 analyze([[math.floor(5LL)]], "5LL does not match number")
 analyze([[local s = "a" .. 1LL]], "is not a valid binary operation")
+analyze([[string.format("%f", 5LL)]], "number expected, got cdata")
