@@ -219,6 +219,7 @@ do -- custom commands specific for nattlua
 	local function analyze_self_check(config, cli, on_compiler, analyzer_overrides)
 		config = cli.copy_and_deep_merge(config, config.entry_point_config or {})
 		local Compiler = require("nattlua.compiler")
+		local environment = require("nattlua.analyzer.base.environment")
 		local entry_points = {
 			config.entry_point or
 			"./nattlua.lua",
@@ -254,8 +255,8 @@ do -- custom commands specific for nattlua
 			-- the entry points share the environment the first one built
 			if analyzer.compiler then
 				compiler:SetEnvironments(
-					analyzer:GetDefaultEnvironment("runtime"),
-					analyzer:GetDefaultEnvironment("typesystem")
+					environment.GetDefaultEnvironment(analyzer, "runtime"),
+					environment.GetDefaultEnvironment(analyzer, "typesystem")
 				)
 			end
 
