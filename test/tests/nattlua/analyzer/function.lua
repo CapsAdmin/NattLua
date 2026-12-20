@@ -1224,3 +1224,45 @@ analyze[[
     local y: {after = CB} = {after = two}
     local z: {after = CB} = {after = none}
 ]]
+
+-- a union of functions is a set of overloads, the first that takes the arguments is called
+analyze[[
+    local f = _ as function=(number)>(1) | function=(string)>(2)
+    attest.equal(f(1), 1)
+    attest.equal(f("a"), 2)
+    -- an argument that is a union is each of its members, which each take their overload
+    attest.equal(f(_ as number | string), _ as 1 | 2)
+    local g = _ as function=(1)>(2) | function=(number)>(1)
+    attest.equal(g(1), 2)
+    attest.equal(g(5), 1)
+]]
+analyze([[
+    local f = _ as function=(number)>(1) | function=(string)>(2)
+    f(true)
+]], "no overload takes")
+analyze([[
+    local f = _ as function=(number)>(1) | function=(string)>(2)
+    f(_ as number | boolean)
+]], "no overload takes")
+-- analyzer functions are overloads too, they check the arguments against their signature
+analyze[[
+    local analyzer function a(x: number): number return 1 end
+    local analyzer function b(x: string): string return "s" end
+    local type f = a | b
+    attest.equal(f(1), 1)
+    attest.equal(f("x"), "s")
+    attest.equal(f(_ as 1 | "x"), _ as 1 | "s")
+]]
+-- a set of overloads is a function of a type when one of its overloads is
+analyze[[
+    local f = _ as function=(number)>(number) | function=(string)>(string)
+    local function g(cb: function=(number)>(number)) end
+    g(f)
+    local function h(cb: nil | function=(string)>(string)) end
+    h(f)
+]]
+analyze([[
+    local f = _ as function=(number)>(number) | function=(string)>(string)
+    local function g(cb: function=(boolean)>(number)) end
+    g(f)
+]], "does not match")

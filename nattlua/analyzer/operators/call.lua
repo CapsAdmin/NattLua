@@ -51,6 +51,64 @@ local function needs_input_copy(obj--[[#: TypeObject]])--[[#: boolean]]
 	return false
 end
 
+-- the first overload that takes the arguments is called. When none takes all of them, an argument that is a union
+-- is each of its members, and each calls the overload that takes it
+local function call_overloads(
+	analyzer--[[#: Analyzer]],
+	overloads--[[#: List<|TFunction|>]],
+	input--[[#: TTuple]],
+	call_node--[[#: Node | nil]]
+)--[[#: (TTuple, nil) | (false, Reason)]]
+	local errors = {}--[[# as Reason]]
+
+	for _, obj in ipairs(overloads) do
+		if input:GetElementCount() < obj:GetInputSignature():GetMinimumLength() then
+			table_insert(
+				errors,
+				{
+					"invalid amount of arguments: ",
+					input,
+					" ~= ",
+					obj:GetInputSignature(),
+				}
+			)
+		else
+			local ok, reason = input:IsSubsetOfTuple(obj:GetInputSignature())
+
+			if ok then
+				local arguments = needs_input_copy(obj) and input:Copy() or input
+				local res, reason = call_operator.Call(analyzer, obj, arguments, call_node, true)
+
+				if res then return res end
+
+				if reason then table_insert(errors, reason) end
+			else
+				table_insert(errors, {obj:GetInputSignature(), ": ", reason or error_messages.subset(input, obj:GetInputSignature())})
+			end
+		end
+	end
+
+	for i, arg in ipairs(input:GetData()) do
+		if arg.Type == "union" and arg:GetCardinality() > 1 and arg:GetCardinality() <= 64 then
+			local result = false--[[# as false | TTuple]]
+
+			for _, member in ipairs(arg:GetData()) do
+				local split = input:Copy()
+				split:Set(i, member)
+				local res, reason = call_overloads(analyzer, overloads, split, call_node)
+
+				if not res then return false, reason end
+
+				result = result and result:Copy():Merge(res) or res:Copy()
+			end
+
+			return result
+		end
+	end
+
+	return false, error_messages.because({"no overload takes ", input}, errors)
+end
+
 local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 	if self:IsEmpty() then
 		return false, error_messages.operation("call", nil, "union")
@@ -80,12 +138,13 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 		self = truthy_union
 	end
 
-	-- every member is a function that is only a signature, which the arguments are matched against one by one
+	-- every member is a function that is only a signature, or an analyzer function that checks its arguments against
+	-- its signature, which the arguments are matched against one by one
 	local overloads = {}--[[# as List<|TFunction|>]]
 	local is_overload = true
 
 	for _, obj in ipairs(self.Data) do
-		if obj.Type ~= "function" or obj:GetFunctionBodyNode() then
+		if obj.Type ~= "function" or obj:GetFunctionBodyNode() and not obj:GetAnalyzerFunction() then
 			is_overload = false
 
 			break
@@ -96,32 +155,7 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 	end
 
 	--[[#§_G.TEMP_GLOBAL = nil]]
-	if is_overload then
-		local errors = {}--[[# as Reason]]
-
-		for _, obj in ipairs(overloads) do
-			if input:GetElementCount() < obj:GetInputSignature():GetMinimumLength() then
-				table_insert(
-					errors,
-					{
-						"invalid amount of arguments: ",
-						input,
-						" ~= ",
-						obj:GetInputSignature(),
-					}
-				)
-			elseif input:IsSubsetOfTuple(obj:GetInputSignature()) then
-				local arguments = needs_input_copy(obj) and input:Copy() or input
-				local res, reason = call_operator.Call(analyzer, obj, arguments, call_node, true)
-
-				if res then return res end
-
-				if reason then table_insert(errors, reason) end
-			end
-		end
-
-		return false, errors
-	end
+	if is_overload then return call_overloads(analyzer, overloads, input, call_node) end
 
 	local new = Union()
 

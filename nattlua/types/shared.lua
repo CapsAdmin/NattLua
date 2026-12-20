@@ -787,6 +787,33 @@ function is_subset_of(
 			error_messages.because(error_messages.subset(a, b), {"union is empty"})
 		end
 
+		-- a union of functions is a set of overloads, a function of b's type when one of them is
+		if b.Type == "function" or b.Type == "union" and b:HasType("function") then
+			local overloads = true
+
+			for _, a_val in ipairs(a:GetData()) do
+				if a_val.Type ~= "function" then
+					overloads = false
+
+					break
+				end
+			end
+
+			if overloads then
+				local reasons = {}--[[# as List<|Reason | string|>]]
+
+				for _, a_val in ipairs(a:GetData()) do
+					local ok, reason = shared.IsSubsetOf(a_val, b, visited)
+
+					if ok then return true end
+
+					table.insert(reasons, reason)
+				end
+
+				return false, error_messages.because(error_messages.subset(a, b), reasons)
+			end
+		end
+
 		-- a deferred member is the members of what it refers to, which are each looked for in the target
 		local b_data = b.Type == "union" and b:GetResolvedData()
 
