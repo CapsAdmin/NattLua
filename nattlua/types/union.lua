@@ -208,6 +208,22 @@ local function contains_equal(self--[[#: TUnion]], obj--[[#: any]])
 		if equal_by_hash[obj.Type] then return false end
 	end
 
+	-- a value of a type is most often equal to a value of the same type, which is found before comparing it with
+	-- the others, like in a union of the kinds of a class
+	if obj.Type == "table" then
+		local contract = obj:GetContract()
+
+		if contract then
+			local data = self.Data
+
+			for i = 1, #data do
+				local v = data[i]--[[# as any]]
+
+				if v.Type == "table" and v:GetContract() == contract and shared.Equal(v, obj) then return true end
+			end
+		end
+	end
+
 	return find_index(self, obj) ~= nil
 end
 
