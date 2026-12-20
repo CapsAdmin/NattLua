@@ -1,0 +1,25 @@
+local type BufferOptions = {
+	dict = nil | List<|string|>,
+	metatable = nil | List<|Table | false|>,
+}
+local type Buffer = {
+	reset = function=(self)>(self),
+	free = function=(self)>(self),
+	put = function=(self, ...: ...(string | number | Table))>(self),
+	putf = function=(self, format: string, ...: ...any)>(self),
+	putcdata = function=(self, cdata, len: number)>(self),
+	set = function=(self, str: string | cdata, len: nil | number)>(self),
+	reserve = function=(self, size: number)>(cdata, number),
+	commit = function=(self, used: number)>(self),
+	skip = function=(self, len: number)>(self),
+	get = function=(self, ...: ...(number | nil))>(...string),
+	tostring = function=(self)>(string),
+	ref = function=(self)>(cdata, number),
+	encode = function=(self, obj: any)>(self),
+	decode = function=(self)>(any),
+}
+type Modules["string.buffer"] = {
+	new = function=(size_or_options: nil | number | BufferOptions, options: nil | BufferOptions)>(Buffer),
+	encode = function=(obj: any)>(string),
+	decode = function=(str: string)>(any),
+}
