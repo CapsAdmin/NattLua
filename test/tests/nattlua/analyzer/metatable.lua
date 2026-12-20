@@ -3197,3 +3197,20 @@ analyze[[
     end)())
     attest.equal(count, 1)
 ]]
+-- a method of one class whose self is typed by it is called once for a union of its objects
+analyze[[
+    local META = {}
+    META.__index = META
+    type META.@SelfArgument = {Type = string}
+    local count = 0
+
+    function META:GetType()
+        count = count + 1
+        attest.equal<|self, META.@SelfArgument|>
+        return self.Type
+    end
+
+    local obj = math.random() > 0.5 and setmetatable({Type = "a"}, META) or setmetatable({Type = "b"}, META)
+    attest.equal(obj:GetType(), _ as "a" | "b")
+    attest.equal(count, 1)
+]]

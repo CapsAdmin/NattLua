@@ -48,6 +48,8 @@ META:GetSet("InputIdentifiers", false--[[# as false | List<|any|>]])
 META:GetSet("AnalyzerFunction", false--[[# as false | Function]])
 META:IsSet("ArgumentsInferred", false--[[# as boolean]])
 META:IsSet("LiteralFunction", false--[[# as boolean]])
+-- a method whose self is typed by its class or contract, which does not depend on which object it is called on
+META:IsSet("TypedSelf", false--[[# as boolean]])
 META:GetSet("PreventInputArgumentExpansion", false)
 -- called with the analyzer and the arguments after a function without a body (like a c function) is called
 META:GetSet("AfterCall", false--[[# as false | function=(any, any)>()]])
@@ -173,6 +175,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	copy.PreventInputArgumentExpansion = self.PreventInputArgumentExpansion
 	copy.AfterCall = self.AfterCall
 	copy.LiteralFunction = self.LiteralFunction
+	copy.TypedSelf = self.TypedSelf
 	copy.InputModifiers = self.InputModifiers
 	copy.OutputModifiers = self.OutputModifiers
 	return copy
@@ -223,6 +226,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TFunction]]
 	copy.PreventInputArgumentExpansion = self.PreventInputArgumentExpansion
 	copy.AfterCall = self.AfterCall
 	copy.LiteralFunction = self.LiteralFunction
+	copy.TypedSelf = self.TypedSelf
 	copy.InputModifiers = self.InputModifiers
 	copy.OutputModifiers = self.OutputModifiers
 	return copy
@@ -367,6 +371,7 @@ function META.New(input--[[#: TTuple | nil]], output--[[#: TTuple | nil]])
 		UpvaluePosition = false,
 		InputIdentifiers = false,
 		LiteralFunction = false,
+		TypedSelf = false,
 		Scope = false,
 		InputModifiers = false,
 		OutputModifiers = false,

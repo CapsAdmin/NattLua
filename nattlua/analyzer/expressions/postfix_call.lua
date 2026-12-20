@@ -166,9 +166,15 @@ return {
 		-- for each of a's members
 		local args = analysis.AnalyzeExpressions(self, node.expressions)
 
-		if self_arg and self_arg.Type == "union" then
-			-- a:b() with a union calls each of them with its own b, not with all the b's there are, which can also
-			-- be one function when they are the same to the union
+		-- a:b() with a union calls each of them with its own b, not with all the b's there are. When b is one method of
+		-- them all whose self is typed by its class, what it does is the same for each of them and it is called once
+		local method = callable.Type == "union" and #callable:GetData() == 1 and callable:GetData()[1] or callable
+
+		if
+			self_arg and
+			self_arg.Type == "union" and
+			not (method.Type == "function" and method:IsTypedSelf())
+		then
 			local key = self:AnalyzeExpression(node.left.right)
 
 			for _, self_arg in ipairs(self_arg:GetData()) do

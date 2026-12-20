@@ -965,12 +965,19 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 				-- if the meta table has @SelfArgument, also create a typesystem self
 				-- so that --[[#type]] blocks see the contract type instead of the concrete value
-				if not is_type_function and arg.Type == "table" then
-					local self_arg_contract = arg:GetSelfArgument()
-					local meta = arg:GetMetaTable()
+				if not is_type_function and (arg.Type == "table" or arg.Type == "union") then
+					local self_arg_contract
 
-					if not self_arg_contract and meta and meta.Type == "table" then
-						self_arg_contract = meta:GetSelfArgument()
+					if arg.Type == "table" then
+						self_arg_contract = arg:GetSelfArgument()
+						local meta = arg:GetMetaTable()
+
+						if not self_arg_contract and meta and meta.Type == "table" then
+							self_arg_contract = meta:GetSelfArgument()
+						end
+					elseif (obj--[[# as TFunction]]):IsTypedSelf() then
+						-- a method called once for a union of the objects of its class, the self it declares is the class
+						self_arg_contract = input_signature_of(obj):GetWithNumber(1)
 					end
 
 					if self_arg_contract then

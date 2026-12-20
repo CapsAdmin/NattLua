@@ -282,6 +282,7 @@ return {
 		current_environment.PushAnalyzerEnvironment(self, "typesystem")
 		local input_signature, typed_self = analyze_arguments(self, node, obj)
 		obj:SetInputSignature(input_signature)
+		obj:SetTypedSelf(typed_self)
 		obj:SetOutputSignature(analyze_return_types(self, node, obj))
 		current_environment.PopAnalyzerEnvironment(self)
 		scopes.PopScope(self)
