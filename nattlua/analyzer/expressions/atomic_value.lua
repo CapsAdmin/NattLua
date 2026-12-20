@@ -13,6 +13,7 @@ local runtime_syntax = require("nattlua.syntax.runtime")
 local LString = require("nattlua.types.string").LString
 local LNumber = require("nattlua.types.number").LNumber
 local LNumberFromString = require("nattlua.types.number").LNumberFromString
+local integer = require("nattlua.types.integer")
 local Any = require("nattlua.types.any").Any
 local True = require("nattlua.types.symbol").True
 local False = require("nattlua.types.symbol").False
@@ -109,6 +110,9 @@ local function is_primitive(tk--[[#: Token]])
 		)
 end
 
+-- the object of each integer literal node, kept out of the node as expression_value is kept at 16 fields
+local integer_literals = setmetatable({}, {__mode = "k"})--[[# as Map<|Node, TypeObject|>]]
+
 return {
 	LookupValue = lookup_value,
 	AnalyzeAtomicValue = function(self--[[#: Analyzer]], node--[[#: Nodes["expression_value"] ]])--[[#: TypeObject]]
@@ -127,6 +131,18 @@ return {
 			if not num then
 				error_handling.Error(self, error_messages.invalid_number(str))
 				num = Number()
+			end
+
+			-- an integer literal is a constant object of the function it is in, see TInteger.Identity
+			if num.Type == "integer" and current_environment.IsRuntime(self) then
+				local obj = integer_literals[node]
+
+				if not obj then
+					obj = integer.Fresh(num)
+					integer_literals[node] = obj
+				end
+
+				return obj
 			end
 
 			return num

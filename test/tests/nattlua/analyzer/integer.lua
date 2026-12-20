@@ -178,3 +178,51 @@ analyze[[
     attest.equal(ffi.C.getd(5LL), _ as number)
     attest.equal(tonumber(ffi.C.get64(5)), _ as -9223372036854775808 .. 9223372036854775807)
 ]]
+
+-- an integer is a key of a table by identity, like a table: a literal is the object of its place in the code, an
+-- operation makes a new one each time it runs
+analyze[[
+    local t = {}
+    attest.expect_diagnostic<|"warning", "is a different key"|>
+    t[1LL] = 1
+    attest.expect_diagnostic<|"warning", "is a different key"|>
+    t[1LL] = 2
+    §assert(#variables.GetLocalOrGlobalValue(analyzer, types.LString("t")):GetData() == 2)
+    local k = 5LL
+    local u = {}
+    attest.expect_diagnostic<|"warning", "is a different key"|>
+    u[k] = 1
+    attest.expect_diagnostic<|"warning", "is a different key"|>
+    u[k] = 2
+    attest.equal(u[k], 2)
+    local a = 1LL
+    local w = {}
+    attest.expect_diagnostic<|"warning", "is a different key"|>
+    w[a + 1] = 1
+    attest.expect_diagnostic<|"warning", "is a different key"|>
+    w[a + 1] = 2
+    §assert(#variables.GetLocalOrGlobalValue(analyzer, types.LString("w")):GetData() == 2)
+    local c = {}
+    local function f(x: number)
+        attest.expect_diagnostic<|"warning", "is a different key"|>
+        c[7LL] = x
+    end
+    f(1)
+    f(2)
+    §assert(#variables.GetLocalOrGlobalValue(analyzer, types.LString("c")):GetData() == 1)
+    local ffi = require("ffi")
+    local b = {}
+    attest.expect_diagnostic<|"warning", "is a different key"|>
+    b[ffi.new("int64_t", 1)] = 1
+    attest.expect_diagnostic<|"warning", "is a different key"|>
+    b[ffi.new("int64_t", 1)] = 2
+    §assert(#variables.GetLocalOrGlobalValue(analyzer, types.LString("b")):GetData() == 2)
+]]
+
+-- the lua library takes no integers
+analyze[[
+    attest.equal(tostring(5LL), "5LL")
+    attest.equal(tonumber(9007199254740993LL), 9007199254740992)
+]]
+analyze([[math.floor(5LL)]], "5LL does not match number")
+analyze([[local s = "a" .. 1LL]], "is not a valid binary operation")

@@ -325,10 +325,10 @@ function cparser.box(T, ...)
 
 	if value and value.Type == "tuple" then value = value:GetWithNumber(1) end
 
-	-- what is made without a value is zero
-	if not value then return integer.ConvertTo(LNumber(0), ctype) end
+	-- a box is a new object each time it is made, see TInteger.Identity
+	if not value then return integer.Fresh(integer.ConvertTo(LNumber(0), ctype)) end
 
-	return integer.ConvertTo(value, ctype) or integer.Integer(ctype)
+	return integer.Fresh(integer.ConvertTo(value, ctype) or integer.Integer(ctype))
 end
 
 function cparser.typeof(cdecl, ...)

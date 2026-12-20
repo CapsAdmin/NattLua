@@ -79,6 +79,10 @@ local function newindex_table(
 		end
 	end
 
+	if key.Type == "integer" and current_environment.IsRuntime(analyzer) then
+		error_handling.Warning(analyzer, error_messages.integer_key(key))
+	end
+
 	-- a class type is what values of it are, a write to it is a write to such a value, which can't add to
 	-- or change what the class is. What is written is known where it is written
 	if current_environment.IsRuntime(analyzer) and obj:IsClassType() then

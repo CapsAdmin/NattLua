@@ -13,6 +13,7 @@ local error_handling = require("nattlua.analyzer.base.error_handling")
 local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
 local Union = require("nattlua.types.union").Union
 local shared = require("nattlua.types.shared")
+local integer = require("nattlua.types.integer")
 local Nil = require("nattlua.types.symbol").Nil
 local error_messages = require("nattlua.error_messages")
 local variables = require("nattlua.analyzer.base.variables")
@@ -84,6 +85,10 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Nodes["expression_pr
 
 			if res then return res end
 		elseif num then
+			if r.Type == "integer" and current_environment.IsRuntime(analyzer) then
+				return integer.Fresh(num:PrefixOperator(op))
+			end
+
 			return num:PrefixOperator(op)
 		elseif r.Type == "any" then
 			return r
@@ -94,6 +99,10 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Nodes["expression_pr
 
 			if res then return res end
 		elseif num then
+			if r.Type == "integer" and current_environment.IsRuntime(analyzer) then
+				return integer.Fresh(num:PrefixOperator(op))
+			end
+
 			return num:PrefixOperator(op)
 		elseif r.Type == "any" then
 			return r

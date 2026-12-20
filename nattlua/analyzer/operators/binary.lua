@@ -466,7 +466,13 @@ function Binary(
 
 		if res then return res end
 	elseif ARITHMETIC_OPS[op] then
-		if with_integer(l, r) then return integer.BinaryOperator(l, r, op) end
+		if with_integer(l, r) then
+			local res, err = integer.BinaryOperator(l, r, op)
+
+			if res and current_environment.IsRuntime(self) then return integer.Fresh(res) end
+
+			return res, err
+		end
 
 		do -- arithmetic can be coerced to a number
 			local cl, cr = coerce_number(l, r)

@@ -443,6 +443,16 @@ function error_messages.too_few_arguments()--[[#: Reason]]
 	return {"too few arguments"}
 end
 
+function error_messages.integer_key(key--[[#: any]])--[[#: Reason]]
+	return {
+		"the key ",
+		key,
+		" is a cdata object and not a value, an other ",
+		key,
+		" is a different key",
+	}
+end
+
 function error_messages.untyped_argument()--[[#: Reason]]
 	return {"argument is untyped"}
 end

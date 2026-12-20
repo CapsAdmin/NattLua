@@ -97,6 +97,14 @@ function META:GetOrigin()--[[#: TTable]]
 end
 
 -- the entries of an instance are those of its type until it is written to, see NewInstance
+-- what the literal_data_cache keeps a key under: its hash, or the object of an integer that is a key by identity (see
+-- TInteger.Identity), which is found only by itself
+local function cache_key(key--[[#: TBaseType]])--[[#: any]]
+	if key.Type == "integer" and key.Identity then return key end
+
+	return key.Hash
+end
+
 local function own_data(self--[[#: TTable]])
 	if not self.shared_data then return end
 
@@ -107,7 +115,9 @@ local function own_data(self--[[#: TTable]])
 		local entry = {key = keyval.key, val = keyval.val}
 		data[i] = entry
 
-		if keyval.key.Hash then literal_data_cache[keyval.key.Hash] = entry end
+		local ck = cache_key(keyval.key)
+
+		if ck then literal_data_cache[ck] = entry end
 	end
 
 	self.Data = data
@@ -565,12 +575,16 @@ local function write_cache(
 	key--[[#: TBaseType]],
 	val--[[#: {key = TBaseType, val = TBaseType} | nil]]
 )
-	if key.Hash then self.literal_data_cache[key.Hash] = val end
+	local ck = cache_key(key)
+
+	if ck then self.literal_data_cache[ck] = val end
 end
 
 local function read_cache(self--[[#: TTable]], key--[[#: TBaseType]])
-	if key.Hash then
-		local val = self.literal_data_cache[key.Hash]
+	local ck = cache_key(key)
+
+	if ck then
+		local val = self.literal_data_cache[ck]
 
 		if val then return val end
 
@@ -610,7 +624,9 @@ local function is_other_literal_key(key--[[#: TBaseType]], other--[[#: TBaseType
 end
 
 local function read_cache_no_error(self--[[#: TTable]], key--[[#: TBaseType]])
-	if key.Hash then return self.literal_data_cache[key.Hash] end
+	local ck = cache_key(key)
+
+	if ck then return self.literal_data_cache[ck] end
 
 	return nil
 end
@@ -849,7 +865,11 @@ function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]
 
 		-- a literal key that missed the cache can't equal or be a subset of another literal key, and comparing them gives
 		-- no reason worth keeping (see is_informative_reason)
-		if keyval and not (skip_literals and is_other_literal_key(key, keyval.key)) then
+		if
+			keyval and
+			not (skip_literals and is_other_literal_key(key, keyval.key)) and
+			not (key.Type == "integer" and key.Identity and keyval.key.Type == "integer" and keyval.key.Identity)
+		then
 
 			local ok, reason
 
@@ -1297,7 +1317,9 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 		local entry = {key = k, val = v}--[[# as any]]
 		d[i] = entry
 
-		if k.Hash then literal_data_cache[k.Hash] = entry end
+		local ck = cache_key(k)
+
+		if ck then literal_data_cache[ck] = entry end
 	end
 
 	-- the metatable is also copied if it is part of what is copied, as it is for a class and the self type of it
@@ -1385,7 +1407,9 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TTable]]
 		local entry = {key = k, val = v}--[[# as any]]
 		d[i] = entry
 
-		if k.Hash then literal_data_cache[k.Hash] = entry end
+		local ck = cache_key(k)
+
+		if ck then literal_data_cache[ck] = entry end
 	end
 
 	-- the metatable is also copied if it is part of what is copied, as it is for a class and the self type of it

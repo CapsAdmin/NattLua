@@ -27,6 +27,9 @@ META:GetSet("Min", false--[[# as any]])
 META:GetSet("Max", false--[[# as any]])
 META:GetSet("CType", "int64"--[[# as CType]])
 META:GetSet("Hash", ""--[[# as string]])
+-- a key of a table is the cdata object in luajit, not its value. An integer of runtime code is an object of its own
+-- (Identity): a literal is the one of its place in the code, an operation or a box makes a new one each time it runs
+META:GetSet("Identity", false--[[# as boolean]])
 -- the ffi is only there in LuaJIT, without it 42LL is read as a number
 local ffi = _G.jit and require("ffi")--[[# as any]]
 local bounds = {}--[[# as {[CType] = {[1] = any, [2] = any}}]]
@@ -98,6 +101,7 @@ function META.New(ctype--[[#: CType]], min--[[#: any]], max--[[#: any]])
 		Upvalue = false,
 		DerivedKey = false,
 		Hash = compute_hash(ctype, min, max),
+		Identity = false,
 	}
 end
 
@@ -179,7 +183,18 @@ function META:CopyLiteralness(obj--[[#: TBaseType]])--[[#: TInteger]]
 end
 
 function META:Copy()--[[#: TInteger]]
-	return META.New(self.CType, self.Min, self.Max)
+	local copy = META.New(self.CType, self.Min, self.Max)
+	copy.Identity = self.Identity
+	return copy
+end
+
+-- obj as a new object of its own, see Identity
+local function Fresh(obj--[[#: TBaseType]])--[[#: TBaseType]]
+	if obj.Type ~= "integer" then return obj end
+
+	local copy = META.New(obj.CType, obj.Min, obj.Max)
+	copy.Identity = true
+	return copy
 end
 
 function META:GetHashForMutationTracking()
@@ -658,4 +673,5 @@ return {
 	Compare = META.Compare,
 	NarrowBy = META.NarrowBy,
 	ConvertTo = META.ConvertTo,
+	Fresh = Fresh,
 }
