@@ -695,6 +695,24 @@ local function by_depth(a--[[#: {depth = number, path = any, obj = TypeObject}]]
 	return a.depth < b.depth
 end
 
+-- a value in values of the same type as own that own is a subset of or the other way around
+local function like_value_of_type(own--[[#: TypeObject]], own_type--[[#: TypeObject]], values--[[#: List<|TypeObject|>]])--[[#: TypeObject | nil]]
+	for _, value in ipairs(values) do
+		if
+			value.Type == "table" and
+			value:GetContract() == own_type and
+			(
+				shared.IsValueSubsetOf(own, value) or
+				shared.IsValueSubsetOf(value, own)
+			)
+		then
+			return value
+		end
+	end
+
+	return nil
+end
+
 -- what the refinement says of the paths it has is written over what they are. A field is written to each
 -- of the tables that the path it is of can be, as the values of it that the field of that table can be
 local function apply(
@@ -823,17 +841,24 @@ local function apply(
 							if found then
 								kept:AddType(own)
 							else
-								for _, value in ipairs(values) do
-									if shared.IsValueSubsetOf(own, value) then
-										kept:AddType(own)
+								-- a value of a type is like a value of the same type, and seldom like the others, which
+								-- are many in a union of the kinds of a class
+								local own_type = own.Type == "table" and own:GetContract()
+								local value = own_type and like_value_of_type(own, own_type, values)
 
-										break
-									elseif shared.IsValueSubsetOf(value, own) then
-										-- string narrowed to "a" is "a"
-										kept:AddType(value)
+								if not value then
+									for _, v in ipairs(values) do
+										if shared.IsValueSubsetOf(own, v) or shared.IsValueSubsetOf(v, own) then
+											value = v
 
-										break
+											break
+										end
 									end
+								end
+
+								if value then
+									-- string narrowed to "a" is "a"
+									kept:AddType(shared.IsValueSubsetOf(own, value) and own or value)
 								end
 							end
 						end
