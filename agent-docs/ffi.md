@@ -24,6 +24,7 @@ The ffi model is in `nattlua/definitions/lua/ffi.nlua` (the typed `ffi` library)
 - `42LL`, `42ULL`, `int64_t` / `uint64_t`, and `long`, `size_t`, `ssize_t`, `intptr_t`, `ptrdiff_t` when they are 64 bit in the LuaJIT that runs the analyzer, are integers (`nattlua/types/integer.lua`, Type `"integer"`): cdata and never numbers, with exact bounds that are cdata. Literal arithmetic runs on real cdata, so it is what LuaJIT gives. A field, element or return of such a type is an integer, and what is written to it is converted (`integer.ConvertTo`).
 - A box (`ffi.new`, `ffi.cast`, a ctype call) of an integer type is an integer of that CType even when it is narrower than 64 bits: `ffi.new("uint8_t", 300)` is `uint8_t(44)`. Arithmetic and comparisons of any box, a box of a double or an `int` too, are those of an int64 of the truncated value, and a narrow box is a subset of `int64_t`.
 - A number argument of a C function takes a number, an integer or a box.
+- An integer is a table key by identity, as in LuaJIT (`TInteger.Identity`): a literal in runtime code is the object of its node, an operation or a box is a new object each time, a variable keeps its object. Writing one as a key is a warning.
 - What C gives back (a field, an element, a return of a function or a function pointer) is a Lua number or boolean, a cdata for what is not, and nothing for `void`.
 - A maybe-nil value written to a field drops the nil; only a certain nil is an error. A maybe-NULL dereference would be a diagnostic in a strict mode, which does not exist yet.
 
