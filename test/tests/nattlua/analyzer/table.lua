@@ -1527,13 +1527,18 @@ analyze[[
     attest.equal<|U[0 .. 300], string|>
 ]]
 analyze[[
-    -- literal keys that are every number of a range cover it, one that is missing does not
+    -- a range is every number in it, so keys that are whole numbers do not cover it, a key between them is nil
     local map = {}
     local function a() return 1 end
     for i = 0, 255 do map[i] = a end
     local function byte(): 0 .. 255 return 1 end
-    attest.equal(map[byte()], a)
-    map[byte()]()
+    attest.equal(map[byte()], _ as nil | a)
+    attest.equal(map[_ as 0.5 .. 1.5], _ as nil | a)
+
+    -- ranges that are keys cover it when they have all of it between them
+    local type R = {[0 .. 1] = string, [1 .. 3] = number, [3.5 .. 4] = boolean}
+    attest.equal<|R[0 .. 3], number | string|>
+    attest.equal<|R[0 .. 4], nil | boolean | number | string|>
 
     local partial = {}
     for i = 0, 254 do partial[i] = "x" end

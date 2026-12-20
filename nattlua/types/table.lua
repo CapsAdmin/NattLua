@@ -17,9 +17,10 @@ local current_environment = require("nattlua.analyzer.base.current_environment")
 local table_sort = require("nattlua.other.sort")
 local Any = require("nattlua.types.any").Any
 local shared = require("nattlua.types.shared")
-local math_abs = math.abs
 local math_huge = math.huge
 local MAX_TABLE_LENGTH = require("nattlua.types.number").MAX_TABLE_LENGTH
+local NextAbove = require("nattlua.types.number").NextAbove
+local NextBelow = require("nattlua.types.number").NextBelow
 local META = require("nattlua.types.base")()
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 -- a type of any kind, which the code tells apart by its Type
@@ -946,6 +947,10 @@ function META:SetExplicit(key--[[#: TBaseType]], val--[[#: TBaseType]])--[[#: (t
 	return true
 end
 
+local function by_min(a--[[#: {[1] = number, [2] = number}]], b--[[#: {[1] = number, [2] = number}]])
+	return a[1] < b[1]
+end
+
 function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason)]]
 	if
 		key.Type == "string" and
@@ -1052,84 +1057,70 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 	if key.Type == "range" then
 		local union = Union()
 		local min, max = key:GetMin(), key:GetMax()
-		local len = math_abs(min - max)
-		local source = key.LengthSourceTable
-		local is_bounded = source and source == self
-
+		local is_bounded = key.LengthSourceTable and key.LengthSourceTable == self
 		-- a range as large as a length can be is as unbounded as 1 .. inf, it is what a length or a loop counter is
-		-- when its end is not known
+		-- when its end is not known, and what is known of a table is not all of its keys
 		local is_infinite = min <= -MAX_TABLE_LENGTH or max >= MAX_TABLE_LENGTH
+		-- the range is every number in it, and not only the whole ones, so it is covered by keys that are ranges
+		-- that have all of it, or by a key that is any number
+		local covered = false
+		local spans = {}
 
-		-- too many keys to look up one by one, so it is what every key that can be in the range has
-		if is_infinite or len > 100 then
-			local covered = false
-			-- literal keys that are every whole number of the range cover it too, like a table filled in a loop
-			local literal_keys = {}
-			local literal_count = 0
+		for _, keyval in ipairs(self.Data) do
+			local overlaps = false
 
-			for _, keyval in ipairs(self.Data) do
-				local overlaps = false
+			-- a key that is one of several numbers, like the size of an array that is not known, is each of them
+			for _, k in ipairs(keyval.key.Type == "union" and keyval.key:GetData() or {keyval.key}) do
+				if k.Type == "number" then
+					if k:IsLiteral() then
+						local n = k:GetData()--[[# as number]]
 
-				-- a key that is one of several numbers, like the size of an array that is not known, is each of them
-				for _, k in ipairs(keyval.key.Type == "union" and keyval.key:GetData() or {keyval.key}) do
-					if k.Type == "number" then
-						if k:IsLiteral() then
-							local n = k:GetData()--[[# as number]]
-
-							if n >= min and n <= max then
-								overlaps = true
-
-								if n % 1 == 0 and not literal_keys[n] then
-									literal_keys[n] = true
-									literal_count = literal_count + 1
-								end
-							end
-						else
+						if n >= min and n <= max then
 							overlaps = true
-							covered = true
+							table.insert(spans, {n, n})
 						end
-					elseif k.Type == "range" then
-						if k:GetMin() <= max and k:GetMax() >= min then overlaps = true end
-
-						if k:GetMin() <= min and k:GetMax() >= max then covered = true end
+					else
+						overlaps = true
+						covered = true
 					end
-				end
-
-				if overlaps then
-					local val = keyval.val
-
-					-- Strip nil from the value when access is bounded by #table
-					if is_bounded and val.Type == "union" and val:IsNil() then
-						val = val:Copy()
-						val:RemoveType(Nil())
+				elseif k.Type == "range" then
+					if k:GetMin() <= max and k:GetMax() >= min then
+						overlaps = true
+						table.insert(spans, {k:GetMin(), k:GetMax()})
 					end
-
-					union:AddType(val)
+				elseif k.Type == "any" then
+					overlaps = true
+					covered = true
 				end
 			end
 
-			if not is_infinite and min % 1 == 0 and literal_count == max - min + 1 then covered = true end
+			if overlaps then
+				local val = keyval.val
 
-			-- an infinite range is never covered, what is known of a table is not all of its keys
-			if not is_bounded and (is_infinite or not covered) then union:AddType(Nil()) end
+				-- Strip nil from the value when access is bounded by #table
+				if is_bounded and val.Type == "union" and val:IsNil() then
+					val = val:Copy()
+					val:RemoveType(Nil())
+				end
 
-			return union
+				union:AddType(val)
+			end
 		end
 
-		for i = min, max do
-			local res, reason = self:Get(LNumber(i))
+		if not covered and spans[1] then
+			table.sort(spans, by_min)
+			local reached = NextBelow(min)
 
-			if not res then res = Nil() end
+			for _, span in ipairs(spans) do
+				if span[1] > NextAbove(reached) then break end
 
-			if is_bounded and res and res.Type == "union" then
-				res = res:Copy()
-				res:RemoveType(Nil())
-			elseif is_bounded and res and res.Type == "symbol" and res:GetData() == nil then
-				res = nil
+				if span[2] > reached then reached = span[2] end
 			end
 
-			if res then union:AddType(res) end
+			covered = reached >= max
 		end
+
+		if not is_bounded and (is_infinite or not covered) then union:AddType(Nil()) end
 
 		return union
 	end
