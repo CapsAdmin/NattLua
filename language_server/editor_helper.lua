@@ -27,6 +27,7 @@ local Code = require("nattlua.code").New
 local Lexer = require("nattlua.lexer.lexer").New
 local Emitter = require("nattlua.emitter.emitter").New
 local node_results = require("nattlua.analyzer.base.node_results")
+local parameter_inference = require("nattlua.analyzer.parameter_inference")
 local BuildBaseEnvironment = require("nattlua.base_environment").BuildBaseEnvironment
 local LString = require("nattlua.types.string").LString
 local Number = require("nattlua.types.number").Number
@@ -1848,6 +1849,27 @@ do
 
 		return scopes
 	end
+end
+
+-- the untyped parameters of the functions of the document and what they can be typed as, see parameter_inference.lua
+function META:InferParameterTypes(path--[[#: string]])--[[#: List<|any|>]]
+	if not self:EnsureAnalyzed(path) then return {} end
+
+	local analyzer = self:GetAnalyzerOf(path)
+	local data = self:GetFile(path)
+
+	if not analyzer or not data.tokens[1] then return {} end
+
+	local root = (data.tokens[1]--[[# as Token]]).parent
+
+	-- the root of the document, a document that is imported is under the node that imports it
+	while root and not root:GetOwnCode() do
+		root = root.parent
+	end
+
+	if not root then return {} end
+
+	return parameter_inference.New(analyzer):InferFile(root)
 end
 
 function META:GetCode(path--[[#: string]])--[[#: Code]]

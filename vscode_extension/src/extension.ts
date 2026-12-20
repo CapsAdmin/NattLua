@@ -126,6 +126,18 @@ export async function activate(context: ExtensionContext) {
     window.setStatusBarMessage("NattLua: checking " + document.fileName, checkDocument(document, checkOutput));
   };
 
+  // the server offers it as a source action, which is applied without the menu of source actions
+  const inferParameterTypes = async () => {
+    const document = documentOfEditor();
+
+    if (!document || !running.matches(document)) {
+      window.showInformationMessage("NattLua: open a nattlua or lua file to infer the types of its parameters.");
+      return;
+    }
+
+    await commands.executeCommand("editor.action.sourceAction", { kind: "source.inferParameterTypes", apply: "first" });
+  };
+
   const restart = async () => {
     await running.restart();
   };
@@ -138,12 +150,14 @@ export async function activate(context: ExtensionContext) {
     commands.registerCommand("nattlua.restartServer", restart),
     commands.registerCommand("nattlua.showOutput", showOutput),
     commands.registerCommand("nattlua.checkFile", checkFile),
+    commands.registerCommand("nattlua.inferParameterTypes", inferParameterTypes),
     commands.registerCommand("nattlua.showMenu", async () => {
       const choice = await window.showQuickPick(
         [
           { label: "$(debug-restart) Restart Server", run: restart },
           { label: "$(output) Show Output", run: showOutput },
           { label: "$(checklist) Check Current File", run: checkFile },
+          { label: "$(symbol-parameter) Infer Parameter Types", run: inferParameterTypes },
           { label: "$(settings-gear) Settings", run: async () => void (await commands.executeCommand("workbench.action.openSettings", "nattlua")) },
         ],
         { placeHolder: "NattLua" },

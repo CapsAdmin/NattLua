@@ -152,6 +152,11 @@
         "category": "NattLua"
       },
       {
+        "command": "nattlua.inferParameterTypes",
+        "title": "Infer Parameter Types",
+        "category": "NattLua"
+      },
+      {
         "command": "nattlua.showMenu",
         "title": "Show Menu",
         "category": "NattLua"
@@ -161,6 +166,10 @@
       "commandPalette": [
         {
           "command": "nattlua.checkFile",
+          "when": "editorLangId == nattlua || editorLangId == lua"
+        },
+        {
+          "command": "nattlua.inferParameterTypes",
           "when": "editorLangId == nattlua || editorLangId == lua"
         }
       ]

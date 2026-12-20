@@ -1106,6 +1106,57 @@ test("the code action removes what is not used, from the diagnostics that say it
 	end)
 end)
 
+test("untyped parameters get the types their body uses them as from a source action and from quick fixes", function()
+	session(function(client)
+		local text = "local function f(num, name)\n\treturn math.floor(num + 5), name:upper()\nend\n"
+		local document = open(client, "main.lua", text)
+		local actions, err = client:Request(
+			"textDocument/codeAction",
+			{
+				textDocument = {uri = document.uri},
+				range = {start = {line = 0, character = 0}, ["end"] = {line = 0, character = 0}},
+				context = {diagnostics = {}, only = {"source.inferParameterTypes"}, triggerKind = 1},
+			}
+		)
+		assert(not err, json_of(err))
+		assert(#actions == 1, json_of(actions))
+		local edits = actions[1].edit.changes[document.uri]
+
+		for _, edit in ipairs(edits) do
+			A.TextEdit(edit)
+		end
+
+		equal(
+			A.ApplyEdits(text, edits),
+			"local function f(num--[[#: number]], name--[[#: string]])\n\treturn math.floor(num + 5), name:upper()\nend\n"
+		)
+		local untyped
+
+		for _, diagnostic in ipairs(document.diagnostics) do
+			if diagnostic.message == "argument is untyped" and diagnostic.range.start.character == 17 then
+				untyped = diagnostic
+			end
+		end
+
+		assert(untyped, "no warning of the untyped parameter: " .. json_of(document.diagnostics))
+		local actions, err = client:Request(
+			"textDocument/codeAction",
+			{
+				textDocument = {uri = document.uri},
+				range = untyped.range,
+				context = {diagnostics = {untyped}, triggerKind = 2},
+			}
+		)
+		assert(not err, json_of(err))
+		assert(#actions == 1 and actions[1].kind == "quickfix", json_of(actions))
+		equal(actions[1].title, "Annotate num as number")
+		equal(
+			A.ApplyEdits(text, actions[1].edit.changes[document.uri]),
+			"local function f(num--[[#: number]], name)\n\treturn math.floor(num + 5), name:upper()\nend\n"
+		)
+	end)
+end)
+
 local function labels_of(result)
 	local labels = {}
 

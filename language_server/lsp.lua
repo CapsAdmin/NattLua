@@ -10,6 +10,7 @@ local b64 = require("language_server.base64")
 local json = require("language_server.json")
 local EditorHelper = require("language_server.editor_helper")
 local node_results = require("nattlua.analyzer.base.node_results")
+local parameter_inference = require("nattlua.analyzer.parameter_inference")
 local formating = require("nattlua.other.formating")
 local path = require("nattlua.other.path")
 local table_print = require("nattlua.other.table_print").print
@@ -613,7 +614,7 @@ lsp.methods["initialize"] = function(params--[[#: Params]])
 				triggerCharacters = {"(", ","},
 			},
 			codeActionProvider = {
-				codeActionKinds = {"quickfix", "source.fixAll.unusedImports"},
+				codeActionKinds = {"quickfix", "source.fixAll.unusedImports", "source.inferParameterTypes"},
 			},
 			documentFormattingProvider = true,
 		},
@@ -653,11 +654,24 @@ lsp.methods["workspace/didChangeWatchedFiles"] = function(params--[[#: Params]])
 		editor_helper:ChangedOnDisk(to_fs_path(change.uri), change.type ~= 2)
 	end
 end
+-- the edit that writes the type of a parameter after it, a comment in a .lua file
+local function parameter_annotation_edit(path--[[#: string]], inference--[[#: any]])--[[#: {range = LspRange, newText = string}]]
+	local position = get_range(editor_helper:GetCode(path), inference.parameter:GetStartStop())["end"]
+	return {
+		range = {start = position, ["end"] = position},
+		newText = parameter_inference.AnnotationText(inference, path:sub(-4) == ".lua"),
+	}
+end
+
 lsp.methods["textDocument/codeAction"] = function(params--[[#: Params]])
 	local actions = {}
 	local has_unused = false
+	local untyped = {}
+	local path = to_fs_path(params.textDocument.uri)
 
 	for _, diagnostic in ipairs(params.context.diagnostics) do
+		if diagnostic.message == "argument is untyped" then table.insert(untyped, diagnostic) end
+
 		if diagnostic.tags then
 			for _, tag in ipairs(diagnostic.tags) do
 				if tag == 1 then
@@ -669,11 +683,10 @@ lsp.methods["textDocument/codeAction"] = function(params--[[#: Params]])
 		end
 	end
 
-	local path = has_unused and to_fs_path(params.textDocument.uri)
 	-- a file that can't be read has no code to remove from
-	local code = path and editor_helper:GetCurrentContent(path)
+	local code = has_unused and editor_helper:GetCurrentContent(path)
 
-	if path and code then
+	if code then
 		local new_code = editor_helper:Format(code, path, {remove_unused = true})
 
 		if new_code ~= code then
@@ -695,6 +708,73 @@ lsp.methods["textDocument/codeAction"] = function(params--[[#: Params]])
 							},
 						},
 					},
+				}
+			)
+		end
+	end
+
+	-- the kinds that are asked for, all of them when it does not say
+	local function asked(kind--[[#: string]])--[[#: boolean]]
+		local only = params.context.only
+
+		if not only then return true end
+
+		for _, prefix in ipairs(only) do
+			if kind == prefix or kind:sub(1, #prefix + 1) == prefix .. "." then return true end
+		end
+
+		return false
+	end
+
+	-- inferring is done for a request, not for each move of the cursor (triggerKind 2 is automatic)
+	local infer_all = params.context.triggerKind ~= 2 and asked("source.inferParameterTypes")
+	local inferences = (
+			infer_all or
+			untyped[1] and
+			asked("quickfix")
+		) and
+		editor_helper:InferParameterTypes(path) or
+		{}
+
+	for _, diagnostic in ipairs(untyped) do
+		for _, inference in ipairs(inferences) do
+			local start = get_range(editor_helper:GetCode(path), inference.parameter:GetStartStop()).start
+
+			if
+				inference.type and
+				start.line == diagnostic.range.start.line and
+				start.character == diagnostic.range.start.character
+			then
+				table.insert(
+					actions,
+					{
+						title = "Annotate " .. inference.name .. " as " .. parameter_inference.TypeToString(inference.type),
+						kind = "quickfix",
+						diagnostics = {diagnostic},
+						isPreferred = true,
+						edit = {changes = {[params.textDocument.uri] = {parameter_annotation_edit(path, inference)}}},
+					}
+				)
+
+				break
+			end
+		end
+	end
+
+	if infer_all then
+		local edits = {}
+
+		for _, inference in ipairs(inferences) do
+			if inference.type then table.insert(edits, parameter_annotation_edit(path, inference)) end
+		end
+
+		if edits[1] then
+			table.insert(
+				actions,
+				{
+					title = "Infer the types of untyped parameters (" .. #edits .. ")",
+					kind = "source.inferParameterTypes",
+					edit = {changes = {[params.textDocument.uri] = edits}},
 				}
 			)
 		end
