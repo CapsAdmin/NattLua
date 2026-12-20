@@ -806,17 +806,34 @@ local function apply(
 					if has_any(field) then
 						kept = obj
 					else
+						local values = members(obj)
+
 						for _, own in ipairs(members(field)) do
-							for _, value in ipairs(members(obj)) do
-								if own == value or shared.IsValueSubsetOf(own, value) then
-									kept:AddType(own)
+							local found = false
+
+							-- the same table is often in both, and comparing it with the others before it is most of the work
+							for _, value in ipairs(values) do
+								if own == value then
+									found = true
 
 									break
-								elseif shared.IsValueSubsetOf(value, own) then
-									-- string narrowed to "a" is "a"
-									kept:AddType(value)
+								end
+							end
 
-									break
+							if found then
+								kept:AddType(own)
+							else
+								for _, value in ipairs(values) do
+									if shared.IsValueSubsetOf(own, value) then
+										kept:AddType(own)
+
+										break
+									elseif shared.IsValueSubsetOf(value, own) then
+										-- string narrowed to "a" is "a"
+										kept:AddType(value)
+
+										break
+									end
 								end
 							end
 						end
