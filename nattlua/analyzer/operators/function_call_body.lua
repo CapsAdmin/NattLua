@@ -1083,6 +1083,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	-- typing the parameters is where typing code starts, so a parameter that is still ref any is warned about,
 	-- unless it is _, which is not used
 	if
+		self.config.warn_untyped_arguments ~= false and
 		not (obj--[[# as TFunction]]):IsArgumentsInferred() and
 		function_node.identifiers
 	then

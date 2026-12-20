@@ -837,6 +837,16 @@ test("an untyped parameter of a function with typed ones is warned about, except
 	equal(d.text, "b")
 end)
 
+test("untyped parameters are not warned about when warn_untyped_arguments is false", function()
+	local diagnostics = diagnose([=[
+		local function f(a, b)
+			return a
+		end
+		f(1, 2)
+	]=], {analyzer = {warn_untyped_arguments = false}})
+	equal(#diagnostics, 0)
+end)
+
 test("a callback that gets its parameter types from where it is passed is not warned about", function()
 	local diagnostics = diagnose[=[
 		local function apply(f: function=(number)>(number), n: number)

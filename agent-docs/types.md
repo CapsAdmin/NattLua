@@ -18,7 +18,7 @@ Types are written natively in `.nlua` files and in `--[[# ]]` comments in `.lua`
 - `local type T = deferred` declares `T` before what it is (also `type a.T`); `type T = ...` later says what it is, also to what was made with it before
 - `T ~ nil` removes from a union, `x as T` asserts, `keysof<|T|>` is the union of a table type's keys
 - `ref` on a parameter keeps the argument's exact type instead of widening it
-- A parameter without a type is `ref any`: each call gives it what it is called with, and the calls do not change the signature. A contract the function is given to (a typed callback parameter or field) types it instead. It is warned about, as typing parameters is where typing code starts, except `_`
+- A parameter without a type is `ref any`: each call gives it what it is called with, and the calls do not change the signature. A contract the function is given to (a typed callback parameter or field) types it instead. It is warned about, as typing parameters is where typing code starts, except `_`; the analyzer config `warn_untyped_arguments = false` turns that off
 
 ## Methods and self
 
