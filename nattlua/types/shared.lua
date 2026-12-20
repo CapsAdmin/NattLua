@@ -829,6 +829,17 @@ function is_subset_of(
 					b.literal_data_cache[a_val.Hash] ~= nil or
 					false
 
+				-- the same table is often in both, and comparing it with the others before it is most of the work
+				if not found then
+					for _, obj in ipairs(b_data) do
+						if obj == a_val then
+							found = true
+
+							break
+						end
+					end
+				end
+
 				if not found then
 					for i, obj in ipairs(b_data) do
 						local ok, reason = shared.IsSubsetOf(a_val, obj, visited)
