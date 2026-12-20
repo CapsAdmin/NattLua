@@ -12,7 +12,7 @@ Types are written natively in `.nlua` files and in `--[[# ]]` comments in `.lua`
 
 - Primitives: `number`, `string`, `boolean`, `nil`, `any`; literals: `"hello"`, `42`, `true`
 - Unions `number | string | nil`, ranges `1 .. 100`, `1 .. inf`, `-inf .. inf`, Lua pattern strings `$"FOO_.-"`
-- Functions: `function=(a: number, ...any)>(boolean, string)`; a union of function types is a set of overloads
+- Functions: `function=(a: number, ...any)>(boolean, string)`; a union of function types is a set of overloads: a call takes the first one whose parameters the arguments fit (analyzer functions included), an argument that is a union is split into its members when no overload takes it whole, and the set fits a function type when one of its overloads does
 - Tables: `{foo = number}`, `{[string] = number}`, lists `{[1 .. inf] = string | nil}`; `self` inside a table type is the table itself (`{value = number, children = self}`)
 - Generic types are type functions: `local function List<|T: any|> return {[1 .. inf] = T | nil} end`, used as `List<|number|>`. One that calls itself with the same arguments (`Tree<|T|>` inside `Tree`) gets what that call returns
 - `local type T = deferred` declares `T` before what it is (also `type a.T`); `type T = ...` later says what it is, also to what was made with it before
