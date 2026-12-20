@@ -946,18 +946,18 @@ do
 end
 
 do
-	local function length_split(str: string, len: (1 .. inf))
+	local function length_split(str: string, len: (1 .. max))
 		assert(len > 0)
 		local str_len = #str
-		attest.equal(str_len, _  as 0 .. inf)
+		attest.equal(str_len, _  as 0 .. max)
 
 		if str_len >= len then
 			local tbl = {}
 			local max = math.floor(str_len / len)
-			attest.equal(str_len, _  as 1 .. inf)
+			attest.equal(str_len, _  as 1 .. max)
 
 			for i = 0, max do
-				attest.equal(i, _  as 0 .. inf)
+				attest.equal(i, _  as 0 .. max)
 				local left = i * len + 1
 				local right = left + len - 1
 				attest.equal(left, _  as 1 .. inf)
@@ -977,7 +977,7 @@ do
 	end
 
 	-- the loop can add any number of them
-	attest.equal(length_split("abc", 3), _ as { [1 .. inf] = nil | string } | { [1] = string })
+	attest.equal(length_split("abc", 3), _ as { [1 .. max] = nil | string } | { [1] = string })
 end
 
 ]]

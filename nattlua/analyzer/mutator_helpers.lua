@@ -13,6 +13,7 @@ local type_values = require("nattlua.analyzer.type_values")
 local shared = require("nattlua.types.shared")
 local LNumber = require("nattlua.types.number").LNumber
 local LNumberRange = require("nattlua.types.range").LNumberRange
+local MAX = require("nattlua.types.number").MAX
 local mutator_helpers = {}
 local get_array_length--[[#: function=(any, any)>(any)]]
 
@@ -32,9 +33,9 @@ function mutator_helpers.GetArrayLengthFromTable(self--[[#: Analyzer]], tbl)
 		local literal_len = len.Type == "number" and len:GetData()
 
 		if literal_len then
-			return LNumberRange(literal_len, math.huge)
+			return LNumberRange(literal_len, MAX)
 		elseif len.Type == "range" then
-			return LNumberRange(len:GetMin(), math.huge)
+			return LNumberRange(len:GetMin(), MAX)
 		end
 	end
 

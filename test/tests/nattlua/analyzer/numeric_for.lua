@@ -5,14 +5,14 @@ analyze[[
 ]]
 analyze[[
     for i = 1, _ as number do
-        attest.equal(i, _ as 1..inf)
+        attest.equal(i, _ as 1..max)
     end
 ]]
 analyze[[
     --for i = 1, number is an uncertain scope
     local a = 0
     for i = 1, _ as number do
-        attest.equal(i, _ as 1..inf)
+        attest.equal(i, _ as 1..max)
         a = 1
     end
     attest.equal(a, _ as 0 | number)
@@ -162,7 +162,7 @@ analyze[[
     local type called = false
 
     for i = 1, #(_  as string) do
-        attest.equal(i, _  as 1 .. inf)
+        attest.equal(i, _  as 1 .. max)
         type called = true
     end
 
@@ -179,4 +179,16 @@ analyze[[
 analyze[[
     for i = 1, 10, 1 do
     end
+]]
+
+-- the loop variable is between the start and the limit, whichever way it counts, and a step that is not huge never
+-- reaches inf
+analyze[[
+    local n = _ as number
+    for i = 10, n, -1 do attest.equal(i, _ as -max .. 10) end
+    for i = 1, math.huge do attest.equal(i, _ as 1 .. max) end
+    local m = _ as 1 .. 5
+    for i = 1, m do attest.equal(i, _ as 1 .. 5) end
+    for i = 1, 10, _ as number do attest.equal(i, _ as 1 .. 10) end
+    for i = 1, n, _ as number do attest.equal(i, _ as -inf .. inf) end
 ]]

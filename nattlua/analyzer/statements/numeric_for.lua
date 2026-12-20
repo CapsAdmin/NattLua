@@ -17,6 +17,7 @@ local LNumber = require("nattlua.types.number").LNumber
 local False = require("nattlua.types.symbol").False
 local Union = require("nattlua.types.union").Union
 local LNumberRange = require("nattlua.types.range").LNumberRange
+local MAX = require("nattlua.types.number").MAX
 
 -- what a for loop can count with, anything else is reported and not counted with
 local function is_number(obj--[[#: TypeObject]])--[[#: boolean]]
@@ -144,7 +145,26 @@ return {
 			if literal_init then
 				-- when the end is not known the variable is anything from where it starts
 				if max:IsNumeric() or max.Type == "any" then
-					init = LNumberRange(literal_init, literal_max or math.huge)
+					-- the loop variable is between the start and the limit, whichever way the step goes
+					local down = literal_step and literal_step < 0
+					local limit = literal_max
+
+					if not limit and max.Type == "range" then
+						limit = down and max:GetMin() or max:GetMax()
+					end
+
+					if not limit then limit = down and -math.huge or math.huge end
+
+					-- a step that is not huge never reaches inf, adding it stops changing the number before that
+					if literal_step and math.abs(literal_step) <= 2 ^ 53 then
+						limit = math.max(-MAX, math.min(MAX, limit))
+					end
+
+					if not literal_step and not literal_max and max.Type ~= "range" then
+						init = LNumberRange(-math.huge, math.huge)
+					else
+						init = LNumberRange(math.min(limit, literal_init), math.max(limit, literal_init))
+					end
 				else
 					init = LNumber(literal_init)
 				end

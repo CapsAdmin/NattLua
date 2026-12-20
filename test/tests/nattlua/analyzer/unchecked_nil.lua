@@ -17,7 +17,7 @@ analyze[[
         attest.equal(n.e1.e1.kind, _ as string | nil)
         attest.equal(n.exps[1].kind, _ as string | nil)
         attest.equal(name:upper(), _ as string)
-        attest.equal(#name, _ as 0 .. inf)
+        attest.equal(#name, _ as 0 .. max)
         attest.equal(num + 1, _ as number)
         attest.equal(name .. "x", _ as string)
         attest.equal(n.f(), _ as number)

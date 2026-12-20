@@ -27,6 +27,7 @@ local Tuple = require("nattlua.types.tuple").Tuple
 local LNumber = require("nattlua.types.number").LNumber
 local Number = require("nattlua.types.number").Number
 local LNumberRange = require("nattlua.types.range").LNumberRange
+local MAX = require("nattlua.types.number").MAX
 
 
 local function metatable_function(analyzer--[[#: Analyzer]], meta_method--[[#: string]], obj--[[#: TTable]], node--[[#: Node]])--[[#: TypeObject | nil]]
@@ -111,6 +112,11 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Nodes["expression_pr
 
 			local len = mutator_helpers.GetArrayLengthFromTable(analyzer, r)
 
+			-- a length is never inf, a table annotated as {[1 .. inf] = T} has at most max of them
+			if len.Type == "range" and len:GetMax() == math_huge then
+				len = LNumberRange(len:GetMin(), MAX)
+			end
+
 			if len.Type == "number" or len.Type == "range" then
 				-- the length can be one that is not only of this table, like a number that is shared
 				len = len:Copy()
@@ -130,7 +136,7 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Nodes["expression_pr
 
 			if str then return LNumber(#str) end
 
-			return LNumberRange(0, math_huge)
+			return LNumberRange(0, MAX)
 		elseif r.Type == "any" then
 			return r
 		end
