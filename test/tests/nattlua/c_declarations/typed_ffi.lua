@@ -18,7 +18,7 @@ analyze[=[
 	attest.superset_of<|{
 		foo = number,
 		uhoh = number,
-		bar1 = number,
+		bar1 = uint64_t,
 	}, struct.T|>
 ]=]
 analyze[=[
@@ -36,7 +36,7 @@ analyze[=[
 		[0] = {
 			foo = number,
 			uhoh = number,
-			bar1 = number,
+			bar1 = uint64_t,
 		}
 	}, struct.T|>
 ]=]
@@ -49,7 +49,7 @@ analyze[=[
 		int foo(int, bool, lol);
 	]])
 
-	attest.equal(ffi.C.foo, _ as function=(number|TCData<|number|>, boolean, TCData<|number|> | number)>(number))
+	attest.equal(ffi.C.foo, _ as function=(number | TCData<|number|> | int64_t | uint64_t, boolean, TCData<|number|> | number | int64_t | uint64_t)>(number))
 ]=]
 analyze[=[
 	local struct
@@ -91,18 +91,18 @@ analyze[=[
 
 	if LINUX then
 		ffi.cdef("void foo(int a);")
-		attest.equal(ffi.C.foo, _ as function=(number|TCData<|number|>)>())
+		attest.equal(ffi.C.foo, _ as function=(number | TCData<|number|> | int64_t | uint64_t)>())
 	else
 		if X64 then
 			ffi.cdef("void foo(const char *a);")
 			attest.equal(ffi.C.foo, _ as function=(string | nil | ffi.new<|"const char*"|>)>())
 		else
 			ffi.cdef("int foo(int a);")
-			attest.equal(ffi.C.foo, _ as function=(number|TCData<|number|>)>(number))
+			attest.equal(ffi.C.foo, _ as function=(number | TCData<|number|> | int64_t | uint64_t)>(number))
 		end	
 	end
 
-	attest.equal(ffi.C.foo, _ as function=(number|TCData<|number|>)>() | function=(number|TCData<|number|>)>(number) | function=(nil | string | ffi.new<|"const char*"|>)>())
+	attest.equal(ffi.C.foo, _ as function=(number | TCData<|number|> | int64_t | uint64_t)>() | function=(number | TCData<|number|> | int64_t | uint64_t)>(number) | function=(nil | string | ffi.new<|"const char*"|>)>())
 ]=]
 analyze[=[
 	ffi.cdef("void foo(void *ptr, int foo, const char *test);")
@@ -179,7 +179,8 @@ analyze[=[
 	]]
 	
 	local num = ffi.new("SOCKET", -1)
-	attest.equal<|tonumber(num), -1|>
+	-- size_t is unsigned, -1 is the largest one
+	attest.equal<|tonumber(num), 18446744073709551615|>
 ]=]
 analyze[=[
 	local buffer = ffi.new("char[?]", 5)
@@ -499,7 +500,7 @@ analyze[=[
     
     if ffi.os == "Windows" then
         local x = ffi.C.strerror
-        attest.equal(x, _ as function=(number | TCData<|number|>)>())
+        attest.equal(x, _ as function=(number | TCData<|number|> | int64_t | uint64_t)>())
     end
 ]=]
 analyze[=[
@@ -557,7 +558,7 @@ analyze[=[
 	local statbox = ffi.typeof("$[1]", stat_struct)
 	local buff = statbox()
 	local s = assert(buff[0])
-	attest.equal(s.st_dev, _ as 0 .. 4294967295 | number)
+	attest.equal(s.st_dev, _ as 0 .. 4294967295 | uint64_t)
 
 ]=]
 analyze[=[
@@ -858,8 +859,8 @@ analyze[=[
 -- the types luajit knows without a typedef
 analyze[=[
 	ffi.cdef("ssize_t ssize_read(int fd); ptrdiff_t diff(int x); wchar_t wide(wchar_t *s);")
-	attest.equal(ffi.C.ssize_read(1), _ as number)
-	attest.equal(ffi.C.diff(1), _ as number)
+	attest.equal(ffi.C.ssize_read(1), _ as int64_t)
+	attest.equal(ffi.C.diff(1), _ as int64_t)
 	attest.equal(ffi.C.wide(nil), _ as number)
 ]=]
 

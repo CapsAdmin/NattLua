@@ -134,3 +134,47 @@ analyze[[
     if b < 0 then r = b else r = b end
     attest.equal(r, _ as int64_t)
 ]]
+
+-- a box of an integer type is an integer, a box of a type narrower than 64 bits is written like the call that makes it
+analyze[[
+    local ffi = require("ffi")
+    attest.equal(ffi.new("int64_t", 5), 5LL)
+    attest.equal(ffi.new("int64_t"), 0LL)
+    attest.equal(ffi.cast("uint64_t", -1), 0xffffffffffffffffULL)
+    attest.equal(ffi.typeof("uint64_t")(9), 9ULL)
+    local y = ffi.new("uint8_t", 300)
+    attest.equal(tostring(y), _ as string)
+    attest.equal(tonumber(y), 44)
+    -- arithmetic and comparisons of any box are of int64
+    attest.equal(y + 1, 45LL)
+    attest.equal(-y, -44LL)
+    attest.equal(y < 50, true)
+    attest.equal(ffi.new("double", 3.5) + 1, 4LL)
+    attest.equal(ffi.new("int", 3) * 2, 6LL)
+    attest.equal(-ffi.new("double", 3.5), -3LL)
+    attest.equal(bit.band(y, 1), 0LL)
+    local i: int64_t = y
+]]
+
+-- a 64 bit field or return is an integer, what is written to it is converted like luajit does
+analyze[[
+    local ffi = require("ffi")
+    ffi.cdef("typedef struct { int64_t a; uint64_t b; uint8_t u; int32_t i; double d; } S; int64_t get64(int64_t x); double getd(double d);")
+    local s = ffi.new("S")
+    attest.equal(s.a, _ as int64_t)
+    attest.equal(s.b, _ as uint64_t)
+    attest.equal(s.d, _ as number)
+    s.a = 5
+    attest.equal(s.a, 5LL)
+    s.b = -1
+    attest.equal(s.b, 0xffffffffffffffffULL)
+    s.u = 300LL
+    attest.equal(s.u, 44)
+    s.i = 0xffffffffffLL
+    attest.equal(s.i, -1)
+    s.a = 0xffffffffffffffffULL
+    attest.equal(s.a, -1LL)
+    attest.equal(ffi.C.get64(5), _ as int64_t)
+    attest.equal(ffi.C.getd(5LL), _ as number)
+    attest.equal(tonumber(ffi.C.get64(5)), _ as -9223372036854775808 .. 9223372036854775807)
+]]

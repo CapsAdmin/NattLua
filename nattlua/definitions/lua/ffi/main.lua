@@ -23,6 +23,7 @@ local scopes = require("nattlua.analyzer.base.scopes")
 local Function = require("nattlua.types.function").Function
 local LNumber = require("nattlua.types.number").LNumber
 local Number = require("nattlua.types.number").Number
+local integer = require("nattlua.types.integer")
 local LString = require("nattlua.types.string").LString
 local String = require("nattlua.types.string").String
 local Table = require("nattlua.types.table").Table
@@ -113,8 +114,9 @@ local function TCData(obj, ...)
 end
 
 local function process_arg(obj)
-	if obj.Type == "number" then
-		return Union({TCData(obj), obj})
+	-- luajit converts any number, integer or box of one that is given to a number argument
+	if obj.Type == "number" or obj.Type == "integer" then
+		return Union({TCData(Number()), Number(), integer.Integer("int64"), integer.Integer("uint64")})
 	elseif obj.Type == "table" then
 		local typ = obj:Get(Number())
 
@@ -281,6 +283,11 @@ end
 function cparser.cast(cdecl, src)
 	if cdecl.Type == "string" and cdecl:IsLiteral() then
 		local vars, typs, ctype = analyze(cdecl, "ffinew")
+
+		if src and (ctype.Type == "integer" or ctype.Type == "range" and ctype.CIntegerType) then
+			return cparser.box(ctype, src)
+		end
+
 		local cdata = TCData(ctype)
 
 		if src and src:IsNil() then cdata:SetNullPointer(true) end
@@ -307,6 +314,21 @@ function cparser.cast(cdecl, src)
 
 		return TCData(cdecl)
 	end
+end
+
+function cparser.box(T, ...)
+	local ctype = T.Type == "integer" and T.CType or T.Type == "range" and T.CIntegerType
+
+	if not ctype then return Nil() end
+
+	local value = ...
+
+	if value and value.Type == "tuple" then value = value:GetWithNumber(1) end
+
+	-- what is made without a value is zero
+	if not value then return integer.ConvertTo(LNumber(0), ctype) end
+
+	return integer.ConvertTo(value, ctype) or integer.Integer(ctype)
 end
 
 function cparser.typeof(cdecl, ...)
@@ -344,7 +366,9 @@ function cparser.element(obj)
 		return out
 	end
 
-	if obj.Type == "number" or obj.Type == "range" or obj.Type == "symbol" then return obj end
+	if obj.Type == "number" or obj.Type == "range" or obj.Type == "symbol" or obj.Type == "integer" then
+		return obj
+	end
 
 	if obj.Type == "table" then
 		local data = obj:GetData()
@@ -369,6 +393,37 @@ end
 
 local function is_cdata(obj)
 	return obj.Type == "table" and obj:GetLuaType() == "cdata"
+end
+
+do
+	local function unbox(obj)
+		if is_cdata(obj) then
+			local T = obj:Get(LString("T"))
+
+			if T and (T.Type == "number" or T.Type == "range") then return integer.ConvertTo(T, "int64") end
+		end
+
+		return obj
+	end
+
+	-- b is nil for the prefix -
+	function cparser.arithmetic(op, a, b)
+		local l = unbox(a)
+
+		if b.Type == "symbol" and b:IsNil() then return l:PrefixOperator(op) end
+
+		local r = unbox(b)
+
+		if op == "<" or op == "<=" then
+			local res = integer.Compare(l, r, op)
+
+			if res == nil then return Boolean() end
+
+			return res and True() or False()
+		end
+
+		return (integer.BinaryOperator(l, r, op))
+	end
 end
 
 local function is_nil(obj)
@@ -428,6 +483,27 @@ local function convert(decl, value)
 	end
 
 	if value.Type == "any" then return cparser.element(decl) end
+
+	-- a 64 bit field holds an integer, what is written to it is converted
+	if decl.Type == "integer" then
+		local stored = integer.ConvertTo(value, decl.CType)
+
+		if stored then return stored end
+
+		-- a box of a double, which is converted like the number in it
+		if is_cdata(value) then return decl end
+
+		return nil, {"cannot convert ", value, " to ", decl}
+	end
+
+	-- an integer written to a narrower field is cut to it, and read as a number
+	if decl.Type == "range" and value.Type == "integer" then
+		if value:IsLiteral() and decl.CIntegerType then
+			return LNumber(tonumber(integer.ConvertTo(value, decl.CIntegerType):GetData()))
+		end
+
+		return decl
+	end
 
 	-- an integer type is a range, what is written to it is converted to it like luajit does: a number is cut to an
 	-- integer and wraps around, what is not known is any number of the range

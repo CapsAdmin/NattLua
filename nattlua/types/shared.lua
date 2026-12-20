@@ -896,7 +896,15 @@ function is_subset_of(
 
 		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
 
-		if b.Type ~= "integer" or a.CType ~= b.CType then
+		-- a box of a narrower type, uint8_t(3), is an int64 to everything but tostring
+		if
+			b.Type ~= "integer" or
+			a.CType ~= b.CType and
+			(
+				b.CType ~= "int64" or
+				a.CType == "uint64"
+			)
+		then
 			return false, error_messages.subset(a, b)
 		end
 

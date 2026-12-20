@@ -3,6 +3,7 @@
 -- the integers of LuaJIT's ffi: a box of a C integer type, 42LL, 42ULL, ffi.new("int64_t"). They are cdata and not
 -- Lua numbers, see tmp/plan_integers.md. A range of them is closed, its ends are cdata so they are exact past 2^53
 local tostring = _G.tostring
+local string = _G.string
 local tonumber = _G.tonumber
 local ipairs = _G.ipairs
 local math = _G.math
@@ -18,7 +19,7 @@ local META = require("nattlua.types.base")()
 --[[#type TInteger.Type = "integer"]]
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
---[[#local type CType = "int64" | "uint64"]]
+--[[#local type CType = "int8" | "uint8" | "int16" | "uint16" | "int32" | "uint32" | "int64" | "uint64"]]
 META.Type = "integer"
 -- the value when it is one, a cdata
 META:GetSet("Data", false--[[# as any]])
@@ -30,14 +31,37 @@ META:GetSet("Hash", ""--[[# as string]])
 local ffi = _G.jit and require("ffi")--[[# as any]]
 local bounds = {}--[[# as {[CType] = {[1] = any, [2] = any}}]]
 
+-- a box of a type narrower than 64 bits, ffi.new("uint8_t", 3), has its ends as int64 and is an int64 to arithmetic,
+-- comparisons and the bit library, like it is in luajit
 if ffi then
 	local uint64_max = ffi.cast("uint64_t", -1)
 	local int64_max = ffi.cast("int64_t", uint64_max / 2)
 	bounds.int64 = {-int64_max - 1, int64_max}
 	bounds.uint64 = {uint64_max - uint64_max, uint64_max}
+
+	for bits = 8, 32, 8 do
+		if bits ~= 24 then
+			bounds["int" .. bits] = {ffi.new("int64_t", -2 ^ (bits - 1)), ffi.new("int64_t", 2 ^ (bits - 1) - 1)}
+			bounds["uint" .. bits] = {ffi.new("int64_t", 0), ffi.new("int64_t", 2 ^ bits - 1)}
+		end
+	end
 end
 
-local ctype_names = {int64 = "int64_t", uint64 = "uint64_t"}
+local ctype_names = {
+	int8 = "int8_t",
+	uint8 = "uint8_t",
+	int16 = "int16_t",
+	uint16 = "uint16_t",
+	int32 = "int32_t",
+	uint32 = "uint32_t",
+	int64 = "int64_t",
+	uint64 = "uint64_t",
+}
+
+-- what a narrow box is to arithmetic
+local function arithmetic_type(ctype--[[#: CType]])--[[#: CType]]
+	return ctype == "uint64" and "uint64" or "int64"
+end
 
 -- the integer type of a cdata, nil when it is not one of them
 local function ctype_of(v--[[#: any]])--[[#: CType | nil]]
@@ -50,6 +74,19 @@ local function ctype_of(v--[[#: any]])--[[#: CType | nil]]
 	return nil
 end
 
+-- a narrow box is written like the call that makes it, uint8_t(3)
+local function compute_hash(ctype--[[#: CType]], min--[[#: any]], max--[[#: any]])--[[#: string]]
+	if ctype == "int64" or ctype == "uint64" then
+		return min == max and tostring(min) or (tostring(min) .. ".." .. tostring(max))
+	end
+
+	local lo = string.format("%d", tonumber(min)--[[# as number]])
+
+	if min == max then return ctype_names[ctype] .. "(" .. lo .. ")" end
+
+	return ctype_names[ctype] .. "(" .. lo .. ".." .. string.format("%d", tonumber(max)--[[# as number]]) .. ")"
+end
+
 function META.New(ctype--[[#: CType]], min--[[#: any]], max--[[#: any]])
 	return META.NewObject{
 		Type = META.Type,
@@ -60,7 +97,7 @@ function META.New(ctype--[[#: CType]], min--[[#: any]], max--[[#: any]])
 		TruthyFalsy = "truthy",
 		Upvalue = false,
 		DerivedKey = false,
-		Hash = min == max and tostring(min) or (tostring(min) .. ".." .. tostring(max)),
+		Hash = compute_hash(ctype, min, max),
 	}
 end
 
@@ -92,14 +129,26 @@ local function LInteger(v--[[#: any]])--[[#: TInteger]]
 	return obj
 end
 
-local function LIntegerRange(min--[[#: any]], max--[[#: any]])--[[#: TInteger]]
-	local ctype = ctype_of(min) == "uint64" and ctype_of(max) == "uint64" and "uint64" or "int64"
-
-	if min == max then return LInteger(min) end
+-- min..max of a type, a narrow type has its ends as int64
+local function LIntegerOf(ctype--[[#: CType]], min--[[#: any]], max--[[#: any]])--[[#: TInteger]]
+	if ctype ~= "uint64" then min, max = ffi.new("int64_t", min), ffi.new("int64_t", max) end
 
 	if min == bounds[ctype][1] and max == bounds[ctype][2] then return Integer(ctype) end
 
-	return META.New(ctype, min, max)
+	if min ~= max then return META.New(ctype, min, max) end
+
+	local hash = compute_hash(ctype, min, max)
+	local obj = literals[hash]
+
+	if obj then return obj end
+
+	obj = META.New(ctype, min, max)
+	literals[hash] = obj
+	return obj
+end
+
+local function LIntegerRange(min--[[#: any]], max--[[#: any]])--[[#: TInteger]]
+	return LIntegerOf(ctype_of(min) == "uint64" and ctype_of(max) == "uint64" and "uint64" or "int64", min, max)
 end
 
 function META:GetLuaType()
@@ -148,11 +197,13 @@ function META:GetHashForMutationTracking()
 end
 
 function META:__tostring()--[[#: string]]
-	if self.Data ~= false then return tostring(self.Data) end
+	if self.Data ~= false then return self.Hash end
 
-	if self:IsFull() then return ctype_names[self.CType] end
+	if self:IsFull() and (self.CType == "int64" or self.CType == "uint64") then
+		return ctype_names[self.CType]
+	end
 
-	return tostring(self.Min) .. ".." .. tostring(self.Max)
+	return self.Hash
 end
 
 do
@@ -206,7 +257,8 @@ do
 		if obj.Type == "integer" then
 			lo, hi = obj.Min, obj.Max
 
-			if obj.CType == ctype then return lo, hi end
+			-- a narrow box has its ends as int64 already
+			if obj.CType == ctype or ctype == "int64" then return lo, hi end
 		elseif obj.Type == "number" or obj.Type == "range" then
 			if obj.Type == "number" then
 				lo = obj:GetData()
@@ -477,14 +529,52 @@ do
 		return nil
 	end
 
+	-- what a value is when it is written to a field of the type or given to ffi.new, like luajit converts it, nil
+	-- when it is not a number or an integer
+	function META.ConvertTo(obj--[[#: TBaseType]], ctype--[[#: CType]])--[[#: TInteger | nil]]
+		if obj.Type ~= "integer" and obj.Type ~= "number" and obj.Type ~= "range" then return nil end
+
+		if obj.Type == "integer" and obj.CType == ctype then return obj end
+
+		local target = arithmetic_type(ctype)
+		local lo, hi
+
+		if obj.Type == "integer" and obj.CType == "uint64" and target == "int64" then
+			-- a uint64 wraps to the negative int64 above the largest one
+			local max = bounds.int64[2]
+
+			if obj.Max <= max or obj.Min > max then
+				lo, hi = ffi.cast("int64_t", obj.Min), ffi.cast("int64_t", obj.Max)
+			end
+		else
+			lo, hi = convert(obj, target)
+		end
+
+		if lo == nil then return Integer(ctype) end
+
+		if ctype ~= target then
+			-- a narrow type wraps around, a range that does not fit in it is all of it
+			local name = ctype_names[ctype]
+
+			if lo == hi then
+				lo = ffi.cast(name, lo)
+				return LIntegerOf(ctype, lo, lo)
+			end
+
+			if lo < bounds[ctype][1] or hi > bounds[ctype][2] then return Integer(ctype) end
+		end
+
+		return LIntegerOf(ctype, lo, hi)
+	end
+
 	-- what x is when x op y is true, nil when it can not be. y is an integer, a number, a range or a union of them.
 	-- An int64 compared with a uint64 is converted to one, which this does not narrow
 	function META.NarrowBy(x--[[#: TInteger]], y--[[#: TBaseType]], op--[[#: string]])--[[#: TInteger | nil]]
-		local ctype = x.CType
+		local ctype = arithmetic_type(x.CType)
 		local b1, b2
 
 		for _, member in ipairs(y.Type == "union" and y:GetData() or {y}) do
-			if member.Type == "integer" and member.CType ~= ctype and ctype == "int64" then return x end
+			if member.Type == "integer" and member.CType == "uint64" and ctype == "int64" then return x end
 
 			local lo, hi = convert(member, ctype)
 
@@ -529,12 +619,15 @@ do
 
 		if a1 == x.Min and a2 == x.Max then return x end
 
-		return LIntegerRange(a1, a2)
+		return LIntegerOf(x.CType, a1, a2)
 	end
 end
 
 function META.PrefixOperator(x--[[#: TInteger]], op--[[#: string]])
 	if op == "not" then return False() end
+
+	-- -ffi.new("uint8_t", 3) is -3LL
+	if x.CType ~= "int64" and x.CType ~= "uint64" then x = LIntegerOf("int64", x.Min, x.Max) end
 
 	local min, max = x.Min, x.Max
 
@@ -559,8 +652,10 @@ return {
 	Integer = Integer,
 	LInteger = LInteger,
 	LIntegerRange = LIntegerRange,
+	LIntegerOf = LIntegerOf,
 	CTypeOf = ctype_of,
 	BinaryOperator = META.BinaryOperator,
 	Compare = META.Compare,
 	NarrowBy = META.NarrowBy,
+	ConvertTo = META.ConvertTo,
 }

@@ -14,6 +14,7 @@ local Table = require("nattlua.types.table").Table
 local Tuple = require("nattlua.types.tuple").Tuple
 local Function = require("nattlua.types.function").Function
 local Number = require("nattlua.types.number").Number
+local Integer = require("nattlua.types.integer").Integer
 local LNumberRange = require("nattlua.types.range").LNumberRange
 local LString = require("nattlua.types.string").LString
 local LNumber = require("nattlua.types.number").LNumber
@@ -73,6 +74,52 @@ local valid_qualifiers = {
 	["unsigned long long"] = true,
 	["unsigned long long int"] = true,
 }
+
+-- what a box of a narrow integer type is, ffi.new("uint8_t", 3) is uint8_t(3)
+local box_types = {
+	["int8_t"] = "int8",
+	["uint8_t"] = "uint8",
+	["signed char"] = "int8",
+	["unsigned char"] = "uint8",
+	["int16_t"] = "int16",
+	["uint16_t"] = "uint16",
+	["int32_t"] = "int32",
+	["uint32_t"] = "uint32",
+}
+-- the 64 bit integer types, what is read of them is an integer (a cdata) and not a number. The ones that are as wide
+-- as the platform makes them are 64 bit when they are in the luajit that runs the analyzer
+local integer_types = {
+	["int64_t"] = "int64",
+	["uint64_t"] = "uint64",
+	["long long"] = "int64",
+	["long long int"] = "int64",
+	["signed long long"] = "int64",
+	["signed long long int"] = "int64",
+	["unsigned long long"] = "uint64",
+	["unsigned long long int"] = "uint64",
+}
+
+do
+	local ffi = _G.jit and require("ffi")
+
+	if ffi then
+		for name, ctype in pairs({
+			["long"] = "int64",
+			["long int"] = "int64",
+			["signed long"] = "int64",
+			["signed long int"] = "int64",
+			["unsigned long"] = "uint64",
+			["unsigned long int"] = "uint64",
+			["size_t"] = "uint64",
+			["ssize_t"] = "int64",
+			["intptr_t"] = "int64",
+			["uintptr_t"] = "uint64",
+			["ptrdiff_t"] = "int64",
+		}) do
+			if ffi.sizeof(name) == 8 then integer_types[name] = ctype end
+		end
+	end
+end
 
 -- the integer types that are as wide on every platform, what is read of them is a number of the range
 local integer_ranges = {
@@ -236,7 +283,12 @@ local function cast(self, decl)
 		local t = base_type_name(decl.modifiers)
 
 		if integer_ranges[t] then
-			return LNumberRange(integer_ranges[t][1], integer_ranges[t][2])
+			local obj = LNumberRange(integer_ranges[t][1], integer_ranges[t][2])
+			-- what a box of the type is, a read of it is a number
+			obj.CIntegerType = box_types[t]
+			return obj
+		elseif integer_types[t] then
+			return Integer(integer_types[t])
 		elseif valid_qualifiers[t] then
 			return Number()
 		elseif t == "bool" or t == "_Bool" then
@@ -273,8 +325,9 @@ local function cast(self, decl)
 		for i, v in ipairs(decl.args) do
 			local arg = cast(self, v)
 
-			-- luajit converts any number that is given to an integer argument to it
-			if arg.Type == "range" then arg = Number() end
+			-- luajit converts any number that is given to an integer argument to it. The argument of TYPEOF_CDECL is
+			-- the type that ffi.new and ffi.typeof are given
+			if not self.super_hack and (arg.Type == "range" or arg.Type == "integer") then arg = Number() end
 
 			table.insert(args, arg)
 		end

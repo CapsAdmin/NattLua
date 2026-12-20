@@ -1,6 +1,17 @@
 § context.cdecl_parser = require("nattlua.definitions.lua.ffi.main")
 
-local type ConstructorArgument = boolean | number | AnyFunction | nil | {[string | number] = self | number | AnyFunction | boolean | nil}
+local type ConstructorArgument = boolean | number | int64_t | uint64_t | AnyFunction | nil | {[string | number] = self | number | int64_t | uint64_t | AnyFunction | boolean | nil}
+
+-- a box of an integer type is an integer, ffi.new("int64_t", 5) is 5LL and ffi.new("uint8_t", 3) is uint8_t(3). nil
+-- when T is not an integer type
+analyzer function cdata_box(T: any, ...: ...any)
+	return context.cdecl_parser.box(T, ...)
+end
+
+-- a box of a number is an int64 to arithmetic and comparisons, the number in it cut to an integer
+analyzer function cdata_arithmetic(op: string, a: any, b: any)
+	return context.cdecl_parser.arithmetic(op:GetData(), a, b)
+end
 
 analyzer function cdata_element(obj: any)
 	return context.cdecl_parser.element(obj)
@@ -47,6 +58,10 @@ SetPreventInputExpansionOnFunction<|cdata_newindex, true|>
 SetPreventInputExpansionOnFunction<|cdata_init, true|>
 
 function TCData<|T: ConstructorArgument, ...: ...any|>
+	local type boxed = cdata_box<|T, ...|>
+
+	if boxed ~= nil then return boxed end
+
 	local type is_pointer = type(T) == "table" and keysof<|T|> == number
 
 	-- a number or a boolean that is boxed is what is given to it
@@ -103,12 +118,16 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 				return cdata_call_metamethod<|T, "__le", a, b|>
 			end
 
+			if type(T) == "number" then return cdata_arithmetic<|"<=", a, b|> end
+
 			return boolean
 		end,
 		__lt = function <|a: any, b: number | any|>
 			if cdata_has_metamethod<|T, "__lt"|> then
 				return cdata_call_metamethod<|T, "__lt", a, b|>
 			end
+
+			if type(T) == "number" then return cdata_arithmetic<|"<", a, b|> end
 
 			return boolean
 		end,
@@ -117,12 +136,16 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 				return cdata_call_metamethod<|T, "__add", a, b|>
 			end
 
+			if type(T) == "number" then return cdata_arithmetic<|"+", a, b|> end
+
 			return TCData<|T|>
 		end,
 		__sub = function <|a: any, b: number | any|>
 			if cdata_has_metamethod<|T, "__sub"|> then
 				return cdata_call_metamethod<|T, "__sub", a, b|>
 			end
+
+			if type(T) == "number" then return cdata_arithmetic<|"-", a, b|> end
 
 			if type(b) == "number" then return TCData<|T|> end
 
@@ -134,12 +157,16 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 				return cdata_call_metamethod<|T, "__mul", a, b|>
 			end
 
+			if type(T) == "number" then return cdata_arithmetic<|"*", a, b|> end
+
 			type_error<|"attempt to perform arithmetic on a cdata", 2|>
 		end,
 		__div = function <|a: any, b: any|>
 			if cdata_has_metamethod<|T, "__div"|> then
 				return cdata_call_metamethod<|T, "__div", a, b|>
 			end
+
+			if type(T) == "number" then return cdata_arithmetic<|"/", a, b|> end
 
 			type_error<|"attempt to perform arithmetic on a cdata", 2|>
 		end,
@@ -148,12 +175,16 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 				return cdata_call_metamethod<|T, "__mod", a, b|>
 			end
 
+			if type(T) == "number" then return cdata_arithmetic<|"%", a, b|> end
+
 			type_error<|"attempt to perform arithmetic on a cdata", 2|>
 		end,
 		__pow = function <|a: any, b: any|>
 			if cdata_has_metamethod<|T, "__pow"|> then
 				return cdata_call_metamethod<|T, "__pow", a, b|>
 			end
+
+			if type(T) == "number" then return cdata_arithmetic<|"^", a, b|> end
 
 			type_error<|"attempt to perform arithmetic on a cdata", 2|>
 		end,
@@ -168,6 +199,8 @@ function TCData<|T: ConstructorArgument, ...: ...any|>
 			if cdata_has_metamethod<|T, "__unm"|> then
 				return cdata_call_metamethod<|T, "__unm", a|>
 			end
+
+			if type(T) == "number" then return cdata_arithmetic<|"-", a, nil|> end
 
 			type_error<|"attempt to perform arithmetic on a cdata", 2|>
 		end,
@@ -235,11 +268,11 @@ type Modules["ffi"] = {
 	arch = jit.arch,
 	C = {},
 	abi = function=(string)>(boolean),
-	copy = function=(any, any, number | nil | TCData<|number|>)>(),
+	copy = function=(any, any, number | nil | TCData<|number|> | int64_t | uint64_t)>(),
 	alignof = function=(ctype | string)>(number),
 	gc = function=(ctype, Function)>(cdata),
 	istype = function=(ctype | string, any)>(boolean),
-	fill = function=(cdata, number | TCData<|number|>, any)>(),
+	fill = function=(cdata, number | TCData<|number|> | int64_t | uint64_t, any)>(),
 	offsetof = function=(ctype | string, string)>(number, number | nil, number | nil),
 	typeinfo = function=(number | ctype)>({
 		info = number,
@@ -292,11 +325,11 @@ analyzer function ffi.metatype(ctype: any, meta: any)
 end
 
 -- c writes to the memory, what was written to it before is not known any more
-analyzer function ffi.copy(dst: any, src: any, len: nil | number | TCData<|number|>)
+analyzer function ffi.copy(dst: any, src: any, len: nil | number | TCData<|number|> | int64_t | uint64_t)
 	context.cdecl_parser.reset_cdata(dst)
 end
 
-analyzer function ffi.fill(dst: any, len: number | TCData<|number|>, c: any)
+analyzer function ffi.fill(dst: any, len: number | TCData<|number|> | int64_t | uint64_t, c: any)
 	context.cdecl_parser.reset_cdata(dst)
 end
 
@@ -311,7 +344,7 @@ analyzer function ffi.gc(obj: cdata, callback: Function)
 	return obj
 end
 
-type ffi.string = function=(TCData<|{[number] = number}|> | string, TCData<|number|> | number | nil)>(string)
+type ffi.string = function=(TCData<|{[number] = number}|> | string, TCData<|number|> | int64_t | uint64_t | number | nil)>(string)
 
 do
 	type ffi.C = ffi.load("")

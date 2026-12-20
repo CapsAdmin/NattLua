@@ -129,7 +129,7 @@ local function remove(self--[[#: TUnion]], index--[[#: number]])
 	if s then self.literal_data_cache[s] = nil end
 end
 
-local LIntegerRange = require("nattlua.types.integer").LIntegerRange
+local LIntegerOf = require("nattlua.types.integer").LIntegerOf
 
 local function add(self--[[#: TUnion]], obj--[[#: any]])
 	-- ranges of integers that overlap or are next to each other are one range, 0LL..4LL | 5LL..9LL is 0LL..9LL. A
@@ -155,7 +155,7 @@ local function add(self--[[#: TUnion]], obj--[[#: any]])
 				)
 			then
 				remove(self, i)
-				obj = LIntegerRange(m.Min < obj.Min and m.Min or obj.Min, m.Max > obj.Max and m.Max or obj.Max)
+				obj = LIntegerOf(obj.CType, m.Min < obj.Min and m.Min or obj.Min, m.Max > obj.Max and m.Max or obj.Max)
 				i = 1
 			else
 				i = i + 1

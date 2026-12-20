@@ -3,8 +3,9 @@
 §require("nattlua.definitions.lua.ffi.main").reset()
 
 local ffi = require("ffi")
--- SOCKET is an int32_t (a number) on posix and a size_t (cdata) on windows
-local type Fd = number | TCData<|number|>
+-- SOCKET is an int32_t (a number) on posix and a size_t (a uint64_t) on windows, as is the length of an address
+local type Fd = number | uint64_t
+local type AddrLen = number | uint64_t
 -- strerror and gai_strerror give a message for every number, ffi.string of a null pointer crashes
 local type CErrorFunction = function=(number)>(cdata)
 -- the c functions give back what they return, or nil, the error message and the errno
@@ -28,13 +29,13 @@ local type LowLevel = {
 	getsockopt = function=(Fd, number, number, cdata, cdata)>(true | (nil, string, number)),
 	accept = function=(Fd, cdata, cdata)>(Fd | (nil, string, number)),
 	-- the address is nil (NULL) for what has no address, c answers that with an error
-	bind = function=(Fd, cdata | nil, number)>(true | (nil, string, number)),
-	connect = function=(Fd, cdata | nil, number)>(true | (nil, string, number)),
+	bind = function=(Fd, cdata | nil, AddrLen)>(true | (nil, string, number)),
+	connect = function=(Fd, cdata | nil, AddrLen)>(true | (nil, string, number)),
 	listen = function=(Fd, number)>(true | (nil, string, number)),
 	recv = function=(Fd, cdata, number, number)>(number | (nil, string, number)),
 	recvfrom = function=(Fd, cdata, number, number, cdata, cdata)>(number | (nil, string, number)),
 	send = function=(Fd, string | cdata, number, number)>(number | (nil, string, number)),
-	sendto = function=(Fd, string | cdata, number, number, cdata | nil, number)>(number | (nil, string, number)),
+	sendto = function=(Fd, string | cdata, number, number, cdata | nil, AddrLen)>(number | (nil, string, number)),
 	getpeername = function=(Fd, cdata, cdata)>(true | (nil, string, number)),
 	getsockname = function=(Fd, cdata, cdata)>(true | (nil, string, number)),
 }

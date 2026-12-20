@@ -715,6 +715,9 @@ analyzer function tostring(val: any)
 
 	if val.Type == "string" then return val end
 
+	-- a box of a type narrower than 64 bits is written as a cdata with its address
+	if val.Type == "integer" and val.CType ~= "int64" and val.CType ~= "uint64" then return types.String() end
+
 	if val.Type == "table" then
 		if val:GetMetaTable() then
 			local func = val:GetMetaTable():Get(types.LString("__tostring"))
@@ -730,7 +733,14 @@ analyzer function tostring(val: any)
 	return tostring(val:GetData())
 end
 
-analyzer function tonumber(val: string | number | {__is_cdata_number = true}, base: number | nil)
+analyzer function tonumber(val: string | number | int64_t | uint64_t | {__is_cdata_number = true}, base: number | nil)
+	-- the nearest double, which an integer above 2^53 might not be
+	if val.Type == "integer" then
+		if val:IsLiteral() then return types.LNumber(tonumber(val:GetData())) end
+
+		return types.LNumberRange(tonumber(val:GetMin()), tonumber(val:GetMax()))
+	end
+
 	if val.Type == "table" then
 		local T = val:Get(types.LString("T"))
 

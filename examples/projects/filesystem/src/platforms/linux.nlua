@@ -65,10 +65,10 @@ if ffi.arch == "x64" or ffi.arch == "x86" then
 	local SYS_stat = ffi.arch == "x64" and 4 or 195
 	local SYS_lstat = ffi.arch == "x64" and 6 or 196
 	stat = function(path: string, buf: cdata): number
-		return ffi.C.syscall(SYS_stat, path, buf)
+		return tonumber(ffi.C.syscall(SYS_stat, path, buf))
 	end
 	lstat = function(path: string, buf: cdata): number
-		return ffi.C.syscall(SYS_lstat, path, buf)
+		return tonumber(ffi.C.syscall(SYS_lstat, path, buf))
 	end
 elseif ffi.arch == "arm64" then
 	-- the generic layout of struct stat, glibc exports stat since 2.33

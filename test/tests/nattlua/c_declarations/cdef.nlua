@@ -66,7 +66,7 @@ do
 		[0] = {
 			[0 .. 1] = {
 				[number] = {
-					[number] = function=({[number] = number})>({[number] = {[0 .. 2] = {[0 .. 3] = {[number] = number}}}}),
+					[number] = function=({[number] = number})>({[number] = {[0 .. 2] = {[0 .. 3] = {[number] = uint64_t}}}}),
 				},
 			},
 		},
@@ -239,7 +239,7 @@ do -- the type is made of all its words, in any order
 	attest.equal(vars.b, _ as 0 .. 255)
 	attest.equal(vars.c, _ as number)
 	attest.equal(vars.d, _ as number)
-	attest.equal(vars.e, _ as number)
+	attest.equal(vars.e, _ as uint64_t)
 	attest.equal(vars.f, _ as -128 .. 127)
 end
 
