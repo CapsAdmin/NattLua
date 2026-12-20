@@ -62,7 +62,7 @@ local META = class.CreateTemplate("analyzer")
 	required_by_path = Map<|string, TypeObject|>,
 	parsed_paths = Map<|string, boolean|>,
 	parsed_files = Map<|string, any|>,
-	diagnostics = {[1 .. inf] = Diagnostic},
+	diagnostics = {[1 .. max] = Diagnostic},
 	diagnostics_map = false | Map<|string, true|>,
 	SuppressDiagnostics = boolean,
 	expect_diagnostic = false | List<|ExpectedDiagnostic|>,

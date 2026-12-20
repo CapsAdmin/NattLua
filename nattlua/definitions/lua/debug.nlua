@@ -2,7 +2,7 @@ type DebugHookEvent = "call" | "return" | "tail call" | "count" | "line"
 type DebugHookCallback = function=(event: DebugHookEvent, line: number | nil)>()
 local type DebugHookMask = "c" | "r" | "l" | "cr" | "cl" | "rl" | "crl"
 local type DebugGetInfoWhat = $"^>?[nSltufL]+$"
-local type LineNumber = -1 .. inf
+local type LineNumber = -1 .. max
 type DebugGetInfo = {
 	name = string | nil,
 	namewhat = "global" | "local" | "method" | "field" | "upvalue" | "",
@@ -13,8 +13,8 @@ type DebugGetInfo = {
 	what = "Lua" | "C" | "main" | "tail",
 	currentline = LineNumber,
 	istailcall = boolean,
-	nups = 0 .. inf,
-	nparams = 0 .. inf,
+	nups = 0 .. max,
+	nparams = 0 .. max,
 	isvararg = boolean,
 	func = AnyFunction | nil,
 	activelines = {[LineNumber] = boolean} | nil,
@@ -25,20 +25,20 @@ type debug = {
 	-- the functions that look at a stack can be given the coroutine whose stack it is first
 	gethook = function=(co: thread | nil)>((DebugHookCallback | nil, DebugHookMask | nil, number | nil)),
 	sethook = function=(hook: DebugHookCallback | nil, mask: DebugHookMask | nil, count: number | nil)>(nil) | function=(co: thread, hook: DebugHookCallback | nil, mask: DebugHookMask | nil, count: number | nil)>(nil),
-	getinfo = function=(f: AnyFunction | 0 .. inf, what: DebugGetInfoWhat | nil)>(DebugGetInfo | nil) | function=(co: thread, f: AnyFunction | 0 .. inf, what: DebugGetInfoWhat | nil)>(DebugGetInfo | nil),
+	getinfo = function=(f: AnyFunction | 0 .. max, what: DebugGetInfoWhat | nil)>(DebugGetInfo | nil) | function=(co: thread, f: AnyFunction | 0 .. max, what: DebugGetInfoWhat | nil)>(DebugGetInfo | nil),
 	-- a negative index is a value of the ... of the function
-	getlocal = function=(level: 0 .. inf | Function, local_idx: number)>((string, any) | (nil)) | function=(co: thread, level: 0 .. inf | Function, local_idx: number)>((string, any) | (nil)),
-	setlocal = function=(level: 0 .. inf | Function, local_idx: number, value: any)>(string | nil) | function=(co: thread, level: 0 .. inf | Function, local_idx: number, value: any)>(string | nil),
+	getlocal = function=(level: 0 .. max | Function, local_idx: number)>((string, any) | (nil)) | function=(co: thread, level: 0 .. max | Function, local_idx: number)>((string, any) | (nil)),
+	setlocal = function=(level: 0 .. max | Function, local_idx: number, value: any)>(string | nil) | function=(co: thread, level: 0 .. max | Function, local_idx: number, value: any)>(string | nil),
 	getmetatable = function=(value: any)>(AnyTable | nil),
 	setmetatable = function=(value: any, metatable: AnyTable | nil)>(any),
 	getregistry = function=()>(AnyTable),
-	getupvalue = function=(f: AnyFunction, up_idx: 1 .. inf)>((string, any) | (nil)),
-	setupvalue = function=(f: AnyFunction, up_idx: 1 .. inf, value: any)>(string | nil),
-	upvalueid = function=(f: AnyFunction, n: 1 .. inf)>(userdata),
-	upvaluejoin = function=(f1: AnyFunction, n1: 1 .. inf, f2: AnyFunction, n2: 1 .. inf)>(nil),
+	getupvalue = function=(f: AnyFunction, up_idx: 1 .. max)>((string, any) | (nil)),
+	setupvalue = function=(f: AnyFunction, up_idx: 1 .. max, value: any)>(string | nil),
+	upvalueid = function=(f: AnyFunction, n: 1 .. max)>(userdata),
+	upvaluejoin = function=(f1: AnyFunction, n1: 1 .. max, f2: AnyFunction, n2: 1 .. max)>(nil),
 	getuservalue = function=(u: userdata)>(any),
 	setuservalue = function=(udata: userdata, value: any)>(userdata),
-	traceback = function=(message: any | nil, level: 0 .. inf | nil)>(string) | function=(co: thread, message: any | nil, level: 0 .. inf | nil)>(string),
+	traceback = function=(message: any | nil, level: 0 .. max | nil)>(string) | function=(co: thread, message: any | nil, level: 0 .. max | nil)>(string),
 }
 
 analyzer function debug.setfenv(val: Function, table: Table)

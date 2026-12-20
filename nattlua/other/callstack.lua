@@ -5,7 +5,7 @@ local ok, prof = pcall(require, "jit.profile")
 local NATTLUA_MARKDOWN_OUTPUT = _G.NATTLUA_MARKDOWN_OUTPUT--[[# as boolean | nil]]
 
 if ok--[[# as boolean]] then
-	function callstack.traceback(msg--[[#: string | nil]], level--[[#: 1 .. inf | nil]])
+	function callstack.traceback(msg--[[#: string | nil]], level--[[#: 1 .. max | nil]])
 		level = level or 1
 		msg = msg or "stack traceback:\n"
 		local str = prof.dumpstack("pl\n", 50)
@@ -89,7 +89,7 @@ else
 	end
 
 	function callstack.get_line(level--[[#: number]])
-		local info = debug.getinfo((level + 1)--[[# as 0 .. inf]], "Sl")
+		local info = debug.getinfo((level + 1)--[[# as 0 .. max]], "Sl")
 
 		if not info then return nil end
 
@@ -97,7 +97,7 @@ else
 	end
 
 	function callstack.get_path_line(level--[[#: number]])--[[#: string | nil, string | nil, string | nil]]
-		local info = debug.getinfo((level + 1)--[[# as 0 .. inf]], "Sl")
+		local info = debug.getinfo((level + 1)--[[# as 0 .. max]], "Sl")
 
 		if not info then return nil end
 

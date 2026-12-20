@@ -23,7 +23,7 @@ local math_type
 if _VERSION == "Lua 5.1" or _VERSION == "Lua 5.2" then
 	local math_floor = math.floor
 
-	function utf8_char(c--[[#: 0 .. inf]])--[[#: string]]
+	function utf8_char(c--[[#: 0 .. max]])--[[#: string]]
 		if c <= 0x7f then
 			return string_char(c)
 		elseif c <= 0x7ff then

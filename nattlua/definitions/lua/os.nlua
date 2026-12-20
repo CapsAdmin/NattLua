@@ -44,7 +44,7 @@ type os = {
 	end,
 	time = function=(date_table: OsTimeTable | nil)>(number),
 	tmpname = function=()>(string),
-	clock = function=()>(0 .. inf),
+	clock = function=()>(0 .. max),
 }
 
 do -- Simple functions using ReturnIfNonLiteral

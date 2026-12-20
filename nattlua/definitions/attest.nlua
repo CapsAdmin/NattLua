@@ -1,6 +1,6 @@
 local type attest = {}
 
-analyzer function attest.equal(A: any, B: any, level: nil | 0 .. inf)
+analyzer function attest.equal(A: any, B: any, level: nil | 0 .. max)
 	local ok, reason = shared.Equal(A, B)
 
 	if not ok then

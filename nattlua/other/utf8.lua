@@ -54,7 +54,7 @@ function utf8.byte_length(char--[[#: string]], offset--[[#: number | nil]])
 	return length
 end
 
-function utf8.from_uint32(byte--[[#: 0 .. inf]])
+function utf8.from_uint32(byte--[[#: 0 .. max]])
 	local utf8 = ""
 
 	if byte <= 127 then

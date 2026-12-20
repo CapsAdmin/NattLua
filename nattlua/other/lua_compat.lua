@@ -37,7 +37,7 @@ _G.bit = _G.bit or require("nattlua.other.bit")
 
 do -- these are just helpers for print debugging
 	table.print = require("nattlua.other.table_print").print
-	debug.trace = function(max_level--[[#: 1 .. inf | nil]])
+	debug.trace = function(max_level--[[#: 1 .. max | nil]])
 		io.write("callstack:\n", callstack.traceback(nil, max_level), "\n")
 	end
 

@@ -1,7 +1,7 @@
 --[[# --ANALYZE
 local type State = {
-	depth = 0 .. inf,
-	max_depth = 1 .. inf,
+	depth = 0 .. max,
+	max_depth = 1 .. max,
 	expand_metatables = boolean,
 	done = Map<|any, string | nil | true|>,
 }]]
@@ -131,7 +131,7 @@ function tostring_object_(obj--[[#: any]], state--[[#: State]])--[[#: string]]
 			table.insert(s, ("%s[METATABLE] = %s,\n"):format(("\t"):rep(state.depth), meta_str))
 		end
 
-		state.depth = (state.depth - 1)--[[# as 1 .. inf]]
+		state.depth = (state.depth - 1)--[[# as 1 .. max]]
 		table.insert(s, ("\t"):rep(state.depth) .. "}")
 		return table.concat(s)
 	elseif T == "string" then
@@ -244,7 +244,7 @@ return {
 	tostring = tostring_object,
 	print = function(
 		tbl--[[#: Table]],
-		max_depth--[[#: 1 .. inf | nil]],
+		max_depth--[[#: 1 .. max | nil]],
 		expand_metatables--[[#: boolean | nil]]
 	)
 		print(

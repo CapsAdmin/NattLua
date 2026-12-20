@@ -60,7 +60,7 @@ function META.New()
 	)
 end
 
-local function has_value(tbl--[[#: {[1 .. inf] = string} | {}]], value--[[#: string]])--[[#: boolean]]
+local function has_value(tbl--[[#: {[1 .. max] = string} | {}]], value--[[#: string]])--[[#: boolean]]
 	for k, v in ipairs(tbl) do
 		if v == value then return true end
 	end

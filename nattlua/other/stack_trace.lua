@@ -96,7 +96,7 @@ local function func_line_from_info(
 end
 
 return function(
-	offset--[[#: 0 .. inf | nil]],
+	offset--[[#: 0 .. max | nil]],
 	check_level--[[#: nil | function=(DebugGetInfo, number)>(nil | boolean)]]
 )--[[#: string]]
 	offset = offset or 0

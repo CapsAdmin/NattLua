@@ -399,7 +399,7 @@ return function()
 		return t
 	end
 
-	function META:AddTokens(tokens--[[#: {[1 .. inf] = Token}]])--[[#: nil]]
+	function META:AddTokens(tokens--[[#: {[1 .. max] = Token}]])--[[#: nil]]
 		local eof = assert(table.remove(self.tokens))
 
 		for i, token in ipairs(tokens) do

@@ -102,7 +102,7 @@ do
 		if #call_stack.GetCallStack(self) > self.max_callstack then
 			local len = 501
 
-			while debug_getinfo(len--[[# as 0 .. inf]], "l") do
+			while debug_getinfo(len--[[# as 0 .. max]], "l") do
 				len = len + 1
 			end
 

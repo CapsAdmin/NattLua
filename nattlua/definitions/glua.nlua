@@ -101,7 +101,7 @@ local type PhysicsObject = {
 	IsValid = function=(self)>(boolean),
 }
 local type EntityAttachments = {
-	[1 .. inf] = {
+	[1 .. max] = {
 		id = number,
 		name = string,
 	},
@@ -218,7 +218,7 @@ end
 
 type table.Count = function=(tbl: any)>(number)
 
-function string.Implode(seperator: ref string, Table: ref {[1 .. inf] = string})
+function string.Implode(seperator: ref string, Table: ref {[1 .. max] = string})
 	return table.concat(Table, seperator)
 end
 

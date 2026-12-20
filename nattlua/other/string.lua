@@ -40,7 +40,7 @@ function stringx.pad_left(str--[[#: string]], len--[[#: number]], char--[[#: str
 	return str
 end
 
-function stringx.length_split(str--[[#: string]], len--[[#: 1 .. inf]])
+function stringx.length_split(str--[[#: string]], len--[[#: 1 .. max]])
 	if #str > len then
 		local tbl = {}
 		local max = math.floor(#str / len)
