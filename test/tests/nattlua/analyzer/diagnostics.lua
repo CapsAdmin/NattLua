@@ -826,6 +826,27 @@ test("what a short function is not told it takes is warned about at the name of 
 	equal(d.column, 13)
 end)
 
+test("an untyped parameter of a function with typed ones is warned about, except _", function()
+	local d = only[=[
+		local function f(_, a: number, b)
+			return a
+		end
+		f(1, 2, 3)
+	]=]
+	equal(d.msg, "argument is untyped")
+	equal(d.text, "b")
+end)
+
+test("a callback that gets its parameter types from where it is passed is not warned about", function()
+	local diagnostics = diagnose[=[
+		local function apply(f: function=(number)>(number), n: number)
+			return f(n)
+		end
+		apply(function(x) return x + 1 end, 1)
+	]=]
+	equal(#diagnostics, 0)
+end)
+
 test("a short function can be given as an argument", function()
 	local diagnostics = diagnose[=[
 		local function apply(f: function=(number)>(number), n: number)

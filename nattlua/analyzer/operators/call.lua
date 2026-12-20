@@ -252,7 +252,7 @@ do
 
 						-- TODO: callbacks with ref arguments should not be called
 						-- mixed ref args make no sense, maybe ref should be a keyword for the function instead?
-						if func.Type == "function" and not b:HasReferenceTypes() and func then
+						if func.Type == "function" and not b:HasReferenceTypes(true) and func then
 							local len = b:GetInputSignature():GetTupleLength()
 							local new = func:GetInputSignature():Copy(nil, true)
 
@@ -444,7 +444,7 @@ do
 		if
 			current_environment.IsRuntime(analyzer) and
 			self:IsCalled() and
-			not self:HasReferenceTypes()
+			not self:HasReferenceTypes(true)
 			and
 			self:GetFunctionBodyNode() and
 			(self:GetFunctionBodyNode()--[[# as Node]]).environment == "runtime" and

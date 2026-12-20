@@ -17,7 +17,7 @@ analyzer function hook.Add(eventName: string, obj: any, callback: ref function=(
 
 	callback:SetOutputSignature(event_callback:GetOutputSignature())
 	callback:SetExplicitOutputSignature(true)
-	callback:SetInputSignature(event_callback:GetInputSignature())
+	callback:SetInferredInputSignature(event_callback:GetInputSignature())
 	callback:SetExplicitInputSignature(true)
 	callback:SetCalled(false)
 end

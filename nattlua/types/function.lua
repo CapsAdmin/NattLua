@@ -1,6 +1,7 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local tostring = _G.tostring
 local ipairs = _G.ipairs
+local pairs = _G.pairs
 local setmetatable = _G.setmetatable
 local table = _G.table
 
@@ -50,7 +51,6 @@ META:IsSet("LiteralFunction", false--[[# as boolean]])
 META:GetSet("PreventInputArgumentExpansion", false)
 -- called with the analyzer and the arguments after a function without a body (like a c function) is called
 META:GetSet("AfterCall", false--[[# as false | function=(any, any)>()]])
-META:IsSet("InputArgumentsInferred", false--[[# as boolean]])
 META:GetSet("InputModifiers", false--[[# as TFunction.InputModifiers]])
 META:GetSet("OutputModifiers", false--[[# as TFunction.OutputModifiers]])
 
@@ -173,7 +173,6 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	copy.PreventInputArgumentExpansion = self.PreventInputArgumentExpansion
 	copy.AfterCall = self.AfterCall
 	copy.LiteralFunction = self.LiteralFunction
-	copy.InputArgumentsInferred = self.InputArgumentsInferred
 	copy.InputModifiers = self.InputModifiers
 	copy.OutputModifiers = self.OutputModifiers
 	return copy
@@ -224,7 +223,6 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TFunction]]
 	copy.PreventInputArgumentExpansion = self.PreventInputArgumentExpansion
 	copy.AfterCall = self.AfterCall
 	copy.LiteralFunction = self.LiteralFunction
-	copy.InputArgumentsInferred = self.InputArgumentsInferred
 	copy.InputModifiers = self.InputModifiers
 	copy.OutputModifiers = self.OutputModifiers
 	return copy
@@ -270,29 +268,54 @@ function META.IsCallbackSubsetOf(a--[[#: TFunction]], b--[[#: TFunction]])
 	return true
 end
 
--- what it is depends on what it is called with: a ref parameter or return, or type parameters (function<|T|>(x: T))
-function META:HasReferenceTypes()
+-- what it is depends on what it is called with: a ref parameter or return, or type parameters (function<|T|>(x: T)).
+-- A parameter without a type is ref too, which declared_only leaves out
+function META:HasReferenceTypes(declared_only--[[#: boolean | nil]])
 	local node = self:GetFunctionBodyNode()
 
 	if node and node.identifiers_typesystem then return true end
 
-	local input = self:GetInputSignature()
-
-	if input then
-		for i, v in ipairs(input:GetData()) do
-			if self:IsInputModifier(i, "ref") then return true end
+	if self.InputModifiers then
+		for _, modifiers in pairs(self.InputModifiers) do
+			if modifiers.ref and not (declared_only and modifiers.untyped) then return true end
 		end
 	end
 
 	local output = self:GetOutputSignature()
 
 	if output then
-		for i, v in ipairs(output:GetData()) do
+		for i in ipairs(output:GetData()) do
 			if self:IsOutputModifier(i, "ref") then return true end
 		end
 	end
 
 	return false
+end
+
+-- a parameter written without a type, which is ref any until a contract says what it is
+function META:IsInputUntyped(index--[[#: number]])--[[#: boolean]]
+	return self.InputModifiers and
+		self.InputModifiers[index] and
+		self.InputModifiers[index].untyped or
+		false
+end
+
+-- the parameters without a type get what the contract a function is given to says they are
+function META:SetInferredInputSignature(input--[[#: TTuple]])
+	self:SetInputSignature(input)
+
+	if not self.InputModifiers then return end
+
+	local out = false--[[# as false | Map<|number, Map<|string, any|>|>]]
+
+	for index, modifiers in pairs(self.InputModifiers) do
+		if not modifiers.untyped then
+			out = out or {}
+			out[index] = modifiers
+		end
+	end
+
+	self.InputModifiers = out
 end
 
 function META:SetInputModifier(index--[[#: number]], modifiers--[[#: Map<|string, any|>]])
@@ -345,7 +368,6 @@ function META.New(input--[[#: TTuple | nil]], output--[[#: TTuple | nil]])
 		InputIdentifiers = false,
 		LiteralFunction = false,
 		Scope = false,
-		InputArgumentsInferred = false,
 		InputModifiers = false,
 		OutputModifiers = false,
 		Data = false,

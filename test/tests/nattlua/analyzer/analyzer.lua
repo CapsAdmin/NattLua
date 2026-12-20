@@ -246,26 +246,11 @@ do -- uncalled functions should be called
         end
     ]]
 	local lib = variables.GetLocalOrGlobalValue(analyzer, LString("lib"))
-	equal(
-		"number",
-		assert(lib:Get(LString("foo1")):GetInputSignature():GetWithNumber(1):GetType("number")).Type
-	)
-	equal(
-		"number",
-		assert(lib:Get(LString("foo1")):GetInputSignature():GetWithNumber(2):GetType("number")).Type
-	)
-	equal(
-		"number",
-		assert(lib:Get(LString("foo1")):GetOutputSignature():GetWithNumber(1)).Type
-	)
-	equal(
-		"number",
-		lib:Get(LString("foo2")):GetInputSignature():GetWithNumber(1):GetType("number").Type
-	)
-	equal(
-		"number",
-		lib:Get(LString("foo2")):GetInputSignature():GetWithNumber(2):GetType("number").Type
-	)
+	-- untyped parameters stay ref any, what the calls give them is not merged into the signature
+	equal("any", lib:Get(LString("foo1")):GetInputSignature():GetWithNumber(1).Type)
+	equal(true, lib:Get(LString("foo1")):IsInputModifier(1, "ref"))
+	equal("number", assert(lib:Get(LString("foo1")):GetOutputSignature():GetWithNumber(1)).Type)
+	equal("any", lib:Get(LString("foo2")):GetInputSignature():GetWithNumber(2).Type)
 	equal(
 		"number",
 		lib:Get(LString("foo2")):GetOutputSignature():GetWithNumber(1):GetType("number").Type

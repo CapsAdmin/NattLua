@@ -6,7 +6,7 @@ analyze[[
     test(true, true)
     test(false, false)
 
-    attest.equal(test, _ as function=(a: false|true|any, b: false|true|any)>(nil))
+    attest.equal(test, _ as function=(a: ref any, b: ref any)>(nil))
 ]]
 analyze[[
     local function test(a: any,b: any): nil

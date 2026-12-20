@@ -12,7 +12,7 @@ test("arguments", function()
 	equal(6, variables.GetLocalOrGlobalValue(analyzer, LString("a")):GetData())
 end)
 
-test("arguments should get annotated", function()
+test("untyped arguments are ref any and the calls do not change the signature", function()
 	local analyzer = analyze[[
         local function test(a,b,c)
             return a+c
@@ -20,15 +20,18 @@ test("arguments should get annotated", function()
 
         test(1,"",3)
     ]]
-	local args = variables.GetLocalOrGlobalValue(analyzer, LString("test")):GetInputSignature()
-	equal("number", args:GetWithNumber(1):GetType("number").Type)
-	equal("string", args:GetWithNumber(2):GetType("string").Type)
-	equal("number", args:GetWithNumber(3):GetType("number").Type)
-	local rets = variables.GetLocalOrGlobalValue(analyzer, LString("test")):GetOutputSignature()
-	equal("number", rets:GetWithNumber(1).Type)
+	local func = variables.GetLocalOrGlobalValue(analyzer, LString("test"))
+	local args = func:GetInputSignature()
+
+	for i = 1, 3 do
+		equal("any", args:GetWithNumber(i).Type)
+		equal(true, func:IsInputModifier(i, "ref"))
+	end
+
+	equal("number", func:GetOutputSignature():GetWithNumber(1).Type)
 end)
 
-test("arguments and return types are volatile", function()
+test("return types of untyped functions are volatile", function()
 	local analyzer = analyze[[
         local function test(a)
             return a
@@ -38,12 +41,31 @@ test("arguments and return types are volatile", function()
         test("")
     ]]
 	local func = variables.GetLocalOrGlobalValue(analyzer, LString("test"))
-	local args = func:GetInputSignature()
-	equal(true, args:GetWithNumber(1):HasType("number"))
-	equal(true, args:GetWithNumber(1):HasType("string"))
+	equal("any", func:GetInputSignature():GetWithNumber(1).Type)
 	local rets = func:GetOutputSignature()
 	equal(true, rets:GetWithNumber(1):HasType("number"))
 	equal(true, rets:GetWithNumber(1):HasType("string"))
+end)
+
+test("an untyped parameter of a function with typed ones is what each call gives it", function()
+	analyze[[
+		local function f(a: number, b)
+			return b
+		end
+
+		attest.equal(f(1, "x"), "x")
+		attest.equal(f(1, true), true)
+	]]
+end)
+
+test("an untyped callback given to an untyped parameter is not given a signature", function()
+	analyze[[
+		local function call(n: number, cb)
+			return cb(n)
+		end
+
+		attest.equal(call(1, function(x) return x end), _ as number)
+	]]
 end)
 
 test("which is not explicitly annotated should not dictate return values", function()
@@ -161,66 +183,6 @@ test("arguments that are explicitly typed should error", function()
     ]],
 		"\"a\"{any}{mismatch}{any}number"
 	)
-end)
-
-test("arguments that are not explicitly typed should be volatile", function()
-	do
-		local analyzer = analyze[[
-            local function test(a, b)
-                return 1337
-            end
-
-            test(1,"a")
-        ]]
-		local args = variables.GetLocalOrGlobalValue(analyzer, LString("test")):GetInputSignature()
-		local a = args:GetWithNumber(1)
-		local b = args:GetWithNumber(2)
-		equal("number", a:GetType("number").Type)
-		equal(1, a:GetType("number"):GetData())
-		equal("string", b:GetType("string").Type)
-		equal("a", b:GetType("string"):GetData())
-	end
-
-	do
-		local analyzer = analyze[[
-            local function test(a, b)
-                return 1337
-            end
-
-            test(1,"a")
-            test("a",1)
-        ]]
-		local args = variables.GetLocalOrGlobalValue(analyzer, LString("test")):GetInputSignature()
-		local a = args:GetWithNumber(1)
-		local b = args:GetWithNumber(2)
-		assert(shared.Equal(a, b))
-	end
-
-	do
-		local analyzer = analyze[[
-            local function test(a, b)
-                return 1337
-            end
-
-            test(1,"a")
-            test("a",1)
-            test(4,4)
-        ]]
-		local args = variables.GetLocalOrGlobalValue(analyzer, LString("test")):GetInputSignature()
-		local a = args:GetWithNumber(1)
-		local b = args:GetWithNumber(2)
-		assert(shared.Equal(a, b))
-	end
-
-	local analyzer = analyze[[
-        local function test(a, b)
-            return 1337
-        end
-
-        test(1,2)
-        test("awddwa",{})
-    ]]
-	local b = variables.GetLocalOrGlobalValue(analyzer, LString("b"))
 end)
 
 test("https://github.com/teal-language/tl/blob/master/spec/lax/lax_spec.lua", function()

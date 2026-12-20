@@ -98,8 +98,11 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 
 				args[i] = self:AnalyzeExpression(key.type_expression)
 			elseif key.value.sub_type == "..." then
+				func:SetInputModifier((node.self_call and i - 1) or i, {untyped = true})
 				args[i] = VarArg(Any())
 			else
+				-- a parameter without a type is ref any: it is what each call gives it
+				func:SetInputModifier((node.self_call and i - 1) or i, {ref = true, untyped = true})
 				args[i] = Any()
 			end
 

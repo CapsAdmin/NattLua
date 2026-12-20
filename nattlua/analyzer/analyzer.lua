@@ -370,7 +370,7 @@ do
 			local output = obj.Type == "function" and obj:GetOutputSignature()
 
 			if old.Type == "function" and input and output then
-				old:SetInputSignature(input:Copy())
+				old:SetInferredInputSignature(input:Copy())
 				old:SetOutputSignature(output:Copy())
 				old:SetArgumentsInferred(true)
 			end

@@ -152,7 +152,7 @@ local function newindex_table(
 					end
 
 					;
-					(val--[[# as TFunction]]):SetInputSignature(existing:GetInputSignature())
+					(val--[[# as TFunction]]):SetInferredInputSignature(existing:GetInputSignature())
 
 					;
 					(val--[[# as TFunction]]):SetOutputSignature(existing:GetOutputSignature())

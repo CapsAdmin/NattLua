@@ -1237,7 +1237,7 @@ function META:CoerceUntypedFunctions(from--[[#: TTable]])
 			kv_from.val.Type == "function" and
 			not kv.val:IsExplicitInputSignature()
 		then
-			kv.val:SetInputSignature(kv_from.val:GetInputSignature())
+			kv.val:SetInferredInputSignature(kv_from.val:GetInputSignature())
 			kv.val:SetOutputSignature(kv_from.val:GetOutputSignature())
 			kv.val:SetExplicitOutputSignature(true)
 			kv.val:SetExplicitInputSignature(true)

@@ -370,7 +370,7 @@ return {
 							not val:IsExplicitInputSignature() and
 							val:IsCallbackSubsetOf(contract)
 						then
-							val:SetInputSignature(input:Copy())
+							val:SetInferredInputSignature(input:Copy())
 							val:SetOutputSignature(output:Copy())
 							val:SetArgumentsInferred(true)
 						end

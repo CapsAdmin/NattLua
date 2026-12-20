@@ -707,7 +707,6 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 					if arg.Type == "any" and arg.Type ~= contract.Type then arg = contract end
 
-					;(obj--[[# as TFunction]]):SetInputModifier(identifier_index, {ref = true})
 					local ok, err = check_argument_against_contract(self, arg, contract, i)
 
 					if not ok then error_handling.Error(self, error_messages.argument(i, err)) end
@@ -737,8 +736,12 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					signature_override[i] = val
 				end
 
-				-- coerce untyped functions to contract callbacks
-				if arg and arg.Type == "function" then
+				-- coerce untyped functions to contract callbacks, a parameter without a type has no contract for them
+				if
+					arg and
+					arg.Type == "function" and
+					not (obj--[[# as TFunction]]):IsInputUntyped(identifier_index)
+				then
 					local func = arg
 
 					if
@@ -749,7 +752,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 						local merged = shrink_union_to_function_signature(signature_override[i])
 
 						if merged then
-							(func--[[# as TFunction]]):SetInputSignature(merged:GetInputSignature())
+							(func--[[# as TFunction]]):SetInferredInputSignature(merged:GetInputSignature())
 							;(func--[[# as TFunction]]):SetOutputSignature(merged:GetOutputSignature())
 							;(func--[[# as TFunction]]):SetExplicitInputSignature(true)
 							;(func--[[# as TFunction]]):SetExplicitOutputSignature(true)
@@ -767,7 +770,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 										if func.Type == "function" then tup:Merge(func:GetInputSignature()) end
 									end
 
-									;(func--[[# as TFunction]]):SetInputSignature(tup)
+									;(func--[[# as TFunction]]):SetInferredInputSignature(tup)
 								elseif contract.Type == "function" then
 									local len = input_signature_of(func):GetTupleLength()
 									local contract_input = input_signature_of(contract)
@@ -781,11 +784,10 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 									if not new then
 										error_handling.Error(self, err)
 									else
-										(func--[[# as TFunction]]):SetInputSignature(new) -- force copy tables so we don't mutate the contract
+										(func--[[# as TFunction]]):SetInferredInputSignature(new) -- force copy tables so we don't mutate the contract
 									end
 								end
 
-								;(func--[[# as TFunction]]):SetInputArgumentsInferred(true)
 								;(func--[[# as TFunction]]):SetCalled(false)
 							end
 						end
@@ -1078,39 +1080,28 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 	pop_receiver_contracts(self)
 
-	-- if the function is untyped we warn about untyped arguments
-	-- and we also merge merge the input into the function's input signature
-	-- this way we get a more accurate picture of what the function does
-	if not (obj--[[# as TFunction]]):IsExplicitInputSignature() then
-		if not (obj--[[# as TFunction]]):IsArgumentsInferred() and function_node.identifiers then
-			for i in ipairs(input_signature_of(obj):GetData()) do
-				if function_node.self_call then
-					-- we don't count the actual self argument
-					local node = function_node.identifiers[i + 1]
-
-					if node and not node.type_expression then
-						error_handling.Warning(self, error_messages.untyped_argument(), 2, node.type_expression or node)
-					end
-				elseif
-					function_node.identifiers[i] and
-					not function_node.identifiers[i].type_expression
-				then
-					if not (obj--[[# as TFunction]]):IsInputArgumentsInferred() then
-						error_handling.Warning(self, error_messages.untyped_argument(), 2, function_node.identifiers[i])
-					end
-				end
+	-- typing the parameters is where typing code starts, so a parameter that is still ref any is warned about,
+	-- unless it is _, which is not used
+	if
+		not (obj--[[# as TFunction]]):IsArgumentsInferred() and
+		function_node.identifiers
+	then
+		for i, node in ipairs(function_node.identifiers) do
+			if (obj--[[# as TFunction]]):IsInputUntyped(i) and node.value:GetValueString() ~= "_" then
+				error_handling.Warning(self, error_messages.untyped_argument(), 2, node)
 			end
 		end
-
-		input_signature_of(obj):Merge(input:Slice(1, input_signature_of(obj):GetSafeLength(input)))
 	end
 
 	do -- this is for the emitter
 		if function_node.identifiers then
 			for i, node in ipairs(function_node.identifiers) do
-				local obj = input_signature_of(obj):GetWithNumber(i)
+				-- an untyped parameter is what the call gave it
+				local val = (obj--[[# as TFunction]]):IsInputUntyped(i) and
+					input:GetWithNumber(function_node.self_call and i + 1 or i) or
+					input_signature_of(obj):GetWithNumber(i)
 
-				if obj then node_results.AssociateType(self, node, obj) end
+				if val then node_results.AssociateType(self, node, val) end
 			end
 		end
 
