@@ -17,6 +17,7 @@ local environment = require("nattlua.analyzer.base.environment")
 local Union = require("nattlua.types.union").Union
 local Any = require("nattlua.types.any").Any
 local relational_ops = require("nattlua.analyzer.relational")
+local integer = require("nattlua.types.integer")
 local Nil = require("nattlua.types.symbol").Nil
 local LString = require("nattlua.types.string").LString
 local LNumberFromString = require("nattlua.types.number").LNumberFromString
@@ -328,6 +329,7 @@ local function constant_of(ctx--[[#: Context]], node--[[#: Node]])--[[#: TypeObj
 		(
 			value.Type == "string" or
 			value.Type == "number" or
+			value.Type == "integer" or
 			value.Type == "symbol"
 		)
 		and
@@ -427,7 +429,26 @@ local function overlaps(a--[[#: TypeObject]], b--[[#: TypeObject]], b_any_is_unk
 		for _, y in ipairs(members(b)) do
 			if x.Type == "any" then return true end
 
-			if y.Type ~= "any" or not b_any_is_unknown then
+			if (x.Type == "integer" or y.Type == "integer") and y.Type ~= "any" then
+				-- 5LL is 5 and 5.5, a string is never an integer
+				if
+					(
+						x.Type == "integer" or
+						x.Type == "number" or
+						x.Type == "range"
+					)
+					and
+					(
+						y.Type == "integer" or
+						y.Type == "number" or
+						y.Type == "range"
+					)
+					and
+					integer.Compare(x, y, "==") ~= false
+				then
+					return true
+				end
+			elseif y.Type ~= "any" or not b_any_is_unknown then
 				if y.Type == "any" or shared.IsValueSubsetOf(x, y) or shared.IsValueSubsetOf(y, x) then
 					return true
 				end
@@ -738,6 +759,22 @@ local function equal_literal(ctx--[[#: Context]], env--[[#: Refinement]], path--
 		elseif member.Type == "any" then
 			table.insert(when_true, member)
 			table.insert(when_false, member)
+		elseif member.Type == "integer" or literal.Type == "integer" then
+			if member.Type == "integer" and (literal.Type == "integer" or literal.Type == "number") then
+				local equal = integer.NarrowBy(member, literal, "==")
+				local different = integer.NarrowBy(member, literal, "~=")
+
+				if equal then table.insert(when_true, equal) end
+
+				if different then table.insert(when_false, different) end
+			elseif member.Type == "number" or member.Type == "range" then
+				-- 5LL is 5 and 5.5, which is not narrowed
+				table.insert(when_true, member)
+				table.insert(when_false, member)
+			else
+				-- an integer is never a string, a boolean or nil
+				table.insert(when_false, member)
+			end
 		elseif member:IsLiteral() then
 			if shared.Equal(member, literal) then
 				table.insert(when_true, member)
@@ -766,7 +803,10 @@ local function overlapping(ctx--[[#: Context]], env--[[#: Refinement]], path--[[
 	local out = {}
 
 	for _, member in ipairs(members(obj)) do
-		if overlaps(member, other) then table.insert(out, member) end
+		-- an integer is narrowed to the part of it that other can be
+		if member.Type == "integer" then member = integer.NarrowBy(member, other, "==") end
+
+		if member and overlaps(member, other) then table.insert(out, member) end
 	end
 
 	return union_of(out)
@@ -1012,6 +1052,31 @@ local function comparison(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 	return t, copy(env)
 end
 
+local function has_integer(obj--[[#: TypeObject]])--[[#: boolean]]
+	for _, member in ipairs(members(obj)) do
+		if member.Type == "integer" then return true end
+	end
+
+	return false
+end
+
+-- the integers of obj narrowed by obj op other, what is not an integer stays
+local function narrow_integers(obj--[[#: TypeObject]], other--[[#: TypeObject]], op--[[#: string]])--[[#: TypeObject]]
+	local out = {}
+
+	for _, member in ipairs(members(obj)) do
+		if member.Type == "integer" then
+			local narrowed = integer.NarrowBy(member, other, op)
+
+			if narrowed then table.insert(out, narrowed) end
+		else
+			table.insert(out, member)
+		end
+	end
+
+	return union_of(out)
+end
+
 local function compare(a--[[#: number]], b--[[#: number]], op--[[#: string]])--[[#: boolean]]
 	if op == "<" then return a < b end
 
@@ -1028,6 +1093,27 @@ local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 	local left_path, right_path = M.PathOf(analyzer, node.left, ctx.bindings, ctx.value), M.PathOf(analyzer, node.right, ctx.bindings, ctx.value)
 	local t, f = copy(env), copy(env)
 	local negated = relational_ops.NegateRelationalOp(op)
+
+	do
+		-- an integer is narrowed by what it is compared with, by a step of one, see TInteger.NarrowBy. An integer is
+		-- never nan, so the false branch is the negated comparison
+		local a = left_path and M.TypeOf(ctx, env, left_path) or constant_of(ctx, node.left)
+		local b = right_path and M.TypeOf(ctx, env, right_path) or constant_of(ctx, node.right)
+
+		if a and b and (has_integer(a) or has_integer(b)) then
+			if left_path and has_integer(a) then
+				narrow(ctx, t, left_path, narrow_integers(a, b, op))
+				narrow(ctx, f, left_path, narrow_integers(a, b, negated))
+			end
+
+			if right_path and has_integer(b) then
+				narrow(ctx, t, right_path, narrow_integers(b, a, relational_ops.InvertRelationalOp(op)))
+				narrow(ctx, f, right_path, narrow_integers(b, a, relational_ops.InvertRelationalOp(negated)))
+			end
+
+			return t, f
+		end
+	end
 
 	local path, literal
 

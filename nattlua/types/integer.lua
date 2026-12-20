@@ -476,6 +476,61 @@ do
 
 		return nil
 	end
+
+	-- what x is when x op y is true, nil when it can not be. y is an integer, a number, a range or a union of them.
+	-- An int64 compared with a uint64 is converted to one, which this does not narrow
+	function META.NarrowBy(x--[[#: TInteger]], y--[[#: TBaseType]], op--[[#: string]])--[[#: TInteger | nil]]
+		local ctype = x.CType
+		local b1, b2
+
+		for _, member in ipairs(y.Type == "union" and y:GetData() or {y}) do
+			if member.Type == "integer" and member.CType ~= ctype and ctype == "int64" then return x end
+
+			local lo, hi = convert(member, ctype)
+
+			if lo == nil then return x end
+
+			if b1 == nil or lo < b1 then b1 = lo end
+
+			if b2 == nil or hi > b2 then b2 = hi end
+		end
+
+		if b1 == nil then return x end
+
+		local a1, a2 = x.Min, x.Max
+		local min, max = bounds[ctype][1], bounds[ctype][2]
+
+		if op == "<" then
+			if b2 == min then return nil end
+
+			if b2 - 1 < a2 then a2 = b2 - 1 end
+		elseif op == "<=" then
+			if b2 < a2 then a2 = b2 end
+		elseif op == ">" then
+			if b1 == max then return nil end
+
+			if b1 + 1 > a1 then a1 = b1 + 1 end
+		elseif op == ">=" then
+			if b1 > a1 then a1 = b1 end
+		elseif op == "==" then
+			if b1 > a1 then a1 = b1 end
+
+			if b2 < a2 then a2 = b2 end
+		elseif op == "~=" then
+			-- not one value, an end that is it is not in it
+			if b1 == b2 then
+				if a1 == a2 and a1 == b1 then return nil end
+
+				if a1 == b1 then a1 = a1 + 1 elseif a2 == b1 then a2 = a2 - 1 end
+			end
+		end
+
+		if a1 > a2 then return nil end
+
+		if a1 == x.Min and a2 == x.Max then return x end
+
+		return LIntegerRange(a1, a2)
+	end
 end
 
 function META.PrefixOperator(x--[[#: TInteger]], op--[[#: string]])
@@ -507,4 +562,5 @@ return {
 	CTypeOf = ctype_of,
 	BinaryOperator = META.BinaryOperator,
 	Compare = META.Compare,
+	NarrowBy = META.NarrowBy,
 }

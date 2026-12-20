@@ -94,3 +94,35 @@ analyze[[
     -- -1 is the largest uint64
     attest.equal((_ as 0ULL .. 10ULL) < -1, true)
 ]]
+
+-- a comparison narrows an integer by a step of one, after the other side is converted
+analyze[[
+    local x = _ as 0LL .. 10LL
+    if x < 5LL then attest.equal(x, _ as 0LL .. 4LL) else attest.equal(x, _ as 5LL .. 10LL) end
+    -- 4.5 is 4LL
+    if x <= 4.5 then attest.equal(x, _ as 0LL .. 4LL) else attest.equal(x, _ as 5LL .. 10LL) end
+    if x == 5 then attest.equal(x, 5LL) else attest.equal(x, _ as 0LL .. 10LL) end
+    if x ~= 0LL then attest.equal(x, _ as 1LL .. 10LL) end
+    local b = _ as int64_t
+    if b > 0 and b < 10 then attest.equal(b, _ as 1LL .. 9LL) end
+    local y = _ as 5LL .. 20LL
+    if x < y then
+        attest.equal(x, _ as 0LL .. 10LL)
+    else
+        attest.equal(x, _ as 5LL .. 10LL)
+        attest.equal(y, _ as 5LL .. 10LL)
+    end
+    if x == y then attest.equal(x, _ as 5LL .. 10LL) end
+]]
+analyze[[
+    local u = _ as 1LL | 2LL | 3LL
+    if u == 2 then attest.equal(u, 2LL) else attest.equal(u, _ as 1LL | 3LL) end
+    if u > 1 then attest.equal(u, _ as 2LL | 3LL) end
+    -- a number can be 5LL as 5 and 5.5, it is not narrowed
+    local n = _ as number
+    if n == 5LL then attest.equal(n, _ as number) end
+    -- an integer is never a string
+    local s = _ as string | 1LL
+    if s == 1LL then attest.equal(s, 1LL) else attest.equal(s, _ as string) end
+]]
+
