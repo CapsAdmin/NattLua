@@ -71,8 +71,11 @@ do
 	-- whether a scope that is in a branch of an if (or is it) and the scope that reads the value are in different
 	-- branches of the same time the if was run. The scopes are the ones that are run for them to run, a write in a
 	-- function is in the branch that the function is called from
-	local function in_sibling_branch(mutation_scope--[[#: LexicalScope]], scope--[[#: LexicalScope]])--[[#: boolean]]
-		local scopes, executions = get_reader(scope)
+	local function in_sibling_branch(
+		mutation_scope--[[#: LexicalScope]],
+		scopes--[[#: Map<|any, true|>]],
+		executions--[[#: Map<|any, true|>]]
+	)--[[#: boolean]]
 		local current = mutation_scope--[[# as any]]
 
 		for _ = 1, 1000 do
@@ -133,13 +136,17 @@ do
 		return false
 	end
 
-	local function is_part_of_sibling_scope(mut--[[#: Mutation]], scope--[[#: LexicalScope]])--[[#: boolean | nil]]
-		if scope == mut.scope then return false end
-
+	-- reader_scopes and reader_executions are what get_reader gives for scope
+	local function is_part_of_sibling_scope(
+		mut--[[#: Mutation]],
+		scope--[[#: LexicalScope]],
+		reader_scopes--[[#: Map<|any, true|>]],
+		reader_executions--[[#: Map<|any, true|>]]
+	)--[[#: boolean | nil]]
 		if scope:IsSameIfExecution(mut.scope) then return true end
 
 		-- the mutation is in a scope in the branch of an if, and the read is in another branch of it
-		if in_sibling_branch(mut.scope, scope) then return true end
+		if in_sibling_branch(mut.scope, reader_scopes, reader_executions) then return true end
 
 		if ended_before(mut.scope, scope) then return true end
 
@@ -164,11 +171,20 @@ do
 	-- Filter out mutations that are contained in other mutations' scopes
 	local function filter_non_contained_mutations(mutations--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]])--[[#: List<|Mutation|>]]
 		local filtered = {}
+		-- the scopes of the reader are the same for all of the mutations, and walking them is most of the work
+		local reader_scopes, reader_executions
 
 		for i = 1, #mutations do
 			local mut = mutations[i]
 
-			if not is_part_of_sibling_scope(mut, scope) then
+			if mut.scope ~= scope and not reader_scopes then
+				reader_scopes, reader_executions = get_reader(scope)
+			end
+
+			if
+				mut.scope == scope or
+				not is_part_of_sibling_scope(mut, scope, reader_scopes--[[# as Map<|any, true|>]], reader_executions--[[# as Map<|any, true|>]])
+			then
 				local should_keep = true
 
 				-- Check if this mutation is contained in later mutations' scopes
