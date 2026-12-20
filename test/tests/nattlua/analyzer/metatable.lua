@@ -3214,3 +3214,17 @@ analyze[[
     attest.equal(obj:GetType(), _ as "a" | "b")
     attest.equal(count, 1)
 ]]
+-- a type made with the metatable of a class is more precise than what self is in its methods, and a value of it is too
+analyze[[
+    local META = {}
+    META.__index = META
+    type META.@SelfArgument = {Type = string, x = number}
+    local type A = setmetatable<|{Type = "a", x = number}, META|>
+
+    local function f(e: {d = A | nil}, g: {d = A})
+        local d = g.d
+        attest.equal(d.Type, "a")
+        local n = e.d
+        attest.equal(n and n.Type, _ as "a" | nil)
+    end
+]]

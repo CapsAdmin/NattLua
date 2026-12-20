@@ -1566,15 +1566,6 @@ do
 			return (contract--[[# as TTable]]):NewInstance()
 		end
 
-		-- and one that a class made, setmetatable({...}, META), values of what self is in the methods of the class
-		local meta = tbl:GetMetaTable()
-
-		if meta and meta.Type == "table" then
-			local self_argument = (meta--[[# as TTable]]):GetSelfArgument()
-
-			if self_argument and self_argument.Type == "table" then return self_argument:NewInstance() end
-		end
-
 		return tbl:NewInstance()
 	end
 
