@@ -92,9 +92,19 @@ local function normalize_tuples(self--[[#: Analyzer]], callable--[[#: any]], typ
 	return Tuple(temp)
 end
 
-local function postfix_call(self--[[#: Analyzer]], self_arg--[[#: any]], node--[[#: Nodes["expression_postfix_call"] ]], callable--[[#: any]])
+local function postfix_call(
+	self--[[#: Analyzer]],
+	self_arg--[[#: any]],
+	node--[[#: Nodes["expression_postfix_call"] ]],
+	callable--[[#: any]],
+	args--[[#: List<|TypeObject|>]]
+)
 	local types = {self_arg}
-	analysis.AnalyzeExpressions(self, node.expressions, types)
+
+	for _, arg in ipairs(args) do
+		types[#types + 1] = arg
+	end
+
 	local arguments = normalize_tuples(self, callable, types)
 	analyzer_state.PushCurrentExpression(self, node)
 	local ret, err = self:Call(callable, arguments, node)
@@ -152,6 +162,9 @@ return {
 		end
 
 		local returned_tuple = nil--[[# as any]]
+		-- the arguments are the same whatever self is, so a:b(c:d()) with a union a does not analyze c:d() again
+		-- for each of a's members
+		local args = analysis.AnalyzeExpressions(self, node.expressions)
 
 		if self_arg and self_arg.Type == "union" then
 			-- a:b() with a union calls each of them with its own b, not with all the b's there are, which can also
@@ -161,7 +174,7 @@ return {
 			for _, self_arg in ipairs(self_arg:GetData()) do
 				-- one that does not have b was reported when b was looked up
 				local own = self:IndexOperator(self_arg, key)
-				local tup = own and postfix_call(self, self_arg, node, own)
+				local tup = own and postfix_call(self, self_arg, node, own, args)
 
 				if tup then
 					-- all of what it returns, local val, err = x:b() is told by each of them together. What any returns
@@ -184,7 +197,7 @@ return {
 		if returned_tuple and returned_tuple:HasTuples() then returned_tuple = Tuple({returned_tuple}) end
 
 		if not returned_tuple then
-			local val, err = postfix_call(self, self_arg, node, callable)
+			local val, err = postfix_call(self, self_arg, node, callable, args)
 
 			if not val then return val, err end
 

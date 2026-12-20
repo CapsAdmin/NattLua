@@ -3180,3 +3180,20 @@ analyze(
 ]],
 	"Sub has no key \"Bar\""
 )
+-- the arguments of a method called on a union are analyzed once, not once for each member
+analyze[[
+    local A = {}
+    A.__index = A
+    function A:Get(x: number): number return x end
+    local B = {}
+    B.__index = B
+    function B:Get(x: number): number return x end
+
+    local count = 0
+    local obj = math.random() > 0.5 and setmetatable({a = 1}, A) or setmetatable({b = 1}, B)
+    obj:Get((function()
+        count = count + 1
+        return 1
+    end)())
+    attest.equal(count, 1)
+]]
