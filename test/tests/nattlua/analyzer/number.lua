@@ -80,9 +80,9 @@ analyze[[
 local n = _ as number
 
 if n > 0 then
-	attest.equal(n, _ as 1 .. inf)
+	attest.equal(n, _ as 0<..inf)
 
-	if n < 10 then attest.equal(n, _ as 1 .. 9) end
+	if n < 10 then attest.equal(n, _ as 0<..<10) end
 end
 ]]
 analyze[[
@@ -161,7 +161,7 @@ analyze[[
 -- a comparison with nan is false, so nan is in the false branch of one with a number that is not known
 analyze[[
     local x = _ as number
-    if x >= 0 then attest.equal(x, _ as 0 .. inf) else attest.equal(x, _ as -inf .. -1 | nan) end
+    if x >= 0 then attest.equal(x, _ as 0 .. inf) else attest.equal(x, _ as -inf..<0 | nan) end
     -- nan is neither, so this is not always true
     if x < 0 or x >= 0 then else attest.equal(x, _ as nan) end
     if x ~= x then attest.equal(x, _ as nan) else attest.equal(x, _ as -inf .. inf) end
@@ -182,3 +182,13 @@ analyze[[
 analyze([[local x: 0<..1 = 0]], "{mismatch}")
 analyze([[local x = _ as 1..<1]], "has no numbers in it")
 
+-- x < 5 is x <= the double below 5
+analyze[[
+    local n = _ as number
+    if n > 0 and n < 1 then attest.equal(n, _ as 0<..<1) end
+    if n < 5 then if n > 4 then attest.equal(n, _ as 4<..<5) end end
+    local r = _ as 0 .. 10
+    if r < 3.5 then attest.equal(r, _ as 0..<3.5) else attest.equal(r, _ as 3.5 .. 10) end
+    local u = _ as 1 .. 2 | 5 .. 6
+    if u > 1.5 then attest.equal(u, _ as 1.5<..2 | 5 .. 6) end
+]]

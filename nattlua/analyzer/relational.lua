@@ -6,6 +6,9 @@ local Union = require("nattlua.types.union").Union
 local shared = require("nattlua.types.shared")
 local LNumberRange = require("nattlua.types.range").LNumberRange
 local math_huge = math.huge
+-- a comparison like x < 5 is x <= the double below 5
+local NextAbove = require("nattlua.types.number").NextAbove
+local NextBelow = require("nattlua.types.number").NextBelow
 local M = {}
 
 -- Narrow a domain based on a relational constraint
@@ -172,9 +175,13 @@ narrow_domain_by_literal = function(domain--[[#: TypeObject]], literal_val--[[#:
 		local new_min, new_max = min, max
 
 		if op == "<" then
-			new_max = math.min(max, lit_num - 1)
+			if lit_num == -math_huge then return nil, true end
+
+			new_max = math.min(max, NextBelow(lit_num))
 		elseif op == ">" then
-			new_min = math.max(min, lit_num + 1)
+			if lit_num == math_huge then return nil, true end
+
+			new_min = math.max(min, NextAbove(lit_num))
 		elseif op == "<=" then
 			new_max = math.min(max, lit_num)
 		elseif op == ">=" then
@@ -196,9 +203,13 @@ narrow_domain_by_literal = function(domain--[[#: TypeObject]], literal_val--[[#:
 		local new_min, new_max
 
 		if op == "<" then
-			new_min, new_max = -math_huge, lit_num - 1
+			if lit_num == -math_huge then return nil, true end
+
+			new_min, new_max = -math_huge, NextBelow(lit_num)
 		elseif op == ">" then
-			new_min, new_max = lit_num + 1, math_huge
+			if lit_num == math_huge then return nil, true end
+
+			new_min, new_max = NextAbove(lit_num), math_huge
 		elseif op == "<=" then
 			new_min, new_max = -math_huge, lit_num
 		elseif op == ">=" then
@@ -236,37 +247,34 @@ function M.NarrowRangeByRelational(range_a--[[#: TRange | TNumber]], range_b--[[
 		b_min, b_max = range_b:GetMin(), range_b:GetMax()
 	end
 
-	-- Handle infinity: use per-bound checks to avoid narrowing with infinite bounds
-	local a_min_finite = a_min ~= -math_huge
-	local a_max_finite = a_max ~= math_huge
-	local b_min_finite = b_min ~= -math_huge
-	local b_max_finite = b_max ~= math_huge
+	-- a side with an infinite end does not narrow the other, x < y of two numbers that are not known only says that x
+	-- is not inf, which would make a number a range and an index of a table that is not there
 	local new_a_min, new_a_max, new_b_min, new_b_max
 
 	if op == "<" then
 		-- a < b: a is below the largest b can be, b is above the smallest a can be
 		new_a_min = a_min
-		new_a_max = b_max_finite and math.min(a_max, b_max - 1) or a_max
-		new_b_min = a_min_finite and math.max(b_min, a_min + 1) or b_min
+		new_a_max = b_max ~= math_huge and math.min(a_max, NextBelow(b_max)) or a_max
+		new_b_min = a_min ~= -math_huge and math.max(b_min, NextAbove(a_min)) or b_min
 		new_b_max = b_max
 	elseif op == ">" then
 		-- a > b: a is above the smallest b can be, b is below the largest a can be
-		new_a_min = b_min_finite and math.max(a_min, b_min + 1) or a_min
+		new_a_min = b_min ~= -math_huge and math.max(a_min, NextAbove(b_min)) or a_min
 		new_a_max = a_max
 		new_b_min = b_min
-		new_b_max = a_max_finite and math.min(b_max, a_max - 1) or b_max
+		new_b_max = a_max ~= math_huge and math.min(b_max, NextBelow(a_max)) or b_max
 	elseif op == "<=" then
 		-- a <= b: a's max can't exceed b's max, b's min can't go below a's min
 		new_a_min = a_min
-		new_a_max = b_max_finite and math.min(a_max, b_max) or a_max
-		new_b_min = a_min_finite and math.max(b_min, a_min) or b_min
+		new_a_max = math.min(a_max, b_max)
+		new_b_min = math.max(b_min, a_min)
 		new_b_max = b_max
 	elseif op == ">=" then
 		-- a >= b: a's min must be at least b's min, b's max can't exceed a's max
-		new_a_min = b_min_finite and math.max(a_min, b_min) or a_min
+		new_a_min = math.max(a_min, b_min)
 		new_a_max = a_max
 		new_b_min = b_min
-		new_b_max = a_max_finite and math.min(b_max, a_max) or b_max
+		new_b_max = math.min(b_max, a_max)
 	else
 		return nil, nil
 	end
@@ -409,9 +417,9 @@ function M.NarrowUnionRangeByRelational(union_a--[[#: TUnion]], range_b--[[#: TR
 
 	if min_matching and max_matching then
 		if op == "<" then
-			new_b_min = math.max(b_min, min_matching + 1)
+			new_b_min = math.max(b_min, NextAbove(min_matching))
 		elseif op == ">" then
-			new_b_max = math.min(b_max, max_matching - 1)
+			new_b_max = math.min(b_max, NextBelow(max_matching))
 		elseif op == "<=" then
 			new_b_min = math.max(b_min, min_matching)
 		elseif op == ">=" then

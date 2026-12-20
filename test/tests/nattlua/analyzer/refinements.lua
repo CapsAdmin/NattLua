@@ -210,7 +210,7 @@ test("a comparison with < > <= >= narrows numbers and ranges", function()
 			end
 		end
 	]]
-	equal(r["then x"].new, "1..inf")
+	equal(r["then x"].new, "0<..inf")
 	equal(r["then y"].new, "3")
 end)
 

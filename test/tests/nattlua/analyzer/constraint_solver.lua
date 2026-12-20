@@ -1358,10 +1358,10 @@ analyze([[
     local a: 0 .. 20
     local b: 5 .. 15
     if a < b then
-        attest.equal(a, _ as 0 .. 14)
+        attest.equal(a, _ as 0..<15)
     end
     if a > b then
-        attest.equal(a, _ as 6 .. 20)
+        attest.equal(a, _ as 5<..20)
         attest.equal(b, _ as 5 .. 15)
     end
 ]])
@@ -1376,7 +1376,7 @@ analyze([[
     -- Range narrowing with literal (less than)
     local x: 0 .. 10
     if x < 5 then
-        attest.equal(x, _ as 0 .. 4)
+        attest.equal(x, _ as 0..<5)
     end
 ]])
 analyze([[
@@ -1390,14 +1390,14 @@ analyze[[
     local n = _ as number
 
     if n > 1 and n < 15 then 
-        attest.equal(n, _ as 2..14)
+        attest.equal(n, _ as 1<..<15)
     else 
         attest.equal(n, _ as -inf..1 | 15..inf | nan)
     end
 ]]
 analyze[[
     local n = _  as 0 .. 5
-    if n > 1 then attest.equal(n, _  as 2 .. 5) else attest.equal(n, _  as 0 .. 1) end
+    if n > 1 then attest.equal(n, _  as 1<..5) else attest.equal(n, _  as 0 .. 1) end
 ]]
 analyze[[
     local n = _ as 0 .. 1
@@ -1529,7 +1529,7 @@ analyze([[
         
         if x >= 5 then return end
         
-        attest.equal(x, _ as 0 .. 4)
+        attest.equal(x, _ as 0..<5)
     end
 ]])
 analyze([[ 

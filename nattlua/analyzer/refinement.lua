@@ -25,6 +25,7 @@ local False = require("nattlua.types.symbol").False
 local shared = require("nattlua.types.shared")
 local Number = require("nattlua.types.number").Number
 local LNumber = require("nattlua.types.number").LNumber
+local NextAbove = require("nattlua.types.number").NextAbove
 local LNumberRange = require("nattlua.types.range").LNumberRange
 local String = require("nattlua.types.string").String
 local Boolean = require("nattlua.types.union").Boolean
@@ -489,7 +490,7 @@ local function by_min(a--[[#: {[1] = number, [2] = number}]], b--[[#: {[1] = num
 	return a[1] < b[1]
 end
 
--- ranges of whole numbers that are all of them, like -inf..0 | 1..inf after x > 0 is true or false, are number
+-- ranges that are all numbers, like -inf..0 | 0<..inf after x > 0 is true or false, are number
 local function whole_numbers(obj--[[#: TypeObject]])--[[#: TypeObject]]
 	if obj.Type ~= "union" then return obj end
 
@@ -514,7 +515,7 @@ local function whole_numbers(obj--[[#: TypeObject]])--[[#: TypeObject]]
 	local reached = -math_huge
 
 	for _, span in ipairs(spans) do
-		if span[1] > reached + 1 then return obj end
+		if span[1] > NextAbove(reached) then return obj end
 
 		if span[2] > reached then reached = span[2] end
 	end
