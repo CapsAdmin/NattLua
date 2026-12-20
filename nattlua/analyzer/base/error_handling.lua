@@ -15,6 +15,7 @@ local table_insert = table.insert
 local type = type
 local ipairs = ipairs
 local tostring = tostring
+local setmetatable = _G.setmetatable
 local io = io
 local debug = debug
 local error = error
@@ -136,19 +137,65 @@ function error_handling.AssertFatal(self--[[#: Analyzer]], ok--[[#: any]], err--
 	end
 end
 
-function error_handling.ReportDiagnostic(
-	self--[[#: Analyzer]],
-	msg--[[#: Reason | string]],
-	severity--[[#: "warning" | "error" | "fatal"]],
-	level--[[#: number | nil]],
-	node--[[#: Node | nil]],
-	code--[[#: Code | nil]],
-	start--[[#: number]],
-	stop--[[#: number]]
-)--[[#: nil]]
-	if self.SuppressDiagnostics then return end
+do
+	-- the text of a message is made of its strings and types, and the same ones give the same text. Code that is
+	-- analyzed again, like the body of a function for each call, reports the same message about the same types over and
+	-- over, and making the text of a large type to find that out is most of what that costs
+	local ids = setmetatable({}, {__mode = "k"})--[[# as Map<|any, number|>]]
+	local next_id = 0
 
-	local msg_str = error_messages.ErrorMessageToString(msg)
+	local function add_identity(out--[[#: List<|string|>]], msg--[[#: any]])
+		if type(msg) ~= "table" then
+			table_insert(out, tostring(msg))
+			return
+		end
+
+		if msg.Type then
+			local id = ids[msg]
+
+			if not id then
+				next_id = next_id + 1
+				id = next_id
+				ids[msg] = id
+			end
+
+			table_insert(out, "\0" .. id)
+			return
+		end
+
+		table_insert(out, "\0{")
+
+		for _, v in ipairs(msg) do
+			add_identity(out, v)
+		end
+
+		table_insert(out, "\0}")
+	end
+
+	function error_handling.ReportDiagnostic(
+		self--[[#: Analyzer]],
+		msg--[[#: Reason | string]],
+		severity--[[#: "warning" | "error" | "fatal"]],
+		level--[[#: number | nil]],
+		node--[[#: Node | nil]],
+		code--[[#: Code | nil]],
+		start--[[#: number]],
+		stop--[[#: number]]
+	)--[[#: nil]]
+		if self.SuppressDiagnostics then return end
+
+		-- what a test expects is matched by the text of each report, also of one that is made again
+		local identity_key
+
+		if not (self.expect_diagnostic and self.expect_diagnostic[1]) then
+			local out = {}
+			add_identity(out, msg)
+			identity_key = table.concat(out, " ") .. "-" .. severity .. "-" .. (start or 0) .. "-" .. (stop or 0)
+
+			if self.diagnostic_identities[identity_key] then return end
+		end
+
+		local msg_str = error_messages.ErrorMessageToString(msg)
 
 	-- at runtime what is not there can be made in a way that is not seen, a type that is not there is a mistake
 	if
@@ -194,6 +241,8 @@ function error_handling.ReportDiagnostic(
 		return
 	end
 
+	if identity_key then self.diagnostic_identities[identity_key] = true end
+
 	if self.diagnostics_map[key] then return end
 
 	self.diagnostics_map[key] = true
@@ -232,6 +281,8 @@ function error_handling.ReportDiagnostic(
 			protected_call = error_handling.IsTypeProtectedCall(self),
 		}
 	)
+end
+
 end
 
 function error_handling.PushProtectedCall(self--[[#: Analyzer]])--[[#: nil]]

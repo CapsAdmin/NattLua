@@ -64,6 +64,8 @@ local META = class.CreateTemplate("analyzer")
 	parsed_files = Map<|string, any|>,
 	diagnostics = {[1 .. max] = Diagnostic},
 	diagnostics_map = false | Map<|string, true|>,
+	-- the diagnostics that were made, by the identity of what their message is made of (see ReportDiagnostic)
+	diagnostic_identities = Map<|string, true|>,
 	SuppressDiagnostics = boolean,
 	expect_diagnostic = false | List<|ExpectedDiagnostic|>,
 	-- the function bodies an error was reported in, as the errors after the first in one are mostly caused by it
@@ -160,6 +162,7 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			SuppressDiagnostics = false,
 			expect_diagnostic = false,
 			diagnostics_map = false,
+			diagnostic_identities = {},
 			OnDiagnostic = false,
 			start_time = false,
 			timeout = false,
