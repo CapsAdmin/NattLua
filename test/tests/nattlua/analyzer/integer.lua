@@ -59,3 +59,38 @@ analyze[[
     local f: function=(number, number)>(number) = bit.band
     local g: nil | function=(number, number)>(number) = bit.bor
 ]]
+
+-- a range of integers gives the range luajit's results are in, or the whole type when one can wrap
+analyze[[
+    local a = _ as 0LL .. 10LL
+    local b = _ as 1LL .. 3LL
+    attest.equal(a + b, _ as 1LL .. 13LL)
+    attest.equal(a - b, _ as -3LL .. 9LL)
+    attest.equal(a * b, _ as 0LL .. 30LL)
+    attest.equal(a / b, _ as 0LL .. 10LL)
+    attest.equal(a % b, _ as 0LL .. 2LL)
+    attest.equal(a ^ 2, _ as 0LL .. 100LL)
+    attest.equal(-a, _ as -10LL .. 0LL)
+    attest.equal(a + 0.5, _ as 0LL .. 10LL)
+    attest.equal(a + (_ as 1 .. 2), _ as 1LL .. 12LL)
+    -- x / 0 and x % 0 are the smallest int64
+    attest.equal(a / (_ as 0LL .. 2LL), _ as 0LL .. 10LL | 0x8000000000000000LL)
+    attest.equal((_ as 0x7ffffffffffffff0LL .. 0x7fffffffffffffffLL) + 1, _ as int64_t)
+    local u = _ as 0ULL .. 10ULL
+    attest.equal(a + u, _ as 0ULL .. 20ULL)
+    attest.equal(u - 1, _ as uint64_t)
+    attest.equal(-u, _ as uint64_t)
+]]
+
+-- comparisons of ranges are known when the ranges do not overlap, after the sides are converted
+analyze[[
+    local a = _ as 0LL .. 10LL
+    attest.equal(a < 11, true)
+    attest.equal(a >= 0, true)
+    attest.equal(a == 20LL, false)
+    attest.equal(a < (_ as 1LL .. 3LL), _ as boolean)
+    -- 10.5 is 10LL
+    attest.equal(a < 10.5, _ as boolean)
+    -- -1 is the largest uint64
+    attest.equal((_ as 0ULL .. 10ULL) < -1, true)
+]]
