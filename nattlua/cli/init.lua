@@ -313,6 +313,64 @@ config.commands["check"] = {
 		if had_errors then os.exit(1) end
 	end,
 }
+config.commands["infer"] = {
+	description = "suggest types for the untyped parameters of functions from how their body uses them, and from the calls where the body says nothing",
+	usage = "nattlua infer <file...> [--write]",
+	options = {
+		{name = "write", description = "write the annotations into the files"},
+		{name = "reasons", description = "show what each type was found from"},
+	},
+	cb = function(args--[[#: List<|string|>]], options--[[#: AnyTable]], config--[[#: AnyTable]], cli--[[#: AnyTable]])
+		local parameter_inference = require("nattlua.analyzer.parameter_inference")
+		local paths = cli.get_files{path = args, ignorefiles = config.ignorefiles, ext = {".lua", ".nlua"}}
+
+		if not paths[1] then
+			cli.print_error("No files found to infer")
+			os.exit(1)
+		end
+
+		for _, file_path in ipairs(paths) do
+			local cmp = assert(Compiler.FromFile(file_path, config))
+			-- what is wrong with the code is for check to say
+			cmp.OnDiagnostic = function() end
+			local ok, err = cmp:Analyze()
+
+			if not ok then error(err, 0) end
+
+			local inferences = parameter_inference.New(cmp.analyzer):InferFile(cmp.SyntaxTree)
+
+			for _, inference in ipairs(inferences) do
+				local data = cmp.Code:SubPosToLineChar(inference.parameter:GetStartStop())
+				local line = file_path .. ":" .. data.line_start .. ":" .. data.character_start .. "  " .. inference.name .. ": " .. (
+						inference.type and
+						parameter_inference.TypeToString(inference.type) or
+						"?"
+					)
+
+				if inference.conflict then
+					line = ansi.wrap(ansi.yellow, line .. "  (conflicting uses)")
+				elseif not inference.type then
+					line = ansi.wrap(ansi.dim, line)
+				end
+
+				io.write(line, "\n")
+
+				if options.reasons or inference.conflict or not inference.type then
+					for _, reason in ipairs(inference.reasons) do
+						io.write(ansi.wrap(ansi.dim, "    " .. reason), "\n")
+					end
+				end
+			end
+
+			if options.write then
+				local code = parameter_inference.Annotate(cmp.Code:GetString(), inferences, file_path:sub(-4) == ".lua")
+				local f = assert(io.open(file_path, "wb"))
+				f:write(code)
+				f:close()
+			end
+		end
+	end,
+}
 config.commands["build"] = {
 	description = "Build a NattLua file to Lua",
 	usage = "nattlua build <input> <output> [options]",

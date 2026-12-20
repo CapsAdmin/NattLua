@@ -47,6 +47,7 @@ local list = {}--[[# as List<|Node|>]]
 When the analyzer cannot converge or reports noise on untyped code, add the fewest annotations that let it infer the rest:
 
 - Annotate function arguments; the body and return types are inferred from them. Annotating locals with a literal initializer is useless.
+- `luajit nattlua.lua infer <files> [--write] [--reasons]` suggests types for untyped parameters from how the body uses them (operators, indexing, what they are given to, `type()` checks, nil checks and defaults), and from what the calls give them where the body says nothing (`nattlua/analyzer/parameter_inference.lua`). It is a guess: run `check` after `--write`, the errors it gives are where the guess or the code is wrong.
 - Annotate variables only when the analyzer cannot narrow them from use.
 - Types shared between files go in `.nlua` files loaded with `--[[#local type X = import("./x.nlua")]]`.
 - ffi types are built from `ffi.cdef`, `ffi.typeof` and friends; they need no extra annotations.
