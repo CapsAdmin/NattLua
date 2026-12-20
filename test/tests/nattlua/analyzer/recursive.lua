@@ -119,3 +119,15 @@ analyze[[
     end
     attest.equal(f(_ as number), _ as 1 | any)
 ]]
+analyze[[
+    -- a call that gives a function no more than a call of it that is being analyzed was given is not analyzed again,
+    -- as it would only repeat that one until the recursion limit
+    local count = 0
+    local function walk(node, depth)
+        count = count + 1
+        if node.parent then return walk(node.parent, depth + 1) end
+        return depth
+    end
+    attest.equal(walk(_ as {parent = any}, _ as number), _ as any | number)
+    attest.equal(count, 1)
+]]

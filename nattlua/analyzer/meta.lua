@@ -28,7 +28,7 @@ local META = class.CreateTemplate("analyzer")
 	statement = nil | Node,
 }]]
 --[[#local type ConstantWarning = {msg = any, node = Node, key = any}]]
---[[#local type CallFrame = {obj = TFunction, call_node = nil | Node, scope = LexicalScope}]]
+--[[#local type CallFrame = {obj = TFunction, call_node = nil | Node, scope = LexicalScope, input = TTuple | nil}]]
 --[[#local type BreakState = {
 	break_scope = LexicalScope,
 	loop_scope = LexicalScope | nil,

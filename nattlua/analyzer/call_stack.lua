@@ -1,6 +1,6 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 
---[[#local type { TFunction } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { TFunction, TTuple } = import("~/nattlua/types/kinds.lua")]]
 
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 
@@ -12,6 +12,7 @@ local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
 local Any = require("nattlua.types.any").Any
 local Tuple = require("nattlua.types.tuple").Tuple
+local shared = require("nattlua.types.shared")
 local math_huge = math.huge
 local error_messages = require("nattlua.error_messages")
 local debug_getinfo = _G.debug.getinfo
@@ -50,11 +51,28 @@ do
 		return false
 	end
 
+	-- a call that gives a function nothing more precise than a call of it that is being analyzed was given finds out
+	-- nothing that one does not, like a recursion whose arguments stay the same or only get wider from one call to the
+	-- next. Unrolling it ends only at the recursion limit
+	local function no_more_precise(input--[[#: TTuple]], frame_input--[[#: TTuple]])--[[#: boolean]]
+		local data = input:GetData()
+		local frame_data = frame_input:GetData()
+
+		if #data ~= #frame_data then return false end
+
+		for i = 1, #data do
+			if not shared.IsSubsetOfWithoutReason(frame_data[i], data[i]) then return false end
+		end
+
+		return true
+	end
+
 	function call_stack.PushCallFrame(
 		self--[[#: Analyzer]],
 		obj,
 		call_node--[[#: Node | nil]],
-		not_recursive_call--[[#: boolean | nil]]
+		not_recursive_call--[[#: boolean | nil]],
+		input--[[#: TTuple | nil]]
 	)
 		local function_key = get_function_key(obj)
 
@@ -64,6 +82,7 @@ do
 
 		local current_unrolls = 0--[[# as number]]
 		local same_func_count = 0--[[# as number]]
+		local repeats_frame = false
 
 		if call_node then
 			for _, frame in ipairs(call_stack.GetCallStack(self)) do
@@ -71,6 +90,10 @@ do
 
 				if get_function_key(frame.obj) == function_key then
 					same_func_count = same_func_count + 1
+
+					if input and frame.input and not repeats_frame then
+						repeats_frame = no_more_precise(input, frame.input)
+					end
 				end
 			end
 		end
@@ -80,6 +103,12 @@ do
 			call_node and
 			not not_recursive_call
 		then
+			-- what it returns is what the call that is being analyzed finds, which is not known yet. One that says what
+			-- it returns is told by that, also for the type arguments of the call
+			if repeats_frame and not obj:IsExplicitOutputSignature() then
+				return Tuple():AddRemainder(Tuple({Any()}):SetRepeat(math_huge))
+			end
+
 			-- if the callnode is the same, or the same function appears too many times,
 			-- we're doing some infinite recursion 
 			if
@@ -117,6 +146,7 @@ do
 			obj = obj,
 			call_node = call_node,
 			scope = scopes.GetScope(self),
+			input = input,
 		}
 
 		if call_node then self.call_stack_map[call_node] = val end

@@ -161,7 +161,7 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 
 	for _, obj in ipairs(self:GetData()) do
 		if obj.Type == "function" then
-			local recursively_called = call_stack.PushCallFrame(analyzer, obj, call_node)
+			local recursively_called = call_stack.PushCallFrame(analyzer, obj, call_node, nil, input)
 
 			if recursively_called then return recursively_called end
 		end
@@ -492,7 +492,7 @@ do
 			table_insert(analyzer.type_function_calls, frame)
 		end
 
-		local recursively_called = call_stack.PushCallFrame(analyzer, self, call_node, not_recursive_call)
+		local recursively_called = call_stack.PushCallFrame(analyzer, self, call_node, not_recursive_call, input)
 
 		if recursively_called then
 			if frame then table_remove(analyzer.type_function_calls) end
