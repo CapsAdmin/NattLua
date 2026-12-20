@@ -181,7 +181,6 @@ function META:UnpackRange()
 end
 
 do
-	local inf = math.huge
 	local operators--[[#: {[string] = function=(number, number)>(number)}]] = {
 		["+"] = function(l--[[#: number]], r--[[#: number]])
 			return l + r
@@ -220,14 +219,6 @@ do
 			return bit.rshift(l, r)
 		end,
 	}
-
-	for k, v in pairs(operators) do
-		operators[k] = function(l--[[#: number]], r--[[#: number]])
-			if l == inf or r == inf then return inf end
-
-			return v(l, r)
-		end
-	end
 
 	-- two numbers give a number, a range is only made with a range
 	function META.NumberOperator(l--[[#: TNumber]], r--[[#: TNumber]], op--[[#: string]])--[[#: (TNumber, nil) | (nil, Reason)]]
