@@ -267,17 +267,49 @@ test("Dividing by a range that has zero in it can be anything", function()
 	assert(rangesEqual(result, LNumberRange(-math.huge, math.huge)))
 end)
 
-test("Modulo of a range is never nan", function()
-	local result = LNumberRange(-math.huge, 65535):BinaryOperator(LNumber(64), "%")
-	assert(rangesEqual(result, LNumberRange(0, 63)))
-	result = LNumberRange(0, math.huge):BinaryOperator(LNumber(64), "%")
-	assert(rangesEqual(result, LNumberRange(0, 63)))
+test("Modulo of a range", function()
+	-- -inf % 64 is nan, and a huge a % b can be anything as a - floor(a / b) * b overflows
+	assert(LNumberRange(-math.huge, 65535):BinaryOperator(LNumber(64), "%") == Number())
+	assert(LNumberRange(0, 2 ^ 1023):BinaryOperator(LNumber(3), "%") == Number())
+	-- -1e-20 % 64 is 64
+	assert(rangesEqual(LNumberRange(0, 65535):BinaryOperator(LNumber(64), "%"), LNumberRange(0, 64)))
+	assert(rangesEqual(LNumberRange(0, 10):BinaryOperator(LNumber(64), "%"), LNumberRange(0, 10)))
+	assert(rangesEqual(LNumberRange(-10, 0):BinaryOperator(LNumber(-64), "%"), LNumberRange(-10, 0)))
+	-- -4.9e-324 % 64 is -4.9e-324, a / b underflows to -0
+	local lo, hi = LNumberRange(-1, 65535):BinaryOperator(LNumber(64), "%"):UnpackRange()
+	assert(lo < 0 and lo > -1e-300 and hi == 64)
+	-- 0.1 is not exact, so a - floor(a / 0.1) * 0.1 can be a little outside of 0 .. 0.1
+	lo, hi = LNumberRange(0, 100):BinaryOperator(LNumber(0.1), "%"):UnpackRange()
+	assert(lo < 0 and lo > -1e-12 and hi > 0.1 and hi < 0.1 + 1e-12)
+	assert(tostring(LNumberRange(1, 2):BinaryOperator(LNumberRange(-1, 1), "%")) == "number")
+	assert(tostring(LNumberRange(1, 2):BinaryOperator(LNumber(0), "%")) == "nan")
+end)
+
+test("Power of a range", function()
+	assert(rangesEqual(LNumberRange(-2, 2):BinaryOperator(LNumber(2), "^"), LNumberRange(0, 4)))
+	assert(rangesEqual(LNumberRange(-3, 2):BinaryOperator(LNumber(3), "^"), LNumberRange(-27, 8)))
+	assert(rangesEqual(LNumber(0.5):BinaryOperator(LNumberRange(1, 2), "^"), LNumberRange(0.25, 0.5)))
+	assert(rangesEqual(LNumberRange(-1, 1):BinaryOperator(LNumber(-2), "^"), LNumberRange(1, math.huge)))
+	assert(rangesEqual(LNumberRange(-1, 1):BinaryOperator(LNumber(-1), "^"), LNumberRange(-math.huge, math.huge)))
+	-- a negative base to a power that is not a whole number is nan
+	assert(tostring(LNumberRange(-4, -1):BinaryOperator(LNumber(0.5), "^")) == "nan")
+	assert(tostring(LNumberRange(-4, 4):BinaryOperator(LNumber(0.5), "^")) == "0..2 | nan")
+end)
+
+test("Bit operators on ranges", function()
+	assert(rangesEqual(LNumberRange(1, 4):BinaryOperator(LNumberRange(1, 4), "~"), LNumberRange(0, 7)))
+	assert(rangesEqual(LNumberRange(1, 4):BinaryOperator(LNumberRange(1, 4), "|"), LNumberRange(0, 7)))
+	assert(rangesEqual(LNumber(5):BinaryOperator(LNumberRange(1, 4), "&"), LNumberRange(0, 4)))
+	assert(rangesEqual(LNumberRange(-5, 5):BinaryOperator(LNumber(255), "&"), LNumberRange(0, 255)))
+	assert(rangesEqual(LNumberRange(0, 255):BinaryOperator(LNumber(2), ">>"), LNumberRange(0, 255)))
+	assert(rangesEqual(LNumberRange(1, 4):BinaryOperator(LNumber(31), "<<"), LNumberRange(-0x80000000, 0x7FFFFFFF)))
+	assert(rangesEqual(LNumberRange(0, 2 ^ 32):PrefixOperator("~"), LNumberRange(-0x80000000, 0x7FFFFFFF)))
 end)
 
 test("Modulo of a short range that does not wrap around", function()
 	local result = LNumberRange(65, 70):BinaryOperator(LNumber(64), "%")
 	assert(rangesEqual(result, LNumberRange(1, 6)))
-	-- 63, 64 and 65 are 63, 0 and 1
+	-- 63, 64 and 65 are 63, 0 and 1, and something just below 64 can be 64
 	result = LNumberRange(63, 65):BinaryOperator(LNumber(64), "%")
-	assert(rangesEqual(result, LNumberRange(0, 63)))
+	assert(rangesEqual(result, LNumberRange(0, 64)))
 end)

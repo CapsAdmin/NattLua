@@ -129,6 +129,8 @@ function META:IsNan()
 end
 
 local math_huge = math.huge
+-- number.MAX, number.lua can not be required before this file is loaded
+local MAX = 1.7976931348623157e308
 
 -- the smallest and the largest value of l op r when l is somewhere in lmin..lmax and r in rmin..rmax, and whether
 -- it can be nan. A range has its ends in it, so one that ends at inf has inf in it
@@ -222,32 +224,175 @@ local function interval_operator(
 
 		return lo, hi, l_inf and (rmin == -math_huge or rmax == math_huge)
 	elseif op == "%" then
-		if rmin > 0 then
-			-- the result is 0 .. divisor - 1, but if the left side is a short range that doesn't
-			-- wrap around at the divisor it is only a part of that
-			if
-				(rmin--[[# as number]]) == rmax and
-				rmin ~= math_huge and
-				lmin ~= -math_huge and
-				lmax ~= math_huge and
-				lmax - lmin < rmin
-			then
-				local lo, hi = lmin % rmin, lmax % rmin
+		-- a % b is a - floor(a / b) * b in doubles, which is nan when b is 0 or inf or a is inf, and anything when a / b
+		-- overflows
+		if rmin == 0 and rmax == 0 then return nil, nil, true end
 
-				if lo <= hi then return lo, hi end
-			end
+		local a = math.max(-lmin, lmax)
+		local b = math.min(math.abs(rmin), math.abs(rmax))
 
-			return 0, rmax == math_huge and math_huge or rmax - 1
-		elseif rmax < 0 then
-			return rmin == -math_huge and -math_huge or rmin + 1, 0
+		if
+			(
+				rmin <= 0 and
+				rmax >= 0
+			)
+			or
+			rmin == -math_huge or
+			rmax == math_huge or
+			a >= 2 ^ 1023 or
+			a / b > MAX / 2
+		then
+			return -math_huge, math_huge, true
 		end
 
-		return -math_huge, math_huge
+		-- floor(a / b) * b is not exact when b has many significant bits or the quotient is large, which can put the
+		-- result a few ulp of a outside of 0 .. b, like 64.1 * 3 % 64.1 is a tiny negative number
+		local error = a * 2 ^ -50
+
+		if rmin == rmax then
+			local m = math.frexp(b)
+			local bits = 0
+
+			while m ~= math.floor(m) do
+				m = m * 2
+				bits = bits + 1
+			end
+
+			if a / b < 2 ^ (53 - bits) then error = 0 end
+		end
+
+		if rmin > 0 then
+			-- the result is 0 .. divisor, a divisor and not below it as -1e-20 % 1 is 1. If the left side is a short
+			-- range that doesn't wrap around at the divisor it is only a part of that
+			if error == 0 and rmin == rmax and lmax - lmin < rmin then
+				local lo, hi = lmin % rmin, lmax % rmin
+
+				if lo <= hi then return lo, hi, false end
+			end
+
+			local hi = rmax
+
+			-- what is not negative is not made larger
+			if lmin >= 0 then hi = math.min(hi, lmax) end
+
+			-- a tiny a of the other sign is a, as a / b underflows to -0, like -4.9e-324 % 3
+			local lo = -error
+
+			if lmin < 0 then lo = math.min(lo, -math.min(-lmin, rmax * 2 ^ -1074)) end
+
+			return lo, hi + error, false
+		end
+
+		local lo = rmin
+
+		if lmax <= 0 then lo = math.max(lo, lmin) end
+
+		local hi = error
+
+		if lmax > 0 then hi = math.max(hi, math.min(lmax, -rmin * 2 ^ -1074)) end
+
+		return lo - error, hi, false
+	elseif op == "^" then
+		-- pow is monotonic in each side when the base is not negative, so the corners are the extremes
+		if lmin >= 0 then
+			local lo, hi = math_huge, -math_huge
+
+			for _, a in ipairs{lmin, lmax} do
+				for _, b in ipairs{rmin, rmax} do
+					local v = a ^ b
+
+					if v < lo then lo = v end
+
+					if v > hi then hi = v end
+				end
+			end
+
+			return lo, hi, false
+		end
+
+		if rmin == rmax and rmin % 1 == 0 then
+			local n = rmin
+
+			if n == 0 then return 1, 1, false end
+
+			local a, b = lmin ^ n, lmax ^ n
+			local lo, hi = math.min(a, b), math.max(a, b)
+
+			if lmin <= 0 and lmax >= 0 then
+				if n % 2 == 0 then
+					-- x ^ 2 is smallest at 0, x ^ -2 is largest at 0
+					if n > 0 then lo = 0 else hi = math_huge end
+				elseif n < 0 then
+					-- 1 / x goes through inf at 0
+					lo, hi = -math_huge, math_huge
+				end
+			end
+
+			return lo, hi, false
+		end
+
+		-- |x ^ y| is |x| ^ y, which is monotonic in each side. A finite negative base to a finite power that is not a
+		-- whole number is nan
+		local abs_lo = lmax >= 0 and 0 or -lmax
+		local abs_hi = math.max(-lmin, lmax)
+		local hi = 0
+
+		for _, a in ipairs{abs_lo, abs_hi} do
+			for _, b in ipairs{rmin, rmax} do
+				hi = math.max(hi, a ^ b)
+			end
+		end
+
+		-- a finite negative base
+		local negative = lmin < 0 and lmax > -math_huge
+
+		if rmin == rmax and rmin % 1 ~= 0 and rmin ~= math_huge and rmin ~= -math_huge then
+			-- a power that is not a whole number gives no sign, (-inf) ^ 0.5 is inf
+			if lmax < 0 and lmin > -math_huge then return nil, nil, true end
+
+			return 0, hi, negative
+		end
+
+		return -hi, hi, negative and rmin ~= rmax
+	elseif op == "&" or op == "|" or op == "~" or op == "<<" or op == ">>" then
+		-- the operands are rounded to whole numbers and wrapped to 32 bits, inf and nan are 0
+		local l_max = math.floor(lmax + 0.5)
+		local r_max = math.floor(rmax + 0.5)
+		local l_positive = lmin >= -0.5 and l_max <= 0x7FFFFFFF
+		local r_positive = rmin >= -0.5 and r_max <= 0x7FFFFFFF
+
+		if op == "&" then
+			if l_positive and r_positive then return 0, math.min(l_max, r_max), false end
+
+			if l_positive then return 0, l_max, false end
+
+			if r_positive then return 0, r_max, false end
+		elseif op == "|" or op == "~" then
+			if l_positive and r_positive then
+				local largest = math.max(l_max, r_max)
+				local all_bits = 0
+
+				while all_bits < largest do
+					all_bits = all_bits * 2 + 1
+				end
+
+				return 0, all_bits, false
+			end
+		elseif op == ">>" then
+			if l_positive then return 0, l_max, false end
+		end
+
+		return -0x80000000, 0x7FFFFFFF, false
 	end
 end
 
 local function interval_result(lo--[[#: number | nil]], hi--[[#: number | nil]], nan--[[#: boolean | nil]])--[[#: TBaseType | nil]]
-	if lo == nil or hi == nil then return nil end
+	if lo == nil or hi == nil then
+		-- it can only be nan
+		if nan then return LNumber(0 / 0) end
+
+		return nil
+	end
 
 	if lo ~= lo or hi ~= hi or (nan and lo == -math_huge and hi == math_huge) then
 		mod = mod or require("nattlua.types.number")
@@ -331,6 +476,11 @@ end
 
 function META.PrefixOperator(x--[[#: TRange]], op--[[#: string]])
 	if op == "not" then return False() end
+
+	-- ~x wraps around at 32 bits
+	if op == "~" and (x:GetMin() < -0x80000000 - 0.5 or x:GetMax() >= 0x7FFFFFFF + 0.5) then
+		return LNumberRange(-0x80000000, 0x7FFFFFFF)
+	end
 
 	local min = assert(x.MinNumber:PrefixOperator(op))
 	local max = assert(x.MaxNumber:PrefixOperator(op))
