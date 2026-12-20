@@ -9,6 +9,9 @@ function types.Initialize()
 	types.Number = require("nattlua.types.number").Number
 	types.LNumber = require("nattlua.types.number").LNumber
 	types.LNumberRange = require("nattlua.types.range").LNumberRange
+	types.Integer = require("nattlua.types.integer").Integer
+	types.LInteger = require("nattlua.types.integer").LInteger
+	types.LIntegerRange = require("nattlua.types.integer").LIntegerRange
 	types.Function = require("nattlua.types.function").Function
 	types.AnyFunction = require("nattlua.types.function").AnyFunction
 	types.LuaTypeFunction = require("nattlua.types.function").LuaTypeFunction

@@ -68,7 +68,7 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Nodes["expression_pr
 		end
 	end
 
-	local num = as_numeric(r)
+	local num = as_numeric(r) or r.Type == "integer" and r
 
 	if op == "not" or op == "!" then
 		if r:IsTruthy() and r:IsFalsy() then

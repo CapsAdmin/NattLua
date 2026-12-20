@@ -50,12 +50,6 @@ function META.New(min--[[#: TNumber]], max--[[#: TNumber]])
 	}
 end
 
-function META:GetLuaType()
-	if type(self:GetMin()--[[# as any]]) == "cdata" then return "cdata" end
-
-	return self.Type
-end
-
 local function LNumberRange(from--[[#: number]], to--[[#: number]])
 	assert(type(from) == "number")
 	assert(type(to) == "number")

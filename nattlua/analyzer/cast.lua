@@ -1,6 +1,8 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local Function = require("nattlua.types.function").Function
 local LNumber = require("nattlua.types.number").LNumber
+local LInteger = require("nattlua.types.integer").LInteger
+local CTypeOf = require("nattlua.types.integer").CTypeOf
 local Table = require("nattlua.types.table").Table
 local Nil = require("nattlua.types.symbol").Nil
 local False = require("nattlua.types.symbol").False
@@ -41,8 +43,8 @@ local function cast_lua_type_to_type(v--[[#: any]])--[[#: TypeObject]]
 
 		t:SetContract(t)
 		return t
-	elseif t == "cdata" and tonumber(v) then
-		return LNumber(v)
+	elseif t == "cdata" and CTypeOf(v) then
+		return LInteger(v)
 	end
 
 	error(debug.traceback("NYI " .. tostring(t) .. " " .. tostring(v)))

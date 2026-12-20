@@ -35,9 +35,10 @@ do --- smoke band
 end
 
 do --- smoke shl
-	attest.equal(shl(10ll, 2), 40)
+	-- a shift of a 64 bit integer is one, the amount does not make it one
+	attest.equal(shl(10ll, 2), 40ll)
 	attest.equal(shl(10, 2ll), 40)
-	attest.equal(shl(10ll, 2ll), 40)
+	attest.equal(shl(10ll, 2ll), 40ll)
 end
 
 do --- smoke tohex

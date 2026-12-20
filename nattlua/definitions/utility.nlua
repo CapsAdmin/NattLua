@@ -424,3 +424,6 @@ end
 type Any = (analyzer function()
 	return types.Any()
 end)()
+-- the integers of the ffi, which are cdata and not numbers: 42LL, ffi.new("int64_t")
+type int64_t = 0x8000000000000000LL .. 0x7fffffffffffffffLL
+type uint64_t = 0ULL .. 0xffffffffffffffffULL

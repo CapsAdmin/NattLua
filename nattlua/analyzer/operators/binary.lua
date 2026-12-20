@@ -27,6 +27,7 @@ local Nil = require("nattlua.types.symbol").Nil
 local LNumber = require("nattlua.types.number").LNumber
 local Number = require("nattlua.types.number").Number
 local LNumberRange = require("nattlua.types.range").LNumberRange
+local integer = require("nattlua.types.integer")
 local NextAbove = require("nattlua.types.number").NextAbove
 local NextBelow = require("nattlua.types.number").NextBelow
 local math_huge = math.huge
@@ -215,6 +216,24 @@ local function as_numeric(obj--[[#: TypeObject]])--[[#: TNumber | TRange | false
 	return false
 end
 
+-- an integer with an integer or a number, which is converted to an integer, see TInteger.BinaryOperator
+local function with_integer(l--[[#: TypeObject]], r--[[#: TypeObject]])--[[#: boolean]]
+	return (
+			l.Type == "integer" or
+			r.Type == "integer"
+		)
+		and
+		(
+			l.Type == "integer" or
+			as_numeric(l) ~= false
+		)
+		and
+		(
+			r.Type == "integer" or
+			as_numeric(r) ~= false
+		)
+end
+
 -- a literal string that is a number is that number to arithmetic with a literal number
 local function coerce_number(l--[[#: TypeObject]], r--[[#: TypeObject]])--[[#: TypeObject, TypeObject]]
 	if l.Type == "number" and r.Type == "string" then
@@ -335,6 +354,14 @@ function Binary(
 			return res
 		end
 
+		if with_integer(l, r) then
+			local equal = integer.Compare(l, r, "==")
+
+			if equal == nil then return Boolean() end
+
+			return logical_cmp_cast(equal ~= is_not_equal)
+		end
+
 		local nl, nr = as_numeric(l), as_numeric(r)
 
 		if nl and nr then
@@ -439,6 +466,8 @@ function Binary(
 
 		if res then return res end
 	elseif ARITHMETIC_OPS[op] then
+		if with_integer(l, r) then return integer.BinaryOperator(l, r, op) end
+
 		do -- arithmetic can be coerced to a number
 			local cl, cr = coerce_number(l, r)
 			local nl, nr = as_numeric(cl), as_numeric(cr)
@@ -450,6 +479,14 @@ function Binary(
 
 		if res then return res end
 	elseif COMPARISON_OPS[op] then
+		if with_integer(l, r) then
+			local res = integer.Compare(l, r, op)
+
+			if res == nil then return Boolean() end
+
+			return res and True() or False()
+		end
+
 		local nl, nr = as_numeric(l), as_numeric(r)
 
 		if nl and nr then
@@ -619,6 +656,20 @@ local function BinaryWithUnion(
 				end
 
 				return l:Copy()
+			elseif l.Type == "integer" and r.Type == "integer" and l:IsLiteral() and r:IsLiteral() then
+				local lv, rv = l:GetData(), r:GetData()
+
+				if node.Type == "expression_binary_operator" then
+					if node:GetToken("<..") then lv = lv + 1 end
+
+					if node:GetToken("..<") then rv = rv - 1 end
+				end
+
+				if lv > rv then
+					return false, {"the range " .. tostring(l) .. ".." .. tostring(r) .. " has no integers in it"}
+				end
+
+				return integer.LIntegerRange(lv, rv)
 			end
 		elseif op == "*" then
 			local times = l.Type == "tuple" and r.Type == "number" and r:GetData()

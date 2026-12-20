@@ -22,8 +22,10 @@
 
 --[[#local type { TDeferred } = require("nattlua.types.deferred")]]
 
+--[[#local type { TInteger } = require("nattlua.types.integer")]]
+
 local kinds = {}
---[[#type TypeObject = TTable | TUnion | TTuple | TFunction | TNumber | TString | TAny | TSymbol | TRange | TDeferred]]
+--[[#type TypeObject = TTable | TUnion | TTuple | TFunction | TNumber | TString | TAny | TSymbol | TRange | TDeferred | TInteger]]
 --[[#type kinds.TypeObject = TypeObject]]
 --[[#type kinds.TTable = TTable]]
 --[[#type kinds.TUnion = TUnion]]
@@ -35,4 +37,5 @@ local kinds = {}
 --[[#type kinds.TSymbol = TSymbol]]
 --[[#type kinds.TRange = TRange]]
 --[[#type kinds.TDeferred = TDeferred]]
+--[[#type kinds.TInteger = TInteger]]
 return kinds

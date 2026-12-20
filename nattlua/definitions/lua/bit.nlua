@@ -1,7 +1,9 @@
 local type bit = {}
+-- a 64 bit integer works in 64 bits, and gives one
+local type Bits = number | int64_t | uint64_t
 
 do
-	analyzer function bit.bor(...: ...number): number
+	analyzer function bit.bor(...: ...Bits): Bits
 		local out = {}
 
 		for i, num in ipairs({...}) do
@@ -13,7 +15,7 @@ do
 		return bit.bor(table.unpack(out))
 	end
 
-	analyzer function bit.band(...: ...number): number
+	analyzer function bit.band(...: ...Bits): Bits
 		local out = {}
 		-- an operand that is a mask of what is not negative, like 0xFF, has the bits that the result can have
 		local bound = false
@@ -22,10 +24,10 @@ do
 		for i, num in ipairs({...}) do
 			local max = false
 
-			if num.Type == "number" and num:IsLiteral() then
+			if (num.Type == "number" or num.Type == "integer") and num:IsLiteral() then
 				out[i] = num:GetData()
 				-- a 64 bit literal (1ll) is a cdata, it is no bound of 32 bits
-				max = type(out[i]) == "number" and out[i]
+				max = num.Type == "number" and out[i]
 			else
 				literal = false
 
@@ -118,7 +120,7 @@ do
 	-- the range of a mask says what the result can be, which it does not when it is split in its values
 	SetPreventInputExpansionOnFunction<|bit.band, true|>
 
-	analyzer function bit.bxor(...: ...number): number
+	analyzer function bit.bxor(...: ...Bits): Bits
 		local out = {}
 
 		for i, num in ipairs({...}) do
@@ -130,25 +132,25 @@ do
 		return bit.bxor(table.unpack(out))
 	end
 
-	analyzer function bit.tobit(n: number): number
+	analyzer function bit.tobit(n: Bits): number
 		if n:IsLiteral() then return bit.tobit(n:GetData()) end
 
 		return types.Number()
 	end
 
-	analyzer function bit.bnot(n: number): number
+	analyzer function bit.bnot(n: Bits): Bits
 		if n:IsLiteral() then return bit.bnot(n:GetData()) end
 
 		return types.Number()
 	end
 
-	analyzer function bit.bswap(n: number): number
+	analyzer function bit.bswap(n: Bits): Bits
 		if n:IsLiteral() then return bit.bswap(n:GetData()) end
 
 		return types.Number()
 	end
 
-	analyzer function bit.tohex(x: number | string, n: nil | number): string
+	analyzer function bit.tohex(x: Bits | string, n: nil | number): string
 		if x:IsLiteral() then
 			if n and n:IsLiteral() then return bit.tohex(x:GetData(), n:GetData()) end
 
@@ -158,7 +160,7 @@ do
 		return types.String()
 	end
 
-	analyzer function bit.lshift(x: number, n: number): number
+	analyzer function bit.lshift(x: Bits, n: Bits): Bits
 		if x:IsLiteral() and n:IsLiteral() then
 			return bit.lshift(x:GetData(), n:GetData())
 		end
@@ -166,7 +168,7 @@ do
 		return types.Number()
 	end
 
-	analyzer function bit.rshift(x: number, n: number): number
+	analyzer function bit.rshift(x: Bits, n: Bits): Bits
 		if x:IsLiteral() and n:IsLiteral() then
 			return bit.rshift(x:GetData(), n:GetData())
 		end
@@ -181,7 +183,7 @@ do
 		return types.Number()
 	end
 
-	analyzer function bit.arshift(x: number, n: number): number
+	analyzer function bit.arshift(x: Bits, n: Bits): Bits
 		if x:IsLiteral() and n:IsLiteral() then
 			return bit.arshift(x:GetData(), n:GetData())
 		end
@@ -190,7 +192,7 @@ do
 	end
 
 	do
-		analyzer function bit.rol(x: number, n: number): number
+		analyzer function bit.rol(x: Bits, n: Bits): Bits
 			if x:IsLiteral() and n:IsLiteral() then
 				return bit.rol(x:GetData(), n:GetData())
 			end
@@ -198,7 +200,7 @@ do
 			return types.Number()
 		end
 
-		analyzer function bit.ror(x: number, n: number): number
+		analyzer function bit.ror(x: Bits, n: Bits): Bits
 			if x:IsLiteral() and n:IsLiteral() then
 				return bit.ror(x:GetData(), n:GetData())
 			end
@@ -206,7 +208,7 @@ do
 			return types.Number()
 		end
 
-		analyzer function bit.lrotate(x: number, disp: number): number
+		analyzer function bit.lrotate(x: Bits, disp: Bits): Bits
 			if x:IsLiteral() and disp:IsLiteral() then
 				return bit.lrotate(x:GetData(), disp:GetData())
 			end
@@ -214,7 +216,7 @@ do
 			return types.Number()
 		end
 
-		analyzer function bit.rrotate(x: number, disp: number): number
+		analyzer function bit.rrotate(x: Bits, disp: Bits): Bits
 			if x:IsLiteral() and disp:IsLiteral() then
 				return bit.rrotate(x:GetData(), disp:GetData())
 			end
@@ -223,7 +225,7 @@ do
 		end
 	end
 
-	analyzer function bit.extract(n: number, field: number, width: nil | number): number
+	analyzer function bit.extract(n: Bits, field: number, width: nil | number): Bits
 		if n:IsLiteral() and field:IsLiteral() then
 			if width and width:IsLiteral() then
 				return bit.band(bit.rshift(n:GetData(), field:GetData()), bit.lshift(1, width:GetData()) - 1)
@@ -235,7 +237,7 @@ do
 		return types.Number()
 	end
 
-	analyzer function bit.replace(n: number, v: number, field: number, width: nil | number): number
+	analyzer function bit.replace(n: Bits, v: number, field: number, width: nil | number): Bits
 		if n:IsLiteral() and v:IsLiteral() and field:IsLiteral() then
 			if width and width:IsLiteral() then
 				return bit.replace(n:GetData(), v:GetData(), field:GetData(), width:GetData())
@@ -247,7 +249,7 @@ do
 		return types.Number()
 	end
 
-	analyzer function bit.btest(...: ...number): boolean
+	analyzer function bit.btest(...: ...Bits): boolean
 		local out = {}
 
 		for i, num in ipairs({...}) do
@@ -258,6 +260,25 @@ do
 
 		return bit.btest(table.unpack(out))
 	end
+
+	-- what is given numbers only gives a number, which a function type of numbers can be
+	type bit.bor = bit.bor | function=(...number)>(number)
+	type bit.band = bit.band | function=(...number)>(number)
+	type bit.bxor = bit.bxor | function=(...number)>(number)
+	type bit.tobit = bit.tobit | function=(number)>(number)
+	type bit.bnot = bit.bnot | function=(number)>(number)
+	type bit.bswap = bit.bswap | function=(number)>(number)
+	type bit.tohex = bit.tohex | function=(number | string, nil | number)>(string)
+	type bit.lshift = bit.lshift | function=(number, number)>(number)
+	type bit.rshift = bit.rshift | function=(number, number)>(number)
+	type bit.arshift = bit.arshift | function=(number, number)>(number)
+	type bit.rol = bit.rol | function=(number, number)>(number)
+	type bit.ror = bit.ror | function=(number, number)>(number)
+	type bit.lrotate = bit.lrotate | function=(number, number)>(number)
+	type bit.rrotate = bit.rrotate | function=(number, number)>(number)
+	type bit.extract = bit.extract | function=(number, number, nil | number)>(number)
+	type bit.replace = bit.replace | function=(number, number, number, nil | number)>(number)
+	type bit.btest = bit.btest | function=(...number)>(boolean)
 end
 
 type bit32 = bit

@@ -25,11 +25,13 @@ local hashes_match = {
 	number = "number hashes match",
 	string = "string hashes match",
 	range = "range hashes match",
+	integer = "integer hashes match",
 }--[[# as {[string] = string}]]
 local hashes_differ = {
 	number = "number hashes differ",
 	string = "string hashes differ",
 	range = "range hashes differ",
+	integer = "integer hashes differ",
 }--[[# as {[string] = string}]]
 
 function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: any]])--[[#: boolean, string]]
@@ -61,7 +63,7 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 
 	if a.Type ~= b.Type then return false, "types differ" end
 
-	if a.Type == "number" or a.Type == "string" or a.Type == "range" then
+	if a.Type == "number" or a.Type == "string" or a.Type == "range" or a.Type == "integer" then
 		if a.Hash == b.Hash then return true, (hashes_match[a.Type]--[[# as string]]) end
 
 		return false, (hashes_differ[a.Type]--[[# as string]])
@@ -884,6 +886,23 @@ function is_subset_of(
 		end
 
 		return true
+	end
+
+	-- an integer is a cdata and never a number, int64_t and uint64_t are each the integers of their range
+	if a.Type == "integer" then
+		if b.Type == "tuple" then b = b:GetWithNumber(1) end
+
+		if b.Type == "any" then return true end
+
+		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
+
+		if b.Type ~= "integer" or a.CType ~= b.CType then
+			return false, error_messages.subset(a, b)
+		end
+
+		if a.Min >= b.Min and a.Max <= b.Max then return true end
+
+		return false, error_messages.subset(a, b)
 	end
 
 	if a.Type == "range" then

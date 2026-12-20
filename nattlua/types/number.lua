@@ -117,14 +117,8 @@ function META.New(data--[[#: number | false | nil]])
 	}
 end
 
-function META:GetLuaType()
-	if type(self.Data--[[# as any]]) == "cdata" then return "cdata" end
-
-	return self.Type
-end
-
 -- what Number() gives is one number, and what LNumber gives one for each value, which nothing writes to: a variable
--- or a field is given a copy of its own (see TUpvalue:Mutate). A cdata number (1ULL) is one of its own
+-- or a field is given a copy of its own (see TUpvalue:Mutate)
 local shared_number = META.New()
 local literals = setmetatable({}--[[# as Map<|string, TNumber|>]], {__mode = "v"})
 
@@ -356,10 +350,13 @@ return {
 
 		if str:sub(1, 2) == "0b" then
 			num = tonumber(str:sub(3), 2)
-		elseif str:lower():sub(-3) == "ull" then
-			num = string_to_integer(str)
 		elseif str:lower():sub(-2) == "ll" then
 			num = string_to_integer(str)
+
+			-- 42LL is an integer, a cdata, where there is an ffi
+			if type(num) == "cdata" then
+				return require("nattlua.types.integer").LInteger(num)
+			end
 		else
 			num = tonumber(str)
 		end
