@@ -6,7 +6,6 @@
 local ipairs = ipairs
 local error = error
 local tostring = tostring
-local math_huge = math.huge
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local as_numeric = require("nattlua.analyzer.operators.binary").AsNumeric
@@ -27,7 +26,8 @@ local Tuple = require("nattlua.types.tuple").Tuple
 local LNumber = require("nattlua.types.number").LNumber
 local Number = require("nattlua.types.number").Number
 local LNumberRange = require("nattlua.types.range").LNumberRange
-local MAX = require("nattlua.types.number").MAX
+local MAX_STRING_LENGTH = require("nattlua.types.number").MAX_STRING_LENGTH
+local MAX_TABLE_LENGTH = require("nattlua.types.number").MAX_TABLE_LENGTH
 
 
 local function metatable_function(analyzer--[[#: Analyzer]], meta_method--[[#: string]], obj--[[#: TTable]], node--[[#: Node]])--[[#: TypeObject | nil]]
@@ -112,9 +112,9 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Nodes["expression_pr
 
 			local len = mutator_helpers.GetArrayLengthFromTable(analyzer, r)
 
-			-- a length is never inf, a table annotated as {[1 .. inf] = T} has at most max of them
-			if len.Type == "range" and len:GetMax() == math_huge then
-				len = LNumberRange(len:GetMin(), MAX)
+			-- the length of a table annotated as {[1 .. inf] = T} is still one that luajit can find
+			if len.Type == "range" and len:GetMax() > MAX_TABLE_LENGTH then
+				len = LNumberRange(math.max(0, math.min(len:GetMin(), MAX_TABLE_LENGTH)), MAX_TABLE_LENGTH)
 			end
 
 			if len.Type == "number" or len.Type == "range" then
@@ -136,7 +136,7 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Nodes["expression_pr
 
 			if str then return LNumber(#str) end
 
-			return LNumberRange(0, MAX)
+			return LNumberRange(0, MAX_STRING_LENGTH)
 		elseif r.Type == "any" then
 			return r
 		end

@@ -128,7 +128,7 @@ analyze[[
         if math.random() > 0.5 then break end
     end
 
-    attest.equal(#t, _ as 1 .. max)
+    attest.equal(#t, _ as 1 .. 0x7ffffffc)
     attest.equal(t[1], 1)
     attest.equal(i, _ as 1 | number)
 ]]
@@ -140,7 +140,7 @@ analyze[[
         table.insert(t, 1)
     end
 
-    attest.equal(#t, _ as 0 .. max)
+    attest.equal(#t, _ as 0 .. 0x7ffffffc)
 ]]
 analyze[[
     -- the body of a repeat is run at least once
@@ -150,7 +150,7 @@ analyze[[
         table.insert(t, 1)
     until math.random() > 0.5
 
-    attest.equal(#t, _ as 1 .. max)
+    attest.equal(#t, _ as 1 .. 0x7ffffffc)
     attest.equal(t[1], 1)
 ]]
 analyze[[

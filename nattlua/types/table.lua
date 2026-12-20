@@ -19,7 +19,7 @@ local Any = require("nattlua.types.any").Any
 local shared = require("nattlua.types.shared")
 local math_abs = math.abs
 local math_huge = math.huge
-local MAX = require("nattlua.types.number").MAX
+local MAX_TABLE_LENGTH = require("nattlua.types.number").MAX_TABLE_LENGTH
 local META = require("nattlua.types.base")()
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 -- a type of any kind, which the code tells apart by its Type
@@ -1056,8 +1056,9 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 		local source = key.LengthSourceTable
 		local is_bounded = source and source == self
 
-		-- 1 .. max is as unbounded as 1 .. inf, it is what a length or a loop counter is when its end is not known
-		local is_infinite = min <= -MAX or max >= MAX
+		-- a range as large as a length can be is as unbounded as 1 .. inf, it is what a length or a loop counter is
+		-- when its end is not known
+		local is_infinite = min <= -MAX_TABLE_LENGTH or max >= MAX_TABLE_LENGTH
 
 		-- too many keys to look up one by one, so it is what every key that can be in the range has
 		if is_infinite or len > 100 then

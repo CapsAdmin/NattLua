@@ -88,8 +88,8 @@ end
 analyze[[
 local data = _ as string
 local x = #data % 3 + 1
--- max % 3 is -inf, as floor(max / 3) * 3 overflows
-attest.equal(x, _ as number)
+-- #data is a real number below the largest string luajit can have, so it can be 3
+attest.equal(x, _ as 1..4)
 ]]
 
 -- the prefix operators of a range
@@ -140,9 +140,11 @@ analyze[[
     local x = _ as 0 .. inf
     attest.equal(x * 0, _ as 0 | nan)
     local s = _ as string
+    attest.equal(#s, _ as 0 .. 0x7fffff00)
     attest.equal(#s * 0, 0)
-    attest.equal(#s - #s, _ as -max .. max)
-    attest.equal(#s + #s, _ as 0 .. inf)
+    attest.equal(#s - #s, _ as -0x7fffff00 .. 0x7fffff00)
+    local n = _ as 1 .. max
+    attest.equal(n + n, _ as 2 .. inf)
 ]]
 
 -- the operators that are not monotonic

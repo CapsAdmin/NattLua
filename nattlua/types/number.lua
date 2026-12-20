@@ -52,6 +52,10 @@ local function compute_hash(num--[[#: number | false | nil]])
 end
 
 local MAX = 1.7976931348623157e308
+-- LJ_MAX_STR in lj_def.h
+local MAX_STRING_LENGTH = 0x7fffff00
+-- the border lj_tab.c finds, its search stops below 0x7ffffffd
+local MAX_TABLE_LENGTH = 0x7ffffffc
 
 -- the shortest text that is the same double, and max for the largest one that is not inf
 local function format_number(n--[[#: number]])--[[#: string]]
@@ -309,6 +313,8 @@ end
 
 return {
 	MAX = MAX,
+	MAX_STRING_LENGTH = MAX_STRING_LENGTH,
+	MAX_TABLE_LENGTH = MAX_TABLE_LENGTH,
 	FormatNumber = format_number,
 	Number = Number,
 	LNumber = LNumber,

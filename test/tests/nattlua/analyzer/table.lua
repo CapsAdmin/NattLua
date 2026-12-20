@@ -704,7 +704,7 @@ analyze([[
 ]])
 analyze[[
     local t = {} as {[1 .. inf] = number}
-    attest.equal(#t, _ as 1 .. max)
+    attest.equal(#t, _ as 1 .. 0x7ffffffc)
 ]]
 analyze[[
 

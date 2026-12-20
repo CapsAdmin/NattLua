@@ -162,7 +162,7 @@ analyze[[
     local type called = false
 
     for i = 1, #(_  as string) do
-        attest.equal(i, _  as 1 .. max)
+        attest.equal(i, _  as 1 .. 0x7fffff00)
         type called = true
     end
 
