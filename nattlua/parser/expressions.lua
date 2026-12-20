@@ -671,7 +671,10 @@ return function(META--[[#: ref any]])
 			end
 
 			for _ = self:GetPosition(), self:GetLength() do
-				local info = typesystem_syntax:GetBinaryOperatorInfo(self:GetToken())
+				-- 0<..1 and 0..<1 are ranges without the end the < is at, they are read here and not by the lexer
+				-- as x<...y is code
+				local exclusive_min = self:IsToken("<") and self:IsTokenOffset("..", 1)
+				local info = typesystem_syntax:GetBinaryOperatorInfo(exclusive_min and self:GetTokenOffset(1) or self:GetToken())
 
 				if not info then break end
 
@@ -683,7 +686,15 @@ return function(META--[[#: ref any]])
 
 				local left_node = node
 				node = self:StartNode("expression_binary_operator", left_node)
+
+				if exclusive_min then node:SetToken("<..", self:ParseToken()) end
+
 				node.value = self:ParseToken()
+
+				if node.value.sub_type == ".." and self:IsToken("<") then
+					node:SetToken("..<", self:ParseToken())
+				end
+
 				node.left = left_node
 				node.right = self:ParseTypeExpression(info.right_priority)
 				node = self:EndNode(node)

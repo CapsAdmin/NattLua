@@ -1661,12 +1661,16 @@ return function()
 					self:Whitespace(" ")
 				end
 
+				if node:GetToken("<..") then self:EmitToken(node:GetToken("<..")) end
+
 				self:EmitToken(
 					node.value,
 					not self.config.skip_translation and
 						translate_binary[node.value:GetValueString()] or
 						nil
 				)
+
+				if node:GetToken("..<") then self:EmitToken(node:GetToken("..<")) end
 
 				if special_break and self:IsLineBreaking() then
 					if node.right then
@@ -2292,7 +2296,13 @@ return function()
 				self:EmitToken(node.value)
 			else
 				self:Whitespace(" ")
+
+				if node:GetToken("<..") then self:EmitToken(node:GetToken("<..")) end
+
 				self:EmitToken(node.value)
+
+				if node:GetToken("..<") then self:EmitToken(node:GetToken("..<")) end
+
 				self:Whitespace(" ")
 			end
 

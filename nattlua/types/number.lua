@@ -57,6 +57,37 @@ local MAX_STRING_LENGTH = 0x7fffff00
 -- the border lj_tab.c finds, its search stops below 0x7ffffffd
 local MAX_TABLE_LENGTH = 0x7ffffffc
 
+-- the double after and before a number, the step a comparison like x > 5 narrows by
+local next_above, next_below
+
+function next_above(x--[[#: number]])--[[#: number]]
+	if x ~= x or x == math.huge then return x end
+
+	if x == -math.huge then return -MAX end
+
+	if x == 0 then return 2 ^ -1074 end
+
+	-- not -0, a range does not tell 0 and -0 apart
+	if x < 0 then return -next_below(-x) + 0 end
+
+	local _, e = math.frexp(x)
+	return x + math.ldexp(1, math.max(e - 53, -1074))
+end
+
+function next_below(x--[[#: number]])--[[#: number]]
+	if x ~= x or x == -math.huge then return x end
+
+	if x == math.huge then return MAX end
+
+	if x == 0 then return -2 ^ -1074 end
+
+	if x < 0 then return -next_above(-x) + 0 end
+
+	local m, e = math.frexp(x)
+	-- below a power of two the doubles are twice as close
+	return x - math.ldexp(1, math.max(m == 0.5 and e - 54 or e - 53, -1074))
+end
+
 -- the shortest text that is the same double, and max for the largest one that is not inf
 local function format_number(n--[[#: number]])--[[#: string]]
 	if type(n) ~= "number" then return tostring(n) end
@@ -313,6 +344,8 @@ end
 
 return {
 	MAX = MAX,
+	NextAbove = next_above,
+	NextBelow = next_below,
 	MAX_STRING_LENGTH = MAX_STRING_LENGTH,
 	MAX_TABLE_LENGTH = MAX_TABLE_LENGTH,
 	FormatNumber = format_number,

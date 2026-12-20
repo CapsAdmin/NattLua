@@ -171,3 +171,14 @@ analyze[[
     local r = _ as 0 .. 10
     if r > 3 then else attest.equal(r, _ as 0 .. 3) end
 ]]
+
+-- 0<..<5 is a range without its ends, written with the double next to an end that is next to a shorter number
+analyze[[
+    local x: 0<..<5 = 4.5
+    attest.equal<|tostring(0<..<5), "0<..<5"|>
+    attest.equal<|tostring(-inf..<0), "-inf..<0"|>
+    attest.equal<|tostring(0.1 .. 0.30000000000000004), "0.1..0.30000000000000004"|>
+]]
+analyze([[local x: 0<..1 = 0]], "{mismatch}")
+analyze([[local x = _ as 1..<1]], "has no numbers in it")
+

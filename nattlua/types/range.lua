@@ -4,6 +4,7 @@ local assert = _G.assert
 local error = _G.error
 local tostring = _G.tostring
 local tonumber = _G.tonumber
+local math_huge = math.huge
 local setmetatable = _G.setmetatable
 local type = _G.type
 local ipairs = _G.ipairs
@@ -101,9 +102,32 @@ function META:Copy()--[[#: TRange]]
 	return copy
 end
 
+-- how many digits a number is written with, 5 is 1 and 4.999999999999999 is 16, inf and max are 0
+local function digits(str--[[#: string]])--[[#: number]]
+	if str:find("[a-df-z]") then return 0 end
+
+	return #str:gsub("^%-", ""):gsub("e.*", ""):gsub("%.", ""):gsub("^0+", "")
+end
+
+-- an end that is the double next to a number of fewer digits is written as that number, 0<..<5 is above 0 and below 5
 function META:__tostring()
 	mod = mod or require("nattlua.types.number")
-	local str = mod.FormatNumber(self:GetMin()) .. ".." .. mod.FormatNumber(self:GetMax())
+	local min, max = self:GetMin(), self:GetMax()
+	local min_str, max_str = mod.FormatNumber(min), mod.FormatNumber(max)
+
+	if type(min) == "number" then
+		local below = mod.FormatNumber(mod.NextBelow(min))
+
+		if digits(below) + 2 < digits(min_str) then min_str = below .. "<" end
+	end
+
+	if type(max) == "number" then
+		local above = mod.FormatNumber(mod.NextAbove(max))
+
+		if digits(above) + 2 < digits(max_str) then max_str = "<" .. above end
+	end
+
+	local str = min_str .. ".." .. max_str
 
 	if self.DerivedKey and not self:GetUpvalue() then
 		return str .. " --[[" .. self.DerivedKey.name .. "]]"
@@ -128,7 +152,6 @@ function META:IsNan()
 	return self:GetMin() ~= self:GetMin() or self:GetMax() ~= self:GetMax()
 end
 
-local math_huge = math.huge
 -- number.MAX, number.lua can not be required before this file is loaded
 local MAX = 1.7976931348623157e308
 

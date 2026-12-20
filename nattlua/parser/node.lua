@@ -1431,6 +1431,9 @@ local all_tokens = {
 			["lsx}"] = false--[[# as false | Token]],
 			["as"] = false--[[# as false | Token]],
 			["table"] = false,
+			-- the < of 0<..1 and 0..<1
+			["<.."] = false--[[# as false | Token]],
+			["..<"] = false--[[# as false | Token]],
 		}
 	end,
 	["expression_ternary"] = function()

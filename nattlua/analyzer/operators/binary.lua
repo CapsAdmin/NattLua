@@ -27,6 +27,8 @@ local Nil = require("nattlua.types.symbol").Nil
 local LNumber = require("nattlua.types.number").LNumber
 local Number = require("nattlua.types.number").Number
 local LNumberRange = require("nattlua.types.range").LNumberRange
+local NextAbove = require("nattlua.types.number").NextAbove
+local NextBelow = require("nattlua.types.number").NextBelow
 local math_huge = math.huge
 local shared = require("nattlua.types.shared")
 local error_messages = require("nattlua.error_messages")
@@ -589,6 +591,28 @@ local function BinaryWithUnion(
 				local lv, rv = l:GetData(), r:GetData()
 
 				if lv and rv then
+					-- 0<..1 and 0..<1 do not have the end the < is at
+					if node.Type == "expression_binary_operator" then
+						if node:GetToken("<..") then lv = NextAbove(lv) end
+
+						if node:GetToken("..<") then rv = NextBelow(rv) end
+					end
+
+					if lv > rv then
+						return false,
+						{
+							"the range " .. tostring(l) .. (
+									node:GetToken("<..") and
+									"<" or
+									""
+								) .. ".." .. (
+									node:GetToken("..<") and
+									"<" or
+									""
+								) .. tostring(r) .. " has no numbers in it",
+						}
+					end
+
 					if lv == rv then return LNumber(lv) end
 
 					return LNumberRange(lv, rv)
