@@ -918,13 +918,13 @@ test("a variable that is one number narrows what it is compared with like the nu
 		local function f(n: number)
 			local m = 1
 			if n < m then error("") end
-			attest.equal(n, _ as 1 .. inf)
+			attest.equal(n, _ as 1 .. inf | nan)
 		end
 		local function g(n: number, min: ref (0 | 1))
 			if n < min then error("") end
 			return n
 		end
-		attest.equal(g(_ as number, 1), _ as 1 .. inf)
+		attest.equal(g(_ as number, 1), _ as 1 .. inf | nan)
 	]]
 end)
 

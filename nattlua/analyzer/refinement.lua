@@ -24,6 +24,8 @@ local True = require("nattlua.types.symbol").True
 local False = require("nattlua.types.symbol").False
 local shared = require("nattlua.types.shared")
 local Number = require("nattlua.types.number").Number
+local LNumber = require("nattlua.types.number").LNumber
+local LNumberRange = require("nattlua.types.range").LNumberRange
 local String = require("nattlua.types.string").String
 local Boolean = require("nattlua.types.union").Boolean
 -- a variable, or a field of what a path is with a constant key
@@ -365,6 +367,17 @@ local function union_of(list--[[#: List<|TypeObject|>]])--[[#: TypeObject]]
 	return Union(list):Simplify()
 end
 
+-- a number that is not known can be nan, and nan is not less, greater or equal to anything
+local function can_be_nan(obj--[[#: TypeObject]])--[[#: boolean]]
+	for _, member in ipairs(members(obj)) do
+		if member.Type == "any" then return true end
+
+		if member.Type == "number" and (not member:IsLiteral() or member:IsNan()) then return true end
+	end
+
+	return false
+end
+
 -- what is known of cdata, like whether a pointer is null, is not modeled yet
 local function has_cdata(obj--[[#: TypeObject]])--[[#: boolean]]
 	for _, member in ipairs(members(obj)) do
@@ -486,7 +499,8 @@ local function whole_numbers(obj--[[#: TypeObject]])--[[#: TypeObject]]
 		if member.Type == "range" then
 			table.insert(spans, {member:GetMin(), member:GetMax()})
 		elseif member.Type == "number" and member:IsLiteral() then
-			table.insert(spans, {member:GetData(), member:GetData()})
+			-- nan is in number, and is not anywhere among the others
+			if not member:IsNan() then table.insert(spans, {member:GetData(), member:GetData()}) end
 		else
 			return obj
 		end
@@ -818,6 +832,28 @@ local function equal_paths(ctx--[[#: Context]], env--[[#: Refinement]], a--[[#: 
 
 	if not a_obj or not b_obj then return nil end
 
+	-- x == x is false only when x is nan
+	if a == b then
+		if not can_be_nan(a_obj) then return nil end
+
+		local kept = {}
+
+		for _, member in ipairs(members(a_obj)) do
+			if member.Type == "number" and not member:IsLiteral() then
+				table.insert(kept, LNumberRange(-math_huge, math_huge))
+			elseif not (member.Type == "number" and member:IsNan()) then
+				table.insert(kept, member)
+			end
+		end
+
+		local t, f = copy(env), copy(env)
+
+		if kept[1] then narrow(ctx, t, a, union_of(kept)) end
+
+		narrow(ctx, f, a, LNumber(0 / 0))
+		return t, f
+	end
+
 	local a_narrowed = overlapping(ctx, env, a, b_obj)
 	local b_narrowed = overlapping(ctx, env, b, a_obj)
 
@@ -985,7 +1021,8 @@ local function compare(a--[[#: number]], b--[[#: number]], op--[[#: string]])--[
 	return a >= b
 end
 
--- x < 5, 5 < x and x < y narrow numbers and ranges, see relational.lua
+-- x < 5, 5 < x and x < y narrow numbers and ranges, see relational.lua. A comparison with nan is false, so nan is
+-- in what the false branch is, and when the other side can be nan the false branch says nothing of this one
 local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]], op--[[#: string]])--[[#: (Refinement, Refinement) | nil]]
 	local left_path, right_path = M.PathOf(analyzer, node.left, ctx.bindings, ctx.value), M.PathOf(analyzer, node.right, ctx.bindings, ctx.value)
 	local t, f = copy(env), copy(env)
@@ -1010,6 +1047,15 @@ local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 		else
 			local ta, tb = relational_ops.NarrowByRelational(a, b, op)
 			local fa, fb = relational_ops.NarrowByRelational(a, b, negated)
+			local a_nan, b_nan = can_be_nan(a), can_be_nan(b)
+
+			if b_nan then fa = nil end
+
+			if a_nan then fb = nil end
+
+			if fa and a_nan then fa = union_of({fa, LNumber(0 / 0)}) end
+
+			if fb and b_nan then fb = union_of({fb, LNumber(0 / 0)}) end
 
 			if ta then narrow(ctx, t, left_path, ta) end
 
@@ -1038,9 +1084,10 @@ local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 
 	local bound = literal.Type == "number" and literal:GetData()
 
-	if not bound then return nil end
+	-- x < nan is never true, and its false branch is anything
+	if not bound or bound ~= bound then return nil end
 
-	for _, entry in ipairs({{t, op}, {f, negated}}) do
+	for _, entry in ipairs({{t, op, false}, {f, negated, true}}) do
 		local out = {}
 
 		for _, member in ipairs(members(obj)) do
@@ -1048,7 +1095,9 @@ local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 
 			if value then
 				-- a constant is or is not what the comparison says
-				if compare(value, bound, entry[2]) then table.insert(out, member) end
+				if compare(value, bound, entry[2]) or (entry[3] and value ~= value) then
+					table.insert(out, member)
+				end
 			else
 				local narrowed, empty = relational_ops.NarrowDomainByLiteral(member, literal, entry[2])
 
@@ -1057,6 +1106,8 @@ local function relational(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: 
 				elseif not empty then
 					table.insert(out, member)
 				end
+
+				if entry[3] and member.Type == "number" then table.insert(out, LNumber(0 / 0)) end
 			end
 		end
 

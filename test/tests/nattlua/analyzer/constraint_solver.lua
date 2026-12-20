@@ -1392,7 +1392,7 @@ analyze[[
     if n > 1 and n < 15 then 
         attest.equal(n, _ as 2..14)
     else 
-        attest.equal(n, _ as -inf..1 | 15..inf )
+        attest.equal(n, _ as -inf..1 | 15..inf | nan)
     end
 ]]
 analyze[[
@@ -1944,7 +1944,7 @@ analyze[[
     local function f(n: number)
         if n > 1 and n < 15 then return end
 
-        attest.equal(n, _ as -inf..1 | 15..inf)
+        attest.equal(n, _ as -inf..1 | 15..inf | nan)
     end
 ]]
 analyze[[
@@ -1953,7 +1953,7 @@ analyze[[
 
         if n > 100 then return end
 
-        attest.equal(n, _ as -inf..1 | 15..100)
+        attest.equal(n, _ as -inf..1 | 15..100 | nan)
     end
 ]]
 -- what the right side of an and sees in the condition of an if is not true after the if

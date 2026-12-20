@@ -157,3 +157,17 @@ analyze[[
     attest.equal(a ~ a, _ as 0 .. 7)
     attest.equal(a | 8, _ as 0 .. 15)
 ]]
+
+-- a comparison with nan is false, so nan is in the false branch of one with a number that is not known
+analyze[[
+    local x = _ as number
+    if x >= 0 then attest.equal(x, _ as 0 .. inf) else attest.equal(x, _ as -inf .. -1 | nan) end
+    -- nan is neither, so this is not always true
+    if x < 0 or x >= 0 then else attest.equal(x, _ as nan) end
+    if x ~= x then attest.equal(x, _ as nan) else attest.equal(x, _ as -inf .. inf) end
+    local y = _ as number
+    -- when y is nan x can be anything
+    if x < y then else attest.equal(x, _ as number) end
+    local r = _ as 0 .. 10
+    if r > 3 then else attest.equal(r, _ as 0 .. 3) end
+]]
