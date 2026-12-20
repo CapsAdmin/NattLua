@@ -6,6 +6,8 @@ type AnyFunction = function=(...any)>(...any)
 type userdata = AnyTable
 type ctype = AnyTable
 type thread = AnyTable
+-- the largest number that is not inf
+type max = 1.7976931348623157e308
 type LiteralNumber = -inf .. inf | nan
 type LiteralString = $".*"
 type AllTypesUnion = boolean | nil | number | string | AnyTable | AnyFunction

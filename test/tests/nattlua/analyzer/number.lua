@@ -118,3 +118,17 @@ analyze[[
     attest.equal(10 - x, _ as 7 .. 9)
     attest.equal(x - 10, _ as -9 .. -7)
 ]]
+
+-- every digit of a literal counts, 0.1 + 0.2 is not 0.3
+analyze[[
+    local a = 0.1 + 0.2
+    attest.equal(a == 0.3, false)
+    attest.equal(a, 0.30000000000000004)
+    attest.equal(max, 1.7976931348623157e308)
+    attest.equal(max == 1.7976931348623155e308, false)
+    attest.equal(max * 2, math.huge)
+]]
+analyze[[
+    local x = _ as 0.1 .. max
+    attest.equal<|tostring(x), "0.1..max"|>
+]]

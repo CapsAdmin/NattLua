@@ -102,7 +102,8 @@ function META:Copy()--[[#: TRange]]
 end
 
 function META:__tostring()
-	local str = tostring(self:GetMin()) .. ".." .. tostring(self:GetMax())
+	mod = mod or require("nattlua.types.number")
+	local str = mod.FormatNumber(self:GetMin()) .. ".." .. mod.FormatNumber(self:GetMax())
 
 	if self.DerivedKey and not self:GetUpvalue() then
 		return str .. " --[[" .. self.DerivedKey.name .. "]]"

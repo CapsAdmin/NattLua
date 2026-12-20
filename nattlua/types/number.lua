@@ -5,6 +5,7 @@ local assert = _G.assert
 local error = _G.error
 local tostring = _G.tostring
 local tonumber = _G.tonumber
+local string_format = _G.string.format
 local setmetatable = _G.setmetatable
 local type = _G.type
 local error_messages = require("nattlua.error_messages")
@@ -39,20 +40,34 @@ end
 	Type = "union",
 	GetLargestNumber = function=(self)>(TNumber | nil, nil | any),
 }]]
-local VERSION--[[#: string]] = jit and "LUAJIT" or _VERSION
-
+-- 17 digits tell every double apart, tostring gives 14 and would make 0.1 + 0.2 the same literal as 0.3
 local function compute_hash(num--[[#: number | false | nil]])
 	if not num then return "N" end
 
-	local s = tostring(tonumber(num))
+	local n = tonumber(num)--[[# as number]]
 
-	if VERSION == "LUAJIT" then return s end
+	if n ~= n then return "nan" end
 
-	if s == "-nan" then return "nan" end
+	return string_format("%.17g", n)
+end
 
-	if s:sub(-2) == ".0" then s = s:sub(1, -3) end
+local MAX = 1.7976931348623157e308
 
-	return s
+-- the shortest text that is the same double, and max for the largest one that is not inf
+local function format_number(n--[[#: number]])--[[#: string]]
+	if type(n) ~= "number" then return tostring(n) end
+
+	if n == MAX then return "max" end
+
+	if n == -MAX then return "-max" end
+
+	for digits = 14, 16 do
+		local str = string_format("%." .. digits .. "g", n)
+
+		if tonumber(str) == n then return str end
+	end
+
+	return string_format("%.17g", n)
 end
 
 function META.New(data--[[#: number | false | nil]])
@@ -166,7 +181,7 @@ function META:__tostring()--[[#: string]]
 
 	if self:IsNan() then return "nan" end
 
-	if (self.Data--[[# as number | false]]) then return tostring(self.Data) end
+	if (self.Data--[[# as number | false]]) then return format_number(self.Data) end
 
 	-- the value of i - 1, which is another value than the one of i - 2
 	if self.DerivedKey and not self:GetUpvalue() then
@@ -293,6 +308,8 @@ function META:IsNumeric()
 end
 
 return {
+	MAX = MAX,
+	FormatNumber = format_number,
 	Number = Number,
 	LNumber = LNumber,
 	LNumberFromString = function(str--[[#: string]])
