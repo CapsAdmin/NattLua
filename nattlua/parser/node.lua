@@ -110,6 +110,7 @@ local META = class.CreateTemplate("node")
 -- kinds that a field of another kind is, which are known when all of them are (see below Nodes)
 --[[#local type ValueNode = deferred]]
 --[[#local type BinaryOperatorNode = deferred]]
+--[[#local type TealTypeNode = deferred]]
 -- the emitter can't be imported as a type, as it is made of nodes
 --[[#local type NodeEmitter = {
 	EmitExpression = function=(any, Node)>(nil),
@@ -931,7 +932,7 @@ local all_nodes = {
 			expression = false--[[# as false | Node]],
 			values = false--[[# as false | List<|Token|>]],
 			-- the fields and nested declarations of a record, in order
-			items = false--[[# as false | List<|TealRecordField | Node|>]],
+			items = false--[[# as false | List<|TealRecordField | TealTypeNode|>]],
 			interfaces = false--[[# as false | List<|TealType|>]],
 			array = false--[[# as false | TealType]],
 			where = false--[[# as false | Node]],
@@ -2034,6 +2035,7 @@ end]]
 --[[#type Node = Nodes[NodeKind] ]]
 --[[#type ValueNode = Nodes["expression_value"] ]]
 --[[#type BinaryOperatorNode = Nodes["expression_binary_operator"] ]]
+--[[#type TealTypeNode = Nodes["statement_teal_type"] ]]
 --[[#type ExpressionKind = NodeKind]]
 --[[#type StatementKind = NodeKind]]
 --[[#type expression = Map<|string, Node|>]]

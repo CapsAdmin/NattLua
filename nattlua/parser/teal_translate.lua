@@ -1,4 +1,31 @@
---[[#local type { Node, Nodes, TealType } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes, TealType, TealTypeArg } = import("~/nattlua/parser/node.lua")]]
+
+-- a Teal type declaration, a record and what is nested in it
+--[[#local type Decl = Nodes["statement_teal_type"] ]]
+--[[#local type Frame = deferred]]
+-- what a name in a block is: a declaration in a frame, or a type argument or a module that is required
+-- (local x = require("a.b")), which are done when they are declared
+--[[#local type DeclEntry = {path = string, decl = Decl, done = boolean, frame = Frame, hoist = boolean | nil}]]
+--[[#local type Entry = DeclEntry | {path = string, module = string | nil, done = true}]]
+--[[#type Frame = {
+	names = Map<|string, Entry|>,
+	macros = Map<|string, any|>,
+	hoists = List<|Entry|>,
+	path = string | nil,
+	used = Map<|string, true|> | nil,
+}]]
+--[[#local type Module = {names = Map<|string, Entry|>, export = string | nil}]]
+-- where the names in a declaration are looked up: the records it is in, innermost last, and its module
+--[[#local type Scope = {module = Module | nil, parents = List<|Decl|>, alias = Decl | nil}]]
+--[[#local type Translator = {
+	index = {modules = Map<|string, Module|>},
+	frames = List<|Frame|>,
+	parser = any,
+	self_path = string | false | nil,
+	self_entry = Entry | false | nil,
+	keep_generic = boolean | nil,
+	resolve_depth = number | nil,
+}]]
 
 -- turns the Teal nodes of nattlua/parser/teal.lua into NattLua: declarations become type declarations, x is T
 -- becomes the check Teal generates for it, and macroexp calls are replaced by what they expand to. What it makes
@@ -9,6 +36,7 @@ local setmetatable = _G.setmetatable
 local type = _G.type
 local tostring = _G.tostring
 local table_insert = _G.table.insert
+local table_remove = _G.table.remove
 local table_concat = _G.table.concat
 local getmetatable = _G.getmetatable
 local VirtualToken = require("nattlua.lexer.token").NewVirtualToken
@@ -148,7 +176,7 @@ local function replace_node(old--[[#: any]], new--[[#: Node]])
 	end
 end
 
-local function parse_statements(T, code--[[#: string]])--[[#: List<|Node|>]]
+local function parse_statements(T--[[#: Translator]], code--[[#: string]])--[[#: List<|Node|>]]
 	local root, err = T.parser:ParseString(code)
 
 	if not root then error("teal translation made code that does not parse: " .. tostring(err) .. "\n" .. code) end
@@ -166,11 +194,11 @@ local function parse_statements(T, code--[[#: string]])--[[#: List<|Node|>]]
 	return out
 end
 
-local function parse_type(T, code--[[#: string]])--[[#: Node]]
+local function parse_type(T--[[#: Translator]], code--[[#: string]])--[[#: Node]]
 	return parse_statements(T, "local type _ = " .. code)[1].right[1]
 end
 
-local function parse_expression(T, code--[[#: string]])--[[#: Node]]
+local function parse_expression(T--[[#: Translator]], code--[[#: string]])--[[#: Node]]
 	return parse_statements(T, "local _ = " .. code)[1].right[1]
 end
 
@@ -245,18 +273,17 @@ local function render_substituted(node--[[#: Node]], substitutions--[[#: Map<|st
 end
 
 do -- scopes
-	local function push(T, frame)
-		frame.names = frame.names or {}
-		frame.macros = frame.macros or {}
+	local function push(T--[[#: Translator]], path--[[#: string | nil]])--[[#: Frame]]
+		local frame = {names = {}, macros = {}, hoists = {}, path = path}
 		table_insert(T.frames, frame)
 		return frame
 	end
 
-	local function pop(T)
-		T.frames[#T.frames] = nil
+	local function pop(T--[[#: Translator]])
+		table_remove(T.frames)
 	end
 
-	local function lookup(T, name--[[#: string]])
+	local function lookup(T--[[#: Translator]], name--[[#: string]])--[[#: Entry | nil]]
 		for i = #T.frames, 1, -1 do
 			local entry = T.frames[i].names[name]
 
@@ -264,7 +291,7 @@ do -- scopes
 		end
 	end
 
-	local function lookup_macro(T, name--[[#: string]])
+	local function lookup_macro(T--[[#: Translator]], name--[[#: string]])
 		for i = #T.frames, 1, -1 do
 			local macro = T.frames[i].macros[name]
 
@@ -281,7 +308,7 @@ end
 local push, pop, lookup, lookup_macro = translate.push, translate.pop, translate.lookup, translate.lookup_macro
 
 -- the name a type is known as where it is used, Error in a record errors is errors.Error
-local function resolve_name(T, name--[[#: string]])--[[#: string]]
+local function resolve_name(T--[[#: Translator]], name--[[#: string]])--[[#: string]]
 	local entry = lookup(T, name)
 
 	if not entry then return name end
@@ -295,7 +322,7 @@ local function resolve_name(T, name--[[#: string]])--[[#: string]]
 end
 
 -- the record that is being declared, which self in it is. It is not done yet, so it is declared before it is what it is
-local function self_reference(T)--[[#: string]]
+local function self_reference(T--[[#: Translator]], path--[[#: string]])--[[#: string]]
 	local entry = T.self_entry
 
 	if entry and entry.decl and not entry.done and not entry.hoist then
@@ -303,20 +330,20 @@ local function self_reference(T)--[[#: string]]
 		table_insert(entry.frame.hoists, entry)
 	end
 
-	return T.self_path
+	return path
 end
 
-local type_text
+local type_text--[[#: function=(Translator, TealType)>(string)]]
 
 -- the types declared in a record are fields of it only when the record is a table that is used, like a module. In a
 -- record of values, like a node, they would be fields every value is checked for, so R.T is declared as R__T beside it
-local function keeps_nested_types(entry, decl, nested--[[#: boolean]])--[[#: boolean]]
+local function keeps_nested_types(entry--[[#: DeclEntry | nil]], decl--[[#: Decl]], nested--[[#: boolean]])--[[#: boolean]]
 	if nested then return false end
 
 	return decl.scope == "global" or (entry and entry.frame.used and entry.frame.used[decl.name] or false)
 end
 
-local function type_list_text(T, list--[[#: List<|TealType|>]], vararg--[[#: boolean | nil]])--[[#: string]]
+local function type_list_text(T--[[#: Translator]], list--[[#: List<|TealType|>]], vararg--[[#: boolean | nil]])--[[#: string]]
 	local out = {}
 
 	for i, t in ipairs(list) do
@@ -334,7 +361,7 @@ local function type_list_text(T, list--[[#: List<|TealType|>]], vararg--[[#: boo
 	return table_concat(out, ", ")
 end
 
-local function typeargs_text(T, typeargs)--[[#: string]]
+local function typeargs_text(T--[[#: Translator]], typeargs--[[#: List<|TealTypeArg|>]])--[[#: string]]
 	local out = {}
 
 	for i, arg in ipairs(typeargs) do
@@ -344,15 +371,15 @@ local function typeargs_text(T, typeargs)--[[#: string]]
 	return table_concat(out, ", ")
 end
 
-local function push_typeargs(T, typeargs)
-	local frame = push(T, {hoists = {}})
+local function push_typeargs(T--[[#: Translator]], typeargs--[[#: List<|TealTypeArg|>]])
+	local frame = push(T)
 
 	for _, arg in ipairs(typeargs) do
 		frame.names[arg.name] = {path = arg.name, done = true}
 	end
 end
 
-local function function_type_text(T, t--[[#: TealType]])--[[#: string]]
+local function function_type_text(T--[[#: Translator]], t--[[#: TealType]])--[[#: string]]
 	if t.any then return "Function" end
 
 	if t.typeargs then push_typeargs(T, t.typeargs) end
@@ -405,7 +432,7 @@ local function function_type_text(T, t--[[#: TealType]])--[[#: string]]
 	return str
 end
 
-type_text = function(T, t--[[#: TealType]])--[[#: string]]
+type_text = function(T--[[#: Translator]], t--[[#: TealType]])--[[#: string]]
 	local kind = t.kind
 
 	if kind == "nominal" then
@@ -413,7 +440,7 @@ type_text = function(T, t--[[#: TealType]])--[[#: string]]
 		local first = names[1]
 
 		if first == "self" and #names == 1 and T.self_path then
-			return self_reference(T)
+			return self_reference(T, T.self_path)
 		end
 
 		-- the builtin metatable<T> of Teal, unless the code has a type of that name
@@ -548,17 +575,17 @@ local function require_chain(node--[[#: Node]])--[[#: string | nil, List<|string
 end
 
 do -- what a name refers to, for x is T
-	local function nested_item(decl, name--[[#: string]])
+	local function nested_item(decl--[[#: Decl]], name--[[#: string]])--[[#: Decl | nil]]
 		if not decl.items then return end
 
 		for _, item in ipairs(decl.items) do
-			if is_node(item) and item.name == name then return item end
+			if item.Type == "statement_teal_type" and item.name == name then return item end
 		end
 	end
 
-	local resolve_decl
+	local resolve_decl--[[#: function=(Translator, TealType, Scope | nil)>(string | Decl | nil, Scope | nil)]]
 
-	local function module_export(T, module_name--[[#: string]])
+	local function module_export(T--[[#: Translator]], module_name--[[#: string]])--[[#: Entry | nil, Module | nil]]
 		local module = T.index.modules[module_name]
 
 		if not module then return end
@@ -568,9 +595,15 @@ do -- what a name refers to, for x is T
 
 	-- follows a.b.c from a declaration, a module or a name in a module. The scope it returns is where the names in the
 	-- declaration are looked up: the records it is in, innermost last, and its module
-	local function follow(T, entry, names--[[#: List<|string|>]], i--[[#: number]], scope)
-		local obj
-		local parents = {}
+	local function follow(
+		T--[[#: Translator]],
+		entry--[[#: {decl = Decl | nil, module = string | nil}]],
+		names--[[#: List<|string|>]],
+		i--[[#: number]],
+		scope--[[#: Scope | nil]]
+	)--[[#: string | Decl | nil, Scope | nil]]
+		local obj--[[#: Decl | nil]]
+		local parents = {}--[[# as List<|Decl|>]]
 		local module = scope and scope.module
 
 		if scope then
@@ -579,8 +612,10 @@ do -- what a name refers to, for x is T
 			end
 		end
 
-		if entry.decl and entry.decl.kind == "require" then
-			local module_name, more = require_chain(entry.decl.expression)
+		local decl = entry.decl
+
+		if decl and decl.kind == "require" and decl.expression then
+			local module_name, more = require_chain(decl.expression)
 
 			if not module_name then return end
 
@@ -593,11 +628,13 @@ do -- what a name refers to, for x is T
 			obj = export.decl
 
 			for _, name in ipairs(more) do
+				if not obj then return end
+
 				table_insert(parents, obj)
-				obj = obj and nested_item(obj, name)
+				obj = nested_item(obj, name)
 			end
-		elseif entry.decl then
-			obj = entry.decl
+		elseif decl then
+			obj = decl
 		elseif entry.module then
 			local export, mod = module_export(T, entry.module)
 
@@ -627,10 +664,10 @@ do -- what a name refers to, for x is T
 	end
 
 	-- the declaration or the name of a built in type of a nominal type
-	local resolve_nominal
+	local resolve_nominal--[[#: function=(Translator, TealType, Scope | nil)>(string | Decl | nil, Scope | nil)]]
 
 	-- aliases can go around in a circle, like type A = B and type B = A, which is not a declaration
-	resolve_decl = function(T, t--[[#: TealType]], scope)
+	resolve_decl = function(T--[[#: Translator]], t--[[#: TealType]], scope--[[#: Scope | nil]])--[[#: string | Decl | nil, Scope | nil]]
 		if t.kind ~= "nominal" then return t.kind end
 
 		local depth = T.resolve_depth or 0
@@ -643,14 +680,16 @@ do -- what a name refers to, for x is T
 		return decl, decl_scope
 	end
 
-	resolve_nominal = function(T, t--[[#: TealType]], scope)
+	resolve_nominal = function(T--[[#: Translator]], t--[[#: TealType]], scope--[[#: Scope | nil]])--[[#: string | Decl | nil, Scope | nil]]
 
-		local names = t.names
+		-- what kind a type is says which of the fields it has, a nominal type has names
+		local names = t.names--[[# as List<|string|>]]
+		local first = names[1]--[[# as string]]
 		local entry
 
 		if scope then
 			for i = #scope.parents, 1, -1 do
-				local item = nested_item(scope.parents[i], names[1])
+				local item = nested_item(scope.parents[i], first)
 
 				if item and item ~= scope.alias then
 					local parents = {}
@@ -664,20 +703,20 @@ do -- what a name refers to, for x is T
 			end
 
 			if scope.module then
-				entry = scope.module.names[names[1]]
+				entry = scope.module.names[first]
 			else
-				entry = lookup(T, names[1])
+				entry = lookup(T, first)
 			end
 		else
-			entry = lookup(T, names[1])
+			entry = lookup(T, first)
 		end
 
-		if not entry then return names[1] end
+		if not entry then return first end
 
 		return follow(T, entry, names, 2, scope)
 	end
 
-	local function is_check(T, t--[[#: TealType]], x--[[#: string]], scope)--[[#: string]]
+	local function is_check(T--[[#: Translator]], t--[[#: TealType]], x--[[#: string]], scope--[[#: Scope | nil]])--[[#: string]]
 		if t.kind == "union" then
 			local out = {}
 
@@ -724,10 +763,10 @@ do -- what a name refers to, for x is T
 	translate.resolve_decl = resolve_decl
 end
 
-local walk
-local translate_block
+local walk--[[#: function=(Translator, Node)>()]]
+local translate_block--[[#: function=(Translator, List<|Node|>)>()]]
 
-local function convert_type_node(T, node--[[#: Node]])
+local function convert_type_node(T--[[#: Translator]], node--[[#: Node]])
 	replace_node(node, parse_type(T, type_text(T, node.teal)))
 end
 
@@ -770,7 +809,7 @@ do -- declarations
 		local args = {}
 
 		if is_method then
-			table_insert(args, "self: " .. (owner_path == T.self_path and self_reference(T) or owner_path))
+			table_insert(args, "self: " .. (owner_path == T.self_path and self_reference(T, owner_path) or owner_path))
 		end
 
 		if fn.identifiers_typesystem then
@@ -981,7 +1020,7 @@ do -- declarations
 		local previous_self_entry = T.self_entry
 		T.self_path = path
 		T.self_entry = entry
-		local frame = push(T, {hoists = {}, path = path})
+		local frame = push(T, path)
 		local joiner = keeps_nested_types(entry, decl, previous_self ~= false) and "." or "__"
 
 		for _, item in ipairs(decl.items) do
@@ -1384,8 +1423,8 @@ local function starts_with_parenthesis(st--[[#: Node]])--[[#: boolean]]
 	return st:GetCode():GetStringSlice(math.max(1, st.code_start - 64), st.code_start - 1):find("%(%s*$") ~= nil
 end
 
-translate_block = function(T, statements--[[#: List<|Node|>]])
-	local frame = push(T, {hoists = {}})
+translate_block = function(T--[[#: Translator]], statements--[[#: List<|Node|>]])
+	local frame = push(T)
 	prescan(T, frame, statements)
 	local out = {}
 
@@ -1469,7 +1508,7 @@ translate_block = function(T, statements--[[#: List<|Node|>]])
 	end
 end
 
-walk = function(T, node--[[#: Node]])
+walk = function(T--[[#: Translator]], node--[[#: Node]])
 	local kind = node.Type
 
 	if kind == "expression_teal_type" then
@@ -1542,7 +1581,7 @@ function translate.Index(files--[[#: Map<|string, Node|>]])
 
 	for module_name, root in pairs(files) do
 		local T = {index = index, frames = {}, parser = false}
-		local frame = push(T, {hoists = {}})
+		local frame = push(T)
 		prescan(T, frame, root.statements)
 		local module = {names = frame.names}
 
