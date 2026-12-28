@@ -5,7 +5,7 @@
 local setmetatable = _G.setmetatable
 local Number = require("nattlua.types.number").Number
 local metatypes = {}
-local map = setmetatable({}, {__mode = "k"})
+local map--[[#: Map<|TypeObject, TypeObject|>]] = setmetatable({}, {__mode = "k"})
 
 function metatypes.Set(T--[[#: TypeObject]], meta--[[#: TypeObject]])
 	map[T] = meta
@@ -20,9 +20,12 @@ function metatypes.Get(T--[[#: TypeObject]])--[[#: (TypeObject, TypeObject) | (n
 	if T.Type ~= "table" then return nil, nil end
 
 	local element = T:Get(Number())
-	meta = element and element.Type == "table" and map[element]
 
-	if meta then return element, meta end
+	if element and element.Type == "table" then
+		meta = map[element]
+
+		if meta then return element, meta end
+	end
 
 	return nil, nil
 end

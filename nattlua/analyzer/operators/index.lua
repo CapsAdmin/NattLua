@@ -380,9 +380,22 @@ local function index_table(
 		val = Union({val, Nil()})
 	end
 
-	if val then val = type_values.ValueOfDeclaredType(analyzer, val) end
+	if val then return type_values.ValueOfDeclaredType(analyzer, val) end
 
-	return val or Nil()
+	-- a cache that is filled in by the function has what an earlier call put there, also when a table is the key
+	if
+		(
+			key.Type == "table" or
+			key.Type == "function"
+		)
+		and
+		not self:GetContract() and
+		is_made_outside_function(analyzer, self)
+	then
+		return Any()
+	end
+
+	return Nil()
 end
 
 local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[[#: TypeObject]])--[[#: TUnion]]

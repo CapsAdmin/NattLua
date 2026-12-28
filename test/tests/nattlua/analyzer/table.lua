@@ -1587,3 +1587,24 @@ analyze[[
 	local t = {f()}
 	attest.equal(t[1], _ as number | string)
 ]]
+-- a cache that is made outside of the function has what an earlier call put there, also when its keys are tables
+analyze(
+	[[
+    local type K = {name = string}
+    local cache = {}
+
+    local function get(k: K)
+        if cache[k] then local x: number = "analyzed" end
+        cache[k] = true
+    end
+]],
+	"string.-does not match.-number"
+)
+analyze[[
+    local type K = {name = string}
+
+    local function get(k: K)
+        local cache = {}
+        attest.equal(cache[k], nil)
+    end
+]]
