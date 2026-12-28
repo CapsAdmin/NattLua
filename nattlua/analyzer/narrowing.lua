@@ -658,7 +658,7 @@ function META:AfterEnv(analyzer--[[#: Analyzer]], state--[[#: IfState]])--[[#: R
 		end
 	end
 
-	if not returned or not through[1] then return nil end
+	if not returned or not through[1] then return nil, skip, modeled end
 
 	local env = through[1].env
 
