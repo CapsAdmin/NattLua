@@ -52,3 +52,74 @@ analyze[[
     attest.equal(type(err), "string")
     attest.equal(err_captured, "error message")
 ]]
+
+-- a function that calls one that can throw can throw too
+analyze[[
+	local function can_fail(): number
+		if _ as boolean then error("x") end
+
+		return 1
+	end
+
+	local function calls_it()
+		return can_fail()
+	end
+
+	for _ = 1, 2 do
+		local ok, res = pcall(function()
+			return calls_it()
+		end)
+		attest.equal(ok, _ as boolean)
+
+		if ok then
+			attest.equal(res, _ as number)
+		else
+			attest.equal(res, _ as string)
+		end
+	end
+
+	local ok, res = xpcall(function()
+		return can_fail()
+	end, function(msg: any)
+		return "x"
+	end)
+	attest.equal(ok, _ as boolean)
+
+	if not ok then attest.equal(res, _ as string) end
+]]
+-- an assertion that can fail is an error that can be thrown, and one that can't is not
+analyze[[
+	local function get(x: nil | number)
+		return assert(x)
+	end
+
+	local ok, res = pcall(function()
+		return get(_ as nil | number)
+	end)
+	attest.equal(ok, _ as boolean)
+	local ok, res = pcall(function()
+		return assert(1)
+	end)
+	attest.equal(ok, true)
+	attest.equal(res, 1)
+]]
+-- what is caught in a function is not thrown out of it
+analyze[[
+	local function can_fail(): number
+		if _ as boolean then error("x") end
+
+		return 1
+	end
+
+	local function catches()
+		local ok = pcall(can_fail)
+		attest.equal(ok, _ as boolean)
+		return 1
+	end
+
+	local ok, res = pcall(function()
+		return catches()
+	end)
+	attest.equal(ok, true)
+	attest.equal(res, 1)
+]]

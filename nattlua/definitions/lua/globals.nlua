@@ -415,6 +415,10 @@ analyzer function assert(...: ...any)
 
 	local potential_msg = select(2, ...)
 
+	if not obj:IsCertainlyTrue() then
+		scopes.GetScope(analyzer):GetNearestFunctionScope().can_throw = true
+	end
+
 	control_flow.ThrowSilentError(analyzer, obj)
 	-- the code after it is run when what it is given is true
 	control_flow.NarrowByAssertion(analyzer)
@@ -475,6 +479,8 @@ analyzer function assert(...: ...any)
 end
 
 analyzer function error(msg: any | nil, level: number | nil)
+	scopes.GetScope(analyzer):GetNearestFunctionScope().can_throw = true
+
 	if not control_flow.IsDefinetlyReachable(analyzer) then
 		control_flow.ThrowSilentError(analyzer)
 
@@ -504,9 +510,13 @@ type pcall = ReturnIfNonLiteral<|
 	analyzer function(callable: Function, ...: ...any): (boolean,
 	...any)
 		local diagnostics_index = #error_handling.GetDiagnostics(analyzer)
+		local function_scope = scopes.GetScope(analyzer):GetNearestFunctionScope()
+		local can_throw = function_scope.can_throw
 		error_handling.PushProtectedCall(analyzer)
 		local tuple = error_handling.Assert(analyzer, call_operator.Call(analyzer, callable, types.Tuple({...})))
 		error_handling.PopProtectedCall(analyzer)
+		-- what it throws is not thrown out of the function that it is called in
+		function_scope.can_throw = can_throw
 		local diagnostics = error_handling.GetDiagnostics(analyzer)
 
 		do
@@ -526,7 +536,7 @@ type pcall = ReturnIfNonLiteral<|
 			}
 		end
 
-		if callable.scope and callable.scope.lua_silent_error then
+		if callable.scope and callable.scope.can_throw then
 			return types.Union{
 				types.Tuple{types.True(), tuple},
 				types.Tuple{types.False(), types.String()},
@@ -540,9 +550,13 @@ type xpcall = ReturnIfNonLiteral<|
 	analyzer function(callable: Function, error_cb: function=(any)>(...any), ...: ...any): (boolean,
 	...any)
 		local diagnostics_index = #error_handling.GetDiagnostics(analyzer)
+		local function_scope = scopes.GetScope(analyzer):GetNearestFunctionScope()
+		local can_throw = function_scope.can_throw
 		error_handling.PushProtectedCall(analyzer)
 		local tuple = error_handling.Assert(analyzer, call_operator.Call(analyzer, callable, types.Tuple({...})))
 		error_handling.PopProtectedCall(analyzer)
+		-- what it throws is not thrown out of the function that it is called in
+		function_scope.can_throw = can_throw
 		local diagnostics = error_handling.GetDiagnostics(analyzer)
 
 		do
@@ -572,7 +586,7 @@ type xpcall = ReturnIfNonLiteral<|
 			}
 		end
 
-		if callable.scope and callable.scope.lua_silent_error then
+		if callable.scope and callable.scope.can_throw then
 			return types.Union{
 				types.Tuple{types.True(), tuple},
 				types.Tuple{types.False(), types.String()},

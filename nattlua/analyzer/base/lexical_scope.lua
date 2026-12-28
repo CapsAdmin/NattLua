@@ -31,6 +31,9 @@ local META = class.CreateTemplate("lexical_scope")
 	missing_return = boolean,
 	missing_types = boolean,
 	lua_silent_error = boolean,
+	-- that an error can be thrown out of this function, by it or by one it calls. It is only what pcall gives that
+	-- depends on it, lua_silent_error is what says that code is not reached
+	can_throw = boolean,
 	certain_return = boolean,
 	-- the loop that a break in this scope, or in one that always runs it, left
 	broke_out_of = any,
@@ -641,6 +644,7 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		missing_return = false,
 		missing_types = false,
 		lua_silent_error = false,
+		can_throw = false,
 		certain_return = false,
 		broke_out_of = false,
 		left_function = false,

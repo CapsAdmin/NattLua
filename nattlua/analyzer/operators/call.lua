@@ -423,6 +423,10 @@ do
 
 		if args then widen_table_arguments(analyzer, args) end
 
+		if self.scope and self.scope.can_throw then
+			scopes.GetScope(analyzer):GetNearestFunctionScope().can_throw = true
+		end
+
 		return res, err
 	end
 
