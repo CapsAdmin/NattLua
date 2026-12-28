@@ -761,6 +761,11 @@ analyzer function tonumber(val: string | number | int64_t | uint64_t | {__is_cda
 	if val.Type == "number" and not val:IsLiteral() then return types.Number() end
 
 	if not val:IsLiteral() or base and not base:IsLiteral() then
+		-- digits in a base are a whole number, which is never nan or inf. "inf" and "nan" are numbers without one
+		if base and not base:IsNil() and not (base:IsLiteral() and base:GetData() == 10) then
+			return types.Union{types.Nil(), types.LNumberRange(-1.7976931348623157e308, 1.7976931348623157e308)}
+		end
+
 		return types.Union{types.Nil(), types.Number()}
 	end
 

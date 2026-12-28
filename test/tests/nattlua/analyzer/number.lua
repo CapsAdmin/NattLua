@@ -192,3 +192,11 @@ analyze[[
     local u = _ as 1 .. 2 | 5 .. 6
     if u > 1.5 then attest.equal(u, _ as 1.5<..2 | 5 .. 6) end
 ]]
+
+-- digits in a base are a number that is never inf
+analyze[[
+	local x = assert(tonumber(_ as string, 16))
+	attest.equal(x, _ as -max .. max)
+	local y = assert(tonumber(_ as string))
+	attest.equal(y, _ as number)
+]]
