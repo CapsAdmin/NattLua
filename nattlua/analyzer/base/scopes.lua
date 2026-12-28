@@ -66,10 +66,6 @@ function scopes.GetScope(self--[[#: Analyzer]])--[[#: LexicalScope]]
 	return self.scope--[[# as LexicalScope]]
 end
 
-function scopes.GetScopeStack(self--[[#: Analyzer]])--[[#: List<|LexicalScope|>]]
-	return self.scope_stack
-end
-
 function scopes.IncrementUpvaluePosition(self--[[#: Analyzer]])--[[#: number]]
 	self.upvalue_position = self.upvalue_position + 1
 	return self.upvalue_position
