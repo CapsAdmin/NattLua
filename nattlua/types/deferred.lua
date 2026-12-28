@@ -14,12 +14,12 @@ META:GetSet("Reference", false--[[# as false | TBaseType]])
 
 -- it is resolved only by its declaration being assigned (see assignment.lua), not by the variable it is held in:
 -- given to a type function it is held by that function's argument, which is not the type it is the reference of
-function META:Unwrap(visited--[[#: any]])--[[#: any]]
+function META:Unwrap()--[[#: TypeObject]]
 	local ref = self:GetReference()
 
 	if not ref or ref == self then return self end
 
-	if ref.Type == "deferred" then return ref:Unwrap(visited) end
+	if ref.Type == "deferred" then return ref:Unwrap() end
 
 	return ref
 end
@@ -150,7 +150,7 @@ function META:Widen()--[[#: TypeObject]]
 	return self
 end
 
-function META:CopyLiteralness(obj--[[#: TypeObject | nil]], map--[[#: CopyMap | nil]])--[[#: TypeObject]]
+function META:CopyLiteralness(obj--[[#: TypeObject]], map--[[#: CopyMap | nil]])--[[#: TypeObject]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped ~= self then return unwrapped:CopyLiteralness(obj, map) end
@@ -192,7 +192,8 @@ function META:__index(key--[[#: ref any]])
 
 	local unwrapped = META.Unwrap(self)
 
-	if unwrapped ~= self then return unwrapped[key] end
+	-- a method of the kind it refers to is given this and not what it refers to, which the self of it does not say
+	if unwrapped ~= self then return (unwrapped--[[# as any]])[key] end
 end
 
 function META.New(name--[[#: string | nil]])--[[#: TDeferred]]

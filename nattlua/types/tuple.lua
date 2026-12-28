@@ -25,7 +25,7 @@ META.Type = "tuple"
 --[[#type META.@Name = "TTuple"]]
 --[[#local type TTuple = META.@SelfArgument]]
 --[[#type TTuple.Type = "tuple"]]
-META:GetSet("Data", nil--[[# as List<|any|>]])
+META:GetSet("Data", nil--[[# as List<|TBaseType|>]])
 META:GetSet("Unpackable", false--[[# as boolean]])
 --[[#type TTuple.Remainder = TTuple | false]]
 META.Repeat = false

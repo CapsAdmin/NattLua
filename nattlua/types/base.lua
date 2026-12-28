@@ -32,7 +32,13 @@ return function()
 		return self.Type
 	end
 
-	META:GetSet("Data", false--[[# as any]])
+	-- what the kind is made of, false for one that has nothing else to say
+	--[[#type TBaseType.Data = false]]
+	META.Data = false
+
+	function META:GetData()
+		return self.Data
+	end
 
 	do
 		META:GetSet("TruthyFalsy", false--[[# as "truthy" | "falsy" | "unknown"]])
@@ -101,7 +107,7 @@ return function()
 			return self
 		end
 
-		function META:CopyLiteralness(obj--[[#: TypeObject | nil]], map--[[#: CopyMap | nil]])--[[#: TBaseType]]
+		function META:CopyLiteralness(obj--[[#: TypeObject]], map--[[#: CopyMap | nil]])--[[#: TBaseType]]
 			return self
 		end
 	end
