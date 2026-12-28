@@ -1392,6 +1392,17 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]], of_class--[[#: bo
 
 	if existing then return existing end
 
+	-- what an instance has not been written to is what its type has, which is not copied to give another instance
+	if self.shared_data then
+		local copy = self:NewInstance()
+		map[self] = copy
+		copy.MetaTable = self.MetaTable and map[self.MetaTable] or self.MetaTable
+		copy.Contract = self.Contract
+		copy.mutator:Set(self.mutator:CopyRaw())
+		copy.ReferenceId = false
+		return copy
+	end
+
 	local copy = META.New()
 	local d = copy.Data
 	local literal_data_cache = copy.literal_data_cache

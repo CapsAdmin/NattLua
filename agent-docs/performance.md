@@ -18,6 +18,7 @@ To profile the self-check, start `jit.log` with `profile = true` in a script tha
 - `traces = true, profile = false` gives the aborts, side traces and exits without that distortion. Small loops in hot functions (walking `ParentList`) give "root trace hit compiled inner loop" aborts in their callers, which then run interpreted.
 - To find what a change costs, profile with and without it and compare samples per function, not percentages.
 - `profile = true, interval = 1000, alloc_count = 2000` samples allocations with their stacks; the reader lists them by line. Scratch tables made at the start of a hot function (a visited set, a list of reasons) for the rare case that needs them were most of what the collector did; make them when they are first needed.
+- `log.heap(limit)` of `jit.log` is a census of what is alive: bytes by object kind and by the `Type` of tables, and which field of what refers to them. Compare it with the sampled allocations to tell what is retained from what is garbage. Reading a stack of a deep copy needs the outermost caller, which the depth of the log can cut off; count the outermost calls by wrapping the method instead.
 - The side trace options in `jit_options.SetOptimized` trade compile time in short runs (tests, the language server) against interpreted exits in long ones (the self-check); measure both when changing them.
 
 ## Known costs
