@@ -132,7 +132,7 @@ local all_nodes = {
 			value_expression = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
 			key_expression = false--[[# as Node]],
-			spread = false--[[# as false | Node]],
+			spread = false--[[# as false | TableSpreadNode]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -144,7 +144,7 @@ local all_nodes = {
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
 			value_expression = false--[[# as false | Node]],
-			spread = false--[[# as false | Node]],
+			spread = false--[[# as false | TableSpreadNode]],
 			key = false--[[# as number]],
 			tokens = false--[[# as any]],
 		}
@@ -158,7 +158,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			value_expression = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
-			spread = false--[[# as false | Node]],
+			spread = false--[[# as false | TableSpreadNode]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -274,7 +274,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			value = false--[[# as false | Node | Token]],
+			value = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
 		}
@@ -1306,7 +1306,7 @@ local all_tokens = {
 			["arguments("] = false--[[# as Token]],
 			["arguments)"] = false--[[# as Token]],
 			[">"] = false--[[# as Token]],
-			["return)"] = false--[[# as false | Token]],
+			["return)"] = false--[[# as Token]],
 			["function"] = false--[[# as Token]],
 			[":"] = false--[[# as false | Token]],
 			["table"] = false,
@@ -1989,10 +1989,21 @@ local all_tokens = {
 	code_start = number,
 	code_stop = number,
 }]]
+-- the tokens that the parser can put on a node of any kind, which few have, so they are not in the constructors
+--[[#local type BaseTokens = {
+	["^"] = nil | Token,
+	-- after it in a list
+	[","] = nil | Token,
+	-- before the type of an argument in a signature
+	[":"] = nil | Token,
+	-- the parentheses around it, the innermost first
+	["wrap("] = nil | List<|Token|>,
+	["wrap)"] = nil | List<|Token|>,
+}]]
 -- a kind of node is what its constructor makes with the fields every node has, its tokens and its kind as its Type.
 -- This is what the analyzer knows of a node once it is parsed, a field that the parser sets after it is made is typed
 -- by what it is set to
---[[#analyzer function KindsOf(constructors: Table, token_constructors: Table, base: Table, meta: Table): Table
+--[[#analyzer function KindsOf(constructors: Table, token_constructors: Table, base: Table, base_tokens: Table, meta: Table): Table
 	local out = types.Table()
 	local scope = scopes.GetScope(analyzer)
 
@@ -2022,7 +2033,13 @@ local all_tokens = {
 
 	for _, keyval in ipairs(constructors:GetData()) do
 		local made = make(keyval.val)
-		made:Set(types.LString("tokens"), make(error_handling.Assert(analyzer, token_constructors:Get(keyval.key))))
+		local tokens = make(error_handling.Assert(analyzer, token_constructors:Get(keyval.key)))
+
+		for _, base_keyval in ipairs(base_tokens:GetData()) do
+			if not tokens:Get(base_keyval.key) then tokens:Set(base_keyval.key, base_keyval.val) end
+		end
+
+		made:Set(types.LString("tokens"), tokens)
 
 		for _, base_keyval in ipairs(base:GetData()) do
 			made:Set(base_keyval.key, base_keyval.val)
@@ -2035,7 +2052,7 @@ local all_tokens = {
 
 	return out
 end]]
---[[#type Nodes = KindsOf<|all_nodes, all_tokens, BaseNode, META|>]]
+--[[#type Nodes = KindsOf<|all_nodes, all_tokens, BaseNode, BaseTokens, META|>]]
 --[[#type Node = Nodes[NodeKind] ]]
 --[[#type ValueNode = Nodes["expression_value"] ]]
 --[[#type BinaryOperatorNode = Nodes["expression_binary_operator"] ]]
@@ -2070,6 +2087,18 @@ function META:SetToken(key--[[#: string | number]], token--[[#: Token | List<|To
 	(tokens--[[# as Map<|string, any|>]])[key] = token
 end
 
+-- whether it is written with a modifier: ref x or x <const>
+function META:HasModifier(name--[[#: string]])--[[#: boolean]]
+	if self.modifiers then
+		for _, tokens in ipairs(self.modifiers) do
+			-- ref or < ref >
+			if assert(tokens[2] or tokens[1]):GetValueString() == name then return true end
+		end
+	end
+
+	return false
+end
+
 do
 	-- whether a node is an expression or a statement is told by its kind, and the name of the kind says which
 	local expression_kinds = {}
@@ -2085,18 +2114,6 @@ do
 	function META:IsStatement()--[[#: boolean]]
 		return expression_kinds[self.Type] ~= true
 	end
-end
-
--- whether it is written with a modifier: ref x or x <const>
-function META:HasModifier(name--[[#: string]])--[[#: boolean]]
-	if self.modifiers then
-		for _, tokens in ipairs(self.modifiers) do
-			-- ref or < ref >
-			if assert(tokens[2] or tokens[1]):GetValueString() == name then return true end
-		end
-	end
-
-	return false
 end
 
 function META.GetKinds()--[[#: List<|NodeKind|>]]

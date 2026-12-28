@@ -537,13 +537,11 @@ return function()
 
 			local ok = (
 				pcall(function()
-					local type = node.Type
-
-					if type:sub(1, 10) == "statement_" then
+					if node.Type:sub(1, 10) == "statement_" then
 						self:EmitStatement(node)
-					elseif type == "sub_statement_table_expression_value" then
+					elseif node.Type == "sub_statement_table_expression_value" then
 						self:EmitTableExpressionValue(node)
-					elseif type == "sub_statement_table_index_value" then
+					elseif node.Type == "sub_statement_table_index_value" then
 						if node.spread then error("not measured") end
 
 						self:EmitExpression(node.value_expression)
@@ -916,14 +914,18 @@ return function()
 
 		if self.emitting_function_signature then self:EmitModifiers(node) end
 
-		if node:GetToken("^") then self:EmitToken(node:GetToken("^")) end
+		local caret = node:GetToken("^")
 
-		if node:GetToken("(") then
-			for i = #node:GetToken("("), 1, -1 do
-				self:EmitToken(node:GetToken("(")[i])
+		if caret then self:EmitToken(caret) end
+
+		local parens = node:GetToken("wrap(")
+
+		if parens then
+			for i = #parens, 1, -1 do
+				self:EmitToken(parens[i])
 			end
 
-			if node:GetToken("(") and newlines then
+			if newlines then
 				self:Indent()
 				self:Whitespace("\n")
 				self:Whitespace("\t")
@@ -1002,7 +1004,9 @@ return function()
 			error("unhandled expression " .. node.Type)
 		end
 
-		if node:GetToken(")") and newlines then
+		local close_parens = node:GetToken("wrap)")
+
+		if close_parens and newlines then
 			self:Outdent()
 			self:Whitespace("\n")
 			self:Whitespace("\t")
@@ -1011,19 +1015,21 @@ return function()
 		-- the : of a ternary is not a type annotation
 		local colon_token = node.Type ~= "expression_ternary" and node:GetToken(":")
 
-		if not node:GetToken(")") then
+		local as_token = node:GetToken("as")
+
+		if not close_parens then
 			if self.config.type_annotations and colon_token then
 				self:EmitInvalidLuaCode("EmitColonAnnotationExpression", node)
 			end
 
-			if self.config.type_annotations and node:GetToken("as") then
+			if self.config.type_annotations and as_token then
 				self:EmitInvalidLuaCode("EmitAsAnnotationExpression", node)
 			end
 		else
 			local colon_expression = false
 			local as_expression = false
 
-			for _, token in ipairs(node:GetToken(")")) do
+			for _, token in ipairs(close_parens) do
 				if not colon_expression then
 					if
 						self.config.type_annotations and
@@ -1038,8 +1044,8 @@ return function()
 				if not as_expression then
 					if
 						self.config.type_annotations and
-						node:GetToken("as") and
-						node:GetToken("as").stop < token.start
+						as_token and
+						as_token.stop < token.start
 					then
 						self:EmitInvalidLuaCode("EmitAsAnnotationExpression", node)
 						as_expression = true
@@ -1081,7 +1087,7 @@ return function()
 	function META:EmitExpressionIndex(node--[[#: Nodes["expression_postfix_expression_index"] ]])
 		self:EmitExpression(node.left)
 
-		if node.safe_navigation then self:EmitToken(node.value) end
+		if node.safe_navigation then self:EmitToken(assert(node.value)) end
 
 		self:EmitToken(node:GetToken("["))
 		self:EmitExpression(node.expression)
@@ -1140,9 +1146,11 @@ return function()
 			local start
 			local stop
 
-			if node:GetToken("call(") and node:GetToken("call)") then
-				start = node:GetToken("call(").start
-				stop = node:GetToken("call)").stop
+			local call_open, call_close = node:GetToken("call("), node:GetToken("call)")
+
+			if call_open and call_close then
+				start = call_open.start
+				stop = call_close.stop
 			else
 				start = expression.code_start
 				stop = expression.code_stop
@@ -1163,8 +1171,10 @@ return function()
 		local multiline_string = false
 		local omit_call_parentheses = self:ShouldOmitCallParentheses(node)
 
-		if #node.expressions == 1 and node.expressions[1].Type == "expression_value" then
-			multiline_string = node.expressions[1].value:GetValueString():sub(1, 1) == "["
+		local first = node.expressions[1]
+
+		if #node.expressions == 1 and first and first.Type == "expression_value" then
+			multiline_string = first.value:GetValueString():sub(1, 1) == "["
 		end
 
 		-- this will not work for calls with functions that contain statements
@@ -1175,14 +1185,16 @@ return function()
 
 		if node.expressions_typesystem and not self.config.omit_invalid_code then
 			local emitted = self:StartEmittingInvalidLuaCode()
-			self:EmitToken(node:GetToken("call_typesystem("))
+			self:EmitToken(assert(node:GetToken("call_typesystem(")))
 			self:EmitExpressionList(node.expressions_typesystem)
-			self:EmitToken(node:GetToken("call_typesystem)"))
+			self:EmitToken(assert(node:GetToken("call_typesystem)")))
 			self:StopEmittingInvalidLuaCode(emitted)
 		end
 
-		if node:GetToken("call(") and not omit_call_parentheses then
-			self:EmitToken(node:GetToken("call("))
+		local call_open = node:GetToken("call(")
+
+		if call_open and not omit_call_parentheses then
+			self:EmitToken(call_open)
 		else
 			if
 				self.config.force_parenthesis and
@@ -1215,13 +1227,15 @@ return function()
 
 		if newlines and not omit_call_parentheses then self:Outdent() end
 
-		if node:GetToken("call)") and not omit_call_parentheses then
+		local call_close = node:GetToken("call)")
+
+		if call_close and not omit_call_parentheses then
 			if newlines then
 				self:Whitespace("\n")
 				self:Whitespace("\t")
 			end
 
-			self:EmitToken(node:GetToken("call)"))
+			self:EmitToken(call_close)
 		else
 			if
 				self.config.force_parenthesis and
@@ -1285,8 +1299,10 @@ return function()
 		end
 
 		function META:EmitLocalFunction(node--[[#: Nodes["statement_local_function"] ]])
-			if node:GetToken("const") then
-				self:EmitToken(node:GetToken("const"))
+			local const = node:GetToken("const")
+
+			if const then
+				self:EmitToken(const)
 			else
 				self:EmitToken(node:GetToken("local"))
 			end
@@ -1334,8 +1350,10 @@ return function()
 		end
 
 		function META:EmitFunction(node--[[#: Nodes["statement_function"] | Nodes["statement_type_function"] ]])
-			if node:GetToken("local") then
-				self:EmitToken(node:GetToken("local"))
+			local local_token = node:GetToken("local")
+
+			if local_token then
+				self:EmitToken(local_token)
 				self:Whitespace(" ")
 			end
 
@@ -1364,12 +1382,11 @@ return function()
 		end
 
 		function META:EmitShortFunction(node--[[#: Nodes["expression_short_function"] ]])
-			local has_pipes = type(node:GetToken("|")) == "table"
-			local has_double_pipe = type(node:GetToken("||")) == "table"
+			local double_pipe = node:GetToken("||")
 
-			if has_double_pipe then
-				self:EmitToken(node:GetToken("||"))
-			elseif has_pipes then
+			if double_pipe then
+				self:EmitToken(double_pipe)
+			elseif node:GetToken("|") then
 				self:EmitNonSpace("|")
 
 				if node.parameters and #node.parameters > 0 then
@@ -1391,32 +1408,38 @@ return function()
 
 			if node.body_type == "block" then
 				self:Whitespace(" ")
-				self:EmitToken(node:GetToken("do"))
+				self:EmitToken(assert(node:GetToken("do")))
 				self:Whitespace("\n")
 				self:EmitBlock(node.statements)
 				self:Whitespace("\n")
 				self:Whitespace("\t")
-				self:EmitToken(node:GetToken("end"))
+				self:EmitToken(assert(node:GetToken("end")))
 			else
-				self:EmitExpression(node.expression)
+				self:EmitExpression(assert(node.expression))
 			end
 		end
 
 		function META:EmitAnalyzerFunctionStatement(node--[[#: Nodes["statement_analyzer_function"] ]])
-			if node:GetToken("local") then
-				self:EmitToken(node:GetToken("local"))
+			local local_token = node:GetToken("local")
+
+			if local_token then
+				self:EmitToken(local_token)
 				self:Whitespace(" ")
 			end
 
-			if node:GetToken("analyzer") then
-				self:EmitToken(node:GetToken("analyzer"))
+			local analyzer_token = node:GetToken("analyzer")
+
+			if analyzer_token then
+				self:EmitToken(analyzer_token)
 				self:Whitespace(" ")
 			end
 
 			self:EmitToken(node:GetToken("function"))
 			self:Whitespace(" ")
 
-			if node:GetToken("^") then self:EmitToken(node:GetToken("^")) end
+			local caret = node:GetToken("^")
+
+			if caret then self:EmitToken(caret) end
 
 			if node.expression or node.identifier then
 				self:EmitExpression(node.expression or node.identifier)
@@ -1432,9 +1455,11 @@ return function()
 		self:EmitExpression(node.key_expression)
 		self:EmitToken(node:GetToken("]"))
 
-		if node:GetToken(":") then
+		local colon = node:GetToken(":")
+
+		if colon then
 			local ok = self:StartEmittingInvalidLuaCode()
-			self:EmitToken(node:GetToken(":"))
+			self:EmitToken(colon)
 			self:Whitespace(" ")
 			self:EmitTypeExpression(node.type_expression)
 			self:StopEmittingInvalidLuaCode(ok)
@@ -1449,17 +1474,21 @@ return function()
 	function META:EmitTableKeyValue(node--[[#: Nodes["sub_statement_table_key_value"] ]])
 		self:EmitToken(node:GetToken("identifier"))
 
-		if node:GetToken(":") then
+		local colon = node:GetToken(":")
+
+		if colon then
 			local ok = self:StartEmittingInvalidLuaCode()
-			self:EmitToken(node:GetToken(":"))
+			self:EmitToken(colon)
 			self:Whitespace(" ")
 			self:EmitTypeExpression(node.type_expression)
 			self:StopEmittingInvalidLuaCode(ok)
 		end
 
-		if node:GetToken("=") then
+		local equal = node:GetToken("=")
+
+		if equal then
 			self:Whitespace(" ")
-			self:EmitToken(node:GetToken("="))
+			self:EmitToken(equal)
 			self:Whitespace(" ")
 			local break_binary = node.value_expression.Type == "expression_binary_operator" and
 				self:ShouldLineBreakNode(node.value_expression)
@@ -1484,10 +1513,12 @@ return function()
 		self:EmitToken(node:GetToken("("))
 		self:EmitExpressionList(node.expressions)
 
-		if #node.expressions == 1 then
-			if node.expressions[1]:GetToken(",") then
-				self:EmitToken(node.expressions[1]:GetToken(","))
-			end
+		local first = node.expressions[1]
+
+		if first and not node.expressions[2] then
+			local comma = first:GetToken(",")
+
+			if comma then self:EmitToken(comma) end
 		end
 
 		self:EmitToken(node:GetToken(")"))
@@ -1499,7 +1530,7 @@ return function()
 		if node.value then self:EmitExpression(node.value) end
 	end
 
-	function META:EmitTable(tree--[[#: Node]])
+	function META:EmitTable(tree--[[#: Nodes["expression_table"] ]])
 		if tree.spread then
 			if self.config.omit_invalid_code then
 				self:EmitNonSpace("table.mergetables")
@@ -1546,8 +1577,10 @@ return function()
 					self:EmitTableExpressionValue(node)
 				end
 
-				if tree:GetToken("separators")[i] then
-					self:EmitToken(tree:GetToken("separators")[i])
+				local separator = tree:GetToken("separators")[i]
+
+				if separator then
+					self:EmitToken(separator)
 				else
 					if newline then self:EmitNonSpace(",") end
 				end
@@ -1667,7 +1700,9 @@ return function()
 					self:Whitespace(" ")
 				end
 
-				if node:GetToken("<..") then self:EmitToken(node:GetToken("<..")) end
+				local open_low = node:GetToken("<..")
+
+				if open_low then self:EmitToken(open_low) end
 
 				self:EmitToken(
 					node.value,
@@ -1676,7 +1711,9 @@ return function()
 						nil
 				)
 
-				if node:GetToken("..<") then self:EmitToken(node:GetToken("..<")) end
+				local open_high = node:GetToken("..<")
+
+				if open_high then self:EmitToken(open_high) end
 
 				if special_break and self:IsLineBreaking() then
 					if node.right then
@@ -1717,22 +1754,25 @@ return function()
 		local short = not (self:ShouldLineBreakNode(node)--[[# as boolean]])
 
 		for i = 1, #node.statements do
-			if node.expressions[i] then
+			local keyword = node:GetToken("if/else/elseif")[i]
+			local expression = node.expressions[i]
+
+			if expression then
 				if not short and i > 1 then
 					self:Whitespace("\n")
 					self:Whitespace("\t")
 				end
 
-				self:EmitToken(node:GetToken("if/else/elseif")[i])
-				self:EmitLineBreakableExpression(node.expressions[i])
-				self:EmitToken(node:GetToken("then")[i])
-			elseif node:GetToken("if/else/elseif")[i] then
+				self:EmitToken(assert(keyword))
+				self:EmitLineBreakableExpression(expression)
+				self:EmitToken(assert(node:GetToken("then")[i]))
+			elseif keyword then
 				if not short then
 					self:Whitespace("\n")
 					self:Whitespace("\t")
 				end
 
-				self:EmitToken(node:GetToken("if/else/elseif")[i])
+				self:EmitToken(keyword)
 			end
 
 			if short then self:Whitespace(" ") else self:Whitespace("\n") end
@@ -2159,7 +2199,7 @@ return function()
 			self:PopForcedLineBreaking()
 
 			if i ~= #tbl then
-				self:EmitToken((tbl[i]--[[# as Node]]):GetToken(","))
+				self:EmitToken(assert((tbl[i]--[[# as Node]]):GetToken(",")))
 
 				if self:IsLineBreaking() then
 					self:Whitespace("\n")
@@ -2312,11 +2352,15 @@ return function()
 			else
 				self:Whitespace(" ")
 
-				if node:GetToken("<..") then self:EmitToken(node:GetToken("<..")) end
+				local open_low = node:GetToken("<..")
+
+				if open_low then self:EmitToken(open_low) end
 
 				self:EmitToken(node.value)
 
-				if node:GetToken("..<") then self:EmitToken(node:GetToken("..<")) end
+				local open_high = node:GetToken("..<")
+
+				if open_high then self:EmitToken(open_high) end
 
 				self:Whitespace(" ")
 			end
@@ -2346,8 +2390,10 @@ return function()
 							self:EmitTypeExpression(node.value_expression)
 						end
 					elseif node.Type == "sub_statement_table_key_value" then
-						if node:GetToken("readonly") then
-							self:EmitToken(node:GetToken("readonly"))
+						local readonly = node:GetToken("readonly")
+
+						if readonly then
+							self:EmitToken(readonly)
 							self:Whitespace(" ")
 						end
 
@@ -2366,8 +2412,10 @@ return function()
 						self:EmitTypeExpression(node.value_expression)
 					end
 
-					if tree:GetToken("separators")[i] then
-						self:EmitToken(tree:GetToken("separators")[i])
+					local separator = tree:GetToken("separators")[i]
+
+					if separator then
+						self:EmitToken(separator)
 					else
 						if newline then self:EmitNonSpace(",") end
 					end
@@ -2389,14 +2437,18 @@ return function()
 		end
 
 		function META:EmitAnalyzerFunction(node--[[#: Nodes["expression_analyzer_function"] ]])
-			if node:GetToken("analyzer") then
-				self:EmitToken(node:GetToken("analyzer"))
+			local analyzer_token = node:GetToken("analyzer")
+
+			if analyzer_token then
+				self:EmitToken(analyzer_token)
 				self:Whitespace(" ")
 			end
 
 			self:EmitToken(node:GetToken("function"))
 
-			if node:GetToken("^") then self:EmitToken(node:GetToken("^")) end
+			local caret = node:GetToken("^")
+
+			if caret then self:EmitToken(caret) end
 
 			self:EmitFunctionBody(node)
 			self:EmitToken(node:GetToken("end"))
@@ -2405,11 +2457,15 @@ return function()
 		function META:EmitTypeExpression(node--[[#: Node]])
 			if self.emitting_function_signature then self:EmitModifiers(node) end
 
-			if node:GetToken("^") then self:EmitToken(node:GetToken("^")) end
+			local caret = node:GetToken("^")
 
-			if node:GetToken("(") then
-				for i = #node:GetToken("("), 1, -1 do
-					self:EmitToken(node:GetToken("(")[i])
+			if caret then self:EmitToken(caret) end
+
+			local parens = node:GetToken("wrap(")
+
+			if parens then
+				for i = #parens, 1, -1 do
+					self:EmitToken(parens[i])
 				end
 			end
 
@@ -2459,9 +2515,11 @@ return function()
 				self:EmitTypeExpression(node.type_expression)
 			end
 
-			if node:GetToken(")") then
-				for _, node in ipairs(node:GetToken(")")) do
-					self:EmitToken(node)
+			local close_parens = node:GetToken("wrap)")
+
+			if close_parens then
+				for _, token in ipairs(close_parens) do
+					self:EmitToken(token)
 				end
 			end
 		end
@@ -2624,16 +2682,20 @@ return function()
 			end
 
 			if node.left.value.sub_type ~= "loadfile" or not node.path then
-				if node:GetToken("call(") then
-					self:EmitToken(node:GetToken("call("))
+				local call_open = node:GetToken("call(")
+
+				if call_open then
+					self:EmitToken(call_open)
 				elseif self.config.force_parenthesis then
 					self:EmitNonSpace("(")
 				end
 
 				self:EmitExpressionList(node.expressions)
 
-				if node:GetToken("call)") then
-					self:EmitToken(node:GetToken("call)"))
+				local call_close = node:GetToken("call)")
+
+				if call_close then
+					self:EmitToken(call_close)
 				elseif self.config.force_parenthesis then
 					self:EmitNonSpace(")")
 				end
@@ -2674,10 +2736,12 @@ return function()
 					self:EmitToken(prop:GetToken("identifier"))
 					self:EmitToken(assert(prop:GetToken("=")))
 
-					if prop:GetToken("{") then
-						self:EmitToken(prop:GetToken("{"))
+					local brace = prop:GetToken("{")
+
+					if brace then
+						self:EmitToken(brace)
 						self:EmitExpression(prop.value_expression)
-						self:EmitToken(prop:GetToken("}"))
+						self:EmitToken(assert(prop:GetToken("}")))
 					else
 						self:EmitExpression(prop.value_expression)
 					end
@@ -2751,13 +2815,15 @@ return function()
 					self:EmitNonSpace("\"")
 					self:EmitNonSpace(prop:GetToken("identifier").value)
 					self:EmitNonSpace("\"")
-					self:EmitToken(prop:GetToken("="), ",")
+					self:EmitToken(assert(prop:GetToken("=")), ",")
 					self:EmitNonSpace("v=")
 
-					if prop:GetToken("{") then
-						self:EmitToken(prop:GetToken("{"), "")
+					local brace = prop:GetToken("{")
+
+					if brace then
+						self:EmitToken(brace, "")
 						self:EmitExpression(prop.value_expression)
-						self:EmitToken(prop:GetToken("}"), "")
+						self:EmitToken(assert(prop:GetToken("}")), "")
 					else
 						self:EmitExpression(prop.value_expression)
 					end

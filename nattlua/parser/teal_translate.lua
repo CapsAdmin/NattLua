@@ -131,8 +131,8 @@ local function replace_node(old--[[#: any]], new--[[#: Node]])
 	local code = new:GetCode()
 	-- the comma after it in a list of nodes and the parentheses around it are its tokens
 	local comma = old:GetToken(",")
-	local lparen = old:GetToken("(")
-	local rparen = old:GetToken(")")
+	local lparen = old:GetToken("wrap(")
+	local rparen = old:GetToken("wrap)")
 
 	for k in pairs(old) do
 		old[k] = nil
@@ -147,9 +147,9 @@ local function replace_node(old--[[#: any]], new--[[#: Node]])
 
 	if comma then old:SetToken(",", comma) end
 
-	if type(lparen) == "table" and lparen[1] then
-		local lparens = type(old:GetToken("(")) == "table" and old:GetToken("(") or {}
-		local rparens = type(old:GetToken(")")) == "table" and old:GetToken(")") or {}
+	if lparen and rparen then
+		local lparens = old:GetToken("wrap(") or {}
+		local rparens = old:GetToken("wrap)") or {}
 
 		for i, tk in ipairs(lparen) do
 			table_insert(lparens, i, tk)
@@ -159,8 +159,8 @@ local function replace_node(old--[[#: any]], new--[[#: Node]])
 			table_insert(rparens, tk)
 		end
 
-		old:SetToken("(", lparens)
-		old:SetToken(")", rparens)
+		old:SetToken("wrap(", lparens)
+		old:SetToken("wrap)", rparens)
 	end
 
 	for k, v in pairs(old) do

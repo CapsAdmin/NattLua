@@ -213,7 +213,7 @@ return {
 		current_environment.PopAnalyzerEnvironment(self)
 
 		-- TUPLE UNPACK MESS
-		if node:GetToken("(") and node:GetToken(")") and returned_tuple.Type == "tuple" then
+		if node:GetToken("wrap(") and returned_tuple.Type == "tuple" then
 			-- (f()) is the first value, or nil when there is none
 			returned_tuple = (returned_tuple--[[# as TTuple]]):GetWithNumber(1) or Nil()
 		end

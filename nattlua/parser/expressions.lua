@@ -290,6 +290,19 @@ return function(META--[[#: ref any]])
 		return node
 	end
 
+	local function wrap_in_parentheses(node--[[#: Node]], left--[[#: Token]], right--[[#: Token]])
+		local lefts, rights = node:GetToken("wrap("), node:GetToken("wrap)")
+
+		if not lefts or not rights then
+			lefts, rights = {}, {}
+			node:SetToken("wrap(", lefts)
+			node:SetToken("wrap)", rights)
+		end
+
+		table_insert(lefts, left)
+		table_insert(rights, right)
+	end
+
 	do -- typesystem
 		function META:ParseParenthesisOrTupleTypeExpression()--[[#: Node | nil]]
 			if not self:IsToken("(") then return end
@@ -318,10 +331,7 @@ return function(META--[[#: ref any]])
 				return node
 			end
 
-			node:SetToken("(", node:GetToken("(") or {})
-			table_insert(node:GetToken("("), pleft)
-			node:SetToken(")", node:GetToken(")") or {})
-			table_insert(node:GetToken(")"), self:ExpectToken(")"))
+			wrap_in_parentheses(node, pleft, self:ExpectToken(")"))
 			return node
 		end
 
@@ -1009,7 +1019,7 @@ return function(META--[[#: ref any]])
 			end
 
 			if primary_node and primary_node.Type == "expression_function" then
-				if not primary_node:GetToken(")") then return end
+				if not primary_node:GetToken("wrap)") then return end
 			end
 
 			local node = self:StartNode("expression_postfix_call", left_node)
@@ -1072,7 +1082,7 @@ return function(META--[[#: ref any]])
 			if not (self:IsToken("?.") and self:IsCallExpression(1)) then return end
 
 			if primary_node and primary_node.Type == "expression_function" then
-				if not primary_node:GetToken(")") then return end
+				if not primary_node:GetToken("wrap)") then return end
 			end
 
 			local node = self:StartNode("expression_postfix_call", left_node)
@@ -1173,10 +1183,7 @@ return function(META--[[#: ref any]])
 			self.in_ternary_middle = nil
 			local node = self:ExpectRuntimeExpression(0)
 			self.in_ternary_middle = in_ternary_middle
-			node:SetToken("(", node:GetToken("(") or {})
-			table_insert(node:GetToken("("), pleft)
-			node:SetToken(")", node:GetToken(")") or {})
-			table_insert(node:GetToken(")"), self:ExpectToken(")"))
+			wrap_in_parentheses(node, pleft, self:ExpectToken(")"))
 			return node
 		end
 
