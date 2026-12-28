@@ -135,9 +135,11 @@ local function intersect(a--[[#: TypeObject]], b--[[#: TypeObject]])--[[#: TypeO
 		if shared.IsSubsetOf(member, a) then out:AddType(member) end
 	end
 
-	if not out:GetData()[1] then return false end
+	local first = out:GetData()[1]
 
-	if not out:GetData()[2] then return out:GetData()[1] end
+	if not first then return false end
+
+	if not out:GetData()[2] then return first end
 
 	return out
 end
@@ -212,10 +214,10 @@ do
 		local at = location(use)
 
 		if parent.Type == "expression_binary_operator" then
-			local op = parent.value.sub_type
+			local op = assert(parent.value.sub_type)
 
 			if (op == "." or op == ":") and parent.left == use then
-				local key = parent.right.value:GetValueString()
+				local key = assert(parent.right.value):GetValueString()
 
 				if op == ":" and string[key] then
 					state.add(String(), "string method :" .. key .. " at " .. at)
@@ -262,7 +264,7 @@ do
 				state.optional = true
 			end
 		elseif parent.Type == "expression_prefix_operator" then
-			local op = parent.value.sub_type
+			local op = assert(parent.value.sub_type)
 
 			if op == "-" or op == "~" then
 				state.add(Number(), "operator " .. op .. " at " .. at)
@@ -357,11 +359,11 @@ do
 	end
 
 	function M:InferParameter(function_node--[[#: Node]], index--[[#: number]])--[[#: Inference]]
-		local parameter = function_node.identifiers[index]
+		local parameter = assert(function_node.identifiers[index])
 
 		if self.results[parameter] then return self.results[parameter] end
 
-		local name = parameter.value:GetValueString()
+		local name = assert(parameter.value):GetValueString()
 		local result = {parameter = parameter, name = name, type = false, reasons = {}, conflict = false}
 		-- a parameter that is used by one whose type is being found is untyped to it
 		self.results[parameter] = result
@@ -638,10 +640,9 @@ function tuple_to_string(tup--[[#: TTuple]])--[[#: string]]
 	end
 
 	local remainder = tup.Remainder
+	local repeated = remainder and remainder.Repeat == math.huge and remainder:GetData()[1]
 
-	if remainder and remainder.Repeat == math.huge and remainder:GetData()[1] then
-		out[#out + 1] = "..." .. M.TypeToString(remainder:GetData()[1])
-	end
+	if repeated then out[#out + 1] = "..." .. M.TypeToString(repeated) end
 
 	return table.concat(out, ", ")
 end
