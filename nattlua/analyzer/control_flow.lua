@@ -414,7 +414,7 @@ function control_flow.NarrowByAssertion(self--[[#: Analyzer]])
 	if self.LEFT_SIDE_OR and self.LEFT_SIDE_OR:IsUncertain() then return end
 
 	-- a call the analyzer makes has no node of what it is given
-	local call_node = call_stack.GetCallFrame(self, 1).call_node
+	local call_node = assert(call_stack.GetCallFrame(self, 1)).call_node
 
 	if call_node and call_node.expressions[1] then
 		self.narrowing:ApplyAssertion(self, call_node.expressions[1])
@@ -461,7 +461,7 @@ function control_flow.ThrowSilentError(self--[[#: Analyzer]], assert_expression)
 
 	while
 		throws_from > 1 and
-		not frames[throws_from].scope:GetNearestFunctionScope().uncertain_function_return
+		not assert(frames[throws_from]).scope:GetNearestFunctionScope().uncertain_function_return
 	do
 		throws_from = throws_from - 1
 	end
@@ -521,19 +521,16 @@ function control_flow.AssertError(
 	end
 
 	if not no_report then
-		analyzer_state.PushCurrentExpression(self, call_stack.GetCallFrame(self, level).call_node)
+		analyzer_state.PushCurrentExpression(self, assert(call_stack.GetCallFrame(self, level)).call_node)
 		error_handling.Error(self, msg)
 		analyzer_state.PopCurrentExpression(self)
 	end
 end
 
-function control_flow.ThrowError(self--[[#: Analyzer]], msg, level--[[#: number]])
+function control_flow.ThrowError(self--[[#: Analyzer]], msg, level--[[#: number | nil]])
 	analyzer_state.PushCurrentExpression(
 		self,
-		(
-				call_stack.GetCallFrame(self, level) or
-				call_stack.GetCallFrame(self, 1)
-			).call_node
+		assert(call_stack.GetCallFrame(self, level) or call_stack.GetCallFrame(self, 1)).call_node
 	)
 	error_handling.Error(self, error_messages.plain_error(msg))
 	analyzer_state.PopCurrentExpression(self)

@@ -25,7 +25,7 @@ do
 		return self.call_stack
 	end
 
-	function call_stack.GetCallFrame(self--[[#: Analyzer]], level)
+	function call_stack.GetCallFrame(self--[[#: Analyzer]], level--[[#: number | nil]])
 		return self.call_stack[#self.call_stack - (level or 1) + 1]
 	end
 
