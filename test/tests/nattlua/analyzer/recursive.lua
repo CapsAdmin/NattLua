@@ -131,3 +131,21 @@ analyze[[
     attest.equal(walk(_ as {parent = any}, _ as number), _ as any | number)
     attest.equal(count, 1)
 ]]
+analyze[[
+    -- in a union that is assigned the name is the union, not the table it is written in
+    local type T = {kind = "a", name = string} | {kind = "wrap", inner = T}
+    local type D = deferred
+    type D = {kind = "a", name = string} | {kind = "list", items = {[number] = D | nil}} | nil
+
+    local function f(t: T, d: D)
+        local wrapped: T = {kind = "wrap", inner = t}
+
+        if t.kind == "wrap" then
+            local inner = t.inner
+
+            if inner.kind == "a" then attest.equal(inner.name, _ as string) end
+        end
+
+        local list: D = {kind = "list", items = {d}}
+    end
+]]

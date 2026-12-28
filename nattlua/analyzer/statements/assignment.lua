@@ -149,6 +149,7 @@ return {
 				-- use context?
 				self.left_assigned = left[right_pos] or false
 				self.left_assigned_depth = #self.current_types.table
+				self.left_assigned_reference = false
 				-- local ok = x ~= nil, what the condition says is what ok says, see StoreAlias
 				alias_states[right_pos] = statement.Type == "statement_local_assignment" and
 					self.narrowing:BeginExpression(self, exp_val) or
@@ -157,6 +158,11 @@ return {
 
 				if obj.Type == "union" and obj:GetCardinality() == 1 then
 					obj = obj:GetData()[1] or obj
+				end
+
+				if self.left_assigned_reference then
+					self.left_assigned_reference:SetReference(obj)
+					self.left_assigned_reference = false
 				end
 
 				if obj.Type == "tuple" and obj:HasOneValue() then

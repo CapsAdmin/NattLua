@@ -112,6 +112,9 @@ local META = class.CreateTemplate("analyzer")
 	left_assigned = false | TypeObject,
 	-- how many tables were being made when left_assigned was set, the one after them is what it refers to
 	left_assigned_depth = number,
+	-- whether what is analyzed is in a union that left_assigned is, and what the name is then until it is assigned
+	left_assigned_union = boolean,
+	left_assigned_reference = false | TDeferred,
 	LEFT_SIDE_OR = false | TypeObject,
 	_continue_ = false | nil | {loop_scope = LexicalScope},
 	check_count = number,
@@ -181,6 +184,8 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			scope = false,
 			left_assigned = false,
 			left_assigned_depth = 0,
+			left_assigned_union = false,
+			left_assigned_reference = false,
 			enable_random_functions = false,
 			vars_table = false,
 			type_table = false,

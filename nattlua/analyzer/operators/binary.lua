@@ -821,8 +821,11 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 	if op == "|" and current_environment.IsTypesystem(self) then
 		local cur_union = Union()
 		analyzer_state.PushCurrentType(self, "union", cur_union)
+		local in_assigned_union = self.left_assigned_union
+		self.left_assigned_union = in_assigned_union or #self.current_types.table == self.left_assigned_depth
 		local l = self:AnalyzeExpression(node.left)
 		local r = self:AnalyzeExpression(node.right)
+		self.left_assigned_union = in_assigned_union
 		analyzer_state.PopCurrentType(self, "union")
 		cur_union:AddType(l)
 		cur_union:AddType(r)

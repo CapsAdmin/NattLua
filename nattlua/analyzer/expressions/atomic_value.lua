@@ -169,6 +169,18 @@ return {
 							tk:ValueEquals(self.left_assigned:GetData()) and
 							not is_primitive(tk)
 						then
+							-- in type T = {x = T} | nil it is the union, which is not made yet
+							if self.left_assigned_union then
+								local declared = variables.GetLocalOrGlobalValue(self, LString(tk:GetValueString()))
+
+								if declared and declared.Type == "deferred" and not declared:IsResolved() then
+									return declared
+								end
+
+								self.left_assigned_reference = self.left_assigned_reference or Deferred()
+								return self.left_assigned_reference
+							end
+
 							-- the table that is assigned, not one in it like the list of {items = {[number] = T}}
 							return self.current_types.table[self.left_assigned_depth + 1] or current_table
 						end
