@@ -55,7 +55,7 @@ function environment.PopGlobalEnvironment(self--[[#: Analyzer]], env--[[#: "runt
 	table_remove(self.global_environment_nodes)
 end
 
-function environment.GetGlobalEnvironment(self--[[#: Analyzer]], env--[[#: "runtime" | "typesystem"]])--[[#: TypeObject]]
+function environment.GetGlobalEnvironment(self--[[#: Analyzer]], env--[[#: "runtime" | "typesystem"]])--[[#: TTable]]
 	local stack = self.global_environments[env]
 	local g = stack[#stack] or environment.GetDefaultEnvironment(self, env)
 	local node = self.global_environment_nodes[#self.global_environment_nodes]

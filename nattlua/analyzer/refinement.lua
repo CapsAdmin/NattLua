@@ -1,4 +1,5 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TTable } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 -- What a condition says of the variables and fields in it, as what each of them is when it is true and when it is
@@ -33,7 +34,7 @@ local Boolean = require("nattlua.types.union").Boolean
 -- a variable, or a field of what a path is with a constant key
 -- the root of a path is a variable, or the table of the environment for a global (global)
 --[[#local type Path = {
-	upvalue = TUpvalue | TypeObject,
+	upvalue = TUpvalue | TTable,
 	parent = any,
 	key = TypeObject | false,
 	children = Map<|any, any|>,
@@ -45,7 +46,7 @@ local Boolean = require("nattlua.types.union").Boolean
 --[[#local type Refinement = Map<|any, any|>]]
 -- where a refinement gets what a variable is when it has no path for it, and what a field of a table is
 --[[#local type Context = {
-	variable = function=(self, TUpvalue | TypeObject)>(TypeObject | nil),
+	variable = function=(self, TUpvalue | TTable)>(TypeObject | nil),
 	field = function=(self, TypeObject, TypeObject)>(TypeObject | nil),
 	analyzer = any,
 	scope = any,
@@ -109,7 +110,7 @@ do
 	end
 
 	-- a global is a field of the table that is the environment, which is the root of its path
-	function M.GlobalRootPath(env--[[#: TypeObject]])--[[#: Path]]
+	function M.GlobalRootPath(env--[[#: TTable]])--[[#: Path]]
 		local path = env.RefinementPath
 
 		if not path then
