@@ -181,7 +181,8 @@ local function newindex_table(
 						val = val:CopyLiteralness(existing)
 					end
 				else
-					if existing.Type == "symbol" and existing:IsNil() then
+					-- what the field is here can be less than what it is declared as, like after if t.x then
+					if obj == contract or (existing.Type == "symbol" and existing:IsNil()) then
 						-- a contract like T | nil, of a table that is given to a variable declared as it
 						local contract_keyval
 

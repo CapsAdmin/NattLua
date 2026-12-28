@@ -3249,3 +3249,36 @@ analyze[[
 	attest.equal(obj:Foo(), 1)
 	attest.equal(rawget(obj, "Foo"), nil)
 ]]
+-- a narrowed field can be given what it is declared as
+analyze[[
+	local META = {}
+	META.__index = META
+	type META.@SelfArgument = {lists = Map<|string, List<|number|>|>, @MetaTable = META}
+
+	function META:Forget(key: string)
+		if self.lists[key] then self.lists[key] = nil end
+	end
+
+	function META:Both(key: string)
+		self:Forget(key)
+		self:Forget(key)
+	end
+]]
+analyze(
+	[[
+	local META = {}
+	META.__index = META
+	type META.@SelfArgument = {lists = Map<|string, List<|number|>|>, @MetaTable = META}
+
+	function META:Forget(key: string)
+		if self.lists[key] then self.lists[key] = 1 end
+	end
+
+	function META:Both(key: string)
+		self:Forget(key)
+		self:Forget(key)
+	end
+]],
+	"1 does not match"
+)
+
