@@ -741,6 +741,20 @@ local function like_value_of_type(own--[[#: TypeObject]], own_type--[[#: TypeObj
 	return nil
 end
 
+-- what a variable is after an if that left the scope. One from outside of the function is only that until the function
+-- is over, see RemovePersistentNarrowing. What is made in the function can still read its own variables after that
+local function narrow_after(analyzer--[[#: Analyzer]], upvalue--[[#: TUpvalue]], obj--[[#: TypeObject]])
+	local scope = scopes.GetScope(analyzer)
+	local function_scope = scope:GetNearestFunctionScope()
+	local from_outside = not function_scope:Contains(upvalue:GetScope())
+	mutator_helpers.MutateUpvalue(analyzer, upvalue, obj, false, true, nil, from_outside)
+
+	if from_outside then
+		function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
+		table_insert(function_scope.persistent_narrowing, {obj = upvalue, scope = scope})
+	end
+end
+
 -- what the refinement says of the paths it has is written over what they are. A field is written to each
 -- of the tables that the path it is of can be, as the values of it that the field of that table can be
 local function apply(
@@ -806,10 +820,7 @@ local function apply(
 			if obj.Type == "union" then obj = obj:Copy() end
 
 			if after then
-				mutator_helpers.MutateUpvalue(analyzer, upvalue, obj, false, true)
-				local function_scope = scopes.GetScope(analyzer):GetNearestFunctionScope()
-				function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
-				table_insert(function_scope.persistent_narrowing, {obj = upvalue, scope = scopes.GetScope(analyzer)})
+				narrow_after(analyzer, upvalue, obj)
 			else
 				mutator_helpers.MutateUpvalue(analyzer, upvalue, obj, true)
 			end
@@ -952,10 +963,7 @@ local function apply(
 					local upvalue = root.upvalue--[[# as TUpvalue]]
 
 					if after then
-						mutator_helpers.MutateUpvalue(analyzer, upvalue, narrowed, false, true)
-						local function_scope = scopes.GetScope(analyzer):GetNearestFunctionScope()
-						function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
-						table_insert(function_scope.persistent_narrowing, {obj = upvalue, scope = scopes.GetScope(analyzer)})
+						narrow_after(analyzer, upvalue, narrowed)
 					else
 						mutator_helpers.MutateUpvalue(analyzer, upvalue, narrowed, true)
 					end
@@ -1081,7 +1089,7 @@ end
 -- what was said after an if in the function is not known of what it shares when the function is done, see apply
 function META:RemovePersistentNarrowing(function_scope--[[#: LexicalScope]])
 	for _, entry in ipairs(function_scope.persistent_narrowing or {}) do
-		entry.obj.mutator:RemoveScope(entry.scope)
+		entry.obj.mutator:RemoveNarrowingOfFunction(entry.scope)
 	end
 
 	function_scope.persistent_narrowing = nil

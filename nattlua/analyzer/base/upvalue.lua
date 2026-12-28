@@ -121,7 +121,8 @@ do
 		val--[[#: TypeObject]],
 		scope--[[#: LexicalScope]],
 		from_tracking--[[#: boolean | nil]],
-		tuple_source--[[#: nil | {source = {tuples = List<|any|>, id = number}, index = number}]]
+		tuple_source--[[#: nil | {source = {tuples = List<|any|>, id = number}, index = number}]],
+		ends_with_function--[[#: boolean | nil]]
 	)
 		local other = val:GetUpvalue()
 
@@ -154,7 +155,13 @@ do
 		end
 
 		val:SetUpvalue(self)
-		self.mutator:Track{scope = scope, value = val, from_tracking = from_tracking, tuple_source = tuple_source}
+		self.mutator:Track{
+			scope = scope,
+			value = val,
+			from_tracking = from_tracking,
+			tuple_source = tuple_source,
+			ends_with_function = ends_with_function,
+		}
 
 		-- what i - 1 was before i was given another value is not what it is now
 		if not from_tracking then

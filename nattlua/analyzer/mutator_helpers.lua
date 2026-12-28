@@ -180,7 +180,8 @@ function mutator_helpers.MutateUpvalue(
 	val--[[#: TypeObject]],
 	from_tracking--[[#: boolean | nil]],
 	narrowing--[[#: boolean | nil]],
-	tuple_source--[[#: TupleSource | nil]]
+	tuple_source--[[#: TupleSource | nil]],
+	ends_with_function--[[#: boolean | nil]]
 )
 	local scope = scopes.GetScope(self)
 
@@ -228,7 +229,7 @@ function mutator_helpers.MutateUpvalue(
 		end
 	end
 
-	upvalue:Mutate(val, scope, from_tracking, tuple_source)
+	upvalue:Mutate(val, scope, from_tracking, tuple_source, ends_with_function)
 
 	-- narrowing refines the value of the variable, only a real assignment makes it another key
 	if not from_tracking and not narrowing then

@@ -31,6 +31,8 @@ local M = {}
 	hash = any,
 	limit = number | nil,
 	tuple_source = nil | TupleSource,
+	-- narrowing after an if of a variable from outside of the function, which is removed when the function is over
+	ends_with_function = boolean | nil,
 }]]
 -- the mutations of a key in the order they were made, and how many of them are invalidations
 --[[#local type Bucket = {[number] = Mutation, invalidations = number | nil}]]
@@ -773,6 +775,11 @@ local function replaces_previous(previous--[[#: Mutation | nil]], entry--[[#: Mu
 		not entry.from_tracking and
 		not previous.invalidation and
 		not entry.invalidation and
+		-- the write is what is left when the narrowing is removed
+		(
+			not entry.ends_with_function or
+			previous.ends_with_function
+		) and
 		(
 			previous.initial or
 			not entry.scope:GetNearestLoopScope():IsLoopScope()
@@ -829,14 +836,19 @@ do -- upvalues
 		return self.mutations ~= false
 	end
 
-	-- what was only so for a scope is not so any more when it is over
-	function LinearMutator:RemoveScope(scope--[[#: LexicalScope]])
+	function LinearMutator:RemoveNarrowingOfFunction(scope--[[#: LexicalScope]])
 		local mutations = self.mutations
 
 		if not mutations then return end
 
+		scope = without_do_blocks(scope)
+
 		for i = #mutations, 1, -1 do
-			if mutations[i].scope == scope then table_remove(mutations, i) end
+			local mut = mutations[i]--[[# as Mutation]]
+
+			if mut.ends_with_function and mut.scope == scope then
+				table_remove(mutations, i)
+			end
 		end
 	end
 
@@ -1017,18 +1029,6 @@ do -- table
 		end
 
 		return false
-	end
-
-	function HashedMutator:RemoveScope(scope--[[#: LexicalScope]])
-		local list = self.mutations_list
-
-		if not list then return end
-
-		for _, bucket in ipairs(list) do
-			for i = #bucket, 1, -1 do
-				if bucket[i].scope == scope then table_remove(bucket, i) end
-			end
-		end
 	end
 
 	function HashedMutator:ClearTracked(scope--[[#: LexicalScope | nil]])

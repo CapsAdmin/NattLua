@@ -212,3 +212,37 @@ analyze[[
         end
     end
 ]]
+
+-- a function that is made after an early return is analyzed later, and still reads what the variable is there
+analyze[[
+	local function get(): {foo = number} | nil end
+	local function test()
+		local a = get()
+		if not a then return end
+		return function(n: number)
+			attest.equal(a, _ as {foo = number})
+			return a.foo
+		end
+	end
+	test()
+]]
+
+-- what a variable from outside of the function was given is known after it, and not what it was narrowed to
+analyze[[
+	local function get(): {foo = number} | nil end
+	local x: nil | number | {foo = number}
+	local y: nil | number
+	local function test()
+		do
+			y = _ as nil | number
+			if not y then return end
+			attest.equal(y, _ as number)
+		end
+		x = get()
+		if not x then return end
+		attest.equal(x, _ as {foo = number})
+	end
+	test()
+	attest.equal(x, _ as nil | {foo = number})
+	attest.equal(y, _ as nil | number)
+]]
