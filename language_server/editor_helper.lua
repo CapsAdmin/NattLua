@@ -57,7 +57,7 @@ local function forget_modules_of(path--[[#: string]])
 	if not from_path then return end
 
 	local package_table = runtime_env:Get(LString("package"))
-	local loaded = package_table and package_table:Get(LString("loaded"))
+	local loaded = assert(package_table and package_table:Get(LString("loaded")))
 
 	for name in pairs(cached_module_names) do
 		loaded:Delete(LString(name))
@@ -2267,7 +2267,7 @@ do
 
 	function META:GetFieldNames(token--[[#: Token]])--[[#: List<|{token = Token, path = string}|>]]
 		local _, name = field_of(token)
-		return (find_fields(self, name, token, nil))
+		return (find_fields(self, assert(name, "the token does not name a field"), token, nil))
 	end
 
 	-- where the text of a token is written is the same where the token is in another analysis of the same file
@@ -2315,7 +2315,8 @@ do
 	-- to, which is what the string is when it is not told which of the strings that it is made of is the one.
 	-- Returns the edits {token, path, from, to} that these are, and what could not be followed, and the string
 	function META:GetGeneratedNames(token--[[#: Token]], new_name--[[#: string | nil]])--[[#: List<|{token = Token, path = string, from = string, to = string | nil}|>, List<|string|>, Token | nil]]
-		local _, name = field_of(token)
+		local _, field_name = field_of(token)
+		local name = assert(field_name, "the token does not name a field")
 		local edits = {}--[[# as List<|{token = Token, path = string, from = string, to = string | nil}|>]]
 		local notes = {}--[[# as List<|string|>]]
 		local names, tables = find_fields(self, name, token, nil)
@@ -2511,7 +2512,7 @@ do
 		local name
 
 		if holder then
-			name = field_name
+			name = assert(field_name)
 		elseif token.type == "letter" then
 			name = token:GetValueString()
 
@@ -2530,7 +2531,7 @@ do
 		end
 
 		-- what the language declares is not in the code that is looked at, where a rename would change what is used
-		local code = token.parent:GetCode()
+		local code = assert(token.parent):GetCode()
 		local from = code:SubPosToLineChar(token.start, token.start)
 		local definition = self:GetDefinition(path, from.line_start - 1, from.character_start - 1)
 		local source = definition and definition.GetSourcePath and definition:GetSourcePath() or ""
@@ -2589,6 +2590,7 @@ function META:GetRenameInstructions(path--[[#: string]], line--[[#: number]], ch
 	if is_field then
 		local names = self:GetFieldNames(token)
 		local _, field_name = field_of(token)
+		field_name = assert(field_name)
 
 		for _, name in ipairs(names) do
 			local start, stop = field_name_range(name.token)
@@ -2689,10 +2691,11 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 	-- a field is declared where it is said what it is: in the type of the table, or in the table when it is made, or
 	-- where it is first written
 	if is_field_name(token) then
-		local best, best_rank
+		local best
+		local best_rank = math.huge
 
 		for _, name in ipairs(self:GetFieldNames(token)) do
-			local node = name.token.parent
+			local node = assert(name.token.parent)
 			local rank = 3
 
 			if node.Type == "sub_statement_table_key_value" then
@@ -2727,7 +2730,7 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 
 		-- a field that is only read in the code that is looked at is declared elsewhere, like in what is built in
 		if best and best_rank < 3 then
-			local code = best.token.parent:GetCode()
+			local code = assert(best.token.parent):GetCode()
 			return create_source_node(code:GetName(), code:GetString(), best.token.start, best.token.stop)
 		end
 
@@ -2735,7 +2738,7 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 		local _, _, literal = self:GetGeneratedNames(token, nil)
 
 		if literal then
-			local code = literal.parent:GetCode()
+			local code = assert(literal.parent):GetCode()
 			return create_source_node(code:GetName(), code:GetString(), literal.start, literal.stop)
 		end
 	end

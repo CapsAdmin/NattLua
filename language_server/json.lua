@@ -349,7 +349,7 @@ end
 local function decode_unicode_surrogate(s1--[[#: string]], s2--[[#: string]])--[[#: string]]
 	-- the pattern it is called for makes s1 a high and s2 a low surrogate
 	local code_point = 0x10000 + (assert(tonumber(s1, 16)) - 0xd800) * 0x400 + (assert(tonumber(s2, 16)) - 0xdc00)
-	assert(code_point >= 0)
+	assert(code_point >= 0 and code_point <= 0x10ffff)
 	return utf8_char(code_point)
 end
 

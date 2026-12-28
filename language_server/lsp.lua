@@ -1320,7 +1320,7 @@ lsp.methods["textDocument/rename"] = function(params--[[#: Params]])
 		local changes = {}
 
 		for _, target in ipairs(order) do
-			changes[target] = files[target].edits
+			changes[target] = assert(files[target]).edits
 		end
 
 		return {changes = changes}
@@ -1330,7 +1330,9 @@ lsp.methods["textDocument/rename"] = function(params--[[#: Params]])
 	local has_generated = false
 
 	for _, target in ipairs(order) do
-		for _, edit in ipairs(files[target].edits) do
+		local file = assert(files[target])
+
+		for _, edit in ipairs(file.edits) do
 			if edit.annotationId then has_generated = true end
 		end
 
@@ -1339,9 +1341,9 @@ lsp.methods["textDocument/rename"] = function(params--[[#: Params]])
 			{
 				textDocument = {
 					uri = target,
-					version = editor_helper.FileVersions[path_normalize(files[target].path)] or json.null,
+					version = editor_helper.FileVersions[path_normalize(file.path)] or json.null,
 				},
-				edits = files[target].edits,
+				edits = file.edits,
 			}
 		)
 	end
