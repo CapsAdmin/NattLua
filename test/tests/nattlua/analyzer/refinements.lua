@@ -949,3 +949,16 @@ test("an unknown number of i - 1 is written with what it is of", function()
 		end
 	]=]
 end)
+
+-- the any of a field of one table of a union does not keep what the condition rules out of the field of the others
+analyze[[
+	local type A = {Type = "a", v = false | string}
+	local type B = {Type = "b", v = any}
+	local function f(x: A | B, y: {t = A | B})
+		if x.v then attest.equal(x.v, _ as any | string) end
+
+		if y.t.v then attest.equal(y.t.v, _ as any | string) end
+
+		if x.v ~= false then attest.equal(x.v, _ as any | string) end
+	end
+]]

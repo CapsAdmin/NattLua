@@ -825,6 +825,15 @@ local function apply(
 						kept = obj
 					else
 						local values = members(obj)
+						-- an any among them comes from another table whose field is any, and any value is like it. It says
+						-- nothing of the values here, unless it is all there is
+						local known = {}--[[# as List<|TypeObject|>]]
+
+						for _, value in ipairs(values) do
+							if value.Type ~= "any" then table_insert(known, value) end
+						end
+
+						if known[1] then values = known end
 
 						for _, own in ipairs(members(field)) do
 							local found = false
