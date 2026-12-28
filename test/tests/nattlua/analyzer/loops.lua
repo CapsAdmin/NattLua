@@ -439,3 +439,21 @@ analyze[[
 
 	attest.equal(k, _ as Kind)
 ]]
+
+-- what is written before a break is not what the value is the next time around
+analyze[[
+	local maybe = function(): boolean return _ as boolean end
+	local acc: false | List<|number|> = {}
+
+	for _, x in ipairs({1, 2, 3}) do
+		attest.equal(acc, _ as {})
+
+		if maybe() then
+			acc = false
+
+			break
+		end
+	end
+
+	attest.equal(acc, _ as false | {})
+]]

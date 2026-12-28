@@ -184,11 +184,14 @@ function control_flow.Break(self--[[#: Analyzer]])
 	table_insert(self.break_states, break_state)
 	scope:End(loop_scope)
 
+	-- each time around a generic for is a scope of its own in the one of the loop, and a break leaves all of the loop
+	local left_loop = loop_scope.loop_iteration and loop_scope:GetParent() or loop_scope
+
 	-- the scopes that always break, up to the branch that does, are left for after the loop
 	for _, left in ipairs(scope.ParentList) do
 		if left == loop_scope then break end
 
-		left.broke_out_of = loop_scope
+		left.broke_out_of = left_loop
 
 		if left:IsUncertain() then break end
 	end
