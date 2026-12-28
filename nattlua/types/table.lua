@@ -26,7 +26,7 @@ local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
---[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
+--[[#local type { LexicalScope, TableMutator } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TTable = META.@SelfArgument]]
 --[[#type TTable.Type = "table"]]
 --[[#type TTable.literal_data_cache = Map<|string, {key = TBaseType, val = TBaseType} | nil|>]]
@@ -40,7 +40,7 @@ local META = require("nattlua.types.base")()
 -- of the environment of the typesystem, what the strings have as their metatable
 --[[#type TTable.string_metatable = false | TTable]]
 -- the mutations of the fields, see mutator.lua
---[[#type TTable.mutator = any]]
+--[[#type TTable.mutator = TableMutator]]
 --[[#type META.@Name = "TTable"]]
 META.Type = "table"
 META:GetSet("Data", nil--[[# as List<|{key = TBaseType, val = TBaseType}|>]])
@@ -1638,8 +1638,8 @@ do
 		end,
 	}
 
-	local function initialize_table_mutation_bucket(self--[[#: TTable]], scope--[[#: any]], key--[[#: TBaseType]], hash--[[#: any]])
-		local bucket = self.mutator:InitBucket(hash, scope, key)
+	local function initialize_table_mutation_bucket(self--[[#: TTable]], scope--[[#: LexicalScope]], key--[[#: TBaseType]], hash--[[#: any]])
+		local bucket = self.mutator:InitBucket(hash)
 
 		-- keyed by a variable, see Upvalue:RegisterKeyUser
 		if type(hash) == "table" and hash.Type == "upvalue" then
@@ -1710,7 +1710,7 @@ do
 		end
 	end
 
-	function META:GetMutatedValue(key--[[#: TBaseType]], scope--[[#: any]])
+	function META:GetMutatedValue(key--[[#: TBaseType]], scope--[[#: LexicalScope]])
 		local hash = key:GetHashForMutationTracking()
 
 		if hash == nil then return end
@@ -1719,7 +1719,7 @@ do
 		return self.mutator:Resolve(hash, scope, self)
 	end
 
-	function META:Mutate(key--[[#: TBaseType]], val--[[#: TBaseType]], scope--[[#: any]], from_tracking--[[#: boolean | nil]])
+	function META:Mutate(key--[[#: TBaseType]], val--[[#: TBaseType]], scope--[[#: LexicalScope]], from_tracking--[[#: boolean | nil]])
 		local hash = key:GetHashForMutationTracking()
 
 		if hash == nil then return end
@@ -1737,7 +1737,7 @@ do
 
 	-- the variable that was the key of hash was assigned a new value, so we no longer know
 	-- what t[key] is. Go back to what the table says for the new key, in the scope of the assignment.
-	function META:InvalidateKey(hash--[[#: any]], new_key--[[#: TBaseType]], scope--[[#: any]])
+	function META:InvalidateKey(hash--[[#: any]], new_key--[[#: TBaseType]], scope--[[#: LexicalScope]])
 		local buckets = self.mutator:Get()
 		local bucket = buckets and buckets[hash]
 
@@ -1758,20 +1758,21 @@ do
 		}
 	end
 
-	function META:GetMutatedFromScope(scope--[[#: any]], done--[[#: any]])
+	function META:GetMutatedFromScope(scope--[[#: LexicalScope]], done--[[#: Map<|TBaseType, TTable|> | nil]])--[[#: TTable]]
 		if not self.mutator:HasMutations() then return self end
 
 		done = done or {}
+		local known = done[self]
+
+		if known then return known end
+
 		local out = META.New()
-
-		if done[self] then return done[self] end
-
 		done[self] = out
 
 		-- there is no list of the mutations of a table that was given them without the list
 		for _, mutations in ipairs(self.mutator:GetList() or {}) do
 			for _, mutation in ipairs(mutations) do
-				local key = mutation.key
+				local key = assert(mutation.key)
 				local val = self:GetMutatedValue(key, scope)
 
 				if val then

@@ -3264,7 +3264,6 @@ do
 		if not upvalue then return nil, nil end
 
 		-- the value is not used by this, which would count as a use of it
-		upvalue.mutator:Init()
 		local obj = upvalue.mutator:Resolve(scope, upvalue) or upvalue:GetValue()
 
 		for i = 2, #names do

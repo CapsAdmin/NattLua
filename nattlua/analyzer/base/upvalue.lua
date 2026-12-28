@@ -1,4 +1,5 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { LexicalScope, VariableMutator } = import("~/nattlua/analyzer/forward.lua")]]
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local class = require("nattlua.other.class")
 local tostring = _G.tostring
@@ -10,7 +11,7 @@ local META = class.CreateTemplate("upvalue")
 --[[#type META.@Name = "TUpvalue"]]
 --[[#type META.@SelfArgument = {
 	Type = "upvalue",
-	mutator = any,
+	mutator = VariableMutator,
 	statement = any,
 	key_users = any,
 	-- what refinement.lua keeps of the variable
@@ -27,8 +28,7 @@ META:GetSet("Key", false--[[# as string]])
 META:IsSet("Immutable", false--[[# as boolean]])
 META:GetSet("Position", 0)
 META:GetSet("Shadow", false--[[# as false | TUpvalue]])
--- a LexicalScope, which is made of these and can't be imported here
-META:GetSet("Scope", false--[[# as any]])
+META:GetSet("Scope", false--[[# as LexicalScope]])
 META:GetSet("UseCount", 0)
 META:GetSet("RuntimeUseCount", 0)
 META:GetSet("TypesystemUseCount", 0)
@@ -81,7 +81,7 @@ do
 		self.key_users[tbl] = key
 	end
 
-	function META:InvalidateKeyUsers(new_key--[[#: any]], scope--[[#: any]])
+	function META:InvalidateKeyUsers(new_key--[[#: TypeObject]], scope--[[#: LexicalScope]])
 		if not self.key_users then return end
 
 		for tbl in pairs(self.key_users) do
@@ -107,20 +107,19 @@ do
 		return key
 	end
 
-	function META:GetMutatedValue(scope)
-		self.mutator:Init()
+	function META:GetMutatedValue(scope--[[#: LexicalScope]])--[[#: TypeObject | nil]]
 		self.UseCount = self.UseCount + 1
 		return self.mutator:Resolve(scope, self)
 	end
 
-	function META:IsNarrowedIn(scope)--[[#: boolean]]
+	function META:IsNarrowedIn(scope--[[#: LexicalScope]])--[[#: boolean]]
 		return self.mutator:IsNarrowed(scope, self)
 	end
 
 	-- the tuples of the source are TTuple, which can't be imported here as the types import this
 	function META:Mutate(
-		val--[[#: any]],
-		scope--[[#: any]],
+		val--[[#: TypeObject]],
+		scope--[[#: LexicalScope]],
 		from_tracking--[[#: boolean | nil]],
 		tuple_source--[[#: nil | {source = {tuples = List<|any|>, id = number}, index = number}]]
 	)
@@ -167,7 +166,7 @@ end
 
 local id = 0
 
-function META.New(obj--[[#: TypeObject]], key--[[#: string]])
+function META.New(obj--[[#: TypeObject]], key--[[#: string]], scope--[[#: LexicalScope]])
 	local self = META.NewObject{
 		Type = "upvalue",
 		Value = obj,
@@ -177,7 +176,7 @@ function META.New(obj--[[#: TypeObject]], key--[[#: string]])
 		Immutable = false,
 		Shadow = false,
 		Position = 0,
-		Scope = false,
+		Scope = scope,
 		ParameterNode = false,
 		mutator = require("nattlua.analyzer.mutator").Linear(),
 		UseCount = 0,

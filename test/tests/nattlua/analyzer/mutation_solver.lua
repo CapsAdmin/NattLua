@@ -35,8 +35,7 @@ local function test_mutation_solver()
 		local value1 = LString("if_value")
 		local value2 = LString("middle_value")
 		local value3 = LString("else_value")
-		local upvalue = Upvalue(value1, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(value1, "x", root)
 		local mutations = {
 			{scope = if_scope, value = value1},
 			{scope = middle_scope, value = value2},
@@ -60,8 +59,7 @@ local function test_mutation_solver()
 		local value2 = LString("value2")
 		local value3 = LString("value3")
 		local value4 = LString("value4")
-		local upvalue = Upvalue(value1, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(value1, "x", root)
 		local mutations = {
 			{scope = scope1, value = value1},
 			{scope = scope2, value = value2},
@@ -80,8 +78,7 @@ local function test_mutation_solver()
 		local any = Any()
 		local str = LString("value")
 		local union = Union({func, any, str})
-		local upvalue = Upvalue(str, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(str, "x", root)
 		local mutations = {
 			{scope = scope, value = union},
 		}
@@ -99,8 +96,7 @@ local function test_mutation_solver()
 		scope2:SetConditionalScope(true)
 		local value1 = LString("value1")
 		local value2 = LString("value2")
-		local upvalue = Upvalue(value1, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(value1, "x", root)
 		local truthy = Union{LString("truthy1"), LString("truthy2")}
 		local falsy = Union{LString("falsy1"), LString("falsy2")}
 		scope1:SetRefinedVariables{[upvalue] = {value = truthy, write_count = 0}}
@@ -122,13 +118,12 @@ local function test_mutation_solver()
 		scope1:SetStatement({kind = "if"})
 		scope2:SetStatement({kind = "if"})
 		-- Setup tracking for same conditions
-		local condition = Upvalue(LString("test"), "condition")
+		local condition = Upvalue(LString("test"), "condition", root)
 		scope1:SetRefinedVariables{[condition] = {value = LString("test"), write_count = 0}}
 		scope2:SetRefinedVariables{[condition] = {value = LString("test"), write_count = 0}}
 		local value1 = LString("value1")
 		local value2 = LString("value2")
-		local upvalue = Upvalue(value1, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(value1, "x", root)
 		local mutations = {
 			{scope = scope1, value = value1},
 			{scope = scope2, value = value2},
@@ -146,8 +141,7 @@ local function test_mutation_solver()
 		scope2:SetConditionalScope(true)
 		local value1 = LString("value1")
 		local value2 = LString("value2")
-		local upvalue = Upvalue(value1, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(value1, "x", root)
 		local mutations = {
 			{scope = scope1, value = value1, from_tracking = true},
 			{scope = scope2, value = value2, from_tracking = true},
@@ -163,8 +157,7 @@ local function test_mutation_solver()
 		local str = LString("test")
 		local func = Function()
 		local any = Any()
-		local upvalue = Upvalue(str, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(str, "x", root)
 		local mutations = {
 			{scope = scope, value = str},
 			{scope = scope, value = func},
@@ -183,8 +176,7 @@ local function test_mutation_solver()
 		else_scope:SetConditionalScope(true)
 		else_scope:SetElseConditionalScope(true)
 		local value = LString("test")
-		local upvalue = Upvalue(value, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(value, "x", root)
 		local empty_union = Union()
 		scope:SetRefinedVariables{[upvalue] = {value = value, write_count = 0}}
 		local mutations = {
@@ -211,8 +203,7 @@ local function test_mutation_solver()
 		local value1 = LString("value1")
 		local value2 = LString("value2")
 		local value3 = LString("value3")
-		local upvalue = Upvalue(value1, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(value1, "x", root)
 		local mutations = {
 			{scope = if_scope, value = value1},
 			{scope = else_if_scope, value = value2},
@@ -240,8 +231,7 @@ local function test_mutation_solver()
 		local value1 = LString("if_value")
 		local value2 = LString("middle_value")
 		local value3 = LString("else_value")
-		local upvalue = Upvalue(value1, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(value1, "x", root)
 		local mutations = {
 			{scope = if_scope, value = value1},
 			{scope = middle_scope, value = value2},
@@ -266,8 +256,7 @@ local function test_mutation_solver()
 		local any = Any()
 		local union1 = Union({str, func})
 		local union2 = Union({any})
-		local upvalue = Upvalue(str, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(str, "x", root)
 		-- Test multiple combinations of value types
 		local mutations = {
 			{scope = scope1, value = str}, -- string
@@ -302,8 +291,7 @@ local function test_mutation_solver()
 		local value2 = LString("value2")
 		local value3 = LString("value3")
 		local value4 = LString("value4")
-		local upvalue = Upvalue(value1, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(value1, "x", root)
 		local mutations = {
 			{scope = if_scope, value = value1},
 			{scope = middle_scope, value = value2},
@@ -334,8 +322,7 @@ local function test_mutation_solver()
 		local value1 = LString("if_value")
 		local value2 = LString("middle_value")
 		local value3 = LString("else_value")
-		local upvalue = Upvalue(value1, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(value1, "x", root)
 		-- Set up a chain of mutations where all previous ones should be removed
 		local mutations = {
 			{scope = if_scope, value = value1},
@@ -365,8 +352,7 @@ local function test_mutation_solver()
 		local value1 = LString("value1")
 		local value2 = LString("value2")
 		local value3 = LString("value3")
-		local upvalue = Upvalue(value1, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(value1, "x", root)
 		-- what the condition of the branch says the variable is in it
 		if_scope:SetRefinedVariables{[upvalue] = {value = value2, write_count = 0}}
 		local mutations = {
@@ -397,8 +383,7 @@ local function test_mutation_solver()
 		local value2 = LString("value2")
 		local value3 = LString("value3")
 		local value4 = LString("value4")
-		local upvalue = Upvalue(value1, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(value1, "x", root)
 		-- Create a complex chain of mutations through multiple scopes
 		local mutations = {
 			{scope = scope1, value = value1},
@@ -434,8 +419,7 @@ local function test_mutation_solver()
 		local value2 = LString("value2")
 		local value3 = LString("value3")
 		local value4 = LString("value4")
-		local upvalue = Upvalue(value1, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(value1, "x", root)
 		-- Set up multiple redundant certain mutations
 		local mutations = {
 			{scope = if_scope, value = value1},
@@ -460,8 +444,7 @@ local function test_mutation_solver()
 		local value1 = LString("value1")
 		local value2 = LString("value2")
 		local empty_union = Union()
-		local upvalue = Upvalue(value1, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(value1, "x", root)
 		scope1:SetRefinedVariables{[upvalue] = {value = value1, write_count = 0}}
 		local mutations = {
 			{scope = scope1, value = value1},
@@ -486,8 +469,7 @@ local function test_mutation_solver()
 		local value1 = LString("value1")
 		local value2 = LString("value2")
 		local empty_union = Union()
-		local upvalue = Upvalue(value1, "x")
-		upvalue:SetScope(root)
+		local upvalue = Upvalue(value1, "x", root)
 		if_scope:SetRefinedVariables{[upvalue] = {value = empty_union, write_count = 0}}
 		local mutations = {
 			{scope = if_scope, value = value1},

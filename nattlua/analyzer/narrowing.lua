@@ -114,7 +114,6 @@ META.__index = META
 
 -- what the variable is to the analyzer where it is read
 local function read_variable(upvalue--[[#: TUpvalue]], scope--[[#: LexicalScope]])--[[#: TypeObject | nil]]
-	upvalue.mutator:Init()
 	return upvalue.mutator:Resolve(scope, upvalue) or upvalue:GetValue() or nil
 end
 

@@ -33,9 +33,8 @@ local shared = require("nattlua.types.shared")
 local function push_receiver_contract(self--[[#: Analyzer]], arg--[[#: TTable]], contract--[[#: TypeObject]])
 	local env = scopes.GetScope(self):GetNearestFunctionScope()
 	arg:PushContract(contract)
-	table.insert(env.receiver_snapshots, arg.mutator:Snapshot())
+	table.insert(env.receivers, {tbl = arg, snapshot = arg.mutator:Snapshot()})
 	arg.mutator:Clear()
-	table.insert(env.receivers, arg)
 end
 
 local function pop_receiver_contracts(self--[[#: Analyzer]])
@@ -45,13 +44,14 @@ local function pop_receiver_contracts(self--[[#: Analyzer]])
 
 	-- the last one that was given is the first to be given back, as the same table can be given more than once
 	for i = #env.receivers, 1, -1 do
-		local arg = env.receivers[i]--[[# as TTable]]
+		local receiver = assert(env.receivers[i])
+		local arg = receiver.tbl--[[# as TTable]]
 		local contract = assert(arg:GetContract())
 		arg:PopContract()
 
 		if arg.mutator:HasWrites() then
 			local written = arg.mutator:GetWrittenKeys()
-			arg.mutator:Restore(env.receiver_snapshots[i])
+			arg.mutator:Restore(receiver.snapshot)
 
 			-- what the method wrote is only known as its contract says
 			for _, key in ipairs(written) do
@@ -60,12 +60,11 @@ local function pop_receiver_contracts(self--[[#: Analyzer]])
 			end
 		else
 			-- the method only looked at it
-			arg.mutator:Restore(env.receiver_snapshots[i])
+			arg.mutator:Restore(receiver.snapshot)
 		end
 	end
 
 	tablex.clear(env.receivers)
-	tablex.clear(env.receiver_snapshots)
 end
 
 -- what a function sees of a table argument: the contract, and it is the table that was given. A union of

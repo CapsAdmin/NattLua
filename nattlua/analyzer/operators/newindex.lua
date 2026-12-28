@@ -302,16 +302,16 @@ function newindex_operator.NewIndexOperator(
 	end
 
 	-- what was read or written of a key that the range has can be what is written now
-	if
-		obj.Type == "table" and
+	local buckets = obj.Type == "table" and
 		current_environment.IsRuntime(self) and
 		key.Type == "range" and
 		obj.mutator:Get()
-	then
+
+	if buckets then
 		local min, max = key:GetMin(), key:GetMax()
 		local keys = {}
 
-		for _, bucket in pairs(obj.mutator:Get()) do
+		for _, bucket in pairs(buckets) do
 			local entry = bucket[#bucket]
 			local k = entry and entry.key
 

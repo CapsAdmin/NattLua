@@ -2,6 +2,8 @@
 -- the kinds of types require this, so it can't import kinds.lua (it would see the kinds that are not done yet as any)
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { TUnion } = require("nattlua.types.union")]]
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
+--[[#local type { VariableMutator, TableMutator, MutatorSnapshot } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type { TTuple } = require("nattlua.types.tuple")]]
 local ipairs = _G.ipairs
 local pairs = _G.pairs
@@ -30,6 +32,8 @@ local M = {}
 	limit = number | nil,
 	tuple_source = nil | TupleSource,
 }]]
+-- the mutations of a key in the order they were made, and how many of them are invalidations
+--[[#local type Bucket = {[number] = Mutation, invalidations = number | nil}]]
 
 -- is made further down, where what it needs is
 local at_call_site--[[#: function=(LexicalScope)>(LexicalScope)]]
@@ -47,12 +51,12 @@ do
 	-- The scopes that are run for the scope that reads the value to run, and the times ifs were run that they are a
 	-- branch of (see LexicalScope:IsSameIfExecution)
 	local function get_reader(scope--[[#: LexicalScope]])
-		local scopes = {}--[[# as Map<|any, true|>]]
-		local executions = {}--[[# as Map<|any, true|>]]
+		local scopes = {}--[[# as Map<|LexicalScope, true|>]]
+		local executions = {}--[[# as Map<|{}, true|>]]
 		local current = scope
 
 		for _ = 1, 1000 do
-			for _, reading in ipairs(current.ParentList--[[# as List<|LexicalScope|>]]) do
+			for _, reading in ipairs(current.ParentList) do
 				scopes[reading] = true
 
 				if reading.IfExecution then executions[reading.IfExecution] = true end
@@ -73,13 +77,13 @@ do
 	-- function is in the branch that the function is called from
 	local function in_sibling_branch(
 		mutation_scope--[[#: LexicalScope]],
-		scopes--[[#: Map<|any, true|>]],
-		executions--[[#: Map<|any, true|>]]
+		scopes--[[#: Map<|LexicalScope, true|>]],
+		executions--[[#: Map<|{}, true|>]]
 	)--[[#: boolean]]
 		local current = mutation_scope
 
 		for _ = 1, 1000 do
-			for _, branch in ipairs(current.ParentList--[[# as List<|LexicalScope|>]]) do
+			for _, branch in ipairs(current.ParentList) do
 				-- from here on up it is what the one that reads it is in too
 				if scopes[branch] then return false end
 
@@ -121,7 +125,7 @@ do
 	-- a write in a branch that returned, or that broke out of a loop, is not on the way to what is read after the branch in
 	-- the function or the loop that it left
 	local function ended_before(mutation_scope--[[#: LexicalScope]], scope--[[#: LexicalScope]])--[[#: boolean]]
-		for _, ended in ipairs(mutation_scope.ParentList--[[# as List<|LexicalScope|>]]) do
+		for _, ended in ipairs(mutation_scope.ParentList) do
 			if ended:Contains(scope) then return false end
 
 			if ended.left_function then
@@ -140,8 +144,8 @@ do
 	local function is_part_of_sibling_scope(
 		mut--[[#: Mutation]],
 		scope--[[#: LexicalScope]],
-		reader_scopes--[[#: Map<|any, true|>]],
-		reader_executions--[[#: Map<|any, true|>]]
+		reader_scopes--[[#: Map<|LexicalScope, true|>]],
+		reader_executions--[[#: Map<|{}, true|>]]
 	)--[[#: boolean | nil]]
 		if scope:IsSameIfExecution(mut.scope) then return true end
 
@@ -156,7 +160,7 @@ do
 	local function certain_override(
 		mut--[[#: Mutation]],
 		scope--[[#: LexicalScope]],
-		obj--[[#: TypeObject]],
+		obj--[[#: TUpvalue | TypeObject]],
 		test_scope_a--[[#: LexicalScope]]
 	)--[[#: boolean]]
 		if mut.scope == scope then return false end
@@ -183,7 +187,7 @@ do
 
 			if
 				mut.scope == scope or
-				not is_part_of_sibling_scope(mut, scope, reader_scopes--[[# as Map<|any, true|>]], reader_executions--[[# as Map<|any, true|>]])
+				not is_part_of_sibling_scope(mut, scope, reader_scopes--[[# as Map<|LexicalScope, true|>]], reader_executions--[[# as Map<|{}, true|>]])
 			then
 				local should_keep = true
 
@@ -249,7 +253,7 @@ do
 	local function process_certain_overrides(
 		mutations--[[#: List<|Mutation|>]],
 		scope--[[#: LexicalScope]],
-		obj--[[#: TypeObject]]
+		obj--[[#: TUpvalue | TypeObject]]
 	)--[[#: List<|Mutation|>]]
 		local test_scope_a = scope:FindFirstConditionalScope()
 
@@ -278,7 +282,7 @@ do
 	local function remove_redundant_mutations(
 		mutations--[[#: List<|Mutation|>]],
 		scope--[[#: LexicalScope]],
-		obj--[[#: TypeObject]]
+		obj--[[#: TUpvalue | TypeObject]]
 	)--[[#: List<|Mutation|> | nil]]
 		-- Early exit for simple cases
 		if #mutations <= 1 then return mutations end
@@ -408,14 +412,14 @@ do
 	-- the value of a branch when the other branches give a value themselves, as then it is not the
 	-- value after the statement in any other way
 	local function other_branches_give_value(branch--[[#: LexicalScope]], mutations--[[#: List<|Mutation|>]])--[[#: boolean]]
-		local parent = branch:GetParent()--[[# as LexicalScope | false]]
+		local parent = branch:GetParent()
 
 		if not parent then return false end
 
 		local has_else = branch:IsElseConditionalScope()
-		local others = {}--[[# as List<|LexicalScope|>]]
+		local others = {}
 
-		for _, child in ipairs(parent:GetChildren()--[[# as List<|LexicalScope|>]]) do
+		for _, child in ipairs(parent:GetChildren()) do
 			if child ~= branch and not child:IsConditionScope() and child:IsSameIfExecution(branch) then
 				if child:IsElseConditionalScope() then has_else = true end
 
@@ -451,7 +455,7 @@ do
 
 		if not other_branches_give_value(branch, mutations) then return false end
 
-		return reached_by_every_way(branch:GetParent()--[[# as LexicalScope | false]], scope, mutations, depth + 1)
+		return reached_by_every_way(branch:GetParent(), scope, mutations, depth + 1)
 	end
 
 	-- if a mutation before the one at the index was done in the branch
@@ -473,7 +477,7 @@ do
 		union--[[#: TUnion]],
 		mutations--[[#: List<|Mutation|>]],
 		index--[[#: number]],
-		obj--[[#: TypeObject]],
+		obj--[[#: TUpvalue | TypeObject]],
 		scope--[[#: LexicalScope]]
 	)--[[#: boolean]]
 		local mut = mutations[index]--[[# as Mutation]]
@@ -491,7 +495,7 @@ do
 				break
 			end
 
-			local parent = branch:GetParent()--[[# as LexicalScope | false]]
+			local parent = branch:GetParent()
 
 			-- what the condition says is only so where the if is reached, which is not all of the places it is read
 			-- from when the if is in a branch, unless the other ways to get there give a value
@@ -569,7 +573,7 @@ do
 		return merged, index
 	end
 
-	function M.SolveMutations(mutations--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]], obj--[[#: TypeObject]])--[[#: TypeObject | nil]]
+	function M.SolveMutations(mutations--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]], obj--[[#: TUpvalue | TypeObject]])--[[#: TypeObject | nil]]
 		local last = mutations[#mutations]
 
 		-- common case early exit, if the last mutation was done in the same scope
@@ -655,7 +659,7 @@ do
 			else
 				local merged, index = merged_tuple_source(mutations)
 
-				if merged then result:SetTupleSourceUnion(merged, index) end
+				if merged and index then result:SetTupleSourceUnion(merged, index) end
 			end
 		end
 
@@ -663,7 +667,7 @@ do
 	end
 
 	-- whether what is read in the scope is what a condition narrowed it to, and not only what was assigned
-	function M.IsNarrowed(mutations--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]], obj--[[#: TypeObject]])--[[#: boolean]]
+	function M.IsNarrowed(mutations--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]], obj--[[#: TUpvalue | TypeObject]])--[[#: boolean]]
 		local last = mutations[#mutations]
 
 		if last and last.scope == scope then return last.from_tracking == true end
@@ -723,7 +727,7 @@ end
 -- the write is in the branch of an if that the do is in, and the value from before the if would be a way to get past it
 local function without_do_blocks(scope--[[#: LexicalScope]])--[[#: LexicalScope]]
 	while scope:GetStatementType() == "statement_do" do
-		local parent = scope:GetParent()--[[# as LexicalScope | false]]
+		local parent = scope:GetParent()
 
 		if not parent then break end
 
@@ -778,6 +782,11 @@ end
 do -- upvalues
 	local LinearMutator = {}
 	LinearMutator.__index = LinearMutator
+	--[[#type LinearMutator.@Name = "LinearMutator"]]
+	--[[#type LinearMutator.@SelfArgument = {
+		mutations = false | List<|Mutation|>,
+		@MetaTable = LinearMutator,
+	}]]
 
 	function LinearMutator.New()
 		return setmetatable({
@@ -785,41 +794,28 @@ do -- upvalues
 		}, LinearMutator)
 	end
 
-	function LinearMutator:Init()
-		self.mutations = self.mutations or {}
-	end
-
-	function LinearMutator:Track(entry)
-		self:Init()
+	function LinearMutator:Track(entry--[[#: Mutation]])
+		local mutations = self.mutations or {}
+		self.mutations = mutations
 		entry.scope = without_do_blocks(entry.scope)
 
-		if replaces_previous(self.mutations[#self.mutations], entry) then
-			table_remove(self.mutations)
-		end
+		if replaces_previous(mutations[#mutations], entry) then table_remove(mutations) end
 
-		if self.mutations[100] then remove_dead_narrowing(self.mutations, entry.scope) end
+		if mutations[100] then remove_dead_narrowing(mutations, entry.scope) end
 
-		if self.mutations[100] then fold_mutations(self.mutations, 1) end
+		if mutations[100] then fold_mutations(mutations, 1) end
 
-		table_insert(self.mutations, entry)
+		table_insert(mutations, entry)
 	end
 
-	function LinearMutator.Resolve(
-		self--[[#: {mutations = false | List<|Mutation|>}]],
-		scope--[[#: LexicalScope]],
-		obj--[[#: TypeObject]]
-	)
+	function LinearMutator:Resolve(scope--[[#: LexicalScope]], obj--[[#: TUpvalue]])--[[#: TypeObject | nil]]
 		-- nothing was tracked yet
 		if not self.mutations then return nil end
 
 		return M.SolveMutations(self.mutations, scope, obj)
 	end
 
-	function LinearMutator.IsNarrowed(
-		self--[[#: {mutations = false | List<|Mutation|>}]],
-		scope--[[#: LexicalScope]],
-		obj--[[#: TypeObject]]
-	)--[[#: boolean]]
+	function LinearMutator:IsNarrowed(scope--[[#: LexicalScope]], obj--[[#: TUpvalue]])--[[#: boolean]]
 		if not self.mutations then return false end
 
 		return M.IsNarrowed(self.mutations, scope, obj)
@@ -863,11 +859,20 @@ do -- upvalues
 	end
 
 	M.Linear = LinearMutator.New
+	--[[#type VariableMutator = LinearMutator.@SelfArgument]]
 end
 
 do -- table
+	--[[#type MutatorSnapshot = false | {mutations = Map<|any, Bucket|>, list = List<|Bucket|>}]]
 	local HashedMutator = {}
 	HashedMutator.__index = HashedMutator
+	--[[#type HashedMutator.@Name = "HashedMutator"]]
+	--[[#type HashedMutator.@SelfArgument = {
+		-- by what GetHashForMutationTracking gives of the key, both are false or neither is
+		mutations = false | Map<|any, Bucket|>,
+		mutations_list = false | List<|Bucket|>,
+		@MetaTable = HashedMutator,
+	}]]
 
 	function HashedMutator.New()
 		return setmetatable({
@@ -876,27 +881,26 @@ do -- table
 		}, HashedMutator)
 	end
 
-	function HashedMutator:Init()
-		self.mutations = self.mutations or {}
-		self.mutations_list = self.mutations_list or {}
-	end
+	function HashedMutator:InitBucket(hash--[[#: any]])--[[#: Bucket]]
+		local mutations = self.mutations or {}
+		self.mutations = mutations
+		local bucket = mutations[hash]
 
-	-- the mutations of a key in the order they were made, and how many of them are invalidations
-	function HashedMutator:InitBucket(hash--[[#: any]], scope--[[#: LexicalScope]], key--[[#: TypeObject]])--[[#: {[number] = Mutation, invalidations = number | nil}]]
-		self:Init()
-
-		if not self.mutations[hash] then
-			self.mutations[hash] = {}
-			table_insert(self.mutations_list, self.mutations[hash])
+		if not bucket then
+			bucket = {}
+			mutations[hash] = bucket
+			local list = self.mutations_list or {}
+			self.mutations_list = list
+			table_insert(list, bucket)
 		end
 
-		return self.mutations[hash]--[[# as {[number] = Mutation, invalidations = number | nil}]]
+		return bucket
 	end
 
-	function HashedMutator:Track(entry)
+	function HashedMutator:Track(entry--[[#: Mutation]])
 		entry.scope = without_do_blocks(entry.scope)
-		local hash = entry.hash
-		local bucket = self:InitBucket(hash, entry.scope, entry.key)
+		local limit = assert(entry.limit)
+		local bucket = self:InitBucket(entry.hash)
 		local mutations = bucket--[[# as List<|Mutation|>]]
 
 		if replaces_previous(mutations[#mutations], entry) then table_remove(mutations) end
@@ -906,13 +910,13 @@ do -- table
 		if entry.invalidation then
 			-- these only say that the earlier writes no longer apply, they are not counted as writes
 			-- (but there is a limit, or a long function could pile them up)
-			if invalidations >= entry.limit then return end
+			if invalidations >= limit then return end
 
 			bucket.invalidations = invalidations + 1
-		elseif #mutations - invalidations > entry.limit then
+		elseif #mutations - invalidations > limit then
 			remove_dead_narrowing(mutations, entry.scope)
 
-			if #mutations - invalidations > entry.limit then fold_mutations(mutations, 1) end
+			if #mutations - invalidations > limit then fold_mutations(mutations, 1) end
 		end
 
 		table_insert(
@@ -927,8 +931,12 @@ do -- table
 		)
 	end
 
-	function HashedMutator:Resolve(hash--[[#: any]], scope--[[#: LexicalScope]], obj--[[#: TypeObject]])
-		return M.SolveMutations((self.mutations--[[# as Map<|any, List<|Mutation|>|>]])[hash]--[[# as List<|Mutation|>]], scope, obj)
+	function HashedMutator:Resolve(hash--[[#: any]], scope--[[#: LexicalScope]], obj--[[#: TypeObject]])--[[#: TypeObject | nil]]
+		local bucket = self.mutations and self.mutations[hash]
+
+		if not bucket then return nil end
+
+		return M.SolveMutations(bucket, scope, obj)
 	end
 
 	function HashedMutator:Clear()
@@ -943,13 +951,13 @@ do -- table
 	-- What is known of the table that is not what was written to it, to be given back with Restore. The writes are not, the
 	-- table is shared by everything that has the type of it, and what was written to it somewhere else is not what the
 	-- function that is called has to do with
-	function HashedMutator:Snapshot()
+	function HashedMutator:Snapshot()--[[#: MutatorSnapshot]]
 		if not self.mutations then return false end
 
 		local mutations, list = {}, {}
 
-		for hash, bucket in pairs(self.mutations--[[# as Map<|any, List<|Mutation|>|>]]) do
-			local copy = {}--[[# as {[number] = Mutation, invalidations = number | nil}]]
+		for hash, bucket in pairs(self.mutations) do
+			local copy = {}--[[# as Bucket]]
 
 			for _, mut in ipairs(bucket) do
 				if mut.from_tracking or mut.initial then table_insert(copy, mut) end
@@ -964,7 +972,7 @@ do -- table
 		return {mutations = mutations, list = list}
 	end
 
-	function HashedMutator:Restore(snapshot--[[#: any]])
+	function HashedMutator:Restore(snapshot--[[#: MutatorSnapshot]])
 		if not snapshot then
 			self.mutations = false
 			self.mutations_list = false
@@ -979,9 +987,11 @@ do -- table
 	function HashedMutator:GetWrittenKeys()--[[#: List<|TypeObject|>]]
 		local keys = {}--[[# as List<|TypeObject|>]]
 
-		if not self.mutations then return keys end
+		local list = self.mutations_list
 
-		for _, bucket in ipairs(self.mutations_list--[[# as List<|List<|Mutation|>|>]]) do
+		if not list then return keys end
+
+		for _, bucket in ipairs(list) do
 			for _, mut in ipairs(bucket) do
 				if not mut.from_tracking and not mut.initial then
 					table_insert(keys, mut.key--[[# as TypeObject]])
@@ -996,9 +1006,11 @@ do -- table
 
 	-- whether something was written to it, what is narrowed is not
 	function HashedMutator:HasWrites()
-		if not self.mutations then return false end
+		local list = self.mutations_list
 
-		for _, bucket in ipairs(self.mutations_list--[[# as List<|List<|Mutation|>|>]]) do
+		if not list then return false end
+
+		for _, bucket in ipairs(list) do
 			for _, mut in ipairs(bucket) do
 				if not mut.from_tracking and not mut.initial then return true end
 			end
@@ -1008,9 +1020,11 @@ do -- table
 	end
 
 	function HashedMutator:RemoveScope(scope--[[#: LexicalScope]])
-		if not self:HasMutations() then return end
+		local list = self.mutations_list
 
-		for _, bucket in ipairs(self.mutations_list--[[# as List<|List<|Mutation|>|>]]) do
+		if not list then return end
+
+		for _, bucket in ipairs(list) do
 			for i = #bucket, 1, -1 do
 				if bucket[i].scope == scope then table_remove(bucket, i) end
 			end
@@ -1018,9 +1032,11 @@ do -- table
 	end
 
 	function HashedMutator:ClearTracked(scope--[[#: LexicalScope | nil]])
-		if not self:HasMutations() then return end
+		local list = self.mutations_list
 
-		for _, bucket in ipairs(self.mutations_list--[[# as List<|List<|Mutation|>|>]]) do
+		if not list then return end
+
+		for _, bucket in ipairs(list) do
 			for i = #bucket, 1, -1 do
 				local mut = bucket[i]--[[# as Mutation]]
 
@@ -1033,34 +1049,39 @@ do -- table
 		return self.mutations
 	end
 
-	function HashedMutator:Set(mutations--[[#: false | Map<|any, List<|Mutation|>|>]])
+	function HashedMutator:Set(mutations--[[#: false | Map<|any, Bucket|>]])
 		self.mutations = mutations
 		self.mutations_list = false
 
 		if not mutations then return end
 
-		self.mutations_list = {}
+		local list = {}--[[# as List<|Bucket|>]]
 
 		for _, bucket in pairs(mutations) do
-			table_insert(self.mutations_list, bucket)
+			table_insert(list, bucket)
 		end
+
+		self.mutations_list = list
 	end
 
 	-- the key has the value from the start, what was written to it before is not, like on a copy of a table whose field
 	-- is narrowed
 	function HashedMutator:Restart(hash--[[#: any]], entry--[[#: Mutation]])
-		self:Init()
+		local mutations = self.mutations or {}
+		local list = self.mutations_list or {}
+		self.mutations, self.mutations_list = mutations, list
 		local bucket = {entry}
+		local previous = mutations[hash]
 
-		if self.mutations[hash] then
-			for i, list in ipairs(self.mutations_list) do
-				if list == self.mutations[hash] then self.mutations_list[i] = bucket end
+		if previous then
+			for i, other in ipairs(list) do
+				if other == previous then list[i] = bucket end
 			end
 		else
-			table_insert(self.mutations_list, bucket)
+			table_insert(list, bucket)
 		end
 
-		self.mutations[hash] = bucket
+		mutations[hash] = bucket
 	end
 
 	function HashedMutator:GetList()
@@ -1069,9 +1090,7 @@ do -- table
 
 	-- a copy of a table is another table, what is written to it is not written to the table it is a copy of. A table
 	-- that is the same table seen another way, a lens, has the mutator of it instead
-	function HashedMutator.CopyRaw(
-		self--[[#: {mutations = false | Map<|any, {[number] = Mutation, invalidations = number | nil}|>}]]
-	)--[[#: false | Map<|any, {[number] = Mutation, invalidations = number | nil}|>]]
+	function HashedMutator:CopyRaw()--[[#: false | Map<|any, Bucket|>]]
 		if not self.mutations then return false end
 
 		local out = {}
@@ -1090,6 +1109,7 @@ do -- table
 	end
 
 	M.Hashed = HashedMutator.New
+	--[[#type TableMutator = HashedMutator.@SelfArgument]]
 end
 
 return M

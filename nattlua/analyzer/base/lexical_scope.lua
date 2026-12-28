@@ -3,6 +3,7 @@
 --[[#local type { TFunction } = import("~/nattlua/types/function.lua")]]
 -- nodes are any here, as all of the types would be made of the nodes with if they were typed
 --[[#local type Node = any]]
+--[[#local type { MutatorSnapshot } = import("~/nattlua/analyzer/forward.lua")]]
 local ipairs = ipairs
 local pairs = _G.pairs
 local error = error
@@ -46,10 +47,8 @@ local META = class.CreateTemplate("lexical_scope")
 	-- that what comes after it in the scope is not run: a return, a break, a continue or an error in it, or in a scope
 	-- that always runs it
 	ended = boolean,
-	-- the tables that the methods that are running were called on, and what is known of them that Restore gives back,
-	-- as mutator.lua has it
-	receivers = List<|TypeObject|>,
-	receiver_snapshots = List<|false | {mutations = Map<|any, any|>, list = List<|any|>}|>,
+	-- the tables that the methods that are running were called on, and what their mutators had before
+	receivers = List<|{tbl = TypeObject, snapshot = MutatorSnapshot}|>,
 	ParentList = List<|self|>,
 	-- the scope that the function of this scope was called from, see IsUncertainFromScope
 	CallerScope = false | self,
@@ -76,6 +75,8 @@ local META = class.CreateTemplate("lexical_scope")
 --[[#type META.LexicalScope = META.@SelfArgument]]
 -- what is narrowed after an if until the function is done, see narrowing.lua
 --[[#type META.LexicalScope.persistent_narrowing = nil | List<|{obj = TUpvalue, scope = META.LexicalScope}|>]]
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#type LexicalScope = META.LexicalScope]]
 
 do
 	function META:IsUncertain()
@@ -239,9 +240,8 @@ function META:CreateUpvalue(key--[[#: string]], obj--[[#: TypeObject]], env--[[#
 		shadow = self.upvalues[env].map[key]
 	end
 
-	local upvalue = Upvalue(obj, key)
+	local upvalue = Upvalue(obj, key, self)
 	upvalue:SetShadow(shadow or false)
-	upvalue:SetScope(self)
 	table_insert(self.upvalues[env].list, upvalue)
 	self.upvalues[env].map[key] = upvalue
 	upvalue:SetPosition(pos)
@@ -640,7 +640,6 @@ function META.New(parent--[[#: META.LexicalScope | nil]], upvalue_position--[[#:
 		left_function = false,
 		ended = false,
 		receivers = {},
-		receiver_snapshots = {},
 		ParentList = {},
 		CallerScope = false,
 		IfExecution = false,
