@@ -915,7 +915,7 @@ local function apply(
 
 	while copied_roots and #copied_roots > 0 do
 		table.sort(copied_roots, by_depth_of_path)
-		local root = table.remove(copied_roots)
+		local root = assert(table.remove(copied_roots))
 
 		if not done[root] then
 			done[root] = true
@@ -1023,7 +1023,7 @@ function META:ApplyElseCondition(analyzer--[[#: any]], statement--[[#: Nodes["st
 
 	for i = 1, index - 1 do
 		ctx.modeled = true
-		local _, when_false = refinement.Refine(analyzer, ctx, statement.expressions[i], env)
+		local _, when_false = refinement.Refine(analyzer, ctx, assert(statement.expressions[i]), env)
 		env = when_false
 	end
 
@@ -1676,9 +1676,11 @@ do
 
 					-- the values of a world that the operands are not anymore, narrowed after the fact, are not paired
 					for i in ipairs(fact.worlds) do
-						for _, x in ipairs(a[i].Type == "union" and a[i]:GetData() or {a[i]}) do
+						local a, b = assert(a[i]), assert(b[i])
+
+						for _, x in ipairs(a.Type == "union" and a:GetData() or {a}) do
 							if shared.IsValueSubsetOf(x, l) then
-								for _, y in ipairs(b[i].Type == "union" and b[i]:GetData() or {b[i]}) do
+								for _, y in ipairs(b.Type == "union" and b:GetData() or {b}) do
 									if shared.IsValueSubsetOf(y, r) then table_insert(paired, {x, y, i}) end
 								end
 							end
