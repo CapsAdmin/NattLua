@@ -1,8 +1,7 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { TFunction } = import("~/nattlua/types/function.lua")]]
--- nodes are any here, as all of the types would be made of the nodes with if they were typed
---[[#local type Node = any]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { MutatorSnapshot } = import("~/nattlua/analyzer/forward.lua")]]
 local ipairs = ipairs
 local pairs = _G.pairs
