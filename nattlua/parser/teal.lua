@@ -1,4 +1,4 @@
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 
@@ -8,7 +8,12 @@
 --[[#local type { TealType, TealTypeArg } = import("~/nattlua/parser/node.lua")]]
 local table_insert = _G.table.insert
 local ipairs = _G.ipairs
-local record_keywords = {record = true, interface = true, enum = true}
+local assert = _G.assert
+local record_keywords = {
+	record = "record",
+	interface = "interface",
+	enum = "enum",
+}--[[# as Map<|string, "record" | "interface" | "enum"|>]]
 return function(META--[[#: ref any]])
 	-- <A<B>> is lexed as < A < B >>, the first > of >> closes B
 	function META:ExpectTealClosingAngle()
@@ -113,7 +118,7 @@ return function(META--[[#: ref any]])
 
 	function META:ReadTealFunctionType()--[[#: TealType]]
 		self:ExpectToken("function")
-		local typ = {kind = "function"}
+		local typ = {kind = "function", arguments = {}, returns = {}}
 
 		if self:IsToken("<") then typ.typeargs = self:ReadTealTypeArguments() end
 
@@ -123,7 +128,6 @@ return function(META--[[#: ref any]])
 		end
 
 		self:ExpectToken("(")
-		typ.arguments = {}
 
 		if not self:IsToken(")") then
 			for _ = self:GetPosition(), self:GetLength() do
@@ -168,7 +172,6 @@ return function(META--[[#: ref any]])
 		end
 
 		self:ExpectToken(")")
-		typ.returns = {}
 
 		if self:IsToken(":") then
 			self:ExpectToken(":")
@@ -261,7 +264,7 @@ return function(META--[[#: ref any]])
 		return typ
 	end
 
-	function META:NewTealTypeNode(typ--[[#: TealType]], start--[[#: Token]])--[[#: Node]]
+	function META:NewTealTypeNode(typ--[[#: TealType]], start--[[#: Token]])--[[#: Nodes["expression_teal_type"] ]]
 		self.teal_used = true
 		local node = self:StartNode("expression_teal_type")
 		node.teal = typ
@@ -332,9 +335,7 @@ return function(META--[[#: ref any]])
 		return node
 	end
 
-	function META:ReadTealEnumBody(node--[[#: Node]])
-		node.values = {}
-
+	function META:ReadTealEnumBody(node--[[#: Nodes["statement_teal_type"] ]])
 		while not self:IsToken("end") and not self:IsTokenType("end_of_file") do
 			table_insert(node.values, self:ExpectTokenType("string"))
 		end
@@ -342,10 +343,7 @@ return function(META--[[#: ref any]])
 		self:ExpectToken("end")
 	end
 
-	function META:ReadTealRecordBody(node--[[#: Node]])
-		node.items = {}
-		node.interfaces = {}
-
+	function META:ReadTealRecordBody(node--[[#: Nodes["statement_teal_type"] ]])
 		if self:IsToken("<") then node.typeargs = self:ReadTealTypeArguments() end
 
 		if self:IsToken("{") then node.array = self:ReadTealBaseType() end
@@ -387,7 +385,7 @@ return function(META--[[#: ref any]])
 			elseif self:IsTokenType("letter") and record_keywords[self:GetToken():GetValueString()] and not self:IsTokenOffset(":", 1) then
 				local nested = self:StartNode("statement_teal_type")
 				nested.scope = "field"
-				nested.kind = self:ParseToken():GetValueString()
+				nested.kind = assert(record_keywords[self:ParseToken():GetValueString()])
 				nested.name = self:ExpectTokenType("letter"):GetValueString()
 
 				if nested.kind == "enum" then
@@ -431,7 +429,7 @@ return function(META--[[#: ref any]])
 	end
 
 	-- type Name<T> = ..., after the keyword
-	function META:ReadTealTypeDeclaration(node--[[#: Node]])
+	function META:ReadTealTypeDeclaration(node--[[#: Nodes["statement_teal_type"] ]])
 		node.name = self:ExpectTokenType("letter"):GetValueString()
 
 		if self:IsToken("<") then node.typeargs = self:ReadTealTypeArguments() end
@@ -447,7 +445,7 @@ return function(META--[[#: ref any]])
 			node.kind = "require"
 			node.expression = self:ExpectRuntimeExpression(0)
 		elseif self:IsTokenType("letter") and record_keywords[self:GetToken():GetValueString()] then
-			node.kind = self:ParseToken():GetValueString()
+			node.kind = assert(record_keywords[self:ParseToken():GetValueString()])
 
 			if node.kind == "enum" then
 				self:ReadTealEnumBody(node)
@@ -460,7 +458,7 @@ return function(META--[[#: ref any]])
 		end
 	end
 
-	function META:ParseTealMacroexpBody(node--[[#: Node]])--[[#: Node]]
+	function META:ParseTealMacroexpBody(node--[[#: Nodes["statement_teal_macroexp"] ]])--[[#: Nodes["statement_teal_macroexp"] ]]
 		node:SetToken("macroexp", self:ExpectTokenValue("macroexp"))
 
 		if self:IsTokenType("letter") then
@@ -497,21 +495,22 @@ return function(META--[[#: ref any]])
 		self.teal_used = true
 
 		local keyword = self:GetTokenOffset(1)
-		local word = keyword.type == "letter" and keyword:GetValueString()
+		local word = keyword.type == "letter" and keyword:GetValueString() or ""
+		local record_kind = record_keywords[word]
 
-		if (word == "type" or record_keywords[word]) and self:IsTokenTypeOffset("letter", 2) then
+		if (word == "type" or record_kind) and self:IsTokenTypeOffset("letter", 2) then
 			local node = self:StartNode("statement_teal_type")
 			node.scope = scope
 			self:Advance(2)
 
-			if word == "type" then
+			if not record_kind then
 				node.kind = "alias"
 				self:ReadTealTypeDeclaration(node)
 			else
-				node.kind = word
+				node.kind = record_kind
 				node.name = self:ExpectTokenType("letter"):GetValueString()
 
-				if word == "enum" then
+				if record_kind == "enum" then
 					self:ReadTealEnumBody(node)
 				else
 					self:ReadTealRecordBody(node)

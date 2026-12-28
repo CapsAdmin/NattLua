@@ -7,23 +7,59 @@ local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type TealType = deferred]]
 --[[#local type TealTypeArg = {name = string, constraint = TealType | nil}]]
 --[[#local type TealArgument = {name = string | nil, type = TealType, optional = boolean, vararg = boolean}]]
---[[#type TealType = {
-	kind = "nominal" | "array" | "map" | "tuple" | "function" | "union" | "nil" | "table" | "type_list" | "vararg" | "optional" | "nilable",
-	names = List<|string|> | nil,
-	token = Token | nil,
+--[[#local type TealNominalType = {
+	kind = "nominal",
+	names = List<|string|>,
 	args = List<|TealType|> | nil,
-	element = TealType | nil,
-	key = TealType | nil,
-	value = TealType | nil,
-	types = List<|TealType|> | nil,
-	typeargs = List<|TealTypeArg|> | nil,
-	arguments = List<|TealArgument|> | nil,
-	returns = List<|TealType|> | nil,
-	returns_vararg = boolean | nil,
-	any = boolean | nil,
-	type = TealType | nil,
+	token = Token | nil,
 }]]
---[[#local type TealRecordField = {name = string, type = any, metamethod = boolean, macroexp = any}]]
+--[[#local type TealFunctionType = {
+	kind = "function",
+	-- the function type of no signature, which is any function
+	any = boolean | nil,
+	typeargs = List<|TealTypeArg|> | nil,
+	arguments = List<|TealArgument|>,
+	returns = List<|TealType|>,
+	returns_vararg = boolean | nil,
+}]]
+--[[#type TealType = TealNominalType | TealFunctionType | {kind = "array", element = TealType} | {
+	kind = "map",
+	key = TealType,
+	value = TealType,
+} | {kind = "tuple" | "union" | "type_list", types = List<|TealType|>} | {
+	kind = "vararg" | "optional" | "nilable",
+	type = TealType,
+} | {kind = "nil" | "table"}]]
+--[[#local type TealTypeNode = deferred]]
+--[[#local type TealExpressionNode = deferred]]
+--[[#local type TealMacroexpNode = deferred]]
+--[[#local type TealFunctionNode = deferred]]
+--[[#local type TealRecordField = {
+	name = string,
+	type = TealExpressionNode,
+	metamethod = boolean,
+	macroexp = TealMacroexpNode | nil,
+}]]
+-- what a name in a block of Teal is: a declaration in a frame, or a type argument or a module that is required
+-- (local x = require("a.b")), which are done when they are declared
+--[[#local type TealFrame = deferred]]
+--[[#local type TealDeclEntry = {
+	path = string,
+	decl = TealTypeNode,
+	done = boolean,
+	frame = TealFrame,
+	hoist = boolean | nil,
+}]]
+--[[#local type TealEntry = TealDeclEntry | {path = string, module = string | nil, done = true}]]
+--[[#type TealFrame = {
+	names = Map<|string, TealEntry|>,
+	macros = Map<|string, TealMacroexpNode|>,
+	hoists = List<|TealDeclEntry|>,
+	path = string | nil,
+	used = Map<|string, true|> | nil,
+	-- local Errors = type_errors.Errors, the names of what a name is a value of
+	value_paths = Map<|string, List<|string|>|> | nil,
+}]]
 local assert = _G.assert
 local ipairs = _G.ipairs
 local pairs = _G.pairs
@@ -111,7 +147,6 @@ local META = class.CreateTemplate("node")
 -- kinds that a field of another kind is, which are known when all of them are (see below Nodes)
 --[[#local type ValueNode = deferred]]
 --[[#local type BinaryOperatorNode = deferred]]
---[[#local type TealTypeNode = deferred]]
 --[[#local type TableSpreadNode = deferred]]
 --[[#local type CallNode = deferred]]
 --[[#local type TableKeyValueNode = deferred]]
@@ -916,7 +951,7 @@ local all_nodes = {
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
 			left = false--[[# as Node]],
-			right = false--[[# as Node]],
+			right = false--[[# as TealExpressionNode]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -932,12 +967,15 @@ local all_nodes = {
 			name = false--[[# as string]],
 			typeargs = false--[[# as false | List<|TealTypeArg|>]],
 			-- what an alias is, or what require gives
-			type = false--[[# as false | Node]],
+			type = false--[[# as false | TealExpressionNode]],
 			expression = false--[[# as false | Node]],
-			values = false--[[# as false | List<|Token|>]],
+			values = {}--[[# as List<|Token|>]],
 			-- the fields and nested declarations of a record, in order
-			items = false--[[# as false | List<|TealRecordField | TealTypeNode|>]],
-			interfaces = false--[[# as false | List<|TealType|>]],
+			items = {}--[[# as List<|TealRecordField | TealTypeNode|>]],
+			interfaces = {}--[[# as List<|TealType|>]],
+			-- the methods of the record that are functions after it: function R:m()
+			folded = {}--[[# as List<|{name = string, node = TealFunctionNode, is_method = boolean}|>]],
+			entry = false--[[# as false | TealDeclEntry]],
 			array = false--[[# as false | TealType]],
 			where = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
@@ -951,7 +989,7 @@ local all_nodes = {
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
 			name = false--[[# as false | string]],
-			identifiers = false--[[# as List<|Node|>]],
+			identifiers = false--[[# as List<|ValueNode|>]],
 			identifiers_typesystem = false--[[# as false | List<|Node|>]],
 			return_types = false--[[# as false | List<|Node|>]],
 			expression = false--[[# as Node]],
@@ -965,7 +1003,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			left = false--[[# as List<|Node|>]],
+			left = false--[[# as List<|ValueNode|>]],
 			right = false--[[# as false | List<|Node|>]],
 			tokens = false--[[# as any]],
 		}
@@ -2017,8 +2055,9 @@ local all_tokens = {
 
 			if val.Type == "symbol" and val:GetData() == false then
 				val = types.Any()
-			elseif val.Type == "table" and not val:GetMetaTable() and not val:GetContract() then
-				val = flatten(val)
+			elseif val.Type == "table" and not val:GetMetaTable() then
+				-- {} as T is a table that is empty now, the field is a T
+				val = val:GetContract() or flatten(val)
 			end
 
 			flat:Set(field.key, val)
@@ -2060,6 +2099,9 @@ end]]
 --[[#type CallNode = Nodes["expression_postfix_call"] ]]
 --[[#type TableKeyValueNode = Nodes["sub_statement_table_key_value"] ]]
 --[[#type TealTypeNode = Nodes["statement_teal_type"] ]]
+--[[#type TealExpressionNode = Nodes["expression_teal_type"] ]]
+--[[#type TealMacroexpNode = Nodes["statement_teal_macroexp"] ]]
+--[[#type TealFunctionNode = Nodes["statement_function"] ]]
 --[[#type ExpressionKind = NodeKind]]
 --[[#type StatementKind = NodeKind]]
 --[[#type expression = Map<|string, Node|>]]
@@ -2356,7 +2398,12 @@ end
 --[[#type META.Node = Node]]
 --[[#type META.Nodes = Nodes]]
 --[[#type META.TealType = TealType]]
+--[[#type META.TealNominalType = TealNominalType]]
+--[[#type META.TealRecordField = TealRecordField]]
 --[[#type META.TealTypeArg = TealTypeArg]]
+--[[#type META.TealDeclEntry = TealDeclEntry]]
+--[[#type META.TealEntry = TealEntry]]
+--[[#type META.TealFrame = TealFrame]]
 --[[#type META.expression = Map<|string, Node|>]]
 --[[#type META.statement = Map<|string, Node|>]]
 return META
