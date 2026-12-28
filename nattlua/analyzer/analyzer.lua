@@ -22,7 +22,6 @@ local call_operator = require("nattlua.analyzer.operators.call")
 local class = require("nattlua.other.class")
 local tostring = tostring
 local error = error
-local setmetatable = setmetatable
 local ipairs = ipairs
 require("nattlua.types.types").Initialize()
 local META = require("nattlua.analyzer.meta")
@@ -247,7 +246,7 @@ do
 	local Tuple = require("nattlua.types.tuple").Tuple
 	local VarArg = require("nattlua.types.tuple").VarArg
 	local Prefix = require("nattlua.analyzer.operators.prefix").Prefix
-	local Node = require("nattlua.parser.node")
+	local LNumber = require("nattlua.types.number").LNumber
 	local Any = require("nattlua.types.any").Any
 	local error_messages = require("nattlua.error_messages")
 
@@ -283,8 +282,7 @@ do
 			return LookupValue(self, node:GetToken("..."))
 		elseif node.Type == "expression_postfix_operator" then
 			if node.value.sub_type == "++" then
-				local r = self:AnalyzeExpression(node.left)
-				return BinaryCustom(self, setmetatable({value = {value = "+"}}, Node), r, r, "+")
+				return BinaryCustom(self, node, self:AnalyzeExpression(node.left), LNumber(1), "+")
 			end
 		elseif node.Type == "expression_empty_union" then
 			return Union()
