@@ -1,5 +1,6 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 -- the kinds of nodes that make a function
 --[[#local type FunctionNode = Nodes["expression_function"] | Nodes["expression_short_function"] | Nodes["expression_analyzer_function"] | Nodes["expression_type_function"] | Nodes["expression_function_signature"] | Nodes["statement_local_function"] | Nodes["statement_local_analyzer_function"] | Nodes["statement_local_type_function"] | Nodes["statement_function"] | Nodes["statement_analyzer_function"] | Nodes["statement_type_function"] ]]
 local tostring = tostring
@@ -21,11 +22,12 @@ local ipairs = _G.ipairs
 local analyzer_code = require("nattlua.analyzer.base.analyzer_code")
 local assert = _G.assert
 
-local function collect_modifiers(modifiers--[[#: any]])
+local function collect_modifiers(modifiers--[[#: List<|List<|Token|>|>]])--[[#: Map<|string, boolean|>]]
 	local out = {}
 
-	for _, mod in ipairs(modifiers) do
-		out[mod.sub_type] = true
+	for _, tokens in ipairs(modifiers) do
+		-- ref or < ref >
+		out[assert(tokens[2] or tokens[1]):GetValueString()] = true
 	end
 
 	return out

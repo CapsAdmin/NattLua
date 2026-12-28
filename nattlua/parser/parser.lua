@@ -54,9 +54,9 @@ local function starts_statement_or_ends_block(self--[[#: META.@SelfArgument]])--
 	return statement_words[tk.sub_type or ""] == true
 end
 
--- the modifiers are in order and also by their name
-function META:ParseModifiers()--[[#: {[number | string] = any} | nil]]
-	local modifiers--[[#: {[number | string] = any} | nil]]
+-- the modifiers in order, each the tokens of it: ref or < ref >
+function META:ParseModifiers()--[[#: List<|List<|Token|>|> | nil]]
+	local modifiers--[[#: List<|List<|Token|>|> | nil]]
 
 	while
 		self:IsToken("<") and
@@ -69,7 +69,6 @@ function META:ParseModifiers()--[[#: {[number | string] = any} | nil]]
 
 		if not modifiers then modifiers = {} end
 
-		modifiers[tk.value] = tk_left
 		modifiers[#modifiers + 1] = {tk_left, tk, tk_right}
 	end
 
@@ -93,8 +92,7 @@ function META:ParseModifiers()--[[#: {[number | string] = any} | nil]]
 
 			if not modifiers then modifiers = {} end
 
-			modifiers[tk.sub_type] = tk
-			modifiers[#modifiers + 1] = tk
+			modifiers[#modifiers + 1] = {tk}
 			self:Advance(1)
 		else
 			break

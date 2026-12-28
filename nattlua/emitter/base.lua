@@ -2266,13 +2266,9 @@ return function()
 
 	function META:EmitModifiers(node--[[#: Node]])
 		if node.modifiers then
-			for i, mod in ipairs(node.modifiers) do
-				if mod[1] and mod[2] and mod[3] then
-					self:EmitToken(mod[1])
-					self:EmitToken(mod[2])
-					self:EmitToken(mod[3])
-				else
-					self:EmitToken(mod)
+			for _, mod in ipairs(node.modifiers) do
+				for _, token in ipairs(mod) do
+					self:EmitToken(token)
 				end
 
 				self:Whitespace(" ")

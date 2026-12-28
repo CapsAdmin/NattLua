@@ -24,6 +24,7 @@ local type { Token } = import("~/nattlua/lexer/token.lua")]]
 	type = TealType | nil,
 }]]
 --[[#local type TealRecordField = {name = string, type = any, metamethod = boolean, macroexp = any}]]
+local assert = _G.assert
 local ipairs = _G.ipairs
 local pairs = _G.pairs
 local type = _G.type
@@ -92,7 +93,7 @@ local META = class.CreateTemplate("node")
 	standalone_letter = self | boolean | nil,
 	force_upvalue = boolean | nil,
 	teal_optional = boolean | nil,
-	modifiers = any,
+	modifiers = false | nil | List<|List<|Token|>|>,
 	-- the c declarations of the ffi definitions
 	fields = any,
 	strings = any,
@@ -388,7 +389,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			modifiers = false--[[# as false | nil | {[number | string] = Token}]],
+			modifiers = false--[[# as false | nil | List<|List<|Token|>|>]],
 			standalone_letter = false--[[# as boolean | Node]],
 			is_identifier = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
@@ -2084,6 +2085,18 @@ do
 	function META:IsStatement()--[[#: boolean]]
 		return expression_kinds[self.Type] ~= true
 	end
+end
+
+-- whether it is written with a modifier: ref x or x <const>
+function META:HasModifier(name--[[#: string]])--[[#: boolean]]
+	if self.modifiers then
+		for _, tokens in ipairs(self.modifiers) do
+			-- ref or < ref >
+			if assert(tokens[2] or tokens[1]):GetValueString() == name then return true end
+		end
+	end
+
+	return false
 end
 
 function META.GetKinds()--[[#: List<|NodeKind|>]]

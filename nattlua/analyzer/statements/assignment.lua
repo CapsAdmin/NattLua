@@ -442,9 +442,7 @@ return {
 					end
 				end
 
-				if exp_key.modifiers then
-					if exp_key.modifiers.const then immutable = true end
-				end
+				if exp_key:HasModifier("const") then immutable = true end
 
 				-- local assignment: local a = 1
 				local result_upvalue = variables.CreateLocalValue(self, exp_key.value:GetValueString(), val, immutable, exp_key, tuple_sources[left_pos])

@@ -301,14 +301,6 @@ end
 -- arguments are where the parameter types have them
 local infer_type_arguments
 
-local function has_ref_modifier(modifiers--[[#: List<|any|>]])--[[#: boolean]]
-	for _, mod in ipairs(modifiers) do
-		if mod.sub_type == "ref" then return true end
-	end
-
-	return false
-end
-
 do
 	local Boolean = require("nattlua.types.union").Boolean
 	--[[#local type Inference = {placeholders = Map<|TypeObject, string|>, found = Map<|string, TypeObject|>, visited = Map<|TypeObject, Map<|TypeObject, true|>|>}]]
@@ -518,7 +510,7 @@ do
 			local name = identifier.value:GetValueString()
 			local found = state.found[name]
 
-			if found and not (identifier.modifiers and has_ref_modifier(identifier.modifiers)) then
+			if found and not identifier:HasModifier("ref") then
 				state.found[name] = widen(found)
 			end
 		end
@@ -560,7 +552,7 @@ local function resolve_type_arguments(
 				if not ok then error_handling.Error(self, reason) end
 			end
 
-			if not (identifier.modifiers and has_ref_modifier(identifier.modifiers)) then
+			if not identifier:HasModifier("ref") then
 				constraints[name] = constraint
 			end
 		end

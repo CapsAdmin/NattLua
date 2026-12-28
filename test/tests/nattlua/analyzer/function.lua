@@ -1228,3 +1228,14 @@ analyze([[
     local function g(cb: function=(boolean)>(number)) end
     g(f)
 ]], "does not match")
+-- a modifier can be written in < and >
+analyze[[
+	local function f(x: <ref> string)
+		attest.equal(x, "foo")
+	end
+
+	f("foo")
+
+	local type g = function=(x: <ref> string)>(nil)
+	local h: function=(x: <ref> {foo = nil | string})>(nil)
+]]
