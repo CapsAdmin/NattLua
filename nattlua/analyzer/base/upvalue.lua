@@ -23,7 +23,7 @@ local META = class.CreateTemplate("upvalue")
 --[[#local type TUpvalue = META.@SelfArgument]]
 --[[#type META.TUpvalue = TUpvalue]]
 META:GetSet("Value", false--[[# as TypeObject]])
-META:GetSet("Key", false--[[# as false | string]])
+META:GetSet("Key", false--[[# as string]])
 META:IsSet("Immutable", false--[[# as boolean]])
 META:GetSet("Position", 0)
 META:GetSet("Shadow", false--[[# as false | TUpvalue]])
@@ -43,11 +43,7 @@ META:IsSet("FromForLoop", false--[[# as boolean]])
 META:GetSet("DeclaredContract", false--[[# as false | TypeObject]])
 
 function META:__tostring()
-	return "[" .. tostring(self.Scope) .. ":" .. tostring(self.Position) .. ":" .. (
-			self.Key and
-			tostring(self.Key) or
-			"??"
-		) .. ":" .. tostring(self:GetValue()) .. "]"
+	return "[" .. tostring(self.Scope) .. ":" .. tostring(self.Position) .. ":" .. self.Key .. ":" .. tostring(self:GetValue()) .. "]"
 end
 
 function META:GetHashForMutationTracking()
@@ -171,11 +167,11 @@ end
 
 local id = 0
 
-function META.New(obj--[[#: any]])
+function META.New(obj--[[#: TypeObject]], key--[[#: string]])
 	local self = META.NewObject{
 		Type = "upvalue",
 		Value = obj,
-		Key = false,
+		Key = key,
 		FromForLoop = false,
 		DeclaredContract = false,
 		Immutable = false,

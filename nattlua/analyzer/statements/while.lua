@@ -94,7 +94,7 @@ return {
 
 		if refined then self.narrowing:ApplyCondition(self, refined, "while", true, false) end
 
-		local returns = loop_scope:GetNearestFunctionScope().returns
+		local returns = loop_scope:GetNearestFunctionScope():GetOutputSignature()
 		local ended_by_break = false
 		local gave_up = false
 

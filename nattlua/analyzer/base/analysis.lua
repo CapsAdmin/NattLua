@@ -63,7 +63,7 @@ function analysis.AnalyzeRootStatement(
 
 	for _, ret in ipairs(ret) do
 		if #ret.types == 1 then
-			union:AddType(ret.types[1])
+			union:AddType(assert(ret.types[1]))
 		elseif #ret.types == 0 then
 			local tup = Tuple({Nil()})
 			union:AddType(tup)

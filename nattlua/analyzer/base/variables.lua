@@ -27,7 +27,7 @@ local variables = {}
 
 function variables.CreateLocalValue(
 	self--[[#: Analyzer]],
-	key--[[#: TypeObject | string]],
+	key--[[#: string]],
 	obj--[[#: TypeObject]],
 	const--[[#: boolean | nil]],
 	node--[[#: Node | Token | nil]],

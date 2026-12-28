@@ -18,7 +18,7 @@ return {
 		local max_iterations = 32
 		local count = 0
 
-		local returns = loop_scope:GetNearestFunctionScope().returns
+		local returns = loop_scope:GetNearestFunctionScope():GetOutputSignature()
 		local ended_by_return = false
 		local ended_by_break = false
 

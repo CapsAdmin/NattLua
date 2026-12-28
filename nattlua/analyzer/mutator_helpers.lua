@@ -22,13 +22,13 @@ local get_array_length--[[#: function=(any, any)>(any)]]
 function mutator_helpers.GetArrayLengthFromTable(self--[[#: Analyzer]], tbl)
 	local len = get_array_length(self, tbl)
 	local scope = scopes.GetScope(self)
+	local creation_scope = tbl.Type == "table" and tbl:GetCreationScope()
 
 	if
-		tbl.Type == "table" and
+		creation_scope and
 		analyzer_state.IsInUncertainLoop(self, scope) and
 		scope:GetNearestLoopScope().AnyNumberOfTimes and
-		tbl:GetCreationScope() and
-		not scope:GetNearestLoopScope():Contains(tbl:GetCreationScope())
+		not scope:GetNearestLoopScope():Contains(creation_scope)
 	then
 		local literal_len = len.Type == "number" and len:GetData()
 
@@ -142,9 +142,11 @@ function mutator_helpers.MutateTable(
 	local scope = scopes.GetScope(self)
 
 	-- like for an upvalue, narrowing is not a write that is done any number of times, it says what the field is there
+	local creation_scope = tbl:GetCreationScope()
+
 	if
 		analyzer_state.IsInUncertainLoop(self, scope) and
-		tbl:GetCreationScope() and
+		creation_scope and
 		not from_tracking
 	then
 		if
@@ -155,7 +157,7 @@ function mutator_helpers.MutateTable(
 				--[[# as TNumber]]):IsDontWiden()
 			) or
 			-- a table made in the loop is a new one each time around it
-			scope:GetNearestLoopScope():Contains(tbl:GetCreationScope())
+			scope:GetNearestLoopScope():Contains(creation_scope)
 		then
 			val = val:Copy()
 		else

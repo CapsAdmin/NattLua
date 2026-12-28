@@ -394,7 +394,7 @@ function control_flow.AnalyzeStatementsAndCollectOutputSignatures(self--[[#: Ana
 
 	local out = {}
 
-	for i, ret in ipairs(scope:GetOutputSignature()--[[# as List<|any|>]]) do
+	for i, ret in ipairs(scope:GetOutputSignature()) do
 		out[i] = ret
 	end
 
@@ -590,7 +590,7 @@ function control_flow.Return(self--[[#: Analyzer]], node--[[#: Node]], types--[[
 
 	if not thrown then
 		scope:CollectOutputSignatures(node, types)
-	elseif not function_scope.returns[1] then
+	elseif not function_scope:GetOutputSignature()[1] then
 		-- it always throws, a function that returns in some other way does not
 			scope.throws = true
 	end

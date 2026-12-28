@@ -45,8 +45,8 @@ local function pop_receiver_contracts(self--[[#: Analyzer]])
 
 	-- the last one that was given is the first to be given back, as the same table can be given more than once
 	for i = #env.receivers, 1, -1 do
-		local arg = env.receivers[i]
-		local contract = arg:GetContract()
+		local arg = env.receivers[i]--[[# as TTable]]
+		local contract = assert(arg:GetContract())
 		arg:PopContract()
 
 		if arg.mutator:HasWrites() then

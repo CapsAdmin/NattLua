@@ -39,7 +39,7 @@ local META = class.CreateTemplate("analyzer")
 }]]
 --[[#local type BreakState = {
 	break_scope = LexicalScope,
-	loop_scope = LexicalScope | nil,
+	loop_scope = LexicalScope,
 	is_certain = boolean,
 	is_uncertain = boolean,
 }]]

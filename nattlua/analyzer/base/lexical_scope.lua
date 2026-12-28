@@ -1,3 +1,8 @@
+--[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
+--[[#local type { TFunction } = import("~/nattlua/types/function.lua")]]
+-- nodes are any here, as all of the types would be made of the nodes with if they were typed
+--[[#local type Node = any]]
 local ipairs = ipairs
 local pairs = _G.pairs
 local error = error
@@ -12,43 +17,45 @@ local class = require("nattlua.other.class")
 local Upvalue = require("nattlua.analyzer.base.upvalue").New
 local shared = require("nattlua.types.shared")
 local META = class.CreateTemplate("lexical_scope")
--- scopes refer to each other, which a type declared here can't, so those are any
 --[[#type META.@Name = "LexicalScope"]]
 --[[#type META.@SelfArgument = {
-	obj = any,
-	CachedLoopScope = any,
-	CachedFunctionScope = any,
-	CachedConditionalScope = any,
+	-- the function that it is the scope of a call of
+	obj = false | nil | TFunction,
+	CachedLoopScope = false | self,
+	CachedFunctionScope = false | self,
+	CachedConditionalScope = false | self,
 	upvalue_position = number,
 	uncertain_function_return = boolean,
-	persistent_narrowing = nil | List<|any|>,
-	loop_iteration = any,
-	returns = false | List<|{node = any, types = any}|>,
-	statement = any,
-	node = any,
+	loop_iteration = false | number,
+	returns = false | List<|{node = Node, types = List<|TypeObject|>}|>,
+	statement = false | Node,
+	node = false | Node,
+	-- it is made of scopes and can't be imported here
 	analyzer = any,
 	missing_return = boolean,
-	lua_silent_error = boolean,
+	-- the scopes that threw an error out of this function
+	lua_silent_error = false | List<|self|>,
 	-- that an error can be thrown out of this function, by it or by one it calls. It is only what pcall gives that
 	-- depends on it, lua_silent_error is what says that code is not reached
 	can_throw = boolean,
 	certain_return = boolean,
 	-- the loop that a break in this scope, or in one that always runs it, left
-	broke_out_of = any,
+	broke_out_of = false | self,
 	-- that a return, an error or a loop that never ends in this scope, or in one that always runs it, left the function
 	left_function = boolean,
 	-- that what comes after it in the scope is not run: a return, a break, a continue or an error in it, or in a scope
 	-- that always runs it
 	ended = boolean,
-	receivers = List<|any|>,
-	receiver_snapshots = List<|any|>,
-	ParentList = List<|any|>,
+	-- the tables that the methods that are running were called on, and what was written to them before
+	receivers = List<|TypeObject|>,
+	receiver_snapshots = List<|Map<|any, any|>|>,
+	ParentList = List<|self|>,
 	-- the scope that the function of this scope was called from, see IsUncertainFromScope
-	CallerScope = any,
+	CallerScope = false | self,
 	-- GetNextFlowScope, false when there is none and nil before it is asked for
-	next_flow_scope = any,
+	next_flow_scope = nil | false | self,
 	-- the same for the scopes of one time an if is run, see IsSameIfExecution
-	IfExecution = any,
+	IfExecution = false | {},
 	-- the scope a function that is not called is analyzed in, at the end (CrawlFunctionWithoutOrigin)
 	UncalledFunctionScope = boolean,
 	-- a function scope of a call that its function is analyzed for, which what is known where it is called holds in
@@ -57,15 +64,17 @@ local META = class.CreateTemplate("lexical_scope")
 	AnyNumberOfTimes = boolean,
 	-- where the variables of the time around a loop that is analyzed start, see scopes.StartNextPass
 	pass_position = number,
-	ParentMap = Map<|any, any|>,
-	Root = any,
+	ParentMap = Map<|self, self|>,
+	Root = false | self,
 	throws = boolean,
 	upvalues = {
-		runtime = {list = List<|any|>, map = Map<|any, any|>},
-		typesystem = {list = List<|any|>, map = Map<|any, any|>},
+		runtime = {list = List<|TUpvalue|>, map = Map<|string, TUpvalue|>},
+		typesystem = {list = List<|TUpvalue|>, map = Map<|string, TUpvalue|>},
 	},
 }]]
 --[[#type META.LexicalScope = META.@SelfArgument]]
+-- what is narrowed after an if until the function is done, see narrowing.lua
+--[[#type META.LexicalScope.persistent_narrowing = nil | List<|{obj = TUpvalue, scope = META.LexicalScope}|>]]
 
 do
 	function META:IsUncertain()
@@ -90,9 +99,9 @@ end
 
 META:IsSet("ConditionalScope", false--[[# as boolean]])
 META:GetSet("Parent", false--[[# as false | META.LexicalScope]])
-META:GetSet("Children", {}--[[# as List<|any|>]])
+META:GetSet("Children", {}--[[# as List<|META.LexicalScope|>]])
 
-function META:SetParent(parent--[[#: any]])
+function META:SetParent(parent--[[#: false | META.LexicalScope]])
 	self.Parent = parent
 
 	if parent then table_insert(parent:GetChildren(), self) end
@@ -119,7 +128,7 @@ function META:BuildParentCache()
 end
 
 -- what comes after in this scope is not run, and in the scopes around it up to until that always run it
-function META:End(until_scope--[[#: any]])
+function META:End(until_scope--[[#: META.LexicalScope]])
 	for _, scope in ipairs(self.ParentList) do
 		if scope == until_scope then break end
 
@@ -129,7 +138,7 @@ function META:End(until_scope--[[#: any]])
 	end
 end
 
-function META:Contains(scope--[[#: any]])
+function META:Contains(scope--[[#: META.LexicalScope]])
 	return scope.ParentMap[self] ~= nil
 end
 
@@ -137,12 +146,12 @@ end
 -- the place the function was called from, as the parents of a function scope are where the function was made.
 -- This is the scope that the function this scope is in was called from, the next of them
 -- The parents of a scope and their CallerScope (set when a function scope is made) do not change, so it is found once.
-function META:GetNextFlowScope()--[[#: any]]
-	local next = self.next_flow_scope
+function META:GetNextFlowScope()--[[#: false | META.LexicalScope]]
+	local known = self.next_flow_scope
 
-	if next ~= nil then return next end
+	if known ~= nil then return known end
 
-	next = false
+	local next = false--[[# as false | META.LexicalScope]]
 
 	for _, scope in ipairs(self.ParentList) do
 		if scope.CallerScope then
@@ -157,15 +166,17 @@ function META:GetNextFlowScope()--[[#: any]]
 end
 
 -- like Contains, but through the calls of functions, see GetNextFlowScope
-function META:FlowContains(scope--[[#: any]])
+function META:FlowContains(scope--[[#: META.LexicalScope]])
 	local current = scope
 
 	for _ = 1, 1000 do
 		if current.ParentMap[self] ~= nil then return true end
 
-		current = current:GetNextFlowScope()
+		local next = current:GetNextFlowScope()
 
-		if not current then return false end
+		if not next then return false end
+
+		current = next
 	end
 
 	return false
@@ -175,7 +186,7 @@ function META:GetRoot()
 	return self.Root
 end
 
-function META:FindUpvalue(key--[[#: any]], env--[[#: "runtime" | "typesystem"]])
+function META:FindUpvalue(key--[[#: string | TypeObject]], env--[[#: "runtime" | "typesystem"]])--[[#: TUpvalue | nil]]
 	if type(key) == "table" and key.Type == "string" and key:IsLiteral() then
 		key = key:GetData()
 	end
@@ -220,15 +231,14 @@ end
 
 local pos = 0
 
-function META:CreateUpvalue(key--[[#: any]], obj--[[#: any]], env--[[#: "runtime" | "typesystem"]])
+function META:CreateUpvalue(key--[[#: string]], obj--[[#: TypeObject]], env--[[#: "runtime" | "typesystem"]])--[[#: TUpvalue]]
 	local shadow
 
 	if env == "runtime" and key ~= "..." then
 		shadow = self.upvalues[env].map[key]
 	end
 
-	local upvalue = Upvalue(obj)
-	upvalue:SetKey(key)
+	local upvalue = Upvalue(obj, key)
 	upvalue:SetShadow(shadow or false)
 	upvalue:SetScope(self)
 	table_insert(self.upvalues[env].list, upvalue)
@@ -294,7 +304,7 @@ META:IsSet("LoopScope", false--[[# as boolean]])
 -- the scope that the condition of an elseif is looked at in, it is not one of the branches that the if goes to
 META:IsSet("ConditionScope", false--[[# as boolean]])
 
-function META:SetStatement(statement--[[#: any]])
+function META:SetStatement(statement--[[#: Node]])
 	self.statement = statement
 end
 
@@ -310,7 +320,7 @@ function META:GetStatementType()
 	return self.statement and self.statement.Type
 end
 
-function META.BelongsToIfStatement(a--[[#: any]], b--[[#: any]])
+function META.BelongsToIfStatement(a--[[#: META.LexicalScope]], b--[[#: META.LexicalScope]])
 	if not a.statement or not b.statement then return false end
 
 	local yes = a:GetStatementType() == "statement_if" and
@@ -329,7 +339,7 @@ end
 -- Whether the scopes are of the same time an if is run, its branches and the conditions of its elseifs. The same if in
 -- another iteration of a loop, or in another call of the function it is in, is run again. BelongsToIfStatement is
 -- the same if statement
-function META.IsSameIfExecution(a--[[#: any]], b--[[#: any]])
+function META.IsSameIfExecution(a--[[#: META.LexicalScope]], b--[[#: META.LexicalScope]])
 	return a.IfExecution ~= false and a.IfExecution == b.IfExecution
 end
 
@@ -352,7 +362,7 @@ end
 
 do
 	-- the analyzer tells what the node was last analyzed as, which is the function that is called
-	function META:MakeFunctionScope(node--[[#: any]], analyzer--[[#: any]])
+	function META:MakeFunctionScope(node--[[#: Node]], analyzer--[[#: any]])
 		self.returns = {}
 		self.node = node
 		self.analyzer = analyzer
@@ -360,7 +370,7 @@ do
 
 	-- what the node of the function scope was last analyzed as, see node_results.GetLastAssociatedType. That file is
 	-- not required here, what it imports imports this file
-	function META:GetAnalyzedFunction()--[[#: any]]
+	function META:GetAnalyzedFunction()--[[#: TypeObject | nil]]
 		if not self.node then return nil end
 
 		local types = self.analyzer.node_types[self.node]
@@ -371,11 +381,11 @@ do
 	end
 
 	function META:IsFunctionScope()
-		return self.returns ~= nil
+		return self.returns ~= false
 	end
 
-	function META:CollectOutputSignatures(node--[[#: any]], types--[[#: any]])
-		table.insert(self:GetNearestFunctionScope().returns, {node = node, types = types})
+	function META:CollectOutputSignatures(node--[[#: Node]], types--[[#: List<|TypeObject|>]])
+		table.insert(self:GetNearestFunctionScope():GetOutputSignature(), {node = node, types = types})
 	end
 
 	function META:DidCertainReturn()
@@ -404,7 +414,7 @@ do
 		return self:GetNearestFunctionScope().uncertain_function_return == true
 	end
 
-	function META:GetNearestFunctionScope()--[[#: any]]
+	function META:GetNearestFunctionScope()--[[#: META.LexicalScope]]
 		-- it is made a function scope after it is made, and what was found before that is another scope
 		if self.returns then return self end
 
@@ -421,7 +431,7 @@ do
 		return self
 	end
 
-	function META:GetNearestLoopScope()--[[#: any]]
+	function META:GetNearestLoopScope()--[[#: META.LexicalScope]]
 		if self.CachedLoopScope then return self.CachedLoopScope end
 
 		for _, scope in ipairs(self.ParentList) do
@@ -435,19 +445,20 @@ do
 		return self
 	end
 
+	-- what each return of the function scope gives
 	function META:GetOutputSignature()
-		return self.returns
+		return assert(self.returns)
 	end
 
 	function META:ClearCertainOutputSignatures()
 		self.returns = {}
 	end
 
-	function META:IsCertainFromScope(from--[[#: any]])
+	function META:IsCertainFromScope(from--[[#: META.LexicalScope]])
 		return not self:IsUncertainFromScope(from)
 	end
 
-	function META:IsUncertainFromScope(from--[[#: any]])
+	function META:IsUncertainFromScope(from--[[#: META.LexicalScope]])
 		if from == self then return false end
 
 		if self:BelongsToIfStatement(from) then return true end
@@ -475,14 +486,14 @@ do
 		return false
 	end
 
-	function META:IsFlowCertainFromScope(from--[[#: any]])
+	function META:IsFlowCertainFromScope(from--[[#: META.LexicalScope]])
 		return not self:IsFlowUncertainFromScope(from)
 	end
 
 	-- Like IsUncertainFromScope, but for what a value is when it is read in from. What is done in a function is
 	-- done where the function is called, which can be in an if, and the parents of a function scope are where the
 	-- function was made. See GetFlowParentList
-	function META:IsFlowUncertainFromScope(from--[[#: any]])
+	function META:IsFlowUncertainFromScope(from--[[#: META.LexicalScope]])
 		if from == self then return false end
 
 		if self:IsSameIfExecution(from) then return true end
@@ -565,7 +576,7 @@ function META:DumpScope()
 	return table.concat(s, "\n")
 end
 
-function META:FindUnusedUpvalues(unused--[[#: List<|any|> | nil]])
+function META:FindUnusedUpvalues(unused--[[#: List<|TUpvalue|> | nil]])--[[#: List<|TUpvalue|>]]
 	-- the ones of the typesystem are not emitted, so they do not matter
 	unused = unused or {}
 
@@ -587,7 +598,7 @@ function META:FindUnusedUpvalues(unused--[[#: List<|any|> | nil]])
 end
 
 function META:GetAllVisibleUpvalues()
-	local upvalues--[[#: Map<|any, any|>]] = {}
+	local upvalues--[[#: Map<|string, TUpvalue|>]] = {}
 
 	for _, scope in ipairs(self.ParentList) do
 		for _, upvalue in ipairs(scope.upvalues.runtime.list) do
@@ -606,7 +617,7 @@ function META:GetAllVisibleUpvalues()
 	return upvalues
 end
 
-function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj--[[#: any]])
+function META.New(parent--[[#: META.LexicalScope | nil]], upvalue_position--[[#: number | nil]], obj--[[#: TFunction | nil]])--[[#: META.LexicalScope]]
 	local scope = META.NewObject{
 		obj = obj,
 		CachedLoopScope = false,
