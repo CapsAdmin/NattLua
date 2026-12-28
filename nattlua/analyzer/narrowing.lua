@@ -1640,8 +1640,11 @@ end
 
 -- what z = x + y is of what x and y are in the refinement, nil when the operator can't tell
 function arithmetic(analyzer--[[#: Analyzer]], ctx--[[#: Context]], env--[[#: Refinement]], derived--[[#: Derived]])--[[#: TypeObject | nil]]
-	local a = refinement.IsPath(derived.left) and refinement.TypeOf(ctx, env, derived.left) or derived.left
-	local b = refinement.IsPath(derived.right) and refinement.TypeOf(ctx, env, derived.right) or derived.right
+	local a, b = derived.left, derived.right
+
+	if refinement.IsPath(a) then a = refinement.TypeOf(ctx, env, a) end
+
+	if refinement.IsPath(b) then b = refinement.TypeOf(ctx, env, b) end
 
 	if not a or not b then return nil end
 
