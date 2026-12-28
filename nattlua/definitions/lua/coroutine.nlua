@@ -16,7 +16,7 @@ analyzer function coroutine.yield(...: any)
 end
 
 analyzer function coroutine.resume(thread: any, ...: ...any)
-	if thread.Type == "any" then
+	if thread.Type == "any" or thread.Type == "union" and thread:HasType("any") then
 		return types.Tuple{types.Boolean(true), types.Any()}
 	end
 

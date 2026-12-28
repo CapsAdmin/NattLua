@@ -14,3 +14,10 @@ analyze[[
     
     func(1)
 ]]
+analyze[[
+    -- what can be any can be a coroutine
+    local co = _ as any | {}
+    local ok, value = coroutine.resume(co)
+    attest.equal(ok, _ as boolean)
+    attest.equal(value, _ as any)
+]]
