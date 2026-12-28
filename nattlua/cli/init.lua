@@ -337,7 +337,7 @@ config.commands["infer"] = {
 
 			if not ok then error(err, 0) end
 
-			local inferences = parameter_inference.New(cmp.analyzer):InferFile(cmp.SyntaxTree)
+			local inferences = parameter_inference.New(assert(cmp.analyzer)):InferFile(cmp.SyntaxTree)
 
 			for _, inference in ipairs(inferences) do
 				local data = cmp.Code:SubPosToLineChar(inference.parameter:GetStartStop())

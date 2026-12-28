@@ -468,8 +468,10 @@ do
 				end
 			end
 
-			if from_calls and from_calls:GetData()[1] then
-				obj = from_calls:GetData()[2] and from_calls or from_calls:GetData()[1]
+			local first = from_calls and from_calls:GetData()[1]
+
+			if from_calls and first then
+				obj = from_calls:GetData()[2] and from_calls or first
 				table.insert(result.reasons, "given by the calls")
 			end
 		end

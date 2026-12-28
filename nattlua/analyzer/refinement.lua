@@ -45,7 +45,7 @@ local Boolean = require("nattlua.types.union").Boolean
 --[[#local type Refinement = Map<|any, any|>]]
 -- where a refinement gets what a variable is when it has no path for it, and what a field of a table is
 --[[#local type Context = {
-	variable = function=(self, TUpvalue)>(TypeObject | nil),
+	variable = function=(self, TUpvalue | TypeObject)>(TypeObject | nil),
 	field = function=(self, TypeObject, TypeObject)>(TypeObject | nil),
 	analyzer = any,
 	scope = any,

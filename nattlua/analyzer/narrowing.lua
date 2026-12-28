@@ -1,5 +1,6 @@
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { Refinement, Path, Context } = import("~/nattlua/analyzer/refinement.lua")]]
 --[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
 -- The narrowing of the analyzer: what the refinements of refinement.lua say of the paths in conditions is written as
@@ -931,13 +932,16 @@ local function apply(
 				narrowed = narrowed:Simplify()
 
 				if not root.parent then
+					-- the root of a global is a table, which is not copied (see copy_member)
+					local upvalue = root.upvalue--[[# as TUpvalue]]
+
 					if after then
-						mutator_helpers.MutateUpvalue(analyzer, root.upvalue, narrowed, false, true)
+						mutator_helpers.MutateUpvalue(analyzer, upvalue, narrowed, false, true)
 						local function_scope = scopes.GetScope(analyzer):GetNearestFunctionScope()
 						function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
 						table_insert(function_scope.persistent_narrowing, {obj = root.upvalue, scope = scopes.GetScope(analyzer)})
 					else
-						mutator_helpers.MutateUpvalue(analyzer, root.upvalue, narrowed, true)
+						mutator_helpers.MutateUpvalue(analyzer, upvalue, narrowed, true)
 					end
 				else
 					local above = refinement.TypeOf(state.ctx, env, root.parent)
@@ -1710,7 +1714,10 @@ function META:Correlate(analyzer--[[#: any]], ctx--[[#: Context]], env--[[#: Ref
 	local scope = scopes.GetScope(analyzer)
 	local done = {}
 	local seen = {}
-	local pending = roots_of(env[refinement.WORLDS] or {}, roots_of({env}, {}))
+	local pending = roots_of(
+		(env[refinement.WORLDS]--[[# as nil | List<|Refinement|>]]) or {},
+		roots_of({env}, {})
+	)
 
 	-- what a fact narrows of a variable narrows what other facts of it say (b = a + 1 after a = x + y)
 	while next(pending) do
