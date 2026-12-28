@@ -1347,7 +1347,6 @@ return function(META--[[#: ref any]])
 				self.config.working_directory,
 				self.config.file_path
 			)
-			self.imported = self.imported or {}
 			local key = "DATA_" .. node.path
 			node.key = key
 			local root_node = assert(self.config.root_statement_override or self.RootStatement, "parsed outside of a root")

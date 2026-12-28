@@ -41,11 +41,7 @@ return function()
 		-- Teal syntax was parsed, which nattlua/parser/teal_translate.lua makes NattLua of
 		teal_used = boolean,
 		dont_hoist_next_import = any,
-		imported = any,
-		statement_count = any,
 		dollar_signs = any,
-		value = any,
-		context_values = any,
 		OnPreCreateNode = function=(self: any, node: any)>(),
 		OnError = function=(
 			self: any,
@@ -91,14 +87,11 @@ return function()
 				TealCompat = config and config.teal or false,
 				teal_used = false,
 				dont_hoist_next_import = false,
-				imported = false,
-				statement_count = false,
 				check_count = 0,
 				start_time = false,
 				last_checkpoint_count = 0,
 				last_checkpoint_time = false,
 				dollar_signs = false,
-				value = false,
 				-- the values of the contexts are made when it is made, they are here for what it is
 				context_values = {},
 				context_ref = {},
@@ -513,44 +506,37 @@ return function()
 
 			if not node then break end
 
-			if node.Type then
-				i = i + 1
-				out[i] = node
+			i = i + 1
+			out[i] = node
 
-				if node.Type == "statement_goto_label" then
-					block.labels[node:GetToken("identifier"):GetValueString()] = true
-				elseif node.Type == "statement_goto" then
-					table.insert(block.gotos, node)
-				elseif node.Type == "statement_return" then
-					-- the return can end with a ;
-					if self:IsToken(";") then
-						local semicolon = assert(self:ParseStatement())
-						i = i + 1
-						out[i] = semicolon
-					end
-
-					local next_token = self:GetToken()
-
-					if
-						next_token and
-						next_token.type ~= "end_of_file" and
-						not (
-							condition and
-							condition(next_token)
-						)
-						and
-						not (
-							next_token.type == "letter" and
-							block_end[next_token.sub_type or ""]
-						)
-					then
-						self:Error("$1 has to be the last statement of a block", node:GetToken("return"), self:GetTokenOffset(-1), "return")
-					end
-				end
-			else
-				for _, v in ipairs(node) do
+			if node.Type == "statement_goto_label" then
+				block.labels[node:GetToken("identifier"):GetValueString()] = true
+			elseif node.Type == "statement_goto" then
+				table.insert(block.gotos, node)
+			elseif node.Type == "statement_return" then
+				-- the return can end with a ;
+				if self:IsToken(";") then
+					local semicolon = assert(self:ParseStatement())
 					i = i + 1
-					out[i] = v
+					out[i] = semicolon
+				end
+
+				local next_token = self:GetToken()
+
+				if
+					next_token and
+					next_token.type ~= "end_of_file" and
+					not (
+						condition and
+						condition(next_token)
+					)
+					and
+					not (
+						next_token.type == "letter" and
+						block_end[next_token.sub_type or ""]
+					)
+				then
+					self:Error("$1 has to be the last statement of a block", node:GetToken("return"), self:GetTokenOffset(-1), "return")
 				end
 			end
 		end
