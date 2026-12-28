@@ -292,7 +292,7 @@ local function index_table(
 		end
 
 		-- a value of what the field is declared as, and not the tables that are declared
-		if val.Type == "union" or val.Type == "deferred" then
+		if val.Type == "union" or val.Type == "deferred" or val.Type == "table" then
 			local made = type_values.NewValueOfType(analyzer, val)
 
 			if made ~= val then

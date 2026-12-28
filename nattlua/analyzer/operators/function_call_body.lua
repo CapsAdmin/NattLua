@@ -981,15 +981,6 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					end
 
 					if self_arg_contract then
-						-- make @SelfArgument accessible from the contract itself
-						-- so that self.@SelfArgument works in typesystem blocks. A self argument that is one of
-						-- several tables is that for each of them
-						for _, contract in ipairs(self_arg_contract.Type == "union" and self_arg_contract:GetData() or {self_arg_contract}) do
-							if contract.Type == "table" and not contract:GetSelfArgument() then
-								contract:SetSelfArgument(contract)
-							end
-						end
-
 						current_environment.PushAnalyzerEnvironment(self, "typesystem")
 						variables.CreateLocalValue(self, "self", self_arg_contract)
 						current_environment.PopAnalyzerEnvironment(self)

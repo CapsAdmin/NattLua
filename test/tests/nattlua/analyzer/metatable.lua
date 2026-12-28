@@ -3282,3 +3282,75 @@ analyze(
 	"1 does not match"
 )
 
+-- what a method writes to a table in self is not written to the type of it
+analyze[[
+	local type Fact = {dead = boolean}
+	local META = {}
+	META.__index = META
+	type META.@SelfArgument = {
+		one = Fact,
+		maybe = nil | Fact,
+		list = List<|Fact|>,
+		lists = Map<|string, List<|Fact|>|>,
+		@MetaTable = META,
+	}
+
+	function META:One()
+		self.one.dead = true
+		attest.equal(self.one.dead, true)
+	end
+
+	function META:Maybe()
+		local fact = self.maybe
+
+		if fact then fact.dead = true end
+	end
+
+	function META:Index(i: number)
+		local fact = self.list[i]
+
+		if fact then fact.dead = true end
+	end
+
+	function META:Lists(key: string)
+		local list = self.lists[key]
+
+		if list then for _, fact in ipairs(list) do
+			fact.dead = true
+		end end
+	end
+
+	function META:New()
+		local new: Fact = {dead = false}
+		self.one = {dead = false}
+		attest.equal(self.one.dead, false)
+		return new
+	end
+]]
+
+-- a class that a function gives has a self argument of its own, also when a method of it was analyzed before
+analyze[[
+	local function base()
+		local META = {}
+		META.__index = META
+		type META.@SelfArgument = {foo = number, @MetaTable = META}
+
+		function META:Foo()
+			return self.foo
+		end
+
+		return META
+	end
+
+	local META = base()
+	type META.@SelfArgument.bar = nil | string
+
+	function META:Bar()
+		self.bar = "x"
+		return self.foo
+	end
+
+	local OTHER = base()
+	attest.equal<|OTHER.@SelfArgument.foo, number|>
+	attest.equal<|META.@SelfArgument.bar, nil | string|>
+]]

@@ -457,3 +457,25 @@ analyze[[
 
 	attest.equal(acc, _ as false | {})
 ]]
+
+-- what is written to a value of a list or a map is not written to the type it is declared as
+analyze[[
+	local type Fact = {dead = boolean}
+	local list: List<|Fact|> = {}
+	local map: Map<|string, Fact|> = {}
+
+	for _, fact in ipairs(list) do
+		fact.dead = true
+	end
+
+	for _, fact in pairs(map) do
+		fact.dead = true
+	end
+
+	local _, fact = next(map)
+
+	if fact then fact.dead = true end
+
+	local new: Fact = {dead = false}
+	attest.equal<|Fact, {dead = boolean}|>
+]]

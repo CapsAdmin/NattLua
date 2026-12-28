@@ -107,8 +107,18 @@ analyzer function next(t: Map<|any, any|>, k: any)
 				v:AddType(kv)
 			else
 				k:AddType(kv.key)
-				-- a value of what is declared, not the class types it is made of
-				v:AddType(current_environment.IsRuntime(analyzer) and type_values.ValueOfDeclaredType(analyzer, kv.val) or kv.val)
+				local val = kv.val
+
+				if current_environment.IsRuntime(analyzer) then
+					-- a value of what is declared, not the types it is made of, which a write to it would change
+					if contract then
+						val = type_values.NewValueOfType(analyzer, val)
+					else
+						val = type_values.ValueOfDeclaredType(analyzer, val)
+					end
+				end
+
+				v:AddType(val)
 			end
 		end
 	end
@@ -175,7 +185,12 @@ analyzer function ipairs(tbl: AnyList)
 		for _, kv in ipairs((tbl:GetContract() or tbl):GetData()) do
 			if kv.key:IsNumeric() then
 				keys:AddType(kv.key)
-				vals:AddType(kv.val)
+				vals:AddType(
+					tbl:GetContract() and
+						current_environment.IsRuntime(analyzer) and
+						type_values.NewValueOfType(analyzer, kv.val) or
+						kv.val
+				)
 			end
 		end
 

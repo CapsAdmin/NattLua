@@ -54,6 +54,22 @@ META:GetSet("SelfArgument", nil--[[# as any]])
 function META:SetSelfArgument(self_argument--[[#: any]])
 	self.SelfArgument = self_argument
 
+	-- it is the self argument of itself too, for self.@SelfArgument in the methods and for IsClassType. One that is a
+	-- union is that for each of its tables
+	for _, member in ipairs(
+		self_argument and
+			(
+				self_argument.Type == "union" and
+				self_argument:GetData() or
+				{self_argument}
+			) or
+			{}
+	) do
+		if member.Type == "table" and not member:GetSelfArgument() then
+			member.SelfArgument = member
+		end
+	end
+
 	-- a self argument made with & from another class's starts with that class as its metatable, and one that is
 	-- shared by two classes belongs to the last that set it
 	if self_argument and self_argument ~= self and self_argument.Type == "table" then
@@ -1327,7 +1343,8 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 
 	-- the metatable is also copied if it is part of what is copied, as it is for a class and the self type of it
 	copy.MetaTable = self.MetaTable and map[self.MetaTable] or self.MetaTable
-	copy.Contract = self.Contract
+	-- one that is its own contract (@Contract = self) still is
+	copy.Contract = self.Contract == self and copy or self.Contract
 	copy.ReadOnlyKeys = self.ReadOnlyKeys
 	copy.AnalyzerEnvironment = self.AnalyzerEnvironment
 	copy.mutator:Set(self.mutator:CopyRaw())
@@ -1362,9 +1379,10 @@ function META:ShallowCopy()--[[#: TTable]]
 	return self:Copy(map)
 end
 
-function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TTable]]
-	-- what a call gives of a class type is a value of it, and not a copy of all the types the class is made of
-	if self:IsClassType() then return self:NewInstance() end
+function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]], of_class--[[#: boolean | nil]])--[[#: TTable]]
+	-- what a call gives of a class type is a value of it, and not a copy of all the types the class is made of. The
+	-- class itself has its self argument copied with it (of_class), which more fields can be declared in
+	if not of_class and self:IsClassType() then return self:NewInstance() end
 
 	map = map or {}
 	local existing = map[self]
@@ -1417,7 +1435,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TTable]]
 
 	-- the metatable is also copied if it is part of what is copied, as it is for a class and the self type of it
 	copy.MetaTable = self.MetaTable and map[self.MetaTable] or self.MetaTable
-	copy.Contract = self.Contract
+	copy.Contract = self.Contract == self and copy or self.Contract
 	copy.ReadOnlyKeys = self.ReadOnlyKeys
 	copy.AnalyzerEnvironment = self.AnalyzerEnvironment
 	copy.mutator:Set(self.mutator:CopyRaw())
@@ -1431,7 +1449,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TTable]]
 	copy.NullPointer = self.NullPointer
 
 	if self:GetSelfArgument() then
-		copy.SelfArgument = self.SelfArgument:CopyForReturn(map)
+		copy.SelfArgument = self.SelfArgument:CopyForReturn(map, true)
 	end
 
 	return copy
@@ -1635,7 +1653,10 @@ do
 				-- a field of a value of a type is a value of the field's type, which is this table's own
 				local of_type = contract and
 					contract ~= owner and
-					(self:GetAnalyzerEnvironment() == "runtime" or owner.is_value_of_type)
+					(self:GetAnalyzerEnvironment() == "runtime" or owner.is_value_of_type) or
+					-- self in a method is the class type, what is written to a table in it is not written to the type
+					owner:IsClassType() and
+					owner:GetAnalyzerEnvironment() == "typesystem"
 
 				-- a table that has no contract has the entry of a wide key, [string] = 1, if it
 				-- was set for some key, a variable that is a string might not be that key. Get says that
