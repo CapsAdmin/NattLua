@@ -247,3 +247,17 @@ analyze[[
         attest.equal(bit.bswap(b), _ as uint64_t)
     end
 ]]
+
+-- a cdata is a value like others to a list
+analyze[[
+    local list = {}
+    table.insert(list, 1LL)
+    attest.equal(list[1], 1LL)
+    local function f(typed: List<|int64_t|>, x: int64_t)
+        table.insert(typed, x)
+    end
+]]
+analyze([[
+    local typed: List<|int64_t|> = {}
+    table.insert(typed, 1)
+]], "1 does not match")

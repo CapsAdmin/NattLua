@@ -10,7 +10,6 @@ type thread = AnyTable
 type max = 1.7976931348623157e308
 type LiteralNumber = -inf .. inf | nan
 type LiteralString = $".*"
-type AllTypesUnion = boolean | nil | number | string | AnyTable | AnyFunction
 -- aliases
 type Table = AnyTable
 type Function = AnyFunction
@@ -427,3 +426,4 @@ end)()
 -- the integers of the ffi, which are cdata and not numbers: 42LL, ffi.new("int64_t")
 type int64_t = 0x8000000000000000LL .. 0x7fffffffffffffffLL
 type uint64_t = 0ULL .. 0xffffffffffffffffULL
+type AllTypesUnion = boolean | nil | number | string | AnyTable | AnyFunction | int64_t | uint64_t
