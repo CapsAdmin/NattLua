@@ -13,6 +13,7 @@ local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
+--[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 META.Type = "string"
 --[[#type META.@Name = "TString"]]
 --[[#local type TString = META.@SelfArgument]]
@@ -21,7 +22,7 @@ META.Type = "string"
 -- of the tokens and the text that has no token (a number, or a string that was not written). It is what a name
 -- that is built from strings is renamed by. It is not part of what a string is, which does not know about it when
 -- it is compared
---[[#type TString.Provenance = false | any]]
+--[[#type TString.Provenance = false | Token | List<|Token | string|>]]
 META:GetSet("Data", false--[[# as string | false]])
 META:GetSet("Hash", false--[[# as string]])
 META:GetSet("PatternContract", false--[[# as false | string]])
@@ -147,8 +148,9 @@ function META:CopyLiteralness(obj--[[#: TBaseType]])--[[#: TString]]
 end
 
 -- the parts of the text of a string, which are the tokens it is written by when it is, and its text when it is not
-local function add_parts(obj--[[#: any]], text--[[#: string]], parts--[[#: List<|any|>]])
-	local provenance = obj.Provenance
+local function add_parts(obj--[[#: TBaseType]], text--[[#: string]], parts--[[#: List<|Token | string|>]])
+	-- a number has no place where its text is written as a string
+	local provenance = obj.Type == "string" and obj.Provenance
 
 	if not provenance then
 		table.insert(parts, text)
@@ -168,7 +170,7 @@ return {
 	end,
 	LString = LString,
 	-- the string of the text of a token
-	LStringOfToken = function(str--[[#: string]], token--[[#: any]])
+	LStringOfToken = function(str--[[#: string]], token--[[#: Token]])
 		local obj = META.New(str)
 		obj.Provenance = token
 		return obj
@@ -177,11 +179,23 @@ return {
 		return META.New(nil, str)
 	end,
 	-- the string that is the text of two that are known, where the text of each is written is where it is of the new
-	LStringConcat = function(l--[[#: any]], r--[[#: any]], left--[[#: string | number]], right--[[#: string | number]])
-		if not l.Provenance and not r.Provenance then return LString(left .. right) end
+	LStringConcat = function(l--[[#: TBaseType]], r--[[#: TBaseType]], left--[[#: string | number]], right--[[#: string | number]])
+		if
+			not (
+				l.Type == "string" and
+				l.Provenance
+			)
+			and
+			not (
+				r.Type == "string" and
+				r.Provenance
+			)
+		then
+			return LString(left .. right)
+		end
 
 		local str = META.New(left .. right)
-		local parts = {}
+		local parts = {}--[[# as List<|Token | string|>]]
 		add_parts(l, left .. "", parts)
 		add_parts(r, right .. "", parts)
 		str.Provenance = parts
