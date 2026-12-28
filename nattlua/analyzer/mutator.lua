@@ -394,7 +394,7 @@ do
 					mut.scope == branch or
 					(
 						branch:FlowContains(mut.scope) and
-						mut.scope:IsFlowCertainFromScope(branch)
+						reached_by_every_way(mut.scope, branch, mutations, 1)
 					)
 				)
 			then
@@ -455,42 +455,72 @@ do
 		return reached_by_every_way(branch:GetParent()--[[# as LexicalScope | false]], scope, mutations, depth + 1)
 	end
 
-	-- What the condition of an if says about the value is only where the if is reached, which is not all
-	-- of the places it is read from when the if is in a scope that is not certain from where it is read.
-	-- It is when that scope is a branch and all of the other ways to get to where it is read give a value
-	local function if_is_certain_from(mut--[[#: Mutation]], scope--[[#: LexicalScope]], mutations--[[#: List<|Mutation|>]])--[[#: boolean]]
-		return reached_by_every_way(mut.scope:GetParent()--[[# as LexicalScope | false]], scope, mutations, 1)
-	end
+	-- if a mutation before the one at the index was done in the branch
+	local function is_written_before(mutations--[[#: List<|Mutation|>]], index--[[#: number]], branch--[[#: LexicalScope]])--[[#: boolean]]
+		for i = 1, index - 1 do
+			local mut = mutations[i]--[[# as Mutation]]
 
-	-- Apply narrowing for upvalue in if-statement scope
-	local function narrow_upvalue(union--[[#: TUnion]], mut--[[#: Mutation]], obj--[[#: TypeObject]], scope--[[#: LexicalScope]], mutations--[[#: List<|Mutation|>]])--[[#: nil]]
-		if mut.scope:GetStatementType() ~= "statement_if" then return end
-
-		if not if_is_certain_from(mut, scope, mutations) then return end
-
-		local val = mut.scope:GetRefinedUpvalue(obj)
-
-		if val and (val.Type ~= "union" or not (val--[[# as TUnion]]):IsEmpty()) then
-			union:RemoveType(val)
-		end
-	end
-
-	-- Apply narrowing for table in if-statement scope
-	local function narrow_table(union--[[#: TUnion]], mut--[[#: Mutation]], obj--[[#: TypeObject]], scope--[[#: LexicalScope]], mutations--[[#: List<|Mutation|>]])--[[#: boolean]]
-		if mut.scope:GetStatementType() ~= "statement_if" or not mut.key then
-			return false
-		end
-
-		if not if_is_certain_from(mut, scope, mutations) then return false end
-
-		local val = mut.scope:GetRefinedField(obj, mut.key)
-
-		if val and (val.Type ~= "union" or not (val--[[# as TUnion]]):IsEmpty()) then
-			union:RemoveType(val)
-			return true
+			if not mut.from_tracking and (mut.scope == branch or branch:FlowContains(mut.scope)) then
+				return true
+			end
 		end
 
 		return false
+	end
+
+	-- A branch that is run only when the value is false, and that gives another value, leaves nothing of the value that
+	-- was false. The write can be in the branch itself or in an if in it whose other branches write or leave too
+	local function remove_refined(
+		union--[[#: TUnion]],
+		mutations--[[#: List<|Mutation|>]],
+		index--[[#: number]],
+		obj--[[#: TypeObject]],
+		scope--[[#: LexicalScope]]
+	)--[[#: boolean]]
+		local mut = mutations[index]--[[# as Mutation]]
+		local branch = mut.scope
+		local removed = false
+
+		for _ = 1, 100 do
+			if branch:GetStatementType() ~= "statement_if" then break end
+
+			-- what the branch wrote first is a value it leaves, also when it is what the condition says
+			if
+				branch ~= mut.scope and
+				is_written_before(mutations, index, branch)
+			then
+				break
+			end
+
+			local parent = branch:GetParent()--[[# as LexicalScope | false]]
+
+			-- what the condition says is only so where the if is reached, which is not all of the places it is read
+			-- from when the if is in a branch, unless the other ways to get there give a value
+			if reached_by_every_way(parent, scope, mutations, 1) then
+				local val
+
+				if obj.Type == "upvalue" then
+					val = branch:GetRefinedUpvalue(obj)
+				elseif mut.key then
+					val = branch:GetRefinedField(obj, mut.key)
+				end
+
+				if val and (val.Type ~= "union" or not (val--[[# as TUnion]]):IsEmpty()) then
+					union:RemoveType(val)
+					removed = true
+				end
+			end
+
+			if not parent or not other_branches_give_value(branch, mutations) then break end
+
+			local uncertain, uncertain_scope = parent:IsFlowUncertainFromScope(scope)
+
+			if not uncertain or not uncertain_scope then break end
+
+			branch = uncertain_scope--[[# as LexicalScope]]
+		end
+
+		return removed
 	end
 
 	-- a, b = f() in one branch and a, b = g() in another are from the tuples of both, that a and b still tell apart
@@ -583,9 +613,9 @@ do
 
 			if i > 1 then
 				if obj.Type == "upvalue" then
-					narrow_upvalue(union, mut, obj, scope, mutations)
+					remove_refined(union, mutations, i, obj, scope)
 				elseif obj.Type == "table" then
-					local narrowed = narrow_table(union, mut, obj, scope, mutations)
+					local narrowed = remove_refined(union, mutations, i, obj, scope)
 
 					if
 						not narrowed and

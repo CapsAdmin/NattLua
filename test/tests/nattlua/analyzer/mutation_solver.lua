@@ -499,3 +499,45 @@ local function test_mutation_solver()
 end
 
 test_mutation_solver() --if HOTRELOAD then print(coverage.Collect("mutator.SolveMutations")) end
+analyze[[
+    -- a value that is given by every branch of an if in a branch is not what the condition of the outer one says any more
+    local function both(a: 1 | false, b: boolean)
+        if not a then if b then a = 1 else a = 1 end end
+        attest.equal(a, 1)
+    end
+
+    local function leaves(a: 1 | false, b: boolean)
+        if not a then if b then a = 1 else return end end
+        attest.equal(a, 1)
+    end
+
+    local function deeper(a: 1 | 2 | false, b: boolean, c: boolean)
+        if not a then
+            if b then if c then a = 1 else return end else a = 2 end
+        end
+        attest.equal(a, _ as 1 | 2)
+    end
+
+    local function field(t: {f = 1 | false}, b: boolean)
+        if not t.f then if b then t.f = 1 else return end end
+        attest.equal(t.f, 1)
+    end
+
+    -- what one of the branches writes stays, in any order
+    local function writes_false_first(a: 1 | false, b: boolean)
+        if not a then if b then a = false else a = 1 end end
+        attest.equal(a, _ as 1 | false)
+    end
+
+    local function writes_false_last(a: 1 | false, b: boolean)
+        if not a then if b then a = 1 else a = false end end
+        attest.equal(a, _ as 1 | false)
+    end
+
+    local function not_every_way(a: 1 | 2 | false, b: boolean, c: boolean)
+        if not a then
+            if b then if c then a = 1 end else a = 2 end
+        end
+        attest.equal(a, _ as 1 | 2 | false)
+    end
+]]
