@@ -2,6 +2,8 @@
 -- This imports all of them, so a file that is used by them can't import this, it uses type_object.lua
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 
+--[[#local type DeclaredTable = import("~/nattlua/types/type_object.lua").TTable]]
+
 --[[#local type { TTable } = require("nattlua.types.table")]]
 
 --[[#local type { TUnion } = require("nattlua.types.union")]]
@@ -26,6 +28,7 @@
 
 local kinds = {}
 --[[#type TypeObject = TTable | TUnion | TTuple | TFunction | TNumber | TString | TAny | TSymbol | TRange | TDeferred | TInteger]]
+--[[#type DeclaredTable = TTable]]
 --[[#type kinds.TypeObject = TypeObject]]
 --[[#type kinds.TTable = TTable]]
 --[[#type kinds.TUnion = TUnion]]

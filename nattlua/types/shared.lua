@@ -2,10 +2,12 @@
 
 -- every kind of type is compared here and the kinds import this file, so they can't be imported
 -- back. What is checked of them is their tag (.Type), after which the kind is what the code uses
---[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { TypeObject, TTable } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
---[[#local type TTable = any]]
---[[#local type TTuple = any]]
+-- the tables, tuples and unions that Equal is comparing
+--[[#local type ComparedTypes = Map<|TBaseType, true|>]]
+-- what a check found of the pairs it compared, true or why the first is not a subset of the second
+--[[#local type ComparedPairs = Map<|TBaseType, Map<|TBaseType, true | Reason | string|>|>]]
 local shared = {}
 local error_messages = require("nattlua.error_messages")
 local context = require("nattlua.analyzer.context")
@@ -34,7 +36,7 @@ local hashes_differ = {
 	integer = "integer hashes differ",
 }--[[# as {[string] = string}]]
 
-function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: any]])--[[#: boolean, string]]
+function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: ComparedTypes | nil]])--[[#: boolean, string]]
 	if a == b then return true, "same object" end
 
 	if a.Type == "deferred" then
@@ -73,7 +75,7 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 		return false, "values are not equal"
 	elseif a.Type == "any" then
 		return true, "any matches anything"
-	elseif a.Type == "table" then
+	elseif a.Type == "table" and b.Type == "table" then
 		if a:IsUnique() then
 			return a:GetUniqueID() == b:GetUniqueID(), "unique ids match"
 		end
@@ -81,26 +83,22 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 		do
 			local contract = a:GetContract()
 
-			if contract and contract.Type == "table" and (contract--[[# as TTable]]).Name then
+			if contract and contract.Type == "table" and contract.Name then
 				-- a value of a named type is equal to the type itself, which has the name and no contract
-				local b_contract = (b--[[# as TTable]]):GetContract()
-				local b_name = b_contract and (b_contract--[[# as TTable]]).Name or (b--[[# as TTable]]).Name
+				local b_contract = b:GetContract()
+				local b_name = b_contract and b_contract.Type == "table" and b_contract.Name or b.Name
 
 				if not b_name then return false, "contract name mismatch" end
 
-				return (
-						(
-							contract
-						--[[# as TTable]]).Name
-					--[[# as TBaseType]]):GetData() == (b_name--[[# as TBaseType]]):GetData(),
+				return contract.Name:GetData() == b_name:GetData(),
 				"contract names match"
 			end
 		end
 
 		if a.Name then
-			if not (b--[[# as TTable]]).Name then return false, "name property mismatch" end
+			if not b.Name then return false, "name property mismatch" end
 
-			return a.Name:GetData() == ((b--[[# as TTable]]).Name--[[# as TBaseType]]):GetData(),
+			return a.Name:GetData() == b.Name:GetData(),
 			"names match"
 		end
 
@@ -111,11 +109,11 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 		end
 
 		local adata = a:GetData()
-		local bdata = (b--[[# as TTable]]):GetData()
+		local bdata = b:GetData()
 
 		if #adata ~= #bdata then return false, "table size mismatch" end
 
-		local b_literal = (b--[[# as TTable]]).literal_data_cache
+		local b_literal = b.literal_data_cache
 
 		-- a missing literal key is found without comparing the values, which can be large
 		for i = 1, #adata do
@@ -288,7 +286,7 @@ do
 end
 
 -- what a table has through the __index table of its metatable, like the methods of an instance
-local function find_in_index(a--[[#: TTable]], key--[[#: TBaseType]])--[[#: any]]
+local function find_in_index(a--[[#: TTable]], key--[[#: TBaseType]])--[[#: false | {key = TBaseType, val = TBaseType}]]
 	local meta = a:GetMetaTable()
 
 	if not meta or meta.Type ~= "table" then return false end
@@ -325,7 +323,7 @@ local is_subset_of
 local function subset_cached(
 	a--[[#: TBaseType]],
 	b--[[#: TBaseType]],
-	visited--[[#: any]],
+	visited--[[#: ComparedPairs | nil]],
 	max_length--[[#: nil | number]]
 )--[[#: (true, string | nil) | (false, Reason | string)]]
 	if a == b then return true end
@@ -377,7 +375,7 @@ do
 	function shared.IsSubsetOf(
 		a--[[#: TBaseType]],
 		b--[[#: TBaseType]],
-		visited--[[#: any]],
+		visited--[[#: ComparedPairs | nil]],
 		max_length--[[#: nil | number]]
 	)--[[#: (true, string | nil) | (false, Reason | string)]]
 		if mode then return subset_cached(a, b, visited, max_length) end
@@ -428,7 +426,7 @@ end
 function is_subset_of(
 	a--[[#: TBaseType]],
 	b--[[#: TBaseType]],
-	visited--[[#: any]],
+	visited--[[#: ComparedPairs | nil]],
 	max_length--[[#: nil | number]]
 )--[[#: (true, string | nil) | (false, Reason | string)]]
 
@@ -591,24 +589,24 @@ function is_subset_of(
 		if b.Type == "table" then
 			if a == b then return true, "same type" end
 
-			local ok, err = a:IsSameUniqueType(b--[[# as TTable]])
+			local ok, err = a:IsSameUniqueType(b)
 
 			if not ok then return ok, err end
 
-			if (b--[[# as TTable]]):GetMetaTable() and (b--[[# as TTable]]):GetMetaTable() == a then
+			if b:GetMetaTable() and b:GetMetaTable() == a then
 				return true, "same metatable"
 			end
 
-			if not shared.HasMetaTableOf(a, b--[[# as TTable]]) then
+			if not shared.HasMetaTableOf(a, b) then
 				return false, error_messages.metatable_subset(a, b)
 			end
 
 			if a:IsEmpty() then
-				if (b--[[# as TTable]]):CanBeEmpty() or shared.IsNilUnchecked() then
+				if b:CanBeEmpty() or shared.IsNilUnchecked() then
 					return true, "can be empty"
 				end
 
-				for _, bkeyval in ipairs((b--[[# as TTable]]):GetData()) do
+				for _, bkeyval in ipairs(b:GetData()) do
 					if not bkeyval.val:CanBeNil() then
 						local _, reason = a:FindKeyValWide(bkeyval.key, true)
 						return false, error_messages.because(error_messages.subset(a, b), assert(reason))
@@ -620,7 +618,7 @@ function is_subset_of(
 
 			-- a field that both have as a different literal string, like the Type of a kind of node, tells most tables
 			-- apart before every field is compared
-			for _, bkeyval in ipairs((b--[[# as TTable]]):GetData()) do
+			for _, bkeyval in ipairs(b:GetData()) do
 				local bval = bkeyval.val
 
 				if bval.Type == "string" and bval:IsLiteral() and bkeyval.key.Type == "string" then
@@ -633,7 +631,7 @@ function is_subset_of(
 				end
 			end
 
-			for _, bkeyval in ipairs((b--[[# as TTable]]):GetData()) do
+			for _, bkeyval in ipairs(b:GetData()) do
 				-- Skip __may_be_null for all tables (cdata nullability is handled separately)
 				if bkeyval.key:GetData() == "__may_be_null" then goto continue_field end
 
@@ -669,7 +667,7 @@ function is_subset_of(
 								other ~= akeyval and
 								not (other.val.Type == "symbol" and other.val:IsNil()) and
 								shared.IsSubsetOfWithoutReason(other.key, bkeyval.key) and
-								(b--[[# as TTable]]):FindKeyValWide(other.key) == bkeyval
+								b:FindKeyValWide(other.key) == bkeyval
 							then
 								a:PushSuppress()
 								local ok, err = shared.IsSubsetOf(other.val, bkeyval.val, visited)
@@ -687,7 +685,7 @@ function is_subset_of(
 				::continue_field::
 			end
 
-			if (b--[[# as TTable]]):IsNumericallyIndexed() and not a:IsNumericallyIndexed() then
+			if b:IsNumericallyIndexed() and not a:IsNumericallyIndexed() then
 				-- a table that has a list part and fields too, like a node that is a list of nodes, is a list. What takes a
 				-- list does not read the fields
 				local list_part = false
