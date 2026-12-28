@@ -44,6 +44,17 @@ local function is_string_key(key--[[#: TypeObject]])
 	return true
 end
 
+-- a table or a function, or one of several
+local function is_object_key(key--[[#: TypeObject]])
+	if key.Type ~= "union" then return key.Type == "table" or key.Type == "function" end
+
+	for _, k in ipairs(key:GetData()) do
+		if k.Type ~= "table" and k.Type ~= "function" then return false end
+	end
+
+	return not key:IsEmpty()
+end
+
 -- what is read of a field is of the type the field is declared as, but a table is not of a union of tables the field is
 -- declared as, which would say that it has what each of them has
 local function set_field_contract(val--[[#: TypeObject]], contract--[[#: TypeObject]])
@@ -321,7 +332,11 @@ local function index_table(
 		val and
 		val.Type == "symbol" and
 		val:IsNil() and
-		is_string_key(key) and
+		(
+			is_string_key(key) or
+			is_object_key(key)
+		)
+		and
 		is_made_outside_function(analyzer, self)
 	then
 		return Any()
@@ -384,11 +399,7 @@ local function index_table(
 
 	-- a cache that is filled in by the function has what an earlier call put there, also when a table is the key
 	if
-		(
-			key.Type == "table" or
-			key.Type == "function"
-		)
-		and
+		is_object_key(key) and
 		not self:GetContract() and
 		is_made_outside_function(analyzer, self)
 	then

@@ -1608,3 +1608,15 @@ analyze[[
         attest.equal(cache[k], nil)
     end
 ]]
+analyze(
+	[[
+    local type K = {name = string} | {id = number}
+    local cache = {}
+
+    local function get(k: K)
+        if cache[k] then local x: number = "analyzed" end
+        cache[k] = true
+    end
+]],
+	"string.-does not match.-number"
+)
