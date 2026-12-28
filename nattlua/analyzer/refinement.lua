@@ -864,6 +864,29 @@ local function within(own--[[#: List<|Refinement|> | nil]], worlds--[[#: List<|R
 	return out
 end
 
+-- the world of each of the pairs, a value of a and one of b. Without worlds that they are put within, more than are
+-- kept are not made, as each of them narrows what the paths are fields of
+local function worlds_of_pairs(
+	ctx--[[#: Context]],
+	env--[[#: Refinement]],
+	a--[[#: Path]],
+	b--[[#: Path]],
+	value_pairs--[[#: List<|{a = TypeObject, b = TypeObject}|>]]
+)--[[#: List<|Refinement|> | nil]]
+	if not env.worlds and #value_pairs > MAX_WORLDS then return nil end
+
+	local worlds = {}
+
+	for _, pair in ipairs(value_pairs) do
+		local world = copy(env)
+		narrow(ctx, world, a, pair.a)
+		narrow(ctx, world, b, pair.b)
+		table.insert(worlds, world)
+	end
+
+	return within(env.worlds, worlds)
+end
+
 local function equal_paths(ctx--[[#: Context]], env--[[#: Refinement]], a--[[#: Path]], b--[[#: Path]])--[[#: (Refinement, Refinement) | nil]]
 	local a_obj, b_obj = M.TypeOf(ctx, env, a), M.TypeOf(ctx, env, b)
 
@@ -910,16 +933,13 @@ local function equal_paths(ctx--[[#: Context]], env--[[#: Refinement]], a--[[#: 
 
 		for _, x in ipairs(a_values) do
 			for _, y in ipairs(b_values) do
-				local world = copy(env)
-				narrow(ctx, world, a, x)
-				narrow(ctx, world, b, y)
-				table.insert(shared.Equal(x, y) and same or different, world)
+				table.insert(shared.Equal(x, y) and same or different, {a = x, b = y})
 			end
 		end
 
-		if same[1] then t.worlds = within(env.worlds, same) end
+		if same[1] then t.worlds = worlds_of_pairs(ctx, env, a, b, same) end
 
-		if different[1] then f.worlds = within(env.worlds, different) end
+		if different[1] then f.worlds = worlds_of_pairs(ctx, env, a, b, different) end
 	end
 
 	return t, f
