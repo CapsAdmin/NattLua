@@ -524,7 +524,7 @@ return function()
 				elseif node.Type == "statement_return" then
 					-- the return can end with a ;
 					if self:IsToken(";") then
-						local semicolon = self:ParseStatement()
+						local semicolon = assert(self:ParseStatement())
 						i = i + 1
 						out[i] = semicolon
 					end

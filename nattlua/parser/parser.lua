@@ -172,13 +172,6 @@ function META:ParseValueExpressionName()--[[#: Nodes["expression_value"] ]]
 	return node
 end
 
-function META:ParseValueExpressionToken(expect_value--[[#: nil | string]])--[[#: Nodes["expression_value"] ]]
-	local node = self:StartNode("expression_value")
-	node.value = expect_value and self:ExpectToken(expect_value) or self:ParseToken()
-	node = self:EndNode(node)
-	return node
-end
-
 local function is_end(tk--[[#: Token]])
 	return tk.sub_type == "end"
 end
@@ -418,10 +411,7 @@ local function read_file(self, path--[[#: string]])
 	local code, err = f:read("*a")
 	f:close()
 
-	if not code then
-		debug.trace()
-		error(path .. " is empty", 2)
-	end
+	if not code then error(path .. ": " .. tostring(err), 0) end
 
 	if self.config.on_read_file then self.config.on_read_file(self, path, code) end
 
@@ -450,7 +440,7 @@ end
 
 local imported_index = nil
 
-function META:ParseRootNode()--[[#: Node]]
+function META:ParseRootNode()--[[#: Nodes["statement_root"] ]]
 	local node = self:StartNode("statement_root")
 	node:SetCode(self.Code)
 	self.RootStatement = self.config and self.config.root_statement_override or node
@@ -476,11 +466,11 @@ function META:ParseRootNode()--[[#: Node]]
 			local root = assert(self.RootStatement, "parsed outside of a root")
 			root.imports = root.imports or {}
 
-			for _, import in ipairs(imported_index.imports) do
+			for _, import in ipairs(assert(imported_index.imports)) do
 				table_insert(root.imports, import)
 			end
 
-			table_insert(statements, imported_index.statements[1])
+			table_insert(statements, assert(imported_index.statements[1]))
 		end
 	end
 

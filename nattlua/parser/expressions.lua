@@ -89,9 +89,9 @@ local function should_follow_import(self--[[#: {config = ParserConfig}]], path--
 end
 
 return function(META--[[#: ref any]])
-	function META:ParseValueExpressionToken(expect_value--[[#: nil | string]])--[[#: Node]]
+	function META:ParseValueExpressionToken(expect_value--[[#: nil | string]])--[[#: Nodes["expression_value"] ]]
 		local node = self:StartNode("expression_value")
-		node.value = expect_value and self:ExpectTokenValue(expect_value) or self:ParseToken()
+		node.value = expect_value and self:ExpectToken(expect_value) or self:ParseToken()
 		node = self:EndNode(node)
 		return node
 	end
@@ -671,7 +671,7 @@ return function(META--[[#: ref any]])
 						first.value.sub_type == "..."
 					)
 				then
-					first.standalone_letter = node
+					first.standalone_letter = node or false
 
 					if force_upvalue then
 						first.force_upvalue = true
@@ -1307,7 +1307,7 @@ return function(META--[[#: ref any]])
 					end
 
 					imported[key] = root
-					node.RootStatement = root
+					node.RootStatement = root or false
 				else
 					-- ugly way of dealing with recursive require
 					node.RootStatement = imported[key]
@@ -1486,7 +1486,7 @@ return function(META--[[#: ref any]])
 						first.value.sub_type == "..."
 					)
 				then
-					first.standalone_letter = node
+					first.standalone_letter = node or false
 				end
 			end
 
