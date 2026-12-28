@@ -767,7 +767,7 @@ function cli.main(...--[[#: ...any]])
 		end
 	end
 
-	if _G.NATTLUA_MARKDOWN_OUTPUT and markdown_output_path ~= "stdout" then
+	if markdown_output_path and markdown_output_path ~= "stdout" then
 		local f, err = io.open(markdown_output_path, "w")
 
 		if not f then
