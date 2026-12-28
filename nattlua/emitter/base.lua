@@ -1884,20 +1884,25 @@ return function()
 	end
 
 	function META:EmitAssignment(node--[[#: Nodes["statement_assignment"] | Nodes["statement_local_assignment"] ]])
-		if node:GetToken("local") then
-			self:EmitToken(node:GetToken("local"))
+		local token_local = node:GetToken("local")
+		local token_const = node:GetToken("const")
+		local token_type = node:GetToken("type")
+		local token_equal = node:GetToken("=")
+
+		if token_local then
+			self:EmitToken(token_local)
 			self:Whitespace(" ")
-		elseif node:GetToken("const") then
-			self:EmitToken(node:GetToken("const"))
+		elseif token_const then
+			self:EmitToken(token_const)
 			self:Whitespace(" ")
 		end
 
-		if node:GetToken("type") then
-			self:EmitToken(node:GetToken("type"))
+		if token_type then
+			self:EmitToken(token_type)
 			self:Whitespace(" ")
 		end
 
-		if node:GetToken("local") then
+		if token_local then
 			local old = self.emitting_function_signature
 			self.emitting_function_signature = true
 			self:EmitNodeList(node.left, self.EmitExpression)
@@ -1906,12 +1911,13 @@ return function()
 			self:EmitExpressionList(node.left)
 		end
 
-		if node:GetToken("=") then
+		if token_equal then
+			local right = assert(node.right)
 			self:Whitespace(" ")
-			self:EmitToken(node:GetToken("="))
+			self:EmitToken(token_equal)
 			self:Whitespace(" ")
-			self:PushForcedLineBreaking(self:ShouldBreakExpressionList(node.right))
-			self:EmitExpressionList(node.right)
+			self:PushForcedLineBreaking(self:ShouldBreakExpressionList(right))
+			self:EmitExpressionList(right)
 			self:PopForcedLineBreaking()
 		end
 	end
@@ -2161,8 +2167,10 @@ return function()
 	end
 
 	function META:EmitFunctionReturnAnnotationExpression(node--[[#: Node]], analyzer_function--[[#: Node | nil]])
-		if node:GetToken("return:") then
-			self:EmitToken(node:GetToken("return:"))
+		local token = node:GetToken("return:")
+
+		if token then
+			self:EmitToken(token)
 		else
 			self:EmitNonSpace(":")
 		end
@@ -2226,8 +2234,10 @@ return function()
 	end
 
 	function META:EmitColonAnnotationExpression(node--[[#: Node]])
-		if node:GetToken(":") then
-			self:EmitToken(node:GetToken(":"))
+		local token = node:GetToken(":")
+
+		if token then
+			self:EmitToken(token)
 		else
 			self:EmitNonSpace(":")
 		end
@@ -2527,7 +2537,7 @@ return function()
 
 			if node.default then
 				self:EmitToken(node.default.value)
-				self:EmitToken(node.default_comma)
+				self:EmitToken(assert(node.default_comma))
 			end
 
 			self:EmitToken(node:GetToken("{"), "")
@@ -2566,11 +2576,14 @@ return function()
 		end
 
 		function META:EmitDestructureAssignment(node--[[#: Nodes["statement_destructure_assignment"] | Nodes["statement_local_destructure_assignment"] ]])
-			if node:GetToken("local") then self:EmitToken(node:GetToken("local")) end
+			local token_local = node:GetToken("local")
+			local token_type = node:GetToken("type")
 
-			if node:GetToken("type") then
+			if token_local then self:EmitToken(token_local) end
+
+			if token_type then
 				self:Whitespace(" ")
-				self:EmitToken(node:GetToken("type"))
+				self:EmitToken(token_type)
 			end
 
 			self:Whitespace(" ")
@@ -2587,13 +2600,13 @@ return function()
 		end
 
 		function META:Emit_ENVFromAssignment(node--[[#: Nodes["statement_assignment"] ]])
+			local right = node.right
+
+			if not right then return end
+
 			for i, v in ipairs(node.left) do
-				if v.Type == "expression_value" and v.value:ValueEquals("_ENV") then
-					if node.right[i] then
-						local key = node.left[i]
-						local val = node.right[i]
-						self:EmitNonSpace(";setfenv(1, _ENV);")
-					end
+				if v.Type == "expression_value" and v.value:ValueEquals("_ENV") and right[i] then
+					self:EmitNonSpace(";setfenv(1, _ENV);")
 				end
 			end
 		end
