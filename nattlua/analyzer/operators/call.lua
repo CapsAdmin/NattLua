@@ -122,7 +122,7 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 
 		for _, v in ipairs(self.Data) do
 			if current_environment.IsRuntime(analyzer) then
-				if v.Type == "tuple" then v = error_handling.GetFirstValue(self, v) end
+				if v.Type == "tuple" then v = error_handling.GetFirstValue(analyzer, v) end
 			end
 
 			if v.Type ~= "function" and v.Type ~= "table" and v.Type ~= "any" then
