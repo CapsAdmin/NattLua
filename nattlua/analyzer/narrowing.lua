@@ -986,22 +986,24 @@ function META:ApplyBranch(analyzer--[[#: any]], statement--[[#: Nodes["statement
 	if not state then return end
 
 	local branch = assert(branches_of(self, state, analyzer)[branch_index(statement, block)])
-	local values = {}
+	local refined_variables = {}
+	local refined_fields = {}
 
 	-- what the branch says the variables and fields are, which what it writes to them replaces after the if
 	if not refinement.IsUnreachable(branch.env) then
 		for path, obj in pairs(branch.env) do
 			if refinement.IsPath(path) then
 				if not path.parent then
-					values[path.upvalue] = obj
+					local upvalue = path.upvalue--[[# as TUpvalue]]
+					refined_variables[upvalue] = {value = obj, write_count = upvalue.write_count}
 				else
 					local parent = refinement.TypeOf(state.ctx, branch.env, path.parent)
 					local hash = path.key:GetHashForMutationTracking()
 
 					for _, member in ipairs(parent and (members(parent)) or {}) do
 						if member.Type == "table" and hash ~= nil then
-							local fields = values[member] or {}
-							values[member] = fields
+							local fields = refined_fields[member] or {}
+							refined_fields[member] = fields
 							fields[hash] = obj
 						end
 					end
@@ -1010,7 +1012,9 @@ function META:ApplyBranch(analyzer--[[#: any]], statement--[[#: Nodes["statement
 		end
 	end
 
-	scopes.GetScope(analyzer):SetRefinedValues(values)
+	local scope = scopes.GetScope(analyzer)
+	scope:SetRefinedVariables(refined_variables)
+	scope:SetRefinedFields(refined_fields)
 	apply(analyzer, state, branch.env, false, {})
 	-- what the condition says of variables together holds in the branch, which is the scope the fact is of
 	self:StoreFacts(analyzer, branch.env)

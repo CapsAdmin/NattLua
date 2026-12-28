@@ -295,29 +295,45 @@ function META:Copy()
 end
 
 -- what the condition of the branch says the variables and the fields of tables are in it, see ApplyBranch
-META:GetSet("RefinedValues", false--[[# as false | Map<|any, any|>]])
+-- with the write_count of the variable where the branch is entered
+META:GetSet(
+	"RefinedVariables",
+	false--[[# as false | Map<|TUpvalue, {value = TypeObject, write_count = number}|>]]
+)
+-- by the table and what GetHashForMutationTracking gives of the key
+META:GetSet("RefinedFields", false--[[# as false | Map<|TypeObject, Map<|any, TypeObject|>|>]])
 
-function META:GetRefinedUpvalue(upvalue--[[#: any]])--[[#: any]]
-	local values = self:GetRefinedValues()
-	return values and values[upvalue] or false
+function META:GetRefinedUpvalue(upvalue--[[#: TUpvalue]])--[[#: false | TypeObject]]
+	local variables = self:GetRefinedVariables()
+	local refined = variables and variables[upvalue]
+	return refined and refined.value or false
 end
 
-function META:GetRefinedField(tbl--[[#: any]], key--[[#: any]])--[[#: any]]
-	local values = self:GetRefinedValues()
+function META:GetRefinedField(tbl--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: false | TypeObject]]
+	local tables = self:GetRefinedFields()
 	local hash = key:GetHashForMutationTracking()
-	local fields = values and hash ~= nil and values[tbl]
+	local fields = tables and hash ~= nil and tables[tbl]
 	return fields and fields[hash] or false
 end
 
--- the conditions of both branches say a variable is the same in them, like two ifs of the same variable
-function META:RefinesSameAs(scope--[[#: any]])--[[#: boolean]]
-	local a = self:GetRefinedValues()
-	local b = scope:GetRefinedValues()
+-- the conditions of both branches say a variable is the same in them, like two ifs of the same variable that is not
+-- given another value between them
+function META:RefinesSameAs(scope--[[#: META.LexicalScope]])--[[#: boolean]]
+	local a = self:GetRefinedVariables()
+	local b = scope:GetRefinedVariables()
 
 	if not a or not b then return false end
 
-	for key, value in pairs(a) do
-		if key.Type == "upvalue" and b[key] and shared.Equal(value, b[key]) then return true end
+	for upvalue, refined in pairs(a) do
+		local other = b[upvalue]
+
+		if
+			other and
+			other.write_count == refined.write_count and
+			shared.Equal(refined.value, other.value)
+		then
+			return true
+		end
 	end
 
 	return false

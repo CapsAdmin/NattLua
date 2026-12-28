@@ -15,6 +15,8 @@ local META = class.CreateTemplate("upvalue")
 	key_users = any,
 	-- what refinement.lua keeps of the variable
 	RefinementPath = any,
+	-- how many times it was given a value, narrowing it is not one
+	write_count = number,
 	-- the keys of what the variable is with a number added (i + 1, i - 1), until it is given another value
 	derived_keys = false | Map<|string, {upvalue = any, offset = number, name = string}|>,
 }]]
@@ -160,7 +162,10 @@ do
 		self.mutator:Track{scope = scope, value = val, from_tracking = from_tracking, tuple_source = tuple_source}
 
 		-- what i - 1 was before i was given another value is not what it is now
-		if not from_tracking then self.derived_keys = false end
+		if not from_tracking then
+			self.derived_keys = false
+			self.write_count = self.write_count + 1
+		end
 
 		if from_tracking then scope:AddTrackedObject(self) end
 	end
@@ -188,6 +193,7 @@ function META.New(obj--[[#: any]])
 		key_users = false,
 		RefinementPath = false,
 		derived_keys = false,
+		write_count = 0,
 	}
 	id = id + 1
 	return self

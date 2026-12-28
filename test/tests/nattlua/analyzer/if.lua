@@ -1882,3 +1882,21 @@ test("an else that one time around a loop runs is not unreachable when another t
 		end
 	end
 end)
+
+-- an if of the same variable is of another condition when it is given another value
+analyze[[
+    local c: boolean
+    local x: 1 | nil = nil
+    if c then x = 1 end
+    c = _ as boolean
+    if c then attest.equal(x, _ as 1 | nil) end
+]]
+analyze[[
+    local c: boolean
+    local x: 1 | nil = nil
+    if c then x = 1 end
+    if c then
+        c = _ as boolean
+        attest.equal(x, 1)
+    end
+]]
