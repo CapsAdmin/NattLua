@@ -29,7 +29,7 @@ local META = require("nattlua.types.base")()
 --[[#local type { LexicalScope, TableMutator } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TTable = META.@SelfArgument]]
 --[[#type TTable.Type = "table"]]
---[[#type TTable.literal_data_cache = Map<|string, {key = TBaseType, val = TBaseType} | nil|>]]
+--[[#type TTable.literal_data_cache = Map<|string | TBaseType, {key = TBaseType, val = TBaseType}|>]]
 --[[#type TTable.potential_self = TBaseType | false]]
 --[[#type TTable.size = number | false]]
 --[[#type TTable.disabled_unique_id = number | false]]
@@ -54,7 +54,7 @@ META:GetSet("SelfArgument", false--[[# as false | TBaseType]])
 
 -- self in the methods of a class is its @SelfArgument, which has the fields of the class. The methods
 -- are on the class itself, so it is also the metatable of self.
-function META:SetSelfArgument(self_argument--[[#: any]])
+function META:SetSelfArgument(self_argument--[[#: TBaseType | false]])
 	self.SelfArgument = self_argument
 
 	-- it is the self argument of itself too, for self.@SelfArgument in the methods and for IsClassType. One that is a
@@ -118,7 +118,7 @@ end
 -- the entries of an instance are those of its type until it is written to, see NewInstance
 -- what the literal_data_cache keeps a key under: its hash, or the object of an integer that is a key by identity (see
 -- TInteger.Identity), which is found only by itself
-local function cache_key(key--[[#: TBaseType]])--[[#: any]]
+local function cache_key(key--[[#: TBaseType]])--[[#: string | TBaseType | false | nil]]
 	if key.Type == "integer" and key.Identity then return key end
 
 	return key.Hash
@@ -280,7 +280,7 @@ function META:__tostring()--[[#: string]]
 
 			if analyzer then
 				-- the analyzer is not a type this file knows
-				local call = analyzer.Call--[[# as function=(any, any, any)>(any, any)]]
+				local call = analyzer.Call--[[# as function=(any, TBaseType, TBaseType)>(TBaseType | false | nil, Reason | string | nil)]]
 				-- what is analyzed in the call makes its text of types whole (a union is told apart by it)
 				local limit = error_messages.type_string_limit
 				error_messages.type_string_limit = false
@@ -557,7 +557,7 @@ function META:IsEmpty()--[[#: boolean]]
 	return not self.Data[1]
 end
 
-function META.IsSubsetOf(a--[[#: TTable]], b--[[#: TBaseType]])--[[#: boolean, any | nil]]
+function META.IsSubsetOf(a--[[#: TTable]], b--[[#: TBaseType]])--[[#: (true, string | nil) | (false, Reason | string)]]
 	return shared.IsSubsetOf(a, b)
 end
 
@@ -924,8 +924,8 @@ function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType | nil]], no_delete-
 		local a = context:GetCurrentAnalyzer()
 
 		if a and current_environment.GetCurrentAnalyzerEnvironment(a) == "typesystem" then
-			-- the setter that is told by the name
-			local func = self["Set" .. key:GetData():sub(2)]--[[# as function=(any, any)>(any) | nil]]
+			-- the setter that is told by the name, each takes a type of its own
+			local func = self["Set" .. key:GetData():sub(2)]--[[# as function=(TTable, any)>(TTable) | nil]]
 
 			if not func then
 				return false, error_messages.unknown_special_field(key)
@@ -971,8 +971,8 @@ end
 
 function META:SetExplicit(key--[[#: TBaseType]], val--[[#: TBaseType]])--[[#: (true, nil) | (false, Reason | string)]]
 	if key.Type == "string" and key:IsLiteral() and key:GetData():sub(1, 1) == "@" then
-		-- the setter that is told by the name
-		local func = self["Set" .. key:GetData():sub(2)]--[[# as function=(any, any)>(any) | nil]]
+		-- the setter that is told by the name, each takes a type of its own
+		local func = self["Set" .. key:GetData():sub(2)]--[[# as function=(TTable, any)>(TTable) | nil]]
 
 		if not func then return false, error_messages.unknown_special_field(key) end
 
@@ -1004,8 +1004,8 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 		local a = context:GetCurrentAnalyzer()
 
 		if a and current_environment.GetCurrentAnalyzerEnvironment(a) == "typesystem" then
-			-- the getter that is told by the name
-			local func = self["Get" .. key:GetData():sub(2)]--[[# as function=(any)>(any) | nil]]
+			-- the getter that is told by the name, what it gives is made a type of
+			local func = self["Get" .. key:GetData():sub(2)]--[[# as function=(TTable)>(any) | nil]]
 
 			if not func then
 				return false, error_messages.unknown_special_field(key)
@@ -1548,7 +1548,7 @@ function META:IsLiteral()
 	return true
 end
 
-local function unpack_keyval(keyval--[[#: ref {key = any, val = any}]])
+local function unpack_keyval(keyval--[[#: ref {key = TBaseType, val = TBaseType}]])
 	local key, val = keyval.key, keyval.val
 	return key, val
 end
@@ -1642,7 +1642,7 @@ do
 	end
 
 	local value_when_read = {
-		__index = function(entry--[[#: any]], k--[[#: string]])
+		__index = function(entry--[[#: {of_type = TBaseType, value = TBaseType | nil}]], k--[[#: string]])
 			if k ~= "value" then return nil end
 
 			local val = own(value_of_type(entry.of_type))
