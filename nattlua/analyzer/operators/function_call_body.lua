@@ -1001,13 +1001,15 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 		-- then setup the runtime arguments
 		for i, identifier in ipairs(function_node.identifiers) do
 			local argi = function_node.self_call and (i + 1) or i
+			-- the parameters of a function with a body are names
+			local name = assert(identifier.value)
 
-			if identifier.value.sub_type == "..." then
+			if name.sub_type == "..." then
 				local val, err = input:Slice(argi)
 
 				if not val then return val, err end
 
-				variables.CreateLocalValue(self, identifier.value:GetValueString(), val)
+				variables.CreateLocalValue(self, name:GetValueString(), val)
 			else
 				local val
 
@@ -1020,7 +1022,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 				end
 
 				-- this will error down the line if something is wrong with the input signature
-				local upvalue = variables.CreateLocalValue(self, identifier.value:GetValueString(), val)
+				local upvalue = variables.CreateLocalValue(self, name:GetValueString(), val)
 				upvalue:SetParameterNode(identifier)
 
 				if identifier.type_expression then
@@ -1079,7 +1081,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 		function_node.identifiers
 	then
 		for i, node in ipairs(function_node.identifiers) do
-			if obj:IsInputUntyped(i) and node.value:GetValueString() ~= "_" then
+			if obj:IsInputUntyped(i) and assert(node.value):GetValueString() ~= "_" then
 				error_handling.Warning(self, error_messages.untyped_argument(), 2, node)
 			end
 		end

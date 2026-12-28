@@ -512,7 +512,7 @@ do
 					body.identifiers[parameter_index] and
 					body.environment == "runtime" and
 					callee:IsInputUntyped(parameter_index) and
-					body.identifiers[parameter_index].value.sub_type ~= "..."
+					assert(body.identifiers[parameter_index].value).sub_type ~= "..."
 				then
 					local inner = self:InferParameter(body, parameter_index)
 

@@ -7,9 +7,9 @@ local table = _G.table
 
 --[[#local type { TTuple } = require("nattlua.types.tuple")]]
 
---[[#local type { TUnion } = require("nattlua.types.union")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 
---[[#local type { TAny } = require("nattlua.types.any")]]
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/forward.lua")]]
 
 local Tuple = require("nattlua.types.tuple").Tuple
 local VarArg = require("nattlua.types.tuple").VarArg
@@ -20,15 +20,17 @@ local shared = require("nattlua.types.shared")
 local error_messages = require("nattlua.error_messages")
 local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
---[[#local type { TypeObject, CopyMap } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { TypeObject, TTable, CopyMap } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
 --[[#type META.@Name = "TFunction"]]
 --[[#local type TFunction = META.@SelfArgument]]
 --[[#type TFunction.Type = "function"]]
--- set when the body of the function is analyzed
---[[#type TFunction.scope = any | nil]]
---[[#type TFunction.InputModifiers = Map<|number, Map<|string, any|>|> | false]]
---[[#type TFunction.OutputModifiers = Map<|number, Map<|string, any|>|> | false]]
+-- ref and the others that are written before a parameter or a return type, and untyped for a parameter without a type
+--[[#local type Modifiers = Map<|string, boolean|>]]
+-- the scope of its body, set when that is analyzed
+--[[#type TFunction.scope = LexicalScope | nil]]
+--[[#type TFunction.InputModifiers = Map<|number, Modifiers|> | false]]
+--[[#type TFunction.OutputModifiers = Map<|number, Modifiers|> | false]]
 META.Type = "function"
 META:IsSet("Called", false--[[# as boolean]])
 -- it was only called with the reports off, like __tostring for the text of a type, so what is wrong in it is not reported yet
@@ -39,22 +41,23 @@ META:IsSet("ExplicitOutputSignature", false--[[# as boolean]])
 -- a function always has what it takes and gives, the ones made without it take and give nothing
 META:GetSet("InputSignature", false--[[# as TTuple]])
 META:GetSet("OutputSignature", false--[[# as TTuple]])
-META:GetSet("FunctionBodyNode", false--[[# as false | any]])
-META:GetSet("Scope", false--[[# as false | any]])
+META:GetSet("FunctionBodyNode", false--[[# as false | Node]])
+META:GetSet("Scope", false--[[# as false | LexicalScope]])
 -- the globals of where the function was made, which its body has like a closure in lua has the environment of the
 -- function that made it, also when what the analyzer starts new code with is a different one by then
-META:GetSet("RuntimeEnvironment", false--[[# as false | any]])
-META:GetSet("TypesystemEnvironment", false--[[# as false | any]])
+META:GetSet("RuntimeEnvironment", false--[[# as false | TTable]])
+META:GetSet("TypesystemEnvironment", false--[[# as false | TTable]])
 META:GetSet("UpvaluePosition", false--[[# as false | number]])
-META:GetSet("InputIdentifiers", false--[[# as false | List<|any|>]])
+META:GetSet("InputIdentifiers", false--[[# as false | List<|Node|>]])
 META:GetSet("AnalyzerFunction", false--[[# as false | Function]])
 META:IsSet("ArgumentsInferred", false--[[# as boolean]])
 META:IsSet("LiteralFunction", false--[[# as boolean]])
 -- a method whose self is typed by its class or contract, which does not depend on which object it is called on
 META:IsSet("TypedSelf", false--[[# as boolean]])
 META:GetSet("PreventInputArgumentExpansion", false)
--- called with the analyzer and the arguments after a function without a body (like a c function) is called
-META:GetSet("AfterCall", false--[[# as false | function=(any, any)>()]])
+-- called with the analyzer, which is not a type this file knows, and the arguments after a function without a body (like
+-- a c function) is called
+META:GetSet("AfterCall", false--[[# as false | function=(any, TTuple)>()]])
 META:GetSet("InputModifiers", false--[[# as TFunction.InputModifiers]])
 META:GetSet("OutputModifiers", false--[[# as TFunction.OutputModifiers]])
 
@@ -103,8 +106,8 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 
 		if a and current_environment.GetCurrentAnalyzerEnvironment(a) == "typesystem" then
 			local name = key:GetData():sub(2)
-			-- the getter that is told by the name
-			local func = special_fields[name] and self["Get" .. name]--[[# as function=(any)>(any) | nil]]
+			-- the getter that is told by the name, what it gives is made a type of
+			local func = special_fields[name] and self["Get" .. name]--[[# as function=(TFunction)>(any) | nil]]
 
 			if not func then
 				return false, error_messages.unknown_special_field(key)
@@ -314,7 +317,7 @@ function META:SetInferredInputSignature(input--[[#: TTuple]])
 
 	if not self.InputModifiers then return end
 
-	local out = false--[[# as false | Map<|number, Map<|string, any|>|>]]
+	local out = false--[[# as false | Map<|number, Modifiers|>]]
 
 	for index, modifiers in pairs(self.InputModifiers) do
 		if not modifiers.untyped then
@@ -326,32 +329,32 @@ function META:SetInferredInputSignature(input--[[#: TTuple]])
 	self.InputModifiers = out
 end
 
-function META:SetInputModifier(index--[[#: number]], modifiers--[[#: Map<|string, any|>]])
-	local map = self.InputModifiers or {}--[[# as Map<|number, Map<|string, any|>|>]]
+function META:SetInputModifier(index--[[#: number]], modifiers--[[#: Modifiers]])
+	local map = self.InputModifiers or {}--[[# as Map<|number, Modifiers|>]]
 	self.InputModifiers = map
 	map[index] = modifiers
 end
 
-function META:SetOutputModifier(index--[[#: number]], modifiers--[[#: Map<|string, any|>]])
-	local map = self.OutputModifiers or {}--[[# as Map<|number, Map<|string, any|>|>]]
+function META:SetOutputModifier(index--[[#: number]], modifiers--[[#: Modifiers]])
+	local map = self.OutputModifiers or {}--[[# as Map<|number, Modifiers|>]]
 	;self.OutputModifiers = map
 	map[index] = modifiers
 end
 
-function META:IsInputModifier(index--[[#: number]], modifier--[[#: string]])
+function META:IsInputModifier(index--[[#: number]], modifier--[[#: string]])--[[#: boolean]]
 	if not self.InputModifiers then return false end
 
 	if not self.InputModifiers[index] then return false end
 
-	return self.InputModifiers[index][modifier]
+	return self.InputModifiers[index][modifier] == true
 end
 
-function META:IsOutputModifier(index--[[#: number]], modifier--[[#: string]])
+function META:IsOutputModifier(index--[[#: number]], modifier--[[#: string]])--[[#: boolean]]
 	if not self.OutputModifiers then return false end
 
 	if not self.OutputModifiers[index] then return false end
 
-	return self.OutputModifiers[index][modifier]
+	return self.OutputModifiers[index][modifier] == true
 end
 
 function META.New(input--[[#: TTuple | nil]], output--[[#: TTuple | nil]])
