@@ -2,6 +2,7 @@
 local tostring = tostring
 local ipairs = ipairs
 local math_max = _G.math.max
+local math_huge = _G.math.huge
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
@@ -149,10 +150,11 @@ return {
 							self:NewIndexOperator(tbl, LNumber(numerical_index + 1), obj:GetAtTupleIndex(1) or Nil())
 							numerical_index = numerical_index + 1
 						else
-							-- one of several tuples has the values of the longest of them
-							local length = obj.Remainder and
-								obj:GetSafeLength() or
-								math_max(obj:GetSafeLength(), obj:GetTupleLength())
+							-- one of several tuples has the values of the longest of them, unless that has no end
+							local length = obj:GetSafeLength()
+							local longest = obj:GetTupleLength()
+
+							if longest ~= math_huge then length = math_max(length, longest) end
 
 							for i = 1, length do
 								self:NewIndexOperator(tbl, LNumber(numerical_index + 1), obj:GetAtTupleIndex(i) or Nil())

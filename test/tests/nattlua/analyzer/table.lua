@@ -1579,3 +1579,10 @@ analyze[[
 	attest.equal(table.concat({"a", {}, 1}), _ as string)
 	attest.equal(table.concat({"a", "b", 1}, "-"), "a-b-1")
 ]]
+
+-- one of several tuples that can go on without end does not make the table without end
+analyze[[
+	local function f(): (string, nil) | (number, ...any) return "a", nil end
+	local t = {f()}
+	attest.equal(t[1], _ as number | string)
+]]
