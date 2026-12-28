@@ -36,6 +36,7 @@ A table type object is at once a type (a contract, a declared or return type), t
 - Treating "same statement and iteration" as siblings breaks recursion (some tests then time out). Siblings are linked conditional scopes.
 - Storing `value | nil` for writes with a range key breaks assignability to `List` and makes every element read maybe-nil.
 - A function analyzed with its declared signature is analyzed once; called copies inherit `Called`. Warnings about constant conditions inside it come from that single pass.
+- A function that nothing calls is analyzed as if it runs after any of the functions that assign to the locals outside of it: `outside_assignments.lua` finds these from the code when a file is entered, and before each such function they are given their general type (`boolean`, `number`, the declared type, `any` when nothing but nil or a boolean is known of them). A write to a field is not seen by it.
 - Narrowing after an `if` whose branch returns is written in the scope of the `if` and removed when the function is done (`RemovePersistentNarrowing`). A field of a value of a declared type is not written to the type, which other values of it share: the variable is narrowed to a shallow copy of the type with the field narrowed.
 - Narrowing is a mutation that is only seen inside the scope it is written in (`from_tracking`), and it is not widened in a loop that runs any number of times, unlike an assignment.
 - `print<|x.f|>` evaluates in the typesystem and does not show what a field is narrowed to at runtime; `attest.print(x.f)` does.

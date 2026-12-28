@@ -11,6 +11,7 @@ local META = class.CreateTemplate("analyzer")
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTable, TFunction, TTuple } = import("~/nattlua/types/kinds.lua")]]
 
+--[[#local type { AssignedKind, OutsideAssigned } = import("~/nattlua/analyzer/outside_assignments.lua")]]
 --[[#local type { TDeferred } = import("~/nattlua/types/deferred.lua")]]
 --[[#local type AnalyzerConfig = import("~/nattlua/analyzer/config.nlua")]]
 --[[#local type Diagnostic = {
@@ -62,6 +63,10 @@ local META = class.CreateTemplate("analyzer")
 	-- the type functions being called, see find_type_function_call in operators/call.lua
 	type_function_calls = List<|{func = TFunction, input = TTuple, result = false | TDeferred}|>,
 	deferred_calls = false | List<|TFunction|>,
+	-- what other functions assign to a local, by the node that declares it, see outside_assignments.lua
+	outside_assignments = Map<|Node, List<|AssignedKind|>|>,
+	-- the variables that were made of those nodes
+	outside_assigned_upvalues = List<|OutsideAssigned|>,
 	-- the functions that are analyzed without being called (AnalyzeUnreachableCode), the last is the one that is
 	uncalled_functions = List<|Node|>,
 	analyzed_root_statements = Map<|Node, TypeObject|>,
@@ -180,6 +185,8 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			timeout = false,
 			_continue_ = false,
 			deferred_calls = false,
+			outside_assignments = {},
+			outside_assigned_upvalues = {},
 			function_scope = false,
 			self_arg_stack = false,
 			scope = false,

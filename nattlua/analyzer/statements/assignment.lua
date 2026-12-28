@@ -14,6 +14,7 @@ local environment = require("nattlua.analyzer.base.environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
+local outside_assignments = require("nattlua.analyzer.outside_assignments")
 local LString = require("nattlua.types.string").LString
 local refinement = require("nattlua.analyzer.refinement")
 local Union = require("nattlua.types.union").Union
@@ -454,6 +455,12 @@ return {
 
 				if exp_key.type_expression then
 					result_upvalue:SetDeclaredContract(declared)
+				end
+
+				local outside_kinds = not immutable and self.outside_assignments[exp_key]
+
+				if outside_kinds then
+					table.insert(self.outside_assigned_upvalues, outside_assignments.New(result_upvalue, outside_kinds))
 				end
 
 				if alias_states[left_pos] then

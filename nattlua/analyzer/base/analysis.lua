@@ -26,6 +26,8 @@ local table_insert = table.insert
 local math = _G.math
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
+local outside_assignments = require("nattlua.analyzer.outside_assignments")
+local type_values = require("nattlua.analyzer.type_values")
 local analysis = {}
 
 function analysis.AnalyzeRootStatement(
@@ -58,6 +60,11 @@ function analysis.AnalyzeRootStatement(
 	g:Set(LString("_G"), g)
 	current_environment.PushAnalyzerEnvironment(self, "runtime")
 	variables.CreateLocalValue(self, "...", argument_tuple)
+
+	if not self.analyzed_root_statements[statement] then
+		outside_assignments.Find(statement, self.outside_assignments)
+	end
+
 	local ret = control_flow.AnalyzeStatementsAndCollectOutputSignatures(self, statement)
 	local union = Union()
 
@@ -170,6 +177,23 @@ do
 		table_insert(self.deferred_calls, obj)
 	end
 
+	-- the function that is analyzed next can run after any of the functions that assign to these variables, also the
+	-- ones that were analyzed before it, which say more of what is assigned than the code does
+	local function widen_outside_assigned(self--[[#: Analyzer]])
+		for _, info in ipairs(self.outside_assigned_upvalues) do
+			local upvalue = info.upvalue
+
+			if upvalue.write_count ~= info.write_count then
+				local contract = upvalue:GetDeclaredContract()
+				local val = contract and
+					type_values.NewValueOfType(self, contract) or
+					outside_assignments.GetType(info)
+				outside_assignments.Widen(info, val)
+				self.narrowing:ForgetAlias(upvalue)
+			end
+		end
+	end
+
 	function analysis.AnalyzeUnreachableCode(self--[[#: Analyzer]])
 		if not self.deferred_calls then
 			error_handling.ReportConstantIfExpressions(self)
@@ -209,6 +233,7 @@ do
 					)
 				then
 					func:SetCalled(false)
+					widen_outside_assigned(self)
 					analysis.CrawlFunctionWithoutOrigin(self, func)
 					called_count = called_count + 1
 					done[func] = true
@@ -233,6 +258,7 @@ do
 					)
 				then
 					func:SetCalled(false)
+					widen_outside_assigned(self)
 					analysis.CrawlFunctionWithoutOrigin(self, func)
 					called_count = called_count + 1
 					done[func] = true
@@ -243,6 +269,7 @@ do
 
 		self.processing_deferred_calls = false
 		self.deferred_calls = false
+		self.outside_assigned_upvalues = {}
 		error_handling.ReportConstantIfExpressions(self)
 		context:PopCurrentAnalyzer()
 	end
