@@ -1,761 +1,777 @@
-local bit_band = bit.band
-local fs = {}
+-- adapted from examples/projects/filesystem, with only what nattlua uses.
+-- anything that is not a directory is a file here, like a pipe
+--[[#local type EntryType = "directory" | "file"]]
+--[[#local type Attributes = {
+	type = EntryType,
+	size = number,
+	-- seconds since 1970
+	last_modified = number,
+}]]
+--[[#local type Entry = {name = string, type = EntryType}]]
+-- what each platform implements
+--[[#local type Platform = {
+	-- a link is followed to what it points to
+	get_attributes = function=(path: string)>(ErrorReturn<|Attributes|>),
+	-- without "." and "..", a link to a directory is a file so that it is not walked into
+	read_directory = function=(path: string)>(ErrorReturn<|List<|Entry|>|>),
+	create_directory = function=(path: string)>(ErrorReturn<|true|>),
+	remove_file = function=(path: string)>(ErrorReturn<|true|>),
+	remove_directory = function=(path: string)>(ErrorReturn<|true|>),
+	get_current_directory = function=()>(string),
+	read = function=(path: string)>(ErrorReturn<|string|>),
+	write = function=(path: string, content: string)>(ErrorReturn<|true|>),
+}]]
+local ipairs = _G.ipairs
+local DOT = string.byte(".")
+local platform--[[#: Platform]]
 
 if (not jit)--[[# as boolean]] then
+	-- the web playground runs in plain lua and has no files
+	local function unavailable()--[[#: (nil, string)]]
+		return nil, "there is no file system without LuaJIT"
+	end
 
-elseif jit.os ~= "Windows" then
+	platform = {
+		get_attributes = unavailable,
+		read_directory = unavailable,
+		create_directory = unavailable,
+		remove_file = unavailable,
+		remove_directory = unavailable,
+		get_current_directory = function()--[[#: string]]
+			return "."
+		end,
+		read = unavailable,
+		write = unavailable,
+	}
+elseif jit.os == "Windows" then
+	-- paths are utf-8 and given to the wide (W) functions, the A functions and io.open use the ansi code page
 	local ffi = require("ffi")
+	local bit = require("bit")
+	ffi.cdef([[
+		uint32_t GetLastError(void);
+		uint32_t FormatMessageA(uint32_t flags, const void *source, uint32_t message_id, uint32_t language_id, char *buffer, uint32_t size, void *arguments);
+		int MultiByteToWideChar(uint32_t code_page, uint32_t flags, const char *str, int str_length, uint16_t *out, int out_length);
+		int WideCharToMultiByte(uint32_t code_page, uint32_t flags, const uint16_t *str, int str_length, char *out, int out_length, const char *default_char, int *used_default_char);
+		int CreateDirectoryW(const uint16_t *path, void *security);
+		int RemoveDirectoryW(const uint16_t *path);
+		int DeleteFileW(const uint16_t *path);
+		uint32_t GetCurrentDirectoryW(uint32_t length, uint16_t *buffer);
+		void *CreateFileW(const uint16_t *path, uint32_t access, uint32_t share, void *security, uint32_t disposition, uint32_t flags, void *template_file);
+		int ReadFile(void *handle, void *buffer, uint32_t size, uint32_t *read, void *overlapped);
+		int WriteFile(void *handle, const char *buffer, uint32_t size, uint32_t *written, void *overlapped);
+		int CloseHandle(void *handle);
+	]])
+	local INVALID_HANDLE = ffi.cast("void *", -1)
+	local CP_UTF8 = 65001
+	local FILE_ATTRIBUTE_DIRECTORY = 0x10
+	local FILE_ATTRIBUTE_REPARSE_POINT = 0x400
+	local FILE_ATTRIBUTE_NORMAL = 0x80
+	local FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
+	local FILE_SHARE_ALL = 7
+	local GENERIC_READ = 0x80000000
+	local GENERIC_WRITE = 0x40000000
+	local CREATE_ALWAYS = 2
+	local OPEN_EXISTING = 3
+
+	local function last_error()--[[#: string]]
+		local code = ffi.C.GetLastError()
+		local buffer = ffi.new("char[?]", 1024)
+		-- FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS
+		local length = ffi.C.FormatMessageA(0x1200, nil, code, 0, buffer, 1024, nil)
+
+		if length == 0 then return "error " .. code end
+
+		return (ffi.string(buffer, length):gsub("[\r\n]+$", ""))
+	end
+
+	local function to_wide(str--[[#: string]])--[[#: cdata]]
+		local length = ffi.C.MultiByteToWideChar(CP_UTF8, 0, str, #str, nil, 0)
+		local out = ffi.new("uint16_t[?]", length + 1)
+		ffi.C.MultiByteToWideChar(CP_UTF8, 0, str, #str, out, length)
+		out[length] = 0
+		return out
+	end
+
+	-- length is in characters, -1 when the string ends with a zero
+	local function from_wide(ptr--[[#: ffi.get_type<|"const uint16_t *"|>]], length--[[#: number]])--[[#: string]]
+		local size = ffi.C.WideCharToMultiByte(CP_UTF8, 0, ptr, length, nil, 0, nil, nil)
+
+		if size <= 0 then return "" end
+
+		local out = ffi.new("char[?]", size)
+		ffi.C.WideCharToMultiByte(CP_UTF8, 0, ptr, length, out, size, nil, nil)
+		-- with -1 the size counts the zero
+		return ffi.string(out, length == -1 and size - 1 or size)
+	end
+
+	local filetime = ffi.typeof("struct { uint32_t low; uint32_t high; }")
+	local get_attributes
 
 	do
-		ffi.cdef("char *strerror(int);")
+		local attribute_data = ffi.typeof(
+			[[
+			struct {
+				uint32_t attributes;
+				$ creation_time;
+				$ last_access_time;
+				$ last_write_time;
+				uint32_t size_high;
+				uint32_t size_low;
+			}
+		]],
+			filetime,
+			filetime,
+			filetime
+		)
+		local handle_information = ffi.typeof(
+			[[
+			struct {
+				uint32_t attributes;
+				$ creation_time;
+				$ last_access_time;
+				$ last_write_time;
+				uint32_t volume_serial_number;
+				uint32_t size_high;
+				uint32_t size_low;
+				uint32_t number_of_links;
+				uint32_t index_high;
+				uint32_t index_low;
+			}
+		]],
+			filetime,
+			filetime,
+			filetime
+		)
+		ffi.cdef(
+			[[
+			int GetFileAttributesExW(const uint16_t *path, int level, $ *out);
+			int GetFileInformationByHandle(void *handle, $ *out);
+		]],
+			attribute_data,
+			handle_information
+		)
+		local attribute_box = ffi.typeof("$[1]", attribute_data)
+		local information_box = ffi.typeof("$[1]", handle_information)
 
-		function fs.last_error()
-			local num = ffi.errno()
-			-- strerror does not return NULL
-			local err = ffi.string(ffi.C.strerror(num)--[[# as any]])
-			return err == "" and tostring(num) or err
+		local function to_attributes(
+			attributes--[[#: number]],
+			size_high--[[#: number]],
+			size_low--[[#: number]],
+			time_high--[[#: number]],
+			time_low--[[#: number]]
+		)--[[#: Attributes]]
+			return {
+				type = bit.band(attributes, FILE_ATTRIBUTE_DIRECTORY) ~= 0 and "directory" or "file",
+				size = size_high * 4294967296 + size_low,
+				-- 100 nanosecond intervals since 1601
+				last_modified = (time_high * 4294967296 + time_low) / 10000000 - 11644473600,
+			}
+		end
+
+		get_attributes = function(path--[[#: string]])--[[#: ErrorReturn<|Attributes|>]]
+			local wide = to_wide(path)
+			local box = attribute_box()
+
+			if ffi.C.GetFileAttributesExW(wide, 0, box) == 0 then return nil, last_error() end
+
+			local s = box[0]
+
+			if bit.band(s.attributes, FILE_ATTRIBUTE_REPARSE_POINT) == 0 then
+				return to_attributes(
+					s.attributes,
+					s.size_high,
+					s.size_low,
+					s.last_write_time.high,
+					s.last_write_time.low
+				)
+			end
+
+			-- opening the path goes through the link, reading the attributes of the path does not
+			local handle = ffi.C.CreateFileW(wide, 0, FILE_SHARE_ALL, nil, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nil)
+
+			if handle == INVALID_HANDLE then return nil, last_error() end
+
+			local info = information_box()
+			local err = ffi.C.GetFileInformationByHandle(handle, info) == 0 and last_error()
+			ffi.C.CloseHandle(handle)
+
+			if err then return nil, err end
+
+			local t = info[0]
+			return to_attributes(
+				t.attributes,
+				t.size_high,
+				t.size_low,
+				t.last_write_time.high,
+				t.last_write_time.low
+			)
 		end
 	end
 
-	do -- attributes
-		local stat_struct
+	local read_directory
 
-		if jit.os == "OSX" then
-			stat_struct = ffi.typeof([[
-            struct {
-                uint32_t st_dev;
-                uint16_t st_mode;
-                uint16_t st_nlink;
-                uint64_t st_ino;
-                uint32_t st_uid;
-                uint32_t st_gid;
-                uint32_t st_rdev;
-                size_t st_atime;
-                long st_atime_nsec;
-                size_t st_mtime;
-                long st_mtime_nsec;
-                size_t st_ctime;
-                long st_ctime_nsec;
-                size_t st_btime; 
-                long st_btime_nsec;
-                int64_t st_size;
-                int64_t st_blocks;
-                int32_t st_blksize;
-                uint32_t st_flags;
-                uint32_t st_gen;
-                int32_t st_lspare;
-                int64_t st_qspare[2];
-            }
-        ]])
-		else
-			if jit.arch == "x64" then
-				stat_struct = ffi.typeof([[
-                struct {
-                    uint64_t st_dev;
-                    uint64_t st_ino;
-                    uint64_t st_nlink;
-                    uint32_t st_mode;
-                    uint32_t st_uid;
-                    uint32_t st_gid;
-                    uint32_t __pad0;
-                    uint64_t st_rdev;
-                    int64_t st_size;
-                    int64_t st_blksize;
-                    int64_t st_blocks;
-                    uint64_t st_atime;
-                    uint64_t st_atime_nsec;
-                    uint64_t st_mtime;
-                    uint64_t st_mtime_nsec;
-                    uint64_t st_ctime;
-                    uint64_t st_ctime_nsec;
-                    int64_t __unused[3];
-                }
-            ]])
-			else
-				stat_struct = ffi.typeof([[
-                struct {
-                    uint64_t st_dev;
-                    uint8_t __pad0[4];
-                    uint32_t __st_ino;
-                    uint32_t st_mode;
-                    uint32_t st_nlink;
-                    uint32_t st_uid;
-                    uint32_t st_gid;
-                    uint64_t st_rdev;
-                    uint8_t __pad3[4];
-                    int64_t st_size;
-                    uint32_t st_blksize;
-                    uint64_t st_blocks;
-                    uint32_t st_atime;
-                    uint32_t st_atime_nsec;
-                    uint32_t st_mtime;
-                    uint32_t st_mtime_nsec;
-                    uint32_t st_ctime;
-                    uint32_t st_ctime_nsec;
-                    uint64_t st_ino;
-                }
-            ]])
-			end
-		end
+	do
+		local find_data = ffi.typeof(
+			[[
+			struct {
+				uint32_t attributes;
+				$ creation_time;
+				$ last_access_time;
+				$ last_write_time;
+				uint32_t size_high;
+				uint32_t size_low;
+				uint32_t reserved0;
+				uint32_t reserved1;
+				uint16_t name[260];
+				uint16_t alternate_name[14];
+			}
+		]],
+			filetime,
+			filetime,
+			filetime
+		)
+		ffi.cdef(
+			[[
+			void *FindFirstFileW(const uint16_t *pattern, $ *out);
+			int FindNextFileW(void *handle, $ *out);
+			int FindClose(void *handle);
+		]],
+			find_data,
+			find_data
+		)
+		local find_box = ffi.typeof("$[1]", find_data)
+		local ERROR_FILE_NOT_FOUND = 2
+		local ERROR_NO_MORE_FILES = 18
 
-		local statbox = ffi.typeof("$[1]", stat_struct)
-		local stat_func
-		local stat_func_link
-		local DIRECTORY = 0x4000
+		read_directory = function(path--[[#: string]])--[[#: ErrorReturn<|List<|Entry|>|>]]
+			local box = find_box()
+			local handle = ffi.C.FindFirstFileW(to_wide(path:sub(-1) == "/" and path .. "*" or path .. "/*"), box)
 
-		if jit.os == "OSX" then
-			ffi.cdef[[int stat64(const char *path, void *buf);]]
-			stat_func = ffi.C.stat64
-			ffi.cdef[[int lstat64(const char *path, void *buf);]]
-			stat_func_link = ffi.C.lstat64
-		else
-			ffi.cdef("unsigned long syscall(int number, ...);")
-			local arch = jit.arch
-			stat_func = function(path--[[#: string]], buff--[[#: any]])
-				return ffi.C.syscall(arch == "x64" and 4 or 195, path, buff)
-			end
-			stat_func_link = function(path--[[#: string]], buff--[[#: any]])
-				return ffi.C.syscall(arch == "x64" and 6 or 196, path, buff)
-			end
-		end
+			if handle == INVALID_HANDLE then
+				-- a directory with nothing in it, not even "." (the root of a drive)
+				if ffi.C.GetLastError() == ERROR_FILE_NOT_FOUND then return {} end
 
-		function fs.get_attributes(path--[[#: string]], link--[[#: boolean | nil]])
-			local buff = statbox()
-			local ret = link and stat_func_link(path, buff) or stat_func(path, buff)
-
-			if ret == 0 then
-				return {
-					last_accessed = tonumber(buff[0].st_atime),
-					last_changed = tonumber(buff[0].st_ctime),
-					last_modified = tonumber(buff[0].st_mtime),
-					type = bit.band(buff[0].st_mode, DIRECTORY) ~= 0 and "directory" or "file",
-					size = tonumber(buff[0].st_size),
-					mode = buff[0].st_mode,
-					links = buff[0].st_nlink,
-				}
+				return nil, last_error()
 			end
 
-			return nil, fs.last_error()
-		end
+			local out = {}--[[# as List<|Entry|>]]
 
-		do
-			local buff = statbox()
+			repeat
+				local data = box[0]
+				local name = data.name
 
-			function fs.get_size(path--[[#: string]], link--[[#: boolean | nil]])
-				local ret = link and stat_func_link(path, buff) or stat_func(path, buff)
+				if not (name[0] == DOT and (name[1] == 0 or (name[1] == DOT and name[2] == 0))) then
+					table.insert(
+						out,
+						{
+							name = from_wide(name, -1),
+							type = bit.band(data.attributes, FILE_ATTRIBUTE_DIRECTORY) ~= 0 and
+								bit.band(data.attributes, FILE_ATTRIBUTE_REPARSE_POINT) == 0 and
+								"directory" or
+								"file",
+						}
+					)
+				end			
+			until ffi.C.FindNextFileW(handle, box) == 0
 
-				if ret ~= 0 then return nil, fs.last_error() end
+			local err = ffi.C.GetLastError() ~= ERROR_NO_MORE_FILES and last_error()
+			ffi.C.FindClose(handle)
 
-				return tonumber(buff[0].st_size)
-			end
-		end
+			if err then return nil, err end
 
-		do
-			local buff = statbox()
-
-			function fs.get_type(path--[[#: string]])
-				if stat_func(path, buff) == 0 then
-					return bit_band(buff[0].st_mode, DIRECTORY) ~= 0 and "directory" or "file"
-				end
-
-				return nil
-			end
-		end
-	end
-
-	do -- find files
-		local dot = string.byte(".")
-
-		local function is_dots(ptr--[[#: any]])
-			if ptr[0] == dot then
-				if ptr[1] == dot and ptr[2] == 0 then return true end
-
-				if ptr[1] == 0 then return true end
-			end
-
-			return false
-		end
-
-		-- NOTE: 64bit version
-		local dirent_struct
-
-		if jit.os == "OSX" then
-			if jit.arch == "arm64" then
-				dirent_struct = ffi.typeof([[
-					struct {
-					uint64_t d_ino;
-					uint64_t d_seekoff;
-					uint16_t d_reclen;
-					uint16_t d_namlen;
-					uint8_t d_type;
-					char d_name[1024];
-					}
-				]])
-				ffi.cdef([[$ *readdir(void *dirp);]], dirent_struct)
-			else
-				dirent_struct = ffi.typeof([[
-					struct {
-						uint64_t d_ino;
-						uint64_t d_seekoff;
-						uint16_t d_reclen;
-						uint16_t d_namlen;
-						uint8_t d_type;
-						char d_name[1024];
-					}
-				]])
-				ffi.cdef([[$ *readdir(void *dirp) asm("readdir$INODE64");]], dirent_struct)
-			end
-		else
-			dirent_struct = ffi.typeof([[
-				struct {
-					uint64_t d_ino;
-					int64_t d_off;
-					unsigned short d_reclen;
-					unsigned char d_type;
-					char d_name[256];
-				}
-			]])
-			ffi.cdef([[$ *readdir(void *dirp) asm("readdir64");]], dirent_struct)
-		end
-
-		ffi.cdef[[void *opendir(const char *name);]]
-		ffi.cdef[[int closedir(void *dirp);]]
-
-		function fs.get_files(path--[[#: string | nil]])
-			local out = {}
-			local ptr = ffi.C.opendir(path or "")
-
-			if ptr == nil then return nil, fs.last_error() end
-
-			local i = 1
-
-			while true do
-				local dir_info = ffi.C.readdir(ptr)
-
-				if dir_info == nil then break end
-
-				if not is_dots(dir_info.d_name) then
-					out[i] = ffi.string(dir_info.d_name)
-					i = i + 1
-				end
-			end
-
-			ffi.C.closedir(ptr)
 			return out
 		end
+	end
 
-		function fs.walk(
-			path--[[#: string]],
-			tbl--[[#: any]],
-			errors--[[#: List<|any|>]],
-			can_traverse--[[#: nil | function=(string)>(boolean | nil)]],
-			files_only--[[#: boolean | nil]]
-		)
-			local ptr = ffi.C.opendir(path or "")
+	platform = {
+		get_attributes = get_attributes,
+		read_directory = read_directory,
+		create_directory = function(path--[[#: string]])--[[#: ErrorReturn<|true|>]]
+			if ffi.C.CreateDirectoryW(to_wide(path), nil) == 0 then return nil, last_error() end
 
-			if ptr == nil then
-				table.insert(errors, {path = path, error = fs.last_error()})
-				return
-			end
+			return true
+		end,
+		remove_file = function(path--[[#: string]])--[[#: ErrorReturn<|true|>]]
+			if ffi.C.DeleteFileW(to_wide(path)) == 0 then return nil, last_error() end
 
-			if not files_only then
-				tbl[tbl[0]] = path
-				tbl[0] = tbl[0] + 1
-			end
+			return true
+		end,
+		remove_directory = function(path--[[#: string]])--[[#: ErrorReturn<|true|>]]
+			if ffi.C.RemoveDirectoryW(to_wide(path)) == 0 then return nil, last_error() end
+
+			return true
+		end,
+		get_current_directory = function()--[[#: string]]
+			-- the first size counts the zero
+			local size = ffi.C.GetCurrentDirectoryW(0, nil)
+			local buffer = ffi.new("uint16_t[?]", size + 1)
+			local length = ffi.C.GetCurrentDirectoryW(size, buffer)
+
+			if length == 0 then error(last_error()) end
+
+			return (from_wide(buffer, length):gsub("\\", "/"))
+		end,
+		read = function(path--[[#: string]])--[[#: ErrorReturn<|string|>]]
+			local handle = ffi.C.CreateFileW(
+				to_wide(path),
+				GENERIC_READ,
+				FILE_SHARE_ALL,
+				nil,
+				OPEN_EXISTING,
+				FILE_ATTRIBUTE_NORMAL,
+				nil
+			)
+
+			if handle == INVALID_HANDLE then return nil, path .. ": " .. last_error() end
+
+			local size = 65536
+			local buffer = ffi.new("char[?]", size)
+			local count = ffi.new("uint32_t[1]")
+			local chunks = {}--[[# as List<|string|>]]
+			local err
 
 			while true do
-				local dir_info = ffi.C.readdir(ptr)
+				if ffi.C.ReadFile(handle, buffer, size, count, nil) == 0 then
+					err = path .. ": " .. last_error()
 
-				if dir_info == nil then break end
-
-				if not is_dots(dir_info.d_name) then
-					local name = path .. ffi.string(dir_info.d_name)
-
-					if dir_info.d_type == 4 then
-						if not can_traverse or can_traverse(name) ~= false then
-							fs.walk(name .. "/", tbl, errors, can_traverse, files_only)
-						end
-					else
-						tbl[tbl[0]] = name
-						tbl[0] = tbl[0] + 1
-					end
+					break
 				end
+
+				if count[0] == 0 then break end
+
+				table.insert(chunks, ffi.string(buffer, count[0]))
 			end
 
-			ffi.C.closedir(ptr)
-			return tbl
-		end
-	end
+			ffi.C.CloseHandle(handle)
 
-	do
-		ffi.cdef("int mkdir(const char *filename, uint32_t mode);")
+			if err then return nil, err end
 
-		function fs.create_directory(path--[[#: string]])
-			if ffi.C.mkdir(path, 448) ~= 0 then return nil, fs.last_error() end
+			return table.concat(chunks)
+		end,
+		write = function(path--[[#: string]], content--[[#: string]])--[[#: ErrorReturn<|true|>]]
+			local handle = ffi.C.CreateFileW(
+				to_wide(path),
+				GENERIC_WRITE,
+				FILE_SHARE_ALL,
+				nil,
+				CREATE_ALWAYS,
+				FILE_ATTRIBUTE_NORMAL,
+				nil
+			)
 
-			return true
-		end
-	end
+			if handle == INVALID_HANDLE then return nil, path .. ": " .. last_error() end
 
-	do
-		ffi.cdef("int remove(const char *pathname);")
+			local count = ffi.new("uint32_t[1]")
+			local err = ffi.C.WriteFile(handle, content, #content, count, nil) == 0 and last_error()
+			ffi.C.CloseHandle(handle)
 
-		function fs.remove_file(path--[[#: string]])
-			if ffi.C.remove(path) ~= 0 then return nil, fs.last_error() end
-
-			return true
-		end
-	end
-
-	do
-		ffi.cdef("int rmdir(const char *filename);")
-
-		function fs.remove_directory(path--[[#: string]])
-			if ffi.C.rmdir(path) ~= 0 then return nil, fs.last_error() end
+			if err then return nil, path .. ": " .. err end
 
 			return true
-		end
-	end
-
-	do
-		ffi.cdef("int chdir(const char *filename);")
-
-		function fs.set_current_directory(path--[[#: string]])
-			if ffi.C.chdir(path) ~= 0 then return nil, fs.last_error() end
-
-			return true
-		end
-	end
-
-	do
-		ffi.cdef("char *getcwd(char *buf, size_t size);")
-
-		function fs.get_current_directory()
-			local temp = ffi.new("char[1024]")
-			-- getcwd returns NULL if it fails, which ffi.string raises an error for
-			return ffi.string(ffi.C.getcwd(temp, ffi.sizeof(temp))--[[# as any]])
-		end
-	end
+		end,
+	}
 else
 	local ffi = require("ffi")
-
-	do
-		local ffi = require("ffi")
-		ffi.cdef("uint32_t GetLastError();")
-		ffi.cdef[[
-			uint32_t FormatMessageA(
-				uint32_t dwFlags,
-				const void* lpSource,
-				uint32_t dwMessageId,
-				uint32_t dwLanguageId,
-				char* lpBuffer,
-				uint32_t nSize,
-				va_list *Arguments
-			);
-		]]
-		local error_str = ffi.new("uint8_t[?]", 1024)
-		local FORMAT_MESSAGE_FROM_SYSTEM = 0x00001000
-		local FORMAT_MESSAGE_IGNORE_INSERTS = 0x00000200
-		local error_flags = bit.bor(FORMAT_MESSAGE_FROM_SYSTEM, FORMAT_MESSAGE_IGNORE_INSERTS)
-
-		function fs.last_error()
-			local code = ffi.C.GetLastError()
-			local numout = ffi.C.FormatMessageA(error_flags, nil, code, 0, error_str, 1023, nil)
-			local err = numout ~= 0 and ffi.string(error_str, numout)
-
-			if err and err:sub(-2) == "\r\n" then return err:sub(0, -3) end
-
-			return err
-		end
-	end
-
-	local DIRECTORY = 0x10
-	local time_struct = ffi.typeof([[
-		struct {
-			unsigned long high;
-			unsigned long low;
-		}
+	local bit = require("bit")
+	ffi.cdef([[
+		char *strerror(int errnum);
+		int mkdir(const char *path, uint32_t mode);
+		int rmdir(const char *path);
+		int unlink(const char *path);
+		char *getcwd(char *buf, size_t size);
+		void *opendir(const char *name);
+		int closedir(void *dir);
 	]])
 
-	do
-		local time_type = ffi.typeof("uint64_t *")
-		local tonumber = tonumber
-		local POSIX_TIME = function(ptr--[[#: any]])
-			return tonumber(ffi.cast(time_type, ptr)[0] / 10000000 - 11644473600)
-		end
-		local file_attributes = ffi.typeof(
-			[[
+	local function last_error()--[[#: string]]
+		local num = ffi.errno()
+		local str = ffi.string(ffi.C.strerror(num))
+		return str == "" and tostring(num) or str
+	end
+
+	-- the functions with a struct have a name of their own (nattlua_), as a program that is run by nattlua can
+	-- declare the same ones with its own struct
+	local stat_type
+	local stat
+	local lstat
+
+	if jit.os == "OSX" then
+		-- the struct stat of 64 bit inodes, the only one on arm64
+		stat_type = ffi.typeof([[
 			struct {
-				unsigned long dwFileAttributes;
-				$ ftCreationTime;
-				$ ftLastAccessTime;
-				$ ftLastWriteTime;
-				unsigned long nFileSizeHigh;
-				unsigned long nFileSizeLow;
+				int32_t st_dev;
+				uint16_t st_mode;
+				uint16_t st_nlink;
+				uint64_t st_ino;
+				uint32_t st_uid;
+				uint32_t st_gid;
+				int32_t st_rdev;
+				int64_t st_atime;
+				int64_t st_atime_nsec;
+				int64_t st_mtime;
+				int64_t st_mtime_nsec;
+				int64_t st_ctime;
+				int64_t st_ctime_nsec;
+				int64_t st_birthtime;
+				int64_t st_birthtime_nsec;
+				int64_t st_size;
+				int64_t st_blocks;
+				int32_t st_blksize;
+				uint32_t st_flags;
+				uint32_t st_gen;
+				int32_t st_lspare;
+				int64_t st_qspare[2];
 			}
-		]],
-			time_struct,
-			time_struct,
-			time_struct
-		)
-		ffi.cdef([[int GetFileAttributesExA(const char *, int, $ *);]], file_attributes)
-		local info_box = ffi.typeof("$[1]", file_attributes)
+		]])
+	elseif jit.arch == "x64" then
+		stat_type = ffi.typeof([[
+			struct {
+				uint64_t st_dev;
+				uint64_t st_ino;
+				uint64_t st_nlink;
+				uint32_t st_mode;
+				uint32_t st_uid;
+				uint32_t st_gid;
+				uint32_t __pad0;
+				uint64_t st_rdev;
+				int64_t st_size;
+				int64_t st_blksize;
+				int64_t st_blocks;
+				int64_t st_atime;
+				uint64_t st_atime_nsec;
+				int64_t st_mtime;
+				uint64_t st_mtime_nsec;
+				int64_t st_ctime;
+				uint64_t st_ctime_nsec;
+				int64_t __unused[3];
+			}
+		]])
+	elseif jit.arch == "x86" or jit.arch == "arm" then
+		-- struct stat64
+		stat_type = ffi.typeof([[
+			struct {
+				uint64_t st_dev;
+				uint8_t __pad0[4];
+				uint32_t __st_ino;
+				uint32_t st_mode;
+				uint32_t st_nlink;
+				uint32_t st_uid;
+				uint32_t st_gid;
+				uint64_t st_rdev;
+				uint8_t __pad3[4];
+				int64_t st_size;
+				uint32_t st_blksize;
+				uint64_t st_blocks;
+				uint32_t st_atime;
+				uint32_t st_atime_nsec;
+				uint32_t st_mtime;
+				uint32_t st_mtime_nsec;
+				uint32_t st_ctime;
+				uint32_t st_ctime_nsec;
+				uint64_t st_ino;
+			}
+		]])
+	elseif jit.arch == "arm64" then
+		stat_type = ffi.typeof([[
+			struct {
+				uint64_t st_dev;
+				uint64_t st_ino;
+				uint32_t st_mode;
+				uint32_t st_nlink;
+				uint32_t st_uid;
+				uint32_t st_gid;
+				uint64_t st_rdev;
+				uint64_t __pad1;
+				int64_t st_size;
+				int32_t st_blksize;
+				int32_t __pad2;
+				int64_t st_blocks;
+				int64_t st_atime;
+				uint64_t st_atime_nsec;
+				int64_t st_mtime;
+				uint64_t st_mtime_nsec;
+				int64_t st_ctime;
+				uint64_t st_ctime_nsec;
+				uint32_t __unused4;
+				uint32_t __unused5;
+			}
+		]])
+	else
+		error("no struct stat layout for " .. jit.os .. " " .. jit.arch)
+	end
 
-		function fs.get_attributes(path--[[#: string]])
-			local info = info_box()
+	if jit.os == "Linux" and jit.arch ~= "arm64" then
+		-- glibc before 2.33 does not export stat, only __xstat, so the kernel is called directly
+		ffi.cdef("long syscall(long number, ...);")
+		local SYS_stat = jit.arch == "x64" and 4 or 195
+		local SYS_lstat = jit.arch == "x64" and 6 or 196
+		stat = function(path--[[#: string]], buf--[[#: cdata]])--[[#: number]]
+			return tonumber(ffi.C.syscall(SYS_stat, path, buf))
+		end
+		lstat = function(path--[[#: string]], buf--[[#: cdata]])--[[#: number]]
+			return tonumber(ffi.C.syscall(SYS_lstat, path, buf))
+		end
+	else
+		if jit.os == "OSX" and jit.arch == "x64" then
+			-- the 64 bit inode variant has its own symbol
+			ffi.cdef([[
+				int nattlua_stat(const char *path, void *buf) asm("stat$INODE64");
+				int nattlua_lstat(const char *path, void *buf) asm("lstat$INODE64");
+			]])
+		else
+			ffi.cdef([[
+				int nattlua_stat(const char *path, void *buf) asm("stat");
+				int nattlua_lstat(const char *path, void *buf) asm("lstat");
+			]])
+		end
 
-			if ffi.C.GetFileAttributesExA(path, 0, info) == 0 then
-				return nil, fs.last_error()
-			end
+		stat = function(path--[[#: string]], buf--[[#: cdata]])--[[#: number]]
+			return ffi.C.nattlua_stat(path, buf)
+		end
+		lstat = function(path--[[#: string]], buf--[[#: cdata]])--[[#: number]]
+			return ffi.C.nattlua_lstat(path, buf)
+		end
+	end
 
+	local stat_box = ffi.typeof("$[1]", stat_type)
+
+	local function entry_type(mode--[[#: number]])--[[#: EntryType]]
+		-- S_IFMT and S_IFDIR
+		return bit.band(mode, 0xF000) == 0x4000 and "directory" or "file"
+	end
+
+	local dirent_type
+
+	if jit.os == "OSX" then
+		dirent_type = ffi.typeof([[
+			struct {
+				uint64_t d_ino;
+				uint64_t d_seekoff;
+				uint16_t d_reclen;
+				uint16_t d_namlen;
+				uint8_t d_type;
+				char d_name[1024];
+			}
+		]])
+
+		if jit.arch == "x64" then
+			ffi.cdef([[$ *nattlua_readdir(void *dir) asm("readdir$INODE64");]], dirent_type)
+		else
+			ffi.cdef([[$ *nattlua_readdir(void *dir) asm("readdir");]], dirent_type)
+		end
+	else
+		-- struct dirent64, the same on every linux arch
+		dirent_type = ffi.typeof([[
+			struct {
+				uint64_t d_ino;
+				int64_t d_off;
+				uint16_t d_reclen;
+				uint8_t d_type;
+				char d_name[256];
+			}
+		]])
+		ffi.cdef([[$ *nattlua_readdir(void *dir) asm("readdir64");]], dirent_type)
+	end
+
+	local DT_UNKNOWN = 0
+	local DT_DIR = 4
+	platform = {
+		get_attributes = function(path--[[#: string]])--[[#: ErrorReturn<|Attributes|>]]
+			local buf = stat_box()
+
+			if stat(path, buf) ~= 0 then return nil, last_error() end
+
+			local s = buf[0]
 			return {
-				raw_info = info[0],
-				creation_time = POSIX_TIME(info[0].ftCreationTime),
-				last_accessed = POSIX_TIME(info[0].ftLastAccessTime),
-				last_modified = POSIX_TIME(info[0].ftLastWriteTime),
-				last_changed = -1, -- last permission changes
-				size = info[0].nFileSizeLow,
-				type = bit.band(info[0].dwFileAttributes, DIRECTORY) == DIRECTORY and
-					"directory" or
-					"file",
+				type = entry_type(s.st_mode),
+				size = tonumber(s.st_size),
+				last_modified = tonumber(s.st_mtime),
 			}
-		end
+		end,
+		read_directory = function(path--[[#: string]])--[[#: ErrorReturn<|List<|Entry|>|>]]
+			local dir = ffi.C.opendir(path)
 
-		do
-			local info = info_box()
+			if dir == nil then return nil, last_error() end
 
-			function fs.get_type(path--[[#: string]])
-				if ffi.C.GetFileAttributesExA(path, 0, info) == 0 then return nil end
+			local out = {}--[[# as List<|Entry|>]]
 
-				return bit.band(info[0].dwFileAttributes, DIRECTORY) == DIRECTORY and
-					"directory" or
-					"file"
-			end
-		end
-	end
+			while true do
+				local entry = ffi.C.nattlua_readdir(dir)
 
-	do
-		local find_data_struct = ffi.typeof(
-			[[
-			struct {
-				unsigned long dwFileAttributes;
+				if entry == nil then break end
 
-				$ ftCreationTime;
-				$ ftLastAccessTime;
-				$ ftLastWriteTime;
+				local name = entry.d_name
 
-				unsigned long nFileSizeHigh;
-				unsigned long nFileSizeLow;
+				if not (name[0] == DOT and (name[1] == 0 or (name[1] == DOT and name[2] == 0))) then
+					local str = ffi.string(name)
+					local type = entry.d_type == DT_DIR and "directory" or "file"--[[# as EntryType]]
 
-				unsigned long dwReserved0;
-				unsigned long dwReserved1;
+					if entry.d_type == DT_UNKNOWN then
+						-- some filesystems do not fill in d_type
+						local buf = stat_box()
 
-				char cFileName[260];
-				char cAlternateFileName[14];
-			}
-		]],
-			time_struct,
-			time_struct,
-			time_struct
-		)
-		ffi.cdef([[int FindNextFileA(void *, $ *);]], find_data_struct)
-		ffi.cdef([[void *FindFirstFileA(const char *, $ *);]], find_data_struct)
-		ffi.cdef[[int FindClose(void *);]]
-		local dot = string.byte(".")
+						if lstat(path .. "/" .. str, buf) == 0 then type = entry_type(buf[0].st_mode) end
+					end
 
-		local function is_dots(ptr--[[#: any]])
-			if ptr[0] == dot then
-				if ptr[1] == dot and ptr[2] == 0 then return true end
-
-				if ptr[1] == 0 then return true end
+					table.insert(out, {name = str, type = type})
+				end
 			end
 
-			return false
-		end
-
-		local ffi_cast = ffi.cast
-		local ffi_string = ffi.string
-		local INVALID_FILE = ffi.cast("void *", -1)
-		local data_box = ffi.typeof("$[1]", find_data_struct)
-		local data = data_box()
-
-		function fs.get_files(dir--[[#: string]])
-			if dir == "" then dir = "." end
-
-			if dir:sub(-1) ~= "/" then dir = dir .. "/" end
-
-			local handle = ffi.C.FindFirstFileA(dir .. "*", data)
-
-			if handle == nil then return nil, fs.last_error() end
-
-			local out = {}
-
-			if handle ~= INVALID_FILE then
-				local i = 1
-
-				repeat
-					if not is_dots(data[0].cFileName) then
-						out[i] = ffi_string(data[0].cFileName)
-						i = i + 1
-					end				
-				until ffi.C.FindNextFileA(handle, data) == 0
-
-				if ffi.C.FindClose(handle) == 0 then return nil, fs.last_error() end
-			end
-
+			ffi.C.closedir(dir)
 			return out
-		end
-
-		function fs.walk(
-			path--[[#: string]],
-			tbl--[[#: any]],
-			errors--[[#: List<|any|>]],
-			can_traverse--[[#: nil | function=(string)>(boolean | nil)]],
-			files_only--[[#: boolean | nil]]
-		)
-			local handle = ffi.C.FindFirstFileA(path .. "*", data)
-
-			if handle == nil then
-				table.insert(errors, {path = path, error = fs.last_error()})
-				return
-			end
-
-			if not files_only then
-				tbl[tbl[0]] = path
-				tbl[0] = tbl[0] + 1
-			end
-
-			if handle ~= INVALID_FILE then
-				local i = 1
-
-				repeat
-					if not is_dots(data[0].cFileName) then
-						local name = path .. ffi_string(data[0].cFileName)
-
-						if bit.band(data[0].dwFileAttributes, DIRECTORY) == DIRECTORY then
-							if not can_traverse or can_traverse(name) ~= false then
-								fs.walk(name .. "/", tbl, errors, can_traverse, files_only)
-							end
-						else
-							tbl[tbl[0]] = name
-							tbl[0] = tbl[0] + 1
-						end
-					end				
-				until ffi.C.FindNextFileA(handle, data) == 0
-
-				if ffi.C.FindClose(handle) == 0 then return nil, fs.last_error() end
-			end
-
-			return tbl
-		end
-	end
-
-	do
-		ffi.cdef[[unsigned long GetCurrentDirectoryA(unsigned long, char *);]]
-
-		function fs.get_current_directory()
-			local buffer = ffi.new("char[260]")
-			local length = ffi.C.GetCurrentDirectoryA(260, buffer)
-			return (ffi.string(buffer, length):gsub("\\", "/"))
-		end
-	end
-
-	do
-		ffi.cdef[[int SetCurrentDirectoryA(const char *);]]
-
-		function fs.set_current_directory(path--[[#: string]])
-			if ffi.C.SetCurrentDirectoryA(path) == 0 then return nil, fs.last_error() end
+		end,
+		create_directory = function(path--[[#: string]])--[[#: ErrorReturn<|true|>]]
+			-- rwxr-xr-x, minus the umask
+			if ffi.C.mkdir(path, 493) ~= 0 then return nil, last_error() end
 
 			return true
-		end
-	end
-
-	do
-		ffi.cdef[[int CreateDirectoryA(const char *, void *);]]
-
-		function fs.create_directory(path--[[#: string]])
-			if ffi.C.CreateDirectoryA(path, nil) == 0 then return nil, fs.last_error() end
+		end,
+		remove_file = function(path--[[#: string]])--[[#: ErrorReturn<|true|>]]
+			if ffi.C.unlink(path) ~= 0 then return nil, last_error() end
 
 			return true
-		end
-	end
-
-	do
-		ffi.cdef[[int DeleteFileA(const char *);]]
-
-		function fs.remove_file(path--[[#: string]])
-			if ffi.C.DeleteFileA(path) == 0 then return nil, fs.last_error() end
+		end,
+		remove_directory = function(path--[[#: string]])--[[#: ErrorReturn<|true|>]]
+			if ffi.C.rmdir(path) ~= 0 then return nil, last_error() end
 
 			return true
-		end
-	end
+		end,
+		get_current_directory = function()--[[#: string]]
+			local buf = ffi.new("char[?]", 4096)
 
-	do
-		ffi.cdef[[int RemoveDirectoryA(const char *);]]
+			if ffi.C.getcwd(buf, 4096) == nil then error(last_error()) end
 
-		function fs.remove_directory(path--[[#: string]])
-			if ffi.C.RemoveDirectoryA(path) == 0 then return nil, fs.last_error() end
+			return ffi.string(buf)
+		end,
+		read = function(path--[[#: string]])--[[#: ErrorReturn<|string|>]]
+			local file, err = io.open(path, "rb")
+
+			if not file then return nil, err end
+
+			local content = file:read("*a")
+			file:close()
+
+			-- a directory can be opened but not read
+			if not content then return nil, path .. ": could not read" end
+
+			return content
+		end,
+		write = function(path--[[#: string]], content--[[#: string]])--[[#: ErrorReturn<|true|>]]
+			local file, err = io.open(path, "wb")
+
+			if not file then return nil, err end
+
+			local ok, err = file:write(content)
+			file:close()
+
+			if not ok then return nil, err end
 
 			return true
-		end
-	end
+		end,
+	}
 end
 
-function fs.is_directory(path--[[#: string]])
-	local type = fs.get_type(path)
-	return type == "directory"
+local fs = {
+	get_attributes = platform.get_attributes,
+	create_directory = platform.create_directory,
+	remove_file = platform.remove_file,
+	remove_directory = platform.remove_directory,
+	get_current_directory = platform.get_current_directory,
+	read = platform.read,
+	write = platform.write,
+}
+
+function fs.is_directory(path--[[#: string]])--[[#: boolean]]
+	local attributes = platform.get_attributes(path)
+	return attributes ~= nil and attributes.type == "directory"
 end
 
-function fs.is_file(path--[[#: string]])
-	local type = fs.get_type(path)
-	return type == "file"
+function fs.is_file(path--[[#: string]])--[[#: boolean]]
+	local attributes = platform.get_attributes(path)
+	return attributes ~= nil and attributes.type == "file"
 end
 
-function fs.exists(path--[[#: string]])
-	local type = fs.get_type(path)
-	return type ~= nil
+-- the names in a directory, sorted
+function fs.get_files(path--[[#: string]])--[[#: ErrorReturn<|List<|string|>|>]]
+	local entries, err = platform.read_directory(path)
+
+	if not entries then return nil, err end
+
+	local out = {}--[[# as List<|string|>]]
+
+	for i, entry in ipairs(entries) do
+		out[i] = entry.name
+	end
+
+	table.sort(out)
+	return out
 end
 
 do
-	local old = fs.remove_directory
+	local function by_name(a--[[#: Entry]], b--[[#: Entry]])--[[#: boolean]]
+		return a.name < b.name
+	end
 
-	function fs.remove_directory(path--[[#: string]], recursive--[[#: boolean | nil]])
-		if not recursive then return old(path) end
+	local function walk(
+		prefix--[[#: string]],
+		entries--[[#: List<|Entry|>]],
+		enter--[[#: nil | function=(path: string)>(boolean)]],
+		out--[[#: List<|string|>]]
+	)--[[#: nil]]
+		table.sort(entries, by_name)
 
-		-- For recursive removal, get all files/dirs and remove them
-		local files = fs.get_files_recursive(path)
+		for _, entry in ipairs(entries) do
+			local path = prefix .. entry.name
 
-		if files then
-			for i = #files, 1, -1 do
-				local file_path = files[i]
-				local type = fs.get_type(file_path)
+			if entry.type == "file" then
+				table.insert(out, path)
+			elseif not enter or enter(path) then
+				local entries = platform.read_directory(path)
 
-				if type == "file" then
-					fs.remove_file(file_path)
-				elseif type == "directory" then
-					old(file_path)
-				end
+				if entries then walk(path .. "/", entries, enter, out) end
 			end
 		end
+	end
 
-		return fs.remove_directory(path)
+	-- the paths of the files in a directory and the ones in it, without the ones that can't be read. enter is called
+	-- for each directory in it, false skips it
+	function fs.get_files_recursive(root--[[#: string]], enter--[[#: nil | function=(path: string)>(boolean)]])--[[#: ErrorReturn<|List<|string|>|>]]
+		if root == "" then root = "." end
+
+		local entries, err = platform.read_directory(root)
+
+		if not entries then return nil, err end
+
+		local out = {}--[[# as List<|string|>]]
+		walk(root:sub(-1) == "/" and root or root .. "/", entries, enter, out)
+		return out
 	end
 end
 
-function fs.read(path--[[#: string]])
-	local f, err = io.open(path, "rb")
-
-	if not f then return nil, err end
-
-	local content = f:read("*all")
-
-	if content == nil then content = "" end
-
-	f:close()
-	return content
+-- "." when there is none
+function fs.get_parent_directory(path--[[#: string]])--[[#: string]]
+	return path:gsub("\\", "/"):match("^(.*[^/])/+[^/]+/*$") or path:sub(1, 1) == "/" and "/" or "."
 end
 
-function fs.write(path--[[#: string]], content--[[#: string]])
-	local f = io.open(path, "wb")
+-- like mkdir -p
+function fs.create_directory_recursive(path--[[#: string]])--[[#: ErrorReturn<|true|>]]
+	path = path:gsub("\\", "/")
+	local current = path:sub(1, 1) == "/" and "/" or ""
 
-	if not f then return nil, "Failed to open file for writing" end
+	for part in path:gmatch("[^/]+") do
+		current = current .. part
 
-	f:write(content)
-	f:close()
+		-- a drive letter like C: is there already
+		if not current:match("^%a:$") and not fs.is_directory(current) then
+			local ok, err = platform.create_directory(current)
+
+			if not ok then return nil, current .. ": " .. err end
+		end
+
+		current = current .. "/"
+	end
+
 	return true
-end
-
-function fs.iterate(dir--[[#: string]], pattern--[[#: string | nil]])
-	local files = (fs.get_files and fs.get_files(dir) or {})--[[# as List<|string|>]]
-	local i = 0
-	local n = #files
-	return function()
-		i = i + 1
-
-		while i <= n do
-			local file = files[i]--[[# as string]] -- i is not more than the number of files
-
-			if not pattern or file:match(pattern) then return dir .. "/" .. file end
-
-			i = i + 1
-		end
-	end
-end
-
-function fs.get_parent_directory(path--[[#: string]])
-	-- Normalize path separators to forward slash
-	path = path:gsub("\\", "/")
-
-	-- Remove trailing slash if present
-	if path:sub(-1) == "/" and path ~= "/" then path = path:sub(1, -2) end
-
-	-- Extract parent directory
-	local parent = path:match("(.+)/[^/]+$")
-
-	-- Handle special cases
-	if not parent then
-		if path == "/" then
-			return nil -- Root has no parent
-		else
-			return "." -- Current directory is parent
-		end
-	end
-
-	-- Return the parent directory
-	return parent
-end
-
-function fs.create_directory_recursive(path--[[#: string]])
-	-- Handle empty or root path
-	if path == "" or path == "/" then return true end
-
-	-- Normalize path separators to forward slash
-	path = path:gsub("\\", "/")
-
-	-- Remove trailing slash if present
-	if path:sub(-1) == "/" then path = path:sub(1, -2) end
-
-	-- Check if directory already exists
-	if fs.exists(path) then
-		if fs.is_directory(path) then
-			return true -- Already exists as directory
-		else
-			return nil, "Path exists but is not a directory" -- Path exists as a file
-		end
-	end
-
-	-- Get parent directory
-	local parent = path:match("(.+)/[^/]+$") or ""
-
-	-- If parent directory doesn't exist, create it first
-	if parent ~= "" and not fs.exists(parent) then
-		local ok, err = fs.create_directory_recursive(parent)
-
-		if not ok then
-			return nil, "Failed to create parent directory: " .. (err or "unknown error")
-		end
-	end
-
-	-- Create the directory
-	return fs.create_directory(path)
-end
-
-function fs.get_files_recursive(path--[[#: string]])
-	if path == "" then path = "." end
-
-	if path:sub(-1) ~= "/" then path = path .. "/" end
-
-	local out = {}
-	local errors = {}
-	out[0] = 1
-
-	if not fs.walk(path, out, errors, nil, true) then
-		-- walk only fails after adding to errors
-		return nil, (errors[1]--[[# as {error = any}]]).error
-	end
-
-	out[0] = nil
-	return out, errors[1] and errors or nil
 end
 
 return fs

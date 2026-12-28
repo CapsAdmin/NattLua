@@ -153,7 +153,7 @@ end
 -- where the server runs, which is not the workspace of the editor: the code that comes with the server, like
 -- the definitions of what is built in, is where it runs
 local function server_directory()--[[#: string]]
-	return (fs.get_current_directory--[[# as function=()>(string)]])()
+	return fs.get_current_directory()
 end
 
 function META:GetServerDirectory()--[[#: string]]
@@ -3732,23 +3732,16 @@ do
 		end
 
 		if root ~= "" and fs.is_directory(root) then
-			local found = {[0] = 1}
-			local errors = {}
-
-			fs.walk(
+			local found = fs.get_files_recursive(
 				root:gsub("/*$", "") .. "/",
-				found,
-				errors,
-				function(directory--[[#: string]])
-					local name = directory:match("[^/]*$")
-
+				function(directory--[[#: string]])--[[#: boolean]]
+					local name = assert(directory:match("[^/]*$"))
 					return name:sub(1, 1) ~= "." and name ~= "node_modules"
-				end,
-				true
+				end
 			)
 
-			for i = 1, found[0] - 1 do
-				local file = normalize_path(found[i])
+			for _, path in ipairs(found or {}) do
+				local file = normalize_path(path)
 
 				if file and wanted(file) and not seen[file] then
 					seen[file] = true

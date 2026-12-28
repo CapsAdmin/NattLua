@@ -68,7 +68,7 @@ function path.Normalize(str--[[#: string]])
 end
 
 function path.Exists(path--[[#: string]])
-	return fs.get_type(path) == "file"
+	return fs.is_file(path)
 end
 
 local exists = path.Exists
