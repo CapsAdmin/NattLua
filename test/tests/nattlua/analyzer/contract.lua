@@ -242,3 +242,39 @@ analyze(
 ]],
 	"has no key number"
 )
+-- the keys that the type of a parameter has and a table does not are there after the call too when they are not known
+analyze[[
+    local function fill(names: Map<|string, true|>) names.foo = true end
+    local function push(l: List<|string|>) table.insert(l, "a") end
+
+    local function f()
+        local t = {}
+        fill(t)
+        attest.equal(t.foo, _ as nil | true)
+        attest.equal(next(t), _ as nil | string)
+        fill(t)
+        attest.equal(t.foo, _ as nil | true)
+        local l = {}
+        push(l)
+        attest.equal(l[1], _ as nil | string)
+        push(l)
+        local k = {"x"}
+        push(k)
+        attest.equal(k[2], _ as nil | string)
+        local same: List<|string|> = k
+    end
+]]
+analyze(
+	[[
+    local function collect(list: List<|string|>, names: Map<|string, true|>)
+        for _, s in ipairs(list) do names[s] = true end
+    end
+
+    local function f(lists: List<|List<|string|>|>)
+        local names = {}
+        for _, list in ipairs(lists) do collect(list, names) end
+        if next(names) then local x: number = "analyzed" end
+    end
+]],
+	"string.-does not match.-number"
+)

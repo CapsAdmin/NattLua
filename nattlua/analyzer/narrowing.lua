@@ -478,10 +478,11 @@ function META:BeginIf(analyzer--[[#: Analyzer]], statement--[[#: Nodes["statemen
 				local upvalue = variables.FindLocalUpvalue(analyzer, LString(name), scope)
 
 				if upvalue then
+					local facts = self.facts[upvalue]
 					assigned[name] = {
 						upvalue = upvalue,
 						value = read_variable(upvalue, scope) or false,
-						facts = self.facts[upvalue] and tablex.copy(self.facts[upvalue]) or false,
+						facts = facts and tablex.copy(facts) or false,
 					}
 				end
 			end

@@ -379,12 +379,16 @@ do
 			end
 
 			for _, keyval in ipairs(contract:GetData()) do
-				if
-					keyval.key:IsLiteral() and
-					not contract:IsReadOnlyKey(keyval.key) and
-					not arg:FindKeyValExact(keyval.key)
-				then
-					widen_key(analyzer, arg, keyval.key, own and own:Get(keyval.key) or keyval.val)
+				if not contract:IsReadOnlyKey(keyval.key) then
+					if keyval.key:IsLiteral() then
+						if not arg:FindKeyValExact(keyval.key) then
+							widen_key(analyzer, arg, keyval.key, own and own:Get(keyval.key) or keyval.val)
+						end
+					elseif not own and not arg:HasKey(keyval.key) then
+						-- a key that is not known is not tracked as a mutation, see newindex_table. A table with a contract
+						-- of its own is read as what that says
+						arg:Set(keyval.key, type_values.NewValueOfType(analyzer, keyval.val), true)
+					end
 				end
 			end
 		end
