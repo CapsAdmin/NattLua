@@ -731,11 +731,14 @@ do
 		local out = {}
 
 		for i, keyval in ipairs(self.Data) do
-			if not keyval.val:IsLiteral() or keyval.val.Type == "union" then
+			local val = keyval.val
+
+			-- only strings and numbers can be joined, what else is in it is an error of the call
+			if not val:IsLiteral() or (val.Type ~= "string" and val.Type ~= "number") then
 				return String()
 			end
 
-			out[i] = keyval.val:GetData()
+			out[i] = val:GetData()--[[# as string | number]]
 		end
 
 		return table.concat(out, separator and separator:GetData() or nil)

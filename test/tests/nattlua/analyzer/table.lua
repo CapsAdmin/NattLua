@@ -1573,3 +1573,9 @@ analyze[[
 	local s = _ as string | "x"
 	attest.equal((s:gsub("a", "b")), _ as string | "x")
 ]]
+
+-- joining what is not a string or a number does not make the analyzer fail
+analyze[[
+	attest.equal(table.concat({"a", {}, 1}), _ as string)
+	attest.equal(table.concat({"a", "b", 1}, "-"), "a-b-1")
+]]
