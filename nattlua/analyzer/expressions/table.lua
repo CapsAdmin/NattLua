@@ -1,6 +1,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 local tostring = tostring
 local ipairs = ipairs
+local math_max = _G.math.max
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
@@ -145,11 +146,16 @@ return {
 					if obj.Type == "tuple" then
 						if tree.children[numerical_index + 1 + 1] then
 							-- {f(), x} with f returning nothing is {nil, x}
-							self:NewIndexOperator(tbl, LNumber(numerical_index + 1), obj:GetWithNumber(1) or Nil())
+							self:NewIndexOperator(tbl, LNumber(numerical_index + 1), obj:GetAtTupleIndex(1) or Nil())
 							numerical_index = numerical_index + 1
 						else
-							for i = 1, obj:GetSafeLength() do
-								self:NewIndexOperator(tbl, LNumber(numerical_index + 1), obj:GetWithNumber(i) or Nil())
+							-- one of several tuples has the values of the longest of them
+							local length = obj.Remainder and
+								obj:GetSafeLength() or
+								math_max(obj:GetSafeLength(), obj:GetTupleLength())
+
+							for i = 1, length do
+								self:NewIndexOperator(tbl, LNumber(numerical_index + 1), obj:GetAtTupleIndex(i) or Nil())
 								numerical_index = numerical_index + 1
 							end
 

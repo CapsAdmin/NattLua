@@ -315,6 +315,13 @@ function META:HasTuples()
 	return false
 end
 
+-- what several results of a call give as one value is what the first value of each of them is
+function META:GetFirstValue()--[[#: TBaseType]]
+	if not self:HasTuples() then return self end
+
+	return self:GetAtTupleIndexUnion(1) or Nil()
+end
+
 function META:GetTupleLength()
 	local len = 0
 

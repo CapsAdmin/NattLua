@@ -722,7 +722,7 @@ function META:GetFirstValue()--[[#: (TBaseType, nil) | (false, Reason)]]
 
 	if not first then return first, err end
 
-	if first.Type == "tuple" then return first:GetFirstValue() end
+	if first.Type == "tuple" or first.Type == "union" then return first:GetFirstValue() end
 
 	return first
 end

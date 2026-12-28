@@ -175,7 +175,14 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 			local result = val--[[# as TypeObject | false | nil]]
 
 			if val.Type == "tuple" and val:HasOneValue() then
-				result, err = (val--[[# as TTuple]]):GetFirstValue()
+				local only = val:GetData()[1]
+
+				-- a function that gives one of several tuples still does as one of the results
+				if only and only.Type == "union" then
+					result = only
+				else
+					result, err = (val--[[# as TTuple]]):GetFirstValue()
+				end
 			elseif val.Type == "union" and val:GetMinimumLength() == 1 then
 				result, err = (val--[[# as TUnion]]):GetAtTupleIndex(1)
 			end

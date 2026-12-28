@@ -1555,3 +1555,21 @@ analyze[[
     end
     f(_ as number)
 ]]
+
+-- a call that gives one of several tuples is its first value in a table, and all of its values at the end of one
+analyze[[
+	local s = _ as string | "x"
+	local a = {path = s:gsub("a", "b"), n = 1}
+	attest.equal(a.path, _ as string | "x")
+	local b = {s:gsub("a", "b"), true}
+	attest.equal(b[1], _ as string | "x")
+	attest.equal(b[2], true)
+	local c = {s:gsub("a", "b")}
+	attest.equal(c[1], _ as string | "x")
+	attest.equal(c[2], _ as number | 0)
+]]
+
+analyze[[
+	local s = _ as string | "x"
+	attest.equal((s:gsub("a", "b")), _ as string | "x")
+]]
