@@ -1,5 +1,6 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
+--[[#local type { MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type { TypeObject, CopyMap } = import("~/nattlua/types/type_object.lua")]]
 --ANALYZE
 local assert = _G.assert
@@ -88,7 +89,7 @@ return function()
 		META:GetSet("DerivedKey", false--[[# as false | {upvalue = TUpvalue, offset = number, name = string}]])
 	end
 
-	function META:GetHashForMutationTracking()--[[#: any]]
+	function META:GetHashForMutationTracking()--[[#: MutationKey | nil]]
 		return nil
 	end
 

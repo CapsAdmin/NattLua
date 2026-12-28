@@ -7,8 +7,11 @@ local forward = {}
 --[[#local type TableMutator = deferred]]
 -- what Snapshot of the mutator of a table gives
 --[[#local type MutatorSnapshot = deferred]]
+-- what the changes of a field are kept by, which GetHashForMutationTracking gives of its key
+--[[#local type MutationKey = deferred]]
 --[[#type forward.LexicalScope = LexicalScope]]
 --[[#type forward.VariableMutator = VariableMutator]]
 --[[#type forward.TableMutator = TableMutator]]
 --[[#type forward.MutatorSnapshot = MutatorSnapshot]]
+--[[#type forward.MutationKey = MutationKey]]
 return forward

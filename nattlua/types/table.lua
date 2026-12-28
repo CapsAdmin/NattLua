@@ -26,7 +26,7 @@ local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
 --[[#local type { TypeObject, CopyMap } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
---[[#local type { LexicalScope, TableMutator } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { LexicalScope, TableMutator, MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TTable = META.@SelfArgument]]
 --[[#type TTable.Type = "table"]]
 --[[#type TTable.literal_data_cache = Map<|string | TBaseType, {key = TBaseType, val = TBaseType}|>]]
@@ -1651,7 +1651,7 @@ do
 		end,
 	}
 
-	local function initialize_table_mutation_bucket(self--[[#: TTable]], scope--[[#: LexicalScope]], key--[[#: TBaseType]], hash--[[#: any]])
+	local function initialize_table_mutation_bucket(self--[[#: TTable]], scope--[[#: LexicalScope]], key--[[#: TBaseType]], hash--[[#: MutationKey]])
 		local bucket = self.mutator:InitBucket(hash)
 
 		-- keyed by a variable, see Upvalue:RegisterKeyUser
@@ -1750,7 +1750,7 @@ do
 
 	-- the variable that was the key of hash was assigned a new value, so we no longer know
 	-- what t[key] is. Go back to what the table says for the new key, in the scope of the assignment.
-	function META:InvalidateKey(hash--[[#: any]], new_key--[[#: TBaseType]], scope--[[#: LexicalScope]])
+	function META:InvalidateKey(hash--[[#: MutationKey]], new_key--[[#: TBaseType]], scope--[[#: LexicalScope]])
 		local buckets = self.mutator:Get()
 		local bucket = buckets and buckets[hash]
 

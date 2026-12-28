@@ -1,5 +1,5 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
---[[#local type { LexicalScope, VariableMutator } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { LexicalScope, VariableMutator, MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local class = require("nattlua.other.class")
 local tostring = _G.tostring
@@ -23,6 +23,12 @@ local META = class.CreateTemplate("upvalue")
 }]]
 --[[#local type TUpvalue = META.@SelfArgument]]
 --[[#type META.TUpvalue = TUpvalue]]
+-- the value of a literal, the symbols as the tables that they are, and what an unknown key is kept in or itself
+--[[#type MutationKey = string | number | {[1] = string} | TypeObject | TUpvalue | {
+	upvalue = TUpvalue,
+	offset = number,
+	name = string,
+}]]
 META:GetSet("Value", false--[[# as TypeObject]])
 META:GetSet("Key", false--[[# as string]])
 META:IsSet("Immutable", false--[[# as boolean]])

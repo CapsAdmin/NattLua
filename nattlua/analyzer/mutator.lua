@@ -3,7 +3,7 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { TUnion } = require("nattlua.types.union")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
---[[#local type { VariableMutator, TableMutator, MutatorSnapshot } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { VariableMutator, TableMutator, MutatorSnapshot, MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type { TTuple } = require("nattlua.types.tuple")]]
 local ipairs = _G.ipairs
 local pairs = _G.pairs
@@ -28,12 +28,14 @@ local M = {}
 	-- the type of a field of a value of a type, whose value is made when the entry's value is read (see TTable)
 	of_type = TypeObject | nil,
 	-- only on what is given to Track, what a bucket stores does not have them
-	hash = any,
+	hash = MutationKey | nil,
 	limit = number | nil,
 	tuple_source = nil | TupleSource,
 	-- narrowing after an if of a variable from outside of the function, which is removed when the function is over
 	ends_with_function = boolean | nil,
 }]]
+-- what is written to a field, which says the field and how many writes to it are kept
+--[[#local type FieldMutation = Mutation & {hash = MutationKey, limit = number}]]
 -- the mutations of a key in the order they were made, and how many of them are invalidations
 --[[#local type Bucket = {[number] = Mutation, invalidations = number | nil}]]
 
@@ -875,13 +877,13 @@ do -- upvalues
 end
 
 do -- table
-	--[[#type MutatorSnapshot = false | {mutations = Map<|any, Bucket|>, list = List<|Bucket|>}]]
+	--[[#type MutatorSnapshot = false | {mutations = Map<|MutationKey, Bucket|>, list = List<|Bucket|>}]]
 	local HashedMutator = {}
 	HashedMutator.__index = HashedMutator
 	--[[#type HashedMutator.@Name = "HashedMutator"]]
 	--[[#type HashedMutator.@SelfArgument = {
 		-- by what GetHashForMutationTracking gives of the key, both are false or neither is
-		mutations = false | Map<|any, Bucket|>,
+		mutations = false | Map<|MutationKey, Bucket|>,
 		mutations_list = false | List<|Bucket|>,
 		@MetaTable = HashedMutator,
 	}]]
@@ -893,7 +895,7 @@ do -- table
 		}, HashedMutator)
 	end
 
-	function HashedMutator:InitBucket(hash--[[#: any]])--[[#: Bucket]]
+	function HashedMutator:InitBucket(hash--[[#: MutationKey]])--[[#: Bucket]]
 		local mutations = self.mutations or {}
 		self.mutations = mutations
 		local bucket = mutations[hash]
@@ -909,9 +911,9 @@ do -- table
 		return bucket
 	end
 
-	function HashedMutator:Track(entry--[[#: Mutation]])
+	function HashedMutator:Track(entry--[[#: FieldMutation]])
 		entry.scope = without_do_blocks(entry.scope)
-		local limit = assert(entry.limit)
+		local limit = entry.limit
 		local bucket = self:InitBucket(entry.hash)
 		local mutations = bucket--[[# as List<|Mutation|>]]
 
@@ -943,7 +945,7 @@ do -- table
 		)
 	end
 
-	function HashedMutator:Resolve(hash--[[#: any]], scope--[[#: LexicalScope]], obj--[[#: TypeObject]])--[[#: TypeObject | nil]]
+	function HashedMutator:Resolve(hash--[[#: MutationKey]], scope--[[#: LexicalScope]], obj--[[#: TypeObject]])--[[#: TypeObject | nil]]
 		local bucket = self.mutations and self.mutations[hash]
 
 		if not bucket then return nil end
@@ -1049,7 +1051,7 @@ do -- table
 		return self.mutations
 	end
 
-	function HashedMutator:Set(mutations--[[#: false | Map<|any, Bucket|>]])
+	function HashedMutator:Set(mutations--[[#: false | Map<|MutationKey, Bucket|>]])
 		self.mutations = mutations
 		self.mutations_list = false
 
@@ -1066,7 +1068,7 @@ do -- table
 
 	-- the key has the value from the start, what was written to it before is not, like on a copy of a table whose field
 	-- is narrowed
-	function HashedMutator:Restart(hash--[[#: any]], entry--[[#: Mutation]])
+	function HashedMutator:Restart(hash--[[#: MutationKey]], entry--[[#: Mutation]])
 		local mutations = self.mutations or {}
 		local list = self.mutations_list or {}
 		self.mutations, self.mutations_list = mutations, list
@@ -1090,7 +1092,7 @@ do -- table
 
 	-- a copy of a table is another table, what is written to it is not written to the table it is a copy of. A table
 	-- that is the same table seen another way, a lens, has the mutator of it instead
-	function HashedMutator:CopyRaw()--[[#: false | Map<|any, Bucket|>]]
+	function HashedMutator:CopyRaw()--[[#: false | Map<|MutationKey, Bucket|>]]
 		if not self.mutations then return false end
 
 		local out = {}

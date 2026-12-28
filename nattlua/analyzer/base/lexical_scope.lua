@@ -2,7 +2,7 @@
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { TFunction } = import("~/nattlua/types/function.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
---[[#local type { MutatorSnapshot } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { MutatorSnapshot, MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 local ipairs = ipairs
 local pairs = _G.pairs
 local error = error
@@ -259,7 +259,7 @@ META:GetSet(
 	false--[[# as false | Map<|TUpvalue, {value = TypeObject, write_count = number}|>]]
 )
 -- by the table and what GetHashForMutationTracking gives of the key
-META:GetSet("RefinedFields", false--[[# as false | Map<|TypeObject, Map<|any, TypeObject|>|>]])
+META:GetSet("RefinedFields", false--[[# as false | Map<|TypeObject, Map<|MutationKey, TypeObject|>|>]])
 
 function META:GetRefinedUpvalue(upvalue--[[#: TUpvalue]])--[[#: false | TypeObject]]
 	local variables = self:GetRefinedVariables()

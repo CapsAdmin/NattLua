@@ -38,8 +38,7 @@ META.__index = META
 --[[#type META.@Name = "Narrowing"]]
 -- what the root of a path is, the table of the environment for a global
 --[[#local type Root = TUpvalue | TTable]]
--- what GetHashForMutationTracking gives of the key of a field
---[[#local type Hash = any]]
+--[[#local type { MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 -- a variable that is what the operator of the node gives of left and right
 --[[#local type Derived = {
 	node = Nodes["expression_binary_operator"],
@@ -100,12 +99,12 @@ META.__index = META
 	values = Map<|Node, TypeObject | false|>,
 	aliases = Map<|Root, {when_true = Refinement, when_false = Refinement}|>,
 	alias_roots = Map<|Root, List<|TUpvalue|>|>,
-	alias_keys = Map<|Hash, List<|TUpvalue|>|>,
+	alias_keys = Map<|MutationKey, List<|TUpvalue|>|>,
 	facts = Map<|Root, List<|Fact|>|>,
 	scope_facts = Map<|LexicalScope, List<|Fact|>|>,
-	fact_keys = Map<|Hash, List<|Fact|>|>,
+	fact_keys = Map<|MutationKey, List<|Fact|>|>,
 	world_values = Map<|TypeObject, {fact = Fact, values = List<|TypeObject|>}|>,
-	observed = Map<|TypeObject, Map<|Hash, TypeObject|>|>,
+	observed = Map<|TypeObject, Map<|MutationKey, TypeObject|>|>,
 	all = false | List<|Diff|>,
 	stack = List<|IfState|>,
 	counts = {modeled = Counts, unmodeled = Counts},
