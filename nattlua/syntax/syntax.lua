@@ -15,7 +15,6 @@ local callstack = require("nattlua.other.callstack")
 
 --[[#type TreeNode = {[number] = self | nil, value = any | nil, max_len = nil | number}]]
 --[[#type BinaryOperatorInfo = {op = string, left_priority = number, right_priority = number}]]
---[[#type OperatorFunctionInfo = {op = string, info = {string, string} | {string, string, string}}]]
 --[[#type CompiledTree = {tree = TreeNode, lookup = nil | Function}]]
 local META = class.CreateTemplate("syntax")
 --[[#type META.@Name = "Syntax"]]
@@ -31,9 +30,9 @@ local META = class.CreateTemplate("syntax")
 	KeywordValues = Map<|string, true|>,
 	Keywords = Map<|string, true|>,
 	NonStandardKeywords = Map<|string, true|>,
-	BinaryOperatorFunctionTranslate = Map<|string, OperatorFunctionInfo|>,
-	PostfixOperatorFunctionTranslate = Map<|string, OperatorFunctionInfo|>,
-	PrefixOperatorFunctionTranslate = Map<|string, OperatorFunctionInfo|>,
+	BinaryOperatorFunctionTranslate = Map<|string, {string, string, string}|>,
+	PostfixOperatorFunctionTranslate = Map<|string, {string, string}|>,
+	PrefixOperatorFunctionTranslate = Map<|string, {string, string}|>,
 	ReadMap = Map<|string, true|>,
 }]]
 
@@ -193,7 +192,7 @@ function META:AddBinaryOperatorFunctionTranslate(tbl--[[#: Map<|string, string|>
 		local a, b, c = v:match("(.-)A(.-)B(.*)")
 
 		if a and b and c then
-			self.BinaryOperatorFunctionTranslate[op] = {op = op, info = {" " .. a, b, c .. " "}}
+			self.BinaryOperatorFunctionTranslate[op] = {" " .. a, b, c .. " "}
 		end
 
 		self.ReadMap[op] = true
@@ -205,7 +204,7 @@ function META:AddPrefixOperatorFunctionTranslate(tbl--[[#: Map<|string, string|>
 		local a, b = v:match("^(.-)A(.-)$")
 
 		if a and b then
-			self.PrefixOperatorFunctionTranslate[op] = {op = op, info = {" " .. a, b .. " "}}
+			self.PrefixOperatorFunctionTranslate[op] = {" " .. a, b .. " "}
 		end
 
 		self.ReadMap[op] = true
@@ -217,7 +216,7 @@ function META:AddPostfixOperatorFunctionTranslate(tbl--[[#: Map<|string, string|
 		local a, b = v:match("^(.-)A(.-)$")
 
 		if a and b then
-			self.PostfixOperatorFunctionTranslate[op] = {op = op, info = {" " .. a, b .. " "}}
+			self.PostfixOperatorFunctionTranslate[op] = {" " .. a, b .. " "}
 		end
 
 		self.ReadMap[op] = true

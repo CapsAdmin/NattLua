@@ -1726,14 +1726,14 @@ return function()
 	end
 
 	function META:EmitPostfixOperator(node--[[#: Nodes["expression_postfix_operator"] ]])
-		local func_chunks = node.environment == "runtime" and
+		local func_chunks = not self.config.skip_translation and
+			node.environment == "runtime" and
 			runtime_syntax:GetFunctionForPostfixOperator(node.value)
-		-- no such thing as postfix operator in lua,
-		-- so we have to assume that there's a translation
-		assert(func_chunks)
-		self:Emit(func_chunks[1])
+
+		if func_chunks then self:Emit(func_chunks[1]) end
+
 		self:EmitExpression(node.left)
-		self:Emit(func_chunks[2])
+		self:EmitToken(node.value, func_chunks and func_chunks[2] or nil)
 	end
 
 	function META:EmitBlock(statements--[[#: List<|Node|>]])

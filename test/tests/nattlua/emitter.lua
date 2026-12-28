@@ -1255,3 +1255,13 @@ do
 local a = import("test/fixtures/emitter_import_comment/mod.lua")]]:find(key, nil, true)
 	)
 end
+-- lua has no postfix operators, so they are translated, but not when formatting
+check({pretty_print = true, skip_translation = true}, "local y = x++")
+
+do
+	local output = assert(nl.Compiler("local x = 1\nlocal function f(n) return n * 2 end\nreturn x++, f(x++), {x++}"):Emit())
+	local a, b, c = assert(loadstring(output))()
+	equal(a, 2)
+	equal(b, 4)
+	equal(c[1], 2)
+end
