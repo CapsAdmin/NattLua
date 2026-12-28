@@ -8,6 +8,7 @@ local has_break = require("nattlua.analyzer.statements.while").HasBreak
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local error_messages = require("nattlua.error_messages")
+local scopes = require("nattlua.analyzer.base.scopes")
 local True = require("nattlua.types.symbol").True
 return {
 	AnalyzeRepeat = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_repeat"] ]])
@@ -25,6 +26,8 @@ return {
 		for i = 1, max_iterations do
 			count = count + 1
 			local return_count = #returns
+
+			if i > 1 then scopes.StartNextPass(self, loop_scope) end
 
 			-- Analyze the statements in the loop body
 			control_flow.AnalyzeStatements(self, statement.statements)

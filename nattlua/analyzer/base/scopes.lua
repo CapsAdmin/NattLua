@@ -66,6 +66,12 @@ function scopes.GetScope(self--[[#: Analyzer]])--[[#: LexicalScope]]
 	return self.scope--[[# as LexicalScope]]
 end
 
+-- the body of a loop is analyzed several times in one scope, and a time around it does not have the locals that the ones
+-- before it made: local a = a.b is the a outside of the loop each time
+function scopes.StartNextPass(self--[[#: Analyzer]], scope--[[#: LexicalScope]])--[[#: nil]]
+	scope.pass_position = scopes.IncrementUpvaluePosition(self)
+end
+
 function scopes.IncrementUpvaluePosition(self--[[#: Analyzer]])--[[#: number]]
 	self.upvalue_position = self.upvalue_position + 1
 	return self.upvalue_position

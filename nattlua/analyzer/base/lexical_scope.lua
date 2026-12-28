@@ -57,6 +57,8 @@ local META = class.CreateTemplate("lexical_scope")
 	AnalyzedPerCall = boolean,
 	-- a loop scope that is analyzed once for any number of times it is run
 	AnyNumberOfTimes = boolean,
+	-- where the variables of the time around a loop that is analyzed start, see scopes.StartNextPass
+	pass_position = number,
 	ParentMap = Map<|any, any|>,
 	Root = any,
 	dependencies = Map<|any, any|>,
@@ -205,10 +207,22 @@ function META:FindUpvalue(key--[[#: any]], env--[[#: "runtime" | "typesystem"]])
 	for i, scope in ipairs(self.ParentList) do
 		local upvalue = scope.upvalues[env].map[key]
 
-		if upvalue then
-			local previous = self.ParentList[i - 1]
-			local upvalue_position = previous and previous.upvalue_position
+		local previous = self.ParentList[i - 1]
+		local upvalue_position = previous and previous.upvalue_position
 
+		-- a local of an earlier time around the loop, which only what was made then has
+		if
+			upvalue and
+			upvalue:GetPosition() < scope.pass_position and
+			(
+				not upvalue_position or
+				upvalue_position >= scope.pass_position
+			)
+		then
+			upvalue = nil
+		end
+
+		if upvalue then
 			if upvalue_position then
 				if upvalue:GetPosition() >= upvalue_position then
 					local upvalue = upvalue:GetShadow()
@@ -657,6 +671,7 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		UncalledFunctionScope = false,
 		AnalyzedPerCall = false,
 		AnyNumberOfTimes = false,
+		pass_position = 0,
 		ParentMap = {},
 		Root = false,
 		dependencies = {},

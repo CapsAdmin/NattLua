@@ -115,6 +115,7 @@ return {
 					i.LengthSourceTable = init.LengthSourceTable
 				end
 
+				scopes.StartNextPass(self, loop_scope)
 				local upvalue = variables.CreateLocalValue(
 					self,
 					identifier.value:GetValueString(),
@@ -204,6 +205,7 @@ return {
 
 			if not certain_break and not scopes.GetScope(self):DidCertainReturn() then
 				control_flow.ClearBreak(self)
+				scopes.StartNextPass(self, loop_scope)
 				variables.CreateLocalValue(self, identifier.value:GetValueString(), init, nil, identifier)
 				control_flow.AnalyzeStatements(self, statement.statements)
 

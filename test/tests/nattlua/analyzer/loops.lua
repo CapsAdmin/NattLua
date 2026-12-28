@@ -494,3 +494,27 @@ analyze[[
     for k, v in pairs({a = 1, b = 2, c = 3}) do keys[k] = v end
     attest.equal(keys, {a = 1, b = 2, c = 3})
 ]]
+analyze[[
+    -- the locals of the body are not there the next time around, where what they are made from is the outer variable
+    local a = {x = {x = 1}}
+    for i = 1, 2 do local a = a.x attest.equal(a.x, 1) end
+    for i = 1, _ as number do local a = a.x attest.equal(a.x, 1) end
+    while _ as boolean do local a = a.x attest.equal(a.x, 1) end
+    repeat local a = a.x attest.equal(a.x, 1) until _ as boolean
+    local n = 0
+    while n < 2 do local a = a.x attest.equal(a.x, 1) n = n + 1 end
+
+    while a.x do
+        local a = {x = nil}
+        if _ as boolean then break end
+    end
+
+    -- a function made in the loop has the one of the time it was made
+    local functions = {}
+    for i = 1, 3 do
+        local value = i
+        functions[i] = function() return value end
+    end
+    attest.equal(functions[1](), 1)
+    attest.equal(functions[3](), 3)
+]]
