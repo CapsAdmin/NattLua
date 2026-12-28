@@ -89,6 +89,8 @@ return {
 		loop_scope:SetLoopScope(true)
 
 		if literal_init and literal_max and literal_step and literal_max < 1000 then
+			control_flow.PushBreakUncertainty(self, loop_scope, false)
+
 			for i = literal_init, literal_max, literal_step do
 				local brk = false
 				-- Use context-based uncertainty checking
@@ -131,7 +133,7 @@ return {
 					brk = true
 					control_flow.ClearBreak(self)
 				elseif uncertain_break then
-					control_flow.PushBreakUncertainty(self, loop_scope, true)
+					control_flow.SetBreakUncertain(self)
 					control_flow.ClearBreak(self)
 					brk = false
 				end
@@ -140,6 +142,8 @@ return {
 
 				if brk then break end
 			end
+
+			control_flow.PopBreakUncertainty(self)
 		else
 			-- Non-literal case with enhanced uncertainty
 			if literal_init then
@@ -210,7 +214,6 @@ return {
 		end
 
 		control_flow.PopConditionalScope(self)
-		control_flow.ClearBreakOf(self, loop_scope)
 		control_flow.RestoreOuterBreak(self)
 	end,
 }

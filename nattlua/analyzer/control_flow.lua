@@ -221,8 +221,8 @@ end
 -- a loop in a loop that may have broken out is analyzed as if it runs any number of times, but not a loop of a
 -- function that is called there, the break is of the loop of the caller
 function control_flow.DidUncertainBreakAround(self--[[#: Analyzer]], loop_scope--[[#: LexicalScope]])--[[#: boolean]]
-	local break_state = self.break_states[#self.break_states] or
-		self.outer_break_states[#self.outer_break_states]
+	local outer = self.outer_break_states[#self.outer_break_states]
+	local break_state = self.break_states[#self.break_states] or outer and outer[#outer]
 
 	if not break_state or not break_state.is_uncertain then return false end
 
@@ -236,10 +236,9 @@ function control_flow.GetBreakScope(self--[[#: Analyzer]])
 	return break_state and break_state.break_scope or nil
 end
 
+-- all of the breaks are of the loop that is analyzed, those of an outer loop are put aside
 function control_flow.ClearBreak(self--[[#: Analyzer]])
-	if self.break_states[#self.break_states] then
-		table_remove(self.break_states)
-	end
+	self.break_states = {}
 end
 
 -- Enhanced uncertainty management using context system
@@ -249,6 +248,11 @@ function control_flow.PushBreakUncertainty(
 	is_uncertain--[[#: boolean]]
 )
 	table_insert(self.break_uncertainties, {loop_scope = loop_scope, is_uncertain = is_uncertain})
+end
+
+-- the loop that was last entered might have been left by a break
+function control_flow.SetBreakUncertain(self--[[#: Analyzer]])
+	assert(self.break_uncertainties[#self.break_uncertainties]).is_uncertain = true
 end
 
 function control_flow.PopBreakUncertainty(self--[[#: Analyzer]])
@@ -301,16 +305,6 @@ function control_flow.ExitLoop(self--[[#: Analyzer]], loop_scope)
 	control_flow.PopBreakUncertainty(self)
 	analyzer_state.PopUncertainLoop(self)
 	control_flow.PopConditionalScope(self)
-	control_flow.ClearBreakOf(self, loop_scope)
-end
-
--- a break of a loop that is left is done with, what is after the loop is not left by it
-function control_flow.ClearBreakOf(self--[[#: Analyzer]], loop_scope--[[#: LexicalScope]])
-	local break_state = self.break_states[#self.break_states]
-
-	if break_state and break_state.loop_scope == loop_scope then
-		control_flow.ClearBreak(self)
-	end
 end
 
 -- Enhanced widening that works with context system
@@ -360,20 +354,15 @@ function control_flow.ShouldContinueLoop(self--[[#: Analyzer]], loop_scope)--[[#
 	return true, nil
 end
 
--- a break of an outer loop is not one of the loop that is entered, it is put aside until the loop is left, when
--- the outer loop is still left by it
+-- the breaks of an outer loop are not of the loop that is entered, they are put aside until the loop is left. What is
+-- after the loop is not left by the breaks of it, and the outer loop is still left by its own
 function control_flow.PutAsideOuterBreak(self--[[#: Analyzer]])
-	local current_break = self.break_states[#self.break_states]
-
-	if current_break then table_remove(self.break_states) end
-
-	table_insert(self.outer_break_states, current_break or false)
+	table_insert(self.outer_break_states, self.break_states)
+	self.break_states = {}
 end
 
 function control_flow.RestoreOuterBreak(self--[[#: Analyzer]])
-	local outer_break = table_remove(self.outer_break_states)
-
-	if outer_break then table_insert(self.break_states, outer_break) end
+	self.break_states = assert(table_remove(self.outer_break_states))
 end
 
 -- Context-aware break state management for nested loops

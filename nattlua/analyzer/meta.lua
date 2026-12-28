@@ -85,8 +85,8 @@ local META = class.CreateTemplate("analyzer")
 	-- the loops that are being analyzed, false for one that runs a known number of times
 	uncertain_loops = List<|false | LexicalScope|>,
 	break_states = List<|BreakState|>,
-	-- the break of an outer loop that a loop being analyzed put aside, false for none
-	outer_break_states = List<|false | BreakState|>,
+	-- the breaks of the outer loops that a loop being analyzed put aside
+	outer_break_states = List<|List<|BreakState|>|>,
 	break_uncertainties = List<|{loop_scope = LexicalScope, is_uncertain = boolean}|>,
 	current_statements = List<|Node|>,
 	-- false for a call that has no node

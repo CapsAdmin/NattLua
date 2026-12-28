@@ -51,7 +51,7 @@ return {
 				elseif break_reason == "uncertain_break" then
 					-- Mark uncertainty for widening in subsequent code
 					ended_by_break = true
-					control_flow.PushBreakUncertainty(self, loop_scope, true)
+					control_flow.SetBreakUncertain(self)
 					control_flow.ClearBreak(self)
 
 					if count == 1 and not loop_scope.AnyNumberOfTimes then
@@ -105,7 +105,7 @@ return {
 			else
 				-- Uncertain condition - we need to be conservative and exit
 				-- Mark uncertainty for subsequent analysis
-				control_flow.PushBreakUncertainty(self, loop_scope, true)
+				control_flow.SetBreakUncertain(self)
 
 				if count == 1 and not loop_scope.AnyNumberOfTimes then
 					analyze_next_times(self, statement, loop_scope)

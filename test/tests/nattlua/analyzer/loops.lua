@@ -479,3 +479,18 @@ analyze[[
 	local new: Fact = {dead = false}
 	attest.equal<|Fact, {dead = boolean}|>
 ]]
+analyze[[
+    -- the breaks of a loop are done with when it is left, a loop after it is not left by them
+    local cond: function=()>(boolean)
+
+    for i = 1, 5 do
+        if cond() then break end
+        if cond() then break end
+        if cond() then break end
+        if cond() then break end
+    end
+
+    local keys = {}
+    for k, v in pairs({a = 1, b = 2, c = 3}) do keys[k] = v end
+    attest.equal(keys, {a = 1, b = 2, c = 3})
+]]
