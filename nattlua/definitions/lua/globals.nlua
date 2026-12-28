@@ -525,7 +525,14 @@ type pcall = ReturnIfNonLiteral<|
 			for i = diagnostics_index + 1, #diagnostics do
 				local d = diagnostics[i]
 
-				if d.severity == "error" then return false, types.LString(d.msg) end
+				-- one that a pcall in this one caught is not caught again
+				if d.severity == "error" and not d.handled then
+					for i = i, #diagnostics do
+						diagnostics[i].handled = true
+					end
+
+					return false, types.LString(d.msg)
+				end
 			end
 		end
 
@@ -565,7 +572,11 @@ type xpcall = ReturnIfNonLiteral<|
 			for i = diagnostics_index + 1, #diagnostics do
 				local d = diagnostics[i]
 
-				if d.severity == "error" then
+				if d.severity == "error" and not d.handled then
+					for i = i, #diagnostics do
+						diagnostics[i].handled = true
+					end
+
 					local _, res = call_operator.Call(analyzer, error_cb, types.Tuple{types.LString(d.msg)})
 
 					if res then

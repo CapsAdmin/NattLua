@@ -162,3 +162,21 @@ analyze(
 ]],
 	"oh no"
 )
+-- what a pcall caught is not caught again by the one around it
+analyze[[
+	local ok, res = pcall(function()
+		local ok = pcall(function() error("inner") end)
+		attest.equal(ok, false)
+		return 1
+	end)
+	attest.equal(ok, true)
+	attest.equal(res, 1)
+
+	local ok, res = xpcall(function()
+		local ok = xpcall(function() error("inner") end, function(msg: any) return msg end)
+		attest.equal(ok, false)
+		return 1
+	end, function(msg: any) return msg end)
+	attest.equal(ok, true)
+	attest.equal(res, 1)
+]]
