@@ -1734,8 +1734,6 @@ do
 			key = key,
 			limit = self:GetMutationLimit(),
 		}
-
-		if from_tracking then scope:AddTrackedObject(self) end
 	end
 
 	-- the variable that was the key of hash was assigned a new value, so we no longer know

@@ -14,7 +14,6 @@ local environment = require("nattlua.analyzer.base.environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
-local scopes = require("nattlua.analyzer.base.scopes")
 local LString = require("nattlua.types.string").LString
 local refinement = require("nattlua.analyzer.refinement")
 local Union = require("nattlua.types.union").Union
@@ -685,15 +684,6 @@ return {
 						analyzer_state.MapTypeToNode(self, val, exp_key)
 					elseif val then
 						analyzer_state.MapGlobalToNode(self, current_environment.GetCurrentAnalyzerEnvironment(self), exp_key.value:GetValueString(), exp_key)
-					end
-
-					if false and val then
-						-- this is used for tracking function dependencies
-						if val.Type == "upvalue" then
-							scopes.GetScope(self):AddDependency(val)
-						else
-							scopes.GetScope(self):AddDependency{key = key, val = val}
-						end
 					end
 				else
 					-- TODO: refactor out to mutation assignment?

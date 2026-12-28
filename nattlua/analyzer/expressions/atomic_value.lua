@@ -8,7 +8,6 @@ local node_results = require("nattlua.analyzer.base.node_results")
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
-local scopes = require("nattlua.analyzer.base.scopes")
 local runtime_syntax = require("nattlua.syntax.runtime")
 local LString = require("nattlua.types.string").LString
 local LNumber = require("nattlua.types.number").LNumber
@@ -78,8 +77,6 @@ local function lookup_value(self--[[#: Analyzer]], tk--[[#: Token]])
 			obj = Any()--[[# as TypeObject]]
 		end
 	end
-
-	if obj:GetUpvalue() then scopes.GetScope(self):AddDependency(obj:GetUpvalue()) end
 
 	return obj
 end

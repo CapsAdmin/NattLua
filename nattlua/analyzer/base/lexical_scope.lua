@@ -21,7 +21,6 @@ local META = class.CreateTemplate("lexical_scope")
 	CachedConditionalScope = any,
 	upvalue_position = number,
 	uncertain_function_return = boolean,
-	TrackedObjects = List<|any|>,
 	persistent_narrowing = nil | List<|any|>,
 	loop_iteration = any,
 	returns = false | List<|{node = any, types = any}|>,
@@ -29,7 +28,6 @@ local META = class.CreateTemplate("lexical_scope")
 	node = any,
 	analyzer = any,
 	missing_return = boolean,
-	missing_types = boolean,
 	lua_silent_error = boolean,
 	-- that an error can be thrown out of this function, by it or by one it calls. It is only what pcall gives that
 	-- depends on it, lua_silent_error is what says that code is not reached
@@ -61,10 +59,7 @@ local META = class.CreateTemplate("lexical_scope")
 	pass_position = number,
 	ParentMap = Map<|any, any|>,
 	Root = any,
-	dependencies = Map<|any, any|>,
 	throws = boolean,
-	TrackedUpvalues = any,
-	TrackedTables = any,
 	upvalues = {
 		runtime = {list = List<|any|>, map = Map<|any, any|>},
 		typesystem = {list = List<|any|>, map = Map<|any, any|>},
@@ -123,15 +118,6 @@ function META:BuildParentCache()
 	self.Root = parent.Root
 end
 
-function META:AddTrackedObject(val--[[#: any]])
-	local scope = self:GetNearestFunctionScope()
-	table.insert(scope.TrackedObjects, val)
-end
-
-function META:AddDependency(val--[[#: any]])
-	self.dependencies[val] = val
-end
-
 -- what comes after in this scope is not run, and in the scopes around it up to until that always run it
 function META:End(until_scope--[[#: any]])
 	for _, scope in ipairs(self.ParentList) do
@@ -187,16 +173,6 @@ end
 
 function META:GetRoot()
 	return self.Root
-end
-
-function META:GetDependencies()
-	local out = {}
-
-	for val in pairs(self.dependencies) do
-		table.insert(out, val)
-	end
-
-	return out
 end
 
 function META:FindUpvalue(key--[[#: any]], env--[[#: "runtime" | "typesystem"]])
@@ -264,34 +240,6 @@ end
 
 function META:GetUpvalues(type--[[#: "runtime" | "typesystem"]])
 	return self.upvalues[type].list
-end
-
-function META:GetAllUpvaluesInScope()
-	local out = {}
-
-	for _, scope in ipairs(self.ParentList) do
-		for _, upvalue in ipairs(scope.upvalues.runtime.list) do
-			table_insert(out, upvalue)
-		end
-	end
-
-	return out
-end
-
-function META:Copy()
-	local copy = self.New()
-
-	for _, upvalue in ipairs(self.upvalues.typesystem.list) do
-		copy:CreateUpvalue(upvalue:GetKey(), upvalue:GetValue(), "typesystem")
-	end
-
-	for _, upvalue in ipairs(self.upvalues.runtime.list) do
-		copy:CreateUpvalue(upvalue:GetKey(), upvalue:GetValue(), "runtime")
-	end
-
-	copy.returns = self.returns
-	copy:SetConditionalScope(self:IsConditionalScope())
-	return copy
 end
 
 -- what the condition of the branch says the variables and the fields of tables are in it, see ApplyBranch
@@ -618,6 +566,7 @@ function META:DumpScope()
 end
 
 function META:FindUnusedUpvalues(unused--[[#: List<|any|> | nil]])
+	-- the ones of the typesystem are not emitted, so they do not matter
 	unused = unused or {}
 
 	for _, upvalue in ipairs(self.upvalues.runtime.list) do
@@ -628,11 +577,6 @@ function META:FindUnusedUpvalues(unused--[[#: List<|any|> | nil]])
 		then
 			table.insert(unused, upvalue)
 		end
-	end
-
-	for _, upvalue in ipairs(self.upvalues.typesystem.list) do
-
-	-- we don't care about unused typesystem upvalues for now since they are not emitted
 	end
 
 	for _, child in ipairs(self:GetChildren()) do
@@ -671,14 +615,12 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		Children = {},
 		upvalue_position = upvalue_position or pos,
 		uncertain_function_return = false,
-		TrackedObjects = {},
 		loop_iteration = false,
 		returns = false,
 		statement = false,
 		node = false,
 		analyzer = false,
 		missing_return = false,
-		missing_types = false,
 		lua_silent_error = false,
 		can_throw = false,
 		certain_return = false,
@@ -696,12 +638,9 @@ function META.New(parent--[[#: any]], upvalue_position--[[#: number | nil]], obj
 		pass_position = 0,
 		ParentMap = {},
 		Root = false,
-		dependencies = {},
 		throws = false,
 		ElseConditionalScope = false,
 		ConditionalScope = false,
-		TrackedUpvalues = false,
-		TrackedTables = false,
 		Truthy = false,
 		Falsy = false,
 		Parent = false,
