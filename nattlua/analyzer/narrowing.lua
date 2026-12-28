@@ -29,6 +29,8 @@ local LString = require("nattlua.types.string").LString
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
 local members = refinement.Members
+-- what is read of a refinement that says nothing, which is not written to
+local nothing = refinement.New()
 local LNumber = require("nattlua.types.number").LNumber
 local tablex = require("nattlua.other.tablex")
 local META = {}
@@ -445,7 +447,7 @@ function META:BeginIf(analyzer--[[#: Analyzer]], statement--[[#: Nodes["statemen
 	local ctx = context_at(analyzer, scope)
 
 	for _, path in ipairs(paths) do
-		refinement.TypeOf(ctx, {}, path)
+		refinement.TypeOf(ctx, nothing, path)
 	end
 
 	if self.compare then ctx.reasons = self.reasons end
@@ -510,7 +512,7 @@ local function branches_of(self--[[#: META.@SelfArgument]], state--[[#: IfState]
 	branches = {}--[[# as List<|Branch|>]]
 	local ctx = state.ctx
 	local statement = state.statement
-	local env = {}--[[# as Refinement]]
+	local env = refinement.New()
 	local else_modeled = true
 
 	for i, exp in ipairs(statement.expressions) do
@@ -561,8 +563,8 @@ function META:Compare(analyzer--[[#: Analyzer]], state--[[#: IfState | Expressio
 		table_insert(paths, path)
 	end
 
-	for path in pairs(env) do
-		if refinement.IsPath(path) and not seen[path] then
+	for path in pairs(env.paths) do
+		if not seen[path] then
 			seen[path] = true
 			table_insert(paths, path)
 		end
@@ -577,7 +579,7 @@ function META:Compare(analyzer--[[#: Analyzer]], state--[[#: IfState | Expressio
 
 		if not (skip and skip[root.name]) then
 			local new = refinement.TypeOf(state.ctx, env, path)
-			local old = refinement.TypeOf(old_ctx, {}, path)
+			local old = refinement.TypeOf(old_ctx, nothing, path)
 			local rel = relation(old, new)
 
 			-- the refinements say the code can't be run, which the analyzer runs anyway
@@ -751,41 +753,31 @@ local function apply(
 	expression--[[#: nil | boolean]]
 )
 	-- what can't be run is not given values, the analyzer decides on its own whether it runs it
-	if refinement.IsUnreachable(env) then return end
-
+	if env.unreachable then return end
 
 	local paths = {}
 	local old_ctx = context_at(analyzer, scopes.GetScope(analyzer))
 
-	for path, obj in pairs(env) do
-		if not refinement.IsPath(path) then goto next_path end
-
+	for path, obj in pairs(env.paths) do
 		local depth = 0
 		local root = path
+		-- the field of the root that the path is in
+		local first = path
 
 		while root.parent do
 			depth = depth + 1
+			first = root
 			root = root.parent
 		end
 
 		-- what the path already is is not written again
 		-- a path that can't be anything is not written, the analyzer decides on its own whether the code is run. In an
 		-- expression a wider type is not written over what the path is
-		local old_obj = refinement.TypeOf(old_ctx, {}, path)
+		local old_obj = refinement.TypeOf(old_ctx, nothing, path)
 		local rel = relation(old_obj, obj)
 
 		-- a global that a branch assigns is what the path is from the environment
-		local skip_name = root.name
-
-		if root.global and path ~= root then
-			local first = path
-
-			while first.parent ~= root do
-				first = first.parent
-			end
-
-			skip_name = first.name
-		end
+		local skip_name = root.global and first.name or root.name
 
 		if
 			not skip[skip_name] and
@@ -795,8 +787,6 @@ local function apply(
 		then
 			table_insert(paths, {path = path, depth = depth, obj = obj})
 		end
-
-		::next_path::
 	end
 
 	-- a table is narrowed before its fields, which are written to the tables it is narrowed to
@@ -1018,22 +1008,20 @@ function META:ApplyBranch(analyzer--[[#: Analyzer]], statement--[[#: Nodes["stat
 	local refined_fields = {}
 
 	-- what the branch says the variables and fields are, which what it writes to them replaces after the if
-	if not refinement.IsUnreachable(branch.env) then
-		for path, obj in pairs(branch.env) do
-			if refinement.IsPath(path) then
-				if not path.parent then
-					local upvalue = path.upvalue--[[# as TUpvalue]]
-					refined_variables[upvalue] = {value = obj, write_count = upvalue.write_count}
-				else
-					local parent = refinement.TypeOf(state.ctx, branch.env, path.parent)
-					local hash = path.key:GetHashForMutationTracking()
+	if not branch.env.unreachable then
+		for path, obj in pairs(branch.env.paths) do
+			if not path.parent then
+				local upvalue = path.upvalue--[[# as TUpvalue]]
+				refined_variables[upvalue] = {value = obj, write_count = upvalue.write_count}
+			else
+				local parent = refinement.TypeOf(state.ctx, branch.env, path.parent)
+				local hash = (path.key--[[# as TypeObject]]):GetHashForMutationTracking()
 
-					for _, member in ipairs(parent and (members(parent)) or {}) do
-						if member.Type == "table" and hash ~= nil then
-							local fields = refined_fields[member] or {}
-							refined_fields[member] = fields
-							fields[hash] = obj
-						end
+				for _, member in ipairs(parent and (members(parent)) or {}) do
+					if member.Type == "table" and hash ~= nil then
+						local fields = refined_fields[member] or {}
+						refined_fields[member] = fields
+						fields[hash] = obj
 					end
 				end
 			end
@@ -1055,7 +1043,7 @@ function META:ApplyElseCondition(analyzer--[[#: Analyzer]], statement--[[#: Node
 	if not state then return end
 
 	local ctx = state.ctx
-	local env = {}--[[# as Refinement]]
+	local env = refinement.New()
 
 	for i = 1, index - 1 do
 		ctx.modeled = true
@@ -1087,7 +1075,7 @@ do
 		ctx.aliases = self.aliases
 		-- the value the analysis gave of an expression that was analyzed
 		ctx.value = node_results.GetLastAssociatedType
-		local when_true = refinement.Refine(analyzer, ctx, node, {})
+		local when_true = refinement.Refine(analyzer, ctx, node, nothing)
 		self:Correlate(analyzer, ctx, when_true)
 		apply(analyzer, {ctx = ctx}, when_true, true, {})
 	end
@@ -1115,7 +1103,7 @@ function META:BeginExpression(analyzer--[[#: Analyzer]], node--[[#: Node]])--[[#
 
 	-- what the paths are before the condition is analyzed, which narrowing applied after it can't change
 	for _, path in ipairs(paths) do
-		refinement.TypeOf(ctx, {}, path)
+		refinement.TypeOf(ctx, nothing, path)
 	end
 
 	ctx.aliases = self.aliases
@@ -1131,7 +1119,7 @@ end
 function META:ApplyExpression(analyzer--[[#: Analyzer]], state--[[#: ExpressionState]], truthy--[[#: boolean]])
 	local ctx = state.ctx
 	ctx.modeled = true
-	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, {})
+	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, nothing)
 	local env = truthy and when_true or when_false
 	self:Correlate(analyzer, ctx, env)
 
@@ -1154,7 +1142,7 @@ function META:ApplyCondition(
 )
 	local ctx = state.ctx
 	ctx.modeled = true
-	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, {})
+	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, nothing)
 	local env = truthy and when_true or when_false
 	self:Correlate(analyzer, ctx, env)
 
@@ -1163,38 +1151,40 @@ function META:ApplyCondition(
 	if self.compare then self:Compare(analyzer, state, kind, env, ctx.modeled, state.node, nil) end
 end
 
+local function says_nothing(refined--[[#: Refinement]])--[[#: boolean]]
+	return not next(refined.paths) and not refined.worlds and not refined.unreachable
+end
+
 -- a variable is given a condition (local ok = x ~= nil), what it says when the variable is true and when it is false is
 -- what an if of the variable says too, until the variable or what it is about is given another value
 function META:StoreAlias(analyzer--[[#: Analyzer]], state--[[#: ExpressionState]], upvalue--[[#: TUpvalue]])
 	local ctx = state.ctx
 	ctx.modeled = true
-	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, {})
+	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, nothing)
 
-	if not next(when_true) and not next(when_false) then return end
+	if says_nothing(when_true) and says_nothing(when_false) then return end
 
 	self.aliases[upvalue] = {when_true = when_true, when_false = when_false}
 
 	for _, refined in ipairs({when_true, when_false}) do
-		for path in pairs(refined) do
-			if refinement.IsPath(path) then
-				local root = path
+		for path in pairs(refined.paths) do
+			local root = path
 
-				while root.parent do
-					local hash = root.key and root.key:GetHashForMutationTracking()
+			while root.parent do
+				local hash = root.key and root.key:GetHashForMutationTracking()
 
-					if hash ~= nil then
-						local list = self.alias_keys[hash] or {}
-						self.alias_keys[hash] = list
-						table_insert(list, upvalue)
-					end
-
-					root = root.parent
+				if hash ~= nil then
+					local list = self.alias_keys[hash] or {}
+					self.alias_keys[hash] = list
+					table_insert(list, upvalue)
 				end
 
-				local list = self.alias_roots[root.upvalue] or {}
-				self.alias_roots[root.upvalue] = list
-				table_insert(list, upvalue)
+				root = root.parent
 			end
+
+			local list = self.alias_roots[root.upvalue] or {}
+			self.alias_roots[root.upvalue] = list
+			table_insert(list, upvalue)
 		end
 	end
 end
@@ -1202,16 +1192,9 @@ end
 -- the root of each path of the refinements
 local function roots_of(refinements--[[#: List<|Refinement|>]], out--[[#: Map<|Root, true|>]])
 	for _, refined in ipairs(refinements) do
-		for path in pairs(refined) do
-			if refinement.IsPath(path) then
-				local root = path
-
-				while root.parent do
-					root = root.parent
-				end
-
-				out[root.upvalue] = true
-			end
+		for path in pairs(refined.paths) do
+			-- a field has the variable of its root
+			out[path.upvalue] = true
 		end
 	end
 
@@ -1221,7 +1204,7 @@ end
 -- after an if, what its conditions say together (F of a and b is that a is false, or that a is true and b is false) is
 -- known of the variables, until one of them is given another value
 function META:StoreFacts(analyzer--[[#: Analyzer]], env--[[#: Refinement]])
-	local worlds = env[refinement.WORLDS]
+	local worlds = env.worlds
 
 	if not worlds then return end
 
@@ -1238,8 +1221,8 @@ function META:StoreFacts(analyzer--[[#: Analyzer]], env--[[#: Refinement]])
 	end
 
 	-- a field with the key is given a value, see ForgetAliasKey
-	for path in pairs(worlds[1] or {}) do
-		local hash = refinement.IsPath(path) and path.key and path.key:GetHashForMutationTracking()
+	for path in pairs(worlds[1] and worlds[1].paths or {}) do
+		local hash = path.key and path.key:GetHashForMutationTracking()
 
 		if hash ~= nil and hash ~= false then
 			local list = self.fact_keys[hash] or {}
@@ -1257,7 +1240,7 @@ function META:StoreDerivedFact(
 	local fact = {worlds = {}, derived = derived, scope = scopes.GetScope(analyzer), dead = false}
 
 	for _, path in ipairs({derived.result, derived.left, derived.right}) do
-		if refinement.IsPath(path) then
+		if path.Type == "path" then
 			local list = self.facts[path.upvalue] or {}
 			self.facts[path.upvalue] = list
 			table_insert(list, fact)
@@ -1327,24 +1310,17 @@ function META:StoreCopyFact(analyzer--[[#: Analyzer]], target--[[#: Path]], sour
 			)
 			and
 			fact.worlds[1] and
-			fact.worlds[1][source]
+			fact.worlds[1].paths[source]
 		then
 			local worlds = {}--[[# as List<|Refinement|>]]
 
 			for i, world in ipairs(fact.worlds) do
-				local copy = {}--[[# as Refinement]]
-
-				for path, value in pairs(world) do
-					copy[path] = value
-				end
-
-				copy[target] = world[source]
+				local copy = refinement.Copy(world)
+				copy.paths[target] = world.paths[source]
 				worlds[i] = copy
 			end
 
-			local env = {}--[[# as Refinement]]
-			env[refinement.WORLDS] = worlds
-			self:StoreFacts(analyzer, env)
+			self:StoreFacts(analyzer, refinement.New(worlds))
 		end
 	end
 end
@@ -1380,7 +1356,7 @@ function META:StoreTupleFact(analyzer--[[#: Analyzer]], members--[[#: List<|{upv
 			local worlds = {}--[[# as List<|Refinement|>]]
 
 			for _, tuple in ipairs(source.tuples) do
-				local world = {}--[[# as Refinement]]
+				local world = refinement.New()
 
 				for _, member in ipairs(list) do
 					local val = tuple:GetWithNumber(member.index)
@@ -1388,15 +1364,13 @@ function META:StoreTupleFact(analyzer--[[#: Analyzer]], members--[[#: List<|{upv
 					-- the rest of the values, like ...any of (true, ...any), is what the variable has of it
 					if val and val.Type == "tuple" then val = val:GetWithNumber(1) end
 
-					world[refinement.RootPath(member.upvalue)] = val or Nil()
+					world.paths[refinement.RootPath(member.upvalue)] = val or Nil()
 				end
 
 				table_insert(worlds, world)
 			end
 
-			local env = {}--[[# as Refinement]]
-			env[refinement.WORLDS] = worlds
-			self:StoreFacts(analyzer, env)
+			self:StoreFacts(analyzer, refinement.New(worlds))
 		end
 	end
 end
@@ -1444,7 +1418,7 @@ function META:JoinFacts(analyzer--[[#: Analyzer]], state--[[#: IfState]])
 				not branch.analyzed
 			)
 			and
-			not refinement.IsUnreachable(branch.env)
+			not branch.env.unreachable
 		then
 			local facts = {}
 			local changed = {}
@@ -1482,21 +1456,17 @@ function META:JoinFacts(analyzer--[[#: Analyzer]], state--[[#: IfState]])
 	for _, entry in ipairs(through) do
 		local branch = entry.branch
 		local changed = entry.changed
-		local worlds = {{}}--[[# as List<|Refinement|>]]
+		local worlds = {refinement.New()}
 
 		for _, fact in ipairs(entry.facts) do
 			local product = {}--[[# as List<|Refinement|>]]
 
 			for _, world in ipairs(worlds) do
 				for _, other in ipairs(fact.worlds) do
-					local both = {}--[[# as Refinement]]
+					local both = refinement.Copy(world)
 
-					for k, v in pairs(world) do
-						both[k] = v
-					end
-
-					for k, v in pairs(other) do
-						if refinement.IsPath(k) and roots[k.upvalue] then both[k] = v end
+					for path, value in pairs(other.paths) do
+						if roots[path.upvalue] then both.paths[path] = value end
 					end
 
 					-- what the condition of the branch says of what it does not assign holds at its end
@@ -1518,14 +1488,14 @@ function META:JoinFacts(analyzer--[[#: Analyzer]], state--[[#: IfState]])
 			if branch.analyzed then
 				val = read_variable(upvalue, assert(branch.scope))
 			else
-				val = branch.env[path] or info.value
+				val = branch.env.paths[path] or info.value
 			end
 
 			for _, world in ipairs(worlds) do
-				if not world[path] then
+				if not world.paths[path] then
 					if not val then return end
 
-					world[path] = val
+					world.paths[path] = val
 				end
 			end
 		end
@@ -1537,9 +1507,7 @@ function META:JoinFacts(analyzer--[[#: Analyzer]], state--[[#: IfState]])
 		if #joined > refinement.MAX_WORLDS then return end
 	end
 
-	local env = {}--[[# as Refinement]]
-	env[refinement.WORLDS] = joined
-	self:StoreFacts(analyzer, env)
+	self:StoreFacts(analyzer, refinement.New(joined))
 end
 
 do
@@ -1620,21 +1588,19 @@ do
 
 				-- x + x is the same value on both sides
 				if x and y and (left_path ~= right_path or x == y) then
-					local world = {}--[[# as Refinement]]
+					local world = refinement.New()
 
-					if left_path then world[left_path] = a end
+					if left_path then world.paths[left_path] = a end
 
-					if right_path then world[right_path] = b end
+					if right_path then world.paths[right_path] = b end
 
-					world[result] = LNumber(op(x, y))
+					world.paths[result] = LNumber(op(x, y))
 					table_insert(worlds, world)
 				end
 			end
 		end
 
-		local env = {}--[[# as Refinement]]
-		env[refinement.WORLDS] = worlds
-		self:StoreFacts(analyzer, env)
+		self:StoreFacts(analyzer, refinement.New(worlds))
 	end
 end
 
@@ -1642,9 +1608,9 @@ end
 function arithmetic(analyzer--[[#: Analyzer]], ctx--[[#: Context]], env--[[#: Refinement]], derived--[[#: Derived]])--[[#: TypeObject | nil]]
 	local a, b = derived.left, derived.right
 
-	if refinement.IsPath(a) then a = refinement.TypeOf(ctx, env, a) end
+	if a.Type == "path" then a = refinement.TypeOf(ctx, env, a) end
 
-	if refinement.IsPath(b) then b = refinement.TypeOf(ctx, env, b) end
+	if b.Type == "path" then b = refinement.TypeOf(ctx, env, b) end
 
 	if not a or not b then return nil end
 
@@ -1674,12 +1640,12 @@ do
 		local upvalue = obj:GetUpvalue()
 		local path = upvalue and refinement.RootPath(upvalue)
 
-		if not path or not fact.worlds[1][path] then return nil end
+		if not path or not fact.worlds[1].paths[path] then return nil end
 
 		local values = {}
 
 		for i, world in ipairs(fact.worlds) do
-			values[i] = world[path]
+			values[i] = world.paths[path]
 		end
 
 		return values
@@ -1751,10 +1717,7 @@ function META:Correlate(analyzer--[[#: Analyzer]], ctx--[[#: Context]], env--[[#
 	local scope = scopes.GetScope(analyzer)
 	local done = {}
 	local seen = {}
-	local pending = roots_of(
-		(env[refinement.WORLDS]--[[# as nil | List<|Refinement|>]]) or {},
-		roots_of({env}, {})
-	)
+	local pending = roots_of(env.worlds or {}, roots_of({env}, {}))
 
 	-- what a fact narrows of a variable narrows what other facts of it say (b = a + 1 after a = x + y)
 	while next(pending) do
