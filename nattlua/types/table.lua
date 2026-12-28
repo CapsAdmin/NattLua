@@ -1348,6 +1348,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	copy.MetaTable = self.MetaTable and map[self.MetaTable] or self.MetaTable
 	-- one that is its own contract (@Contract = self) still is
 	copy.Contract = self.Contract == self and copy or self.Contract
+	copy.is_value_of_type = self.is_value_of_type
 	copy.ReadOnlyKeys = self.ReadOnlyKeys
 	copy.AnalyzerEnvironment = self.AnalyzerEnvironment
 	copy.mutator:Set(self.mutator:CopyRaw())
@@ -1450,6 +1451,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]], of_class--[[#: bo
 	-- the metatable is also copied if it is part of what is copied, as it is for a class and the self type of it
 	copy.MetaTable = self.MetaTable and map[self.MetaTable] or self.MetaTable
 	copy.Contract = self.Contract == self and copy or self.Contract
+	copy.is_value_of_type = self.is_value_of_type
 	copy.ReadOnlyKeys = self.ReadOnlyKeys
 	copy.AnalyzerEnvironment = self.AnalyzerEnvironment
 	copy.mutator:Set(self.mutator:CopyRaw())

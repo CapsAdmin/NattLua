@@ -246,3 +246,17 @@ analyze[[
 	attest.equal(x, _ as nil | {foo = number})
 	attest.equal(y, _ as nil | number)
 ]]
+
+-- what a call gives is still a value of its type after a field of it is narrowed, whose other fields are narrowed as before
+analyze[[
+	local META = {}
+	META.__index = META
+	type META.@SelfArgument = {@MetaTable = META, kind = "a", parent = nil | {foo = number}} | {@MetaTable = META, kind = "b", parent = nil | {foo = number}}
+	local type Hover = {obj = 1 | nil, token = META.@SelfArgument}
+	local function get(): Hover | nil end
+	local function test()
+		local data = get()
+		if not data or not data.obj then return end
+		attest.equal(data.token.parent and data.token.parent.foo, _ as nil | number)
+	end
+]]
