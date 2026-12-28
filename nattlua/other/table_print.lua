@@ -1,7 +1,7 @@
 --[[# --ANALYZE
 local type State = {
 	depth = 0 .. max,
-	max_depth = 1 .. max,
+	max_depth = 1 .. inf,
 	expand_metatables = boolean,
 	done = Map<|any, string | nil | true|>,
 }]]

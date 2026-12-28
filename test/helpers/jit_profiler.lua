@@ -193,7 +193,7 @@ Profiler.__index = Profiler
 		time = number,
 		id = number,
 		parent_id = number | nil,
-		exit_id = number | nil,
+		exit_id = number | string | nil,
 		depth = number,
 		func_info = string,
 	} | {
@@ -251,7 +251,7 @@ type Profiler.@SelfArgument = {
 		{
 			id = number,
 			parent_id = number | nil,
-			exit_id = number | nil,
+			exit_id = number | string | nil,
 			depth = number,
 			record_count = number,
 			pc_lines = List<|{func = AnyFunction, pc = number, depth = number, loc = string}|>,

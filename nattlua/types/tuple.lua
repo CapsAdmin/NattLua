@@ -126,7 +126,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	return copy
 end
 
-function META:CopyForReturn(map--[[#: Map<|any, TTuple|> | nil]])--[[#: TTuple]]
+function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TTuple]]
 	map = map or {}
 	local existing = map[self]
 
