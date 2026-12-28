@@ -111,6 +111,9 @@ local META = class.CreateTemplate("node")
 --[[#local type ValueNode = deferred]]
 --[[#local type BinaryOperatorNode = deferred]]
 --[[#local type TealTypeNode = deferred]]
+--[[#local type TableSpreadNode = deferred]]
+--[[#local type CallNode = deferred]]
+--[[#local type TableKeyValueNode = deferred]]
 -- the emitter can't be imported as a type, as it is made of nodes
 --[[#local type NodeEmitter = {
 	EmitExpression = function=(any, Node)>(nil),
@@ -460,7 +463,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			children = false--[[# as List<|Node|>]],
 			tag = false--[[# as Node]],
-			props = false--[[# as List<|Nodes["expression_table_spread"] | Nodes["sub_statement_table_key_value"]|>]],
+			props = false--[[# as List<|TableSpreadNode | TableKeyValueNode|>]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
 		}
@@ -1104,7 +1107,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			imports = false--[[# as false | List<|Node|>]],
+			imports = false--[[# as false | List<|CallNode|>]],
 			data_import = false,
 			statements = false--[[# as List<|Node|>]],
 			imported = false--[[# as false | Map<|string, Node | false|>]],
@@ -2035,6 +2038,9 @@ end]]
 --[[#type Node = Nodes[NodeKind] ]]
 --[[#type ValueNode = Nodes["expression_value"] ]]
 --[[#type BinaryOperatorNode = Nodes["expression_binary_operator"] ]]
+--[[#type TableSpreadNode = Nodes["expression_table_spread"] ]]
+--[[#type CallNode = Nodes["expression_postfix_call"] ]]
+--[[#type TableKeyValueNode = Nodes["sub_statement_table_key_value"] ]]
 --[[#type TealTypeNode = Nodes["statement_teal_type"] ]]
 --[[#type ExpressionKind = NodeKind]]
 --[[#type StatementKind = NodeKind]]

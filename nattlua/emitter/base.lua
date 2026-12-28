@@ -709,10 +709,16 @@ return function()
 		end
 
 		if block.imports and not self.config.skip_import then
-			for i, node in ipairs(block.imports) do
+			local done = assert(self.done)
+
+			for _, node in ipairs(block.imports) do
+				-- the parser sets both when it finds the import
+				local key, path = assert(node.key), assert(node.path)
+				local called = assert(node.left.value).value
+
 				-- an import only the types use is not run, and its code is not emitted
 				if
-					not self.done[node.key] and
+					not done[key] and
 					not (
 						node.environment == "typesystem" and
 						self.config.omit_invalid_code
@@ -720,7 +726,7 @@ return function()
 				then
 					if node.data then
 						self:Emit(
-							"IMPORTS['" .. node.key .. "'] = function(...--[[#: ...any]]) return [===" .. "===[ " .. node.data .. " ]===" .. "===] end\n"
+							"IMPORTS['" .. key .. "'] = function(...--[[#: ...any]]) return [===" .. "===[ " .. node.data .. " ]===" .. "===] end\n"
 						)
 					else
 						-- ugly way of dealing with recursive import
@@ -745,43 +751,43 @@ return function()
 							-- a line comment at the end of it would end what is emitted after it too
 							if not render_config.no_newlines then content = content .. "\n" end
 
-							if node.left.value.value == "loadfile" then
+							if called == "loadfile" then
 								self:Emit(
-									"IMPORTS['" .. node.key .. "'] = " .. encapsulate_module(
+									"IMPORTS['" .. key .. "'] = " .. encapsulate_module(
 											"function(...--[[#: ...any]]) " .. content .. " end",
-											"@" .. node.path,
+											"@" .. path,
 											self.config.module_encapsulation_method
 										) .. "\n"
 								)
-							elseif node.left.value.value == "require" then
+							elseif called == "require" then
 								local preload = ""
 
-								if not node.key:find("/", 1, true) then
-									preload = " package.preload[\"" .. node.key .. "\"] = IMPORTS[\"" .. node.key .. "\"]"
+								if not key:find("/", 1, true) then
+									preload = " package.preload[\"" .. key .. "\"] = IMPORTS[\"" .. key .. "\"]"
 								end
 
 								self:Emit(
-									"do local __HAS_RUN = false IMPORTS[\"" .. node.key .. "\"] = function(...--[[#: ...any]]) local __M = package.loaded[\"" .. node.key .. "\"]; if __HAS_RUN and __M ~= nil then return __M end __HAS_RUN = true __M = (" .. encapsulate_module(
+									"do local __HAS_RUN = false IMPORTS[\"" .. key .. "\"] = function(...--[[#: ...any]]) local __M = package.loaded[\"" .. key .. "\"]; if __HAS_RUN and __M ~= nil then return __M end __HAS_RUN = true __M = (" .. encapsulate_module(
 											"function(...--[[#: ...any]]) " .. content .. " end",
-											"@" .. node.path,
+											"@" .. path,
 											self.config.module_encapsulation_method
-										) .. ")(...); if __M ~= nil then package.loaded[\"" .. node.key .. "\"] = __M elseif package.loaded[\"" .. node.key .. "\"] == nil then package.loaded[\"" .. node.key .. "\"] = true end return package.loaded[\"" .. node.key .. "\"] end" .. preload .. " end\n"
+										) .. ")(...); if __M ~= nil then package.loaded[\"" .. key .. "\"] = __M elseif package.loaded[\"" .. key .. "\"] == nil then package.loaded[\"" .. key .. "\"] = true end return package.loaded[\"" .. key .. "\"] end" .. preload .. " end\n"
 								)
 							elseif self.config.inside_data_import then
-								self:Emit("IMPORTS['" .. node.key .. "'] = function(...--[[#: ...any]]) " .. content .. " end\n")
+								self:Emit("IMPORTS['" .. key .. "'] = function(...--[[#: ...any]]) " .. content .. " end\n")
 							elseif node.cache_imports_like_require then
 								self:Emit(
-									"do local __HAS_RUN = false local __M IMPORTS['" .. node.key .. "'] = function(...--[[#: ...any]]) local __CACHE = __NATTLUA_GET_IMPORT_CACHE() if __CACHE and __CACHE['" .. node.key .. "'] ~= nil then __M = __CACHE['" .. node.key .. "'] __HAS_RUN = true return __M end if __HAS_RUN then return __M end __HAS_RUN = true __M = (" .. encapsulate_module(
+									"do local __HAS_RUN = false local __M IMPORTS['" .. key .. "'] = function(...--[[#: ...any]]) local __CACHE = __NATTLUA_GET_IMPORT_CACHE() if __CACHE and __CACHE['" .. key .. "'] ~= nil then __M = __CACHE['" .. key .. "'] __HAS_RUN = true return __M end if __HAS_RUN then return __M end __HAS_RUN = true __M = (" .. encapsulate_module(
 											"function(...--[[#: ...any]]) " .. content .. " end",
-											"@" .. node.path,
+											"@" .. path,
 											self.config.module_encapsulation_method
-										) .. ")(... ) __CACHE = __NATTLUA_GET_IMPORT_CACHE() if __CACHE and __CACHE['" .. node.key .. "'] ~= nil then __M = __CACHE['" .. node.key .. "'] elseif __CACHE and __M ~= nil then __CACHE['" .. node.key .. "'] = __M end return __M end end\n"
+										) .. ")(... ) __CACHE = __NATTLUA_GET_IMPORT_CACHE() if __CACHE and __CACHE['" .. key .. "'] ~= nil then __M = __CACHE['" .. key .. "'] elseif __CACHE and __M ~= nil then __CACHE['" .. key .. "'] = __M end return __M end end\n"
 								)
 							else
 								self:Emit(
-									"IMPORTS['" .. node.key .. "'] = " .. encapsulate_module(
+									"IMPORTS['" .. key .. "'] = " .. encapsulate_module(
 											"function(...--[[#: ...any]]) " .. content .. " end",
-											"@" .. node.path,
+											"@" .. path,
 											self.config.module_encapsulation_method
 										) .. "\n"
 								)
@@ -789,12 +795,12 @@ return function()
 						end
 					end
 
-					self.done[node.key] = true
+					done[key] = true
 				end
 			end
 
 			-- the bundle of nattlua itself is loaded with require("nattlua")
-			if self.done["nattlua.init"] then
+			if done["nattlua.init"] then
 				self:EmitNonSpace(
 					"package.preload[\"nattlua\"] = package.preload[\"nattlua\"] or IMPORTS[\"nattlua.init\"]\n"
 				)
@@ -1731,10 +1737,13 @@ return function()
 
 			if short then self:Whitespace(" ") else self:Whitespace("\n") end
 
-			if #node.statements[i] == 1 and short then
-				self:EmitStatement(node.statements[i][1])
+			local statements = assert(node.statements[i])
+			local first = statements[1]
+
+			if first and not statements[2] and short then
+				self:EmitStatement(first)
 			else
-				self:EmitBlock(node.statements[i])
+				self:EmitBlock(statements)
 			end
 
 			if short then self:Whitespace(" ") end
