@@ -107,7 +107,7 @@ return function()
 	end
 
 	do -- operators
-		function META:Set(key--[[#: TypeObject | nil]], val--[[#: TypeObject | nil]])--[[#: false, Reason]]
+		function META:Set(key--[[#: TypeObject]], val--[[#: TypeObject | nil]])--[[#: false, Reason]]
 			return false, error_messages.undefined_set(self, key)
 		end
 

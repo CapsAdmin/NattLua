@@ -7,7 +7,10 @@ local table_concat = table.concat
 local tostring = _G.tostring
 local callstack = require("nattlua.other.callstack")
 local error_messages = {}
---[[#local type Reason = {[number] = any | string}]]
+--[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+-- what a message is made of, in the order it is written. A reason in it is why the rest is so
+--[[#local type Reason = {[number] = string | number | TypeObject | self}]]
 --[[#type error_messages.Reason = Reason]]
 
 -- a type can be an arbitrarily large structure, and a message that fills the screen with it
@@ -66,7 +69,7 @@ function error_messages.ExpandPhrases(text--[[#: string]], escape--[[#: boolean 
 	)
 end
 
-local function type_to_string(obj--[[#: any]], max_length--[[#: number]])--[[#: string]]
+local function type_to_string(obj--[[#: TypeObject]], max_length--[[#: number]])--[[#: string]]
 	local prev = error_messages.type_string_limit
 	error_messages.type_string_limit = max_length + 1
 	local ok, str = pcall(tostring, obj)
@@ -92,7 +95,7 @@ end
 
 -- the links of a chain that are followed by what explains them only say what failed, which a short form of a large type
 -- does, and the last link keeps the type that the reader has to look at
-function error_messages.ErrorMessageToString(tbl--[[#: any]])--[[#: string]]
+function error_messages.ErrorMessageToString(tbl--[[#: Reason | string]])--[[#: string]]
 	if type(tbl) == "string" then return tbl end
 
 	local max_length = MAX_TYPE_LENGTH
@@ -146,7 +149,7 @@ function error_messages.because(msg--[[#: Reason]], reason--[[#: Reason | string
 end
 
 -- how many reasons are nested in a reason. Types are tables too, but they have a Type
-function error_messages.ReasonDepth(reason--[[#: any]])--[[#: number]]
+function error_messages.ReasonDepth(reason--[[#: Reason | string | number | TypeObject]])--[[#: number]]
 	if type(reason) ~= "table" or reason.Type then return 0 end
 
 	local depth = 0
@@ -174,11 +177,11 @@ function error_messages.table_key(reason--[[#: Reason | string]])
 	return {phrases.the_key, reason}
 end
 
-function error_messages.unknown_special_field(key--[[#: any]])--[[#: Reason]]
+function error_messages.unknown_special_field(key--[[#: TypeObject]])--[[#: Reason]]
 	return {"the special field", key, phrases.does_not_exist}
 end
 
-function error_messages.special_field_at_runtime(key--[[#: any]])--[[#: Reason]]
+function error_messages.special_field_at_runtime(key--[[#: TypeObject]])--[[#: Reason]]
 	return {"the special field", key, "is only known to the typesystem, read it with local type"}
 end
 
@@ -189,26 +192,26 @@ function error_messages.table_value(reason--[[#: Reason | string]])
 end
 
 do -- string pattern
-	function error_messages.string_pattern_invalid_construction(a--[[#: any]])--[[#: Reason]]
+	function error_messages.string_pattern_invalid_construction(a--[[#: TypeObject]])--[[#: Reason]]
 		return {
 			"string pattern must be a string literal, but",
 			error_messages.subset(a, "literal string"),
 		}
 	end
 
-	function error_messages.string_pattern_match_fail(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+	function error_messages.string_pattern_match_fail(a--[[#: TypeObject]], pattern--[[#: string]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
 		return {
 			"cannot find",
 			a,
 			"in pattern \"",
-			b:GetPatternContract(),
+			pattern,
 			"\"",
 		}
 	end
 
-	function error_messages.string_pattern_type_mismatch(a--[[#: any]])--[[#: Reason]]
+	function error_messages.string_pattern_type_mismatch(a--[[#: TypeObject]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
 		return {
@@ -222,7 +225,7 @@ end
 
 do -- type errors
 	-- proper subset is the same as <, while subset is the same as <=
-	function error_messages.invalid_table_index(val--[[#: any]])--[[#: Reason]]
+	function error_messages.invalid_table_index(val--[[#: TypeObject]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
 		return {"table index is", val}
@@ -230,23 +233,23 @@ do -- type errors
 end
 
 do -- modifier errors
-	function error_messages.unique_type_type_mismatch(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+	function error_messages.unique_type_type_mismatch(a--[[#: TypeObject]], b--[[#: TypeObject]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
 		return {a, "is a unique type but", b, "is not"}
 	end
 
-	function error_messages.unique_type_mismatch(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+	function error_messages.unique_type_mismatch(a--[[#: TypeObject]], b--[[#: TypeObject]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
 		return {a, "is not the same unique type as", b}
 	end
 
-	function error_messages.unique_must_be_table(a--[[#: any]])--[[#: Reason]]
+	function error_messages.unique_must_be_table(a--[[#: TypeObject]])--[[#: Reason]]
 		return {a, "must be a table"}
 	end
 
-	function error_messages.not_literal(a--[[#: any]])--[[#: Reason]]
+	function error_messages.not_literal(a--[[#: TypeObject]])--[[#: Reason]]
 		return {a, "is not a literal"}
 	end
 end
@@ -254,15 +257,15 @@ end
 do -- index errors
 	-- what is indexed is a nil, a boolean or a number, which has no keys at all, and that is the same for
 	-- reading and for assigning
-	function error_messages.undefined_set(self--[[#: any]], key--[[#: any]])--[[#: Reason]]
+	function error_messages.undefined_set(self--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: Reason]]
 		return {phrases.cannot_index, self, "with", key}
 	end
 
-	function error_messages.undefined_get(self--[[#: any]], key--[[#: any]])--[[#: Reason]]
+	function error_messages.undefined_get(self--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: Reason]]
 		return {phrases.cannot_index, self, "with", key}
 	end
 
-	function error_messages.table_index(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+	function error_messages.table_index(a--[[#: TypeObject]], b--[[#: TypeObject | string | number]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
 		return {a, phrases.no_key, b}
@@ -274,17 +277,17 @@ do -- index errors
 		return {"global", "\"" .. name .. "\"", phrases.not_defined}
 	end
 
-	function error_messages.key_not_in_contract(key--[[#: any]], contract--[[#: any]])--[[#: Reason]]
+	function error_messages.key_not_in_contract(key--[[#: TypeObject]], contract--[[#: TypeObject]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
 		return {phrases.the_key, key, phrases.key_not_allowed, contract}
 	end
 
-	function error_messages.key_missing_contract(key--[[#: any]], contract--[[#: any]])--[[#: Reason]]
+	function error_messages.key_missing_contract(key--[[#: TypeObject]], contract--[[#: TypeObject]])--[[#: Reason]]
 		return {key, "is missing from", contract}
 	end
 
-	function error_messages.numerically_indexed(obj--[[#: any]])--[[#: Reason]]
+	function error_messages.numerically_indexed(obj--[[#: TypeObject]])--[[#: Reason]]
 		return {obj, "is not numerically indexed"}
 	end
 
@@ -294,7 +297,7 @@ do -- index errors
 		return {"index", i, phrases.does_not_exist}
 	end
 
-	function error_messages.index_string_attempt(self--[[#: any]], key--[[#: any]])--[[#: Reason]]
+	function error_messages.index_string_attempt(self--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: Reason]]
 		return {self, phrases.no_key, key}
 	end
 end
@@ -310,32 +313,32 @@ do -- union errors
 		return {"union is empty"}
 	end
 
-	function error_messages.union_numbers_only(self--[[#: any]])--[[#: Reason]]
+	function error_messages.union_numbers_only(self--[[#: TypeObject]])--[[#: Reason]]
 		return {"union must contain numbers only", self}
 	end
 end
 
 do -- subset errors
-	function error_messages.table_subset(key--[[#: any]])--[[#: Reason]]
+	function error_messages.table_subset(key--[[#: TypeObject]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
 		return {"field", key, phrases.mismatch}
 	end
 
 	-- the value of a field is a different literal than the one wanted, which is all there is to say of it
-	function error_messages.table_literal(key--[[#: any]], a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+	function error_messages.table_literal(key--[[#: TypeObject]], a--[[#: TypeObject]], b--[[#: TypeObject]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
 		return {"field", key, "is", a, "which", phrases.mismatch, b}
 	end
 
-	function error_messages.subset(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+	function error_messages.subset(a--[[#: TypeObject | string]], b--[[#: TypeObject | string]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
 		return {a, phrases.mismatch, b}
 	end
 
-	function error_messages.metatable_subset(a--[[#: any]], b--[[#: any]])--[[#: Reason]]
+	function error_messages.metatable_subset(a--[[#: TypeObject]], b--[[#: TypeObject]])--[[#: Reason]]
 		if error_messages.quiet then return QUIET end
 
 		return {a, phrases.mismatch, b, "because its metatable is not the one of", b, "or one that falls back to it"}
@@ -343,15 +346,15 @@ do -- subset errors
 end
 
 do -- operator errors
-	function error_messages.invalid_type_call(obj--[[#: any]])--[[#: Reason]]
+	function error_messages.invalid_type_call(obj--[[#: TypeObject]])--[[#: Reason]]
 		return {obj, phrases.cannot_be_called}
 	end
 
-	function error_messages.operation(op--[[#: any]], obj--[[#: any]], subject--[[#: string]])--[[#: Reason]]
+	function error_messages.operation(op--[[#: string]], subject--[[#: string]])--[[#: Reason]]
 		return {"cannot", op, subject}
 	end
 
-	function error_messages.binary(op--[[#: string]], l--[[#: any]], r--[[#: any]])--[[#: Reason]]
+	function error_messages.binary(op--[[#: string]], l--[[#: TypeObject]], r--[[#: TypeObject]])--[[#: Reason]]
 		return {
 			l,
 			op,
@@ -360,19 +363,19 @@ do -- operator errors
 		}
 	end
 
-	function error_messages.prefix(op--[[#: string]], l--[[#: any]])--[[#: Reason]]
+	function error_messages.prefix(op--[[#: string]], l--[[#: TypeObject]])--[[#: Reason]]
 		return {op, l, "is not a valid prefix operation"}
 	end
 
-	function error_messages.postfix(op--[[#: string]], r--[[#: any]])--[[#: Reason]]
+	function error_messages.postfix(op--[[#: string]], r--[[#: TypeObject]])--[[#: Reason]]
 		return {op, r, "is not a valid postfix operation"}
 	end
 
-	function error_messages.no_operator(op--[[#: string]], self--[[#: any]])--[[#: Reason]]
+	function error_messages.no_operator(op--[[#: string]], self--[[#: TypeObject]])--[[#: Reason]]
 		return {"no operator", op, "on", self}
 	end
 
-	function error_messages.union_contains_non_callable(obj--[[#: any]], v--[[#: any]])--[[#: Reason]]
+	function error_messages.union_contains_non_callable(obj--[[#: TypeObject]], v--[[#: TypeObject]])--[[#: Reason]]
 		return {"union", obj, "contains uncallable object", v}
 	end
 
@@ -381,7 +384,7 @@ do -- operator errors
 	end
 end
 
-function error_messages.mutating_function_argument(obj--[[#: any]], i--[[#: number]])--[[#: Reason]]
+function error_messages.mutating_function_argument(obj--[[#: TypeObject]], i--[[#: number]])--[[#: Reason]]
 	return {
 		"mutating function argument ",
 		obj,
@@ -391,7 +394,7 @@ function error_messages.mutating_function_argument(obj--[[#: any]], i--[[#: numb
 	}
 end
 
-function error_messages.global_assignment(key--[[#: any]], val--[[#: any]])--[[#: Reason]]
+function error_messages.global_assignment(key--[[#: TypeObject]], val--[[#: TypeObject]])--[[#: Reason]]
 	return {"_G[", key, "] = ", val}
 end
 
@@ -443,7 +446,7 @@ function error_messages.too_few_arguments()--[[#: Reason]]
 	return {"too few arguments"}
 end
 
-function error_messages.integer_key(key--[[#: any]])--[[#: Reason]]
+function error_messages.integer_key(key--[[#: TypeObject]])--[[#: Reason]]
 	return {
 		"the key ",
 		key,
@@ -457,7 +460,7 @@ function error_messages.untyped_argument()--[[#: Reason]]
 	return {"argument is untyped"}
 end
 
-function error_messages.argument_mutation(i--[[#: number]], arg--[[#: any]])--[[#: Reason]]
+function error_messages.argument_mutation(i--[[#: number]], arg--[[#: TypeObject]])--[[#: Reason]]
 	return {
 		"argument #" .. i,
 		arg,
@@ -465,11 +468,11 @@ function error_messages.argument_mutation(i--[[#: number]], arg--[[#: any]])--[[
 	}
 end
 
-function error_messages.readonly_field(key--[[#: any]])--[[#: Reason]]
+function error_messages.readonly_field(key--[[#: TypeObject]])--[[#: Reason]]
 	return {"cannot write to the readonly field", key}
 end
 
-function error_messages.argument_contract_mutation(obj--[[#: any]], contract--[[#: any]])--[[#: Reason]]
+function error_messages.argument_contract_mutation(obj--[[#: TypeObject]], contract--[[#: TypeObject]])--[[#: Reason]]
 	return {
 		"cannot mutate argument",
 		obj,
@@ -478,14 +481,14 @@ function error_messages.argument_contract_mutation(obj--[[#: any]], contract--[[
 	}
 end
 
-function error_messages.analyzer_timeout(count--[[#: number]], node--[[#: any]])--[[#: Reason]]
-	return {node, " was crawled ", count, " times"}
+function error_messages.analyzer_timeout(count--[[#: number]], node--[[#: Node]])--[[#: Reason]]
+	return {tostring(node), " was crawled ", count, " times"}
 end
 
 -- function_node is where the function that was called so often is, calls of functions without types
 -- are analyzed each time so after this many they use the result of the previous ones
-function error_messages.function_call_limit(function_node--[[#: any]])--[[#: Reason]]
-	local reason = {"function"}
+function error_messages.function_call_limit(function_node--[[#: Node | false | nil]])--[[#: Reason]]
+	local reason = {"function"}--[[# as Reason]]
 
 	if function_node then
 		local start, stop = function_node:GetStartStop()
@@ -500,23 +503,23 @@ function error_messages.function_call_limit(function_node--[[#: any]])--[[#: Rea
 	return reason
 end
 
-function error_messages.const_assignment(key--[[#: any]])--[[#: Reason]]
+function error_messages.const_assignment(key--[[#: TypeObject]])--[[#: Reason]]
 	return {"cannot assign to const variable", key}
 end
 
-function error_messages.const_redeclaration(key--[[#: any]])--[[#: Reason]]
+function error_messages.const_redeclaration(key--[[#: string]])--[[#: Reason]]
 	return {"cannot redeclare const variable", key}
 end
 
-function error_messages.invalid_number(value--[[#: any]])--[[#: Reason]]
+function error_messages.invalid_number(value--[[#: string]])--[[#: Reason]]
 	return {"unable to convert", value, "to number"}
 end
 
-function error_messages.plain_error(msg--[[#: any]])--[[#: Reason]]
+function error_messages.plain_error(msg--[[#: string]])--[[#: Reason]]
 	return {msg}
 end
 
-function error_messages.analyzer_error(msg--[[#: any]], trace--[[#: string | nil]])--[[#: Reason]]
+function error_messages.analyzer_error(msg--[[#: string]], trace--[[#: string | nil]])--[[#: Reason]]
 	return {msg, " at ", trace or callstack.traceback()}
 end
 

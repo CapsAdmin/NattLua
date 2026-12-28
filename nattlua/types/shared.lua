@@ -527,7 +527,7 @@ function is_subset_of(
 			end
 
 			if not str:find(b.PatternContract) then
-				return false, error_messages.string_pattern_match_fail(a, b)
+				return false, error_messages.string_pattern_match_fail(a, b.PatternContract)
 			end
 
 			return true

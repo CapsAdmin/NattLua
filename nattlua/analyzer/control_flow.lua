@@ -522,7 +522,7 @@ function control_flow.AssertError(
 	end
 end
 
-function control_flow.ThrowError(self--[[#: Analyzer]], msg, level--[[#: number | nil]])
+function control_flow.ThrowError(self--[[#: Analyzer]], msg--[[#: string]], level--[[#: number | nil]])--[[#: nil]]
 	analyzer_state.PushCurrentExpression(
 		self,
 		assert(call_stack.GetCallFrame(self, level) or call_stack.GetCallFrame(self, 1)).call_node

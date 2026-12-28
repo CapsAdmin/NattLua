@@ -618,13 +618,13 @@ end
 local MAX_REASONS = 3
 
 -- the list of reasons is made when the first one is kept, as most lookups find the key or keep none
-local function is_informative_reason(key--[[#: TBaseType]], table_key--[[#: TBaseType]], reasons--[[#: List<|Reason | string|> | false]])
+local function is_informative_reason(key--[[#: TBaseType]], table_key--[[#: TBaseType]], reasons--[[#: Reason | false]])
 	if reasons and #reasons >= MAX_REASONS then return false end
 
 	return not (key:IsLiteral() and table_key:IsLiteral())
 end
 
-local function table_index_error(self--[[#: TTable]], key--[[#: TBaseType]], reasons--[[#: List<|Reason | string|> | false]], is_empty--[[#: boolean | nil]])
+local function table_index_error(self--[[#: TTable]], key--[[#: TBaseType]], reasons--[[#: Reason | false]], is_empty--[[#: boolean | nil]])
 	local err = error_messages.table_index(self, key)
 
 	if is_empty then return error_messages.because(err, {"the table is empty"}) end
@@ -846,7 +846,7 @@ function META:FindKeyValExact(key--[[#: TBaseType]])--[[#: ({key = TBaseType, va
 
 	if keyval then return keyval end
 
-	local reasons = false--[[# as List<|Reason | string|> | false]]
+	local reasons = false--[[# as Reason | false]]
 
 	for i, keyval in ipairs(self.Data) do
 		if keyval then
@@ -879,7 +879,7 @@ function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]
 		return false, table_index_error(self, key, false, len == 0)
 	end
 
-	local reasons = false--[[# as List<|Reason | string|> | false]]
+	local reasons = false--[[# as Reason | false]]
 	local skip_literals = is_literal_key(key)
 
 	for i = 1, len do

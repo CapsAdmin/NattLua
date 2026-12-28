@@ -141,10 +141,10 @@ do
 	-- the text of a message is made of its strings and types, and the same ones give the same text. Code that is
 	-- analyzed again, like the body of a function for each call, reports the same message about the same types over and
 	-- over, and making the text of a large type to find that out is most of what that costs
-	local ids = setmetatable({}, {__mode = "k"})--[[# as Map<|any, number|>]]
+	local ids = setmetatable({}, {__mode = "k"})--[[# as Map<|TypeObject, number|>]]
 	local next_id = 0
 
-	local function add_identity(out--[[#: List<|string|>]], msg--[[#: any]])
+	local function add_identity(out--[[#: List<|string|>]], msg--[[#: Reason | string | number | TypeObject]])
 		if type(msg) ~= "table" then
 			table_insert(out, tostring(msg))
 			return

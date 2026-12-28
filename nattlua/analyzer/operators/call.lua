@@ -111,7 +111,7 @@ end
 
 local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 	if self:IsEmpty() then
-		return false, error_messages.operation("call", nil, "union")
+		return false, error_messages.operation("call", "union")
 	end
 
 	do
