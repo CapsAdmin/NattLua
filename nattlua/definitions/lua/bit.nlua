@@ -7,7 +7,7 @@ do
 		local out = {}
 
 		for i, num in ipairs({...}) do
-			if not num:IsLiteral() then return types.Number() end
+			if not num:IsLiteral() then return types.BitResult({...}) end
 
 			out[i] = num:GetData()
 		end
@@ -112,9 +112,12 @@ do
 			end
 		end
 
-		if bound then return types.LNumberRange(0, bound) end
+		local result = types.BitResult({...})
 
-		return types.Number()
+		-- the bound is of 32 bits, an integer is not a number that has it
+		if bound and result.Type == "number" then return types.LNumberRange(0, bound) end
+
+		return result
 	end
 
 	-- the range of a mask says what the result can be, which it does not when it is split in its values
@@ -124,7 +127,7 @@ do
 		local out = {}
 
 		for i, num in ipairs({...}) do
-			if not num:IsLiteral() then return types.Number() end
+			if not num:IsLiteral() then return types.BitResult({...}) end
 
 			out[i] = num:GetData()
 		end
@@ -141,13 +144,13 @@ do
 	analyzer function bit.bnot(n: Bits): Bits
 		if n:IsLiteral() then return bit.bnot(n:GetData()) end
 
-		return types.Number()
+		return types.BitResult({n})
 	end
 
 	analyzer function bit.bswap(n: Bits): Bits
 		if n:IsLiteral() then return bit.bswap(n:GetData()) end
 
-		return types.Number()
+		return types.BitResult({n})
 	end
 
 	analyzer function bit.tohex(x: Bits | string, n: nil | number): string
@@ -165,7 +168,7 @@ do
 			return bit.lshift(x:GetData(), n:GetData())
 		end
 
-		return types.Number()
+		return types.BitResult({x})
 	end
 
 	analyzer function bit.rshift(x: Bits, n: Bits): Bits
@@ -173,14 +176,16 @@ do
 			return bit.rshift(x:GetData(), n:GetData())
 		end
 
+		local result = types.BitResult({x})
+
 		-- a logical shift right by n leaves 32 - n bits, which are not negative
-		if n.Type == "number" and n:IsLiteral() then
+		if result.Type == "number" and n.Type == "number" and n:IsLiteral() then
 			local shift = n:GetData() % 32
 
 			if shift > 0 then return types.LNumberRange(0, 2 ^ (32 - shift) - 1) end
 		end
 
-		return types.Number()
+		return result
 	end
 
 	analyzer function bit.arshift(x: Bits, n: Bits): Bits
@@ -188,7 +193,7 @@ do
 			return bit.arshift(x:GetData(), n:GetData())
 		end
 
-		return types.Number()
+		return types.BitResult({x})
 	end
 
 	do
@@ -197,7 +202,7 @@ do
 				return bit.rol(x:GetData(), n:GetData())
 			end
 
-			return types.Number()
+			return types.BitResult({x})
 		end
 
 		analyzer function bit.ror(x: Bits, n: Bits): Bits
@@ -205,7 +210,7 @@ do
 				return bit.ror(x:GetData(), n:GetData())
 			end
 
-			return types.Number()
+			return types.BitResult({x})
 		end
 
 		analyzer function bit.lrotate(x: Bits, disp: Bits): Bits

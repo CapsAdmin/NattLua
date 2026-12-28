@@ -228,3 +228,22 @@ analyze[[
 analyze([[math.floor(5LL)]], "5LL does not match number")
 analyze([[local s = "a" .. 1LL]], "is not a valid binary operation")
 analyze([[string.format("%f", 5LL)]], "number expected, got cdata")
+
+-- what is not known is what the widest of what is given makes it, a shift is what is shifted
+analyze[[
+    local function f(n: number, a: int64_t, b: uint64_t, c: number | int64_t)
+        attest.equal(bit.band(n, n), _ as number)
+        attest.equal(bit.band(a, n), _ as int64_t)
+        attest.equal(bit.band(a, 0xFF), _ as int64_t)
+        attest.equal(bit.band(n, 0xFF), _ as 0..255)
+        attest.equal(bit.bor(a, b), _ as uint64_t)
+        attest.equal(bit.bxor(c, 1), _ as number | int64_t)
+        attest.equal(bit.band(c, 1LL), _ as int64_t)
+        attest.equal(bit.bnot(a), _ as int64_t)
+        attest.equal(bit.bnot(b), _ as uint64_t)
+        attest.equal(bit.lshift(n, a), _ as number)
+        attest.equal(bit.rshift(a, 5), _ as int64_t)
+        attest.equal(bit.rshift(n, 24), _ as 0..255)
+        attest.equal(bit.bswap(b), _ as uint64_t)
+    end
+]]

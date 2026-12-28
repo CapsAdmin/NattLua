@@ -12,6 +12,7 @@ function types.Initialize()
 	types.Integer = require("nattlua.types.integer").Integer
 	types.LInteger = require("nattlua.types.integer").LInteger
 	types.LIntegerRange = require("nattlua.types.integer").LIntegerRange
+	types.BitResult = require("nattlua.types.integer").BitResult
 	types.Function = require("nattlua.types.function").Function
 	types.AnyFunction = require("nattlua.types.function").AnyFunction
 	types.LuaTypeFunction = require("nattlua.types.function").LuaTypeFunction

@@ -13,6 +13,7 @@ local type = _G.type
 local error_messages = require("nattlua.error_messages")
 local bit = require("nattlua.other.bit")
 local False = require("nattlua.types.symbol").False
+local Number = require("nattlua.types.number").Number
 local META = require("nattlua.types.base")()
 --[[#type META.@Name = "TInteger"]]
 --[[#local type TInteger = META.@SelfArgument]]
@@ -664,8 +665,41 @@ function META.PrefixOperator(x--[[#: TInteger]], op--[[#: string]])
 	return x
 end
 
+-- what the bit library gives for values that are not all known: a uint64 when one of them is, or an int64, or a number.
+-- One that can be of several of these can give each of them
+local function BitResult(args--[[#: List<|TBaseType|>]])--[[#: TBaseType]]
+	local can = {true, false, false}--[[# as List<|boolean|>]]
+
+	for _, arg in ipairs(args) do
+		local widest = {false, false, false}--[[# as List<|boolean|>]]
+
+		for _, member in ipairs(arg.Type == "union" and arg:GetData() or {arg}) do
+			local width = 1
+
+			if member.Type == "integer" then width = member.CType == "uint64" and 3 or 2 end
+
+			for i = 1, 3 do
+				if can[i] then widest[math.max(i, width)] = true end
+			end
+		end
+
+		can = widest
+	end
+
+	local out = {}--[[# as List<|TBaseType|>]]
+
+	if can[1] then table.insert(out, Number()) end
+
+	if can[2] then table.insert(out, Integer("int64")) end
+
+	if can[3] then table.insert(out, Integer("uint64")) end
+
+	return #out == 1 and assert(out[1]) or require("nattlua.types.union").Union(out)
+end
+
 return {
 	TInteger = TInteger,
+	BitResult = BitResult,
 	Integer = Integer,
 	LInteger = LInteger,
 	LIntegerRange = LIntegerRange,
