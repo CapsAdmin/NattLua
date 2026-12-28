@@ -21,19 +21,21 @@ local META = require("nattlua.types.base")()
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
 --[[#local type CType = "int8" | "uint8" | "int16" | "uint16" | "int32" | "uint32" | "int64" | "uint64"]]
+-- the value of an integer, a cdata
+--[[#local type Box = int64_t | uint64_t]]
 META.Type = "integer"
--- the value when it is one, a cdata
-META:GetSet("Data", false--[[# as any]])
-META:GetSet("Min", false--[[# as any]])
-META:GetSet("Max", false--[[# as any]])
+-- the value when it is one
+META:GetSet("Data", false--[[# as Box | false]])
+META:GetSet("Min", nil--[[# as Box]])
+META:GetSet("Max", nil--[[# as Box]])
 META:GetSet("CType", "int64"--[[# as CType]])
 META:GetSet("Hash", ""--[[# as string]])
 -- a key of a table is the cdata object in luajit, not its value. An integer of runtime code is an object of its own
 -- (Identity): a literal is the one of its place in the code, an operation or a box makes a new one each time it runs
 META:GetSet("Identity", false--[[# as boolean]])
 -- the ffi is only there in LuaJIT, without it 42LL is read as a number
-local ffi = _G.jit and require("ffi")--[[# as any]]
-local bounds = {}--[[# as {[CType] = {[1] = any, [2] = any}}]]
+local ffi = _G.jit and require("ffi")
+local bounds = {}--[[# as {[CType] = {[1] = Box, [2] = Box}}]]
 
 -- a box of a type narrower than 64 bits, ffi.new("uint8_t", 3), has its ends as int64 and is an int64 to arithmetic,
 -- comparisons and the bit library, like it is in luajit
@@ -67,7 +69,7 @@ local function arithmetic_type(ctype--[[#: CType]])--[[#: CType]]
 	return ctype == "uint64" and "uint64" or "int64"
 end
 
--- the integer type of a cdata, nil when it is not one of them
+-- the integer type of a cdata, nil when it is not one of them, which can be any value of a program
 local function ctype_of(v--[[#: any]])--[[#: CType | nil]]
 	if not ffi or type(v) ~= "cdata" then return nil end
 
@@ -79,7 +81,7 @@ local function ctype_of(v--[[#: any]])--[[#: CType | nil]]
 end
 
 -- a narrow box is written like the call that makes it, uint8_t(3)
-local function compute_hash(ctype--[[#: CType]], min--[[#: any]], max--[[#: any]])--[[#: string]]
+local function compute_hash(ctype--[[#: CType]], min--[[#: Box]], max--[[#: Box]])--[[#: string]]
 	if ctype == "int64" or ctype == "uint64" then
 		return min == max and tostring(min) or (tostring(min) .. ".." .. tostring(max))
 	end
@@ -91,7 +93,7 @@ local function compute_hash(ctype--[[#: CType]], min--[[#: any]], max--[[#: any]
 	return ctype_names[ctype] .. "(" .. lo .. ".." .. string.format("%d", tonumber(max)--[[# as number]]) .. ")"
 end
 
-function META.New(ctype--[[#: CType]], min--[[#: any]], max--[[#: any]])
+function META.New(ctype--[[#: CType]], min--[[#: Box]], max--[[#: Box]])
 	return META.NewObject{
 		Type = META.Type,
 		Data = min == max and min or false,
@@ -122,7 +124,7 @@ local function Integer(ctype--[[#: CType]])--[[#: TInteger]]
 	return obj
 end
 
-local function LInteger(v--[[#: any]])--[[#: TInteger]]
+local function LInteger(v--[[#: Box]])--[[#: TInteger]]
 	local ctype = assert(ctype_of(v), "not an int64 or uint64 cdata")
 	local hash = tostring(v)
 	local obj = literals[hash]
@@ -135,7 +137,7 @@ local function LInteger(v--[[#: any]])--[[#: TInteger]]
 end
 
 -- min..max of a type, a narrow type has its ends as int64
-local function LIntegerOf(ctype--[[#: CType]], min--[[#: any]], max--[[#: any]])--[[#: TInteger]]
+local function LIntegerOf(ctype--[[#: CType]], min--[[#: Box]], max--[[#: Box]])--[[#: TInteger]]
 	if ctype ~= "uint64" then min, max = ffi.new("int64_t", min), ffi.new("int64_t", max) end
 
 	if min == bounds[ctype][1] and max == bounds[ctype][2] then return Integer(ctype) end
@@ -152,7 +154,7 @@ local function LIntegerOf(ctype--[[#: CType]], min--[[#: any]], max--[[#: any]])
 	return obj
 end
 
-local function LIntegerRange(min--[[#: any]], max--[[#: any]])--[[#: TInteger]]
+local function LIntegerRange(min--[[#: Box]], max--[[#: Box]])--[[#: TInteger]]
 	return LIntegerOf(ctype_of(min) == "uint64" and ctype_of(max) == "uint64" and "uint64" or "int64", min, max)
 end
 
@@ -224,40 +226,40 @@ end
 
 do
 	local operators = {
-		["+"] = function(l--[[#: any]], r--[[#: any]])
+		["+"] = function(l--[[#: Box]], r--[[#: Box]])
 			return l + r
 		end,
-		["-"] = function(l--[[#: any]], r--[[#: any]])
+		["-"] = function(l--[[#: Box]], r--[[#: Box]])
 			return l - r
 		end,
-		["*"] = function(l--[[#: any]], r--[[#: any]])
+		["*"] = function(l--[[#: Box]], r--[[#: Box]])
 			return l * r
 		end,
-		["/"] = function(l--[[#: any]], r--[[#: any]])
+		["/"] = function(l--[[#: Box]], r--[[#: Box]])
 			return l / r
 		end,
-		["%"] = function(l--[[#: any]], r--[[#: any]])
+		["%"] = function(l--[[#: Box]], r--[[#: Box]])
 			return l % r
 		end,
-		["^"] = function(l--[[#: any]], r--[[#: any]])
+		["^"] = function(l--[[#: Box]], r--[[#: Box]])
 			return l ^ r
 		end,
-		["&"] = function(l--[[#: any]], r--[[#: any]])
+		["&"] = function(l--[[#: Box]], r--[[#: Box]])
 			return bit.band(l, r)
 		end,
-		["|"] = function(l--[[#: any]], r--[[#: any]])
+		["|"] = function(l--[[#: Box]], r--[[#: Box]])
 			return bit.bor(l, r)
 		end,
-		["~"] = function(l--[[#: any]], r--[[#: any]])
+		["~"] = function(l--[[#: Box]], r--[[#: Box]])
 			return bit.bxor(l, r)
 		end,
-		["<<"] = function(l--[[#: any]], r--[[#: any]])
+		["<<"] = function(l--[[#: Box]], r--[[#: Box]])
 			return bit.lshift(l, r)
 		end,
-		[">>"] = function(l--[[#: any]], r--[[#: any]])
+		[">>"] = function(l--[[#: Box]], r--[[#: Box]])
 			return bit.rshift(l, r)
 		end,
-	}--[[# as Map<|string, function=(any, any)>(any)|>]]
+	}--[[# as Map<|string, function=(Box, Box)>(Box)|>]]
 
 	-- a double that is cut toward 0, the way the ffi converts it
 	local function trunc(n--[[#: number]])--[[#: number]]
@@ -267,7 +269,7 @@ do
 	-- the ends of a side converted to the type of the operation, nil when they are not known or do not stay a range.
 	-- A double is cut toward 0 and one that does not fit is converted differently on each platform, it goes to
 	-- uint64 through int64 (lj_num2u64), so -1.5 is the largest uint64 on every one. An int64 that is negative wraps
-	local function convert(obj--[[#: TBaseType]], ctype--[[#: CType]])--[[#: any, any]]
+	local function convert(obj--[[#: TBaseType]], ctype--[[#: CType]])--[[#: (Box, Box) | (nil, nil)]]
 		local lo, hi
 
 		if obj.Type == "integer" then
@@ -302,7 +304,7 @@ do
 		return nil
 	end
 
-	local function add_ok(a--[[#: any]], b--[[#: any]], ctype--[[#: CType]])--[[#: boolean]]
+	local function add_ok(a--[[#: Box]], b--[[#: Box]], ctype--[[#: CType]])--[[#: boolean]]
 		local min, max = bounds[ctype][1], bounds[ctype][2]
 
 		if ctype == "uint64" then return a <= max - b end
@@ -312,7 +314,7 @@ do
 		return a >= min - b
 	end
 
-	local function sub_ok(a--[[#: any]], b--[[#: any]], ctype--[[#: CType]])--[[#: boolean]]
+	local function sub_ok(a--[[#: Box]], b--[[#: Box]], ctype--[[#: CType]])--[[#: boolean]]
 		local min, max = bounds[ctype][1], bounds[ctype][2]
 
 		if ctype == "uint64" then return a >= b end
@@ -322,7 +324,7 @@ do
 		return a <= max + b
 	end
 
-	local function mul_ok(a--[[#: any]], b--[[#: any]], ctype--[[#: CType]])--[[#: boolean]]
+	local function mul_ok(a--[[#: Box]], b--[[#: Box]], ctype--[[#: CType]])--[[#: boolean]]
 		if a == 0 or b == 0 then return true end
 
 		local min = bounds[ctype][1]
@@ -335,7 +337,7 @@ do
 	end
 
 	-- x ^ e by multiplying, nil when it wraps
-	local function pow(x--[[#: any]], e--[[#: number]], ctype--[[#: CType]])--[[#: any]]
+	local function pow(x--[[#: Box]], e--[[#: number]], ctype--[[#: CType]])--[[#: Box | nil]]
 		local result = x - x + 1
 
 		for _ = 1, e do
@@ -348,21 +350,22 @@ do
 	end
 
 	-- the smallest and the largest of a list of cdata
-	local function extremes(list--[[#: List<|any|>]])--[[#: any, any]]
-		local lo, hi = list[1], list[1]
+	local function extremes(list--[[#: List<|Box|>]])--[[#: Box, Box]]
+		local lo = assert(list[1])
+		local hi = lo
 
-		for i = 2, #list do
-			if list[i] < lo then lo = list[i] end
+		for _, value in ipairs(list) do
+			if value < lo then lo = value end
 
-			if list[i] > hi then hi = list[i] end
+			if value > hi then hi = value end
 		end
 
 		return lo, hi
 	end
 
 	-- a divisor without its 0, as the parts that are each of one sign
-	local function nonzero_parts(b1--[[#: any]], b2--[[#: any]])--[[#: List<|{[1] = any, [2] = any}|>]]
-		local parts = {}
+	local function nonzero_parts(b1--[[#: Box]], b2--[[#: Box]])--[[#: List<|{[1] = Box, [2] = Box}|>]]
+		local parts = {}--[[# as List<|{[1] = Box, [2] = Box}|>]]
 		local one = b1 - b1 + 1
 
 		if b1 < 0 then table.insert(parts, {b1, b2 < 0 and b2 or -one}) end
@@ -373,13 +376,13 @@ do
 	end
 
 	-- what x / 0 and x % 0 give
-	local function by_zero(ctype--[[#: CType]])--[[#: any]]
+	local function by_zero(ctype--[[#: CType]])--[[#: Box]]
 		return ctype == "uint64" and ffi.new("uint64_t", 2 ^ 63) or bounds.int64[1]
 	end
 
 	-- the smallest and largest of l op r for l in a1..a2 and r in b1..b2, nil when it is all of the type. by_zero
 	-- tells that x / 0 or x % 0 is one of them
-	local function interval(op--[[#: string]], a1--[[#: any]], a2--[[#: any]], b1--[[#: any]], b2--[[#: any]], ctype--[[#: CType]])--[[#: any, any, boolean | nil]]
+	local function interval(op--[[#: string]], a1--[[#: Box]], a2--[[#: Box]], b1--[[#: Box]], b2--[[#: Box]], ctype--[[#: CType]])--[[#: (Box, Box, boolean | nil) | (nil, nil, true | nil)]]
 		if op == "+" then
 			if not add_ok(a1, b1, ctype) or not add_ok(a2, b2, ctype) then return nil end
 
@@ -402,7 +405,7 @@ do
 
 			if not parts[1] then return nil, nil, true end
 
-			local values = {}
+			local values = {}--[[# as List<|Box|>]]
 
 			if op == "/" then
 				for _, part in ipairs(parts) do
@@ -448,7 +451,7 @@ do
 			-- a negative exponent is mostly 0, but not for -1, 0 and 1
 			if b1 < 0 or b2 > 64 then return nil end
 
-			local values = {}
+			local values = {}--[[# as List<|Box|>]]
 			local crosses = a1 < 0 and a2 > 0
 
 			for e = tonumber(b1)--[[# as number]], tonumber(b2)--[[# as number]] do
