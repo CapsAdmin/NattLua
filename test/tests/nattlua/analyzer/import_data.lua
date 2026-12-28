@@ -15,3 +15,18 @@ analyze(
 ]],
 	"error importing file"
 )
+
+do -- a file that a require did not follow, as it is over the limit of what is read, is read by import_data
+	local path = "test/tests/nattlua/analyzer/file_importing/import_data/text.txt"
+	local c = require("nattlua").Compiler(
+		"local a = import(\"./" .. path .. "\")\nlocal b = import_data(\"./" .. path .. "\")",
+		"test",
+		{
+			parser = {
+				inline_require = true,
+				import_budget = {max_bytes = 0, max_file_bytes = 0, max_memory_mb = 0, bytes = 0, skipped = 0},
+			},
+		}
+	)
+	assert(c:Parse())
+end

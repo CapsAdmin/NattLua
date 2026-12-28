@@ -1362,7 +1362,8 @@ return function(META--[[#: ref any]])
 			if self.config.import_validation_only then
 				validate_import_path(self, path, node.path, start)
 				node.data = node.data or ""
-			elseif imported[key] == nil then
+			elseif not imported[key] then
+				-- also one that was not followed where it is required
 				imported[key] = node
 
 				if node.path:sub(-3) == "lua" then
