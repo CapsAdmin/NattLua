@@ -440,8 +440,6 @@ do -- custom commands specific for nattlua
 			local matches_code = {}
 
 			local function is_target_code(code)
-				if not code then return false end
-
 				local res = matches_code[code]
 
 				if res == nil then
@@ -455,15 +453,15 @@ do -- custom commands specific for nattlua
 
 			local function position(node)
 				local start, stop = node:GetStartStop()
-				local info = node.Code:SubPosToLineChar(start, stop)
+				local info = node:GetCode():SubPosToLineChar(start, stop)
 				return info, start, stop
 			end
 
 			local function location(node)
-				if not node or not node.Code then return "?" end
+				if not node then return "?" end
 
 				local info = position(node)
-				return node.Code:GetName():gsub("^@", "") .. ":" .. info.line_start .. ":" .. info.character_start
+				return node:GetCode():GetName():gsub("^@", "") .. ":" .. info.line_start .. ":" .. info.character_start
 			end
 
 			local function short(str, limit)
@@ -543,7 +541,7 @@ do -- custom commands specific for nattlua
 			META.AnalyzeExpression = function(analyzer, node)
 				local obj, err = AnalyzeExpression(analyzer, node)
 
-				if is_target_code(node.Code) then
+				if is_target_code(node:GetCode()) then
 					local info, start, stop = position(node)
 
 					if
@@ -554,7 +552,7 @@ do -- custom commands specific for nattlua
 						)
 					then
 						hits = hits + 1
-						local source = node.Code:GetString():sub(start, stop):match("^[^\n]*")
+						local source = node:GetCode():GetString():sub(start, stop):match("^[^\n]*")
 						io.write(
 							("#%d %s:%d:%d %s (%s)\n"):format(
 								hits,
