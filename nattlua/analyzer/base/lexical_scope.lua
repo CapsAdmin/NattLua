@@ -537,8 +537,10 @@ function META:__tostring()
 	local x = #self.ParentList
 	local y = 1
 
-	if self:GetParent() then
-		for i, v in ipairs(self:GetParent():GetChildren()) do
+	local parent = self:GetParent()
+
+	if parent then
+		for i, v in ipairs(parent:GetChildren()) do
 			if v == self then
 				y = i
 

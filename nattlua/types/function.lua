@@ -31,6 +31,8 @@ local META = require("nattlua.types.base")()
 --[[#type TFunction.OutputModifiers = Map<|number, Map<|string, any|>|> | false]]
 META.Type = "function"
 META:IsSet("Called", false--[[# as boolean]])
+-- it was only called with the reports off, like __tostring for the text of a type, so what is wrong in it is not reported yet
+META:IsSet("CalledQuietly", false--[[# as boolean]])
 META:GetSet("CallCount", 0)
 META:IsSet("ExplicitInputSignature", false--[[# as boolean]])
 META:IsSet("ExplicitOutputSignature", false--[[# as boolean]])
@@ -169,6 +171,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	copy.FunctionBodyNode = self.FunctionBodyNode
 	copy.InputIdentifiers = self.InputIdentifiers
 	copy.Called = self.Called
+	copy.CalledQuietly = self.CalledQuietly
 	copy.ExplicitInputSignature = self.ExplicitInputSignature
 	copy.ExplicitOutputSignature = self.ExplicitOutputSignature
 	copy.ArgumentsInferred = self.ArgumentsInferred
@@ -220,6 +223,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TFunction]]
 	copy.FunctionBodyNode = self.FunctionBodyNode
 	copy.InputIdentifiers = self.InputIdentifiers
 	copy.Called = self.Called
+	copy.CalledQuietly = self.CalledQuietly
 	copy.ExplicitInputSignature = self.ExplicitInputSignature
 	copy.ExplicitOutputSignature = self.ExplicitOutputSignature
 	copy.ArgumentsInferred = self.ArgumentsInferred
@@ -355,6 +359,7 @@ function META.New(input--[[#: TTuple | nil]], output--[[#: TTuple | nil]])
 		TruthyFalsy = "truthy",
 		Type = "function",
 		Called = false,
+		CalledQuietly = false,
 		CallCount = 0,
 		Hash = false,
 		ExplicitInputSignature = false,

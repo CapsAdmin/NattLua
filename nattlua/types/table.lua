@@ -1361,7 +1361,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	copy.MutationLimit = self.MutationLimit
 	copy.NullPointer = self.NullPointer
 
-	if self:GetSelfArgument() then
+	if self.SelfArgument then
 		copy.SelfArgument = self.SelfArgument:Copy(map, copy_tables)
 	end
 

@@ -197,7 +197,10 @@ do
 
 				if
 					func:IsExplicitInputSignature() and
-					not func:IsCalled()
+					(
+						not func:IsCalled() or
+						func:IsCalledQuietly()
+					)
 					and
 					not done[func] and
 					(
@@ -205,6 +208,7 @@ do
 						assert(func:GetFunctionBodyNode()):GetCode() == only_code
 					)
 				then
+					func:SetCalled(false)
 					analysis.CrawlFunctionWithoutOrigin(self, func)
 					called_count = called_count + 1
 					done[func] = true
@@ -217,7 +221,10 @@ do
 
 				if
 					not func:IsExplicitInputSignature() and
-					not func:IsCalled()
+					(
+						not func:IsCalled() or
+						func:IsCalledQuietly()
+					)
 					and
 					not done[func] and
 					(
@@ -225,6 +232,7 @@ do
 						assert(func:GetFunctionBodyNode()):GetCode() == only_code
 					)
 				then
+					func:SetCalled(false)
 					analysis.CrawlFunctionWithoutOrigin(self, func)
 					called_count = called_count + 1
 					done[func] = true

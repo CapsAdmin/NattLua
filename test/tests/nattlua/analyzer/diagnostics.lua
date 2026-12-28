@@ -1321,3 +1321,23 @@ test("a type that is not there is an error, a global that is not there at runtim
 	equal(severity[[local type a = UNKNOWN]], "error")
 	equal(severity[[local a = UNKNOWN_GLOBAL]], "warning")
 end)
+
+-- the text of a type is what its __tostring gives, which does not make what is wrong in it and what it calls unreported
+analyze(
+	[[
+	local META = {}
+	META.__index = META
+	type META.@SelfArgument = {kind = string}
+	function META:GetName(): string
+		return 1
+	end
+	function META:__tostring()
+		return self:GetName()
+	end
+	§tostring(env.typesystem.META)
+	local type T = META.@SelfArgument
+	local a: T = _ as T
+	§tostring(env.runtime.a)
+]],
+	"1 does not match string"
+)

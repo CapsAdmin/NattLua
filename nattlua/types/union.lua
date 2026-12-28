@@ -138,7 +138,7 @@ local function add(self--[[#: TUnion]], obj--[[#: any]])
 		local i = 1
 
 		while i <= #self.Data do
-			local m = self.Data[i]
+			local m = assert(self.Data[i])
 
 			if
 				m.Type == "integer" and

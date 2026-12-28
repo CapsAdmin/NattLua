@@ -234,6 +234,12 @@ do
 
 	local function call_function_internal(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])--[[#: (TTuple, nil) | (false, Reason)]]
 		-- mark the object as called so the unreachable code step won't call it
+		if not self.SuppressDiagnostics then
+			;(obj--[[# as TFunction]]):SetCalledQuietly(false)
+		elseif not (obj--[[# as TFunction]]):IsCalled() then
+			;(obj--[[# as TFunction]]):SetCalledQuietly(true)
+		end
+
 		;(obj--[[# as TFunction]]):SetCalled(true)
 		;(obj--[[# as TFunction]]):SetCallCount((obj--[[# as TFunction]]):GetCallCount() + 1)
 

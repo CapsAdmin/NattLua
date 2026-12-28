@@ -210,7 +210,7 @@ function META:__tostring()--[[#: string]]
 
 	if self:IsNan() then return "nan" end
 
-	if (self.Data--[[# as number | false]]) then return format_number(self.Data) end
+	if n then return format_number(n) end
 
 	-- the value of i - 1, which is another value than the one of i - 2
 	if self.DerivedKey and not self:GetUpvalue() then
