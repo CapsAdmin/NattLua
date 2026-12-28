@@ -154,7 +154,8 @@ analyze[[
         return ..., "x"
     end
 
-    attest.equal(f(), _ as string | nil, _ as number | nil)
+    attest.equal(f(), _ as string | nil)
+    attest.equal(select(2, f()), _ as number | nil)
     attest.equal(select(2, g(1, 2)), _ as string)
 ]]
 analyze[[

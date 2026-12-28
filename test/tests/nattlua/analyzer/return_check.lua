@@ -78,3 +78,34 @@ analyze(
 ]],
 	"HERE"
 )
+-- a value that can be nil is checked for what else it can be
+analyze(
+	[[
+    local function f(x: string | nil): number | nil
+        return x
+    end
+]],
+	"string.-does not match.-number"
+)
+analyze(
+	[[
+    local type A = {type = "a"}
+    local type B = {type = "b"}
+
+    local function f(x: A | nil): B | nil
+        return x
+    end
+]],
+	"does not match"
+)
+analyze[[
+    local function same(x: string | nil): string | nil
+        return x
+    end
+
+    local declared: function=(number | nil)>(nil)
+    attest.expect_diagnostic("error", "argument #1.-does not match")
+    declared(_ as string | nil)
+    declared(_ as number | nil)
+    declared()
+]]

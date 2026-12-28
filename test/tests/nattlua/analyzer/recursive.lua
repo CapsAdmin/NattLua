@@ -85,7 +85,7 @@ analyze[[
     -- a generic function that calls itself with a field of a type that refers to itself stops like other functions
     local type Type = {typename = string | nil, t = Type | nil}
 
-    local function unwrap<|T: Type|>(t: T): T | nil
+    local function unwrap<|T: Type|>(t: T): Type | nil
         if t.typename == "generic" and t.t then return unwrap(t.t) end
 
         return t

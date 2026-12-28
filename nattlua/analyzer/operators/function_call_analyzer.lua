@@ -180,7 +180,9 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 	do
 		local new_tup, errors
 
-		if current_environment.IsTypesystem(analyzer) then
+		if (obj--[[# as TFunction]]):GetPreventInputArgumentExpansion() then
+			new_tup, errors = input:SubsetWithoutExpansionOrFallbackWithTuple(input_signature, true)
+		elseif current_environment.IsTypesystem(analyzer) then
 			new_tup, errors = input:SubsetOrFallbackWithTuple(input_signature)
 		else
 			new_tup, errors = input:SubsetWithoutExpansionOrFallbackWithTuple(input_signature)

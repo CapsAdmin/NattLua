@@ -328,12 +328,17 @@ function META.IsNotSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: List<
 	return errors[1] and errors or nil
 end
 
-function META.SubsetWithoutExpansionOrFallbackWithTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: TTuple, List<|{[number] = any}|>]]
+-- with keep_last a tuple that is the last value of a is one value, so what can be nil in b after it is not there
+function META.SubsetWithoutExpansionOrFallbackWithTuple(a--[[#: TTuple]], b--[[#: TTuple]], keep_last--[[#: boolean | nil]])--[[#: TTuple, List<|{[number] = any}|>]]
 	if shared.Equal(a, b) then return a, {} end
 
 	local errors = {}--[[# as List<|{[number] = any}|>]]
 
-	for i = 1, math.max(a:GetMinimumLength2(), b:GetMinimumLength2()) do
+	local len = math.max(a:GetMinimumLength2(), b:GetMinimumLength2())
+
+	if keep_last then len = math.max(#a.Data, b:GetMinimumLength()) end
+
+	for i = 1, len do
 		local ok, reason, a_val, b_val, offset = a.IsSubsetOfTupleAtIndexWithoutExpansion(a, b, i)
 
 		if not ok then
@@ -602,16 +607,29 @@ function META:GetElementCount()--[[#: number]]
 	return (#self.Data + remainder) * rep
 end
 
+-- how many of the values are compared with those of another tuple, a value at the end that is nil or that can be
+-- anything is what one that is not there is. One that can be nil is still compared, for what else it can be
 function META:GetMinimumLength2()--[[#: number]]
 	if self.Repeat == math.huge or self.Repeat == 0 then return 0 end
 
 	local len = #self.Data
-	local found_nil--[[#: boolean]] = false
 
 	for i = #self.Data, 1, -1 do
 		local obj = self.Data[i]--[[# as TBaseType]]
 
-		if not obj:IsNil() and obj.Type ~= "any" then return len else len = len - 1 end
+		if
+			not obj:IsCertainlyNil() and
+			obj.Type ~= "any" and
+			not (
+				obj.Type == "union" and
+				obj:HasType("any") and
+				obj:CanBeNil()
+			)
+		then
+			return len
+		end
+
+		len = len - 1
 	end
 
 	return len
