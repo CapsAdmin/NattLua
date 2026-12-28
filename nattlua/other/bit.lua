@@ -452,8 +452,7 @@ local function build_numberlua()
 	return M
 end
 
--- the analysis runs in luajit, so the module is the bit library of luajit
-if (_G.jit and _G.bit)--[[# as true]] then return _G.bit end
+if _G.jit and _G.bit then return _G.bit end
 
 if _G.bit32 then return _G.bit32 end
 
