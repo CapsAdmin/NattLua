@@ -394,7 +394,7 @@ config.commands["build"] = {
 
 		config.parser.skip_import = false
 		config.error_only = options["error-only"]
-		local lua_code = assert(Compiler.FromFile(input_path, config)):Emit()
+		local lua_code = assert(assert(Compiler.FromFile(input_path, config)):Emit())
 		local file, err = io.open(output_path, "w")
 
 		if not file then
@@ -456,7 +456,7 @@ config.commands["fmt"] = {
 							-- emitting is all that is needed to know that the file can be formatted
 						elseif options.check then
 							local A = new_lua_code
-							local B = fs.read(path)
+							local B = assert(fs.read(path))
 
 							if A ~= B then
 								local a = os.tmpname()

@@ -201,7 +201,7 @@ function base64.decode(
 		end
 	end
 
-	pattern = ("[^%%w%%%s%%%s%%=]"):format(char(s62), char(s63))
+	pattern = ("[^%%w%%%s%%%s%%=]"):format(char(assert(s62)), char(assert(s63)))
 
 	b64 = b64:gsub(pattern, "")
 	local cache = usecaching and {}

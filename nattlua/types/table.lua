@@ -757,7 +757,7 @@ do
 			out[i] = val:GetData()--[[# as string | number]]
 		end
 
-		return table.concat(out, separator and separator:GetData() or nil)
+		return table.concat(out, separator and separator:GetData()--[[# as string]] or nil)
 	end
 
 	function META:Remove(index--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason)]]

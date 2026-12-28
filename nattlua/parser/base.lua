@@ -394,7 +394,7 @@ return function()
 		return tk
 	end
 
-	function META:RemoveToken(i--[[#: number]])--[[#: nil]]
+	function META:RemoveToken(i--[[#: number]])--[[#: Token | VirtualToken | nil]]
 		local t = self.tokens[i]
 		table.remove(self.tokens, i)
 		return t
