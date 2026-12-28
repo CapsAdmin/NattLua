@@ -1274,6 +1274,9 @@ analyze[[
 	attest.equal(player:GetHealth(), _ as number)
 	-- Player should also have Entity methods via __index chain
 	attest.equal(player:GetID(), _ as string)
+	local x, y = player:GetPosition()
+	attest.equal(x, _ as number)
+	attest.equal(y, _ as number)
 ]]
 -- Test 11: __tostring metamethod
 analyze[[

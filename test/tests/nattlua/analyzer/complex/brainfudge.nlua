@@ -134,7 +134,7 @@ local function countIRInsWeight(IRList: InstructionList)
 end
 
 -- find the next good candidate of loop that can be extracted of the main code, size between subFunctionMinimumSize and subFunctionMaxSize
-local function nextCandidateWhileLoop(IRList: InstructionList, curPos: number, maxPos: number): (number, InstructionList)
+local function nextCandidateWhileLoop(IRList: InstructionList, curPos: number, maxPos: number): (number, InstructionList) | (nil, nil)
 	while (curPos <= maxPos) do
 		local checkPoint = -1
 		local shouldStopSearching = false

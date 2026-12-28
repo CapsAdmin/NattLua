@@ -1300,8 +1300,19 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 							-- the value that does not fit is the one to point at, and the last one if the values come from a call,
 							-- a function that ends without returning has nothing to point at but what it should return
 							local returned = function_node.expressions
-							local at = returned and (returned[i] or returned[#returned])
-							analyzer_state.PushCurrentExpression(self, at or function_node.return_types and function_node.return_types[i])
+							local return_types = function_node.return_types
+							local at = returned and
+								(
+									returned[i] or
+									returned[#returned]
+								)
+								or
+								return_types and
+								(
+									return_types[i] or
+									return_types[#return_types]
+								)
+							analyzer_state.PushCurrentExpression(self, at)
 							error_handling.Error(self, error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
 							analyzer_state.PopCurrentExpression(self)
 							analyzer_state.PopCurrentStatement(self)

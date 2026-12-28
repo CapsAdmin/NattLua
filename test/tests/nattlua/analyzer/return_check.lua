@@ -109,3 +109,26 @@ analyze[[
     declared(_ as number | nil)
     declared()
 ]]
+-- return types in parentheses are checked like the ones without
+for _, return_type in ipairs({"number, string", "(number, string)"}) do
+	analyze(
+		"local function f(): " .. return_type .. " return 1 end",
+		"return #2.-nil does not match string"
+	)
+	analyze(
+		"local function f(): " .. return_type .. " end",
+		"return #1.-nil does not match number"
+	)
+	analyze("local function f(): " .. return_type .. " return 1, 'x' end f()")
+end
+
+analyze(
+	"local function f(): number, (string, boolean) return 1, 'x' end",
+	"return #3.-nil does not match"
+)
+analyze[[
+    local function a(): (number, string | nil) return 1, nil end
+    local function b(): (number, ...string) return 1 end
+    local function c(): (number, any) return 1 end
+    local function d(): number, (string, boolean) return 1, "x", true end
+]]

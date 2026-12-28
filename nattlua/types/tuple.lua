@@ -315,8 +315,16 @@ function META.IsNotSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: List<
 	if shared.Equal(a, b) then return nil end
 
 	local errors = {}--[[# as List<|TupleSubsetError|>]]
+	local expected = b:GetMinimumLength2()
 
-	for i = 1, math.max(a:GetMinimumLength2(), b:GetMinimumLength2()) do
+	-- (number, string) in parentheses is a tuple at the end of b, whose values are expected too
+	if b.Remainder then
+		local rest = b.Remainder:GetMinimumLength2()
+
+		if rest > 0 then expected = #b.Data + rest end
+	end
+
+	for i = 1, math.max(a:GetMinimumLength2(), expected) do
 		local ok, reason, a_val, b_val, offset = a.IsSubsetOfTupleAtIndex(a, b, i)
 
 		if not ok then table.insert(errors, {reason, a_val, b_val, offset}) end
