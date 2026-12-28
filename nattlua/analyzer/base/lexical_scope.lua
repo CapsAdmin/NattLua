@@ -46,9 +46,10 @@ local META = class.CreateTemplate("lexical_scope")
 	-- that what comes after it in the scope is not run: a return, a break, a continue or an error in it, or in a scope
 	-- that always runs it
 	ended = boolean,
-	-- the tables that the methods that are running were called on, and what was written to them before
+	-- the tables that the methods that are running were called on, and what is known of them that Restore gives back,
+	-- as mutator.lua has it
 	receivers = List<|TypeObject|>,
-	receiver_snapshots = List<|Map<|any, any|>|>,
+	receiver_snapshots = List<|false | {mutations = Map<|any, any|>, list = List<|any|>}|>,
 	ParentList = List<|self|>,
 	-- the scope that the function of this scope was called from, see IsUncertainFromScope
 	CallerScope = false | self,
