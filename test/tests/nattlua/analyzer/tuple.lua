@@ -232,3 +232,13 @@ do -- indexing a call result that is a union of tuples (return paths with differ
 		"{cannot_index} nil with any"
 	)
 end
+analyze(
+	[[
+        local function f<|x: any, k: any|>
+            x[k] = 5
+            return x
+        end
+        local type x = f<|(1, 2), number|>
+    ]],
+	"the index of a tuple must be a known number"
+)

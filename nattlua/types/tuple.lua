@@ -446,7 +446,7 @@ function META:GetWithNumber(i--[[#: number]])--[[#: (TBaseType, nil) | (false, R
 	if val and i > 1 and i == #self.Data and val.Type == "union" and val:HasTuples() then val = nil end
 
 	if not val and self.Repeat and i <= (#self.Data * self.Repeat) then
-		return self.Data[((i - 1) % #self.Data) + 1]
+		return self.Data[((i - 1) % #self.Data) + 1]--[[# as TBaseType]]
 	end
 
 	if not val and self.Remainder then
@@ -483,7 +483,7 @@ function META:GetWithNumber(i--[[#: number]])--[[#: (TBaseType, nil) | (false, R
 					end
 				end
 
-				if found:GetCardinality() == 1 then return found:GetData()[1] end
+				if found:GetCardinality() == 1 then return found:GetData()[1]--[[# as TBaseType]] end
 
 				return found
 			end
@@ -549,12 +549,16 @@ function META:Set(i--[[#: number | TBaseType]], val--[[#: any]])--[[#: (true, ni
 	local index = i--[[# as number]]
 
 	-- the index can be the number type
-	if type(i--[[# as any]]) == "table" then
-		local number_type = i--[[# as any]]
+	if type(i) == "table" then
+		local number_type = i
 
 		if number_type.Type ~= "number" then return false, {"expected number"} end
 
-		index = number_type:GetData()
+		local number = number_type:GetData()
+
+		if not number then return false, {"the index of a tuple must be a known number"} end
+
+		index = number
 	end
 
 	if val.Type == "tuple" and val:HasOneValue() then
