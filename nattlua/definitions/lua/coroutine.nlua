@@ -20,6 +20,15 @@ analyzer function coroutine.resume(thread: any, ...: ...any)
 		return types.Tuple{types.Boolean(true), types.Any()}
 	end
 
+	-- one that is only known to be a thread, like an argument declared as one
+	if not thread.co_func then
+		for _, member in ipairs(thread.Type == "union" and thread:GetData() or {thread}) do
+			if shared.Equal(member, env.typesystem.thread) then
+				return types.Tuple{types.Boolean(), types.Any()}
+			end
+		end
+	end
+
 	if not thread.co_func then error(tostring(thread) .. " is not a thread!", 2) end
 
 	if not thread.analyzed then

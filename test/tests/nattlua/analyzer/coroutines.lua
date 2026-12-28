@@ -21,3 +21,14 @@ analyze[[
     attest.equal(ok, _ as boolean)
     attest.equal(value, _ as any)
 ]]
+analyze[[
+    -- what a thread that is only declared as one gives is not known
+    local function f(co: thread)
+        local ok, value = coroutine.resume(co)
+        attest.equal(ok, _ as boolean)
+        attest.equal(value, _ as any)
+    end
+]]
+analyze([[
+    coroutine.resume({})
+]], "is not a thread")
