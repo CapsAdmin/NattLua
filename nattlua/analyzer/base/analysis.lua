@@ -252,13 +252,11 @@ local function read_file(self, path--[[#: string]])
 	end
 
 	local f = assert(io.open(path, "rb"))
-	local code = f:read("*a")
+	-- a directory can be opened and not read
+	local code, err = f:read("*a")
 	f:close()
 
-	if not code then
-		debug.trace()
-		error(path .. " is empty", 2)
-	end
+	if not code then error(path .. ": " .. tostring(err), 0) end
 
 	if self.config.on_read_file then self.config.on_read_file(self, path, code) end
 

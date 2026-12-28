@@ -16,6 +16,14 @@ analyze(
 	"error importing file"
 )
 
+-- nor is what can not be read, like a directory
+analyze(
+	[[
+    local type data = import("~/]] .. dir .. [[")
+]],
+	"reason: [^\n]*import_data/?: "
+)
+
 do -- a file that a require did not follow, as it is over the limit of what is read, is read by import_data
 	local path = "test/tests/nattlua/analyzer/file_importing/import_data/text.txt"
 	local c = require("nattlua").Compiler(
