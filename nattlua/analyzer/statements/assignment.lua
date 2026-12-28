@@ -425,8 +425,7 @@ return {
 					set_contract(val, contract)
 				end
 
-				-- a table keeps its own type when that is narrower than the declared one, see is_narrower_value
-				declared = val.Type == "table" and val:GetContract() or contract
+				declared = contract
 			end
 
 			-- used by the emitter

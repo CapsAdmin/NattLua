@@ -286,3 +286,18 @@ analyze[[
 
 	attest.equal(test(_ as "a" | "b" | "c"), _ as 1 | "left")
 ]]
+analyze[[
+    -- a variable can be given anything that it is declared as, also when its first value has a type of its own
+    local type A = {Type = "a"}
+    local type B = {Type = "b"}
+    local a: function=()>(A)
+    local b: function=()>(B)
+
+    local x: A | B = a()
+    x = b()
+    attest.superset_of(x.Type, "b")
+
+    local y: any = a()
+    y = b()
+    attest.equal(y.Type, "b")
+]]
