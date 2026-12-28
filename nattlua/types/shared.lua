@@ -9,6 +9,7 @@
 -- what a check found of the pairs it compared, true or why the first is not a subset of the second
 --[[#local type ComparedPairs = Map<|TBaseType, Map<|TBaseType, true | Reason | string|>|>]]
 local shared = {}
+--[[#type shared.ComparedPairs = ComparedPairs]]
 local error_messages = require("nattlua.error_messages")
 local context = require("nattlua.analyzer.context")
 

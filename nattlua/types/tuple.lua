@@ -208,7 +208,7 @@ function META.IsSubsetOfTupleWithoutExpansion(a--[[#: TTuple]], b--[[#: TBaseTyp
 	return true
 end
 
-function META.IsSubsetOfTupleAtIndexWithoutExpansion(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#: number]])--[[#: boolean, Reason | string | nil, TBaseType | nil, TBaseType | string | nil, number | nil]]
+function META.IsSubsetOfTupleAtIndexWithoutExpansion(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#: number]])--[[#: (true, nil) | (false, Reason | string, TBaseType, TBaseType, number)]]
 	local a_val, a_err = a:GetWithNumber(i)
 
 	if not a_val then
@@ -326,10 +326,10 @@ function META.IsNotSubsetOfTuple(a--[[#: TTuple]], b--[[#: TTuple]])--[[#: List<
 end
 
 -- with keep_last a tuple that is the last value of a is one value, so what can be nil in b after it is not there
-function META.SubsetWithoutExpansionOrFallbackWithTuple(a--[[#: TTuple]], b--[[#: TTuple]], keep_last--[[#: boolean | nil]])--[[#: TTuple, List<|{[number] = any}|>]]
+function META.SubsetWithoutExpansionOrFallbackWithTuple(a--[[#: TTuple]], b--[[#: TTuple]], keep_last--[[#: boolean | nil]])--[[#: TTuple, List<|TupleSubsetError|>]]
 	if shared.Equal(a, b) then return a, {} end
 
-	local errors = {}--[[# as List<|{[number] = any}|>]]
+	local errors = {}--[[# as List<|TupleSubsetError|>]]
 
 	local len = math.max(a:GetMinimumLength2(), b:GetMinimumLength2())
 
@@ -542,7 +542,7 @@ function META:GetWithoutExpansion(i--[[#: number]])--[[#: (TBaseType, nil) | (fa
 end
 
 -- TODO, this should really be SetWithNumber, and Set should take a number object
-function META:Set(i--[[#: number | TBaseType]], val--[[#: any]])--[[#: (true, nil) | (false, Reason)]]
+function META:Set(i--[[#: number | TBaseType]], val--[[#: TBaseType]])--[[#: (true, nil) | (false, Reason)]]
 	local index = i--[[# as number]]
 
 	-- the index can be the number type
@@ -559,7 +559,7 @@ function META:Set(i--[[#: number | TBaseType]], val--[[#: any]])--[[#: (true, ni
 	end
 
 	if val.Type == "tuple" and val:HasOneValue() then
-		val = val:GetWithNumber(1)
+		val = assert(val:GetWithNumber(1))
 	end
 
 	self.Data[index] = val

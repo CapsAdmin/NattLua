@@ -28,6 +28,7 @@ local META = require("nattlua.types.base")()
 --[[#local type TUnion = META.@SelfArgument]]
 --[[#type TUnion.Type = "union"]]
 --[[#type TUnion.literal_data_cache = Map<|string, TBaseType|>]]
+--[[#local type { ComparedPairs } = require("nattlua.types.shared")]]
 --[[#type TUnion.tuple_source_union = {union = TUnion, index = number} | false]]
 META.Type = "union"
 META:GetSet("Data", false--[[# as List<|TBaseType|>]])
@@ -131,7 +132,7 @@ end
 
 local LIntegerOf = require("nattlua.types.integer").LIntegerOf
 
-local function add(self--[[#: TUnion]], obj--[[#: any]])
+local function add(self--[[#: TUnion]], obj--[[#: TBaseType]])
 	-- ranges of integers that overlap or are next to each other are one range, 0LL..4LL | 5LL..9LL is 0LL..9LL. A
 	-- literal stays itself, 1LL | 2LL is what x == 1 narrows
 	if obj.Type == "integer" and obj.Data == false then
@@ -170,7 +171,7 @@ local function add(self--[[#: TUnion]], obj--[[#: any]])
 	self.Data[#self.Data + 1] = obj
 end
 
-local function find_index(self--[[#: TUnion]], obj--[[#: any]])
+local function find_index(self--[[#: TUnion]], obj--[[#: TBaseType]])
 	local data = self.Data
 	local len = #data
 	local obj_type = obj.Type
@@ -199,7 +200,7 @@ end
 -- for the hash it cannot contain an equal type, and there is no need to scan it
 local equal_by_hash = {number = true, string = true, range = true, integer = true}
 
-local function contains_equal(self--[[#: TUnion]], obj--[[#: any]])
+local function contains_equal(self--[[#: TUnion]], obj--[[#: TBaseType]])
 	local s = hash(obj)
 
 	if s then
@@ -355,8 +356,7 @@ end
 function META:GetAtTupleIndexUnion(i--[[#: number]])
 	if not self:HasTuples() then return self:Simplify() end
 
-	local val--[[#: any]]
-	local errors = {}
+	local val--[[#: TBaseType | nil]]
 	local is_inf = false
 
 	for _, obj in ipairs(self.Data) do
@@ -385,6 +385,9 @@ function META:GetAtTupleIndexUnion(i--[[#: number]])
 		end
 	end
 
+	-- a union that has tuples has a member
+	val = assert(val)
+
 	if
 		(
 			val.Type == "symbol" or
@@ -396,8 +399,6 @@ function META:GetAtTupleIndexUnion(i--[[#: number]])
 	then
 		return nil
 	end
-
-	if not val then return false, errors end
 
 	if val.Type == "union" and val:GetCardinality() == 1 then return val.Data[1] end
 
@@ -522,7 +523,7 @@ function META:GetType(typ--[[#: string]])
 	return false
 end
 
-function META:IsTargetSubsetOfChild(target--[[#: TBaseType]], visited--[[#: any]])--[[#: (true, nil) | (false, Reason)]]
+function META:IsTargetSubsetOfChild(target--[[#: TBaseType]], visited--[[#: ComparedPairs | nil]])--[[#: (true, nil) | (false, Reason)]]
 	for _, obj in ipairs(self.Data) do
 		if shared.IsSubsetOf(target, obj, visited) then return true end
 	end

@@ -20,10 +20,10 @@ local META = require("nattlua.types.base")()
 --[[#local type TNumber = META.@SelfArgument]]
 --[[#type TNumber.Type = "number"]]
 -- set when the number is the length of a table, see numeric for
---[[#type TNumber.LengthSourceTable = any | nil]]
--- a type of any kind, which the code tells apart by its Type
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
+--[[#type TNumber.LengthSourceTable = TypeObject | nil]]
+-- a type of any kind, which the code tells apart by its Type
 META.Type = "number"
 META:GetSet("Data", false--[[# as number | false]])
 META:GetSet("Hash", "")
@@ -225,7 +225,7 @@ function META:UnpackRange()
 end
 
 do
-	local operators--[[#: {[string] = function=(number, number)>(number)}]] = {
+	local operators--[[#: Map<|string, function=(number, number)>(number)|>]] = {
 		["+"] = function(l--[[#: number]], r--[[#: number]])
 			return l + r
 		end,
@@ -266,7 +266,7 @@ do
 
 	-- two numbers give a number, a range is only made with a range
 	function META.NumberOperator(l--[[#: TNumber]], r--[[#: TNumber]], op--[[#: string]])--[[#: (TNumber, nil) | (nil, Reason)]]
-		local func = (operators--[[# as Map<|string, any|>]])[op]
+		local func = operators[op]
 
 		if not func then return nil, error_messages.binary(op, l, r) end
 
@@ -280,7 +280,7 @@ do
 	function META.BinaryOperator(l--[[#: TNumber]], r--[[#: TypeObject]], op--[[#: string]])
 		if r.Type ~= "range" then return l:NumberOperator(r--[[# as TNumber]], op) end
 
-		local func = (operators--[[# as Map<|string, any|>]])[op]
+		local func = operators[op]
 
 		if not func then return nil, error_messages.binary(op, l, r) end
 

@@ -1318,7 +1318,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 	-- a bit like generics
 	for i, v in ipairs(output_signature:GetData()) do
 		if obj:IsOutputModifier(i, "ref") then
-			contract:Set(i, (output--[[# as TTuple]]):GetWithNumber(i))
+			contract:Set(i, (output--[[# as TTuple]]):GetWithNumber(i) or Nil())
 		end
 	end
 
