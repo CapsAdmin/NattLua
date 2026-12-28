@@ -1695,7 +1695,6 @@ do
 							{
 								scope = scope,
 								of_type = val,
-								contract = contract,
 								key = key,
 								initial = true,
 								from_tracking = false,
@@ -1705,7 +1704,7 @@ do
 						)
 					)
 				else
-					table.insert(bucket, {scope = scope, value = own(val), contract = contract, key = key, initial = true})
+					table.insert(bucket, {scope = scope, value = own(val), key = key, initial = true})
 				end
 			end
 		end

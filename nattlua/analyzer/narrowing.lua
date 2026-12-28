@@ -911,7 +911,6 @@ local function apply(
 								scope = scopes.GetScope(analyzer):GetRoot(),
 								value = kept,
 								key = path.key,
-								contract = copy:GetContract(),
 								initial = true,
 							}
 						)
@@ -981,7 +980,6 @@ local function apply(
 										scope = scopes.GetScope(analyzer):GetRoot(),
 										value = narrowed,
 										key = root.key,
-										contract = copy:GetContract(),
 										initial = true,
 									}
 								)
