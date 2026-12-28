@@ -1,5 +1,9 @@
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 -- what the language server shows of a token, which is told by the nodes it is in and the types the analyzer gave them
 local runtime_syntax = require("nattlua.syntax.runtime")
 local node_results = require("nattlua.analyzer.base.node_results")
@@ -9,15 +13,15 @@ local table_insert = _G.table.insert
 local M = {}
 
 -- a file that was not analyzed has no analyzer, and nothing in it has a type
-local function types_of(analyzer--[[#: any]], node--[[#: any]])--[[#: List<|any|>]]
+local function types_of(analyzer--[[#: Analyzer | nil]], node--[[#: Node | Token]])--[[#: List<|TypeObject | TUpvalue|>]]
 	if not analyzer then return {} end
 
 	return node_results.GetAssociatedTypes(analyzer, node)
 end
 
 -- the types that the nodes around the token have, the nodes around it, and the scope of the nearest node that has one
-function M.FindType(analyzer--[[#: any]], token--[[#: Token]])--[[#: List<|any|>, List<|any|>, any]]
-	local found_parents = {}
+function M.FindType(analyzer--[[#: Analyzer | nil]], token--[[#: Token]])--[[#: List<|TypeObject | TUpvalue|>, List<|Node|>, LexicalScope | nil]]
+	local found_parents = {}--[[# as List<|Node|>]]
 
 	do
 		local node = token.parent
@@ -38,7 +42,7 @@ function M.FindType(analyzer--[[#: any]], token--[[#: Token]])--[[#: List<|any|>
 		end
 	end
 
-	local types = {}
+	local types = {}--[[# as List<|TypeObject | TUpvalue|>]]
 
 	for _, node in ipairs(found_parents) do
 		local found = false--[[# as boolean]]
@@ -65,7 +69,7 @@ function M.FindType(analyzer--[[#: any]], token--[[#: Token]])--[[#: List<|any|>
 	return types, found_parents, scope
 end
 
-function M.FindUpvalue(analyzer--[[#: any]], token--[[#: Token]])
+function M.FindUpvalue(analyzer--[[#: Analyzer | nil]], token--[[#: Token]])--[[#: TUpvalue | nil]]
 	local node = token--[[# as false | Token | Node]]
 
 	while node do
@@ -83,7 +87,7 @@ function M.FindUpvalue(analyzer--[[#: any]], token--[[#: Token]])
 	end
 end
 
-function M.IsUnreachable(analyzer--[[#: any]], token--[[#: Token]])--[[#: boolean]]
+function M.IsUnreachable(analyzer--[[#: Analyzer | nil]], token--[[#: Token]])--[[#: boolean]]
 	if not analyzer then return false end
 
 	local parent = token.parent
@@ -97,13 +101,13 @@ function M.IsUnreachable(analyzer--[[#: any]], token--[[#: Token]])--[[#: boolea
 	return false
 end
 
-function M.GetMainType(analyzer--[[#: any]], token--[[#: Token]])--[[#: any]]
+function M.GetMainType(analyzer--[[#: Analyzer | nil]], token--[[#: Token]])--[[#: TypeObject | TUpvalue | nil]]
 	local obj = M.FindType(analyzer, token)[1]
 
 	if not obj then return end
 
 	if obj.Type == "tuple" and obj:HasOneValue() then
-		obj = obj:GetFirstValue()
+		return obj:GetFirstValue() or nil
 	elseif obj.Type == "union" and obj:GetCardinality() == 1 then
 		obj = obj:GetData()[1]
 	end
@@ -156,7 +160,7 @@ function M.IsKeywordValue(token--[[#: Token]])--[[#: boolean]]
 	return false
 end
 
-function M.IsSymbol(analyzer--[[#: any]], token--[[#: Token]])--[[#: boolean]]
+function M.IsSymbol(analyzer--[[#: Analyzer | nil]], token--[[#: Token]])--[[#: boolean]]
 	-- true, false, nil
 	if runtime_syntax:IsKeywordValue(token) or typesystem_syntax:IsKeywordValue(token) then
 		return true
@@ -220,7 +224,7 @@ function M.IsOperator(token--[[#: Token]])--[[#: boolean]]
 	return false
 end
 
-function M.IsNumber(analyzer--[[#: any]], token--[[#: Token]])--[[#: boolean]]
+function M.IsNumber(analyzer--[[#: Analyzer | nil]], token--[[#: Token]])--[[#: boolean]]
 	if token.type == "number" then return true end
 
 	local obj = M.GetMainType(analyzer, token)
@@ -242,7 +246,7 @@ function M.IsNumber(analyzer--[[#: any]], token--[[#: Token]])--[[#: boolean]]
 	return false
 end
 
-function M.IsString(analyzer--[[#: any]], token--[[#: Token]])--[[#: boolean]]
+function M.IsString(analyzer--[[#: Analyzer | nil]], token--[[#: Token]])--[[#: boolean]]
 	if token.type == "string" then return true end
 
 	local obj = M.GetMainType(analyzer, token)
@@ -258,7 +262,7 @@ function M.IsString(analyzer--[[#: any]], token--[[#: Token]])--[[#: boolean]]
 	return false
 end
 
-function M.IsAny(analyzer--[[#: any]], token--[[#: Token]])--[[#: boolean]]
+function M.IsAny(analyzer--[[#: Analyzer | nil]], token--[[#: Token]])--[[#: boolean]]
 	local obj = M.GetMainType(analyzer, token)
 
 	if obj and obj.Type == "any" then return true end
@@ -266,7 +270,7 @@ function M.IsAny(analyzer--[[#: any]], token--[[#: Token]])--[[#: boolean]]
 	return false
 end
 
-function M.IsFunction(analyzer--[[#: any]], token--[[#: Token]])--[[#: boolean]]
+function M.IsFunction(analyzer--[[#: Analyzer | nil]], token--[[#: Token]])--[[#: boolean]]
 	if
 		token.type == "letter" and
 		token.parent and
@@ -289,7 +293,7 @@ function M.IsFunction(analyzer--[[#: any]], token--[[#: Token]])--[[#: boolean]]
 	return false
 end
 
-function M.IsTable(analyzer--[[#: any]], token--[[#: Token]])--[[#: boolean]]
+function M.IsTable(analyzer--[[#: Analyzer | nil]], token--[[#: Token]])--[[#: boolean]]
 	local obj = M.GetMainType(analyzer, token)
 
 	if obj and obj.Type == "table" then return true end
@@ -297,7 +301,7 @@ function M.IsTable(analyzer--[[#: any]], token--[[#: Token]])--[[#: boolean]]
 	return false
 end
 
-function M.IsOtherType(analyzer--[[#: any]], token--[[#: Token]])--[[#: boolean]]
+function M.IsOtherType(analyzer--[[#: Analyzer | nil]], token--[[#: Token]])--[[#: boolean]]
 	if token.parent and token.parent.standalone_letter then
 		if token.parent.environment == "typesystem" then return true end
 

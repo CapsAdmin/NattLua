@@ -3,6 +3,7 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
 --[[#local type { TTable } = import("~/nattlua/types/table.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 local io = _G.io
 local error = _G.error
 local xpcall = _G.xpcall
@@ -46,7 +47,7 @@ local NATTLUA_MARKDOWN_OUTPUT = _G.NATTLUA_MARKDOWN_OUTPUT--[[# as boolean | nil
 	}
 |>]]
 --[[#type META.@SelfArgument = {
-	Code = any,
+	Code = Code,
 	ParentSourceLine = string | nil,
 	ParentSourceName = string | nil,
 	is_base_environment = boolean,
@@ -55,12 +56,14 @@ local NATTLUA_MARKDOWN_OUTPUT = _G.NATTLUA_MARKDOWN_OUTPUT--[[# as boolean | nil
 	SyntaxTree = false | Nodes["statement_root"],
 	default_environment = false | {runtime = TTable, typesystem = TTable},
 	analyzer = false | Analyzer,
-	AnalyzedResult = any,
-	debug = any,
+	-- what the file returns, or what went wrong when the analysis crashed
+	AnalyzedResult = false | TypeObject | string,
+	debug = boolean,
 	errors = List<|string|>,
 	-- what follows the first syntax error is mostly caused by it
 	reported_syntax_error = boolean,
 }]]
+--[[#type META.Compiler = META.@SelfArgument]]
 
 function META:GetCode()
 	return self.Code

@@ -39,6 +39,7 @@ local assert = _G.assert
 	conflict = boolean,
 }]]
 local M = {}
+--[[#type M.Inference = Inference]]
 local arithmetic = {
 	["+"] = true,
 	["-"] = true,

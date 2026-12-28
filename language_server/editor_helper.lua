@@ -73,6 +73,12 @@ local Token = require("nattlua.lexer.token")
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TTable, TString } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
+--[[#local type { Inference } = import("~/nattlua/analyzer/parameter_inference.lua")]]
+--[[#local type { Compiler } = import("~/nattlua/compiler.lua")]]
 --[[#local type EmitterConfig = import("~/nattlua/emitter/config.nlua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 local META = class.CreateTemplate("editor_helper")
@@ -82,16 +88,21 @@ local jit = _G.jit--[[# as jit | nil]]
 -- a configuration is what the project config gives, so which fields it has is not known here
 --[[#type AnyTable = {[string] = any}]]
 --[[#type Diagnostic = {severity = string, code = Code | nil, start = number, stop = number, message = string, trace = string | nil, unreachable = boolean | nil}]]
+-- what Code:SubPosToLineChar gives
+--[[#type LineRange = {line_start = number, line_stop = number, character_start = number, character_stop = number}]]
 --[[#type META.Diagnostic = Diagnostic]]
+--[[#type META.LineRange = LineRange]]
 --[[#type Diagnostics = Map<|string, List<|Diagnostic|>|>]]
 --[[#type Position = {line = number, character = number}]]
 --[[#type LspRange = {start = Position, ["end"] = Position}]]
--- the children of a symbol are symbols again, which a type can't say
---[[#type Symbol = {name = string, kind = string, range = LspRange, selectionRange = LspRange, children = List<|any|>, searchable = boolean | nil}]]
---[[#type KeyValue = {val = string, obj = any}]]
+--[[#type Symbol = {name = string, kind = string, range = LspRange, selectionRange = LspRange, children = List<|self|>, searchable = boolean | nil}]]
+-- what a file gives, see flatten_symbols
+--[[#type FileSymbol = {name = string, kind = string, container = string | nil, range = LspRange}]]
+--[[#type KeyValue = {val = string, obj = TypeObject | TUpvalue | "keyword"}]]
 -- a node of the syntax tree, or one that is made to point at a file that is not code, which has the same methods
---[[#type SourceNode = {GetCode = function=(any)>(Code), GetStartStop = function=()>(number, number), GetSourcePath = function=()>(string)}]]
---[[#type FileData = {code = Code, tokens = List<|Token|>, compiler = any, analyzed_by = any, parsed = boolean, analyzed = boolean, analysis_skipped = boolean | nil}]]
+--[[#type SourceNode = {GetCode = function=(self)>(Code), GetStartStop = function=(self)>(number, number), GetSourcePath = function=(self)>(string)}]]
+--[[#type FileData = {code = Code, tokens = List<|Token|>, compiler = Compiler, analyzed_by = Compiler | false, parsed = boolean, analyzed = boolean, analysis_skipped = boolean | nil}]]
+--[[#local type TypeKey = TypeObject | TUpvalue | {name = string}]]
 --[[#type META.@SelfArgument = {
 	TempFiles = Map<|string, string|>,
 	LoadedFiles = Map<|string, FileData|>,
@@ -108,22 +119,21 @@ local jit = _G.jit--[[# as jit | nil]]
 	UseVisibleFilesForOpen = boolean,
 	InteractiveRefreshDelay = number,
 	-- the language server sets what it wants done while a long task is running, and the time it uses
-	OnYield = false | function=(any)>(any),
+	OnYield = false | function=(self)>(nil),
 	-- the file that is compiled and when it was started, which what is slow is told of while it goes on
 	Compiling = false | {path = string | nil, started = number},
-	Now = nil | function=(any)>(number),
+	Now = nil | function=(self)>(number),
 	debug = boolean,
 	-- what the language server does with what the helper finds, it sets them
-	OnDiagnostics = function=(any, string, List<|Diagnostic|>)>(nil),
-	OnClearDiagnostics = function=(any, string)>(nil),
-	OnResponse = function=(any, any)>(nil),
-	-- which node made a type, it is made of the nodes of the base environment and what is analyzed
-	node_to_type = Map<|any, any|>,
+	OnDiagnostics = function=(self, string, List<|Diagnostic|>, number | nil)>(nil),
+	OnClearDiagnostics = function=(self, string, number | nil)>(nil),
+	-- which node made a type or a variable, or a global by its key (analyzer_state.GetGlobalKey), it is made of the nodes of the base environment and what is analyzed
+	node_to_type = Map<|TypeKey, Node | Token|>,
 	-- the text of the strings that were analyzed as C or Lua code, which are highlighted as that
 	embedded_code = Map<|string, "c" | "lua"|>,
 	workspace_config = nil | AnyTable,
 	-- what the files of the workspace give, by the path of the file, as it was when the text or the file was as it is
-	SymbolIndex = Map<|string, {stamp = string, symbols = List<|any|>}|>,
+	SymbolIndex = Map<|string, {stamp = string, symbols = List<|FileSymbol|>}|>,
 	-- the files that are to be looked at for symbols when nothing else is asked, and where in them it is
 	SymbolQueue = false | List<|string|>,
 	SymbolQueueIndex = number,
@@ -168,7 +178,7 @@ end
 
 META:GetSet("ConfigFunction", function()
 	return
-end--[[# as function=(any)>(any)]])
+end--[[# as function=(string | nil)>(AnyTable | nil)]])
 
 function META:GetProjectConfig(what--[[#: string]], path--[[#: string | nil]])--[[#: AnyTable | nil]]
 	local get_config = self.ConfigFunction
@@ -237,7 +247,7 @@ function META.New()
 			DirtySince = {}--[[# as Map<|string, number|>]],
 			OpenFiles = {}--[[# as Map<|string, boolean|>]],
 			FileVersions = {}--[[# as Map<|string, number|>]],
-			SymbolIndex = {}--[[# as Map<|string, {stamp = string, symbols = List<|any|>}|>]],
+			SymbolIndex = {}--[[# as Map<|string, {stamp = string, symbols = List<|FileSymbol|>}|>]],
 			SymbolQueue = false--[[# as false | List<|string|>]],
 			SymbolQueueIndex = 1--[[# as number]],
 			SymbolQueueListed = false--[[# as boolean]],
@@ -250,7 +260,7 @@ function META.New()
 			ImportsOf = {}--[[# as Map<|string, Map<|string, boolean|>|>]],
 			UseVisibleFilesForOpen = false--[[# as boolean]],
 			InteractiveRefreshDelay = 0.25--[[# as number]],
-			OnYield = false--[[# as false | function=(any)>(any)]],
+			OnYield = false--[[# as false | function=(META.@SelfArgument)>(nil)]],
 			Compiling = false--[[# as false | {path = string | nil, started = number}]],
 			debug = false--[[# as boolean]],
 			node_to_type = copy_base_node_to_type(),
@@ -262,7 +272,7 @@ end
 
 -- where a variable is declared. A parameter is a variable of the signature of the function, and of every
 -- time the function is analyzed for a call, which are different variables of the same parameter
-local function declaration_of(upvalue--[[#: any]])--[[#: any]]
+local function declaration_of(upvalue--[[#: TUpvalue | nil]])--[[#: Node | Token | nil]]
 	if not upvalue then return nil end
 
 	local parameter = upvalue:GetParameterNode()
@@ -277,7 +287,7 @@ local function declaration_of(upvalue--[[#: any]])--[[#: any]]
 	end
 end
 
-function META:NodeToType(obj--[[#: any]])--[[#: any]]
+function META:NodeToType(obj--[[#: TypeKey]])--[[#: Node | nil]]
 	local node = self.node_to_type[obj]
 
 	if node and node.GetStartStop then return node end
@@ -366,12 +376,12 @@ function META:DebugLog(str--[[#: string]])--[[#: nil]]
 	if self.debug then print(coroutine.running(), str) end
 end
 
-function META:Yield()--[[#: any]]
+function META:Yield()--[[#: nil]]
 	local compiling = self.Compiling
 
 	if compiling then self:OnCompileProgress(compiling.path, self:GetTime() - compiling.started) end
 
-	if self.OnYield then return self:OnYield() end
+	if self.OnYield then self:OnYield() end
 end
 
 -- what the language server does when a compile has gone on for a while, and when it is over
@@ -393,7 +403,7 @@ do
 
 	-- the analyzer that analyzed the file last, what the types it made are shown with (a cdata is named by a type
 	-- function of its own, which is called by an analyzer)
-	function META:GetAnalyzerOf(path--[[#: string]])--[[#: any]]
+	function META:GetAnalyzerOf(path--[[#: string]])--[[#: Analyzer | nil]]
 		local file_data = self.LoadedFiles[path_util.Normalize(path)]
 		return file_data and file_data.analyzed_by and file_data.analyzed_by.analyzer or nil
 	end
@@ -536,8 +546,8 @@ function META:GetFile(path--[[#: string]])--[[#: FileData]]
 		path--[[#: string]],
 		code--[[#: Code]],
 		tokens--[[#: List<|Token|>]],
-		compiler--[[#: any]],
-		analyzed_by--[[#: any]],
+		compiler--[[#: Compiler]],
+		analyzed_by--[[#: Compiler | false]],
 		analyzed--[[#: boolean | nil]]
 	)--[[#: nil]]
 		path = path_util.Normalize(path)
@@ -697,6 +707,7 @@ function META:NewEnvironment()
 end
 
 do
+	-- what the editor sends as the config can be anything that json can have
 	local function same(a--[[#: any]], b--[[#: any]])--[[#: boolean]]
 		if type(a) ~= "table" or type(b) ~= "table" then return a == b end
 
@@ -733,8 +744,6 @@ end
 function META:OnDiagnostics(name--[[#: string]], data--[[#: List<|Diagnostic|>]], version--[[#: number | nil]]) end
 
 function META:OnClearDiagnostics(name--[[#: string]], version--[[#: number | nil]]) end
-
-function META:OnResponse(response--[[#: any]]) end
 
 -- The traces that LuaJIT compiled keep the objects that they were compiled with, and what was compiled
 -- before is kept by them, with all of the files that it imported, until they are flushed. That is as much as
@@ -877,7 +886,7 @@ function META:CompileFile(
 		cfg.parser.import_validation_only = false
 	end
 
-	cfg.parser.pre_read_file = function(parser--[[#: any]], path--[[#: string]])
+	cfg.parser.pre_read_file = function(_, path--[[#: string]])
 		local absolute = absolute_path(self, path)
 
 		if self.TempFiles[absolute] then return self:GetFileContent(absolute) end
@@ -885,16 +894,17 @@ function META:CompileFile(
 		return fs.read(path_util.Normalize(path))
 	end
 	cfg.analyzer.pre_read_file = cfg.parser.pre_read_file
-	cfg.analyzer.on_read_file = function(parser--[[#: any]], path--[[#: string]], content--[[#: string]])
+	cfg.analyzer.on_read_file = function(_, path--[[#: string]], content--[[#: string]])
 		path = absolute_path(self, path)
 
 		if not self.TempFiles[path] then self:SetFileContent(path, content) end
 	end
 	-- the tokens of the files that are imported, by their path, which the root node of a file does not have
 	local imported_tokens = {}--[[# as Map<|string, List<|Token|>|>]]
-	cfg.parser.on_parsed_file = function(path--[[#: string]], compiler--[[#: any]])
-		imported_tokens[absolute_path(self, path)] = compiler.Tokens
-		self:LoadFile(path, compiler.Code, compiler.Tokens, compiler, false)
+	cfg.parser.on_parsed_file = function(path--[[#: string]], compiler--[[#: Compiler]])
+		local tokens = assert(compiler.Tokens)
+		imported_tokens[absolute_path(self, path)] = tokens
+		self:LoadFile(path, compiler.Code, tokens, compiler, false)
 	end
 	cfg.parser.inline_require = not light_lsp_mode and not syntax_only
 	self:DebugLog("[ " .. entry_point .. " ] compiling")
@@ -918,13 +928,13 @@ function META:CompileFile(
 	compiler:SetEnvironments(self:NewEnvironment())
 
 	function compiler.OnDiagnostic(
-		_--[[#: any]],
+		_--[[#: Compiler]],
 		code--[[#: Code]],
 		msg--[[#: string]],
 		severity--[[#: string]],
 		start--[[#: number]],
 		stop--[[#: number]],
-		node--[[#: any]],
+		node--[[#: Node | nil]],
 		level--[[#: number | nil]],
 		...--[[#: ...any]]
 	)
@@ -955,8 +965,11 @@ function META:CompileFile(
 	if path then self.ImportsOf[path] = {} end
 
 	if ok then
-		if compiler.SyntaxTree.imports then
-			for _, root_node in ipairs(compiler.SyntaxTree.imports) do
+		local tree = assert(compiler.SyntaxTree)
+		local tokens = assert(compiler.Tokens)
+
+		if tree.imports then
+			for _, root_node in ipairs(tree.imports) do
 				self:Yield()
 				local root = root_node.RootStatement
 
@@ -986,7 +999,7 @@ function META:CompileFile(
 		-- Always load the main file itself
 		if path then
 			self:SetFileContent(path, compiler.Code:GetString())
-			self:LoadFile(path, compiler.Code, compiler.Tokens, compiler, compiler)
+			self:LoadFile(path, compiler.Code, tokens, compiler, compiler)
 			diagnostics[path] = diagnostics[path] or {}
 
 			if import_budget.skipped > 0 then
@@ -1057,13 +1070,12 @@ function META:CompileFile(
 			if
 				force_analyze and
 				not lsp_analyze and
-				compiler.SyntaxTree and
-				compiler.SyntaxTree.imports
+				tree.imports
 			then
-				local imports = {}--[[# as List<|{node = any, root = any}|>]]
+				local imports = {}--[[# as List<|{node = Node, root = Node | false}|>]]
 
-				for _, import_node in ipairs(compiler.SyntaxTree.imports) do
-					imports[#imports + 1] = {node = import_node, root = import_node.RootStatement}
+				for _, import_node in ipairs(tree.imports) do
+					imports[#imports + 1] = {node = import_node, root = import_node.RootStatement or false}
 					import_node.RootStatement = false
 				end
 
@@ -1116,27 +1128,29 @@ function META:CompileFile(
 				)
 			end
 
-			for typ, node in pairs(analyzer_state.GetTypeToNodeMap(compiler.analyzer--[[# as Analyzer]])) do
+			local analyzer = assert(compiler.analyzer)
+
+			for typ, node in pairs(analyzer_state.GetTypeToNodeMap(analyzer)) do
 				self.node_to_type[typ] = node
 			end
 
-			for text, language in pairs(analyzer_state.GetEmbeddedCodeMap(compiler.analyzer--[[# as Analyzer]])) do
+			for text, language in pairs(analyzer_state.GetEmbeddedCodeMap(analyzer)) do
 				self.embedded_code[text] = language
 			end
 
 			self:MarkAnalyzed(name)
 
-			for module_path in pairs(compiler.analyzer.required_by_path) do
+			for module_path in pairs(analyzer.required_by_path) do
 				cached_module_paths[module_path] = true
 			end
 
-			for module_name in pairs(compiler.analyzer.loaded_modules) do
+			for module_name in pairs(analyzer.loaded_modules) do
 				cached_module_names[module_name] = true
 			end
 
 			-- what is imported was only analyzed as far as it is called, the rest is up to the analysis of the file itself
-			if compiler.SyntaxTree.imports and cfg.analyzer.crawl_imported_functions ~= false then
-				for _, root_node in ipairs(compiler.SyntaxTree.imports) do
+			if tree.imports and cfg.analyzer.crawl_imported_functions ~= false then
+				for _, root_node in ipairs(tree.imports) do
 					self:Yield()
 					local root = root_node.RootStatement
 
@@ -1168,11 +1182,11 @@ function META:CompileFile(
 
 				if normalize_path(compiler.Code:GetName()) == normalize_path(on_save_path) then
 					self:DebugLog("found compiler.SyntaxTree match")
-					table.insert(roots, compiler.SyntaxTree)
+					table.insert(roots, tree)
 				end
 
-				if compiler.SyntaxTree.imports then
-					for _, root_node in ipairs(compiler.SyntaxTree.imports) do
+				if tree.imports then
+					for _, root_node in ipairs(tree.imports) do
 						local root = root_node.RootStatement
 
 						if root_node.RootStatement then
@@ -1233,7 +1247,7 @@ function META:CompileFile(
 
 		-- the code of a loaded file is always there, so there is always a name
 		do
-			local function collect_unreachable(node--[[#: any]])
+			local function collect_unreachable(node--[[#: Node | false | nil]])
 				if not node then return end
 
 				if node.statements then
@@ -1448,7 +1462,7 @@ function META:Format(code--[[#: string]], path--[[#: string]], extra_emitter_con
 			end
 		end
 
-		return emitter:BuildCode(file_data.compiler.SyntaxTree)
+		return emitter:BuildCode(assert(file_data.compiler.SyntaxTree))
 	end
 
 	local compiler = Compiler(code, "@" .. path, config)
@@ -1722,7 +1736,7 @@ function META:FindTokensFromRange(
 end
 
 do
-	local function find_parent(token--[[#: Token]], typ--[[#: string | function=(Node)>(any)]])--[[#: Node | nil]]
+	local function find_parent(token--[[#: Token]], typ--[[#: string | function=(Node)>(boolean)]])--[[#: Node | nil]]
 		local node = token.parent
 
 		if not node then return nil end
@@ -1740,7 +1754,7 @@ do
 		return nil
 	end
 
-	local function find_nodes(tokens--[[#: List<|Token|>]], type--[[#: string | function=(Node)>(any)]])--[[#: List<|Node|>]]
+	local function find_nodes(tokens--[[#: List<|Token|>]], type--[[#: string | function=(Node)>(boolean)]])--[[#: List<|Node|>]]
 		local nodes = {}
 		local done = {}
 
@@ -1832,14 +1846,14 @@ do
 		return hints
 	end
 
-	function META:GetScopes(path--[[#: string]])--[[#: List<|{scope = any, statement = Node}|>]]
+	function META:GetScopes(path--[[#: string]])--[[#: List<|{scope = LexicalScope, statement = Node}|>]]
 		local analyzer = self:GetAnalyzerOf(path)
 
 		if not analyzer then return {} end
 
 		local tokens = self:GetAllTokens(path)
 		local statements = find_nodes(tokens, function(node--[[#: Node]])
-			if node_results.GetStatementScopes(analyzer, node) then return node end
+			return node_results.GetStatementScopes(analyzer, node) ~= nil
 		end)
 		local scopes = {}
 
@@ -1854,7 +1868,7 @@ do
 end
 
 -- the untyped parameters of the functions of the document and what they can be typed as, see parameter_inference.lua
-function META:InferParameterTypes(path--[[#: string]])--[[#: List<|any|>]]
+function META:InferParameterTypes(path--[[#: string]])--[[#: List<|Inference|>]]
 	if not self:EnsureAnalyzed(path) then return {} end
 
 	local analyzer = self:GetAnalyzerOf(path)
@@ -1977,7 +1991,7 @@ local function find_builtin_definition_node(token--[[#: Token | nil]])--[[#: Sou
 	return nil
 end
 
-local function maybe_remap_bundled_builtin_definition(node--[[#: any]], token--[[#: Token | nil]])--[[#: any]]
+local function maybe_remap_bundled_builtin_definition(node--[[#: Node | nil]], token--[[#: Token | nil]])--[[#: Node | SourceNode | nil]]
 	local source_path = node and node.GetSourcePath and node:GetSourcePath()
 
 	if source_path and source_path:find("nattlua/definitions/index.nlua", 1, true) then
@@ -1994,7 +2008,7 @@ end
 -- the node that has the types of the tables that the token names a field of, and the name of the field, when it
 -- does. It is the name after . or :, the name of a field of a table, and a string that is all of a key: t["name"],
 -- {["name"] = 1}. A string that is written with brackets is not renamed, as what is inside is not all of it
-local function field_of(token--[[#: Token]])--[[#: any, string | nil]]
+local function field_of(token--[[#: Token]])--[[#: Node | nil, string | nil]]
 	local node = token.parent
 	local parent = node and node.parent
 
@@ -2052,7 +2066,10 @@ end
 -- A field that is read through a union of tables is one with the fields of all of them, as it is not the field
 -- of only one when it is renamed. Returns the tokens and the path of the file each is in
 do
-	local function find(parents--[[#: any]], key--[[#: any]])--[[#: any]]
+	-- what a table is known by, see table_key
+	--[[#local type TableKey = string | TTable]]
+
+	local function find(parents--[[#: Map<|TableKey, TableKey|>]], key--[[#: TableKey]])--[[#: TableKey]]
 		local parent = parents[key]
 
 		if parent == nil or parent == key then
@@ -2065,7 +2082,7 @@ do
 		return root
 	end
 
-	local function unite(parents--[[#: any]], a--[[#: any]], b--[[#: any]])
+	local function unite(parents--[[#: Map<|TableKey, TableKey|>]], a--[[#: TableKey]], b--[[#: TableKey]])
 		local root_a = find(parents, a)
 		local root_b = find(parents, b)
 
@@ -2073,7 +2090,7 @@ do
 	end
 
 	-- where the table is made is what it is known by, as it is the same place in the analyses of the same file
-	local function table_key(self--[[#: META.@SelfArgument]], tbl--[[#: any]])--[[#: any]]
+	local function table_key(self--[[#: META.@SelfArgument]], tbl--[[#: TTable]])--[[#: TableKey]]
 		local origin = tbl:GetOrigin()
 		local node = self:NodeToType(origin)
 
@@ -2085,7 +2102,7 @@ do
 	end
 
 	-- the table that has the field: the table, or what its metatable gives it when it does not have it
-	local function owner_of(tbl--[[#: any]], name--[[#: any]], depth--[[#: number]])--[[#: any]]
+	local function owner_of(tbl--[[#: TTable]], name--[[#: TString]], depth--[[#: number]])--[[#: TTable]]
 		if depth > 8 or tbl:HasKey(name) then return tbl end
 
 		local meta = tbl:GetMetaTable()
@@ -2099,7 +2116,7 @@ do
 		return owner_of(index, name, depth + 1)
 	end
 
-	local function collect_tables(obj--[[#: any]], out--[[#: List<|any|>]])
+	local function collect_tables(obj--[[#: TypeObject | TUpvalue]], out--[[#: List<|TTable|>]])
 		if obj.Type == "table" then
 			table.insert(out, obj)
 		elseif obj.Type == "union" then
@@ -2107,13 +2124,13 @@ do
 				collect_tables(member, out)
 			end
 		elseif obj.Type == "tuple" and obj:HasOneValue() then
-			collect_tables(obj:GetFirstValue(), out)
+			collect_tables(assert(obj:GetFirstValue()), out)
 		end
 	end
 
 	-- the tables that a field is the field of, where it is named
-	local function tables_of(analyzer--[[#: any]], token--[[#: Token]])--[[#: List<|any|>]]
-		local tables = {}--[[# as List<|any|>]]
+	local function tables_of(analyzer--[[#: Analyzer | nil]], token--[[#: Token]])--[[#: List<|TTable|>]]
+		local tables = {}--[[# as List<|TTable|>]]
 		local holder = field_of(token)
 
 		if holder and analyzer then
@@ -2130,15 +2147,15 @@ do
 		self--[[#: META.@SelfArgument]],
 		name--[[#: string]],
 		seed_token--[[#: Token | nil]],
-		seed_tables--[[#: List<|any|> | nil]]
-	)--[[#: List<|{token = Token, path = string}|>, List<|any|>]]
+		seed_tables--[[#: List<|TTable|> | nil]]
+	)--[[#: List<|{token = Token, path = string}|>, List<|TTable|>]]
 		local name_key = LString(name)
-		local parents = {}
-		local seen = {}
-		local registered = {}--[[# as List<|any|>]]
+		local parents = {}--[[# as Map<|TableKey, TableKey|>]]
+		local seen = {}--[[# as Map<|TTable, true|>]]
+		local registered = {}--[[# as List<|TTable|>]]
 
 		-- a table and everything that is the same table as it is the one
-		local function register(tbl--[[#: any]], depth--[[#: number]])--[[#: any]]
+		local function register(tbl--[[#: TTable]], depth--[[#: number]])--[[#: TableKey]]
 			local key = table_key(self, tbl)
 			find(parents, key)
 
@@ -2154,7 +2171,7 @@ do
 			end
 
 			for _, given in ipairs(tbl.GivenAs or {}) do
-				local members = {}--[[# as List<|any|>]]
+				local members = {}--[[# as List<|TTable|>]]
 				collect_tables(given, members)
 
 				for _, member in ipairs(members) do
@@ -2176,10 +2193,10 @@ do
 			return key
 		end
 
-		local candidates = {}--[[# as List<|{token = Token, path = string, owners = List<|any|>, tables = List<|any|>}|>]]
+		local candidates = {}--[[# as List<|{token = Token, path = string, owners = List<|TableKey|>, tables = List<|TTable|>}|>]]
 
 		for path, data in pairs(self.LoadedFiles) do
-			local analyzer = data.analyzed_by and data.analyzed_by.analyzer
+			local analyzer = self:GetAnalyzerOf(path)
 
 			for _, other in ipairs(data.tokens) do
 				if (other.type == "letter" or other.type == "string") and select(2, field_of(other)) == name then
@@ -2201,11 +2218,11 @@ do
 		-- of the tables that these are fields of through a union
 		local reached = {}
 		local found = {}--[[# as List<|{token = Token, path = string}|>]]
-		local owner_tables = {}--[[# as List<|any|>]]
+		local owner_tables = {}--[[# as List<|TTable|>]]
 		local owner_seen = {}
 		local included = {}
 
-		local function reach(owners--[[#: List<|any|>]], tables--[[#: List<|any|>]])
+		local function reach(owners--[[#: List<|TableKey|>]], tables--[[#: List<|TTable|>]])
 			for _, owner in ipairs(owners) do
 				reached[find(parents, owner)] = true
 			end
@@ -2258,7 +2275,7 @@ do
 		end
 
 		-- the tables that are the tables that the field is of, or the same as them
-		local members = {}--[[# as List<|any|>]]
+		local members = {}--[[# as List<|TTable|>]]
 
 		for _, tbl in ipairs(registered) do
 			if reached[find(parents, table_key(self, tbl))] then table.insert(members, tbl) end
@@ -2278,13 +2295,13 @@ do
 		return (code and code:GetName() or "?") .. ":" .. token.start
 	end
 
-	local function part_text(part--[[#: any]])--[[#: string]]
+	local function part_text(part--[[#: Token | string]])--[[#: string]]
 		if type(part) == "string" then return part end
 
 		return part:GetStringValue()
 	end
 
-	local function parts_of(provenance--[[#: any]])--[[#: List<|any|>]]
+	local function parts_of(provenance--[[#: Token | List<|Token | string|>]])--[[#: List<|Token | string|>]]
 		if provenance.is_token then return {provenance} end
 
 		return provenance
@@ -2303,7 +2320,7 @@ do
 		)
 	end
 
-	local function key_named(tbl--[[#: any]], name--[[#: string]])--[[#: any]]
+	local function key_named(tbl--[[#: TTable]], name--[[#: string]])--[[#: TString | nil]]
 		for _, keyval in ipairs(tbl:GetData()) do
 			local key = keyval.key
 
@@ -2336,7 +2353,7 @@ do
 
 		if not key then return edits, notes end
 
-		local parts = parts_of(key.Provenance)
+		local parts = parts_of(assert(key.Provenance))
 		local literal, new_literal
 
 		if #parts == 1 and type(parts[1]) ~= "string" then
@@ -2407,7 +2424,7 @@ do
 
 		if not literal then return edits, notes end
 
-		local literal_path = absolute_path(self, (literal.parent:GetCode():GetName():gsub("^@", "")))
+		local literal_path = absolute_path(self, (assert(literal.parent):GetCode():GetName():gsub("^@", "")))
 
 		if not self.LoadedFiles[literal_path] or literal:GetValueString():sub(1, 1):find("[\"']") == nil then
 			table.insert(notes, name .. " is made of a string that is not written where it can be renamed")
@@ -2439,7 +2456,7 @@ do
 
 					for _, part in ipairs(other_parts) do
 						if type(part) ~= "string" and token_id(part) == literal_id then
-							local text = other:GetData()
+							local text = assert(other:GetData())
 
 							if not affected[text] then
 								local replaced = {}
@@ -2679,12 +2696,12 @@ function META:GetRenameInstructions(path--[[#: string]], line--[[#: number]], ch
 	return edits
 end
 
-function META:GetDefinition(path--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: any]]
+function META:GetDefinition(path--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: Node | SourceNode | nil]]
 	local token = self:FindToken(path, line, character)
 
 	if not token then return end
 
-	local function return_definition(node--[[#: any]])--[[#: any]]
+	local function return_definition(node--[[#: Node | nil]])--[[#: Node | SourceNode | nil]]
 		local mapped = maybe_remap_bundled_builtin_definition(node, token)
 
 		if mapped and mapped.GetStartStop then return mapped end
@@ -2836,12 +2853,12 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 	return return_definition(nil)
 end
 
-function META:GetSignatureHelp(path--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: any]]
+function META:GetSignatureHelp(path--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: {signatures = List<|{label = string, parameters = List<|{label = string}|>}|>, activeSignature = number, activeParameter = number} | nil]]
 	local token, data = self:FindToken(path, line, character)
 
 	if not token then return end
 
-	local function find_call_node(node--[[#: any]])--[[#: any]]
+	local function find_call_node(node--[[#: Node | false | nil]])--[[#: Nodes["expression_postfix_call"] | nil]]
 		while node do
 			if node.Type == "expression_postfix_call" then return node end
 
@@ -2953,7 +2970,7 @@ function META:GetHighlightRanges(path--[[#: string]])--[[#: List<|{start = numbe
 	return ranges
 end
 
-function META:GetUpvalueHighlightRanges(path--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: any]]
+function META:GetUpvalueHighlightRanges(path--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: List<|LineRange|> | nil]]
 	local token, data = self:FindToken(path, line, character)
 
 	if not token then return end
@@ -2994,7 +3011,7 @@ function META:GetUpvalueHighlightRanges(path--[[#: string]], line--[[#: number]]
 	return ranges
 end
 
-function META:GetHover(path--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: {obj = any, scope = any, found_parents = any, token = Token} | nil]]
+function META:GetHover(path--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: {obj = TypeObject | TUpvalue | nil, scope = LexicalScope | nil, found_parents = List<|Node|>, token = Token} | nil]]
 	local token = self:FindToken(path, line, character)
 
 	if not token then return end
@@ -3003,7 +3020,7 @@ function META:GetHover(path--[[#: string]], line--[[#: number]], character--[[#:
 	local obj
 
 	if #types > 0 then
-		local filtered = {}--[[# as List<|any|>]]
+		local filtered = {}--[[# as List<|TypeObject|>]]
 
 		for _, t in ipairs(types) do
 			if t.Type ~= "upvalue" then table.insert(filtered, t) end
@@ -3030,13 +3047,13 @@ do
 	local runtime_syntax = require("nattlua.syntax.runtime")
 	local LString = require("nattlua.types.string").LString
 
-	local function tostring_key(obj--[[#: any]])--[[#: string]]
+	local function tostring_key(obj--[[#: TypeObject]])--[[#: string]]
 		if obj.Type == "string" and obj:IsLiteral() then return obj:GetData() end
 
 		return tostring(obj)
 	end
 
-	local function tostring_val(obj--[[#: any]])--[[#: string]]
+	local function tostring_val(obj--[[#: TypeObject]])--[[#: string]]
 		local str = tostring(obj)
 
 		if #str > 100 then return str:sub(1, 100) .. "..." end
@@ -3044,7 +3061,7 @@ do
 		return str
 	end
 
-	local function get_key_values(self--[[#: META.@SelfArgument]], obj--[[#: any]], scope--[[#: any]], runtime--[[#: boolean]])--[[#: Map<|string, KeyValue|> | nil]]
+	local function get_key_values(self--[[#: META.@SelfArgument]], obj--[[#: TypeObject | TUpvalue | nil]], scope--[[#: LexicalScope | nil]], runtime--[[#: boolean]])--[[#: Map<|string, KeyValue|> | nil]]
 		if not obj or obj.Type == "any" then
 			local r, t = self:GetEnvironment()
 			local tbl = {}
@@ -3116,16 +3133,20 @@ do
 				out[key] = {val = val, obj = kv.val}
 			end
 
-			if obj:GetContract() and obj:GetContract() ~= obj then
-				for _, kv in ipairs(obj:GetContract():GetData()) do
+			local contract = obj:GetContract()
+
+			if contract and contract.Type == "table" and contract ~= obj then
+				for _, kv in ipairs(contract:GetData()) do
 					local key = tostring_key(kv.key)
 					local val = tostring_val(kv.val)
 					out[key] = {val = val, obj = kv.val}
 				end
 			end
 
-			if obj:GetMetaTable() then
-				local t = obj:GetMetaTable():Get(LString("__index"))
+			local meta = obj:GetMetaTable()
+
+			if meta and meta.Type == "table" then
+				local t = meta:Get(LString("__index"))
 
 				if t and t.Type == "table" and t ~= obj then
 					for _, kv in ipairs(t:GetData()) do
@@ -3139,10 +3160,10 @@ do
 			return out
 		elseif obj.Type == "string" then
 			-- the methods of a string are the ones of the environment, this is not in an analysis that has them
-			return get_key_values(self, assert(typesystem_env.string_metatable):Get(LString("__index")), scope, runtime)
+			return get_key_values(self, assert(assert(typesystem_env.string_metatable):Get(LString("__index"))), scope, runtime)
 		elseif obj.Type == "tuple" then
 			if runtime then
-				return get_key_values(self, obj:GetFirstValue(), scope, runtime)
+				return get_key_values(self, obj:GetFirstValue() or nil, scope, runtime)
 			end
 		elseif obj.Type == "union" then
 			local out = {}
@@ -3163,7 +3184,7 @@ do
 	-- anywhere else it is what can be named there. The text has what is being written, which is not always
 	-- something that can be read, so what is known is what the last text that could be read says. Returns the
 	-- keys and which of the two it is
-	function META:GetKeyValuesForCompletion(path--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: Map<|string, KeyValue|> | nil, any]]
+	function META:GetKeyValuesForCompletion(path--[[#: string]], line--[[#: number]], character--[[#: number]])--[[#: Map<|string, KeyValue|> | nil, {context = "name" | "member", prefix = string}]]
 		local text = self:GetCurrentContent(path) or ""
 		local before = positions.Line(text, line):sub(1, character)
 		local prefix = before:match("[%w_]*$") or ""
@@ -3219,7 +3240,7 @@ do
 
 	-- What a chain of names like a.b.c is, by the variable a in the scope that the last text that could be read
 	-- had at the place where the text now is different, and the keys b and c of it
-	function META:ResolveNameChain(path--[[#: string]], text--[[#: string]], chain--[[#: string | nil]])--[[#: any, any]]
+	function META:ResolveNameChain(path--[[#: string]], text--[[#: string]], chain--[[#: string | nil]])--[[#: TypeObject | nil, LexicalScope | nil]]
 		if not chain or not self:IsLoaded(path) then return nil, nil end
 
 		local names = {}--[[# as List<|string|>]]
@@ -3293,7 +3314,7 @@ end
 
 -- tokens when it is a variable, and the nodes of what made the type when it is not
 -- the start and the end of the name where a variable is declared
-local function declaration_name_range(declaration--[[#: any]])--[[#: number | nil, number | nil]]
+local function declaration_name_range(declaration--[[#: Node | Token | nil]])--[[#: number | nil, number | nil]]
 	if not declaration then return nil, nil end
 
 	-- a token is a declaration of a function, the identifier of a variable is a node that has its token
@@ -3315,7 +3336,7 @@ function META:GetReferences(
 	line--[[#: number]],
 	character--[[#: number]],
 	include_declaration--[[#: boolean | nil]]
-)--[[#: List<|any|>]]
+)--[[#: List<|Node | Token|>]]
 	local token, data = self:FindToken(path, line, character)
 
 	if not token then return {} end
@@ -3334,7 +3355,7 @@ function META:GetReferences(
 		end
 
 		for path, data in pairs(self.LoadedFiles) do
-			local data_analyzer = data.analyzed_by and data.analyzed_by.analyzer
+			local data_analyzer = self:GetAnalyzerOf(path)
 
 			for _, v in ipairs(data.tokens) do
 				if v.type == "letter" and v:GetValueString() == token:GetValueString() then
@@ -3366,8 +3387,8 @@ function META:GetReferences(
 			self:NodeToType(analyzer_state.GetGlobalKey("runtime", name))
 		local declared = declaration and declaration.value
 
-		for _, data in pairs(self.LoadedFiles) do
-			local data_analyzer = data.analyzed_by and data.analyzed_by.analyzer
+		for path, data in pairs(self.LoadedFiles) do
+			local data_analyzer = self:GetAnalyzerOf(path)
 
 			for _, v in ipairs(data.tokens) do
 				if
@@ -3421,12 +3442,10 @@ function META:GetReferences(
 end
 
 do
-	local function build_nodes(self--[[#: META.@SelfArgument]], code--[[#: Code]], node--[[#: any]])--[[#: List<|Symbol|>]]
-		if not node then return {} end
-
+	local function build_nodes(self--[[#: META.@SelfArgument]], code--[[#: Code]], node--[[#: Node]])--[[#: List<|Symbol|>]]
 		local symbols = {}
 
-		local function normalize_symbol_name(name--[[#: any]])--[[#: string | nil]]
+		local function normalize_symbol_name(name--[[#: string | nil]])--[[#: string | nil]]
 			if name == nil then return nil end
 
 			name = tostring(name)
@@ -3440,11 +3459,11 @@ do
 		-- the name is what is selected of a symbol that is a statement, the range is all of the statement. The
 		-- characters of both are in bytes
 		local function add_symbol(
-			name--[[#: any]],
+			name--[[#: string | nil]],
 			kind--[[#: string]],
-			n--[[#: any]],
+			n--[[#: Node]],
 			parent_symbols--[[#: List<|Symbol|> | nil]],
-			name_node--[[#: any]]
+			name_node--[[#: Node | Token | nil]]
 		)--[[#: Symbol | nil]]
 			name = normalize_symbol_name(name)
 
@@ -3500,7 +3519,8 @@ do
 		-- the functions that are written in the expressions of a statement, as return function(META) or {Call = function()
 		-- end}, in the order they are written. What is in a statement that is a block is walked as the statement is. A node
 		-- that the analysis made a field of is not what is in the statement, which is only what has the statement as its parent
-		local function functions_in(value--[[#: any]], out--[[#: List<|any|>]], depth--[[#: number]])
+		-- every field of a node is looked at, whatever it is
+		local function functions_in(value--[[#: any]], out--[[#: List<|Node|>]], depth--[[#: number]])
 			if depth > 12 then return end
 
 			local function consider(child--[[#: any]])
@@ -3527,7 +3547,7 @@ do
 		end
 
 		-- whether what is in the function is the functions of a table: function META:Foo() end
-		local function defines_functions(func--[[#: any]])--[[#: boolean]]
+		local function defines_functions(func--[[#: Node]])--[[#: boolean]]
 			for _, statement in ipairs(func:GetNodes()) do
 				if statement.Type == "statement_function" then return true end
 
@@ -3539,7 +3559,7 @@ do
 
 		-- only_functions is for what is in a function that is not a symbol of its own: the locals of it are for it, and the
 		-- functions that it gives to tables are what the file has
-		local function walk(n--[[#: any]], current_symbols--[[#: List<|Symbol|>]], only_functions--[[#: boolean | nil]])--[[#: nil]]
+		local function walk(n--[[#: Node]], current_symbols--[[#: List<|Symbol|>]], only_functions--[[#: boolean | nil]])--[[#: nil]]
 			if not n.GetNodes then return end
 
 			for _, child in ipairs(n:GetNodes()) do
@@ -3665,7 +3685,7 @@ do
 	local MAX_WORKSPACE_SYMBOLS = 500
 
 	-- what a file gives: what is not inside a function, and not the locals that are for the file itself
-	local function flatten_symbols(symbols--[[#: List<|Symbol|>]], container--[[#: string | nil]], out--[[#: List<|any|>]], text--[[#: string]])
+	local function flatten_symbols(symbols--[[#: List<|Symbol|>]], container--[[#: string | nil]], out--[[#: List<|FileSymbol|>]], text--[[#: string]])
 		for _, symbol in ipairs(symbols) do
 			if symbol.searchable ~= false then
 				table.insert(
@@ -3766,7 +3786,7 @@ do
 
 	-- what a file gives, which is looked for again when the text of it is not what it was looked for in, or the file is not
 	-- what it was on disk
-	local function update_symbols(self--[[#: META.@SelfArgument]], file--[[#: string]])--[[#: {stamp = string, symbols = List<|any|>} | nil]]
+	local function update_symbols(self--[[#: META.@SelfArgument]], file--[[#: string]])--[[#: {stamp = string, symbols = List<|FileSymbol|>} | nil]]
 		local text = self.TempFiles[file]
 		local stamp
 
@@ -3785,7 +3805,7 @@ do
 		if stamp and (not entry or entry.stamp ~= stamp) then
 			self:Yield()
 			text = text or fs.read(file)
-			local symbols = {}--[[# as List<|any|>]]
+			local symbols = {}--[[# as List<|FileSymbol|>]]
 
 			if text then
 				self.SymbolFilesParsed = self.SymbolFilesParsed + 1
@@ -3797,7 +3817,7 @@ do
 
 				-- a file that can not be read is left as it was, which is what is wanted of one that is being typed in
 				if compiler:Lex() and compiler:Parse() and not unreadable then
-					flatten_symbols(build_nodes(self, compiler.Code, compiler.SyntaxTree), nil, symbols, text)
+					flatten_symbols(build_nodes(self, compiler.Code, assert(compiler.SyntaxTree)), nil, symbols, text)
 				elseif entry then
 					symbols = entry.symbols
 				end
@@ -3885,7 +3905,7 @@ do
 				for _, symbol in ipairs(entry.symbols) do
 					-- the name of a field or a method is what is after the table that it is of, M:Method
 					local score = match_score(symbol.name, query)
-					local tail = match_score(symbol.name:match("[^%.:]*$"), query)
+					local tail = match_score(assert(symbol.name:match("[^%.:]*$")), query)
 
 					if tail and (not score or tail < score) then score = tail end
 
@@ -3975,6 +3995,7 @@ do
 			RootStatement = true,
 		}
 
+		-- every field of a node is looked at, whatever it is
 		local function visit(value--[[#: any]], depth--[[#: number]])
 			if type(value) ~= "table" or seen[value] or depth > 3 then return end
 
@@ -4168,7 +4189,7 @@ do
 		func = "function",
 	}
 
-	local function get_semantic_type(analyzer--[[#: any]], token--[[#: Token]])--[[#: string | nil, List<|string|> | nil]]
+	local function get_semantic_type(analyzer--[[#: Analyzer | nil]], token--[[#: Token]])--[[#: string | nil, List<|string|> | nil]]
 		if token.type == "fake" then return "string" end
 
 		if token.type == "end_of_file" or token.type == "space" then return end

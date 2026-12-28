@@ -10,6 +10,7 @@ local b64 = require("language_server.base64")
 local json = require("language_server.json")
 local EditorHelper = require("language_server.editor_helper")
 --[[#local type Diagnostic = EditorHelper.Diagnostic]]
+--[[#local type LineRange = EditorHelper.LineRange]]
 local node_results = require("nattlua.analyzer.base.node_results")
 local parameter_inference = require("nattlua.analyzer.parameter_inference")
 local formating = require("nattlua.other.formating")
@@ -89,7 +90,7 @@ local SemanticTokenModifiers = {
 }
 
 -- the range of what SubPosToLineChar gives, with the characters counted the way an editor counts them
-local function range_of_data(code--[[#: Code]], data--[[#: any]])--[[#: LspRange]]
+local function range_of_data(code--[[#: Code]], data--[[#: LineRange]])--[[#: LspRange]]
 	local text = code:GetString()
 	local line_start = data.line_start - 1
 	local line_stop = data.line_stop - 1
@@ -120,8 +121,8 @@ do
 
 	if refresh_delay then editor_helper.InteractiveRefreshDelay = refresh_delay end
 end
-editor_helper.OnYield = function(_--[[#: any]])
-	return lsp.Checkpoint()
+editor_helper.OnYield = function()
+	lsp.Checkpoint()
 end
 local MAX_KEPT_SEMANTIC_RESULTS = 3
 local semantic_token_cache = {
