@@ -1883,6 +1883,27 @@ test("an else that one time around a loop runs is not unreachable when another t
 	end
 end)
 
+-- a block in an if of the same condition is in the branch too
+analyze[[
+    local c: boolean
+    local x: 1 | nil = nil
+    if c then do do x = 1 end end end
+    if c then
+        do attest.equal(x, 1) end
+    end
+]]
+analyze[[
+    local c: boolean
+    local x: 1 | nil = nil
+    if c then for i = 1, _ as number do x = 1 end end
+    if c then do attest.equal(x, _ as 1 | nil) end end
+]]
+analyze[[
+    local c: boolean
+    local x: 1 | nil = nil
+    if c then local function f() x = 1 end end
+    if c then do attest.equal(x, nil) end end
+]]
 -- an if of the same variable is of another condition when it is given another value
 analyze[[
     local c: boolean

@@ -162,7 +162,7 @@ do
 		if mut.scope == scope then return false end
 
 		local test_scope_b = mut.scope:FindFirstConditionalScope()
-		return test_scope_b ~= nil and
+		return test_scope_b ~= false and
 			test_scope_b ~= test_scope_a and
 			obj.Type ~= "table" and
 			test_scope_a:RefinesSameAs(test_scope_b)
@@ -253,23 +253,22 @@ do
 	)--[[#: List<|Mutation|>]]
 		local test_scope_a = scope:FindFirstConditionalScope()
 
-		if test_scope_a then
-			for i = #mutations, 1, -1 do
-				local mut = mutations[i]
+		for i = #mutations, 1, -1 do
+			local mut = mutations[i]
 
-				if
-					certain_override(mut, scope, obj, test_scope_a) or
-					mut.scope:IsFlowCertainFromScope(scope)
-				then
-					-- Create new array with remaining mutations
-					local remaining = {}
+			if
+				test_scope_a and
+				certain_override(mut, scope, obj, test_scope_a) or
+				mut.scope:IsFlowCertainFromScope(scope)
+			then
+				-- Create new array with remaining mutations
+				local remaining = {}
 
-					for j = i, #mutations do
-						table.insert(remaining, mutations[j])
-					end
-
-					return remaining
+				for j = i, #mutations do
+					table.insert(remaining, mutations[j])
 				end
+
+				return remaining
 			end
 		end
 

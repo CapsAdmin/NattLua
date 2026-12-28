@@ -385,15 +385,21 @@ function META.IsSameIfExecution(a--[[#: any]], b--[[#: any]])
 	return a.IfExecution ~= false and a.IfExecution == b.IfExecution
 end
 
-function META:FindFirstConditionalScope()--[[#: any]]
+-- the branch that the scope is in, false when it is not in one. What a function does in a branch is done where it is
+-- called, which might not be there
+function META:FindFirstConditionalScope()--[[#: false | META.LexicalScope]]
 	if self.CachedConditionalScope then return self.CachedConditionalScope end
 
 	for _, scope in ipairs(self.ParentList) do
-		if scope.ConditionalScope ~= nil then
+		if scope.returns then break end
+
+		if scope:IsConditionalScope() then
 			self.CachedConditionalScope = scope
 			return scope
 		end
 	end
+
+	return false
 end
 
 do
