@@ -8,6 +8,7 @@
 
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 
+--[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
@@ -29,7 +30,7 @@ function variables.CreateLocalValue(
 	key--[[#: TypeObject | string]],
 	obj--[[#: TypeObject]],
 	const--[[#: boolean | nil]],
-	node--[[#: Node | nil]],
+	node--[[#: Node | Token | nil]],
 	tuple_source--[[#: TupleSource | nil]]
 )--[[#: TUpvalue]]
 	-- check for re-declaration of const variable (const keyword cannot be re-declared)
@@ -97,7 +98,9 @@ end
 -- what a runtime value is to the typesystem: a table is the type it was made as, a variable is what it is declared as,
 -- unless a condition narrowed it where it is looked at
 function variables.GetTypesystemView(self--[[#: Analyzer]], obj--[[#: TypeObject]], upvalue--[[#: TUpvalue | nil]])--[[#: TypeObject]]
-	if obj.Type == "table" and obj:GetContract() then return obj:GetContract() end
+	local contract = obj.Type == "table" and obj:GetContract()
+
+	if contract then return contract end
 
 	if upvalue then
 		local declared = upvalue:GetDeclaredContract()

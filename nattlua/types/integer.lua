@@ -282,7 +282,7 @@ do
 				lo, hi = obj:GetMin(), obj:GetMax()
 			end
 
-			if not lo or lo ~= lo or hi ~= hi then return nil end
+			if not lo or not hi or lo ~= lo or hi ~= hi then return nil end
 
 			if lo < -2 ^ 63 or hi >= (ctype == "int64" and 2 ^ 63 or 2 ^ 64) then return nil end
 
@@ -433,6 +433,8 @@ do
 
 				if not farthest or far > farthest then farthest = far end
 			end
+
+			nearest, farthest = assert(nearest), assert(farthest)
 
 			if a1 >= 0 and a2 < nearest or ctype == "int64" and a2 <= 0 and a1 > -nearest then
 				return a1, a2, zero

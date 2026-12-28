@@ -208,7 +208,7 @@ local all_nodes = {
 			statements = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
 			self_call = false--[[# as boolean]],
-			identifiers_typesystem = false--[[# as false | List<|Node|>]],
+			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
 		}
@@ -241,7 +241,7 @@ local all_nodes = {
 			return_types = false--[[# as false | List<|Node|>]],
 			statements = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|Node|>]],
-			identifiers_typesystem = false--[[# as false | List<|Node|>]],
+			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			self_call = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
@@ -256,7 +256,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			statements = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
-			identifiers_typesystem = false--[[# as false | List<|Node|>]],
+			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			self_call = false--[[# as boolean]],
 			return_types = false--[[# as false | List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
@@ -272,7 +272,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			return_types = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|Node|>]],
-			identifiers_typesystem = false--[[# as false | List<|Node|>]],
+			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false--[[# as any]],
 		}
@@ -990,7 +990,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			name = false--[[# as false | string]],
 			identifiers = false--[[# as List<|ValueNode|>]],
-			identifiers_typesystem = false--[[# as false | List<|Node|>]],
+			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			return_types = false--[[# as false | List<|Node|>]],
 			expression = false--[[# as Node]],
 			tokens = false--[[# as any]],
@@ -1104,7 +1104,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			lua_code = false--[[# as Node]],
+			lua_code = false--[[# as ValueNode]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -1115,7 +1115,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			lua_code = false--[[# as Node]],
+			lua_code = false--[[# as ValueNode]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -1162,7 +1162,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			return_types = false--[[# as false | List<|Node|>]],
 			statements = false--[[# as List<|Node|>]],
-			identifiers_typesystem = false--[[# as false | List<|Node|>]],
+			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			identifiers = false--[[# as List<|Node|>]],
 			self_call = false--[[# as boolean]],
 			tokens = false--[[# as any]],
@@ -1178,7 +1178,7 @@ local all_nodes = {
 			return_types = false--[[# as false | List<|Node|>]],
 			statements = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
-			identifiers_typesystem = false--[[# as false | List<|Node|>]],
+			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			self_call = false--[[# as boolean]],
 			tokens = false--[[# as any]],
 		}
@@ -1195,7 +1195,7 @@ local all_nodes = {
 			statements = false--[[# as List<|Node|>]],
 			expression = false--[[# as ValueNode | BinaryOperatorNode]],
 			identifiers = false--[[# as List<|ValueNode|>]],
-			identifiers_typesystem = false--[[# as false | List<|Node|>]],
+			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -1207,7 +1207,7 @@ local all_nodes = {
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
 			return_types = false--[[# as false | List<|Node|>]],
-			identifiers_typesystem = false--[[# as false | List<|Node|>]],
+			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			statements = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
 			self_call = false--[[# as boolean]],
@@ -1226,7 +1226,7 @@ local all_nodes = {
 			statements = false--[[# as List<|Node|>]],
 			expression = false--[[# as ValueNode | BinaryOperatorNode]],
 			identifiers = false--[[# as List<|Node|>]],
-			identifiers_typesystem = false--[[# as false | List<|Node|>]],
+			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			tokens = false--[[# as any]],
 		}
 	end,
@@ -1241,7 +1241,7 @@ local all_nodes = {
 			statements = false--[[# as List<|Node|>]],
 			expression = false--[[# as ValueNode | BinaryOperatorNode]],
 			identifiers = false--[[# as List<|ValueNode|>]],
-			identifiers_typesystem = false--[[# as false | List<|Node|>]],
+			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			return_types = false--[[# as false | List<|Node|>]],
 			tokens = false--[[# as any]],
 		}
@@ -2159,10 +2159,10 @@ do
 end
 
 function META.GetKinds()--[[#: List<|NodeKind|>]]
-	local kinds = {}
+	local kinds = {}--[[# as List<|NodeKind|>]]
 
 	for kind in pairs(all_nodes) do
-		kinds[#kinds + 1] = kind
+		kinds[#kinds + 1] = kind--[[# as NodeKind]]
 	end
 
 	table.sort(kinds)

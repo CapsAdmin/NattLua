@@ -66,8 +66,9 @@ return {
 	AnalyzeNumericFor = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_numeric_for"] ]])
 		-- a loop that has a value that is not a number goes on as if the value was a number that is not known,
 		-- or as if there was no step, as that can't be counted with
-		local init = analyze_number(self, statement.expressions[1], "initial value") or Number()
-		local max = analyze_number(self, statement.expressions[2], "limit") or Number()
+		local init = analyze_number(self, assert(statement.expressions[1]), "initial value") or Number()
+		local max = analyze_number(self, assert(statement.expressions[2]), "limit") or Number()
+		local identifier = assert(statement.identifiers[1])
 		local step = statement.expressions[3] and
 			analyze_number(self, statement.expressions[3], "step")
 
@@ -116,10 +117,10 @@ return {
 
 				local upvalue = variables.CreateLocalValue(
 					self,
-					statement.identifiers[1].value:GetValueString(),
+					identifier.value:GetValueString(),
 					i,
 					nil,
-					statement.identifiers[1]
+					identifier
 				)
 				upvalue:SetFromForLoop(true)
 				control_flow.AnalyzeStatements(self, statement.statements)
@@ -192,7 +193,7 @@ return {
 			loop_scope.AnyNumberOfTimes = true
 			analyzer_state.PushUncertainLoop(self, loop_scope)
 			control_flow.PushBreakUncertainty(self, loop_scope, true)
-			variables.CreateLocalValue(self, statement.identifiers[1].value:GetValueString(), init, nil, statement.identifiers[1])
+			variables.CreateLocalValue(self, identifier.value:GetValueString(), init, nil, identifier)
 			control_flow.AnalyzeStatements(self, statement.statements)
 
 			if self._continue_ then self._continue_ = nil end
@@ -203,7 +204,7 @@ return {
 
 			if not certain_break and not scopes.GetScope(self):DidCertainReturn() then
 				control_flow.ClearBreak(self)
-				variables.CreateLocalValue(self, statement.identifiers[1].value:GetValueString(), init, nil, statement.identifiers[1])
+				variables.CreateLocalValue(self, identifier.value:GetValueString(), init, nil, identifier)
 				control_flow.AnalyzeStatements(self, statement.statements)
 
 				if self._continue_ then self._continue_ = nil end

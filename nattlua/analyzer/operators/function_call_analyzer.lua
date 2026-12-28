@@ -152,7 +152,7 @@ end
 
 local function call_and_collect(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], arguments--[[#: List<|TypeObject|>]], ret--[[#: TTuple]])--[[#: TTuple | nil]]
 	local tuple = lua_functions.LuaTypesToTuple{
-		lua_functions.CallLuaTypeFunction(analyzer, (obj--[[# as TFunction]]):GetAnalyzerFunction(), (obj--[[# as TFunction]]):GetScope() or scopes.GetScope(analyzer), arguments),
+		lua_functions.CallLuaTypeFunction(analyzer, assert((obj--[[# as TFunction]]):GetAnalyzerFunction()), (obj--[[# as TFunction]]):GetScope() or scopes.GetScope(analyzer), arguments),
 	}
 
 	if tuple:IsTooLongForSet() then return tuple end
@@ -228,7 +228,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 	if current_environment.IsTypesystem(analyzer) then
 		return lua_functions.LuaTypesToTuple{
 			lua_functions.CallLuaTypeFunction(analyzer, 
-				(obj--[[# as TFunction]]):GetAnalyzerFunction(),
+				assert((obj--[[# as TFunction]]):GetAnalyzerFunction()),
 				(obj--[[# as TFunction]]):GetScope() or scopes.GetScope(analyzer),
 				input:ToTableWithoutExpansion()
 			),
@@ -240,7 +240,7 @@ return function(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: T
 		input:GetElementCount() == math.huge and
 		input_signature:GetElementCount() == math.huge
 	then
-		input = Tuple({input:GetWithNumber(1)})
+		input = Tuple({assert(input:GetWithNumber(1))})
 	end
 
 	local ret = Tuple()

@@ -4,6 +4,8 @@
 
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
+--[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
+
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
@@ -87,7 +89,7 @@ function analyzer_state.GetCurrentExpression(self--[[#: Analyzer]])--[[#: Node |
 	return self.current_expressions[#self.current_expressions] or nil
 end
 
-function analyzer_state.MapTypeToNode(self--[[#: Analyzer]], typ, node--[[#: Node]])
+function analyzer_state.MapTypeToNode(self--[[#: Analyzer]], typ, node--[[#: Node | Token]])
 	if not typ or not node then return end
 
 	self.type_to_node[typ] = node
@@ -112,7 +114,7 @@ do
 	end
 
 	-- where a global is first given a value, which is where it is declared
-	function analyzer_state.MapGlobalToNode(self--[[#: Analyzer]], env--[[#: "runtime" | "typesystem"]], name--[[#: string]], node--[[#: Node]])
+	function analyzer_state.MapGlobalToNode(self--[[#: Analyzer]], env--[[#: "runtime" | "typesystem"]], name--[[#: string]], node--[[#: Node | Token]])
 		local key = analyzer_state.GetGlobalKey(env, name)
 
 		if not self.type_to_node[key] then self.type_to_node[key] = node end

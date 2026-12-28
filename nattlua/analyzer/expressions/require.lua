@@ -69,13 +69,15 @@ return {
 		local path_key = node.path and node.path:gsub("^%./", "")
 		local result = path_key and self.loaded_modules[path_key]
 
-		if not result and not root then
-			result = Any()
-		elseif not result then
-			self.loading_modules[cache] = Nil()
-			result = error_handling.GetFirstValue(self, analysis.AnalyzeRootStatement(self, root))
+		if not result then
+			if root then
+				self.loading_modules[cache] = Nil()
+				result = error_handling.GetFirstValue(self, analysis.AnalyzeRootStatement(self, root))
 
-			if is_nil(result) then result = True() end
+				if is_nil(result) then result = True() end
+			else
+				result = Any()
+			end
 		end
 
 		if path_key then

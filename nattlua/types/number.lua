@@ -277,8 +277,8 @@ do
 		return LNumber(func(ldata, rdata))
 	end
 
-	function META.BinaryOperator(l--[[#: TNumber]], r--[[#: TBaseType]], op--[[#: string]])
-		if r.Type ~= "range" then return l:NumberOperator(r, op) end
+	function META.BinaryOperator(l--[[#: TNumber]], r--[[#: TypeObject]], op--[[#: string]])
+		if r.Type ~= "range" then return l:NumberOperator(r--[[# as TNumber]], op) end
 
 		local func = (operators--[[# as Map<|string, any|>]])[op]
 

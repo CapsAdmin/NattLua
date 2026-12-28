@@ -283,7 +283,7 @@ return function(META--[[#: ref any]])
 	end
 
 	-- the generic parameters of a function, as the identifiers of a NattLua generic function
-	function META:ParseTealFunctionTypeArguments()--[[#: List<|Node|>]]
+	function META:ParseTealFunctionTypeArguments()--[[#: List<|Nodes["expression_value"]|>]]
 		local out = {}
 		local start = self:GetToken()
 

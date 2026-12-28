@@ -4,6 +4,8 @@
 
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 
+--[[#local type { TFunction } = import("~/nattlua/types/function.lua")]]
+local assert = _G.assert
 local ipairs = ipairs
 local debug = debug
 local io = io
@@ -132,7 +134,7 @@ function analysis.AnalyzeValues(self--[[#: Analyzer]], expressions--[[#: List<|N
 end
 
 do
-	function analysis.CrawlFunctionWithoutOrigin(self--[[#: Analyzer]], obj)
+	function analysis.CrawlFunctionWithoutOrigin(self--[[#: Analyzer]], obj--[[#: TFunction]])
 		-- use function's arguments in case they have been maniupulated (ie string.gsub)
 		local arguments = obj:GetInputSignature():Copy()
 
@@ -154,9 +156,10 @@ do
 		local scope = scopes.CreateAndPushFunctionScope(self, obj)
 		scope.CallerScope = false
 		scope.UncalledFunctionScope = true
-		analyzer_state.PushCurrentStatement(self, obj:GetFunctionBodyNode())
-		table_insert(self.uncalled_functions, obj:GetFunctionBodyNode())
-		error_handling.ErrorIfFalse(self, self:Call(obj, arguments, obj:GetFunctionBodyNode()))
+		local node = assert(obj:GetFunctionBodyNode())
+		analyzer_state.PushCurrentStatement(self, node)
+		table_insert(self.uncalled_functions, node)
+		error_handling.ErrorIfFalse(self, self:Call(obj, arguments, node))
 		table.remove(self.uncalled_functions)
 		analyzer_state.PopCurrentStatement(self)
 		scopes.PopScope(self)
@@ -190,7 +193,7 @@ do
 			self.deferred_calls = {}
 
 			for i = #batch, 1, -1 do
-				local func = batch[i]
+				local func = assert(batch[i])
 
 				if
 					func:IsExplicitInputSignature() and
@@ -199,7 +202,7 @@ do
 					not done[func] and
 					(
 						not only_code or
-						func:GetFunctionBodyNode():GetCode() == only_code
+						assert(func:GetFunctionBodyNode()):GetCode() == only_code
 					)
 				then
 					analysis.CrawlFunctionWithoutOrigin(self, func)
@@ -210,7 +213,7 @@ do
 			end
 
 			for i = #batch, 1, -1 do
-				local func = batch[i]
+				local func = assert(batch[i])
 
 				if
 					not func:IsExplicitInputSignature() and
@@ -219,7 +222,7 @@ do
 					not done[func] and
 					(
 						not only_code or
-						func:GetFunctionBodyNode():GetCode() == only_code
+						assert(func:GetFunctionBodyNode()):GetCode() == only_code
 					)
 				then
 					analysis.CrawlFunctionWithoutOrigin(self, func)

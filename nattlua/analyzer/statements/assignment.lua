@@ -3,6 +3,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+local assert = _G.assert
 local ipairs = ipairs
 local tostring = tostring
 local table = _G.table
@@ -383,7 +384,7 @@ return {
 					end
 
 					-- point at the value that doesn't fit, or at the declaration when it isn't one to one
-					analyzer_state.PushCurrentExpression(self, statement.right[left_pos] or exp_key)
+					analyzer_state.PushCurrentExpression(self, statement.right and statement.right[left_pos] or exp_key)
 					error_handling.ErrorIfFalse(
 						self,
 						check_type_against_contract(val, contract, is_written_table(statement.right and statement.right[left_pos]))
@@ -484,7 +485,7 @@ return {
 					#statement.left == 1
 				then
 					-- Extract base operator from compound token (e.g., "+=" -> "+")
-					local compound_str = statement:GetToken("="):GetValueString()
+					local compound_str = assert(statement:GetToken("=")):GetValueString()
 					local base_op = compound_str:sub(1, compound_str:len() - 1)
 					-- The LHS is a chain of "." binary operators
 					-- x.y.z.field = ((x . y) . z) . field
@@ -515,7 +516,7 @@ return {
 					#statement.left == 1
 				then
 					-- Extract base operator from compound token (e.g., "+=" -> "+")
-					local compound_str = statement:GetToken("="):GetValueString()
+					local compound_str = assert(statement:GetToken("=")):GetValueString()
 					local base_op = compound_str:sub(1, compound_str:len() - 1)
 					-- For indexed access: get the object part (everything except last index)
 					local obj_expr = exp_key
@@ -564,12 +565,13 @@ return {
 					end
 				elseif
 					statement.is_compound_assignment and
+					statement.right and
 					exp_key.Type == "expression_value" and
 					#statement.left == 1
 				then
 					-- compound assignment: a += 1, a *= 2, etc.
 					-- Extract base operator from compound token (e.g., "+=" -> "+")
-					local compound_str = statement:GetToken("="):GetValueString()
+					local compound_str = assert(statement:GetToken("=")):GetValueString()
 					local base_op = compound_str:sub(1, compound_str:len() - 1)
 					-- Create a binary operator node: left op right
 					local bop = {

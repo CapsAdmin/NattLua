@@ -105,7 +105,7 @@ do
 		return ret
 	end
 
-	function lua_functions.ProtectedCall(self--[[#: Analyzer]], func, ...--[[#: ...any]])
+	function lua_functions.ProtectedCall(self--[[#: Analyzer]], func--[[#: Function]], ...--[[#: ...any]])
 		local old_scope = self.scope
 		local old_scope_stack_len = #self.scope_stack
 		local ok, a, b, c, d, e, f, g = xpcall(func, on_error_safe, ...)
@@ -121,7 +121,7 @@ do
 		return ok, a, b, c, d, e, f, g
 	end
 
-	function lua_functions.CallLuaTypeFunction(self--[[#: Analyzer]], func, scope--[[#: LexicalScope]], args)
+	function lua_functions.CallLuaTypeFunction(self--[[#: Analyzer]], func--[[#: Function]], scope--[[#: LexicalScope]], args)
 		self.function_scope = scope
 		current_func = func
 		local ok, a, b, c, d, e, f, g = lua_functions.ProtectedCall(self, func, table.unpack(args))

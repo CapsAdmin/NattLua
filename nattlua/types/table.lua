@@ -1199,8 +1199,8 @@ function META:IsNumericallyIndexed()
 	return true
 end
 
-function META:CopyLiteralness(from--[[#: TTable]], map--[[#: Map<|any, any|> | nil]])--[[#: TTable]]
-	if (from.Type--[[# as string]]) ~= self.Type then return self end
+function META:CopyLiteralness(from--[[#: TypeObject]], map--[[#: Map<|any, any|> | nil]])--[[#: TTable]]
+	if from.Type ~= "table" then return self end
 
 	if shared.Equal(self, from) then return self end
 
@@ -1459,7 +1459,7 @@ function META:GetContract()--[[#: TBaseType | false]]
 	return self.Contracts[#self.Contracts] or self.Contract
 end
 
-function META:PushContract(contract)
+function META:PushContract(contract--[[#: TBaseType]])
 	table.insert(self.Contracts, contract)
 end
 

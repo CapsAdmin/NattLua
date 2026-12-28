@@ -10,6 +10,7 @@
 
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 
+local assert = _G.assert
 local ipairs = ipairs
 local table_remove = _G.table.remove
 local table_insert = _G.table.insert
@@ -139,13 +140,15 @@ function control_flow.AnalyzeStatements(self--[[#: Analyzer]], statements)
 
 		if control_flow.DidCertainBreak(self) then break end
 
-		if self._continue_ then
+		local continued = self._continue_
+
+		if continued then
 			local scope = scopes.GetScope(self)
 
 			-- a branch that might not be taken goes on after it, the code after it is what runs when it is not
 			if
 				scope:IsConditionalScope() and
-				not scope:IsCertainFromScope(self._continue_.loop_scope)
+				not scope:IsCertainFromScope(continued.loop_scope)
 			then
 				self._continue_ = false
 			end
@@ -164,7 +167,7 @@ function control_flow.AnalyzeStatements(self--[[#: Analyzer]], statements)
 	end
 
 	if statements[1] then
-		scopes.GetScope(self).missing_return = statements[#statements].Type ~= "statement_return"
+		scopes.GetScope(self).missing_return = assert(statements[#statements]).Type ~= "statement_return"
 	else
 		scopes.GetScope(self).missing_return = true
 	end
@@ -226,8 +229,8 @@ function control_flow.DidUncertainBreakAround(self--[[#: Analyzer]], loop_scope-
 
 	if not break_state or not break_state.is_uncertain then return false end
 
-	return break_state.loop_scope == loop_scope or
-		break_state.loop_scope:Contains(loop_scope)
+	local broken = break_state.loop_scope
+	return broken == loop_scope or broken and broken:Contains(loop_scope) or false
 end
 
 -- Get the current break scope (for debugging/inspection)

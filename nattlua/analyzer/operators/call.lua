@@ -102,7 +102,7 @@ local function call_overloads(
 				result = result and result:Copy():Merge(res) or res:Copy()
 			end
 
-			return result
+			return assert(result)
 		end
 	end
 
@@ -287,7 +287,7 @@ do
 		if (obj--[[# as TFunction]]):GetAnalyzerFunction() then
 			return call_analyzer(self, obj, input)
 		elseif (obj--[[# as TFunction]]):GetFunctionBodyNode() then
-			return call_body.Call(self, obj, input)
+			return call_body.Call(self, obj--[[# as TFunction]], input)
 		end
 
 		local ok, err = call_function_signature(self, obj, input)

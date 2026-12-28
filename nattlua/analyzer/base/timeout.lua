@@ -72,18 +72,19 @@ function timeout.CheckTimeout(self--[[#: Analyzer]])
 
 	if count < max_iterations and elapsed < max_time_seconds then return end
 
-	self.timeout = self.timeout or {}
+	local crawled = self.timeout or {}
+	self.timeout = crawled
 	local node = analyzer_state.GetCurrentStatement(self)
 
 	if not node then return end
 
-	self.timeout[node] = (self.timeout[node] or 0) + 1
+	crawled[node] = (crawled[node] or 0) + 1
 
 	if count < max_iterations and elapsed < max_time_seconds then return end
 
 	local top = {}
 
-	for node, count in pairs(self.timeout) do
+	for node, count in pairs(crawled) do
 		if count > 5 then table.insert(top, {node = node, count = count}) end
 	end
 

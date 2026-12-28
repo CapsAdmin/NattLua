@@ -166,7 +166,7 @@ return {
 						elseif
 							self.left_assigned and
 							self.left_assigned.Type == "string" and
-							tk:ValueEquals(self.left_assigned:GetData()) and
+							tk:GetValueString() == self.left_assigned:GetData() and
 							not is_primitive(tk)
 						then
 							-- in type T = {x = T} | nil it is the union, which is not made yet

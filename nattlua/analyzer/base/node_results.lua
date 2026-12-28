@@ -4,6 +4,8 @@
 
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
+
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
@@ -12,6 +14,7 @@
 -- nodes, so a syntax tree is the same data whatever analyzed it, and nodes that are shared between analyses (the
 -- ones of the base environment) do not keep what each of them found
 local setmetatable = _G.setmetatable
+local assert = _G.assert
 local node_results = {}
 
 do
@@ -21,11 +24,11 @@ do
 	local ANY_TYPE = {}
 	local SETS_FROM = 8
 	-- the types of a long list by their key, which a short list is searched for instead
-	local sets = setmetatable({}, {__mode = "k"})
+	local sets = setmetatable({}--[[# as Map<|List<|any|>, Map<|any, true|>|>]], {__mode = "k"})
 	local no_types = {}
 
 	-- a type is associated once: literals by their value, others by themselves
-	local function type_key(obj--[[#: TypeObject]])
+	local function type_key(obj--[[#: TypeObject | TUpvalue]])
 		local obj_type = obj.Type
 
 		if obj_type == "symbol" then
@@ -48,7 +51,7 @@ do
 	end
 
 	-- the types of a node are one type, which most have, or a list of them
-	function node_results.AssociateType(self--[[#: Analyzer]], node--[[#: Node | Token]], obj--[[#: TypeObject]])
+	function node_results.AssociateType(self--[[#: Analyzer]], node--[[#: Node | Token]], obj--[[#: TypeObject | TUpvalue]])
 		local node_types = self.node_types
 		local types = node_types[node]
 
@@ -89,7 +92,7 @@ do
 			return
 		end
 
-		local set = sets[types]
+		local set = assert(sets[types])
 
 		if set[key] then return end
 

@@ -5,7 +5,7 @@ local LString = require("nattlua.types.string").LString
 local Any = require("nattlua.types.any").Any
 local Nil = require("nattlua.types.symbol").Nil
 
-local function analyze_import_value(self--[[#: Analyzer]], node--[[#: Node]], root--[[#: Node | nil]])
+local function analyze_import_value(self--[[#: Analyzer]], node--[[#: Node]], root--[[#: Node | false | nil]])
 	if root then
 		return analysis.AnalyzeRootStatement(self, root)
 	elseif node.data then

@@ -15,7 +15,9 @@ return {
 		current_environment.PushAnalyzerEnvironment(self, "runtime")
 		local func = self:AnalyzeExpression(node.tag)
 
-		if node:GetToken("type2") then node_results.AssociateType(self, node:GetToken("type2"), func) end
+		local closing = node:GetToken("type2")
+
+		if closing then node_results.AssociateType(self, closing, func) end
 
 		local tbl = Table()
 

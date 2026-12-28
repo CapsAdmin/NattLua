@@ -58,9 +58,9 @@ local function normalize_tuples(self--[[#: Analyzer]], callable--[[#: any]], typ
 		end
 	end
 
-	if ((#temp)--[[# as number]]) == 1 and (temp[1]--[[# as TypeObject]]).Type ~= "tuple" and temp[1].Type ~= "union" then
-		return Tuple({temp[1]})
-	end
+	local first = temp[1]
+
+	if first and not temp[2] and first.Type ~= "tuple" and first.Type ~= "union" then return Tuple({first}) end
 
 	local arguments = Tuple(temp)
 	-- the values of a call that returns one of several tuples know which of them they are from, like the values of

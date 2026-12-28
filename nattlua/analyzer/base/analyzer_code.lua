@@ -3,6 +3,7 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 
 -- the lua code of analyzer functions and of §-statements, which is compiled the first time it is analyzed
+local assert = _G.assert
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local Emitter = require("nattlua.emitter.emitter").New
 local setmetatable = _G.setmetatable
@@ -163,7 +164,7 @@ do
 		else
 			local em = Emitter({type_annotations = false})
 			em:EmitFunctionBody(node, true)
-			em:EmitToken(node:GetToken("end"))
+			em:EmitToken(assert(node:GetToken("end")))
 			local make = compile(self, "return function " .. em:Concat(), node)
 			func = make and make() or invalid_function
 		end

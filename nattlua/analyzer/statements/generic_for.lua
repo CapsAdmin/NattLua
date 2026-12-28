@@ -49,12 +49,10 @@ return {
 		local uncertain_break = nil
 		local uncertain_end = false
 		control_flow.PutAsideOuterBreak(self)
+		local iterated = assert(statement.expressions[1])
 
 		for i = 1, 1000 do
-			local values = error_handling.AssertWithNode(self, 
-				statement.expressions[1],
-				self:Call(callable_iterator, Tuple(args), statement.expressions[1])
-			)
+			local values = error_handling.AssertWithNode(self, iterated, self:Call(callable_iterator, Tuple(args), iterated))
 
 			-- a call that was reported gives any and not a tuple
 			if values.Type == "any" then

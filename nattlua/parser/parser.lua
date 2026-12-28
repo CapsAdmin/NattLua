@@ -180,7 +180,7 @@ function META:ParseStatementsUntilEnd(out--[[#: List<|Node|> | nil]])--[[#: List
 	return self:ParseStatementsUntilCondition(is_end, out)
 end
 
-function META:ParseValueExpressionType(expect_value--[[#: TokenType]])--[[#: Node]]
+function META:ParseValueExpressionType(expect_value--[[#: TokenType]])--[[#: Nodes["expression_value"] ]]
 	local node = self:StartNode("expression_value")
 	node.value = self:ExpectTokenType(expect_value)
 	node = self:EndNode(node)

@@ -370,13 +370,15 @@ do
 			local val = rest[2] and Union(rest) or rest[1]
 
 			for _, placeholder in ipairs(placeholders) do
-				bind(state, state.placeholders[placeholder], val)
+				bind(state, assert(state.placeholders[placeholder]), val)
 			end
 		end
 	end
 
 	local function match_table(state--[[#: Inference]], sig--[[#: TTable]], arg--[[#: TTable]])
-		arg = arg:GetContract() or arg
+		local contract = arg:GetContract()
+
+		if contract and contract.Type == "table" then arg = contract end
 
 		for _, keyval in ipairs(sig:GetData()) do
 			if keyval.key:IsLiteral() and not contains_placeholder(state, keyval.key) then
@@ -398,7 +400,7 @@ do
 
 				if keys[1] then
 					match(state, keyval.key, keys[2] and Union(keys) or keys[1])
-					match(state, keyval.val, vals[2] and Union(vals) or vals[1])
+					match(state, keyval.val, vals[2] and Union(vals) or assert(vals[1]))
 				end
 			end
 		end
@@ -529,8 +531,8 @@ local function resolve_type_arguments(
 	explicit--[[#: List<|TypeObject|>]]
 )--[[#: List<|TypeObject|>, Map<|string, TypeObject|>]]
 	local inferred = infer_type_arguments(self, function_node, input)
-	local out = {}
-	local constraints = {}
+	local out = {}--[[# as List<|TypeObject|>]]
+	local constraints = {}--[[# as Map<|string, TypeObject|>]]
 
 	for i, identifier in ipairs(function_node.identifiers_typesystem) do
 		local name = identifier.value:GetValueString()
@@ -568,7 +570,7 @@ local function is_called_in_itself(self--[[#: Analyzer]], function_node--[[#: No
 	local stack = call_stack.GetCallStack(self)
 
 	for i = #stack - 1, 1, -1 do
-		local obj = stack[i].obj
+		local obj = assert(stack[i]).obj
 
 		if obj.Type == "function" and obj:GetFunctionBodyNode() == function_node then return true end
 	end
@@ -576,8 +578,8 @@ local function is_called_in_itself(self--[[#: Analyzer]], function_node--[[#: No
 	return false
 end
 
-local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[[#: TTuple]])--[[#: (TTuple, nil) | (false, Reason)]]
-	local function_node = (obj--[[# as TFunction]]):GetFunctionBodyNode()--[[# as Node]]
+local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[#: TTuple]])--[[#: (TTuple, nil) | (false, Reason)]]
+	local function_node = assert(obj:GetFunctionBodyNode())
 	local is_generic_function = function_node.identifiers_typesystem
 	local is_type_function = function_node.Type == "statement_local_type_function" or
 		function_node.Type == "statement_type_function" or
@@ -617,9 +619,9 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	end
 
 	-- before we call the function we have to compute the new input signature
-	if (obj--[[# as TFunction]]):IsExplicitInputSignature() then
+	if obj:IsExplicitInputSignature() then
 		scopes.CreateAndPushFunctionScope(self, obj)
-		push_function_environments(self, obj--[[# as TFunction]], function_node)
+		push_function_environments(self, obj, function_node)
 		current_environment.PushAnalyzerEnvironment(self, "typesystem")
 
 		if is_type_function or is_generic_function then
@@ -636,7 +638,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				type_arguments, constraints = resolve_type_arguments(self, function_node, input, explicit_type_arguments)
 
 				for i, identifier in ipairs(function_node.identifiers_typesystem) do
-					variables.CreateLocalValue(self, identifier.value:GetValueString(), type_arguments[i])
+					variables.CreateLocalValue(self, identifier.value:GetValueString(), assert(type_arguments[i]))
 				end
 			else
 				-- without generics we just check the input against the input signature
@@ -687,7 +689,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 					input:Set(i, arg)
 				elseif
 					contract and
-					(obj--[[# as TFunction]]):IsInputModifier(identifier_index, "ref") and
+					obj:IsInputModifier(identifier_index, "ref") and
 					(
 						contract.Type ~= "function" or
 						arg.Type ~= "function" or
@@ -732,14 +734,14 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				if
 					arg and
 					arg.Type == "function" and
-					not (obj--[[# as TFunction]]):IsInputUntyped(identifier_index)
+					not obj:IsInputUntyped(identifier_index)
 				then
 					local func = arg
 
 					if
 						signature_override[i] and
 						signature_override[i].Type == "union" and
-						not (obj--[[# as TFunction]]):IsInputModifier(identifier_index, "ref")
+						not obj:IsInputModifier(identifier_index, "ref")
 					then
 						local merged = shrink_union_to_function_signature(signature_override[i])
 
@@ -851,7 +853,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 			contract = body_contracts[i] or contract
 
 			-- a ref parameter is what it is given
-			if not (obj--[[# as TFunction]]):IsInputModifier(identifier_index, "ref") then
+			if not obj:IsInputModifier(identifier_index, "ref") then
 				declared_contracts[i] = contract
 			end
 
@@ -872,14 +874,14 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 				arg.Type == "table" and
 				contract.Type == "table" and
 				arg:GetUpvalue() and
-				not (obj--[[# as TFunction]]):IsInputModifier(identifier_index, "ref")
+				not obj:IsInputModifier(identifier_index, "ref")
 			then
 				if i == 1 and function_node.self_call then
 					push_receiver_contract(self, arg--[[# as TTable]], contract)
 				else
 					input:Set(i, new_view(self, arg--[[# as TTable]], contract))
 				end
-			elseif not (obj--[[# as TFunction]]):IsInputModifier(identifier_index, "ref") then
+			elseif not obj:IsInputModifier(identifier_index, "ref") then
 				local doit = true
 
 				if contract.Type == "union" then
@@ -938,11 +940,11 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	-- return_result is either a union of tuples or a single tuple
 	local scope = scopes.CreateAndPushFunctionScope(self, obj)
 	-- a function with a declared signature is analyzed once for all of its calls, unless it takes something by ref
-	scope.AnalyzedPerCall = not (obj--[[# as TFunction]]):IsExplicitInputSignature() or
-		(obj--[[# as TFunction]]):HasReferenceTypes()
+	scope.AnalyzedPerCall = not obj:IsExplicitInputSignature() or
+		obj:HasReferenceTypes()
 	node_results.SetScope(self, function_node, scope)
 	obj.scope = scope
-	push_function_environments(self, obj--[[# as TFunction]], function_node)
+	push_function_environments(self, obj, function_node)
 	local output_signature
 
 	do -- create upvalues for the function's generics if any, arguments and output
@@ -967,7 +969,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 						if not self_arg_contract and meta and meta.Type == "table" then
 							self_arg_contract = meta:GetSelfArgument()
 						end
-					elseif (obj--[[# as TFunction]]):IsTypedSelf() then
+					elseif obj:IsTypedSelf() then
 						-- a method called once for a union of the objects of its class, the self it declares is the class
 						self_arg_contract = input_signature_of(obj):GetWithNumber(1)
 					end
@@ -991,7 +993,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 			type_arguments = type_arguments or resolve_type_arguments(self, function_node, input, explicit_type_arguments)
 
 			for i, identifier in ipairs(function_node.identifiers_typesystem) do
-				variables.CreateLocalValue(self, identifier.value:GetValueString(), type_arguments[i])
+				variables.CreateLocalValue(self, identifier.value:GetValueString(), assert(type_arguments[i]))
 			end
 
 			current_environment.PopAnalyzerEnvironment(self)
@@ -1045,14 +1047,14 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 		is_generic_function and
 		output_signature and
 		function_node.environment == "runtime" and
-		(obj--[[# as TFunction]]):IsExplicitOutputSignature() and
+		obj:IsExplicitOutputSignature() and
 		is_called_in_itself(self, function_node)
 	then
 		pop_function_environments(self)
 		scopes.PopScope(self)
 		self.narrowing:RemovePersistentNarrowing(scope)
 		pop_receiver_contracts(self)
-		return values_of_return_type(obj--[[# as TFunction]], output_signature)
+		return values_of_return_type(obj, output_signature)
 	end
 
 	-- the body of a generic function, function<|T|>(x: T), is code like that of any other function
@@ -1074,11 +1076,11 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 	-- unless it is _, which is not used
 	if
 		self.config.warn_untyped_arguments ~= false and
-		not (obj--[[# as TFunction]]):IsArgumentsInferred() and
+		not obj:IsArgumentsInferred() and
 		function_node.identifiers
 	then
 		for i, node in ipairs(function_node.identifiers) do
-			if (obj--[[# as TFunction]]):IsInputUntyped(i) and node.value:GetValueString() ~= "_" then
+			if obj:IsInputUntyped(i) and node.value:GetValueString() ~= "_" then
 				error_handling.Warning(self, error_messages.untyped_argument(), 2, node)
 			end
 		end
@@ -1088,7 +1090,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 		if function_node.identifiers then
 			for i, node in ipairs(function_node.identifiers) do
 				-- an untyped parameter is what the call gave it
-				local val = (obj--[[# as TFunction]]):IsInputUntyped(i) and
+				local val = obj:IsInputUntyped(i) and
 					input:GetWithNumber(function_node.self_call and i + 1 or i) or
 					input_signature_of(obj):GetWithNumber(i)
 
@@ -1142,7 +1144,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 		end
 	end
 
-	if not (obj--[[# as TFunction]]):IsExplicitOutputSignature() then
+	if not obj:IsExplicitOutputSignature() then
 		-- if there is no return type 
 		if function_node.environment == "runtime" then
 			local copy = nil--[[# as TTuple | nil]]
@@ -1179,7 +1181,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 		-- what is returned and what it is checked against are tuples, or unions of them, which is told by their Type
 		local types = ret.types
 
-		if next(parameter_types) and (obj--[[# as TFunction]]):IsExplicitOutputSignature() then
+		if next(parameter_types) and obj:IsExplicitOutputSignature() then
 			types = {}
 
 			for i, v in ipairs(ret.types) do
@@ -1311,12 +1313,12 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TypeObject]], input--[
 
 	if function_node.environment == "typesystem" then return output end
 
-	local contract = values_of_return_type(obj--[[# as TFunction]], output_signature)
+	local contract = values_of_return_type(obj, output_signature)
 
 	-- if a return type is marked with ref, it will pass the ref value back to the caller
 	-- a bit like generics
 	for i, v in ipairs(output_signature:GetData()) do
-		if (obj--[[# as TFunction]]):IsOutputModifier(i, "ref") then
+		if obj:IsOutputModifier(i, "ref") then
 			contract:Set(i, (output--[[# as TTuple]]):GetWithNumber(i))
 		end
 	end

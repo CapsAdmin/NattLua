@@ -159,8 +159,7 @@ do
 	end
 
 	function call_stack.PopCallFrame(self--[[#: Analyzer]])
-		local val = call_stack.GetCallFrame(self)
-		table_remove(self.call_stack)
+		local val = assert(table_remove(self.call_stack))
 
 		if val.call_node then self.call_stack_map[val.call_node] = nil end
 	end

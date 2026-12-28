@@ -6,6 +6,7 @@ local META = class.CreateTemplate("analyzer")
 --[[#type META.@Name = "Analyzer"]]
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTable, TFunction, TTuple } = import("~/nattlua/types/kinds.lua")]]
@@ -123,7 +124,7 @@ local META = class.CreateTemplate("analyzer")
 	last_checkpoint_time = false | number,
 	timeout = false | Map<|Node, number|>,
 	statement_count = number,
-	type_to_node = Map<|any, Node|>,
+	type_to_node = Map<|any, Node | Token|>,
 	-- the text of the strings that were analyzed as code (ffi.cdef, load), which the language server highlights
 	embedded_code = Map<|string, "c" | "lua"|>,
 	scope_helpers = Map<|any, any|>,
