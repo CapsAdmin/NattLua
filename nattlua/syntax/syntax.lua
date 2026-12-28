@@ -377,6 +377,10 @@ function META:IsTypesystemExpression(token--[[#: Token]])--[[#: boolean]]
 				"]"
 			)
 			or
+			token.sub_type == (
+				")"
+			)
+			or
 			(
 				self:IsKeyword(token) and
 				not self:IsPrefixOperator(token)

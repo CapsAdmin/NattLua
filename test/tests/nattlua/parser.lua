@@ -278,6 +278,7 @@ test("types", function()
 	check("local analyzer function foo() end", "--[[#local analyzer function foo() end]]")
 	check("local type a = | 1 | 2", "--[[#local type a = 1 | 2]]")
 	check("local type a = |", "--[[#local type a = |]]")
+	check("local type a = (|)", "--[[#local type a = (|)]]")
 	check("local type a = | 1", "--[[#local type a = 1]]")
 end)
 
