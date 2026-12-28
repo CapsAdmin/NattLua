@@ -1,3 +1,4 @@
+--[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local class = require("nattlua.other.class")
 local tostring = _G.tostring
@@ -19,15 +20,17 @@ local META = class.CreateTemplate("upvalue")
 }]]
 --[[#local type TUpvalue = META.@SelfArgument]]
 --[[#type META.TUpvalue = TUpvalue]]
-META:GetSet("Value", false--[[# as any]])
-META:GetSet("Key", false--[[# as any]])
+META:GetSet("Value", false--[[# as TypeObject]])
+META:GetSet("Key", false--[[# as false | string]])
 META:IsSet("Immutable", false--[[# as boolean]])
-META:GetSet("Position", false--[[# as any]])
-META:GetSet("Shadow", false--[[# as any]])
+META:GetSet("Position", 0)
+META:GetSet("Shadow", false--[[# as false | TUpvalue]])
+-- a LexicalScope, which is made of these and can't be imported here
 META:GetSet("Scope", false--[[# as any]])
 META:GetSet("UseCount", 0)
 META:GetSet("RuntimeUseCount", 0)
 META:GetSet("TypesystemUseCount", 0)
+-- a Node, which all of the types would be made of the nodes with if it was typed
 META:GetSet("Identifier", false--[[# as any]])
 -- the parameter that the variable is the value of while the function is analyzed for a call, as the
 -- variable that is made for every call is another than the one of the parameter in its signature
@@ -35,12 +38,12 @@ META:GetSet("ParameterNode", false--[[# as any]])
 META:IsSet("FromForLoop", false--[[# as boolean]])
 -- the type the variable is declared with, local x: T or a parameter x: T, which what is assigned to it is checked
 -- against. The type of what it was last given is not, an instance of a class is not declared as the class
-META:GetSet("DeclaredContract", false--[[# as any]])
+META:GetSet("DeclaredContract", false--[[# as false | TypeObject]])
 
 function META:__tostring()
 	return "[" .. tostring(self.Scope) .. ":" .. tostring(self.Position) .. ":" .. (
-			self.key and
-			tostring(self.key) or
+			self.Key and
+			tostring(self.Key) or
 			"??"
 		) .. ":" .. tostring(self:GetValue()) .. "]"
 end
@@ -168,13 +171,13 @@ local id = 0
 function META.New(obj--[[#: any]])
 	local self = META.NewObject{
 		Type = "upvalue",
-		Value = false,
+		Value = obj,
 		Key = false,
 		FromForLoop = false,
 		DeclaredContract = false,
 		Immutable = false,
 		Shadow = false,
-		Position = false,
+		Position = 0,
 		Scope = false,
 		ParameterNode = false,
 		mutator = require("nattlua.analyzer.mutator").Linear(),
@@ -187,7 +190,6 @@ function META.New(obj--[[#: any]])
 		derived_keys = false,
 	}
 	id = id + 1
-	self:SetValue(obj)
 	return self
 end
 

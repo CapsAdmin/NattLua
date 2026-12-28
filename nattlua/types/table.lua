@@ -26,6 +26,7 @@ local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 --[[#local type TTable = META.@SelfArgument]]
 --[[#type TTable.Type = "table"]]
 --[[#type TTable.literal_data_cache = Map<|string, {key = TBaseType, val = TBaseType} | nil|>]]
@@ -36,6 +37,8 @@ local META = require("nattlua.types.base")()
 --[[#type TTable.shared_data = boolean]]
 -- made by NewInstance, a value of its contract whose fields are values of their types, which it keeps the environment of
 --[[#type TTable.is_value_of_type = boolean]]
+-- of the environment of the typesystem, what the strings have as their metatable
+--[[#type TTable.string_metatable = false | TTable]]
 -- the mutations of the fields, see mutator.lua
 --[[#type TTable.mutator = any]]
 --[[#type META.@Name = "TTable"]]
@@ -46,8 +49,8 @@ META:GetSet("Contracts", nil--[[# as List<|TBaseType|>]])
 -- the type the table is a value of, which what is written to it is checked against and what it has when it is not
 -- written to. Only a table has one, a variable says what other values are declared as (TUpvalue.DeclaredContract)
 META:GetSet("Contract", false--[[# as TBaseType | false]])
-META:GetSet("CreationScope", nil--[[# as any]])
-META:GetSet("SelfArgument", nil--[[# as any]])
+META:GetSet("CreationScope", false--[[# as false | LexicalScope]])
+META:GetSet("SelfArgument", false--[[# as false | TBaseType]])
 
 -- self in the methods of a class is its @SelfArgument, which has the fields of the class. The methods
 -- are on the class itself, so it is also the metatable of self.
@@ -789,7 +792,7 @@ do
 
 		for i, keyval in ipairs(self.Data) do
 			if keyval and keyval.key.Type == "number" and keyval.key:IsLiteral() then
-				local key_num = (keyval.key--[[# as any]]):GetData()
+				local key_num = keyval.key:GetData()--[[# as number]]
 
 				if key_num > (index_num--[[# as number]]) then
 					write_cache(self, keyval.key, nil)
@@ -845,7 +848,7 @@ function META:FindKeyValExact(key--[[#: TBaseType]])--[[#: ({key = TBaseType, va
 
 	local reasons = false--[[# as List<|Reason | string|> | false]]
 
-	for i, keyval in ipairs(self.Data--[[# as any]]) do
+	for i, keyval in ipairs(self.Data) do
 		if keyval then
 			local ok, reason = shared.IsSubsetOf(keyval.key, key)
 
@@ -944,7 +947,7 @@ function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType | nil]], no_delete-
 	-- delete entry
 	if not no_delete and not self:GetContract() then
 		if (not val or (val.Type == "symbol" and val:IsNil())) then
-			return self:Delete(key--[[# as any]])
+			return self:Delete(key)
 		end
 	end
 
@@ -1333,7 +1336,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 			v = map[v]
 		end
 
-		local entry = {key = k, val = v}--[[# as any]]
+		local entry = {key = k, val = v}
 		d[i] = entry
 
 		local ck = cache_key(k)
@@ -1425,7 +1428,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]], of_class--[[#: bo
 			if mapped then v = mapped else v = v:CopyForReturn(map) end
 		end
 
-		local entry = {key = k, val = v}--[[# as any]]
+		local entry = {key = k, val = v}
 		d[i] = entry
 
 		local ck = cache_key(k)
@@ -1448,8 +1451,10 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]], of_class--[[#: bo
 	copy.MutationLimit = self.MutationLimit
 	copy.NullPointer = self.NullPointer
 
-	if self:GetSelfArgument() then
-		copy.SelfArgument = self.SelfArgument:CopyForReturn(map, true)
+	local self_argument = self:GetSelfArgument()
+
+	if self_argument then
+		copy.SelfArgument = self_argument:CopyForReturn(map, true)
 	end
 
 	return copy
@@ -1649,7 +1654,7 @@ do
 				if self.LensOf then owner = self.LensOf--[[# as TTable]] end
 
 				local contract = owner:GetContract()
-				local val = (((contract or owner)--[[# as TTable]]):Get(key) or Nil())--[[# as any]]
+				local val = (((contract or owner)--[[# as TTable]]):Get(key) or Nil())--[[# as TBaseType]]
 				-- a field of a value of a type is a value of the field's type, which is this table's own
 				local of_type = contract and
 					contract ~= owner and
@@ -1837,8 +1842,10 @@ do
 		return nil
 	end
 
-	function META.IsSameUniqueType(a--[[#: TTable]], b--[[#: TTable]])
-		if (b.Type--[[# as string]]) ~= "table" then return false end
+	function META.IsSameUniqueType(a--[[#: TTable]], b--[[#: TTable]])--[[#: (true, nil) | (false, Reason)]]
+		if (b.Type--[[# as string]]) ~= "table" then
+			return false, error_messages.subset(a, b)
+		end
 
 		if (a.UniqueID--[[# as number | false]]) and not b.UniqueID then
 			return false, error_messages.unique_type_type_mismatch(a, b)

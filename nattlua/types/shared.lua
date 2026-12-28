@@ -171,7 +171,7 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: an
 		visited[a] = true
 
 		for i = 1, #a.Data do
-			local ok, reason = shared.Equal(a.Data[i]--[[# as any]], b.Data[i]--[[# as any]], visited)
+			local ok, reason = shared.Equal(a.Data[i], b.Data[i], visited)
 
 			if not ok then return false, reason end
 		end
@@ -444,7 +444,7 @@ function is_subset_of(
 
 	if a.Type == "any" then return true end
 
-	if b.Type == "tuple" and a.Type ~= "tuple" then
+	while b.Type == "tuple" and a.Type ~= "tuple" do
 		local first = b:GetWithNumber(1)
 
 		if not first then return false, error_messages.subset(a, b) end
@@ -540,7 +540,7 @@ function is_subset_of(
 		if b.Type == "any" then return true end
 
 		if b.Type == "union" then
-			local ok, reason = b:IsTargetSubsetOfChild(a--[[# as any]], visited)
+			local ok, reason = b:IsTargetSubsetOfChild(a, visited)
 
 			if not ok and a:IsNil() and shared.IsNilUnchecked() then return true end
 
@@ -611,7 +611,7 @@ function is_subset_of(
 				for _, bkeyval in ipairs((b--[[# as TTable]]):GetData()) do
 					if not bkeyval.val:CanBeNil() then
 						local _, reason = a:FindKeyValWide(bkeyval.key, true)
-						return false, error_messages.because(error_messages.subset(a, b), reason)
+						return false, error_messages.because(error_messages.subset(a, b), assert(reason))
 					end
 				end
 
@@ -646,7 +646,7 @@ function is_subset_of(
 					if not akeyval then
 						if bkeyval.val:CanBeNil() or shared.IsNilUnchecked() then goto continue_field end
 
-						return false, error_messages.because(error_messages.subset(a, b), reason)
+						return false, error_messages.because(error_messages.subset(a, b), assert(reason))
 					end
 
 					a:PushSuppress()
@@ -727,7 +727,8 @@ function is_subset_of(
 					local depth = error_messages.ReasonDepth(err)
 
 					if depth > closest_depth then
-						closest = err
+						-- only a reason has a depth
+						closest = err--[[# as Reason]]
 						closest_depth = depth
 					end
 				end
@@ -754,7 +755,7 @@ function is_subset_of(
 			if t and t.Type == "any" and #a:GetData() == 0 then return true end
 		end
 
-		if b.Type == "union" then return b:IsTargetSubsetOfChild(a--[[# as any]], visited) end
+		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
 
 		do
 			local t = a:GetWithNumber(1)
@@ -923,8 +924,6 @@ function is_subset_of(
 
 	-- an integer is a cdata and never a number, int64_t and uint64_t are each the integers of their range
 	if a.Type == "integer" then
-		if b.Type == "tuple" then b = b:GetWithNumber(1) end
-
 		if b.Type == "any" then return true end
 
 		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
@@ -947,8 +946,6 @@ function is_subset_of(
 	end
 
 	if a.Type == "range" then
-		if b.Type == "tuple" then b = b:GetWithNumber(1) end
-
 		if b.Type == "any" then return true end
 
 		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
@@ -963,10 +960,6 @@ function is_subset_of(
 	end
 
 	if a.Type == "function" then
-		if b.Type == "tuple" then
-			b = assert(b:GetWithNumber(1--[[# as any]]))--[[# as TBaseType]]
-		end
-
 		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
 
 		if b.Type == "any" then return true end

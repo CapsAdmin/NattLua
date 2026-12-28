@@ -94,7 +94,7 @@ do
 end
 
 META:IsSet("ConditionalScope", false--[[# as boolean]])
-META:GetSet("Parent", false--[[# as any]])
+META:GetSet("Parent", false--[[# as false | META.LexicalScope]])
 META:GetSet("Children", {}--[[# as List<|any|>]])
 
 function META:SetParent(parent--[[#: any]])
@@ -323,8 +323,8 @@ function META:RefinesSameAs(scope--[[#: any]])--[[#: boolean]]
 	return false
 end
 
-META:GetSet("PreviousConditionalSibling", false--[[# as any]])
-META:GetSet("NextConditionalSibling", false--[[# as any]])
+META:GetSet("PreviousConditionalSibling", false--[[# as false | META.LexicalScope]])
+META:GetSet("NextConditionalSibling", false--[[# as false | META.LexicalScope]])
 META:IsSet("ElseConditionalScope", false--[[# as boolean]])
 META:IsSet("LoopScope", false--[[# as boolean]])
 -- the scope that the condition of an elseif is looked at in, it is not one of the branches that the if goes to
