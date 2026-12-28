@@ -70,6 +70,9 @@ local formating = require("nattlua.other.formating")
 local class = require("nattlua.other.class")
 local META = class.CreateTemplate("node")
 --[[#type META.@Name = "Node"]]
+-- a node is one of the kinds of nodes, which are made from the constructors in all_nodes below
+--[[#local type Node = deferred]]
+-- what the methods read of a node. What else a node has is told by its kind, see KindsOf
 --[[#type META.@SelfArgument = {
 	@Name = "Node",
 	readonly Type = string,
@@ -77,73 +80,14 @@ local META = class.CreateTemplate("node")
 	parent = false | self,
 	code_start = number,
 	code_stop = number,
-	lua_code = any,
-	--
-	type_expression = any,
-	identifier = any,
-	identifiers_typesystem = any,
-	is_identifier = nil | boolean,
-	is_left_assignment = nil | boolean,
-	-- which of these a node has is told by its Type, the tokens and children are whatever the kind
-	-- of node has, a function has statements and a value does not
+	-- which tokens there are is told by the kind
 	tokens = any,
-	statements = any,
-	value = any,
-	left = any,
-	right = any,
-	expressions = any,
-	expression = any,
-	identifiers = any,
-	value_expression = any,
-	return_types = any,
-	body_type = any,
-	safe_navigation = any,
-	type_call = any,
-	spread = any,
-	key = any,
-	children = any,
-	RootStatement = any,
-	parameters = any,
-	data = any,
-	path = any,
-	import_expression = any,
-	require_expression = any,
-	self_call = any,
-	default = any,
-	default_comma = any,
-	key_expression = any,
-	then_expr = any,
-	else_expr = any,
-	condition = any,
-	tag = any,
-	props = any,
-	lua = any,
-	attribute = any,
-	is_compound_assignment = any,
-	expressions_typesystem = any,
-	imported = any,
-	data_import = any,
-	cache_imports_like_require = any,
-	imports = any,
-	-- set by the parser when the node needs it
-	standalone_letter = self | boolean | nil,
-	force_upvalue = boolean | nil,
-	teal_optional = boolean | nil,
 	modifiers = false | nil | List<|List<|Token|>|>,
-	-- the c declarations of the ffi definitions
-	fields = any,
-	strings = any,
-	specifiers = any,
-	declarators = any,
-	declarator = any,
-	attributes = any,
-	attribute_tokens = any,
-	default_expression = any,
-	bitfield_expression = any,
+	statements = nil | List<|Node|> | List<|List<|Node|>|>,
+	value = nil | false | Token | Node,
+	lua_code = nil | Node,
 }]]
 --[[#type META.@MetaTable = META]]
--- a node is one of the kinds of nodes, which are made from the constructors in all_nodes below
---[[#local type Node = deferred]]
 -- kinds that a field of another kind is, which are known when all of them are (see below Nodes)
 --[[#local type ValueNode = deferred]]
 --[[#local type BinaryOperatorNode = deferred]]
@@ -152,9 +96,9 @@ local META = class.CreateTemplate("node")
 --[[#local type TableKeyValueNode = deferred]]
 -- the emitter can't be imported as a type, as it is made of nodes
 --[[#local type NodeEmitter = {
-	EmitExpression = function=(any, Node)>(nil),
-	EmitStatement = function=(any, Node)>(nil),
-	Concat = function=(any)>(string),
+	EmitExpression = function=(self, Node)>(nil),
+	EmitStatement = function=(self, Node)>(nil),
+	Concat = function=(self)>(string),
 }]]
 local all_nodes = {
 	["sub_statement_table_expression_value"] = function()
@@ -402,8 +346,7 @@ local all_nodes = {
 			cache_imports_like_require = false--[[# as boolean]],
 			import_expression = false--[[# as boolean]],
 			type_call = false--[[# as boolean]],
-			data = false,
-			right = false,
+			data = false--[[# as false | string]],
 			expressions_typesystem = false--[[# as false | List<|Node|>]],
 			require_expression = false--[[# as boolean]],
 			left = false--[[# as Node]],
@@ -1149,7 +1092,7 @@ local all_nodes = {
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
 			imports = false--[[# as false | List<|CallNode|>]],
-			data_import = false,
+			data_import = false--[[# as boolean]],
 			statements = false--[[# as List<|Node|>]],
 			imported = false--[[# as false | Map<|string, Node | false|>]],
 			tokens = false,
@@ -2128,7 +2071,7 @@ function META:SetToken(key--[[#: string | number]], token--[[#: Token | List<|To
 	end
 
 	-- which keys a kind has is in its type, and this is any kind
-	(tokens--[[# as Map<|string, any|>]])[key] = token
+	(tokens--[[# as Map<|string | number, Token | List<|Token|> | false | nil|>]])[key] = token
 end
 
 -- whether it is written with a modifier: ref x or x <const>
@@ -2176,7 +2119,7 @@ function META.New(
 	environment--[[#: "typesystem" | "runtime"]],
 	code_start--[[#: number]],
 	code_stop--[[#: number]],
-	parent--[[#: any]]
+	parent--[[#: false | Node]]
 )--[[#: Nodes[kind] ]]
 	if not all_nodes[kind] then error(kind .. " is not a valid node", 2) end
 
@@ -2195,7 +2138,7 @@ end
 do
 	-- the code that a node was parsed from is not on the node, so a tree is plain data. It is kept for the root of
 	-- the tree, and for a node of other code that is put in a tree (the code that is parsed to translate teal)
-	local codes = setmetatable({}--[[# as Map<|any, Code|>]], {__mode = "k"})
+	local codes = setmetatable({}--[[# as Map<|META.@SelfArgument, Code|>]], {__mode = "k"})
 
 	function META:SetCode(code--[[#: Code]])
 		codes[self] = code
@@ -2352,11 +2295,11 @@ function META:GetLength()--[[#: number]]
 	return stop - start
 end
 
-function META:GetNodes()--[[#: List<|any|>]]
+function META:GetNodes()--[[#: List<|Node|>]]
 	local statements = self.statements
 
 	if self.Type == "statement_if" then
-		local flat--[[#: List<|any|>]] = {}
+		local flat--[[#: List<|Node|>]] = {}
 
 		for _, statements in ipairs(assert(statements)) do
 			for _, v in ipairs(statements) do
