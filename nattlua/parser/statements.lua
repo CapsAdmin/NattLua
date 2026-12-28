@@ -444,8 +444,13 @@ return function(META--[[#: ref any]])
 				local expressions = self:ParseMultipleValues(self.ParseTealExpression, 0)
 
 				for i, v in ipairs(node.left) do
-					v.type_expression = expressions[i]
-					v:SetToken(":", self:NewToken("symbol", ":"))
+					local type_expression = expressions[i]
+
+					-- local a, b: number is only a type for a
+					if type_expression then
+						v.type_expression = type_expression
+						v:SetToken(":", self:NewToken("symbol", ":"))
+					end
 				end
 			end
 		else

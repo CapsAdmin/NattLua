@@ -450,3 +450,6 @@ teal(
     type _G.count = nil
 ]]
 )
+
+-- a type is only given to the names that have one
+assert(not translate("local a, b: number = 1, 2"):find("b%s*:"))
