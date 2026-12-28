@@ -2051,7 +2051,9 @@ end]]
 -- read and written with GetToken and SetToken
 local empty_tokens = {}
 
-function META:GetToken(key--[[#: ref string | number]])
+-- self is a ref for the tokens to be the ones of the kind that it is called on, and says only what is read, as every
+-- kind of a Node is checked against it
+function META.GetToken(self--[[#: ref {tokens = any}]], key--[[#: ref string | number]])
 	return self.tokens[key]
 end
 
