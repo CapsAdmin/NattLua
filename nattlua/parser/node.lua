@@ -2285,8 +2285,10 @@ function META:Render(config--[[#: Partial<|import("~/nattlua/emitter/config.nlua
 	do
 		-- we have to do this because nattlua.emitter is not yet typed
 		-- so if it's hoisted the self/node.lua will fail
-		if _G.IMPORTS--[[# as false]] then
-			emitter = _G.IMPORTS["nattlua.emitter.emitter"]()
+		local imports = _G.IMPORTS--[[# as nil | Map<|string, function=()>(any)|>]]
+
+		if imports then
+			emitter = assert(imports["nattlua.emitter.emitter"])()
 		else
 			--[[#£ parser.dont_hoist_next_import = true]]
 
