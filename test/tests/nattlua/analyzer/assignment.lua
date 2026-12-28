@@ -301,3 +301,23 @@ analyze[[
     y = b()
     attest.equal(y.Type, "b")
 ]]
+-- the values of a call that gives one of several tuples start where the call is
+analyze[[
+    local function f(): (1, 2) | ("a", "b")
+        return _ as (1, 2) | ("a", "b")
+    end
+
+    local x, a, b = true, f()
+    attest.equal(x, true)
+    attest.equal(a, _ as 1 | "a")
+    attest.equal(b, _ as 2 | "b")
+    local c, d = f(), f()
+    attest.equal(c, _ as 1 | "a")
+    attest.equal(d, _ as 1 | "a")
+]]
+analyze[[
+    local function f(m: any | {F = function=(number)>(string)})
+        local a, b = m.F(1), m.F(2)
+        attest.equal(a, b)
+    end
+]]

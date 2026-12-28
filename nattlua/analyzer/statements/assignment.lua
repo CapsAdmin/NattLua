@@ -235,15 +235,15 @@ return {
 							-- unpack unions with tuples
 							-- ⦗false, string, 2⦘ | ⦗true, 1⦘ at first index would be true | false
 							local index = right_pos + i - 1
-							local val = obj:GetAtTupleIndex(index)
+							local val = obj:GetAtTupleIndex(i)
 
 							if val and val.Type == "union" then
-								val:SetTupleSourceUnion(obj, index)
+								val:SetTupleSourceUnion(obj, i)
 							end
 
 							right[index] = val or false
 
-							if source then tuple_sources[index] = {source = source, index = index} end
+							if source then tuple_sources[index] = {source = source, index = i} end
 						end
 					end
 				else
