@@ -649,6 +649,13 @@ function META:GetMinimumLength()--[[#: number]]
 
 	local len = #self.Data
 
+	-- the values of a tuple at the end come after the others, (number, string) in parentheses is only that
+	if self.Remainder then
+		local rest = self.Remainder:GetMinimumLength()
+
+		if rest > 0 then return len + rest end
+	end
+
 	for i = #self.Data, 1, -1 do
 		local obj = self.Data[i]--[[# as TBaseType]]
 

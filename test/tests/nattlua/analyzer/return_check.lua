@@ -132,3 +132,32 @@ analyze[[
     local function c(): (number, any) return 1 end
     local function d(): number, (string, boolean) return 1, "x", true end
 ]]
+-- and so are the function types that have them
+for _, signature in ipairs({"number, string", "(number, string)"}) do
+	analyze(
+		"local f: function=()>(" .. signature .. ") = function(): number return 1 end",
+		"does not match"
+	)
+	analyze(
+		"local f: function=(" .. signature .. ")>() = function(x: number, y: boolean) end",
+		"does not match"
+	)
+	analyze("local f: function=()>(" .. signature .. ") = function(): " .. signature .. " return 1, 'x' end")
+	-- a function that takes less ignores the rest
+	analyze("local f: function=(" .. signature .. ")>() = function(x: number) end")
+end
+
+analyze(
+	"local f: function=()>(number) = function(): (number, string) return 1, 'x' end",
+	"does not match"
+)
+analyze(
+	[[
+    local function f<|a: any, b: any|>: ((number, number), (number, string))
+        return a, b
+    end
+
+    local type a, b = f<|("x", 2), (1, "y")|>
+]],
+	"return #1: %(\"x\", 2%) does not match %(number, number%)"
+)

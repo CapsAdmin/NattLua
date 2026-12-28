@@ -1200,7 +1200,19 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 
 		if current_environment.IsTypesystem(self) then
 			-- in the typesystem we must not unpack tuples when checking
-			local new_tup, err = output:SubsetWithoutExpansionOrFallbackWithTuple(output_signature)
+			local expected = output_signature
+
+			-- several values are the ones of what is in the parentheses of (number, string), one can be all of it
+			if types[2] and expected.Type == "tuple" then
+				local only = not expected.Data[1] and expected.Remainder or
+					not expected.Data[2] and
+					not expected.Remainder and
+					expected.Data[1]
+
+				if only and only.Type == "tuple" and not only.Repeat then expected = only end
+			end
+
+			local new_tup, err = output:SubsetWithoutExpansionOrFallbackWithTuple(expected)
 
 			if err then
 				for i, v in ipairs(err) do
