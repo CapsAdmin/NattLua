@@ -28,7 +28,14 @@ local META = class.CreateTemplate("analyzer")
 	statement = nil | Node,
 }]]
 --[[#local type ConstantWarning = {msg = any, node = Node, key = any}]]
---[[#local type CallFrame = {obj = TFunction, call_node = nil | Node, scope = LexicalScope, input = TTuple | nil}]]
+--[[#local type CallFrame = {
+	obj = TFunction,
+	call_node = nil | Node,
+	scope = LexicalScope,
+	input = TTuple | nil,
+	-- pushed by the call of a union for one of its functions, which is not called yet
+	of_union_call = boolean,
+}]]
 --[[#local type BreakState = {
 	break_scope = LexicalScope,
 	loop_scope = LexicalScope | nil,

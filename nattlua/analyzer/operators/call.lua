@@ -164,6 +164,8 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 			local recursively_called = call_stack.PushCallFrame(analyzer, obj, call_node, nil, input)
 
 			if recursively_called then return recursively_called end
+
+			assert(call_stack.GetCallFrame(analyzer)).of_union_call = true
 		end
 
 		local arguments = needs_input_copy(obj) and input:Copy() or input
@@ -177,8 +179,9 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 			if val.Type == "tuple" and val:HasOneValue() then
 				local only = val:GetData()[1]
 
-				-- a function that gives one of several tuples still does as one of the results
-				if only and only.Type == "union" then
+				-- a function that gives one of several tuples, or that is declared to give several values, still does as one
+				-- of the results
+				if only and (only.Type == "union" or only.Type == "tuple") then
 					result = only
 				else
 					result, err = (val--[[# as TTuple]]):GetFirstValue()

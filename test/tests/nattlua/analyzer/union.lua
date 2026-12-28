@@ -244,3 +244,46 @@ test("a table from one side of or that is the same as one from the other is not 
 	equal(2, variables.GetLocalOrGlobalValue(analyzer, LString("c")):GetCardinality())
 	equal(2, variables.GetLocalOrGlobalValue(analyzer, LString("d")):GetCardinality())
 end)
+-- the values that a function of a union is declared to give stay together
+analyze[[
+	local a = function(x: any): (boolean, ...any)
+		return _ as boolean, _ as any
+	end
+	local b = _ as function=(x: any)>((true, number) | (false, string))
+	local either = _ as boolean and a or b
+	local ok, res = either(1)
+	attest.equal(ok, _ as boolean)
+
+	if ok then
+		attest.equal(res, _ as any | number)
+	else
+		attest.equal(res, _ as any | string)
+	end
+]]
+-- a function of a union that was called before gives what it is known to give, it is not a call in itself
+analyze[[
+	local a = function(x: number)
+		if _ as boolean then return true, 1 end
+
+		return false, "a"
+	end
+	local b = function(x: number)
+		if _ as boolean then return true, 2 end
+
+		return false, "b"
+	end
+	a(1)
+	b(1)
+	local either = _ as boolean and a or b
+
+	for _ = 1, 2 do
+		local ok, res = either(1)
+		attest.equal(ok, _ as boolean)
+
+		if ok then
+			attest.equal(res, _ as 1 | 2)
+		else
+			attest.equal(res, _ as "a" | "b")
+		end
+	end
+]]

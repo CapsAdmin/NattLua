@@ -40,12 +40,15 @@ do
 			obj
 	end
 
-	-- whether the body of the function is being analyzed, by a call that is on the stack
+	-- whether the body of the function is being analyzed, by a call that is on the stack. The frame that a call of a union
+	-- has for the function is there before it is called
 	function call_stack.IsBeingCalled(self--[[#: Analyzer]], obj--[[#: TypeObject]])--[[#: boolean]]
 		local function_key = get_function_key(obj)
 
 		for _, frame in ipairs(call_stack.GetCallStack(self)) do
-			if get_function_key(frame.obj) == function_key then return true end
+			if not frame.of_union_call and get_function_key(frame.obj) == function_key then
+				return true
+			end
 		end
 
 		return false
@@ -147,6 +150,7 @@ do
 			call_node = call_node,
 			scope = scopes.GetScope(self),
 			input = input,
+			of_union_call = false--[[# as boolean]],
 		}
 
 		if call_node then self.call_stack_map[call_node] = val end
