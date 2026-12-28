@@ -100,7 +100,7 @@ do
 		types[len + 1] = obj
 	end
 
-	function node_results.GetAssociatedTypes(self--[[#: Analyzer]], node--[[#: Node | Token]])--[[#: List<|TypeObject|>]]
+	function node_results.GetAssociatedTypes(self--[[#: Analyzer]], node--[[#: Node | Token]])--[[#: List<|TypeObject | TUpvalue|>]]
 		local types = self.node_types[node]
 
 		if not types then return no_types end
@@ -110,12 +110,21 @@ do
 		return types
 	end
 
+	-- a name also has its variable among its types, which is not a type
 	function node_results.GetLastAssociatedType(self--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeObject | nil]]
 		local types = self.node_types[node]
 
-		if not types or types.Type then return types or nil end
+		if not types then return nil end
 
-		return types[#types]
+		if types.Type then return types.Type ~= "upvalue" and types or nil end
+
+		for i = #types, 1, -1 do
+			local obj = types[i]
+
+			if obj.Type ~= "upvalue" then return obj end
+		end
+
+		return nil
 	end
 end
 
