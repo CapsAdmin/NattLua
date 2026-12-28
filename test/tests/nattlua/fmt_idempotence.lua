@@ -151,6 +151,64 @@ do -- ternaries
 	]]
 end
 
+do -- a list that starts with a line comment is broken over lines
+	local function formatted(code, expected, path)
+		equal(idempotent(code, path), expected .. "\n", 2)
+		equal(idempotent(expected, path), expected .. "\n", 2)
+	end
+
+	-- calls
+	formatted("f(\n-- c\na, b)", "f(\n\t-- c\n\ta,\n\tb\n)")
+	formatted("f(\n-- c\n-- d\na)", "f(\n\t-- c\n\t-- d\n\ta\n)")
+	formatted("f(\n--[[ c ]] -- d\na)", "f(\n\t--[[ c ]] -- d\n\ta\n)")
+	formatted("f( -- c\na, b)", "f( -- c\n\ta,\n\tb\n)")
+	formatted(
+		"f(\n-- c\n(a or b), g(\n-- d\nc))",
+		"f(\n\t-- c\n\t(a or b),\n\tg(\n\t\t-- d\n\t\tc\n\t)\n)"
+	)
+	formatted("f(\n-- c\n[[x]])", "f(\n\t-- c\n\t[[x]]\n)")
+	formatted("f(\n-- c\n{a = 1})", "f(\n\t-- c\n\t{a = 1}\n)")
+	formatted(
+		"f(\n-- c\na, function() return 1 end)",
+		"f(\n\t-- c\n\ta,\n\tfunction()\n\t\treturn 1\n\tend\n)"
+	)
+	-- calls without parentheses in the code
+	formatted("f -- c\n'x'", "f( -- c\n\t\"x\"\n)")
+	formatted("f -- c\n[[x]]", "f -- c\n[[x]]")
+	idempotent("do f'" .. ("x"):rep(200) .. "' end")
+	-- there is no first element, or the comment is after the last one
+	formatted("f(\n-- c\n)", "f( -- c\n)")
+	formatted("f(a\n-- c\n)", "f(a -- c\n)")
+	-- parameters
+	formatted(
+		"local function f(\n-- c\na, b) end",
+		"local function f(\n\t-- c\n\ta,\n\tb\n) end"
+	)
+	formatted(
+		"local f = function(\n-- c\na--[[#: number]], ...) end",
+		"local f = function(\n\t-- c\n\ta--[[#: number]],\n\t...\n) end"
+	)
+	-- function types and what they return
+	formatted(
+		"local type F = function=(\n-- c\nnumber, string)>(nil)",
+		"local type F = function=(\n\t-- c\n\tnumber,\n\tstring\n)>(nil)",
+		"test.nlua"
+	)
+	formatted(
+		"local type F = function=(\n-- c\na: number, b: string)>(\n-- d\nnumber, string)",
+		"local type F = function=(\n\t-- c\n\ta: number,\n\tb: string\n)>(\n\t-- d\n\tnumber,\n\tstring\n)",
+		"test.nlua"
+	)
+	formatted(
+		"--[[#local type F = function=(\n-- c\na: number)>(\n-- d\nnumber)]]",
+		"--[[#local type F = function=(\n\t-- c\n\ta: number\n)>(\n\t-- d\n\tnumber\n)]]"
+	)
+	-- a comment that is stripped does not break the list
+	local config = helper.GetConfig()
+	config.emitter.strip_comments = true
+	equal(helper.Format("f(\n-- c\na, b)", "test.lua", config), "f(a, b)")
+end
+
 do -- the length of a node is measured by emitting it, and that must not change what is emitted
 	local code = [[
 		local function f(a, b)

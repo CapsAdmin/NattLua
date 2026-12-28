@@ -56,6 +56,8 @@ return function()
 	--[[#type META.@SelfArgument.emitting_function_signature = boolean | nil]]
 	--[[#type META.@SelfArgument.measuring_flat = boolean | nil]]
 	--[[#type META.@SelfArgument.flat_lengths = Map<|Node, number|> | nil]]
+	-- the nodes in flat_lengths that have a line comment before their first token
+	--[[#type META.@SelfArgument.leading_line_comments = Map<|Node, true|> | nil]]
 
 	do
 		local no_types = {}
@@ -356,8 +358,12 @@ return function()
 									if not val:find("^%s+") then
 										local found_newline = false
 
-										for i = start, 1, -1 do
-											if (whitespace[i]--[[# as Token]]):GetValueString():find("\n") then
+										for i = start - 1, 1, -1 do
+											local before = whitespace[i]--[[# as Token]]
+
+											if before.type == "multiline_comment" then break end
+
+											if before:GetValueString():find("\n") then
 												found_newline = true
 
 												break
@@ -366,6 +372,9 @@ return function()
 
 										if not found_newline then
 											self.i = i + 1
+											self:Emit(" ")
+										elseif i == self.i - 1 and i ~= self.comment_type_opener then
+											-- it is after code on the same line, so it looks like the case above the next time
 											self:Emit(" ")
 										end
 
@@ -481,10 +490,53 @@ return function()
 			local length = node:GetLength()
 
 			-- a line break and the indent after it is a space
-			if text then length = #text:gsub("%s*\n%s*", " ") end
+			if text then
+				length = #text:gsub("%s*\n%s*", " ")
+				local _, dashes = text:find("^%s*%-%-")
+
+				while dashes do
+					local _, stop = text:find("^%[(=*)%[.-%]%1%]", dashes + 1)
+
+					if not stop then
+						local commented = self.leading_line_comments or {}
+						self.leading_line_comments = commented
+						commented[node] = true
+
+						break
+					end
+
+					_, dashes = text:find("^%s*%-%-", stop + 1)
+				end
+			end
 
 			cache[node] = length
 			return length
+		end
+
+		-- the rest of the line is the comment, so the list has to continue on the next one
+		function META:HasLeadingLineComment(tbl--[[#: List<|Node|>]])--[[#: boolean]]
+			if self.config.pretty_print ~= true or self.measuring_flat then return false end
+
+			local first = tbl[1]
+
+			if not first then return false end
+
+			-- the name of a: number is not in the flat length
+			if first.identifier then
+				if first.identifier:HasWhitespace() then
+					for _, wtoken in ipairs(first.identifier:GetWhitespace()) do
+						if wtoken.type == "line_comment" and self:ShouldEmitComment(wtoken) then
+							return true
+						end
+					end
+				end
+
+				return false
+			end
+
+			self:GetFlatLength(first)
+			local commented = self.leading_line_comments
+			return commented ~= nil and commented[first] == true
 		end
 
 		-- what a node is emitted as, on one line and without changing what is emitted, or nil if it can not
@@ -1144,6 +1196,8 @@ return function()
 				return self.config.omit_parentheses_for_single_table_call == true
 			end
 
+			if self:HasLeadingLineComment(node.expressions) then return false end
+
 			if self:ShouldLineBreakNode(expression) then return true end
 
 			local start
@@ -1210,15 +1264,25 @@ return function()
 
 		local newlines = self:ShouldBreakExpressionList(node.expressions)
 
-		if multiline_string then newlines = false end
-
 		local last = node.expressions[#node.expressions]
 
-		if last and last.Type == "expression_function" and #node.expressions < 4 then
+		if
+			multiline_string or
+			(
+				last and
+				last.Type == "expression_function" and
+				#node.expressions < 4
+			)
+		then
+			newlines = self:HasLeadingLineComment(node.expressions)
+		end
+
+		-- there are no parentheses to break the line after
+		if not call_open and (multiline_string or not self.config.force_parenthesis) then
 			newlines = false
 		end
 
-		if node:GetToken("call(") and not omit_call_parentheses and newlines then
+		if newlines and not omit_call_parentheses then
 			self:Indent()
 			self:Whitespace("\n")
 			self:Whitespace("\t")
@@ -2168,6 +2232,8 @@ return function()
 		if #tbl == 0 then return false end
 
 		if self.measuring_flat then return false end
+
+		if self:HasLeadingLineComment(tbl) then return true end
 
 		-- the nodes with what is between them, which is ", "
 		local length = (#tbl - 1) * 2
