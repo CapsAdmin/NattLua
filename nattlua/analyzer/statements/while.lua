@@ -28,7 +28,7 @@ end
 -- The loop can go around again (a break that might not happen, or a condition that might be true again), and only
 -- the first time was analyzed. What the next times do is analyzed once more with what they write widened, like a
 -- loop with a condition that is not known, so that a counter or a list that is added to is not what one time made it
-local function analyze_next_times(self--[[#: Analyzer]], statement--[[#: Node]], loop_scope--[[#: any]])
+local function analyze_next_times(self--[[#: Analyzer]], statement--[[#: Node]], loop_scope--[[#: any]], condition--[[#: Node | nil]])
 	local pass_position = loop_scope.pass_position
 	scopes.StartNextPass(self, loop_scope)
 	-- the next times might not happen
@@ -36,8 +36,23 @@ local function analyze_next_times(self--[[#: Analyzer]], statement--[[#: Node]],
 	scope:SetLoopScope(true)
 	scope.AnyNumberOfTimes = true
 	analyzer_state.PushUncertainLoop(self, scope)
-	clear_unreachable(self, statement.statements)
-	control_flow.AnalyzeStatements(self, statement.statements)
+	local again = true
+
+	-- what a while loop checks before each time is so in it, node in while node do node = node.parent end
+	if condition then
+		local refined = self.narrowing:BeginExpression(self, condition)
+		again = not self:AnalyzeConditionalExpression(condition):IsCertainlyFalse()
+
+		if again and refined then
+			self.narrowing:ApplyCondition(self, refined, "while", true, false)
+		end
+	end
+
+	if again then
+		clear_unreachable(self, statement.statements)
+		control_flow.AnalyzeStatements(self, statement.statements)
+	end
+
 	analyzer_state.PopUncertainLoop(self)
 	control_flow.PopConditionalScope(self)
 	-- the condition of a repeat loop, which is analyzed after this, has the locals of the body
@@ -129,7 +144,7 @@ return {
 					end
 
 					if count == 1 and not loop_scope.AnyNumberOfTimes then
-					analyze_next_times(self, statement, loop_scope)
+					analyze_next_times(self, statement, loop_scope, statement.expression)
 				end
 
 					break
@@ -174,7 +189,7 @@ return {
 
 						if self._continue_ then self._continue_ = nil end
 					else
-						analyze_next_times(self, statement, loop_scope)
+						analyze_next_times(self, statement, loop_scope, statement.expression)
 					end
 				end
 
@@ -194,7 +209,9 @@ return {
 
 				-- what the loop does after the iterations it was followed for is what it does any number of times, a
 				-- break in it can still end it
-				if not loop_scope.AnyNumberOfTimes then analyze_next_times(self, statement, loop_scope) end
+				if not loop_scope.AnyNumberOfTimes then
+					analyze_next_times(self, statement, loop_scope, statement.expression)
+				end
 
 				gave_up = true
 			end

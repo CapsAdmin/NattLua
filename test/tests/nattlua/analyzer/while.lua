@@ -240,3 +240,29 @@ test("the condition of a loop is constant when it is for every time the loop is 
 		g(1)
 	]], 0)
 end)
+
+-- the condition is true each time around, also when what it is about was written to in the loop
+analyze[[
+	local type Node = {name = nil | string, parent = false | self}
+	local function visit(start: Node)
+		local node = start
+		while node do
+			attest.equal(node.name, _ as nil | string)
+			node = node.parent
+		end
+	end
+	local function find(start: Node): string | nil
+		local node = start
+		while node do
+			if node.name then return node.name end
+			node = node.parent
+		end
+	end
+	local function broken(start: Node)
+		local node = start
+		while node do
+			if math.random() > 0.5 then break end
+			node = node.parent
+		end
+	end
+]]
