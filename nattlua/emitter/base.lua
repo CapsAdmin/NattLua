@@ -40,7 +40,7 @@ return function()
 	--[[#type META.@SelfArgument.config = EmitterSettings]]
 	--[[#type META.@SelfArgument.last_non_space_index = false | number]]
 	--[[#type META.@SelfArgument.last_newline_index = false | number]]
-	--[[#type META.@SelfArgument.force_newlines = false | List<|boolean|>]]
+	--[[#type META.@SelfArgument.force_newlines = List<|boolean|>]]
 	--[[#type META.@SelfArgument.during_comment_type = false | number]]
 	-- where the --[[# that was written last is, in out
 	--[[#type META.@SelfArgument.comment_type_opener = false | number]]
@@ -456,38 +456,17 @@ return function()
 	do -- newline breaking
 		do
 			function META:PushForcedLineBreaking(b--[[#: boolean]])
-				self.force_newlines = self.force_newlines or {}
 				table.insert(self.force_newlines, b)
 			end
 
 			function META:PopForcedLineBreaking()
-				table.remove(assert(self.force_newlines))
+				table.remove(self.force_newlines)
 			end
 
 			function META:IsLineBreaking()
-				if self.force_newlines then return self.force_newlines[#self.force_newlines] end
+				return self.force_newlines[#self.force_newlines]
 			end
 		end
-
-		-- the state that emitting a node to measure it must not change
-		local MEASURE_STATE = {
-			"out",
-			"i",
-			"level",
-			"force_newlines",
-			"last_non_space_index",
-			"last_indent_index",
-			"last_newline_index",
-			"tracking_indents",
-			"toggled_indents",
-			"inside_call_expression",
-			"is_call_expression",
-			"OnEmitStatement",
-			"pre_toggle_level",
-			"emitting_function_signature",
-			"during_comment_type",
-			"comment_type_opener",
-		}
 
 		-- how long a node is when it is emitted on one line, which is only about the node and not about how
 		-- it was written, so that the code that is emitted is the same when it is emitted again
@@ -510,18 +489,30 @@ return function()
 
 		-- what a node is emitted as, on one line and without changing what is emitted, or nil if it can not
 		function META:EmitOnOneLine(node--[[#: Node]])--[[#: string | nil]]
-			local saved = {}
-
-			for _, key in ipairs(MEASURE_STATE) do
-				saved[key] = (self--[[# as any]])[key]
-			end
-
-			local saved_done = self.done
-			local saved_loop_nodes = self.loop_nodes
-			local saved_flat = self.measuring_flat
-			;(self--[[# as any]]).out = {}
+			local saved = {
+				out = self.out,
+				i = self.i,
+				level = self.level,
+				force_newlines = self.force_newlines,
+				last_non_space_index = self.last_non_space_index,
+				last_indent_index = self.last_indent_index,
+				last_newline_index = self.last_newline_index,
+				tracking_indents = self.tracking_indents,
+				toggled_indents = self.toggled_indents,
+				inside_call_expression = self.inside_call_expression,
+				is_call_expression = self.is_call_expression,
+				OnEmitStatement = self.OnEmitStatement,
+				pre_toggle_level = self.pre_toggle_level,
+				emitting_function_signature = self.emitting_function_signature,
+				during_comment_type = self.during_comment_type,
+				comment_type_opener = self.comment_type_opener,
+				done = self.done,
+				loop_nodes = self.loop_nodes,
+				measuring_flat = self.measuring_flat,
+			}
+			self.out = {}
 			self.i = 1
-			self.force_newlines = false
+			self.force_newlines = {}
 			self.OnEmitStatement = false
 			self.measuring_flat = true
 
@@ -544,7 +535,7 @@ return function()
 					elseif node.Type == "sub_statement_table_index_value" then
 						if node.spread then error("not measured") end
 
-						self:EmitExpression(node.value_expression)
+						self:EmitExpression(assert(node.value_expression))
 					else
 						self:EmitExpression(node)
 					end
@@ -552,13 +543,25 @@ return function()
 			)--[[# as boolean]]
 			local text = self:Concat()
 
-			for _, key in ipairs(MEASURE_STATE) do
-				(self--[[# as any]])[key] = saved[key]
-			end
-
-			self.done = saved_done
-			self.loop_nodes = saved_loop_nodes
-			self.measuring_flat = saved_flat
+			self.out = saved.out
+			self.i = saved.i
+			self.level = saved.level
+			self.force_newlines = saved.force_newlines
+			self.last_non_space_index = saved.last_non_space_index
+			self.last_indent_index = saved.last_indent_index
+			self.last_newline_index = saved.last_newline_index
+			self.tracking_indents = saved.tracking_indents
+			self.toggled_indents = saved.toggled_indents
+			self.inside_call_expression = saved.inside_call_expression
+			self.is_call_expression = saved.is_call_expression
+			self.OnEmitStatement = saved.OnEmitStatement
+			self.pre_toggle_level = saved.pre_toggle_level
+			self.emitting_function_signature = saved.emitting_function_signature
+			self.during_comment_type = saved.during_comment_type
+			self.comment_type_opener = saved.comment_type_opener
+			self.done = saved.done
+			self.loop_nodes = saved.loop_nodes
+			self.measuring_flat = saved.measuring_flat
 
 			if not ok then return nil end
 
@@ -1299,14 +1302,7 @@ return function()
 		end
 
 		function META:EmitLocalFunction(node--[[#: Nodes["statement_local_function"] ]])
-			local const = node:GetToken("const")
-
-			if const then
-				self:EmitToken(const)
-			else
-				self:EmitToken(node:GetToken("local"))
-			end
-
+			self:EmitToken(assert(node:GetToken("const") or node:GetToken("local")))
 			self:Whitespace(" ")
 			self:EmitToken(node:GetToken("function"))
 			self:Whitespace(" ")
@@ -1389,19 +1385,17 @@ return function()
 			elseif node:GetToken("|") then
 				self:EmitNonSpace("|")
 
-				if node.parameters and #node.parameters > 0 then
-					for i, param in ipairs(node.parameters) do
-						if i > 1 then self:EmitNonSpace(",") end
+				for i, param in ipairs(node.parameters) do
+					if i > 1 then self:EmitNonSpace(",") end
 
-						self:EmitExpression(param)
-					end
+					self:EmitExpression(param)
 				end
 
 				self:EmitNonSpace("|")
 			else
-				if node.parameters and #node.parameters > 0 then
-					self:EmitExpression(node.parameters[1])
-				end
+				local param = node.parameters[1]
+
+				if param then self:EmitExpression(param) end
 			end
 
 			self:EmitToken(node:GetToken("->"))
@@ -1461,7 +1455,7 @@ return function()
 			local ok = self:StartEmittingInvalidLuaCode()
 			self:EmitToken(colon)
 			self:Whitespace(" ")
-			self:EmitTypeExpression(node.type_expression)
+			self:EmitTypeExpression(assert(node.type_expression))
 			self:StopEmittingInvalidLuaCode(ok)
 		end
 
@@ -1480,7 +1474,7 @@ return function()
 			local ok = self:StartEmittingInvalidLuaCode()
 			self:EmitToken(colon)
 			self:Whitespace(" ")
-			self:EmitTypeExpression(node.type_expression)
+			self:EmitTypeExpression(assert(node.type_expression))
 			self:StopEmittingInvalidLuaCode(ok)
 		end
 
@@ -1564,7 +1558,7 @@ return function()
 							self:EmitExpression(node.spread.expression)
 						end
 					else
-						self:EmitExpression(node.value_expression)
+						self:EmitExpression(assert(node.value_expression))
 					end
 				elseif node.Type == "sub_statement_table_key_value" then
 					if self.config.omit_invalid_code and tree.spread and not during_spread then
@@ -2387,7 +2381,7 @@ return function()
 							self:EmitToken(node.spread:GetToken("..."))
 							self:EmitExpression(node.spread.expression)
 						else
-							self:EmitTypeExpression(node.value_expression)
+							self:EmitTypeExpression(assert(node.value_expression))
 						end
 					elseif node.Type == "sub_statement_table_key_value" then
 						local readonly = node:GetToken("readonly")
@@ -2399,7 +2393,7 @@ return function()
 
 						self:EmitToken(node:GetToken("identifier"))
 						self:Whitespace(" ")
-						self:EmitToken(node:GetToken("="))
+						self:EmitToken(assert(node:GetToken("=")))
 						self:Whitespace(" ")
 						self:EmitTypeExpression(node.value_expression)
 					elseif node.Type == "sub_statement_table_expression_value" then
@@ -2675,13 +2669,16 @@ return function()
 		end
 
 		function META:EmitImportExpression(node--[[#: Nodes["expression_postfix_call"] ]])
+			local callee = node.left
+			assert(callee.Type == "expression_value", "import is called by its name")
+
 			if not node.path or self.config.skip_import then
-				self:EmitToken(node.left.value)
+				self:EmitToken(callee.value)
 			else
-				self:EmitToken(node.left.value, "IMPORTS['" .. node.key .. "']")
+				self:EmitToken(callee.value, "IMPORTS['" .. assert(node.key) .. "']")
 			end
 
-			if node.left.value.sub_type ~= "loadfile" or not node.path then
+			if callee.value.sub_type ~= "loadfile" or not node.path then
 				local call_open = node:GetToken("call(")
 
 				if call_open then
@@ -2726,10 +2723,10 @@ return function()
 				if prop.Type == "expression_table_spread" then
 					if not line_break then self:Whitespace(" ") end
 
-					self:EmitToken(prop:GetToken("{"))
+					self:EmitToken(assert(prop:GetToken("{")))
 					self:EmitToken(prop:GetToken("..."))
 					self:EmitExpression(prop.expression)
-					self:EmitToken(prop:GetToken("}"))
+					self:EmitToken(assert(prop:GetToken("}")))
 				else
 					if not line_break then self:Whitespace(" ") end
 
@@ -2805,10 +2802,10 @@ return function()
 			for i, prop in ipairs(node.props) do
 				if prop.Type == "expression_table_spread" then
 					self:Whitespace(" ")
-					self:EmitToken(prop:GetToken("{"))
+					self:EmitToken(assert(prop:GetToken("{")))
 					self:EmitToken(prop:GetToken("..."))
 					self:EmitExpression(prop.expression)
-					self:EmitToken(prop:GetToken("}"))
+					self:EmitToken(assert(prop:GetToken("}")))
 				else
 					self:Whitespace(" ")
 					self:EmitToken(prop:GetToken("identifier"), "{k=")
@@ -2895,7 +2892,7 @@ return function()
 				i = 1,
 				config = settings,
 				last_non_space_index = false,
-				force_newlines = false,
+				force_newlines = {},
 				during_comment_type = false,
 				comment_type_opener = false,
 				during_comment_type = false,
