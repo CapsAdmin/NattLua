@@ -3228,3 +3228,24 @@ analyze[[
         attest.equal(n and n.Type, _ as "a" | nil)
     end
 ]]
+
+-- a method that may have been replaced on the instance is the one of the class when it was not
+analyze[[
+	local META = {}
+	META.__index = META
+
+	function META:Foo(): 1
+		return 1
+	end
+
+	local obj = setmetatable({}, META)
+
+	if _ as boolean then obj.Foo = function(self: any): 2
+		return 2
+	end end
+
+	attest.equal(obj:Foo(), _ as 1 | 2)
+	obj.Foo = nil
+	attest.equal(obj:Foo(), 1)
+	attest.equal(rawget(obj, "Foo"), nil)
+]]

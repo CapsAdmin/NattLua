@@ -88,6 +88,38 @@ local function is_narrowed_in(tbl--[[#: TTable]], key--[[#: TypeObject]], scope-
 	return false
 end
 
+-- a field that was written where it is not known if it was, like a method that is replaced in an if, is what __index has
+-- when it was not
+local function fall_back_to_index(
+	analyzer--[[#: Analyzer]],
+	self--[[#: TTable]],
+	key--[[#: TypeObject]],
+	val--[[#: TypeObject]]
+)--[[#: TypeObject]]
+	if not val:IsCertainlyNil() and not (val.Type == "union" and val:CanBeNil()) then
+		return val
+	end
+
+	local meta = self:GetMetaTable()
+	local index = meta and meta.Type == "table" and meta:Get(LString("__index"))
+
+	if not index or index.Type ~= "table" or index == self then return val end
+
+	index = index:GetContract() or index
+
+	if index.Type ~= "table" or not index:HasKey(key) then return val end
+
+	local inherited = index_operator.IndexOperator(analyzer, index, key)
+
+	if not inherited then return val end
+
+	if val:IsCertainlyNil() then return inherited end
+
+	val = val:Copy()
+	val:RemoveType(Nil())
+	return Union({val, inherited})
+end
+
 local function index_table(
 	analyzer--[[#: Analyzer]],
 	self--[[#: TTable]],
@@ -328,6 +360,8 @@ local function index_table(
 	end
 
 	if val then
+		if not raw then val = fall_back_to_index(analyzer, self, key, val) end
+
 		return type_values.ValueOfDeclaredType(analyzer, val)
 	end
 
