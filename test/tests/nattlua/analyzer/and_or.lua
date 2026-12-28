@@ -144,3 +144,23 @@ analyze[[
 
     if r then attest.equal(r, _ as {x = number}) end
 ]]
+analyze[[
+    -- the right side of a and b or a is only reached when a is false if b is always true, whatever kind of expression it is
+    local type R = {[number] = any}
+    local declared: function=(string)>(R)
+    local function plain(s: string): R return {s} end
+    local function maybe(s: string | nil) return s end
+
+    local function f(a: string | R, r: R)
+        attest.equal(type(a) == "string" and declared(a) or a, _ as R)
+        attest.equal(type(a) == "string" and plain(a) or a, _ as R)
+        attest.equal(type(a) == "string" and r or a, _ as R)
+        attest.equal(type(a) == "string" and {1} or a, _ as R | {1})
+        attest.equal(type(a) == "string" and (a .. "a") or a, _ as R | string)
+    end
+
+    local function g(a: string | nil)
+        attest.equal(a and maybe(a) or a, _ as string | nil)
+        attest.superset_of(_ as number | nil, a and #a or a)
+    end
+]]

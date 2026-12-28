@@ -1420,23 +1420,32 @@ local function unmodeled(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: N
 	end
 end
 
--- what is not modeled of an expression says what the value the analysis gave of it says, a number is never false
-local function by_value(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]])--[[#: Refinement, Refinement]]
+-- what the value the analysis gave of an expression says of when it is true (t) and false (f), a number is never false.
+-- Gives whether it says something
+local function apply_value(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], t--[[#: Refinement]], f--[[#: Refinement]])--[[#: boolean]]
 	local value = ctx.value and not ctx.bindings and ctx.value(analyzer, node)
 
 	if value and value.Type == "tuple" then value = value:GetWithNumber(1) end
 
-	if value and (value:IsCertainlyTrue() or value:IsCertainlyFalse()) then
-		local unreachable = copy(env)
-		unreachable[UNREACHABLE] = Union()
+	if not value then return false end
 
-		if value:IsCertainlyTrue() then return copy(env), unreachable end
-
-		return unreachable, copy(env)
+	if value:IsCertainlyTrue() then
+		f[UNREACHABLE] = Union()
+		return true
+	elseif value:IsCertainlyFalse() then
+		t[UNREACHABLE] = Union()
+		return true
 	end
 
-	unmodeled(analyzer, ctx, node)
-	return copy(env), copy(env)
+	return false
+end
+
+local function by_value(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]])--[[#: Refinement, Refinement]]
+	local t, f = copy(env), copy(env)
+
+	if not apply_value(analyzer, ctx, node, t, f) then unmodeled(analyzer, ctx, node) end
+
+	return t, f
 end
 
 -- what the condition says when it is true and when it is false, as refinements over env. What is not known of a part
@@ -1502,10 +1511,20 @@ refine_condition = function(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#
 		return unreachable, copy(env)
 	end
 
+	if node.Type == "expression_table" or node.Type == "expression_function" then
+		local unreachable = copy(env)
+		unreachable[UNREACHABLE] = Union()
+		return copy(env), unreachable
+	end
+
 	if node.Type == "expression_postfix_call" then
 		local t, f = call(analyzer, ctx, node, env)
 
-		if t and f then return t, f end
+		if t and f then
+			-- what the body returns can be a value that is always true, like {...}
+			apply_value(analyzer, ctx, node, t, f)
+			return t, f
+		end
 
 		-- a call that gives what it is given (attest.equal(x, T)) is true when what it is given is
 		local given = given_argument(analyzer, ctx, node)
@@ -1522,8 +1541,14 @@ refine_condition = function(analyzer--[[#: any]], ctx--[[#: Context]], node--[[#
 		if obj then
 			local union = Union(members(obj))
 			local t, f = copy(env), copy(env)
-			narrow(ctx, t, path, union:GetTruthy():Simplify())
-			narrow(ctx, f, path, union:GetFalsy():Simplify())
+			local truthy, falsy = union:GetTruthy(), union:GetFalsy()
+			narrow(ctx, t, path, truthy:Simplify())
+			narrow(ctx, f, path, falsy:Simplify())
+
+			if truthy:IsEmpty() then t[UNREACHABLE] = Union() end
+
+			if falsy:IsEmpty() then f[UNREACHABLE] = Union() end
+
 			local alias = not path.parent and not ctx.bindings and ctx.aliases and ctx.aliases[path.upvalue]
 
 			if alias then
@@ -1565,6 +1590,8 @@ function M.CollectValueNodes(analyzer--[[#: any]], node--[[#: any]], out--[[#: M
 		M.CollectValueNodes(analyzer, node.left, out)
 		M.CollectValueNodes(analyzer, node.right, out)
 	elseif node.Type == "expression_prefix_operator" then
+		if node.value.sub_type ~= "not" then out[node] = false end
+
 		M.CollectValueNodes(analyzer, node.right, out)
 	elseif node.Type == "expression_postfix_call" then
 		out[node.left] = false
