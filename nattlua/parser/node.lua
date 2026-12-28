@@ -2128,24 +2128,24 @@ function META.GetKinds()--[[#: List<|NodeKind|>]]
 end
 
 function META.New(
-	type--[[#: ref NodeKind]],
+	kind--[[#: ref NodeKind]],
 	environment--[[#: "typesystem" | "runtime"]],
 	code_start--[[#: number]],
 	code_stop--[[#: number]],
 	parent--[[#: any]]
-)--[[#: Nodes[type] ]]
-	if not all_nodes[type] then error(type .. " is not a valid node", 2) end
+)--[[#: Nodes[kind] ]]
+	if not all_nodes[kind] then error(kind .. " is not a valid node", 2) end
 
 	-- the fields every node has are in the literal of its kind too, so they are set in a table that has room for them
-	local init = all_nodes[type]()
-	init.Type = type
+	local init = all_nodes[kind]()
+	init.Type = kind
 	init.tokens = empty_tokens
 	init.environment = environment
 	init.code_start = code_start
 	init.code_stop = code_stop
 	init.parent = parent
 	-- what the constructor of the kind made, the fields of which are typed as what the parser sets them to
-	return META.NewObject(init)--[[# as Nodes[type] ]]
+	return META.NewObject(init)--[[# as Nodes[kind] ]]
 end
 
 do

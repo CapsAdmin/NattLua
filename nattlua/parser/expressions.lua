@@ -609,7 +609,7 @@ return function(META--[[#: ref any]])
 			return whitespace ~= nil and whitespace:byte(1) == 93 -- ]
 		end
 
-		function META:ParseTypeSubExpression(node--[[#: Node]])--[[#: Node | nil]]
+		function META:ParseTypeSubExpression(node--[[#: Node]])--[[#: Node]]
 			for _ = self:GetPosition(), self:GetLength() do
 				if self:IsAfterCommentTypeEnd() then break end
 
@@ -769,7 +769,7 @@ return function(META--[[#: ref any]])
 		local ParseTableExpression
 
 		do
-			function META:read_table_spread()--[[#: Node | nil]]
+			function META:read_table_spread()--[[#: Nodes["expression_table_spread"] | nil]]
 				if
 					not (
 						self:IsToken("...") and
@@ -1243,7 +1243,8 @@ return function(META--[[#: ref any]])
 				if not path_util.Exists(path) then return end
 			end
 
-			local dont_hoist_import = _G.dont_hoist_import and _G.dont_hoist_import > 0
+			local dont_hoist_count = _G.dont_hoist_import--[[# as number | nil]]
+			local dont_hoist_import = dont_hoist_count and dont_hoist_count > 0
 			node.require_expression = tkname.sub_type == "require"
 			node.import_expression = not node.require_expression
 			node.cache_imports_like_require = node.import_expression and self.config.cache_imports_like_require or false

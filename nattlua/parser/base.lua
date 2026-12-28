@@ -32,7 +32,7 @@ return function()
 		-- for the timeout check
 		in_ternary_middle = boolean | nil,
 		-- the labels and the gotos of the blocks that are being parsed, the innermost last
-		goto_blocks = List<|{labels = Map<|string, boolean|>, gotos = List<|Node|>}|>,
+		goto_blocks = List<|{labels = Map<|string, boolean|>, gotos = List<|Nodes["statement_goto"]|>}|>,
 		check_count = number,
 		start_time = false | number,
 		last_checkpoint_count = number,
@@ -87,7 +87,7 @@ return function()
 				tokens = tokens,
 				suppress_on_parsed_node = false,
 				RootStatement = false,
-				goto_blocks = {}--[[# as List<|{labels = Map<|string, boolean|>, gotos = List<|Node|>}|>]],
+				goto_blocks = {}--[[# as List<|{labels = Map<|string, boolean|>, gotos = List<|Nodes["statement_goto"]|>}|>]],
 				TealCompat = config and config.teal or false,
 				teal_used = false,
 				dont_hoist_next_import = false,
@@ -167,7 +167,8 @@ return function()
 		return node
 	end
 
-	function META:EndNode(node--[[#: Node]])
+	-- what replaces the node is taken to be of the same kind
+	function META:EndNode(node--[[#: ref Node]])--[[#: typeof node]]
 		node.code_stop = self:GetTokenOffset(-1).stop
 
 		self:PopParentNode()
@@ -499,7 +500,7 @@ return function()
 		out = out or {}
 		local i = #out
 		local owner = self:GetParentNode()
-		local block = {labels = {}--[[# as Map<|string, boolean|>]], gotos = {}--[[# as List<|Node|>]]}
+		local block = {labels = {}--[[# as Map<|string, boolean|>]], gotos = {}--[[# as List<|Nodes["statement_goto"]|>]]}
 		local blocks = self.goto_blocks
 		blocks[#blocks + 1] = block
 
