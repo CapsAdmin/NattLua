@@ -600,7 +600,7 @@ do
 			if b2 == nil or hi > b2 then b2 = hi end
 		end
 
-		if b1 == nil then return x end
+		if b1 == nil or b2 == nil then return x end
 
 		local a1, a2 = x.Min, x.Max
 		local min, max = bounds[ctype][1], bounds[ctype][2]

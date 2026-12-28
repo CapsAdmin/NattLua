@@ -3846,7 +3846,7 @@ do
 		local started = self:GetTime()
 
 		while self.SymbolQueueIndex <= #queue do
-			update_symbols(self, queue[self.SymbolQueueIndex])
+			update_symbols(self, assert(queue[self.SymbolQueueIndex]))
 			self.SymbolQueueIndex = self.SymbolQueueIndex + 1
 
 			if self:GetTime() - started >= seconds then break end
@@ -4034,7 +4034,7 @@ do
 		local annotation_open
 
 		local function flush_comment()
-			if comment_first then add(comment_first, comment_last, "comment") end
+			if comment_first and comment_last then add(comment_first, comment_last, "comment") end
 
 			comment_first, comment_last = nil, nil
 		end

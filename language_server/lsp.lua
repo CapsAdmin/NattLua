@@ -1282,7 +1282,7 @@ lsp.methods["textDocument/rename"] = function(params--[[#: Params]])
 		local range = get_range(code, edit.start, edit.stop)
 
 		if generated and not can_confirm then
-			table.insert(skipped, (source:match("[^/]*$")) .. ":" .. (range.start.line + 1))
+			table.insert(skipped, assert(source:match("[^/]*$")) .. ":" .. (range.start.line + 1))
 		else
 			local target = edit.path and to_lsp_path(edit.path) or lsp_path
 
