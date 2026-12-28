@@ -54,3 +54,17 @@ attest.subset_of<|(1), (1, 2 | 3 | nil)|>
 -- expected, which was never checked)
 attest.subset_of<|(1), (1, number)|>
 ]]
+
+-- every entry is of the type a key like number or string gives, not only the first that has such a key
+analyze([[local x: List<|string | number|> = {"a", true}]], "{mismatch}")
+analyze([[local x: List<|string | number|> = {true, "a"}]], "{mismatch}")
+analyze([[local x: {[string] = number} = {a = 1, b = 2, c = "x"}]], "{mismatch}")
+analyze([[local x: {["a" | "b"] = number} = {a = 1, b = "x"}]], "{mismatch}")
+analyze([[table.concat({"a", {}, 1})]], "{mismatch}")
+analyze[[
+	local a: List<|string | number|> = {"a", 1, "b"}
+	-- an entry that has a key of its own in the type is what that says
+	local b: {[string] = number, name = string} = {x = 1, name = "a", y = 2}
+	local c: {[number] = string, [string] = number} = {"a", "b", x = 1, y = 2}
+	local d: List<|string|> = {"a", nil, "b"}
+]]

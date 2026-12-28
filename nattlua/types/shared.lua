@@ -660,6 +660,28 @@ function is_subset_of(
 							err
 						)
 					end
+
+					-- a key like number or string is the key of every entry it covers, except of the ones that b has a key
+					-- of their own for
+					if a:GetData()[2] and (bkeyval.key.Type == "union" or not bkeyval.key:IsLiteral()) then
+						for _, other in ipairs(a:GetData()) do
+							if
+								other ~= akeyval and
+								not (other.val.Type == "symbol" and other.val:IsNil()) and
+								shared.IsSubsetOfWithoutReason(other.key, bkeyval.key) and
+								(b--[[# as TTable]]):FindKeyValWide(other.key) == bkeyval
+							then
+								a:PushSuppress()
+								local ok, err = shared.IsSubsetOf(other.val, bkeyval.val, visited)
+								a:PopSuppress()
+
+								if not ok then
+									return false,
+									error_messages.because(error_messages.table_subset(other.key), err)
+								end
+							end
+						end
+					end
 				end
 
 				::continue_field::

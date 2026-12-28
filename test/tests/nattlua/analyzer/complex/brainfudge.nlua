@@ -546,7 +546,7 @@ local function thirdPassUnRolledAssignation(instList: InstructionList)
 
 			if relativePosition ~= 0 then goto URA_UnexpectedInstruction end
 
-			--assert(assignationTable[0] ~= nil, "Expected base pointer in loop")
+			local base_pointer = assert(assignationTable[0], "Expected base pointer in loop")
 			max = max - (loopEnd - loopStart) - 1
 
 			while (loopEnd >= loopStart) do
@@ -564,7 +564,7 @@ local function thirdPassUnRolledAssignation(instList: InstructionList)
 					table.insert(
 						instList,
 						loopStart + assignationCount - 1,
-						{UNROLLED_ASSIGNATION, jmp, jmp, assignationTable[0], inc}
+						{UNROLLED_ASSIGNATION, jmp, jmp, base_pointer, inc}
 					)
 				end
 			end

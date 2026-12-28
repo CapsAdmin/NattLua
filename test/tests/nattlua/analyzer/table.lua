@@ -1576,7 +1576,8 @@ analyze[[
 
 -- joining what is not a string or a number does not make the analyzer fail
 analyze[[
-	attest.equal(table.concat({"a", {}, 1}), _ as string)
+	attest.expect_diagnostic("error", "{mismatch}")
+	local x = table.concat({"a", {}, 1})
 	attest.equal(table.concat({"a", "b", 1}, "-"), "a-b-1")
 ]]
 
