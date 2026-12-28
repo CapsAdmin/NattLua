@@ -75,11 +75,8 @@ end
 
 function META:Merge(tup--[[#: TTuple]])--[[#: TTuple]]
 	local src = self.Data
-	local len = tup:GetMinimumLength()
-
-	if len == 0 and not tup:HasInfiniteValues() then
-		len = tup:GetElementCount()
-	end
+	-- one at the end that can be nil is still a value, what is repeated or comes after them is copied below
+	local len = (tup.Repeat == math.huge or tup.Repeat == 0) and 0 or #tup.Data
 
 	for i = 1, len do
 		local a = self:GetWithNumber(i)

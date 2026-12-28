@@ -171,3 +171,22 @@ analyze[[
     local a, b = f(_ as number)
     if not a then attest.equal(b, _ as string) end
 ]]
+
+-- a call after the first gives what the first one returned, also the values at the end that can be nil
+analyze[[
+	local function optional(x: number)
+		return 1, _ as nil | string, _ as any
+	end
+
+	for _ = 1, 2 do
+		local a, b, c = optional(1)
+		attest.equal(a, 1)
+		attest.equal(b, _ as nil | string)
+		attest.equal(c, _ as any)
+	end
+
+	local a, b, c = optional(1)
+	attest.equal(a, 1)
+	attest.equal(b, _ as nil | string)
+	attest.equal(c, _ as any)
+]]
