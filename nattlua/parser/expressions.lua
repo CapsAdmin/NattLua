@@ -706,7 +706,7 @@ return function(META--[[#: ref any]])
 				end
 
 				node.left = left_node
-				node.right = self:ParseTypeExpression(info.right_priority)
+				node.right = self:ExpectTypeExpression(info.right_priority)
 				node = self:EndNode(node)
 			end
 
