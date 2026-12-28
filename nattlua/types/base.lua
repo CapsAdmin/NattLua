@@ -1,6 +1,6 @@
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
---[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { TypeObject, CopyMap } = import("~/nattlua/types/type_object.lua")]]
 --ANALYZE
 local assert = _G.assert
 local tostring = _G.tostring
@@ -67,11 +67,11 @@ return function()
 	end
 
 	do
-		function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: TBaseType]]
+		function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: boolean | nil]])--[[#: TBaseType]]
 			return self
 		end
 
-		function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TBaseType]]
+		function META:CopyForReturn(map--[[#: CopyMap | nil]])--[[#: TBaseType]]
 			return self
 		end
 	end
@@ -101,7 +101,7 @@ return function()
 			return self
 		end
 
-		function META:CopyLiteralness(obj--[[#: TypeObject | nil]], map--[[#: Map<|any, any|> | nil]])--[[#: TBaseType]]
+		function META:CopyLiteralness(obj--[[#: TypeObject | nil]], map--[[#: CopyMap | nil]])--[[#: TBaseType]]
 			return self
 		end
 	end

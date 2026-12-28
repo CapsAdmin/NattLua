@@ -24,7 +24,7 @@ local NextBelow = require("nattlua.types.number").NextBelow
 local META = require("nattlua.types.base")()
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 -- a type of any kind, which the code tells apart by its Type
---[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { TypeObject, CopyMap } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
 --[[#local type { LexicalScope, TableMutator } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TTable = META.@SelfArgument]]
@@ -1202,7 +1202,7 @@ function META:IsNumericallyIndexed()
 	return true
 end
 
-function META:CopyLiteralness(from--[[#: TypeObject]], map--[[#: Map<|any, any|> | nil]])--[[#: TTable]]
+function META:CopyLiteralness(from--[[#: TypeObject]], map--[[#: CopyMap | nil]])--[[#: TTable]]
 	if from.Type ~= "table" then return self end
 
 	if shared.Equal(self, from) then return self end
@@ -1268,7 +1268,7 @@ function META:CoerceUntypedFunctions(from--[[#: TTable]])
 	end
 end
 
-local function copy_val(val--[[#: TBaseType | false]], map--[[#: Map<|any, any|>]], copy_tables--[[#: boolean | nil]])
+local function copy_val(val--[[#: TBaseType | false]], map--[[#: CopyMap]], copy_tables--[[#: boolean | nil]])
 	if not val then return val end
 
 	if map[val] then
@@ -1280,7 +1280,7 @@ local function copy_val(val--[[#: TBaseType | false]], map--[[#: Map<|any, any|>
 	return map[val]
 end
 
-local function copy_val_for_return(val--[[#: TBaseType | false]], map--[[#: Map<|any, any|>]])
+local function copy_val_for_return(val--[[#: TBaseType | false]], map--[[#: CopyMap]])
 	if not val then return val end
 
 	local val_type = val.Type
@@ -1299,11 +1299,11 @@ local function copy_val_for_return(val--[[#: TBaseType | false]], map--[[#: Map<
 	return val:CopyForReturn(map)
 end
 
-function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: TTable]]
+function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: boolean | nil]])--[[#: TTable]]
 	map = map or {}
 	local existing = map[self]
 
-	if existing then return existing end
+	if existing then return existing--[[# as TTable]] end
 
 	local copy = META.New()
 	local d = copy.Data
@@ -1383,7 +1383,7 @@ function META:ShallowCopy()--[[#: TTable]]
 	return self:Copy(map)
 end
 
-function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]], of_class--[[#: boolean | nil]])--[[#: TTable]]
+function META:CopyForReturn(map--[[#: CopyMap | nil]], of_class--[[#: boolean | nil]])--[[#: TTable]]
 	-- what a call gives of a class type is a value of it, and not a copy of all the types the class is made of. The
 	-- class itself has its self argument copied with it (of_class), which more fields can be declared in
 	if not of_class and self:IsClassType() then return self:NewInstance() end
@@ -1391,7 +1391,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]], of_class--[[#: bo
 	map = map or {}
 	local existing = map[self]
 
-	if existing then return existing end
+	if existing then return existing--[[# as TTable]] end
 
 	-- what an instance has not been written to is what its type has, which is not copied to give another instance
 	if self.shared_data then

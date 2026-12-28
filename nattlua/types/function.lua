@@ -20,7 +20,7 @@ local shared = require("nattlua.types.shared")
 local error_messages = require("nattlua.error_messages")
 local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
---[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { TypeObject, CopyMap } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
 --[[#type META.@Name = "TFunction"]]
 --[[#local type TFunction = META.@SelfArgument]]
@@ -118,7 +118,7 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 	return false, error_messages.undefined_get(self, key)
 end
 
-local function copy_val(val--[[#: TBaseType | false]], map--[[#: Map<|any, any|>]], copy_tables--[[#: boolean | nil]])
+local function copy_val(val--[[#: TBaseType | false]], map--[[#: CopyMap]], copy_tables--[[#: boolean | nil]])
 	if not val then return val end
 
 	-- if it's already copied
@@ -128,11 +128,11 @@ local function copy_val(val--[[#: TBaseType | false]], map--[[#: Map<|any, any|>
 	return map[val]
 end
 
-function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: TFunction]]
+function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: boolean | nil]])--[[#: TFunction]]
 	map = map or {}
 	local existing = map[self]
 
-	if existing then return existing end
+	if existing then return existing--[[# as TFunction]] end
 
 	local copy = META.New()
 	map[self] = copy
@@ -142,7 +142,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 		local mapped = map[input]
 
 		if mapped then
-			copy.InputSignature = mapped
+			copy.InputSignature = mapped--[[# as TTuple]]
 		else
 			local input_copy = input:Copy(map, copy_tables)
 			map[input] = input_copy
@@ -155,7 +155,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 		local mapped = map[output]
 
 		if mapped then
-			copy.OutputSignature = mapped
+			copy.OutputSignature = mapped--[[# as TTuple]]
 		else
 			local output_copy = output:Copy(map, copy_tables)
 			map[output] = output_copy
@@ -184,11 +184,11 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	return copy
 end
 
-function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TFunction]]
+function META:CopyForReturn(map--[[#: CopyMap | nil]])--[[#: TFunction]]
 	map = map or {}
 	local existing = map[self]
 
-	if existing then return existing end
+	if existing then return existing--[[# as TFunction]] end
 
 	local copy = META.New()
 	map[self] = copy
@@ -198,7 +198,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TFunction]]
 		local mapped = map[input]
 
 		if mapped then
-			copy.InputSignature = mapped
+			copy.InputSignature = mapped--[[# as TTuple]]
 		else
 			copy.InputSignature = input:CopyForReturn(map)
 		end
@@ -209,7 +209,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TFunction]]
 		local mapped = map[output]
 
 		if mapped then
-			copy.OutputSignature = mapped
+			copy.OutputSignature = mapped--[[# as TTuple]]
 		else
 			copy.OutputSignature = output:CopyForReturn(map)
 		end

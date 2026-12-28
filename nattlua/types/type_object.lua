@@ -5,4 +5,6 @@ local type_object = {}
 --[[#local type TTable = deferred]]
 --[[#type type_object.TypeObject = TypeObject]]
 --[[#type type_object.TTable = TTable]]
+-- the copies that were made of what is copied together, which refers to itself
+--[[#type type_object.CopyMap = Map<|TypeObject, TypeObject|>]]
 return type_object

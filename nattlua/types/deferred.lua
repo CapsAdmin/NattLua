@@ -5,7 +5,7 @@ local shared = require("nattlua.types.shared")
 local tostring = _G.tostring
 local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
---[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { TypeObject, CopyMap } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
 --[[#type META.@Name = "TDeferred"]]
 --[[#local type TDeferred = META.@SelfArgument]]
@@ -110,7 +110,7 @@ end
 
 -- once it is known what it is, it is that. Before that every copy is the same reference, so that resolving it resolves
 -- what was made with it
-function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: TypeObject]]
+function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: boolean | nil]])--[[#: TypeObject]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped ~= self then return unwrapped:Copy(map, copy_tables) end
@@ -118,7 +118,7 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	return self
 end
 
-function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TypeObject]]
+function META:CopyForReturn(map--[[#: CopyMap | nil]])--[[#: TypeObject]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped ~= self then return unwrapped:CopyForReturn(map) end
@@ -150,7 +150,7 @@ function META:Widen()--[[#: TypeObject]]
 	return self
 end
 
-function META:CopyLiteralness(obj--[[#: TypeObject | nil]], map--[[#: Map<|any, any|> | nil]])--[[#: TypeObject]]
+function META:CopyLiteralness(obj--[[#: TypeObject | nil]], map--[[#: CopyMap | nil]])--[[#: TypeObject]]
 	local unwrapped = self:Unwrap()
 
 	if unwrapped ~= self then return unwrapped:CopyLiteralness(obj, map) end

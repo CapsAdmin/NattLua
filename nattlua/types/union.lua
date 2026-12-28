@@ -22,7 +22,7 @@ local math_huge = _G.math.huge
 
 local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
---[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { TypeObject, CopyMap } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
 --[[#type META.@Name = "TUnion"]]
 --[[#local type TUnion = META.@SelfArgument]]
@@ -542,7 +542,7 @@ end
 
 local function copy_val(
 	val--[[#: TBaseType]],
-	map--[[#: Map<|any, any|>]],
+	map--[[#: CopyMap]],
 	copy_tables--[[#: nil | boolean]]
 )
 	if not val then return val end
@@ -588,7 +588,7 @@ do
 	end
 end
 
-function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: nil | boolean]])--[[#: TUnion]]
+function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: nil | boolean]])--[[#: TUnion]]
 	map = map or {}
 	local existing = map[self]
 
@@ -638,7 +638,7 @@ function META:ShallowCopy()--[[#: TUnion]]
 	return copy
 end
 
-function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TUnion]]
+function META:CopyForReturn(map--[[#: CopyMap | nil]])--[[#: TUnion]]
 	map = map or {}
 	local existing = map[self]
 

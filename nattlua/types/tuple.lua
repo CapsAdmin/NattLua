@@ -19,7 +19,7 @@ local table_unpack = _G.unpack or _G.table.unpack
 local MAX_SET_INDEX = 32
 local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
---[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { TypeObject, CopyMap } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
 META.Type = "tuple"
 --[[#type META.@Name = "TTuple"]]
@@ -90,11 +90,11 @@ function META:Merge(tup--[[#: TTuple]])--[[#: TTuple]]
 	return self
 end
 
-function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean | nil]])--[[#: TTuple]]
+function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: boolean | nil]])--[[#: TTuple]]
 	map = map or {}
 	local existing = map[self]
 
-	if existing then return existing end
+	if existing then return existing--[[# as TTuple]] end
 
 	local copy = META.New({})
 	map[self] = copy
@@ -123,11 +123,11 @@ function META:Copy(map--[[#: Map<|any, any|> | nil]], copy_tables--[[#: boolean 
 	return copy
 end
 
-function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TTuple]]
+function META:CopyForReturn(map--[[#: CopyMap | nil]])--[[#: TTuple]]
 	map = map or {}
 	local existing = map[self]
 
-	if existing then return existing end
+	if existing then return existing--[[# as TTuple]] end
 
 	local copy = META.New({})
 	map[self] = copy
@@ -182,7 +182,7 @@ function META:CopyForReturn(map--[[#: Map<|any, any|> | nil]])--[[#: TTuple]]
 				local mapped = map[remainder]
 
 				if mapped then
-					copy.Remainder = mapped
+					copy.Remainder = mapped--[[# as TTuple]]
 				else
 					copy.Remainder = remainder:CopyForReturn(map)
 				end
