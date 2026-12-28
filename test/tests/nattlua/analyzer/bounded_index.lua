@@ -32,3 +32,33 @@ test("bounded src[i] push to dst should work", function()
 		end
 	]]
 end)
+
+test("a write to a bounded index is checked against what the table is declared as", function()
+	analyze[[
+		local type List = {[number] = string | nil}
+
+		local function clear(t: List)
+			for i = 1, #t do
+				t[i] = nil
+			end
+		end
+
+		local function clear_from_end(t: List)
+			for i = #t, 1, -1 do
+				t[i] = nil
+			end
+		end
+	]]
+	analyze(
+		[[
+		local type List = {[number] = string}
+
+		local function clear(t: List)
+			for i = 1, #t do
+				t[i] = nil
+			end
+		end
+	]],
+		"nil does not match string"
+	)
+end)

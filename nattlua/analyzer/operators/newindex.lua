@@ -106,28 +106,34 @@ local function newindex_table(
 				error_handling.Error(analyzer, error_messages.readonly_field(key))
 			end
 
-			-- what is written has to be to a key that the contract has, a string is not one of "a" | "b". What is read
-			-- with it is what those keys have (and nil), which is not what a write can do
-			if contract.Type == "table" then
-				for _, member in ipairs(key.Type == "union" and key:GetData() or {key}) do
-					local keyval, reason = (contract--[[# as TTable]]):FindKeyValWide(member)
-
-					if not keyval then return false, reason end
-				end
-			end
-
 			local existing
 			local err
 
-			if obj == contract then
-				if obj:GetMetaTable() then
+			-- what is written has to be to a key that the contract has, a string is not one of "a" | "b", and is checked
+			-- against what those keys are declared as. What is read with it can have nil when it is not a key of the
+			-- table, or not have it when it is one, like i of for i = 1, #t
+			if contract.Type == "table" then
+				if key.Type == "union" then
+					existing = Union()
+
+					for _, member in ipairs(key:GetData()) do
+						local keyval, reason = (contract--[[# as TTable]]):FindKeyValWide(member)
+
+						if not keyval then return false, reason end
+
+						existing:AddType(keyval.val)
+					end
+				else
+					local keyval, reason = (contract--[[# as TTable]]):FindKeyValWide(key)
+
+					if not keyval then return false, reason end
+
+					existing = keyval.val
+				end
+
+				if obj == contract and obj:GetMetaTable() then
 					mutator_helpers.MutateTable(analyzer, obj, key, val)
 					return (obj--[[# as TTable]]):SetExplicit(key, val)
-				else
-					-- a key that is not tracked, like a number that can't be named again, is checked against what the table has
-					existing = (obj--[[# as TTable]]):GetMutatedValue(key, scopes.GetScope(analyzer)) or
-						(key:GetHashForMutationTracking() == nil and (obj--[[# as TTable]]):Get(key)) or
-						nil
 				end
 			else
 				existing, err = contract:Get(key)
