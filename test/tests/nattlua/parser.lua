@@ -494,6 +494,13 @@ test("a syntax error says what was expected and what was found, and is reported 
 	local d = only("local x = ")
 	equal(d.msg, "expected an expression but got the end of the file")
 
+	-- a short function without what it gives
+	for _, code in ipairs{"local f = x ->", "local f = |x| ->", "local f = || ->"} do
+		equal(only(code).msg, "expected an expression but got the end of the file")
+	end
+
+	equal(only("local x = <+ />").msg, "expected a tag name but got " .. q("+"))
+
 	local d = only("x = = 1")
 	equal(d.msg, "expected an expression but got " .. q("="))
 	equal(d.text, "=")

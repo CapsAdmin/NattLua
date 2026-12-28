@@ -8,7 +8,14 @@ return function(META--[[#: ref any]])
 
 		local node = self:StartNode("expression_lsx")
 		node:SetToken("<", self:ExpectToken("<"))
-		node.tag = self:ParseFunctionNameIndex()
+		local tag = self:ParseFunctionNameIndex()
+
+		if not tag then
+			self:ErrorExpected("a tag name")
+			return self:ErrorExpression()
+		end
+
+		node.tag = tag
 		node.props = {}
 		node.children = {}
 

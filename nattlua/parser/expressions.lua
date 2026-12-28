@@ -125,7 +125,7 @@ return function(META--[[#: ref any]])
 		node.identifiers = node.parameters
 
 		if node.body_type == "expression" then
-			local expression = node.expression
+			local expression = assert(node.expression)
 			local return_node = NewNode(
 				"statement_return",
 				node.environment,
@@ -153,7 +153,7 @@ return function(META--[[#: ref any]])
 				node:SetToken("end", self:ExpectToken("end"))
 			else
 				node.body_type = "expression"
-				node.expression = self:ParseRuntimeExpression(0)
+				node.expression = self:ExpectRuntimeExpression(0)
 			end
 
 			make_function_of(node)
@@ -210,7 +210,7 @@ return function(META--[[#: ref any]])
 				node:SetToken("end", self:ExpectToken("end"))
 			else
 				node.body_type = "expression"
-				node.expression = self:ParseRuntimeExpression(0)
+				node.expression = self:ExpectRuntimeExpression(0)
 			end
 
 			make_function_of(node)
@@ -231,7 +231,7 @@ return function(META--[[#: ref any]])
 				node:SetToken("end", self:ExpectToken("end"))
 			else
 				node.body_type = "expression"
-				node.expression = self:ParseRuntimeExpression(0)
+				node.expression = self:ExpectRuntimeExpression(0)
 			end
 
 			make_function_of(node)
@@ -537,7 +537,7 @@ return function(META--[[#: ref any]])
 			if not self:IsToken("as") then return end
 
 			node:SetToken("as", self:ExpectToken("as"))
-			node.type_expression = self:ParseTypeExpression(0)
+			node.type_expression = self:ExpectTypeExpression(0)
 		end
 
 		function META:ParsePostfixTypeOperatorSubExpression(left_node--[[#: Node]])--[[#: Node | nil]]
