@@ -226,7 +226,7 @@ config.commands["check"] = {
 			end
 		end
 
-		if options.profile then (prof--[[# as any]]):Stop() end
+		if options.profile then prof:Stop() end
 
 		if options.statements then
 			-- what AnalyzeStatement is given, the statements of a file are anywhere under its root, also in the
@@ -337,7 +337,7 @@ config.commands["infer"] = {
 
 			if not ok then error(err, 0) end
 
-			local inferences = parameter_inference.New(assert(cmp.analyzer)):InferFile(cmp.SyntaxTree)
+			local inferences = parameter_inference.New(assert(cmp.analyzer)):InferFile(assert(cmp.SyntaxTree))
 
 			for _, inference in ipairs(inferences) do
 				local data = cmp.Code:SubPosToLineChar(inference.parameter:GetStartStop())
@@ -776,13 +776,8 @@ function cli.main(...--[[#: ...any]])
 		end
 
 		_G.io.write = function(...--[[#: ...any]])
-			-- it can be closed
-			local file = f--[[# as any]]
-
-			if file then
-				file:write(...)
-				file:flush()
-			end
+			f:write(...)
+			f:flush()
 		end
 		_G.io.stderr = f
 		_G.io.stdout = f

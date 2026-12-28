@@ -1,4 +1,5 @@
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
+--[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 -- what the language server shows of a token, which is told by the nodes it is in and the types the analyzer gave them
 local runtime_syntax = require("nattlua.syntax.runtime")
 local node_results = require("nattlua.analyzer.base.node_results")
@@ -65,7 +66,7 @@ function M.FindType(analyzer--[[#: any]], token--[[#: Token]])--[[#: List<|any|>
 end
 
 function M.FindUpvalue(analyzer--[[#: any]], token--[[#: Token]])
-	local node = token--[[# as any]]
+	local node = token--[[# as false | Token | Node]]
 
 	while node do
 		local types = types_of(analyzer, node)

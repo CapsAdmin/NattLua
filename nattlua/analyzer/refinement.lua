@@ -67,10 +67,10 @@ local M = {}
 --[[#type M.Refinement = Refinement]]
 --[[#type M.Context = Context]]
 -- the key of a refinement that says it can't be, like the true of a condition that is false
-local UNREACHABLE = {name = "unreachable"}--[[# as any]]
+local UNREACHABLE = {name = "unreachable"}
 -- the key of the refinements that a refinement is one of, when it is what they say together (a join): F of a and b is
 -- that a is false, or that a is true and b is false, which the join of them says nothing of
-local WORLDS = {name = "worlds"}--[[# as any]]
+local WORLDS = {name = "worlds"}
 -- the most refinements that are kept as the ones a refinement is one of
 local MAX_WORLDS = 16
 local given_argument
@@ -1370,7 +1370,9 @@ local function with_alias(ctx--[[#: Context]], refinement--[[#: Refinement]], al
 	end
 
 	-- what the condition says of the variables together, x == y of constants
-	if alias[WORLDS] then refinement[WORLDS] = within(refinement[WORLDS], alias[WORLDS]) end
+	local worlds = alias[WORLDS]
+
+	if worlds then refinement[WORLDS] = within(refinement[WORLDS], worlds) end
 end
 
 -- why a part of a condition says nothing, counted when the context asks for it (ctx.reasons)

@@ -115,7 +115,7 @@ function analysis.AnalyzeValues(self--[[#: Analyzer]], expressions--[[#: List<|N
 
 	for i = 1, #out - 1 do
 		local obj = out[i]--[[# as TypeObject]]
-		local node = expressions[i]--[[# as any]]
+		local node = assert(expressions[i])
 
 		-- a call and ... are what give more than one value, a tuple of the typesystem is a value of its own
 		if

@@ -141,7 +141,14 @@ local function cancellation_response(id)
 end
 
 local pending = {}--[[# as List<|any|>]]
-local active_job = nil--[[# as any]]
+--[[#local type Job = {
+	id = any,
+	method = string,
+	body = string | nil,
+	started = number,
+	co = thread,
+}]]
+local active_job = nil--[[# as nil | Job]]
 
 local function enqueue_message(body)
 	local rpc = decode_message(body)
@@ -263,7 +270,7 @@ local function finish_job(response)
 				(lsp.editor_helper:GetTime() - active_job.started) * 1000,
 				error_code and (" and ended with the error " .. tostring(error_code)) or ""
 			),
-			active_job.body and active_job.body:sub(1, 2000)
+			active_job.body and active_job.body:sub(1, 2000) or nil
 		)
 	end
 

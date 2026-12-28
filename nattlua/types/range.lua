@@ -452,7 +452,7 @@ function META.BinaryOperator(l--[[#: TRange]], r--[[#: TRange | TNumber]], op--[
 			rmin, rmax = data, data
 		end
 
-		if type(lmin--[[# as any]]) == "number" and type(lmax--[[# as any]]) == "number" and type(rmin--[[# as any]]) == "number" then
+		if type(lmin) == "number" and type(lmax) == "number" and type(rmin) == "number" then
 			local result = interval_result(interval_operator(op, lmin, lmax, rmin, rmax))
 
 			if result then return result end

@@ -718,7 +718,7 @@ end
 -- of the tables that the path it is of can be, as the values of it that the field of that table can be
 local function apply(
 	analyzer--[[#: any]],
-	state--[[#: IfState]],
+	state--[[#: IfState | ExpressionState]],
 	env--[[#: Map<|any, TypeObject|>]],
 	after--[[#: boolean]],
 	skip--[[#: Map<|string, true|>]],
@@ -1103,7 +1103,7 @@ function META:ApplyExpression(analyzer--[[#: any]], state--[[#: ExpressionState]
 	local env = truthy and when_true or when_false
 	self:Correlate(analyzer, ctx, env)
 
-	if analyzer.apply_refinements then apply(analyzer, state--[[# as any]], env, false, {}, true) end
+	if analyzer.apply_refinements then apply(analyzer, state, env, false, {}, true) end
 
 	if self.compare then
 		self:Compare(analyzer, state, truthy and "and" or "or", env, ctx.modeled, state.node, nil)
@@ -1126,7 +1126,7 @@ function META:ApplyCondition(
 	local env = truthy and when_true or when_false
 	self:Correlate(analyzer, ctx, env)
 
-	if analyzer.apply_refinements then apply(analyzer, state--[[# as any]], env, after, {}) end
+	if analyzer.apply_refinements then apply(analyzer, state, env, after, {}) end
 
 	if self.compare then self:Compare(analyzer, state, kind, env, ctx.modeled, state.node, nil) end
 end

@@ -1,5 +1,6 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { TTable } = import("~/nattlua/types/table.lua")]]
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local Table = require("nattlua.types.table").Table
 local Nil = require("nattlua.types.symbol").Nil
@@ -14,7 +15,7 @@ local io_open = _G.io.open
 local math_huge = _G.math.huge
 local ROOT_PATH = _G.ROOT_PATH--[[# as string | nil]]
 
-if not (_G.IMPORTS--[[# as any]]) then
+if not (_G.IMPORTS--[[# as nil | Map<|string, function=()>(any)|>]]) then
 	_G.IMPORTS = setmetatable(
 		{},
 		{
@@ -71,9 +72,9 @@ end
 
 local DISABLE = _G.DISABLE_BASE_ENV--[[# as boolean | nil]]
 local REUSE = _G.REUSE_BASE_ENV--[[# as boolean | nil]]
-local cached_runtime = nil--[[# as any]]
-local cached_typesystem = nil--[[# as any]]
-local cached_node_map = nil--[[# as any]]
+local cached_runtime = nil--[[# as nil | TTable]]
+local cached_typesystem = nil--[[# as nil | TTable]]
+local cached_node_map = nil--[[# as nil | Map<|any, any|>]]
 
 local function seed_bundle_bootstrap_globals(env--[[#: any]])
 	local package_value = Table()
@@ -109,7 +110,7 @@ return {
 	BuildBaseEnvironment = function(root_node--[[#: Node | nil]], parent_analyzer--[[#: Analyzer | nil]])
 		if DISABLE then return Table(), Table(), {} end
 
-		if REUSE and cached_runtime and cached_typesystem then
+		if REUSE and cached_runtime and cached_typesystem and cached_node_map then
 			return cached_runtime, cached_typesystem, cached_node_map
 		end
 
@@ -121,7 +122,8 @@ return {
 		local runtime_env = Table()
 		runtime_env:SetMutationLimit(math_huge)
 		local typesystem_env = Table()
-		typesystem_env.string_metatable = Table()
+		local string_metatable = Table()
+		typesystem_env.string_metatable = string_metatable
 		seed_bundle_bootstrap_globals(runtime_env)
 		seed_bundle_bootstrap_globals(typesystem_env)
 		compiler:SetEnvironments(runtime_env, typesystem_env)
@@ -164,7 +166,7 @@ return {
 			parent_analyzer.statement_count = (parent_analyzer.statement_count or 0) + (base_analyzer.statement_count or 0)
 		end
 
-		typesystem_env.string_metatable:Set(
+		string_metatable:Set(
 			LString("__index"),
 			(assert(typesystem_env:Get(LString("string")), "failed to find string table"))
 		)

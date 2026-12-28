@@ -161,7 +161,7 @@ return {
 			if current_environment.IsRuntime(self) then self_arg = error_handling.GetFirstValue(self, self_arg) end
 		end
 
-		local returned_tuple = nil--[[# as any]]
+		local returned_tuple = nil--[[# as nil | TypeObject]]
 		-- the arguments are the same whatever self is, so a:b(c:d()) with a union a does not analyze c:d() again
 		-- for each of a's members
 		local args = analysis.AnalyzeExpressions(self, node.expressions)

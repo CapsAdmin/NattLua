@@ -49,7 +49,7 @@ do
 	local function get_reader(scope--[[#: LexicalScope]])
 		local scopes = {}--[[# as Map<|any, true|>]]
 		local executions = {}--[[# as Map<|any, true|>]]
-		local current = scope--[[# as any]]
+		local current = scope
 
 		for _ = 1, 1000 do
 			for _, reading in ipairs(current.ParentList--[[# as List<|LexicalScope|>]]) do
@@ -76,7 +76,7 @@ do
 		scopes--[[#: Map<|any, true|>]],
 		executions--[[#: Map<|any, true|>]]
 	)--[[#: boolean]]
-		local current = mutation_scope--[[# as any]]
+		local current = mutation_scope
 
 		for _ = 1, 1000 do
 			for _, branch in ipairs(current.ParentList--[[# as List<|LexicalScope|>]]) do
@@ -101,7 +101,7 @@ do
 	-- what a condition says holds in the scopes in it, and in the body of a function that is called there when the
 	-- function is analyzed for that call (a function analyzed once for all calls can't know it)
 	local function narrowing_reaches(narrowing_scope--[[#: LexicalScope]], scope--[[#: LexicalScope]])--[[#: boolean]]
-		local current = scope--[[# as any]]
+		local current = scope
 
 		for _ = 1, 1000 do
 			if narrowing_scope:Contains(current) then return true end

@@ -217,7 +217,7 @@ end
 -- environment is the way to let go of all of it
 function META:ResetBaseEnvironment()--[[#: nil]]
 	-- only loaded when a document used ffi, and not required here as the definitions are not typed
-	local cparser = package.loaded["nattlua.definitions.lua.ffi.main"]--[[# as any]]
+	local cparser = package.loaded["nattlua.definitions.lua.ffi.main"]--[[# as nil | {forget_declarations = function=()>(nil)}]]
 
 	if cparser then cparser.forget_declarations() end
 
@@ -3139,7 +3139,7 @@ do
 			return out
 		elseif obj.Type == "string" then
 			-- the methods of a string are the ones of the environment, this is not in an analysis that has them
-			return get_key_values(self, typesystem_env.string_metatable:Get(LString("__index")), scope, runtime)
+			return get_key_values(self, assert(typesystem_env.string_metatable):Get(LString("__index")), scope, runtime)
 		elseif obj.Type == "tuple" then
 			if runtime then
 				return get_key_values(self, obj:GetFirstValue(), scope, runtime)

@@ -2,8 +2,8 @@
 local type Encoder = {[number] = number}]]
 local base64 = {}
 local extract_candidate = _G.bit32 and _G.bit32.extract -- Lua 5.2/Lua 5.3 in compatibility mode
-if not (extract_candidate--[[# as any]]) then
-	if (_G.bit--[[# as any]]) then -- LuaJIT
+if not (extract_candidate--[[# as boolean]]) then
+	if (_G.bit--[[# as boolean]]) then -- LuaJIT
 		local shl, shr, band = _G.bit.lshift, _G.bit.rshift, _G.bit.band
 		extract_candidate = function(v--[[#: number]], from--[[#: number]], width--[[#: number]])
 			return band(shr(v, from), shl(1, width) - 1)

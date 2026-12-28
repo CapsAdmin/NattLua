@@ -10,7 +10,7 @@ local META = require("nattlua.types.base")()
 --[[#type META.@Name = "TDeferred"]]
 --[[#local type TDeferred = META.@SelfArgument]]
 --[[#type TDeferred.Type = "deferred"]]
-META:GetSet("Reference", false--[[# as any]])
+META:GetSet("Reference", false--[[# as false | TBaseType]])
 
 -- it is resolved only by its declaration being assigned (see assignment.lua), not by the variable it is held in:
 -- given to a type function it is held by that function's argument, which is not the type it is the reference of

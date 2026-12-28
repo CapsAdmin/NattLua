@@ -20,8 +20,8 @@ if (not io or not io.write)--[[# as boolean]] then
 
 	if _G.gmod--[[# as boolean]] then
 		-- only exist in garry's mod
-		local MsgC = _G.MsgC--[[# as any]]
-		local Color = _G.Color--[[# as any]]
+		local MsgC = _G.MsgC--[[# as function=(...: ...any)>(nil)]]
+		local Color = _G.Color--[[# as function=(number, number, number)>(any)]]
 
 		io.write = function(...--[[#: ...any]])
 			for i = 1, select("#", ...) do

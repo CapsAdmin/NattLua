@@ -112,7 +112,7 @@ function variables.GetTypesystemView(self--[[#: Analyzer]], obj--[[#: TypeObject
 end
 
 -- a table the tests set to see which globals the analyzed code makes, there is none outside of the tests
-local TEST_GARBAGE = _G.TEST_GARBAGE--[[# as any]]
+local TEST_GARBAGE = _G.TEST_GARBAGE--[[# as nil | Map<|any, any|>]]
 
 function variables.SetLocalOrGlobalValue(
 	self--[[#: Analyzer]],

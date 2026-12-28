@@ -68,7 +68,7 @@ function json.isObject(t--[[#: {[any] = any}]])
 	return next(t) ~= nil or getmetatable(t) == objectMt
 end
 
-if debug and (debug.upvalueid--[[# as any]]) then
+if debug and (debug.upvalueid--[[# as boolean]]) then
 	-- Generate a lightuserdata
 	json.null = debug.upvalueid(json.createEmptyObject, 1)
 else
@@ -165,7 +165,7 @@ function encode_map.table(t--[[#: any]])
 	local first_val = next(t)
 
 	if first_val == nil then
-		if (getmetatable(t)--[[# as any]]) == objectMt then return "{}" else return "[]" end
+		if getmetatable(t) == objectMt then return "{}" else return "[]" end
 	end
 
 	if statusVisited[t] then error("circular reference") end
@@ -186,7 +186,7 @@ function encode_map.table(t--[[#: any]])
 		table_sort(keys)
 
 		do
-			local k = keys[1]
+			local k = assert(keys[1])
 			statusBuilder[#statusBuilder + 1] = "{\""
 			statusBuilder[#statusBuilder + 1] = encode_string(k)
 			statusBuilder[#statusBuilder + 1] = "\":"

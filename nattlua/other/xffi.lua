@@ -164,7 +164,7 @@ do
 					return callback(phdr_info) or 0
 				end)
 				local result = ffi.C.dl_iterate_phdr(c_callback, nil) --
-				(c_callback--[[# as any]]):free()
+				c_callback:free()
 				return out
 			end
 		end
@@ -326,7 +326,7 @@ do
 				local paths = {}
 
 				for i = 0, serinfo.dls_cnt - 1 do
-					local path_entry = (serinfo.dls_serpath--[[# as any]])[i]--[[# as Dl_serpath]]
+					local path_entry = serinfo.dls_serpath[i]--[[# as Dl_serpath]]
 
 					if path_entry.dls_name ~= nil then
 						table.insert(

@@ -90,7 +90,7 @@ local function handle_rpc(
 
 		local array--[[#: List<|Response|>]] = {}
 
-		for i, v in ipairs(rpc--[[# as any]]) do
+		for i, v in ipairs(rpc--[[# as List<|Table|>]]) do
 			local response = handle_rpc(v, nil, methods, ...)
 
 			if response then table.insert(array, response) end

@@ -355,9 +355,9 @@ do
 		mutator_helpers.MutateTable(analyzer, arg, key, type_values.NewValueOfType(analyzer, val))
 	end
 
-	local function widen_table_arguments(analyzer--[[#: Analyzer]], args--[[#: List<|any|>]])
+	local function widen_table_arguments(analyzer--[[#: Analyzer]], args--[[#: List<|TTable|>]])
 		for i = 1, #args, 2 do
-			local arg, contract = args[i], args[i + 1]--[[# as any]]
+			local arg, contract = assert(args[i]), assert(args[i + 1])
 			local own = arg:GetContract()
 
 			if own and own.Type ~= "table" then own = false end

@@ -355,7 +355,7 @@ local function get_highlight_spans(str--[[#: string]])
 
 	local spans = {}
 
-	for _, tk in ipairs(tokens--[[# as any]]) do
+	for _, tk in ipairs(tokens) do
 		local color
 		local t = tk.type
 
@@ -862,7 +862,7 @@ function formating.BuildSourceCodePointMessage2(
 
 	-- ── Color + Unicode post-processing ──────────────────────────────────────
 	if is_color and not is_markdown and not is_plain then
-		local sev_color = ansi.severity_color(config.severity--[[# as any]])
+		local sev_color = ansi.severity_color(config.severity)
 		local border_color = sev_color
 		local spans = get_highlight_spans(d.local_str)
 		local colored_lines = build_colored_lines(d.local_str, spans)

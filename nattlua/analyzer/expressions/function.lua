@@ -59,11 +59,13 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 		current_environment.PopAnalyzerEnvironment(self)
 
 		if val then
+			local self_argument = val.Type == "table" and val:GetSelfArgument()
+
 			if val.Type == "table" and val:GetContract() then
 				args[1] = val
 				typed_self = true
-			elseif val.Type == "table" and val:GetSelfArgument() then
-				args[1] = val:GetSelfArgument()
+			elseif self_argument then
+				args[1] = self_argument
 				typed_self = true
 			else
 				args[1] = Union({Any(), val})

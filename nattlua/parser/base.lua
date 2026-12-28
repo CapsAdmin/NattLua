@@ -185,7 +185,7 @@ return function()
 				local new_node = self.config.on_parsed_node(self, node)
 
 				if new_node then
-					node = new_node--[[# as any]]
+					node = new_node--[[# as typeof node]]
 					node.parent = self:GetParentNode()
 				end
 			end

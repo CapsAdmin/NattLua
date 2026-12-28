@@ -176,7 +176,7 @@ local function find_index(self--[[#: TUnion]], obj--[[#: any]])
 	local obj_type = obj.Type
 
 	for i = 1, len do
-		local v = data[i]--[[# as any]]
+		local v = data[i]
 
 		-- functions of other bodies are not the same, which is cheaper to tell than whether they are Equal
 		if
@@ -217,7 +217,7 @@ local function contains_equal(self--[[#: TUnion]], obj--[[#: any]])
 			local data = self.Data
 
 			for i = 1, #data do
-				local v = data[i]--[[# as any]]
+				local v = data[i]
 
 				if v.Type == "table" and v:GetContract() == contract and shared.Equal(v, obj) then return true end
 			end
@@ -339,7 +339,7 @@ end
 function META:GetAtTupleIndex(i--[[#: number]])
 	if i > self:GetTupleLength() then return nil end
 
-	local obj = self:GetAtTupleIndexUnion(i)--[[# as any]]
+	local obj = self:GetAtTupleIndexUnion(i)
 
 	if obj then
 		if obj.Type == "union" then

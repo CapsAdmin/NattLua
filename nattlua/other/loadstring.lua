@@ -2,12 +2,12 @@
 --[[#type Loadstring = function=(string, nil | string, nil | string, nil | {[string] = any})>(nil | function=(...: ...any)>(...any), nil | string)]]
 
 -- which of these there are is only known when it runs
-if _G.load--[[# as any]] then return _G.load--[[# as Loadstring]] end
+if _G.load--[[# as nil | Loadstring]] then return _G.load--[[# as Loadstring]] end
 
-if _G.loadstring--[[# as any]] then return _G.loadstring--[[# as Loadstring]] end
+if _G.loadstring--[[# as nil | Loadstring]] then return _G.loadstring--[[# as Loadstring]] end
 
-if _G.CompileString--[[# as any]] then
-	local CompileString = _G.CompileString--[[# as any]]
+if _G.CompileString--[[# as boolean]] then
+	local CompileString = _G.CompileString--[[# as function=(string, string, boolean)>(string | function=(...: ...any)>(...any))]]
 
 	return function(
 		str--[[#: string]],

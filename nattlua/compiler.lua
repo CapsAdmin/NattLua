@@ -2,6 +2,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
+--[[#local type { TTable } = import("~/nattlua/types/table.lua")]]
 local io = _G.io
 local error = _G.error
 local xpcall = _G.xpcall
@@ -50,9 +51,9 @@ local NATTLUA_MARKDOWN_OUTPUT = _G.NATTLUA_MARKDOWN_OUTPUT--[[# as boolean | nil
 	ParentSourceName = string | nil,
 	is_base_environment = boolean,
 	Config = CompilerConfig | false,
-	Tokens = any,
-	SyntaxTree = any,
-	default_environment = any,
+	Tokens = false | List<|Token|>,
+	SyntaxTree = false | Nodes["statement_root"],
+	default_environment = false | {runtime = TTable, typesystem = TTable},
 	analyzer = false | Analyzer,
 	AnalyzedResult = any,
 	debug = any,
@@ -252,7 +253,7 @@ function META:Parse()
 	end
 
 	local config = self.Config
-	local parser = Parser(self.Tokens, self.Code, config and config.parser or nil)
+	local parser = Parser(assert(self.Tokens), self.Code, config and config.parser or nil)
 	parser.OnError = function(parser, code, msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])
 		self:OnSyntaxError(code, msg, start, stop, ...)
 	end
@@ -273,10 +274,8 @@ function META:Parse()
 	return self
 end
 
-function META:SetEnvironments(runtime--[[#: any]], typesystem--[[#: any]])
-	self.default_environment = {}
-	self.default_environment.runtime = runtime
-	self.default_environment.typesystem = typesystem
+function META:SetEnvironments(runtime--[[#: TTable]], typesystem--[[#: TTable]])
+	self.default_environment = {runtime = runtime, typesystem = typesystem}
 end
 
 function META:Analyze(analyzer, ...--[[#: ...any]])
@@ -289,6 +288,7 @@ function META:Analyze(analyzer, ...--[[#: ...any]])
 		end
 	end
 
+	local syntax_tree = assert(self.SyntaxTree)
 	analyzer = analyzer or Analyzer(self.Config and self.Config.analyzer or nil)
 	analyzer.compiler = self
 	self.analyzer = analyzer
@@ -300,7 +300,7 @@ function META:Analyze(analyzer, ...--[[#: ...any]])
 		environment.SetDefaultEnvironment(analyzer, self.default_environment["runtime"], "runtime")
 		environment.SetDefaultEnvironment(analyzer, self.default_environment["typesystem"], "typesystem")
 	else
-		local runtime_env, typesystem_env = BuildBaseEnvironment(self.SyntaxTree, analyzer)
+		local runtime_env, typesystem_env = BuildBaseEnvironment(syntax_tree, analyzer)
 		environment.SetDefaultEnvironment(analyzer, runtime_env, "runtime")
 		environment.SetDefaultEnvironment(analyzer, typesystem_env, "typesystem")
 	end
@@ -308,7 +308,7 @@ function META:Analyze(analyzer, ...--[[#: ...any]])
 	local args = {...}
 	local depth = context:GetAnalyzerDepth()
 	local ok, res = xpcall(function()
-		local res = analysis.AnalyzeRootStatement(analyzer, self.SyntaxTree, table.unpack(args))
+		local res = analysis.AnalyzeRootStatement(analyzer, syntax_tree, table.unpack(args))
 		analysis.AnalyzeUnreachableCode(analyzer)
 
 		if self.Config and self.Config.analyzer and self.Config.analyzer.remove_unused then
@@ -339,7 +339,7 @@ function META:Emit(cfg--[[#: CompilerConfig.emitter | nil]])
 	end
 
 	local emitter = Emitter(cfg or self.Config and self.Config.emitter or {}, self.analyzer)
-	return emitter:BuildCode(self.SyntaxTree)
+	return emitter:BuildCode(assert(self.SyntaxTree))
 end
 
 function META:OnPreCreateNode(node--[[#: Node]]) end
@@ -388,12 +388,12 @@ function META.New(
 			ParentSourceLine = line,
 			ParentSourceName = parent_name,
 			Config = config or false,
-			Tokens = false--[[# as any]],
-			SyntaxTree = false--[[# as any]],
-			default_environment = false--[[# as any]],
+			Tokens = false,
+			SyntaxTree = false,
+			default_environment = false,
 			analyzer = false--[[# as false | Analyzer]],
-			AnalyzedResult = false--[[# as any]],
-			debug = false--[[# as any]],
+			AnalyzedResult = false,
+			debug = false,
 			is_base_environment = false--[[# as boolean]],
 			errors = {},
 			reported_syntax_error = false--[[# as boolean]],

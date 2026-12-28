@@ -1194,7 +1194,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 				Tuple({Nil()}) or
 				Tuple(types)
 			)
-		local output_signature = output_signature--[[# as any]]
+		local output_signature = output_signature--[[# as TTuple | TUnion]]
 		local function_node = ret.node
 
 		if current_environment.IsTypesystem(self) then
