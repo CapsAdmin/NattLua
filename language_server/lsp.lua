@@ -9,6 +9,7 @@
 local b64 = require("language_server.base64")
 local json = require("language_server.json")
 local EditorHelper = require("language_server.editor_helper")
+--[[#local type Diagnostic = EditorHelper.Diagnostic]]
 local node_results = require("nattlua.analyzer.base.node_results")
 local parameter_inference = require("nattlua.analyzer.parameter_inference")
 local formating = require("nattlua.other.formating")

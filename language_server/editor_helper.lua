@@ -73,7 +73,7 @@ local Token = require("nattlua.lexer.token")
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 local META = class.CreateTemplate("editor_helper")
 local SLOW_RECOMPILE_SECONDS = 0.5
 local MANY_RELEASED_FILES = 20
@@ -81,6 +81,7 @@ local jit = _G.jit--[[# as jit | nil]]
 -- a configuration is what the project config gives, so which fields it has is not known here
 --[[#type AnyTable = {[string] = any}]]
 --[[#type Diagnostic = {severity = string, code = Code | nil, start = number, stop = number, message = string, trace = string | nil, unreachable = boolean | nil}]]
+--[[#type META.Diagnostic = Diagnostic]]
 --[[#type Diagnostics = Map<|string, List<|Diagnostic|>|>]]
 --[[#type Position = {line = number, character = number}]]
 --[[#type LspRange = {start = Position, ["end"] = Position}]]
@@ -1764,9 +1765,9 @@ do
 		local tokens = self:FindTokensFromRange(path, start_line, start_character, stop_line, stop_character)
 		local analyzer = self:GetAnalyzerOf(path)
 		local hints = {}
-		local assignments = find_nodes(tokens, "statement_local_assignment")
+		local assignments = find_nodes(tokens, "statement_local_assignment")--[[# as List<|Nodes["statement_local_assignment"] | Nodes["statement_assignment"]|>]]
 
-		for _, assingment in ipairs(find_nodes(tokens, "statement_assignment")) do
+		for _, assingment in ipairs(find_nodes(tokens, "statement_assignment")--[[# as List<|Nodes["statement_assignment"]|>]]) do
 			table.insert(assignments, assingment)
 		end
 
@@ -2338,9 +2339,11 @@ do
 		local literal, new_literal
 
 		if #parts == 1 and type(parts[1]) ~= "string" then
-			if not is_given(parts[1]) then return edits, notes end
+			local part = assert(parts[1])
 
-			literal = parts[1]
+			if not is_given(part) then return edits, notes end
+
+			literal = part
 			new_literal = new_name
 		elseif new_name then
 			-- the name is made of strings, and only one of them is what changes when the name does

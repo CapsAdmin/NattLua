@@ -565,7 +565,7 @@ local function unexpected_eol()
 	decode_error("unexpected character '<eol>'")
 end
 
-local decode_map = {}
+local decode_map = {}--[[# as {[-1 .. 255] = function=()>(any)}]]
 
 for i = 0, 255 do
 	decode_map[i] = decode_uncompleted_map[i] or unexpected_character
