@@ -1137,7 +1137,7 @@ do -- declarations
 
 			local key, value = where_field(decl)
 
-			if key then table_insert(lines, "type " .. path .. "." .. key .. " = " .. value) end
+			if key then table_insert(lines, "type " .. path .. "." .. key .. " = " .. assert(value)) end
 
 			if metamethods[1] then
 				table_insert(lines, "type " .. path .. ".@MetaTable = " .. table_text(metamethods, {}))
