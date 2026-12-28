@@ -271,22 +271,24 @@ local function finish_job(response)
 end
 
 local function step_job()
-	if not active_job then return end
+	local job = active_job
 
-	if active_job.id ~= nil and lsp.IsRequestCancelled(active_job.id) then
-		finish_job(cancellation_response(active_job.id))
+	if not job then return end
+
+	if job.id ~= nil and lsp.IsRequestCancelled(job.id) then
+		finish_job(cancellation_response(job.id))
 		return
 	end
 
-	local ok, response = coroutine.resume(active_job.co)
+	local ok, response = coroutine.resume(job.co)
 
 	if not ok then
 		print(response)
 
-		if active_job.id ~= nil then
+		if job.id ~= nil then
 			finish_job{
 				jsonrpc = "2.0",
-				id = active_job.id,
+				id = job.id,
 				error = {
 					code = -32603,
 					message = tostring(response),
@@ -299,7 +301,7 @@ local function step_job()
 		return
 	end
 
-	if coroutine.status(active_job.co) == "dead" then finish_job(response) end
+	if coroutine.status(job.co) == "dead" then finish_job(response) end
 end
 
 -- the server runs until the process is stopped, analyzing it going around forever would never end

@@ -73,6 +73,7 @@ local Token = require("nattlua.lexer.token")
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type EmitterConfig = import("~/nattlua/emitter/config.nlua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 local META = class.CreateTemplate("editor_helper")
 local SLOW_RECOMPILE_SECONDS = 0.5
@@ -1191,7 +1192,7 @@ function META:CompileFile(
 					local root_code = root:GetCode()
 					self:DebugLog("REMOVING UNUSED IN: " .. tostring(root_code:GetName()))
 					local ok, new_code = pcall(function()
-						local cfg_copy = {}
+						local cfg_copy = {}--[[# as EmitterConfig]]
 
 						for k, v in pairs(cfg.emitter) do
 							cfg_copy[k] = v

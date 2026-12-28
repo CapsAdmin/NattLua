@@ -198,7 +198,7 @@ function rpc_util.ReceiveHTTP(state--[[#: {buffer = string}]], data--[[#: string
 		local length = header:match("Content%-Length: (%d+)")
 
 		if length then
-			length = tonumber(length)
+			length = assert(tonumber(length))
 
 			if rest and #rest >= length then
 				local body = rest:sub(1, length)
