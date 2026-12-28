@@ -180,9 +180,17 @@ do
 		node--[[#: Node | nil]],
 		code--[[#: Code | nil]],
 		start--[[#: number]],
-		stop--[[#: number]]
+		stop--[[#: number]],
+		thrown--[[#: boolean | nil]]
 	)--[[#: nil]]
 		if self.SuppressDiagnostics then return end
+
+		-- only what the program throws is caught by its own pcall, a type error in it is still a mistake
+		local caught = self.type_protected_call_depth > 0 or
+			(
+				thrown == true and
+				self.protected_call_depth > 0
+			)
 
 		-- what a test expects is matched by the text of each report, also of one that is made again
 		local identity_key
@@ -190,7 +198,7 @@ do
 		if not (self.expect_diagnostic and self.expect_diagnostic[1]) then
 			local out = {}
 			add_identity(out, msg)
-			identity_key = table.concat(out, " ") .. "-" .. severity .. "-" .. (start or 0) .. "-" .. (stop or 0)
+			identity_key = table.concat(out, " ") .. "-" .. severity .. "-" .. (start or 0) .. "-" .. (stop or 0) .. (caught and "-caught" or "")
 
 			if self.diagnostic_identities[identity_key] then return end
 		end
@@ -221,6 +229,10 @@ do
 		) .. "-" .. (
 			stop or
 			0
+		) .. (
+			caught and
+			"-caught" or
+			""
 		)
 	self.diagnostics_map = self.diagnostics_map or {}
 
@@ -248,7 +260,12 @@ do
 	self.diagnostics_map[key] = true
 
 	-- the errors after the first in a function body are mostly caused by it, so they are counted and not reported
-	if severity == "error" and node and self.config.first_error_per_function then
+	if
+		severity == "error" and
+		not caught and
+		node and
+		self.config.first_error_per_function
+	then
 		local func = enclosing_function(node)
 
 		if func then
@@ -261,7 +278,7 @@ do
 		end
 	end
 
-	if self.OnDiagnostic and not error_handling.IsTypeProtectedCall(self) then
+	if self.OnDiagnostic and not caught then
 		-- what is set to it by the compiler
 		local on_diagnostic = self.OnDiagnostic--[[# as function=(any, Code | nil, string, string, number, number, Node | nil, number | nil)>(nil)]]
 		on_diagnostic(self, code, msg_str, severity, start, stop, node, level)
@@ -278,23 +295,29 @@ do
 			severity = severity,
 			level = level,
 			traceback = callstack.traceback(),
-			protected_call = error_handling.IsTypeProtectedCall(self),
+			protected_call = caught,
 		}
 	)
 end
 
 end
 
+-- what is thrown until the pop is caught by the program
 function error_handling.PushProtectedCall(self--[[#: Analyzer]])--[[#: nil]]
-	self.type_protected_call_depth = self.type_protected_call_depth + 1
+	self.protected_call_depth = self.protected_call_depth + 1
 end
 
 function error_handling.PopProtectedCall(self--[[#: Analyzer]])--[[#: nil]]
-	self.type_protected_call_depth = self.type_protected_call_depth - 1
+	self.protected_call_depth = self.protected_call_depth - 1
 end
 
-function error_handling.IsTypeProtectedCall(self--[[#: Analyzer]])--[[#: boolean]]
-	return self.type_protected_call_depth > 0
+-- type errors are caught too, for attest.pcall
+function error_handling.PushTypeProtectedCall(self--[[#: Analyzer]])--[[#: nil]]
+	self.type_protected_call_depth = self.type_protected_call_depth + 1
+end
+
+function error_handling.PopTypeProtectedCall(self--[[#: Analyzer]])--[[#: nil]]
+	self.type_protected_call_depth = self.type_protected_call_depth - 1
 end
 
 -- the expression that provided the i:th argument of the call being analyzed, so a mismatch
@@ -365,6 +388,17 @@ function error_handling.Error(
 	if node then start, stop = (node--[[# as Node]]):GetStartStop() end
 
 	error_handling.ReportDiagnostic(self, msg, "error", level, node, node and node:GetCode(), start, stop)
+end
+
+-- an error that the program throws when it is run, which a pcall in it catches
+function error_handling.ThrownError(self--[[#: Analyzer]], msg--[[#: Reason | string]])--[[#: nil]]
+	local node = analyzer_state.GetCurrentExpression(self) or
+		analyzer_state.GetCurrentStatement(self)
+	local start, stop = 0, 0
+
+	if node then start, stop = (node--[[# as Node]]):GetStartStop() end
+
+	error_handling.ReportDiagnostic(self, msg, "error", nil, node, node and node:GetCode(), start, stop, true)
 end
 
 function error_handling.Warning(

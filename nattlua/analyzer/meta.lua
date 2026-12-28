@@ -104,6 +104,7 @@ local META = class.CreateTemplate("analyzer")
 	statement_scopes = Map<|Node, List<|LexicalScope|>|>,
 	unreachable_statements = Map<|Node, boolean|>,
 	nil_access_allowed_depth = number,
+	protected_call_depth = number,
 	type_protected_call_depth = number,
 	-- what a function that calls itself gives, by what it is told apart by
 	recursively_called = Map<|any, TTuple|>,
@@ -215,6 +216,7 @@ function META.New(config--[[#: {[string] = any} | nil]])
 			statement_scopes = {},
 			unreachable_statements = {},
 			nil_access_allowed_depth = 0,
+			protected_call_depth = 0,
 			type_protected_call_depth = 0,
 			recursively_called = {},
 			scope_stack = {},

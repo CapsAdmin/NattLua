@@ -123,3 +123,42 @@ analyze[[
 	attest.equal(ok, true)
 	attest.equal(res, 1)
 ]]
+-- a type error is reported where it is also when the program catches what it throws
+analyze(
+	[[
+	pcall(function()
+		local x: number = "foo"
+	end)
+]],
+	"foo.-number"
+)
+analyze(
+	[[
+	xpcall(function()
+		local x: number = "foo"
+	end, function(msg: any)
+		return msg
+	end)
+]],
+	"foo.-number"
+)
+analyze(
+	[[
+	pcall(function()
+		attest.equal(1, 2)
+	end)
+]],
+	"expected 2 got 1"
+)
+-- what was caught is reported when it is thrown where nothing catches it
+analyze(
+	[[
+	local function failing()
+		error("oh no")
+	end
+
+	pcall(failing)
+	failing()
+]],
+	"oh no"
+)

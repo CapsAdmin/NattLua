@@ -4,7 +4,7 @@ analyzer function attest.equal(A: any, B: any, level: nil | 0 .. max)
 	local ok, reason = shared.Equal(A, B)
 
 	if not ok then
-		control_flow.ThrowError(analyzer, "expected " .. tostring(B) .. " got " .. tostring(A) .. ": " .. tostring(reason),
+		control_flow.TypeError(analyzer, "expected " .. tostring(B) .. " got " .. tostring(A) .. ": " .. tostring(reason),
 			level and level:GetData() or 2
 		)
 		return
@@ -52,9 +52,9 @@ end
 
 analyzer function attest.pcall(callable: Function, ...: ...any)
 	local diagnostics_index = #error_handling.GetDiagnostics(analyzer)
-	error_handling.PushProtectedCall(analyzer)
+	error_handling.PushTypeProtectedCall(analyzer)
 	local tuple = error_handling.Assert(analyzer, call_operator.Call(analyzer, callable, types.Tuple({...})))
-	error_handling.PopProtectedCall(analyzer)
+	error_handling.PopTypeProtectedCall(analyzer)
 	local diagnostics = error_handling.GetDiagnostics(analyzer)
 
 	do

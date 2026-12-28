@@ -407,7 +407,7 @@ analyzer function assert(...: ...any)
 	local obj = select(1, ...)
 
 	if not obj then
-		control_flow.ThrowError(analyzer, "value expected!")
+		control_flow.TypeError(analyzer, "value expected!")
 		return ...
 	end
 

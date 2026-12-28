@@ -525,12 +525,22 @@ function control_flow.AssertError(
 
 	if not no_report then
 		analyzer_state.PushCurrentExpression(self, assert(call_stack.GetCallFrame(self, level)).call_node)
-		error_handling.Error(self, msg)
+		error_handling.ThrownError(self, msg)
 		analyzer_state.PopCurrentExpression(self)
 	end
 end
 
 function control_flow.ThrowError(self--[[#: Analyzer]], msg, level--[[#: number | nil]])
+	analyzer_state.PushCurrentExpression(
+		self,
+		assert(call_stack.GetCallFrame(self, level) or call_stack.GetCallFrame(self, 1)).call_node
+	)
+	error_handling.ThrownError(self, error_messages.plain_error(msg))
+	analyzer_state.PopCurrentExpression(self)
+end
+
+-- like ThrowError, for what is wrong with the types and not thrown when the program is run
+function control_flow.TypeError(self--[[#: Analyzer]], msg--[[#: string]], level--[[#: number | nil]])--[[#: nil]]
 	analyzer_state.PushCurrentExpression(
 		self,
 		assert(call_stack.GetCallFrame(self, level) or call_stack.GetCallFrame(self, 1)).call_node
