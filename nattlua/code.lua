@@ -6,12 +6,21 @@ local class = require("nattlua.other.class")
 local callstack = require("nattlua.other.callstack")
 local META = class.CreateTemplate("code")
 --[[#type META.@Name = "Code"]]
---[[#type META.@SelfArgument = {
-	Buffer = string,
-	Name = string,
+-- what it is with ffi. Without it the same methods are of another table, which is not analyzed as LuaJIT has ffi
+--[[#local type Bytes = ffi.new<|"struct { const uint8_t * bytes; }"|>.bytes]]
+--[[#local type Chars = ffi.new<|"struct { const char * chars; }"|>.chars]]
+--[[#local type Code = {
+	Buffer = Bytes,
+	BufferOffsetMinusOne = Bytes,
+	BufferOffsetPlusOne = Bytes,
+	buffer_len = number,
+	Name = Chars,
+	name_length = number,
+	@MetaTable = META,
 }]]
+--[[#type META.@SelfArgument = Code]]
 
-function META:LineCharToSubPos(line--[[#: number]], char--[[[#: number]])
+function META:LineCharToSubPos(line--[[#: number]], char--[[#: number]])
 	return formating.LineCharToSubPosCached(self:GetString(), line, char)
 end
 
@@ -30,21 +39,14 @@ end
 
 local has_ffi, ffi = pcall(require, "ffi")
 
-if has_ffi--[[# as false]] then
-	--[[#-- todo, ffimetatype inference
-	type META.@SelfArgument = {
-		Buffer = string,
-		buffer_len = number,
-		Name = string,
-		name_len = number,
-	}]]
+if has_ffi then
 	local ffi_string = ffi.string
 	-- the strings the pointers of a code object point into, for as long as the code object is used, and the
 	-- text of it as a string once it was asked for
-	local refs = setmetatable({}, {__mode = "k"})
+	local refs = setmetatable({}--[[# as Map<|any, List<|string|>|>]], {__mode = "k"})
 
 	function META:GetString()
-		local ref = refs[self]
+		local ref = assert(refs[self])
 		local str = ref[3]
 
 		-- making the string again is comparing all of it with the string that it is, which is a lot for a
@@ -109,7 +111,7 @@ if has_ffi--[[# as false]] then
 	local ctype
 
 	function META.New(lua_code--[[#: string]], name--[[#: string | nil]])
-		name = name or callstack.get_line(2)
+		name = name or callstack.get_line(2) or "unknown name"
 		local code = " " .. lua_code
 		local self = ctype()
 		self.Buffer = code
@@ -147,6 +149,12 @@ if has_ffi--[[# as false]] then
 		META
 	)
 else
+	--[[#type META.@SelfArgument = {
+		Buffer = string,
+		Name = string,
+		@MetaTable = META,
+	}]]
+
 	function META:GetString()
 		return self.Buffer
 	end
@@ -218,5 +226,5 @@ else
 	end
 end
 
---[[#type META.Code = META.@SelfArgument]]
+--[[#type META.Code = Code]]
 return META
