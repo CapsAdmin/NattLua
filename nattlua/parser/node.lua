@@ -168,7 +168,7 @@ local all_nodes = {
 			type_expression = false--[[# as false | Node]],
 			key_expression = false--[[# as Node]],
 			spread = false--[[# as false | TableSpreadNode]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["sub_statement_table_index_value"] = function()
@@ -181,7 +181,7 @@ local all_nodes = {
 			value_expression = false--[[# as false | Node]],
 			spread = false--[[# as false | TableSpreadNode]],
 			key = false--[[# as number]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["sub_statement_table_key_value"] = function()
@@ -194,7 +194,7 @@ local all_nodes = {
 			value_expression = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
 			spread = false--[[# as false | TableSpreadNode]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_function"] = function()
@@ -210,7 +210,7 @@ local all_nodes = {
 			self_call = false--[[# as boolean]],
 			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_short_function"] = function()
@@ -228,7 +228,7 @@ local all_nodes = {
 			self_call = false--[[# as boolean]],
 			body_type = false--[[# as "block" | "expression"]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_analyzer_function"] = function()
@@ -244,7 +244,7 @@ local all_nodes = {
 			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			self_call = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_type_function"] = function()
@@ -260,7 +260,7 @@ local all_nodes = {
 			self_call = false--[[# as boolean]],
 			return_types = false--[[# as false | List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_function_signature"] = function()
@@ -274,7 +274,7 @@ local all_nodes = {
 			identifiers = false--[[# as List<|Node|>]],
 			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_attribute_expression"] = function()
@@ -287,7 +287,7 @@ local all_nodes = {
 			attribute_tokens = false--[[# as List<|Token|>]],
 			attribute_values = false--[[# as {aligned = nil | true | Node, packed = nil | true, vector_size = nil | Node, mode = nil | string}]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_tuple"] = function()
@@ -299,7 +299,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			expressions = false--[[# as List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_vararg"] = function()
@@ -311,7 +311,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			value = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_empty_union"] = function()
@@ -322,7 +322,7 @@ local all_nodes = {
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_error"] = function()
@@ -332,7 +332,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_type_table"] = function()
@@ -345,7 +345,7 @@ local all_nodes = {
 			children = false--[[# as List<|Node|>]],
 			spread = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_prefix_operator"] = function()
@@ -358,7 +358,7 @@ local all_nodes = {
 			value = false--[[# as Token]],
 			right = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_table"] = function()
@@ -371,7 +371,7 @@ local all_nodes = {
 			children = false--[[# as List<|Node|>]],
 			spread = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_postfix_expression_index"] = function()
@@ -387,7 +387,7 @@ local all_nodes = {
 			safe_navigation = false--[[# as boolean]],
 			value = false--[[# as false | Token]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_postfix_call"] = function()
@@ -412,7 +412,7 @@ local all_nodes = {
 			safe_navigation = false--[[# as boolean]],
 			value = false--[[# as false | Token]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_value"] = function()
@@ -431,7 +431,7 @@ local all_nodes = {
 			value = false--[[# as Token]],
 			self_call = false--[[# as boolean]],
 			is_left_assignment = false--[[# as boolean]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_union"] = function()
@@ -446,7 +446,7 @@ local all_nodes = {
 			postfix_attributes = false--[[# as false | List<|Token | Node|>]],
 			pack = false--[[# as false | number]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_binary_operator"] = function()
@@ -462,7 +462,7 @@ local all_nodes = {
 			right = false--[[# as Node]],
 			safe_navigation = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_ternary"] = function()
@@ -476,7 +476,7 @@ local all_nodes = {
 			then_expr = false--[[# as Node]],
 			else_expr = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_dollar_sign"] = function()
@@ -487,7 +487,7 @@ local all_nodes = {
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_lsx"] = function()
@@ -501,7 +501,7 @@ local all_nodes = {
 			tag = false--[[# as Node]],
 			props = false--[[# as List<|TableSpreadNode | TableKeyValueNode|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_postfix_operator"] = function()
@@ -514,7 +514,7 @@ local all_nodes = {
 			left = false--[[# as Node]],
 			value = false--[[# as Token]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_table_spread"] = function()
@@ -526,7 +526,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			expression = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_enum_field"] = function()
@@ -538,7 +538,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			expression = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_enum"] = function()
@@ -551,7 +551,7 @@ local all_nodes = {
 			fields = false--[[# as false | List<|Node|>]],
 			attributes = false--[[# as List<|Token | Node|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_struct"] = function()
@@ -566,7 +566,7 @@ local all_nodes = {
 			postfix_attributes = false--[[# as false | List<|Token | Node|>]],
 			pack = false--[[# as false | number]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_declaration"] = function()
@@ -579,7 +579,7 @@ local all_nodes = {
 			specifiers = false--[[# as List<|Token | Node|>]],
 			declarators = false--[[# as List<|Node|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_init_declarator"] = function()
@@ -594,7 +594,7 @@ local all_nodes = {
 			bitfield_expression = false--[[# as false | Node]],
 			default_expression = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_pointer"] = function()
@@ -607,7 +607,7 @@ local all_nodes = {
 			attributes = false--[[# as List<|Token | Node|>]],
 			declarator = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_group"] = function()
@@ -620,7 +620,7 @@ local all_nodes = {
 			attributes = false--[[# as List<|Token | Node|>]],
 			declarator = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_identifier"] = function()
@@ -631,7 +631,7 @@ local all_nodes = {
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_array"] = function()
@@ -645,7 +645,7 @@ local all_nodes = {
 			expression = false--[[# as false | Node]],
 			attributes = false--[[# as List<|Token | Node|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_function"] = function()
@@ -660,7 +660,7 @@ local all_nodes = {
 			parameters = false--[[# as List<|Node|>]],
 			body = false--[[# as false | List<|Token|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_c_directive"] = function()
@@ -672,7 +672,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			directive = false--[[# as List<|Token|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_reference"] = function()
@@ -684,7 +684,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			declarator = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_value"] = function()
@@ -696,7 +696,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			strings = false--[[# as false | List<|Token|>]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_prefix"] = function()
@@ -708,7 +708,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			right = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_binary"] = function()
@@ -721,7 +721,7 @@ local all_nodes = {
 			left = false--[[# as Node]],
 			right = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_ternary"] = function()
@@ -735,7 +735,7 @@ local all_nodes = {
 			then_expr = false--[[# as Node]],
 			else_expr = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_cast"] = function()
@@ -748,7 +748,7 @@ local all_nodes = {
 			type_name = false--[[# as Node]],
 			expression = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_paren"] = function()
@@ -760,7 +760,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			expression = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_sizeof"] = function()
@@ -773,7 +773,7 @@ local all_nodes = {
 			type_name = false--[[# as false | Node]],
 			expression = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_member"] = function()
@@ -785,7 +785,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			left = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_c_index"] = function()
@@ -798,12 +798,12 @@ local all_nodes = {
 			left = false--[[# as Node]],
 			expression = false--[[# as Node]],
 			type_expression = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_expression"] = function()
 		return {
-			tokens = false--[[# as any]],
+			tokens = false,
 			Type = false--[[# as NodeKind]],
 			environment = false--[[# as "typesystem" | "runtime"]],
 			code_start = false--[[# as number]],
@@ -820,7 +820,7 @@ local all_nodes = {
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
 			value = false--[[# as Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_generic_for"] = function()
@@ -833,7 +833,7 @@ local all_nodes = {
 			statements = false--[[# as List<|Node|>]],
 			expressions = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_numeric_for"] = function()
@@ -846,7 +846,7 @@ local all_nodes = {
 			statements = false--[[# as List<|Node|>]],
 			expressions = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_assignment"] = function()
@@ -859,7 +859,7 @@ local all_nodes = {
 			left = false--[[# as List<|Node|>]],
 			right = false--[[# as false | List<|Node|>]],
 			is_compound_assignment = false--[[# as boolean]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_local_assignment"] = function()
@@ -871,7 +871,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			left = false--[[# as List<|ValueNode|>]],
 			right = false--[[# as false | List<|Node|>]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_local_destructure_assignment"] = function()
@@ -885,7 +885,7 @@ local all_nodes = {
 			default_comma = false--[[# as false | Token]],
 			left = false--[[# as List<|ValueNode|>]],
 			right = false--[[# as Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_if"] = function()
@@ -897,7 +897,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			statements = false--[[# as List<|List<|Node|>|>]],
 			expressions = false--[[# as List<|Node|>]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_break"] = function()
@@ -907,7 +907,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_continue"] = function()
@@ -917,7 +917,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_do"] = function()
@@ -928,7 +928,7 @@ local all_nodes = {
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
 			statements = false--[[# as List<|Node|>]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	-- Teal syntax, until nattlua/parser/teal_translate.lua makes NattLua of it
@@ -940,7 +940,7 @@ local all_nodes = {
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
 			teal = false--[[# as TealType]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["expression_teal_is"] = function()
@@ -952,7 +952,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			left = false--[[# as Node]],
 			right = false--[[# as TealExpressionNode]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_teal_type"] = function()
@@ -978,7 +978,7 @@ local all_nodes = {
 			entry = false--[[# as false | TealDeclEntry]],
 			array = false--[[# as false | TealType]],
 			where = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_teal_macroexp"] = function()
@@ -993,7 +993,7 @@ local all_nodes = {
 			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			return_types = false--[[# as false | List<|Node|>]],
 			expression = false--[[# as Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_teal_global"] = function()
@@ -1005,7 +1005,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			left = false--[[# as List<|ValueNode|>]],
 			right = false--[[# as false | List<|Node|>]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_shebang"] = function()
@@ -1015,7 +1015,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_repeat"] = function()
@@ -1027,7 +1027,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			statements = false--[[# as List<|Node|>]],
 			expression = false--[[# as Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_return"] = function()
@@ -1038,7 +1038,7 @@ local all_nodes = {
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
 			expressions = false--[[# as List<|Node|>]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_goto_label"] = function()
@@ -1048,7 +1048,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_while"] = function()
@@ -1060,7 +1060,7 @@ local all_nodes = {
 			parent = false--[[# as false | Node]],
 			statements = false--[[# as List<|Node|>]],
 			expression = false--[[# as Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_goto"] = function()
@@ -1070,7 +1070,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_destructure_assignment"] = function()
@@ -1084,7 +1084,7 @@ local all_nodes = {
 			left = false--[[# as List<|ValueNode|>]],
 			right = false--[[# as Node]],
 			default_comma = false--[[# as false | Token]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_semicolon"] = function()
@@ -1094,7 +1094,9 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			-- the one that is emitted after it, which the emitter sets
+			next_statement = false--[[# as false | Node]],
+			tokens = false,
 		}
 	end,
 	["statement_analyzer_debug_code"] = function()
@@ -1105,7 +1107,7 @@ local all_nodes = {
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
 			lua_code = false--[[# as ValueNode]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_parser_debug_code"] = function()
@@ -1116,7 +1118,7 @@ local all_nodes = {
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
 			lua_code = false--[[# as ValueNode]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_end_of_file"] = function()
@@ -1126,7 +1128,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_error"] = function()
@@ -1136,7 +1138,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_root"] = function()
@@ -1150,7 +1152,7 @@ local all_nodes = {
 			data_import = false,
 			statements = false--[[# as List<|Node|>]],
 			imported = false--[[# as false | Map<|string, Node | false|>]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_local_analyzer_function"] = function()
@@ -1165,7 +1167,7 @@ local all_nodes = {
 			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			identifiers = false--[[# as List<|Node|>]],
 			self_call = false--[[# as boolean]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_local_function"] = function()
@@ -1180,7 +1182,7 @@ local all_nodes = {
 			identifiers = false--[[# as List<|ValueNode|>]],
 			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			self_call = false--[[# as boolean]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_function"] = function()
@@ -1196,7 +1198,7 @@ local all_nodes = {
 			expression = false--[[# as ValueNode | BinaryOperatorNode]],
 			identifiers = false--[[# as List<|ValueNode|>]],
 			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_local_type_function"] = function()
@@ -1211,7 +1213,7 @@ local all_nodes = {
 			statements = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
 			self_call = false--[[# as boolean]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_analyzer_function"] = function()
@@ -1227,7 +1229,7 @@ local all_nodes = {
 			expression = false--[[# as ValueNode | BinaryOperatorNode]],
 			identifiers = false--[[# as List<|Node|>]],
 			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 	["statement_type_function"] = function()
@@ -1243,7 +1245,7 @@ local all_nodes = {
 			identifiers = false--[[# as List<|ValueNode|>]],
 			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			return_types = false--[[# as false | List<|Node|>]],
-			tokens = false--[[# as any]],
+			tokens = false,
 		}
 	end,
 }
@@ -2383,7 +2385,7 @@ local function find_by_type(
 		if child.Type == what then
 			table.insert(out--[[# as List<|Node|>]], child)
 		elseif child:GetNodes() then
-			(find_by_type--[[# as any]])(child, what, out--[[# as any]])
+			find_by_type(child, what, out)
 		end
 	end
 

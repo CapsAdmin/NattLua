@@ -1906,8 +1906,8 @@ return function()
 
 	-- a statement that starts with a parenthesis is a part of the statement before it without the
 	-- semicolon, which is known from what the next statement is emitted as
-	function META:IsSemicolonNeeded(node--[[#: Node]])--[[#: boolean]]
-		local next_node = (node--[[# as any]]).next_statement--[[# as Node | nil]]
+	function META:IsSemicolonNeeded(node--[[#: Nodes["statement_semicolon"] ]])--[[#: boolean]]
+		local next_node = node.next_statement
 
 		if next_node then
 			local text = self:EmitOnOneLine(next_node)
@@ -2121,7 +2121,7 @@ return function()
 					next_node = tbl[i + 1]
 				end
 
-				;(node--[[# as any]]).next_statement = next_node
+				node.next_statement = next_node or false
 			end
 
 			if not self:IsUnused(node) and not is_empty_semicolon(self, node) then
