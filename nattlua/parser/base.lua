@@ -37,12 +37,15 @@ return function()
 		start_time = false | number,
 		last_checkpoint_count = number,
 		last_checkpoint_time = false | number,
-		TealCompat = any,
+		-- the code is Teal
+		TealCompat = boolean,
 		-- Teal syntax was parsed, which nattlua/parser/teal_translate.lua makes NattLua of
 		teal_used = boolean,
-		dont_hoist_next_import = any,
-		dollar_signs = any,
-		OnPreCreateNode = function=(self: any, node: any)>(),
+		dont_hoist_next_import = boolean,
+		-- the ? and $ of the ffi definitions, in the order that they are given values
+		dollar_signs = false | List<|Node|>,
+		OnPreCreateNode = function=(self, Node)>(),
+		-- self is the parser or a lexer, it is given to the lexer of what the parser parses too
 		OnError = function=(
 			self: any,
 			code: Code,
@@ -58,9 +61,9 @@ return function()
 	require("nattlua.other.context_mixin")(META)
 	--[[#local type Parser = META.@SelfArgument]]
 
-	function META:OnPreCreateNode(node--[[#: any]]) end
+	function META:OnPreCreateNode(node--[[#: Node]])--[[#: nil]] end
 
-	function META:OnParsedNode(node--[[#: any]]) end
+	function META:OnParsedNode(node--[[#: Node]])--[[#: nil]] end
 
 	function META.New(
 		tokens--[[#: List<|Token|>]],
@@ -91,7 +94,7 @@ return function()
 				start_time = false,
 				last_checkpoint_count = 0,
 				last_checkpoint_time = false,
-				dollar_signs = false,
+				dollar_signs = false--[[# as false | List<|Node|>]],
 				-- the values of the contexts are made when it is made, they are here for what it is
 				context_values = {},
 				context_ref = {},
@@ -125,7 +128,7 @@ return function()
 	do
 		local push, get, get_offset, pop = META:SetupContextValue("parent_node")
 
-		function META:PushParentNode(node--[[#: any]])--[[#: nil]]
+		function META:PushParentNode(node--[[#: Node | false]])--[[#: nil]]
 			push(self, node)
 		end
 
@@ -489,7 +492,7 @@ return function()
 	-- these end the block that the statement is in, so there is nothing wrong with a return before them
 	local block_end = {["end"] = true, ["else"] = true, ["elseif"] = true, ["until"] = true}
 
-	function META:ParseStatementsUntilCondition(condition--[[#: function=(Token)>(boolean) | nil]], out--[[#: List<|any|> | nil]])
+	function META:ParseStatementsUntilCondition(condition--[[#: function=(Token)>(boolean) | nil]], out--[[#: List<|Node|> | nil]])--[[#: List<|Node|>]]
 		out = out or {}
 		local i = #out
 		local owner = self:GetParentNode()
@@ -559,6 +562,7 @@ return function()
 		return out
 	end
 
+	-- a, b and c are what the reader takes after the parser, which each reader has its own of
 	function META:ParseMultipleValues(
 		reader--[[#: ref function=(Parser, ...: ref ...any)>(ref (nil | false | Node))]],
 		a--[[#: ref any]],
@@ -584,7 +588,7 @@ return function()
 
 	function META:ParseFixedMultipleValues(
 		max--[[#: number]],
-		reader--[[#: ref function=(Parser, ...: ref ...any)>(ref (any))]],
+		reader--[[#: ref function=(Parser, ...: ref ...any)>(ref (nil | false | Node))]],
 		a--[[#: ref any]],
 		b--[[#: ref any]],
 		c--[[#: ref any]]
