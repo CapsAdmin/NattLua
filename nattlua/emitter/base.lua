@@ -19,7 +19,7 @@ local B = string.byte
 
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 
---[[#local type { Node, Nodes, CallNode, BlockFunctionNode, ExpressionNode } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes, CallNode, RootNode, BlockFunctionNode, ExpressionNode } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type ParserConfig = import("~/nattlua/parser/config.nlua")]]
 --[[#local type EmitterConfig = import("~/nattlua/emitter/config.nlua")]]
@@ -717,9 +717,9 @@ return function()
 		return content
 	end
 
-	function META:BuildCode(block)
+	function META:BuildCode(block--[[#: RootNode]])
 		local statements = block.statements
-		local first_statement = statements and statements[1]
+		local first_statement = statements[1]
 		local has_leading_shebang = first_statement and first_statement.Type == "statement_shebang"
 
 		if has_leading_shebang then
@@ -767,7 +767,7 @@ return function()
 			for _, node in ipairs(block.imports) do
 				-- the parser sets both when it finds the import
 				local key, path = assert(node.key), assert(node.path)
-				local called = assert(node.left.value).value
+				local called = node.left.Type == "expression_value" and node.left.value.value
 
 				-- an import only the types use is not run, and its code is not emitted
 				if
@@ -1399,10 +1399,6 @@ return function()
 			self:EmitToken(node:GetToken("function"))
 			self:Whitespace(" ")
 
-			if node.Type == "expression_type_function" then
-				if node.expression then self:EmitExpression(node.expression) end
-			end
-
 			self:EmitFunctionBody(node)
 			self:EmitToken(node:GetToken("end"))
 		end
@@ -1510,7 +1506,7 @@ return function()
 			self:Whitespace(" ")
 			self:EmitToken(equal)
 			self:Whitespace(" ")
-			self:EmitExpression(node.value_expression)
+			self:EmitExpression(assert(node.value_expression))
 		else
 			self:EmitNonSpace(" = nil")
 		end
@@ -1535,13 +1531,14 @@ return function()
 			self:Whitespace(" ")
 			self:EmitToken(equal)
 			self:Whitespace(" ")
-			local break_binary = node.value_expression.Type == "expression_binary_operator" and
-				self:ShouldLineBreakNode(node.value_expression)
+			local value_expression = assert(node.value_expression)
+			local break_binary = value_expression.Type == "expression_binary_operator" and
+				self:ShouldLineBreakNode(value_expression)
 
 			if break_binary then self:Indent() end
 
 			self:PushForcedLineBreaking(break_binary)
-			self:EmitExpression(node.value_expression)
+			self:EmitExpression(value_expression)
 			self:PopForcedLineBreaking()
 
 			if break_binary then self:Outdent() end
@@ -2121,8 +2118,12 @@ return function()
 	local function general_kind(self--[[#: META.@SelfArgument]], node--[[#: Node]])
 		if node.Type == "statement_call_expression" then
 			-- what is not a call is made as a statement when text can not be read
-			for i, v in ipairs(node.value.expressions or {}) do
-				if v.Type == "expression_function" then return "other" end
+			local value = node.value
+
+			if value.Type == "expression_postfix_call" then
+				for _, v in ipairs(value.expressions) do
+					if v.Type == "expression_function" then return "other" end
+				end
 			end
 		end
 
@@ -2259,10 +2260,6 @@ return function()
 		end
 	end
 
-	function META:HasTypeNotation(node--[[#: Node]])
-		return node.type_expression or self:GetLastAssociatedType(node) or node.return_types
-	end
-
 	function META:EmitFunctionReturnAnnotationExpression(node--[[#: BlockFunctionNode]])
 		local token = node:GetToken("return:")
 
@@ -2306,7 +2303,7 @@ return function()
 	function META:EmitFunctionReturnAnnotation(node--[[#: BlockFunctionNode]])
 		if not self.config.type_annotations then return end
 
-		if self:HasTypeNotation(node) and node:GetToken("return:") then
+		if node:GetToken("return:") then
 			self:EmitInvalidLuaCode("EmitFunctionReturnAnnotationExpression", node)
 		end
 	end
@@ -2342,14 +2339,6 @@ return function()
 		self:Whitespace(" ")
 		self:EmitModifiers(node)
 		self:EmitAnnotationExpression(node)
-	end
-
-	function META:EmitAnnotation(node--[[#: Node]])
-		if not self.config.type_annotations then return end
-
-		if self:HasTypeNotation(node) and not (node:IsExpression() and node:GetToken("as")) then
-			self:EmitInvalidLuaCode("EmitColonAnnotationExpression", node)
-		end
 	end
 
 	function META:EmitModifiers(node--[[#: Node]])
@@ -2449,7 +2438,7 @@ return function()
 						self:Whitespace(" ")
 						self:EmitToken(assert(node:GetToken("=")))
 						self:Whitespace(" ")
-						self:EmitTypeExpression(node.value_expression)
+						self:EmitTypeExpression(assert(node.value_expression))
 					elseif node.Type == "sub_statement_table_expression_value" then
 						self:EmitToken(node:GetToken("["))
 						self:EmitTypeExpression(node.key_expression)
@@ -2457,7 +2446,7 @@ return function()
 						self:Whitespace(" ")
 						self:EmitToken(node:GetToken("="))
 						self:Whitespace(" ")
-						self:EmitTypeExpression(node.value_expression)
+						self:EmitTypeExpression(assert(node.value_expression))
 					end
 
 					local separator = tree:GetToken("separators")[i]
@@ -2791,10 +2780,10 @@ return function()
 
 					if brace then
 						self:EmitToken(brace)
-						self:EmitExpression(prop.value_expression)
+						self:EmitExpression(assert(prop.value_expression))
 						self:EmitToken(assert(prop:GetToken("}")))
 					else
-						self:EmitExpression(prop.value_expression)
+						self:EmitExpression(assert(prop.value_expression))
 					end
 				end
 			end
@@ -2874,10 +2863,10 @@ return function()
 
 					if brace then
 						self:EmitToken(brace, "")
-						self:EmitExpression(prop.value_expression)
+						self:EmitExpression(assert(prop.value_expression))
 						self:EmitToken(assert(prop:GetToken("}")), "")
 					else
-						self:EmitExpression(prop.value_expression)
+						self:EmitExpression(assert(prop.value_expression))
 					end
 
 					self:Emit("}")

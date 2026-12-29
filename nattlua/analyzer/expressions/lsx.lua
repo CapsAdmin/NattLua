@@ -28,7 +28,7 @@ return {
 			for _, node in ipairs(node.props) do
 				if node.Type == "sub_statement_table_key_value" then
 					local key = LString(node:GetToken("identifier").value)
-					local val = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or Nil()
+					local val = error_handling.GetFirstValue(self, self:AnalyzeExpression(assert(node.value_expression))) or Nil()
 					self:NewIndexOperator(tbl, key, val)
 				end
 			end

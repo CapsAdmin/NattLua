@@ -72,19 +72,18 @@ return {
 					current_environment.PopAnalyzerEnvironment(self)
 
 					if node.value_expression then
-						local val = node.value_expression and
-							error_handling.GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or
-							Nil()
+						local val = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or Nil()
 						error_handling.ErrorIfFalse(self, check_type_against_contract(val, contract))
 					end
 
 					self:NewIndexOperator(tbl, key, contract)
 				else
-					local val = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or Nil()
+					local value_expression = assert(node.value_expression)
+					local val = error_handling.GetFirstValue(self, self:AnalyzeExpression(value_expression)) or Nil()
 
 					-- only a table or a function is one value that is made here, an any or a number can be of many
 					if val.Type == "table" or val.Type == "function" then
-						analyzer_state.MapTypeToNode(self, val, node.value_expression)
+						analyzer_state.MapTypeToNode(self, val, value_expression)
 					end
 					self:NewIndexOperator(tbl, key, val)
 				end
@@ -97,15 +96,16 @@ return {
 					current_environment.PopAnalyzerEnvironment(self)
 
 					if node.value_expression then
-						local val = node.value_expression and
-							error_handling.GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or
-							Nil()
+						local val = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.value_expression)) or Nil()
 						error_handling.ErrorIfFalse(self, check_type_against_contract(val, contract))
 					end
 
 					self:NewIndexOperator(tbl, key, contract)
 				else
-					local val = error_handling.Assert(self, error_handling.GetFirstValue(self, self:AnalyzeExpression(node.value_expression)))
+					local val = error_handling.Assert(
+						self,
+						error_handling.GetFirstValue(self, self:AnalyzeExpression(assert(node.value_expression)))
+					)
 					self:NewIndexOperator(tbl, key, val)
 				end
 			elseif node.Type == "sub_statement_table_index_value" then

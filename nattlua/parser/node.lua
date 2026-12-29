@@ -95,6 +95,7 @@ META.is_token = false
 --[[#local type TableSpreadNode = deferred]]
 --[[#local type CallNode = deferred]]
 --[[#local type TableKeyValueNode = deferred]]
+--[[#local type TableEntryNode = deferred]]
 -- the emitter can't be imported as a type, as it is made of nodes
 --[[#local type NodeEmitter = {
 	EmitExpression = function=(self, Node)>(nil),
@@ -109,10 +110,10 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			value_expression = false--[[# as Node]],
+			-- {a: number} has none
+			value_expression = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
 			key_expression = false--[[# as Node]],
-			spread = false--[[# as false | TableSpreadNode]],
 			tokens = false,
 		}
 	end,
@@ -136,9 +137,9 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			value_expression = false--[[# as Node]],
+			-- {a: number} has none
+			value_expression = false--[[# as false | Node]],
 			type_expression = false--[[# as false | Node]],
-			spread = false--[[# as false | TableSpreadNode]],
 			tokens = false,
 		}
 	end,
@@ -287,7 +288,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			children = false--[[# as List<|Node|>]],
+			children = false--[[# as List<|TableEntryNode|>]],
 			spread = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false,
@@ -313,7 +314,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			children = false--[[# as List<|Node|>]],
+			children = false--[[# as List<|TableEntryNode|>]],
 			spread = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false,
@@ -2078,6 +2079,7 @@ end]]
 --[[#type TableSpreadNode = Nodes["expression_table_spread"] ]]
 --[[#type CallNode = Nodes["expression_postfix_call"] ]]
 --[[#type TableKeyValueNode = Nodes["sub_statement_table_key_value"] ]]
+--[[#type TableEntryNode = TableKeyValueNode | Nodes["sub_statement_table_expression_value"] | Nodes["sub_statement_table_index_value"] ]]
 -- the functions that are written as function(x) ... end
 --[[#type BlockFunctionNode = Nodes["expression_function"] | Nodes["expression_analyzer_function"] | Nodes["expression_type_function"] | Nodes["statement_local_function"] | Nodes["statement_local_analyzer_function"] | Nodes["statement_local_type_function"] | Nodes["statement_function"] | Nodes["statement_analyzer_function"] | Nodes["statement_type_function"] ]]
 -- the kinds of nodes that make a function with a body
@@ -2390,6 +2392,7 @@ end
 --[[#type META.ExpressionNode = ExpressionNode]]
 --[[#type META.RootNode = RootNode]]
 --[[#type META.CallNode = CallNode]]
+--[[#type META.TableEntryNode = TableEntryNode]]
 --[[#type META.TealType = TealType]]
 --[[#type META.TealFunctionType = TealFunctionType]]
 --[[#type META.TealNominalType = TealNominalType]]

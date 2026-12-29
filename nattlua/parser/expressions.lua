@@ -1,6 +1,6 @@
 --[[#local type { Token, TokenType } = import("~/nattlua/lexer/token.lua")]]
 
---[[#local type { Node, Nodes, CallNode } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes, CallNode, TableEntryNode } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type ParserConfig = import("~/nattlua/parser/config.nlua")]]
 local table_insert = _G.table.insert
@@ -438,7 +438,7 @@ return function(META--[[#: ref any]])
 		end
 
 		do
-			function META:read_type_table_entry(i--[[#: number]])--[[#: Node]]
+			function META:read_type_table_entry(i--[[#: number]])--[[#: TableEntryNode]]
 				if self:IsToken("[") then
 					local node = self:StartNode("sub_statement_table_expression_value")
 					node:SetToken("[", self:ExpectToken("["))
@@ -794,7 +794,7 @@ return function(META--[[#: ref any]])
 				return node
 			end
 
-			function META:read_table_entry(i--[[#: number]])--[[#: Node]]
+			function META:read_table_entry(i--[[#: number]])--[[#: TableEntryNode]]
 				if self:IsToken("[") then
 					local node = self:StartNode("sub_statement_table_expression_value")
 					node:SetToken("[", self:ExpectToken("["))
