@@ -1921,3 +1921,18 @@ analyze[[
         attest.equal(x, 1)
     end
 ]]
+analyze[[
+    -- a branch is not run for every value its condition allows when it also asks for something else
+    local type S = "error" | "warning"
+    local function also(s: S, r: boolean) if s == "error" and r then s = "warning" end attest.equal(s, _ as S) end
+    local function earlier(s: S, r: boolean) if r then elseif s == "error" then s = "warning" end attest.equal(s, _ as S) end
+    local function earlier_returns(s: S, r: boolean) if r then return elseif s == "error" then s = "warning" end attest.equal(s, _ as "warning") end
+    local function each(s: S, r: boolean) if s == "error" and r then s = "warning" elseif s == "error" then s = "warning" end attest.equal(s, _ as "warning") end
+    local function with_else(s: S, r: boolean) if s == "error" and r then s = "warning" else local x = 1 end attest.equal(s, _ as S) end
+    local function only(s: S, r: boolean) if s == "error" then s = "warning" elseif r then local x = 1 end attest.equal(s, _ as "warning") end
+    local function missing(x: number | nil, r: boolean) if not x and r then x = 1 end attest.equal(x, _ as number | nil) end
+    local function missing_or(x: number | nil, r: boolean) if not x or r then x = 1 end attest.equal(x, _ as number) end
+    local function is_table(x: {a = 1} | nil, r: boolean) if x and r then x = nil end attest.equal(x, _ as {a = 1} | nil) end
+    local function field(t: {f = number | nil}, r: boolean) if not t.f and r then t.f = 1 end attest.equal(t.f, _ as number | nil) end
+    local function field_only(t: {f = number | nil}) if not t.f then t.f = 1 end attest.equal(t.f, _ as number) end
+]]

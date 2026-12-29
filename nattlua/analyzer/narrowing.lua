@@ -4,7 +4,7 @@
 --[[#local type { Refinement, Path, Context } = import("~/nattlua/analyzer/refinement.lua")]]
 --[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
 --[[#local type { TTable } = import("~/nattlua/types/kinds.lua")]]
---[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
+--[[#local type { LexicalScope, BranchVariables, BranchFields } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 -- The narrowing of the analyzer: what the refinements of refinement.lua say of the paths in conditions is written as
 -- mutations where it holds, see agent-docs/analyzer.md. When the config asks for it (compare_refinements) it is also
@@ -1011,40 +1011,50 @@ local function apply(
 	end
 end
 
+-- what a branch says the variables and fields are, which what it writes to them replaces after the if
+local function refined_values(ctx--[[#: Context]], env--[[#: Refinement]])--[[#: (BranchVariables, BranchFields) | (false, false)]]
+	if env.unreachable then return false, false end
+
+	local refined_variables = {}--[[# as BranchVariables]]
+	local refined_fields = {}--[[# as BranchFields]]
+
+	for path, obj in pairs(env.paths) do
+		if not path.parent then
+			local upvalue = path.upvalue--[[# as TUpvalue]]
+			refined_variables[upvalue] = {value = obj, write_count = upvalue.write_count}
+		else
+			local parent = refinement.TypeOf(ctx, env, path.parent)
+			local hash = (path.key--[[# as TypeObject]]):GetHashForMutationTracking()
+
+			for _, member in ipairs(parent and (members(parent)) or {}) do
+				if member.Type == "table" and hash ~= nil then
+					local fields = refined_fields[member] or {}
+					refined_fields[member] = fields
+					fields[hash] = {value = obj, write_count = member.mutator:GetWriteCount(hash)}
+				end
+			end
+		end
+	end
+
+	return refined_variables, refined_fields
+end
+
 -- the branch is entered, what its condition and the ones before it say is what the paths are in it
 function META:ApplyBranch(analyzer--[[#: Analyzer]], statement--[[#: Nodes["statement_if"] ]], block--[[#: Block]])
 	local state = self:GetState(statement)
 
 	if not state then return end
 
-	local branch = assert(branches_of(self, state, analyzer)[branch_index(statement, block)])
-	local refined_variables = {}
-	local refined_fields = {}
+	local branches = branches_of(self, state, analyzer)
+	local branch = assert(branches[branch_index(statement, block)])
+	local scope = scopes.GetScope(analyzer)
+	scope.RefinedVariables, scope.RefinedFields = refined_values(state.ctx, branch.env)
+	local execution = scope.IfExecution
 
-	-- what the branch says the variables and fields are, which what it writes to them replaces after the if
-	if not branch.env.unreachable then
-		for path, obj in pairs(branch.env.paths) do
-			if not path.parent then
-				local upvalue = path.upvalue--[[# as TUpvalue]]
-				refined_variables[upvalue] = {value = obj, write_count = upvalue.write_count}
-			else
-				local parent = refinement.TypeOf(state.ctx, branch.env, path.parent)
-				local hash = (path.key--[[# as TypeObject]]):GetHashForMutationTracking()
-
-				for _, member in ipairs(parent and (members(parent)) or {}) do
-					if member.Type == "table" and hash ~= nil then
-						local fields = refined_fields[member] or {}
-						refined_fields[member] = fields
-						fields[hash] = obj
-					end
-				end
-			end
-		end
+	if execution and #statement.statements == #statement.expressions and not execution.else_variables then
+		execution.else_variables, execution.else_fields = refined_values(state.ctx, assert(branches[#branches]).env)
 	end
 
-	local scope = scopes.GetScope(analyzer)
-	scope:SetRefinedVariables(refined_variables)
-	scope:SetRefinedFields(refined_fields)
 	apply(analyzer, state, branch.env, false, {})
 	-- what the condition says of variables together holds in the branch, which is the scope the fact is of
 	self:StoreFacts(analyzer, branch.env)

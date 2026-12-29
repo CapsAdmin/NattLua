@@ -18,6 +18,12 @@ local Upvalue = require("nattlua.analyzer.base.upvalue").New
 local shared = require("nattlua.types.shared")
 local META = class.CreateTemplate("lexical_scope")
 --[[#type META.@Name = "LexicalScope"]]
+-- with the write_count of what it is of where the branch is entered
+--[[#local type BranchVariables = Map<|TUpvalue, {value = TypeObject, write_count = number}|>]]
+-- by the table and what GetHashForMutationTracking gives of the key
+--[[#local type BranchFields = Map<|TypeObject, Map<|MutationKey, {value = TypeObject, write_count = number}|>|>]]
+--[[#type META.BranchVariables = BranchVariables]]
+--[[#type META.BranchFields = BranchFields]]
 --[[#type META.@SelfArgument = {
 	-- the function that it is the scope of a call of
 	obj = false | nil | TFunction,
@@ -53,8 +59,9 @@ local META = class.CreateTemplate("lexical_scope")
 	CallerScope = false | self,
 	-- GetNextFlowScope, false when there is none and nil before it is asked for
 	next_flow_scope = nil | false | self,
-	-- the same for the scopes of one time an if is run, see IsSameIfExecution
-	IfExecution = false | {},
+	-- the same for the scopes of one time an if is run, see IsSameIfExecution, with what the else says when it is not
+	-- written, false when there is no way past the if without a branch
+	IfExecution = false | {else_variables = false | BranchVariables, else_fields = false | BranchFields},
 	-- the scope a function that is not called is analyzed in, at the end (CrawlFunctionWithoutOrigin)
 	UncalledFunctionScope = boolean,
 	-- a function scope of a call that its function is analyzed for, which what is known where it is called holds in
@@ -252,14 +259,10 @@ function META:GetUpvalues(type--[[#: "runtime" | "typesystem"]])
 	return self.upvalues[type].list
 end
 
--- what the condition of the branch says the variables and the fields of tables are in it, see ApplyBranch
--- with the write_count of the variable where the branch is entered
-META:GetSet(
-	"RefinedVariables",
-	false--[[# as false | Map<|TUpvalue, {value = TypeObject, write_count = number}|>]]
-)
--- by the table and what GetHashForMutationTracking gives of the key
-META:GetSet("RefinedFields", false--[[# as false | Map<|TypeObject, Map<|MutationKey, TypeObject|>|>]])
+-- what the condition of the branch says the variables and the fields of tables are in it, see ApplyBranch, false when
+-- it says that the branch can't be run
+META:GetSet("RefinedVariables", false--[[# as false | BranchVariables]])
+META:GetSet("RefinedFields", false--[[# as false | BranchFields]])
 
 function META:GetRefinedUpvalue(upvalue--[[#: TUpvalue]])--[[#: false | TypeObject]]
 	local variables = self:GetRefinedVariables()
@@ -267,11 +270,11 @@ function META:GetRefinedUpvalue(upvalue--[[#: TUpvalue]])--[[#: false | TypeObje
 	return refined and refined.value or false
 end
 
-function META:GetRefinedField(tbl--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: false | TypeObject]]
+function META:GetRefinedField(tbl--[[#: TypeObject]], hash--[[#: MutationKey]])--[[#: false | TypeObject]]
 	local tables = self:GetRefinedFields()
-	local hash = key:GetHashForMutationTracking()
-	local fields = tables and hash ~= nil and tables[tbl]
-	return fields and fields[hash] or false
+	local fields = tables and tables[tbl]
+	local refined = fields and fields[hash]
+	return refined and refined.value or false
 end
 
 -- the conditions of both branches say a variable is the same in them, like two ifs of the same variable that is not

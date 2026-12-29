@@ -24,7 +24,7 @@ return {
 		local prev_obj = nil--[[# as TypeObject | nil]]
 		local blocks = {}--[[# as List<|Block|>]]
 		-- the scopes of this time the if is run, see LexicalScope:IsSameIfExecution
-		local execution = {}
+		local execution = {else_variables = false, else_fields = false}
 		local narrowing = (self.apply_refinements or self.narrowing.compare) and self.narrowing
 
 		if narrowing then narrowing:BeginIf(self, statement) end

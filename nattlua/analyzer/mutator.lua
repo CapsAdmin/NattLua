@@ -38,8 +38,9 @@ local M = {}
 }]]
 -- what is written to a field, which says the field and how many writes to it are kept
 --[[#local type FieldMutation = Mutation & {hash = MutationKey, limit = number}]]
--- the mutations of a key in the order they were made, and how many of them are invalidations
---[[#local type Bucket = {[number] = Mutation, invalidations = number | nil}]]
+-- the mutations of a key in the order they were made, how many of them are invalidations, and how many writes there were,
+-- also the ones that are not kept
+--[[#local type Bucket = {[number] = Mutation | nil, invalidations = number | nil, write_count = number | nil}]]
 
 -- is made further down, where what it needs is
 local at_call_site--[[#: function=(LexicalScope)>(LexicalScope)]]
@@ -489,6 +490,71 @@ do
 		return false
 	end
 
+	-- tables are told apart by what they are, another one can have the same fields
+	local function has_value(obj--[[#: TypeObject]], value--[[#: TypeObject]])--[[#: boolean]]
+		for _, member in ipairs(obj.Type == "union" and (obj--[[# as TUnion]]):GetData() or {obj}) do
+			if member.Type == "table" and value.Type == "table" then
+				if member == value or shared.Equal(member, value) then return true end
+			elseif shared.IsValueSubsetOf(value, member) then
+				return true
+			end
+		end
+
+		return false
+	end
+
+	-- whether another way past the if than the branch, that gives no value, can have the value
+	local function is_left_elsewhere(
+		value--[[#: TypeObject]],
+		branch--[[#: LexicalScope]],
+		mutations--[[#: List<|Mutation|>]],
+		hash--[[#: MutationKey | nil]],
+		obj--[[#: TUpvalue | TypeObject]],
+		scope--[[#: LexicalScope]]
+	)--[[#: boolean]]
+		local execution = branch.IfExecution
+
+		if execution and execution.else_variables then
+			local other
+
+			if obj.Type == "upvalue" then
+				local refined = execution.else_variables[obj]
+				other = refined and refined.value
+			else
+				local fields = execution.else_fields and execution.else_fields[obj]
+				local refined = fields and hash ~= nil and fields[hash]
+				other = refined and refined.value
+			end
+
+			if not other or has_value(other, value) then return true end
+		end
+
+		local parent = branch:GetParent()
+
+		for _, child in ipairs(parent and parent:GetChildren() or {}) do
+			if
+				child ~= branch and
+				not child:IsConditionScope() and
+				child:IsSameIfExecution(branch) and
+				child:GetRefinedVariables() and
+				not gives_value_in(mutations, child) and
+				not ended_before(child, scope)
+			then
+				local other
+
+				if obj.Type == "upvalue" then
+					other = child:GetRefinedUpvalue(obj)
+				elseif hash ~= nil then
+					other = child:GetRefinedField(obj, hash)
+				end
+
+				if not other or has_value(other, value) then return true end
+			end
+		end
+
+		return false
+	end
+
 	-- A branch that is run only when the value is false, and that gives another value, leaves nothing of the value that
 	-- was false. The write can be in the branch itself or in an if in it whose other branches write or leave too
 	local function remove_refined(
@@ -500,6 +566,7 @@ do
 	)--[[#: boolean]]
 		local mut = mutations[index]--[[# as Mutation]]
 		local branch = mut.scope
+		local hash = mut.key and mut.key:GetHashForMutationTracking()
 		local removed = false
 
 		for _ = 1, 100 do
@@ -522,13 +589,17 @@ do
 
 				if obj.Type == "upvalue" then
 					val = branch:GetRefinedUpvalue(obj)
-				elseif mut.key then
-					val = branch:GetRefinedField(obj, mut.key)
+				elseif hash ~= nil then
+					val = branch:GetRefinedField(obj, hash)
 				end
 
-				if val and (val.Type ~= "union" or not (val--[[# as TUnion]]):IsEmpty()) then
-					union:RemoveType(val)
-					removed = true
+				if val then
+					for _, member in ipairs(val.Type == "union" and (val--[[# as TUnion]]):GetData() or {val}) do
+						if not is_left_elsewhere(member, branch, mutations, hash, obj, scope) then
+							union:RemoveType(member)
+							removed = true
+						end
+					end
 				end
 			end
 
@@ -933,6 +1004,10 @@ do -- table
 
 		if replaces_previous(mutations[#mutations], entry) then table_remove(mutations) end
 
+		if not entry.from_tracking then
+			bucket.write_count = (bucket.write_count or 0) + 1
+		end
+
 		local invalidations = bucket.invalidations or 0
 
 		if entry.invalidation then
@@ -1030,6 +1105,12 @@ do -- table
 		end
 
 		return keys
+	end
+
+	-- how many times the key was written to, or was made not to be known what it is
+	function HashedMutator:GetWriteCount(hash--[[#: MutationKey]])--[[#: number]]
+		local bucket = self.mutations and self.mutations[hash]
+		return bucket and bucket.write_count or 0
 	end
 
 	-- whether something was written to it, what is narrowed is not
