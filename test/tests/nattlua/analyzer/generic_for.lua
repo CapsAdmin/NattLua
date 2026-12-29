@@ -197,3 +197,24 @@ analyze[[
     for i, v in ipairs(l) do n = i end
     attest.equal(n, 1)
 ]]
+
+-- a key that is a table is a value of its type and not the type, which what is known of the key would be written to
+do
+	local code = [[
+		local type Path = {parent = false | self, name = string}
+		local function f(paths: Map<|Path, true|>)
+			for path in pairs(paths) do
+				if path.parent then attest.equal(path.parent.parent, _ as typeof Path.parent) end
+
+				local root = path
+
+				while root.parent do
+					root = root.parent
+				end
+
+				attest.equal(paths[path], _ as nil | true)
+			end
+		end
+	]]
+	equal(#diagnose(code), 0)
+end
