@@ -1,6 +1,7 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Code } = import("~/nattlua/code.lua")]]
 --[[#local type { TTuple } = require("nattlua.types.tuple")]]
 -- What the parameters without a type of the functions of an analyzed program can be typed as, from how their body uses
 -- them: what they are given to, the operators they are used with, what is indexed on them. Where the body says
@@ -549,7 +550,13 @@ do
 			node.environment == "runtime"
 	end
 
-	local function walk(node, code, out, seen)
+	-- node is anything that is in a node
+	local function walk(
+		node--[[#: any]],
+		code--[[#: Code]],
+		out--[[#: ref List<|Node|>]],
+		seen--[[#: Map<|any, true|>]]
+	)
 		if seen[node] then return end
 
 		seen[node] = true
@@ -571,13 +578,13 @@ do
 
 	-- the parameters without a type of the functions in the file of the root node, in the order of the code
 	function M:InferFile(root--[[#: Node]])--[[#: List<|Inference|>]]
-		local functions = {}
+		local functions = {}--[[# as List<|Node|>]]
 		walk(root, root:GetCode(), functions, {})
 		local out = {}
 
 		for _, function_node in ipairs(functions) do
 			for i, parameter in ipairs(function_node.identifiers) do
-				local name = parameter.value:GetValueString()
+				local name = assert(parameter.value):GetValueString()
 
 				if
 					not parameter.type_expression and

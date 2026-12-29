@@ -2301,7 +2301,7 @@ function META:GetNodes()--[[#: List<|Node|>]]
 	if self.Type == "statement_if" then
 		local flat--[[#: List<|Node|>]] = {}
 
-		for _, statements in ipairs(assert(statements)) do
+		for _, statements in ipairs(assert(statements)--[[# as List<|List<|Node|>|>]]) do
 			for _, v in ipairs(statements) do
 				table.insert(flat, v)
 			end

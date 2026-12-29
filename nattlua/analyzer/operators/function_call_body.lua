@@ -675,7 +675,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 						node = function_node.identifiers[identifier_index]
 					end
 
-					identifier = node.value:GetValueString()
+					identifier = assert(node.value):GetValueString()
 					type_expression = node.type_expression
 				end
 
@@ -1180,10 +1180,10 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 	-- check against the function's return type
 	for _, ret in ipairs(returns) do
 		-- what is returned and what it is checked against are tuples, or unions of them, which is told by their Type
-		local types = ret.types
+		local types = ret.types--[[# as List<|TypeObject|>]]
 
 		if next(parameter_types) and obj:IsExplicitOutputSignature() then
-			types = {}
+			types = {}--[[# as List<|TypeObject|>]]
 
 			for i, v in ipairs(ret.types) do
 				types[i] = parameter_types[v] or v
@@ -1195,12 +1195,13 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 				Tuple({Nil()}) or
 				Tuple(types)
 			)
-		local output_signature = output_signature--[[# as TTuple | TUnion]]
+		local whole_signature = output_signature--[[# as TTuple]]
+		local output_signature = whole_signature--[[# as TTuple | TUnion]]
 		local function_node = ret.node
 
 		if current_environment.IsTypesystem(self) then
 			-- in the typesystem we must not unpack tuples when checking
-			local expected = output_signature
+			local expected = whole_signature
 
 			-- several values are the ones of what is in the parentheses of (number, string), one can be all of it
 			if types[2] and expected.Type == "tuple" then
@@ -1225,11 +1226,11 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 		end
 
 		if
-			output_signature:HasOneValue() and
-			output_signature:GetWithNumber(1).Type == "union" and
-			output_signature:GetWithNumber(1):HasType("tuple")
+			whole_signature:HasOneValue() and
+			(whole_signature:GetWithNumber(1)--[[# as TypeObject]]).Type == "union" and
+			(whole_signature:GetWithNumber(1)--[[# as TUnion]]):HasType("tuple")
 		then
-			output_signature = output_signature:GetWithNumber(1)
+			output_signature = whole_signature:GetWithNumber(1)--[[# as TUnion]]
 		end
 
 		if output.Type == "tuple" and output:HasOneValue() then
@@ -1303,7 +1304,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 				end
 
 				if check then
-					local err = (output--[[# as TTuple]]):IsNotSubsetOfTuple(output_signature)
+					local err = (output--[[# as TTuple]]):IsNotSubsetOfTuple(output_signature--[[# as TTuple]])
 
 					if err then
 						for i, v in ipairs(err) do

@@ -905,7 +905,7 @@ function is_subset_of(
 						reasons = closest
 					end
 
-					return false, error_messages.because(error_messages.subset(a_val, b), reasons)
+					return false, error_messages.because(error_messages.subset(a_val, b), reasons--[[# as Reason]])
 				end
 			else
 				a:PushSuppress()

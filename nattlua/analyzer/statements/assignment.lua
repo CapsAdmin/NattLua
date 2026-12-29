@@ -451,7 +451,7 @@ return {
 				if exp_key:HasModifier("const") then immutable = true end
 
 				-- local assignment: local a = 1
-				local result_upvalue = variables.CreateLocalValue(self, exp_key.value:GetValueString(), val, immutable, exp_key, tuple_sources[left_pos])
+				local result_upvalue = variables.CreateLocalValue(self, assert(exp_key.value):GetValueString(), val, immutable, exp_key, tuple_sources[left_pos])
 
 				if exp_key.type_expression then
 					result_upvalue:SetDeclaredContract(declared)
@@ -497,13 +497,13 @@ return {
 					-- x.y.z.field = ((x . y) . z) . field
 					-- We need to get the object (x.y.z) and the key (field)
 					local obj_expr = exp_key.left
-					local field_name = exp_key.right.value:GetValueString()
+					local field_name = assert(assert(exp_key.right).value):GetValueString()
 					-- Analyze the object once
 					local obj = self:AnalyzeExpression(obj_expr)
 					-- Get the current value at obj[field_name]
 					local field_val = error_handling.Assert(self, self:IndexOperator(obj, LString(field_name)))
 					-- Analyze the right side
-					local right_val = self:AnalyzeExpression(statement.right[1])
+					local right_val = self:AnalyzeExpression(assert(assert(statement.right)[1]))
 					-- Apply the binary operation
 					local result = error_handling.AssertWithNode(self, exp_key, BinaryWithUnion(self, exp_key, field_val, right_val, base_op))
 					-- Write result back
@@ -556,12 +556,12 @@ return {
 									end,
 								},
 							},
-							right = statement.right[1],
+							right = assert(statement.right)[1],
 							parent = statement,
 						}
 						-- We need to analyze the binary op with current_val as the left operand
 						-- Reuse BinaryWithUnion pattern: analyze left and right, then combine
-						local right_val = self:AnalyzeExpression(statement.right[1])
+						local right_val = self:AnalyzeExpression(assert(assert(statement.right)[1]))
 						local result = error_handling.AssertWithNode(self, bop, BinaryWithUnion(self, bop, current_val, right_val, base_op))
 						-- Write result back
 						analyzer_state.PushCurrentExpression(self, statement.left[1])
@@ -589,7 +589,7 @@ return {
 							sub_type = base_op,
 						},
 						left = statement.left[1],
-						right = statement.right[1],
+						right = assert(statement.right)[1],
 						parent = statement,
 					}--[[# as Nodes["expression_binary_operator"] ]] -- what the binary operation reads of a node is what is set here
 					-- Analyze the binary operation to get the result type

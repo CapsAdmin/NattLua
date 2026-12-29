@@ -826,7 +826,7 @@ local function apply(
 			end
 		else
 			local parent = refinement.TypeOf(state.ctx, env, path.parent)
-
+			local key = path.key--[[# as TypeObject]]
 			local scope = scopes.GetScope(analyzer)
 
 			for _, member in ipairs(parent and (members(parent)) or {}) do
@@ -834,12 +834,12 @@ local function apply(
 				if
 					member.Type == "table" and
 					(
-						member:GetMutatedValue(path.key, scope) or
-						member:Get(path.key) or
+						member:GetMutatedValue(key, scope) or
+						member:Get(key) or
 						typed_index(member)
 					)
 				then
-					local field = state.ctx:field(member, path.key)
+					local field = state.ctx:field(member, key)
 
 					-- what is not known of this table or is any to it is not what the field is said to be of the others,
 					-- like the Type of a class that is read in its own file
@@ -916,18 +916,18 @@ local function apply(
 						-- the field is what it is narrowed to from the start, what was written to it before is what it is
 						-- narrowed from. Its type is still the one of the table, which what is written to it is checked with
 						copy.mutator:Restart(
-							path.key:GetHashForMutationTracking(),
+							assert(key:GetHashForMutationTracking()),
 							{
-								scope = scopes.GetScope(analyzer):GetRoot(),
+								scope = assert(scopes.GetScope(analyzer):GetRoot()),
 								value = kept,
-								key = path.key,
+								key = key,
 								initial = true,
 							}
 						)
 						copied_roots = copied_roots or {}
 						table_insert(copied_roots, path.parent)
 					else
-						mutator_helpers.MutateTable(analyzer, member, path.key, kept, true)
+						mutator_helpers.MutateTable(analyzer, member, key, kept, true)
 					end
 
 				end
@@ -969,9 +969,10 @@ local function apply(
 					end
 				else
 					local above = refinement.TypeOf(state.ctx, env, root.parent)
+					local key = root.key--[[# as TypeObject]]
 
 					for _, member in ipairs(above and members(above) or {}) do
-						if member.Type == "table" and (member:Get(root.key) or member:GetMutatedValue(root.key, scopes.GetScope(analyzer))) then
+						if member.Type == "table" and (member:Get(key) or member:GetMutatedValue(key, scopes.GetScope(analyzer))) then
 							if copy_member(member, after) and not root.parent.global then
 								copies = copies or {}
 								local copy = copies[member]
@@ -982,17 +983,17 @@ local function apply(
 								end
 
 								copy.mutator:Restart(
-									root.key:GetHashForMutationTracking(),
+									assert(key:GetHashForMutationTracking()),
 									{
-										scope = scopes.GetScope(analyzer):GetRoot(),
+										scope = assert(scopes.GetScope(analyzer):GetRoot()),
 										value = narrowed,
-										key = root.key,
+										key = key,
 										initial = true,
 									}
 								)
 								table_insert(copied_roots, root.parent)
 							else
-								mutator_helpers.MutateTable(analyzer, member, root.key, narrowed, true)
+								mutator_helpers.MutateTable(analyzer, member, key, narrowed, true)
 							end
 						end
 					end

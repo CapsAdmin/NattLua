@@ -1497,7 +1497,7 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 			associated = associated .. "\t" .. tostring(node) .. "\n"
 
 			for _, associated_obj in ipairs(analyzer and node_results.GetAssociatedTypes(analyzer, node) or {}) do
-				if associated_obj.Type == "table" then
+				if associated_obj.Type == "table" and scope then
 					associated_obj = associated_obj:GetMutatedFromScope(scope)
 				end
 
