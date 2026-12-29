@@ -962,3 +962,25 @@ analyze[[
 		if x.v ~= false then attest.equal(x.v, _ as any | string) end
 	end
 ]]
+analyze[[
+    -- what is known of a field does not say that every value has the field
+    local type A = {Type = "a", list = List<|string|>}
+    local type B = {Type = "b"}
+    local type C = {Type = "c"}
+    local function first(o: A | B | C)
+        if o.Type == "a" and not o.list[1] then return 1 end
+        if o.Type == "b" then return 2 end
+        attest.equal(o.Type, _ as "a" | "c")
+    end
+    local function last(o: A | B | C)
+        if o.Type == "a" and not o.list[#o.list] then return 1 end
+        if o.Type == "b" then return 2 end
+        attest.equal(o.Type, _ as "a" | "c")
+    end
+    local type D = {Type = "a", f = {x = number | nil}}
+    local function field(o: D | B | C)
+        if o.Type == "a" and not o.f.x then return 1 end
+        if o.Type == "b" then return 2 end
+        attest.equal(o.Type, _ as "a" | "c")
+    end
+]]

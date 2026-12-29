@@ -739,8 +739,10 @@ function M.Correlate(ctx--[[#: Context]], refinement--[[#: Refinement]], worlds-
 
 				for _, other in ipairs(compatible) do
 					local value = M.TypeOf(ctx, other, path)
+					-- one that does not say what the path is might not have a value that the path is a field of
+					local parent = path.parent and not other.paths[path] and M.TypeOf(ctx, other, path.parent)
 
-					if not value then
+					if not value or parent and parent:CanBeNil() then
 						values = nil
 
 						break
