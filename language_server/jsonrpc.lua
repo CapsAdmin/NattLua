@@ -115,7 +115,7 @@ local function handle_rpc(
 	end
 
 	local ok, res, err = xpcall(
-		function(...)
+		function(...--[[#: ...any]])
 			-- it was checked to be there before this function was made
 			return (method--[[# as Function]])(rpc.params, ...)
 		end,

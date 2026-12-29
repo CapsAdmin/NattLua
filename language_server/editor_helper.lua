@@ -360,7 +360,7 @@ function META:GetCompilerConfig(path--[[#: string | nil]])--[[#: AnyTable]]
 		if stage_cfg.__nattlua_lsp_check_timeout_wrapped then return end
 
 		local previous = stage_cfg.check_timeout
-		stage_cfg.check_timeout = function(...)
+		stage_cfg.check_timeout = function(...--[[#: ...any]])
 			if previous then previous(...) end
 
 			self:Yield()

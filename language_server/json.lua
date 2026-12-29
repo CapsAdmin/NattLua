@@ -42,7 +42,7 @@ if _VERSION == "Lua 5.1" or _VERSION == "Lua 5.2" then
 		error(string_format("invalid UTF-8 code '%x'", c))
 	end
 
-	function math_type(v)
+	function math_type(v--[[#: number]])
 		if v >= -2147483648 and v <= 2147483647 and math_floor(v) == v then
 			return "integer"
 		end
@@ -114,10 +114,10 @@ local function encode(v--[[#: any]])
 	statusBuilder[#statusBuilder + 1] = res
 end
 
-encode_map["nil"] = function(v)
+encode_map["nil"] = function()
 	return "null"
 end
-encode_map["cdata"] = function(v)
+encode_map["cdata"] = function()
 	return "null"
 end
 
@@ -142,7 +142,7 @@ end
 if (string_match(tostring(1 / 2), "%p")--[[# as string | nil]]) == "," then
 	local _convertreal = convertreal
 
-	function convertreal(v)
+	function convertreal(v--[[#: number]])
 		return string_gsub(_convertreal(v), ",", ".")
 	end
 end

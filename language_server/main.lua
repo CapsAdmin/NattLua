@@ -42,7 +42,7 @@ local input_state = {buffer = ""}
 -- the editor closed what it speaks to the server with
 local input_closed = false
 
-local function record_input(str)
+local function record_input(str--[[#: string]])
 	if session_input then
 		session_input:write(str, "\n\n")
 		session_input:flush()
@@ -57,7 +57,7 @@ local function read_message_from_buffer()
 	return str
 end
 
-local function read_message(timeout)
+local function read_message(timeout--[[#: number]])
 	local str = read_message_from_buffer()
 
 	if str then return str end
@@ -123,13 +123,13 @@ function lsp.OnExit(code--[[#: number]])
 	os.exit(code)
 end
 
-local function decode_message(body)
+local function decode_message(body--[[#: string]])--[[#: any]]
 	local ok, rpc = pcall(json.decode, body)
 
 	if ok then return rpc end
 end
 
-local function cancellation_response(id)
+local function cancellation_response(id--[[#: any]])
 	return {
 		jsonrpc = "2.0",
 		id = id,
@@ -140,7 +140,9 @@ local function cancellation_response(id)
 	}
 end
 
-local pending = {}--[[# as List<|any|>]]
+-- a message that waits to be worked on, with what it says, or the work that is done when there is none (idle)
+--[[#local type Entry = {body = string | nil, rpc = any, idle = nil | boolean}]]
+local pending = {}--[[# as List<|Entry|>]]
 --[[#local type Job = {
 	id = any,
 	method = string,
@@ -150,7 +152,7 @@ local pending = {}--[[# as List<|any|>]]
 }]]
 local active_job = nil--[[# as nil | Job]]
 
-local function enqueue_message(body)
+local function enqueue_message(body--[[#: string]])
 	local rpc = decode_message(body)
 
 	-- the answer of the editor to what the server asked it is not something to answer
@@ -190,7 +192,7 @@ local trace_jobs = os.getenv("NATTLUA_LSP_TRACE_JOBS") ~= nil
 -- how much memory the lua heap is, after each job: the heap and the memory of the process are not the same
 local trace_memory = os.getenv("NATTLUA_LSP_TRACE_MEMORY") ~= nil
 
-local function start_job(entry)
+local function start_job(entry--[[#: Entry]])
 	local id = type(entry.rpc) == "table" and entry.rpc.id or nil
 
 	if trace_jobs then
@@ -240,12 +242,12 @@ local function start_job(entry)
 				return nil
 			end
 
-			return rpc_util.ReceiveJSON(entry.body, lsp.methods)
+			return rpc_util.ReceiveJSON(assert(entry.body), lsp.methods)
 		end),
 	}
 end
 
-local function finish_job(response)
+local function finish_job(response--[[#: any]])
 	if response then write_message(response) end
 
 	if trace_memory then
