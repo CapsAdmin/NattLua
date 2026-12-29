@@ -1,4 +1,4 @@
---[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes, RootNode } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { TUnion } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
@@ -312,8 +312,17 @@ do
 		elseif kind == "expression_value" then
 			local name = find(scope, node.value:GetValueString())
 
-			if name and name.value and name.value.statements and name.value.identifiers then
-				table_insert(get_info(found, scope.function_node).functions, name.value)
+			local value = name and name.value
+
+			if
+				value and
+				(
+					value.Type == "expression_function" or
+					value.Type == "expression_short_function" or
+					value.Type == "statement_local_function"
+				)
+			then
+				table_insert(get_info(found, scope.function_node).functions, value)
 			end
 		elseif kind == "statement_if" then
 			walk_list(node.expressions, scope, found)
@@ -375,7 +384,7 @@ do
 
 	-- adds what is assigned to the locals of the file to found, by the node that declares them, and what is assigned by
 	-- each function
-	function outside_assignments.Find(root--[[#: Node]], found--[[#: ref Found]])
+	function outside_assignments.Find(root--[[#: RootNode]], found--[[#: ref Found]])
 		walk_list(root:GetNodes(), new_scope(false, root), found)
 	end
 end

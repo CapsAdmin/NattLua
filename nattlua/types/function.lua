@@ -284,7 +284,13 @@ end
 function META:HasReferenceTypes(declared_only--[[#: boolean | nil]])
 	local node = self:GetFunctionBodyNode()
 
-	if node and node.identifiers_typesystem then return true end
+	if
+		node and
+		node.Type ~= "expression_short_function" and
+		node.identifiers_typesystem
+	then
+		return true
+	end
 
 	if self.InputModifiers then
 		for _, modifiers in pairs(self.InputModifiers) do
