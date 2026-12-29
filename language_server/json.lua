@@ -579,11 +579,12 @@ end
 
 local function decode_item()
 	local top = statusTop
-	local ref = statusRef[top]--[[# as Map<|string, any|>]]
 
 	if statusAry[top] then
+		local ref = statusRef[top]--[[# as List<|any|>]]
 		ref[#ref + 1] = decode()
 	else
+		local ref = statusRef[top]--[[# as Map<|string, any|>]]
 		expect_byte("^[ \t\r\n]*\"")
 		local key = assert(decode_string())
 		expect_byte("^[ \t\r\n]*:")
