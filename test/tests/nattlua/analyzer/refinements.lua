@@ -1016,3 +1016,46 @@ analyze[[
         if n.flag and x.kind == "a" then attest.equal(x.x, _ as number) end
     end
 ]]
+-- a key that is one of several tables is the variable that it is of, until that is given another value
+analyze[[
+    local type A = {kind = "a", x = number}
+    local type B = {kind = "b", y = string}
+    local type R = {n = number}
+    local function cached(t: Map<|A | B, R|>, p: A | B): R
+        if t[p] then return t[p] end
+        t[p] = {n = 1}
+        return assert(t[p])
+    end
+    local function returned(t: Map<|A | B, R|>, p: A | B)
+        if not t[p] then return end
+        attest.equal(t[p], _ as R)
+    end
+    local function other(t: Map<|A | B, R|>, p: A | B, q: A | B)
+        if t[p] then attest.equal(t[q], _ as nil | R) end
+    end
+    local function reassigned(t: Map<|A | B, R|>, p: A | B, q: A | B)
+        if t[p] then
+            p = q
+            attest.equal(t[p], _ as nil | R)
+        end
+    end
+    local function entries(t: Map<|A | B, R|>, l: List<|A | B|>)
+        local a = assert(l[1])
+        local b = assert(l[2])
+        if t[a] then attest.equal(t[b], _ as nil | R) end
+    end
+    local function removed(t: Map<|A | B, R|>, p: A | B)
+        if t[p] then
+            t[p] = nil
+            attest.equal(t[p], _ as nil)
+        end
+    end
+    local function in_loop(t: Map<|A | B, R|>, l: List<|A | B|>)
+        for _, p in ipairs(l) do
+            if t[p] then attest.equal(t[p], _ as R) end
+            for _, q in ipairs(l) do
+                if t[p] then attest.equal(t[q], _ as nil | R) end
+            end
+        end
+    end
+]]

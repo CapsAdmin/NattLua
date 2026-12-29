@@ -271,6 +271,15 @@ function M.PathOf(
 					key = obj
 					derived_name = obj.DerivedKey.name
 				end
+			elseif obj and obj.Type == "union" then
+				-- one of several tables or functions has the variable that it is of as its key. One that is only a table can
+				-- be what several variables have, so it does not say which variable it is
+				local path = M.PathOf(analyzer, node.expression, bindings, value)
+
+				if path and not path.parent and obj:GetHashForMutationTracking() == path.upvalue then
+					key = obj
+					key_path = path
+				end
 			end
 		end
 
@@ -280,6 +289,7 @@ function M.PathOf(
 			key.Type ~= "number" and
 			key.Type ~= "range" and
 			key.Type ~= "any" and
+			not key_path and
 			not is_key_union(key)
 		then
 			return nil
