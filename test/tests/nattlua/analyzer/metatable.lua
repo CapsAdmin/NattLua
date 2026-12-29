@@ -3363,3 +3363,9 @@ analyze[[
     attest.equal(getmetatable({}), nil)
     attest.equal(getmetatable(setmetatable({}, meta)), meta)
 ]]
+-- an assertion that is called by an operator has no arguments in the code
+analyze[[
+    local t = setmetatable({}, {__add = assert})
+    local x = t + 1
+    attest.equal(x, t)
+]]

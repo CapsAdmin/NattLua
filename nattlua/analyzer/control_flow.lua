@@ -411,10 +411,14 @@ end
 function control_flow.NarrowByAssertion(self--[[#: Analyzer]])
 	if self.LEFT_SIDE_OR and self.LEFT_SIDE_OR:IsUncertain() then return end
 
-	-- a call the analyzer makes has no node of what it is given
+	-- a call the analyzer makes has no node of what it is given, and one of a metamethod has the operator
 	local call_node = assert(call_stack.GetCallFrame(self, 1)).call_node
 
-	if call_node and call_node.expressions[1] then
+	if
+		call_node and
+		call_node.Type == "expression_postfix_call" and
+		call_node.expressions[1]
+	then
 		self.narrowing:ApplyAssertion(self, call_node.expressions[1])
 	end
 end
