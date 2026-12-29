@@ -1,3 +1,4 @@
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
 --[[#local type { TTable } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
@@ -304,7 +305,7 @@ return {
 			end
 		end
 
-		local tuple_members = {}--[[# as List<|{upvalue = any, source = TupleSource}|>]]
+		local tuple_members = {}--[[# as List<|{upvalue = TUpvalue, source = TupleSource}|>]]
 
 		-- here we check the types
 		for left_pos, exp_key in ipairs(statement.left) do

@@ -1,3 +1,4 @@
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 local current_environment = require("nattlua.analyzer.base.current_environment")
@@ -28,7 +29,7 @@ end
 -- The loop can go around again (a break that might not happen, or a condition that might be true again), and only
 -- the first time was analyzed. What the next times do is analyzed once more with what they write widened, like a
 -- loop with a condition that is not known, so that a counter or a list that is added to is not what one time made it
-local function analyze_next_times(self--[[#: Analyzer]], statement--[[#: Node]], loop_scope--[[#: any]], condition--[[#: Node | nil]])
+local function analyze_next_times(self--[[#: Analyzer]], statement--[[#: Node]], loop_scope--[[#: LexicalScope]], condition--[[#: Node | nil]])
 	local pass_position = loop_scope.pass_position
 	scopes.StartNextPass(self, loop_scope)
 	-- the next times might not happen

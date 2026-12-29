@@ -19,7 +19,7 @@ local function analyze_import_value(self--[[#: Analyzer]], node--[[#: Node]], ro
 end
 
 return {
-	AnalyzeImport = function(self--[[#: Analyzer]], node--[[#: Node]], cache--[[#: any]])
+	AnalyzeImport = function(self--[[#: Analyzer]], node--[[#: Node]], cache--[[#: string | false]])
 		-- ugly way of dealing with recursive import
 		local root = node.RootStatement
 
@@ -42,7 +42,7 @@ return {
 
 			self.loaded_modules[cache] = Nil()
 			local result = analyze_import_value(self, node, root)
-			;(self.loaded_modules--[[# as Map<|string, any|>]])[cache] = result
+			self.loaded_modules[cache] = result
 			return result
 		else
 			return analyze_import_value(self, node, root)

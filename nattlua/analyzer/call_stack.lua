@@ -79,7 +79,7 @@ do
 	)
 		local function_key = get_function_key(obj)
 
-		if (self.recursively_called--[[# as Map<|any, any|>]])[function_key] then
+		if self.recursively_called[function_key] then
 			return self.recursively_called[function_key]
 		end
 

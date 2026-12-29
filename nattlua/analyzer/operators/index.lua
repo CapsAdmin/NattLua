@@ -1,3 +1,4 @@
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTable, TUnion, TString, TTuple } = import("~/nattlua/types/kinds.lua")]]
@@ -111,7 +112,7 @@ local function set_field_contract(val--[[#: TypeObject]], contract--[[#: TypeObj
 end
 
 -- a condition said what the key is here, like t[1] in t[1] and t[1].x, which a key of a list past its end is not
-local function is_narrowed_in(tbl--[[#: TTable]], key--[[#: TypeObject]], scope--[[#: any]])--[[#: boolean]]
+local function is_narrowed_in(tbl--[[#: TTable]], key--[[#: TypeObject]], scope--[[#: LexicalScope]])--[[#: boolean]]
 	local hash = key:GetHashForMutationTracking()
 	local buckets = hash ~= nil and tbl.mutator:Get()
 	local bucket = buckets and buckets[hash]

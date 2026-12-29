@@ -1,3 +1,4 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 -- What the analysis of a program says of how well it is typed, when the config asks for it (type_report): the casts
@@ -84,7 +85,7 @@ local function type_name(obj--[[#: TypeObject]])--[[#: string]]
 	return obj.Type
 end
 
-local function where_any_comes_from(analyzer--[[#: any]], report--[[#: Report]], node--[[#: Node]])--[[#: {kind = string, source = string} | false]]
+local function where_any_comes_from(analyzer--[[#: Analyzer]], report--[[#: Report]], node--[[#: Node]])--[[#: {kind = string, source = string} | false]]
 	if node:GetToken("as") then return {kind = "cast to any", source = location(node)} end
 
 	if node.Type == "expression_value" then
@@ -143,7 +144,7 @@ local function where_any_comes_from(analyzer--[[#: any]], report--[[#: Report]],
 end
 
 -- called with what an expression was before a cast of it and what it is
-function M.Record(analyzer--[[#: any]], node--[[#: Node]], before--[[#: TypeObject]], obj--[[#: TypeObject]])
+function M.Record(analyzer--[[#: Analyzer]], node--[[#: Node]], before--[[#: TypeObject]], obj--[[#: TypeObject]])
 	local report = analyzer.type_report--[[# as Report]]
 
 	if node:GetToken("as") and node.type_expression then

@@ -16,7 +16,7 @@ local Tuple = require("nattlua.types.tuple").Tuple
 local Nil = require("nattlua.types.symbol").Nil
 local Any = require("nattlua.types.any").Any
 
-local function normalize_tuples(self--[[#: Analyzer]], callable--[[#: any]], types--[[#: any]])
+local function normalize_tuples(self--[[#: Analyzer]], callable--[[#: TypeObject]], types--[[#: List<|TypeObject|>]])
 	local is_typesystem = current_environment.IsTypesystem(self)
 
 	if
@@ -94,12 +94,12 @@ end
 
 local function postfix_call(
 	self--[[#: Analyzer]],
-	self_arg--[[#: any]],
+	self_arg--[[#: TypeObject | nil]],
 	node--[[#: Nodes["expression_postfix_call"] ]],
-	callable--[[#: any]],
+	callable--[[#: TypeObject]],
 	args--[[#: List<|TypeObject|>]]
 )
-	local types = {self_arg}
+	local types = {self_arg}--[[# as List<|TypeObject|>]]
 
 	for _, arg in ipairs(args) do
 		types[#types + 1] = arg

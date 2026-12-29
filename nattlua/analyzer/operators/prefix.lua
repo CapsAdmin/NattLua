@@ -156,7 +156,7 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Nodes["expression_pr
 end
 
 return {
-	Prefix = function(analyzer--[[#: any]], node--[[#: Nodes["expression_prefix_operator"] ]])
+	Prefix = function(analyzer--[[#: Analyzer]], node--[[#: Nodes["expression_prefix_operator"] ]])
 		if current_environment.IsTypesystem(analyzer) then
 			if node.value.sub_type == "typeof" then
 				current_environment.PushAnalyzerEnvironment(analyzer, "runtime")

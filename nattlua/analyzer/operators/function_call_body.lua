@@ -472,13 +472,13 @@ do
 
 	function infer_type_arguments(
 		self--[[#: Analyzer]],
-		function_node--[[#: any]],
+		function_node--[[#: Node]],
 		input--[[#: TTuple]]
 	)--[[#: Map<|string, TypeObject|>]]
 		local state = {placeholders = {}, found = {}, visited = {}}
 
-		for _, identifier in ipairs(function_node.identifiers_typesystem) do
-			local name = identifier.value:GetValueString()
+		for _, identifier in ipairs(assert(function_node.identifiers_typesystem)) do
+			local name = assert(identifier.value):GetValueString()
 			local placeholder = Table()
 			state.placeholders[placeholder] = name
 			variables.CreateLocalValue(self, name, placeholder)
@@ -493,7 +493,7 @@ do
 			if identifier.type_expression then
 				local sig = error_handling.GetFirstValue(self, self:AnalyzeExpression(identifier.type_expression)) or Nil()
 
-				if identifier.value.sub_type == "..." then
+				if assert(identifier.value).sub_type == "..." then
 					for j = i + offset, #input:GetData() do
 						match(state, sig, input:GetWithNumber(j) or Nil())
 					end
@@ -507,8 +507,8 @@ do
 
 		self.SuppressDiagnostics = suppress
 
-		for _, identifier in ipairs(function_node.identifiers_typesystem) do
-			local name = identifier.value:GetValueString()
+		for _, identifier in ipairs(assert(function_node.identifiers_typesystem)) do
+			local name = assert(identifier.value):GetValueString()
 			local found = state.found[name]
 
 			if found and not identifier:HasModifier("ref") then
@@ -525,7 +525,7 @@ end
 -- Shape is what is returned for it as the constraint, unless it is T: ref Shape
 local function resolve_type_arguments(
 	self--[[#: Analyzer]],
-	function_node--[[#: any]],
+	function_node--[[#: Node]],
 	input--[[#: TTuple]],
 	explicit--[[#: List<|TypeObject|>]]
 )--[[#: List<|TypeObject|>, Map<|string, TypeObject|>]]
@@ -533,8 +533,8 @@ local function resolve_type_arguments(
 	local out = {}--[[# as List<|TypeObject|>]]
 	local constraints = {}--[[# as Map<|string, TypeObject|>]]
 
-	for i, identifier in ipairs(function_node.identifiers_typesystem) do
-		local name = identifier.value:GetValueString()
+	for i, identifier in ipairs(assert(function_node.identifiers_typesystem)) do
+		local name = assert(identifier.value):GetValueString()
 		local given = explicit[i]
 		local T
 

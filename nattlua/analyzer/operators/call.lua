@@ -511,7 +511,7 @@ do
 	end
 
 	-- the tables given to parameters with a table type that are not ref, the function can write to them
-	local function collect_table_arguments(analyzer--[[#: Analyzer]], func--[[#: TFunction]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: List<|any|> | nil]]
+	local function collect_table_arguments(analyzer--[[#: Analyzer]], func--[[#: TFunction]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: List<|TTable|> | nil]]
 		-- an analyzer function does to its arguments what it says it does, and a call that is not written in
 		-- the code (a metamethod) is not given the table, it belongs to it
 		if
@@ -533,7 +533,7 @@ do
 		local receiver = self_call or
 			call_node.left.Type == "expression_binary_operator" and
 			call_node.left.value.sub_type == ":"
-		local out
+		local out--[[#: nil | List<|TTable|>]]
 
 		for i, arg in ipairs(input:GetData()) do
 			-- a class type is not a value, what it is passed to can't change it

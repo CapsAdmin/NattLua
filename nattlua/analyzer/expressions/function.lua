@@ -1,3 +1,4 @@
+--[[#local type { TFunction } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
@@ -34,7 +35,7 @@ local function collect_modifiers(modifiers--[[#: List<|List<|Token|>|>]])--[[#: 
 	return out
 end
 
-local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]], func--[[#: any]])
+local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]], func--[[#: TFunction]])
 	local args = {}
 	-- the self of a method of a class or of something with a contract is typed by that, otherwise it is any or the
 	-- table it is defined on. This is the self of a method that is never called, a call gives it the receiver
@@ -211,7 +212,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: FunctionNode]
 	return Tuple(args), typed_self
 end
 
-local function analyze_return_types(self--[[#: Analyzer]], node--[[#: FunctionNode]], func--[[#: any]])
+local function analyze_return_types(self--[[#: Analyzer]], node--[[#: FunctionNode]], func--[[#: TFunction]])
 	local ret = {}--[[# as List<|TypeObject|>]]
 
 	if node.return_types then

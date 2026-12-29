@@ -1,3 +1,5 @@
+--[[#local type { Nodes } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 local tostring = tostring
 local ipairs = ipairs
@@ -15,7 +17,7 @@ local Nil = require("nattlua.types.symbol").Nil
 local table = _G.table
 local shared = require("nattlua.types.shared")
 
-local function check_type_against_contract(val--[[#: any]], contract--[[#: any]])
+local function check_type_against_contract(val--[[#: TypeObject]], contract--[[#: TypeObject]])
 	-- if the contract is unique / nominal, ie
 	-- local a: Person = {name = "harald"}
 	-- Person is not a subset of {name = "harald"} because
@@ -45,7 +47,7 @@ local function check_type_against_contract(val--[[#: any]], contract--[[#: any]]
 end
 
 return {
-	AnalyzeTable = function(self--[[#: Analyzer]], tree--[[#: any]])
+	AnalyzeTable = function(self--[[#: Analyzer]], tree--[[#: Nodes["expression_table"] | Nodes["expression_type_table"] ]])
 		local tbl = Table()
 
 		if current_environment.IsRuntime(self) then tbl:SetReferenceId(tostring(tbl:GetData())) end
@@ -128,18 +130,19 @@ return {
 						end
 					end
 				else
-					local obj = self:AnalyzeExpression(node.value_expression)
+					local value_expression = assert(node.value_expression)
+					local obj = self:AnalyzeExpression(value_expression)
 
 					if
 						(
-							node.value_expression.Type ~= "expression_value" or
+							value_expression.Type ~= "expression_value" or
 							(
-								node.value_expression.value.type == "symbol" and
-								node.value_expression.value.sub_type ~= "..."
+								value_expression.value.type == "symbol" and
+								value_expression.value.sub_type ~= "..."
 							)
 						)
 						and
-						node.value_expression.Type ~= "expression_postfix_call"
+						value_expression.Type ~= "expression_postfix_call"
 					then
 						obj = error_handling.GetFirstValue(self, obj)
 					end

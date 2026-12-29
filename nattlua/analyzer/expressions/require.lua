@@ -1,3 +1,4 @@
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local analysis = require("nattlua.analyzer.base.analysis")
@@ -9,7 +10,7 @@ local Nil = require("nattlua.types.symbol").Nil
 local True = require("nattlua.types.symbol").True
 local Table = require("nattlua.types.table").Table
 
-local function is_nil(obj--[[#: any]])
+local function is_nil(obj--[[#: TypeObject | nil | false]])
 	return obj and obj.Type == "symbol" and obj:IsNil()
 end
 
@@ -34,7 +35,7 @@ local function get_package_loaded(self--[[#: Analyzer]])
 end
 
 return {
-	AnalyzeRequire = function(self--[[#: Analyzer]], node--[[#: Node]], cache--[[#: any]])
+	AnalyzeRequire = function(self--[[#: Analyzer]], node--[[#: Node]], cache--[[#: string | false]])
 		local root = node.RootStatement
 
 		if root and root.Type ~= "statement_root" then root = root.RootStatement end
