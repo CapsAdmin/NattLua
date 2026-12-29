@@ -489,6 +489,8 @@ end
 local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[[#: TypeObject]])--[[#: TUnion]]
 	local union = Union()
 	local is_missing = false
+	-- why the lists do not have the key, which is only said when nothing else has it
+	local list_errors = nil--[[# as nil | List<|Reason|>]]
 
 	for _, obj in ipairs(obj:GetResolvedData()) do
 		if obj.Type == "tuple" then obj = error_handling.GetFirstValue(analyzer, obj) end
@@ -506,11 +508,22 @@ local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[
 			if val then
 				union:AddType(val)
 			else
-				error_handling.Error(analyzer, err)
+				if obj.Type == "table" and current_environment.IsRuntime(analyzer) and obj:IsNameInList(key) then
+					list_errors = list_errors or {}
+					table.insert(list_errors, err)
+				else
+					error_handling.Error(analyzer, err)
+				end
 
 				-- indexing the others, like a nil, stops the program
 				if obj.Type == "table" or obj.Type == "string" then is_missing = true end
 			end
+		end
+	end
+
+	if list_errors and union:IsEmpty() then
+		for _, err in ipairs(list_errors) do
+			error_handling.Error(analyzer, err)
 		end
 	end
 

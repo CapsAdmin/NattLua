@@ -1223,12 +1223,22 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 	return false, reason
 end
 
-function META:IsNumericallyIndexed()
+function META:IsNumericallyIndexed()--[[#: boolean]]
 	for _, keyval in ipairs(self.Data) do
 		if not keyval.key:IsNumeric() then return false end -- TODO, check if there are holes?
 	end
 
 	return true
+end
+
+-- whether it is a list that the key is a name in, which is nil: a list is told apart from an object by a field that
+-- only the object has
+function META:IsNameInList(key--[[#: TBaseType]])--[[#: boolean]]
+	if key.Type ~= "string" or self:GetMetaTable() then return false end
+
+	local contract = self:GetContract()
+	local list = contract and contract.Type == "table" and contract or self
+	return not list:IsEmpty() and list:IsNumericallyIndexed()
 end
 
 function META:CopyLiteralness(from--[[#: TypeObject]], map--[[#: CopyMap | nil]])--[[#: TTable]]

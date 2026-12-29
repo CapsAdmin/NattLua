@@ -784,6 +784,8 @@ local function BinaryWithUnion(
 			-- a table of the result that is from one side is compared to those from the other
 			local seen_l, seen_r, others_l, others_r = {}, {}, {}, {}
 			local is_missing = false
+			-- why the lists do not have a field, see index_union in index.lua
+			local list_errors = nil--[[# as nil | List<|Reason | string|>]]
 
 			for _, l_elem in ipairs(l:GetData()) do
 				for _, r_elem in ipairs(r:GetData()) do
@@ -791,7 +793,17 @@ local function BinaryWithUnion(
 
 					if not res then
 						-- what is done to the nil of a value that can be nil is not reported when nil is unchecked
-						if not ((l_elem:IsNil() or r_elem:IsNil()) and shared.IsNilUnchecked()) then
+						if (l_elem:IsNil() or r_elem:IsNil()) and shared.IsNilUnchecked() then
+
+						elseif
+							op == "." and
+							l_elem.Type == "table" and
+							current_environment.IsRuntime(self) and
+							l_elem:IsNameInList(r_elem)
+						then
+							list_errors = list_errors or {}
+							table.insert(list_errors, err)
+						else
 							error_handling.Error(self, err)
 						end
 
@@ -804,6 +816,12 @@ local function BinaryWithUnion(
 					else
 						add_other(new_union, res, others_l, others_r)
 					end
+				end
+			end
+
+			if list_errors and new_union:IsEmpty() then
+				for _, err in ipairs(list_errors) do
+					error_handling.Error(self, err)
 				end
 			end
 
