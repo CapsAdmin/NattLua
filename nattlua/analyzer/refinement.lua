@@ -3,7 +3,7 @@
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 --[[#local type { TTable } = import("~/nattlua/types/kinds.lua")]]
 
---[[#local type { MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { MutationKey, RefinementPath } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 -- What a condition says of the variables and fields in it, as what each of them is when it is true and when it is
@@ -38,7 +38,7 @@ local String = require("nattlua.types.string").String
 local Boolean = require("nattlua.types.union").Boolean
 -- a variable, or a field of what a path is with a constant key
 -- the root of a path is a variable, or the table of the environment for a global (global)
---[[#local type Path = {
+--[[#type RefinementPath = {
 	-- what tells it from a type
 	Type = "path",
 	upvalue = TUpvalue | TTable,
@@ -49,6 +49,7 @@ local Boolean = require("nattlua.types.union").Boolean
 	name = string,
 	global = nil | true,
 }]]
+--[[#local type Path = RefinementPath]]
 -- what the paths are, over an environment
 --[[#local type Refinement = {
 	paths = Map<|Path, TypeObject|>,

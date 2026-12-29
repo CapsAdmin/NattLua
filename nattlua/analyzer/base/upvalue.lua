@@ -1,5 +1,5 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
---[[#local type { LexicalScope, VariableMutator, MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { LexicalScope, VariableMutator, MutationKey, RefinementPath } = import("~/nattlua/analyzer/forward.lua")]]
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local class = require("nattlua.other.class")
 local tostring = _G.tostring
@@ -15,7 +15,7 @@ local META = class.CreateTemplate("upvalue")
 	statement = any,
 	key_users = any,
 	-- what refinement.lua keeps of the variable
-	RefinementPath = any,
+	RefinementPath = false | RefinementPath,
 	-- the any it was given when nothing was known of what a function assigned to it
 	placeholders = false | Map<|TypeObject, true|>,
 	-- how many times it was given a value, narrowing it is not one

@@ -26,7 +26,7 @@ local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
 --[[#local type { TypeObject, CopyMap } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
---[[#local type { LexicalScope, TableMutator, MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { LexicalScope, TableMutator, MutationKey, RefinementPath } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TTable = META.@SelfArgument]]
 --[[#type TTable.Type = "table"]]
 --[[#local type KeyVal = {
@@ -47,6 +47,8 @@ local META = require("nattlua.types.base")()
 --[[#type TTable.string_metatable = false | TTable]]
 -- the mutations of the fields, see mutator.lua
 --[[#type TTable.mutator = TableMutator]]
+-- what refinement.lua keeps of a table that is the environment
+--[[#type TTable.RefinementPath = false | RefinementPath]]
 --[[#type META.@Name = "TTable"]]
 META.Type = "table"
 META:GetSet("Data", nil--[[# as List<|KeyVal|>]])
