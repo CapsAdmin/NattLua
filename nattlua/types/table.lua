@@ -1067,7 +1067,7 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 	end
 
 	if (key.Type == "string" or key.Type == "number") and not key:IsLiteral() then
-		local is_bounded = key.LengthSourceTable and key.LengthSourceTable == self
+		local is_bounded = key.Type == "number" and key.LengthSourceTable == self
 		local union = is_bounded and Union() or Union({Nil()})
 		local found_non_literal = false
 
@@ -1126,7 +1126,7 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 	if key.Type == "range" then
 		local union = Union()
 		local min, max = key:GetMin(), key:GetMax()
-		local is_bounded = key.LengthSourceTable and key.LengthSourceTable == self
+		local is_bounded = key.LengthSourceTable == self
 		-- a range as large as a length can be is as unbounded as 1 .. inf, it is what a length or a loop counter is
 		-- when its end is not known, and what is known of a table is not all of its keys
 		local is_infinite = min <= -MAX_TABLE_LENGTH or max >= MAX_TABLE_LENGTH

@@ -421,7 +421,11 @@ local function index_table(
 		val and
 		val.Type == "union" and
 		val:IsNil() and
-		key.LengthSourceTable and
+		(
+			key.Type == "number" or
+			key.Type == "range"
+		)
+		and
 		key.LengthSourceTable == self
 	then
 		val = val:Copy()

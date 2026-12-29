@@ -27,6 +27,9 @@ local META = require("nattlua.types.base")()
 --[[#type TRange.Data = nil]]
 -- the C integer type of a range that is what a field of that type holds, see ffi/analyzer.lua
 --[[#type TRange.CIntegerType = false | string]]
+-- the same as they are on a number, see number.lua
+--[[#type TRange.LengthSourceTable = TypeObject | nil]]
+--[[#type TRange.NextAfterTable = TypeObject | nil]]
 META.Type = "range"
 META:GetSet("MinNumber", false--[[# as TNumber]])
 META:GetSet("MaxNumber", false--[[# as TNumber]])

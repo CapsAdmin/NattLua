@@ -62,6 +62,15 @@ local function get_largest_number(obj--[[#: TypeObject]])--[[#: number | nil]]
 	return max
 end
 
+-- the table that the value is the length of
+local function get_length_source(obj--[[#: TypeObject]])--[[#: TypeObject | nil]]
+	if obj.Type == "number" or obj.Type == "range" then
+		return obj.LengthSourceTable
+	end
+
+	return nil
+end
+
 return {
 	AnalyzeNumericFor = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_numeric_for"] ]])
 		-- a loop that has a value that is not a number goes on as if the value was a number that is not known,
@@ -75,6 +84,8 @@ return {
 		local literal_init = get_largest_number(init)
 		local literal_max = get_largest_number(max)
 		local literal_step = not step and 1 or get_largest_number(step)
+		local init_length_source = get_length_source(init)
+		local max_length_source = get_length_source(max)
 		local condition = Union()
 
 		if literal_init and literal_max then
@@ -110,9 +121,9 @@ return {
 
 				-- Carry LengthSourceTable from the init expression to the loop variable
 				-- so that bounded table access (e.g. t[i] where i comes from #t) can skip nil
-				if init.LengthSourceTable then
+				if init_length_source then
 					i = i:Copy()
-					i.LengthSourceTable = init.LengthSourceTable
+					i.LengthSourceTable = init_length_source
 				end
 
 				scopes.StartNextPass(self, loop_scope)
@@ -176,22 +187,21 @@ return {
 				end
 
 				-- Carry the LengthSourceTable tag from max to the range
-				if init.Type == "range" and max.LengthSourceTable then
-					init.LengthSourceTable = max.LengthSourceTable
+				if init.Type == "range" and max_length_source then
+					init.LengthSourceTable = max_length_source
 				end
 
 				if init.Type == "number" then
 					init = init:Copy()
 					init:SetDontWiden(true)
 				end
-			elseif init.LengthSourceTable and literal_max and literal_step and literal_step < 0 then
+			elseif init_length_source and literal_max and literal_step and literal_step < 0 then
 				-- for i = #t, 1, -1 is an index of the table as it starts where the table ends
-				local length = init.LengthSourceTable
 				init = LNumberRange(
 					math.min(literal_max, MAX),
 					math.max(literal_max, init.Type == "range" and init:GetMax() or MAX)
 				)
-				init.LengthSourceTable = length
+				init.LengthSourceTable = init_length_source
 			else
 
 				if max.Type == "any" then
