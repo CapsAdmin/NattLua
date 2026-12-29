@@ -19,7 +19,7 @@ local B = string.byte
 
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 
---[[#local type { Node, Nodes, CallNode, FunctionNode } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes, CallNode, BlockFunctionNode, ExpressionNode } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type ParserConfig = import("~/nattlua/parser/config.nlua")]]
 --[[#local type EmitterConfig = import("~/nattlua/emitter/config.nlua")]]
@@ -1070,7 +1070,7 @@ return function()
 		-- the : of a ternary is not a type annotation
 		local colon_token = node.Type ~= "expression_ternary" and node:GetToken(":")
 
-		local as_token = node:GetToken("as")
+		local as_token = node:IsExpression() and node:GetToken("as")
 
 		if not close_parens then
 			if self.config.type_annotations and colon_token then
@@ -1117,7 +1117,7 @@ return function()
 			end
 
 			if not as_expression then
-				if self.config.type_annotations and node:GetToken("as") then
+				if self.config.type_annotations and as_token then
 					self:EmitInvalidLuaCode("EmitAsAnnotationExpression", node)
 				end
 			end
@@ -1320,7 +1320,7 @@ return function()
 	end
 
 	do
-		function META:EmitFunctionBody(node--[[#: FunctionNode]], inject_analyzer_function_code)
+		function META:EmitFunctionBody(node--[[#: BlockFunctionNode]], inject_analyzer_function_code)
 			local typesystem_open = node:GetToken("arguments_typesystem(")
 			local typesystem_close = node:GetToken("arguments_typesystem)")
 
@@ -1408,13 +1408,6 @@ return function()
 		end
 
 		function META:EmitFunction(node--[[#: Nodes["statement_function"] | Nodes["statement_type_function"] ]])
-			local local_token = node:GetToken("local")
-
-			if local_token then
-				self:EmitToken(local_token)
-				self:Whitespace(" ")
-			end
-
 			self:EmitToken(node:GetToken("function"))
 			self:Whitespace(" ")
 			self:EmitExpression(node.expression or node.identifier)
@@ -1476,13 +1469,6 @@ return function()
 		end
 
 		function META:EmitAnalyzerFunctionStatement(node--[[#: Nodes["statement_analyzer_function"] ]])
-			local local_token = node:GetToken("local")
-
-			if local_token then
-				self:EmitToken(local_token)
-				self:Whitespace(" ")
-			end
-
 			local analyzer_token = node:GetToken("analyzer")
 
 			if analyzer_token then
@@ -1989,8 +1975,9 @@ return function()
 	end
 
 	function META:EmitAssignment(node--[[#: Nodes["statement_assignment"] | Nodes["statement_local_assignment"] ]])
-		local token_local = node:GetToken("local")
-		local token_const = node:GetToken("const")
+		local is_local = node.Type == "statement_local_assignment"
+		local token_local = is_local and node:GetToken("local")
+		local token_const = is_local and node:GetToken("const")
 		local token_type = node:GetToken("type")
 		local token_equal = node:GetToken("=")
 
@@ -2273,7 +2260,7 @@ return function()
 		return node.type_expression or self:GetLastAssociatedType(node) or node.return_types
 	end
 
-	function META:EmitFunctionReturnAnnotationExpression(node--[[#: Node]], analyzer_function--[[#: Node | nil]])
+	function META:EmitFunctionReturnAnnotationExpression(node--[[#: BlockFunctionNode]])
 		local token = node:GetToken("return:")
 
 		if token then
@@ -2313,11 +2300,11 @@ return function()
 		end
 	end
 
-	function META:EmitFunctionReturnAnnotation(node--[[#: Node]], analyzer_function--[[#: Node | nil]])
+	function META:EmitFunctionReturnAnnotation(node--[[#: BlockFunctionNode]])
 		if not self.config.type_annotations then return end
 
 		if self:HasTypeNotation(node) and node:GetToken("return:") then
-			self:EmitInvalidLuaCode("EmitFunctionReturnAnnotationExpression", node, analyzer_function)
+			self:EmitInvalidLuaCode("EmitFunctionReturnAnnotationExpression", node)
 		end
 	end
 
@@ -2333,7 +2320,7 @@ return function()
 		end
 	end
 
-	function META:EmitAsAnnotationExpression(node--[[#: Node]])
+	function META:EmitAsAnnotationExpression(node--[[#: ExpressionNode]])
 		self:Whitespace(" ")
 		self:EmitToken(assert(node:GetToken("as")))
 		self:Whitespace(" ")
@@ -2357,7 +2344,7 @@ return function()
 	function META:EmitAnnotation(node--[[#: Node]])
 		if not self.config.type_annotations then return end
 
-		if self:HasTypeNotation(node) and not node:GetToken("as") then
+		if self:HasTypeNotation(node) and not (node:IsExpression() and node:GetToken("as")) then
 			self:EmitInvalidLuaCode("EmitColonAnnotationExpression", node)
 		end
 	end
@@ -2697,10 +2684,10 @@ return function()
 		end
 
 		function META:EmitDestructureAssignment(node--[[#: Nodes["statement_destructure_assignment"] | Nodes["statement_local_destructure_assignment"] ]])
-			local token_local = node:GetToken("local")
-			local token_type = node:GetToken("type")
+			local is_local = node.Type == "statement_local_destructure_assignment"
+			local token_type = is_local and node:GetToken("type")
 
-			if token_local then self:EmitToken(token_local) end
+			if is_local then self:EmitToken(node:GetToken("local")) end
 
 			if token_type then
 				self:Whitespace(" ")
@@ -2825,9 +2812,10 @@ return function()
 				for i, child in ipairs(node.children) do
 					if child.Type == "expression_value" then
 						self:EmitExpression(child)
-					elseif child:IsExpression() and child.Type == "expression_lsx" then
+					elseif child.Type == "expression_lsx" then
 						self:EmitLSXExpression(child)
 					else
+						assert(child:IsExpression())
 						self:EmitToken(assert(child:GetToken("lsx{")))
 						self:EmitExpression(child)
 						self:EmitToken(assert(child:GetToken("lsx}")))
@@ -2904,9 +2892,10 @@ return function()
 				for i, child in ipairs(node.children) do
 					if child.Type == "expression_value" then
 						self:EmitExpression(child)
-					elseif child:IsExpression() and child.Type == "expression_lsx" then
+					elseif child.Type == "expression_lsx" then
 						self:EmitTranspiledLSXExpression(child)
 					else
+						assert(child:IsExpression())
 						self:EmitToken(assert(child:GetToken("lsx{")), "")
 						self:EmitExpression(child)
 						self:EmitToken(assert(child:GetToken("lsx}")), "")

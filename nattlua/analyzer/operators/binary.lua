@@ -655,25 +655,25 @@ local function BinaryWithUnion(
 				local lv, rv = l:GetData(), r:GetData()
 
 				if lv and rv then
+					local dots = ".."
+
 					-- 0<..1 and 0..<1 do not have the end the < is at
 					if node.Type == "expression_binary_operator" then
-						if node:GetToken("<..") then lv = NextAbove(lv) end
+						if node:GetToken("<..") then
+							lv = NextAbove(lv)
+							dots = "<" .. dots
+						end
 
-						if node:GetToken("..<") then rv = NextBelow(rv) end
+						if node:GetToken("..<") then
+							rv = NextBelow(rv)
+							dots = dots .. "<"
+						end
 					end
 
 					if lv > rv then
 						return false,
 						{
-							"the range " .. tostring(l) .. (
-									node:GetToken("<..") and
-									"<" or
-									""
-								) .. ".." .. (
-									node:GetToken("..<") and
-									"<" or
-									""
-								) .. tostring(r) .. " has no numbers in it",
+							"the range " .. tostring(l) .. dots .. tostring(r) .. " has no numbers in it",
 						}
 					end
 

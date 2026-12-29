@@ -86,7 +86,9 @@ local function type_name(obj--[[#: TypeObject]])--[[#: string]]
 end
 
 local function where_any_comes_from(analyzer--[[#: Analyzer]], report--[[#: Report]], node--[[#: Node]])--[[#: {kind = string, source = string} | false]]
-	if node:GetToken("as") then return {kind = "cast to any", source = location(node)} end
+	if node:IsExpression() and node:GetToken("as") then
+		return {kind = "cast to any", source = location(node)}
+	end
 
 	if node.Type == "expression_value" then
 		local name = node.value:GetValueString()
@@ -147,7 +149,7 @@ end
 function M.Record(analyzer--[[#: Analyzer]], node--[[#: Node]], before--[[#: TypeObject]], obj--[[#: TypeObject]])
 	local report = analyzer.type_report--[[# as Report]]
 
-	if node:GetToken("as") and node.type_expression then
+	if node:IsExpression() and node:GetToken("as") and node.type_expression then
 		local counts = report.casts[node] or {}
 		report.casts[node] = counts
 		-- {} as List<|T|> says what the table will have, the table that was made is given the type

@@ -1335,7 +1335,11 @@ local all_tokens = {
 		}
 	end,
 	["expression_error"] = function()
-		return {}
+		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
+		}
 	end,
 	["expression_type_table"] = function()
 		return {
@@ -1772,11 +1776,17 @@ local all_tokens = {
 	end,
 	["expression_teal_type"] = function()
 		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
 			["table"] = false,
 		}
 	end,
 	["expression_teal_is"] = function()
 		return {
+			["lsx{"] = false--[[# as false | Token]],
+			["lsx}"] = false--[[# as false | Token]],
+			["as"] = false--[[# as false | Token]],
 			["is"] = false--[[# as Token]],
 			["table"] = false,
 		}
@@ -2043,8 +2053,20 @@ end]]
 --[[#type TableSpreadNode = Nodes["expression_table_spread"] ]]
 --[[#type CallNode = Nodes["expression_postfix_call"] ]]
 --[[#type TableKeyValueNode = Nodes["sub_statement_table_key_value"] ]]
+-- the functions that are written as function(x) ... end
+--[[#type BlockFunctionNode = Nodes["expression_function"] | Nodes["expression_analyzer_function"] | Nodes["expression_type_function"] | Nodes["statement_local_function"] | Nodes["statement_local_analyzer_function"] | Nodes["statement_local_type_function"] | Nodes["statement_function"] | Nodes["statement_analyzer_function"] | Nodes["statement_type_function"] ]]
 -- the kinds of nodes that make a function with a body
---[[#type FunctionNode = Nodes["expression_function"] | Nodes["expression_short_function"] | Nodes["expression_analyzer_function"] | Nodes["expression_type_function"] | Nodes["statement_local_function"] | Nodes["statement_local_analyzer_function"] | Nodes["statement_local_type_function"] | Nodes["statement_function"] | Nodes["statement_analyzer_function"] | Nodes["statement_type_function"] ]]
+--[[#type FunctionNode = BlockFunctionNode | Nodes["expression_short_function"] ]]
+--[[#analyzer function KindsWithPrefix(nodes: Table, prefix: string)
+	local out = types.Union()
+
+	for _, keyval in ipairs(nodes:GetData()) do
+		if keyval.key:GetData():sub(1, #prefix:GetData()) == prefix:GetData() then out:AddType(keyval.val) end
+	end
+
+	return out
+end]]
+--[[#type ExpressionNode = KindsWithPrefix<|Nodes, "expression_"|>]]
 --[[#type RootNode = Nodes["statement_root"] ]]
 --[[#type TealTypeNode = Nodes["statement_teal_type"] ]]
 --[[#type TealExpressionNode = Nodes["expression_teal_type"] ]]
@@ -2097,7 +2119,7 @@ do
 		if kind:sub(1, #"expression_") == "expression_" then expression_kinds[kind] = true end
 	end
 
-	function META:IsExpression()--[[#: boolean]]
+	function META:IsExpression()--[[#: self is ExpressionNode]]
 		return expression_kinds[self.Type] == true
 	end
 
@@ -2348,6 +2370,8 @@ end
 --[[#type META.Node = Node]]
 --[[#type META.Nodes = Nodes]]
 --[[#type META.FunctionNode = FunctionNode]]
+--[[#type META.BlockFunctionNode = BlockFunctionNode]]
+--[[#type META.ExpressionNode = ExpressionNode]]
 --[[#type META.RootNode = RootNode]]
 --[[#type META.CallNode = CallNode]]
 --[[#type META.TealType = TealType]]
