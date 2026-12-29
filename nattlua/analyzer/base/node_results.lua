@@ -38,7 +38,7 @@ do
 		elseif obj_type == "number" then
 			local data = obj.Data
 
-			if data == nil then return NUMBER_TYPE end
+			if not data then return NUMBER_TYPE end
 
 			if data ~= data then return NAN_TYPE end
 
