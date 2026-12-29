@@ -913,7 +913,8 @@ function META:CompileFile(
 		max_file_bytes = cfg.lsp.max_imported_file_bytes,
 		max_memory_mb = cfg.lsp.max_memory_mb,
 		bytes = 0,
-		skipped = 0,
+		-- the parsers that share it count these
+		skipped = 0--[[# as number]],
 	}
 	cfg.parser.import_budget = import_budget
 	local compiler
