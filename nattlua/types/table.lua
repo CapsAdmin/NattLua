@@ -1918,7 +1918,7 @@ function META:GetLuaType()
 	local contract = self:GetContract()
 
 	if contract then
-		local to = contract.TypeOverride
+		local to = contract.Type == "table" and contract.TypeOverride
 
 		if to and to.Type == "string" and to.Data then return to.Data end
 	end

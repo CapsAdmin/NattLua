@@ -174,9 +174,11 @@ return {
 		if
 			self_arg and
 			self_arg.Type == "union" and
+			node.left.Type == "expression_binary_operator" and
 			not (method.Type == "function" and method:IsTypedSelf())
 		then
 			local key = self:AnalyzeExpression(assert(node.left.right))
+			local results = Union()
 
 			for _, self_arg in ipairs(self_arg:GetData()) do
 				-- one that does not have b was reported when b was looked up
@@ -192,16 +194,15 @@ return {
 						tup:GetWithNumber(1) or
 						tup
 
-					if not (val.Type == "union" and val:IsEmpty()) then
-						returned_tuple = returned_tuple or Union()
-						returned_tuple:AddType(val)
-					end
+					if not (val.Type == "union" and val:IsEmpty()) then results:AddType(val) end
 				end
 			end
-		end
 
-		-- like a function that returns a union of tuples, it is in a tuple
-		if returned_tuple and returned_tuple:HasTuples() then returned_tuple = Tuple({returned_tuple}) end
+			if not results:IsEmpty() then
+				-- like a function that returns a union of tuples, it is in a tuple
+				returned_tuple = results:HasTuples() and Tuple({results}) or results
+			end
+		end
 
 		if not returned_tuple then
 			local val, err = postfix_call(self, self_arg, node, callable, args)

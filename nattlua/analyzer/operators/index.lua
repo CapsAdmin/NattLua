@@ -134,7 +134,7 @@ local function fall_back_to_index(
 	key--[[#: TypeObject]],
 	val--[[#: TypeObject]]
 )--[[#: TypeObject]]
-	if not val:IsCertainlyNil() and not (val.Type == "union" and val:CanBeNil()) then
+	if not val:IsCertainlyNil() and (val.Type ~= "union" or not val:CanBeNil()) then
 		return val
 	end
 
@@ -151,7 +151,7 @@ local function fall_back_to_index(
 
 	if not inherited then return val end
 
-	if val:IsCertainlyNil() then return inherited end
+	if val.Type ~= "union" or val:IsCertainlyNil() then return inherited end
 
 	val = val:Copy()
 	val:RemoveType(Nil())
@@ -206,10 +206,11 @@ local function index_table(
 			local index_meta = index.Type == "table" and index:GetMetaTable()
 
 			if index.Type == "table" then
-				local has_key = (index:GetContract() or index):HasKey(key)
+				local declared = index:GetContract() or index
+				local has_key = declared.Type == "table" and declared:HasKey(key)
 
 				if has_key or (index_meta and index_meta.Type == "table" and index_meta:HasKey(LString("__index"))) then
-					local val, err = index_operator.IndexOperator(analyzer, index:GetContract() or index, key)
+					local val, err = index_operator.IndexOperator(analyzer, declared, key)
 
 					-- a key that is not anywhere the lookup goes is one the table that was indexed does not have, not the
 					-- last metatable the lookup went through

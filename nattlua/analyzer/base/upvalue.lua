@@ -157,10 +157,14 @@ do
 			val.Type ~= "function" and
 			val.Type ~= "tuple"
 		then
-			local source = val.Type == "union" and val:GetTupleSourceUnion()
-			val = val:Copy()
+			if val.Type == "union" then
+				local source = val:GetTupleSourceUnion()
+				val = val:Copy()
 
-			if source then val:SetTupleSourceUnion(source.union, source.index) end
+				if source then val:SetTupleSourceUnion(source.union, source.index) end
+			else
+				val = val:Copy()
+			end
 		end
 
 		val:SetUpvalue(self)

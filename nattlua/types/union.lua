@@ -39,7 +39,7 @@ function META:GetNullPointer()--[[#: boolean | nil]]
 	if #data == 0 then return nil end
 
 	for _, member in ipairs(data) do
-		if member.GetNullPointer and member:GetNullPointer() ~= false then
+		if member.Type == "table" and member:GetNullPointer() ~= false then
 			return nil
 		end
 	end
@@ -174,16 +174,16 @@ end
 local function find_index(self--[[#: TUnion]], obj--[[#: TBaseType]])
 	local data = self.Data
 	local len = #data
-	local obj_type = obj.Type
 
 	for i = 1, len do
 		local v = data[i]
 
 		-- functions of other bodies are not the same, which is cheaper to tell than whether they are Equal
 		if
-			v.Type == obj_type and
+			v.Type == obj.Type and
 			(
-				obj_type ~= "function" or
+				v.Type ~= "function" or
+				obj.Type ~= "function" or
 				v.FunctionBodyNode == obj.FunctionBodyNode
 			)
 			and

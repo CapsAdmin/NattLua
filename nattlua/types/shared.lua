@@ -1136,7 +1136,7 @@ function shared.LogicalComparison(l--[[#: TBaseType]], r--[[#: TBaseType]], op--
 	if l.Type == "table" then
 		if op == "==" then
 			if env == "runtime" then
-				if l:GetReferenceId() and r:GetReferenceId() then
+				if r.Type == "table" and l:GetReferenceId() and r:GetReferenceId() then
 					return l:GetReferenceId() == r:GetReferenceId()
 				end
 

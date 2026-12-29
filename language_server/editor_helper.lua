@@ -58,6 +58,7 @@ local function forget_modules_of(path--[[#: string]])
 
 	local package_table = runtime_env:Get(LString("package"))
 	local loaded = assert(package_table and package_table:Get(LString("loaded")))
+	assert(loaded.Type == "table")
 
 	for name in pairs(cached_module_names) do
 		loaded:Delete(LString(name))
@@ -3411,7 +3412,7 @@ function META:GetReferences(
 		local node
 		if obj.Type == "upvalue" then
 			node = self:NodeToType(obj)
-		elseif obj.GetFunctionBodyNode and obj:GetFunctionBodyNode() then
+		elseif obj.Type == "function" and obj:GetFunctionBodyNode() then
 			node = obj:GetFunctionBodyNode()
 		elseif self:NodeToType(obj) then
 			node = self:NodeToType(obj)
