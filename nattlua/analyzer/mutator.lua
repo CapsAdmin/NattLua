@@ -33,6 +33,8 @@ local M = {}
 	tuple_source = nil | TupleSource,
 	-- narrowing after an if of a variable from outside of the function, which is removed when the function is over
 	ends_with_function = boolean | nil,
+	-- narrowing after an if that left the loop in a branch, which is not so for what is read after the loop
+	left_loop = LexicalScope | nil,
 }]]
 -- what is written to a field, which says the field and how many writes to it are kept
 --[[#local type FieldMutation = Mutation & {hash = MutationKey, limit = number}]]
@@ -126,6 +128,13 @@ do
 		return false
 	end
 
+	-- a write is known everywhere, narrowing where what it says holds
+	local function is_known_in(mut--[[#: Mutation]], scope--[[#: LexicalScope]])--[[#: boolean]]
+		if mut.from_tracking then return narrowing_reaches(mut.scope, scope) end
+
+		return not mut.left_loop or narrowing_reaches(mut.left_loop, scope)
+	end
+
 	-- a write in a branch that returned, or that broke out of a loop, is not on the way to what is read after the branch in
 	-- the function or the loop that it left
 	local function ended_before(mutation_scope--[[#: LexicalScope]], scope--[[#: LexicalScope]])--[[#: boolean]]
@@ -158,7 +167,7 @@ do
 
 		if ended_before(mut.scope, scope) then return true end
 
-		return mut.from_tracking and not narrowing_reaches(mut.scope, scope)
+		return not is_known_in(mut, scope)
 	end
 
 	local function certain_override(
@@ -200,12 +209,17 @@ do
 					local later = mutations[j]--[[# as Mutation]]
 
 					if
-						later.scope:FlowContains(mut.scope) or
 						(
-							not later.from_tracking and
-							not mut.from_tracking and
-							at_call_site(later.scope):FlowContains(at_call_site(mut.scope))
+							later.scope:FlowContains(mut.scope) or
+							(
+								not later.from_tracking and
+								not mut.from_tracking and
+								at_call_site(later.scope):FlowContains(at_call_site(mut.scope))
+							)
 						)
+						and
+						-- what is only known in a block does not replace the write for what is read outside of it
+						is_known_in(later, scope)
 					then
 						if
 							not mut.scope:IsLoopScope() or

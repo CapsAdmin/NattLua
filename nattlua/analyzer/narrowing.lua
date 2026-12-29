@@ -72,12 +72,15 @@ META.__index = META
 	ctx = Context,
 	branches = false | List<|Branch|>,
 	assigned = false | Map<|string, {upvalue = TUpvalue, value = TypeObject | false, facts = false | List<|Fact|>}|>,
+	-- the loop that a branch left with a break or a continue, what is known after the if is not known after it
+	left_loop = nil | LexicalScope,
 }]]
 -- the left side of an and or an or, see BeginExpression
 --[[#local type ExpressionState = {
 	node = Node,
 	paths = List<|Path|>,
 	ctx = Context,
+	left_loop = nil | LexicalScope,
 }]]
 -- a block of an if statement, or the else that is not written
 --[[#local type Block = {statements = List<|Node|>}]]
@@ -743,11 +746,16 @@ end
 
 -- what a variable is after an if that left the scope. One from outside of the function is only that until the function
 -- is over, see RemovePersistentNarrowing. What is made in the function can still read its own variables after that
-local function narrow_after(analyzer--[[#: Analyzer]], upvalue--[[#: TUpvalue]], obj--[[#: TypeObject]])
+local function narrow_after(
+	analyzer--[[#: Analyzer]],
+	upvalue--[[#: TUpvalue]],
+	obj--[[#: TypeObject]],
+	left_loop--[[#: nil | LexicalScope]]
+)
 	local scope = scopes.GetScope(analyzer)
 	local function_scope = scope:GetNearestFunctionScope()
 	local from_outside = not function_scope:Contains(upvalue:GetScope())
-	mutator_helpers.MutateUpvalue(analyzer, upvalue, obj, false, true, nil, from_outside)
+	mutator_helpers.MutateUpvalue(analyzer, upvalue, obj, false, true, nil, from_outside, left_loop)
 
 	if from_outside then
 		function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
@@ -820,7 +828,7 @@ local function apply(
 			if obj.Type == "union" then obj = obj:Copy() end
 
 			if after then
-				narrow_after(analyzer, upvalue, obj)
+				narrow_after(analyzer, upvalue, obj, state.left_loop)
 			else
 				mutator_helpers.MutateUpvalue(analyzer, upvalue, obj, true)
 			end
@@ -963,7 +971,7 @@ local function apply(
 					local upvalue = root.upvalue--[[# as TUpvalue]]
 
 					if after then
-						narrow_after(analyzer, upvalue, narrowed)
+						narrow_after(analyzer, upvalue, narrowed, state.left_loop)
 					else
 						mutator_helpers.MutateUpvalue(analyzer, upvalue, narrowed, true)
 					end
@@ -1069,7 +1077,15 @@ function META:ApplyAfter(analyzer--[[#: Analyzer]], statement--[[#: Nodes["state
 
 	local env, skip = self:AfterEnv(analyzer, state)
 
-	if env then apply(analyzer, state, env, true, skip) end
+	if not env then return end
+
+	for _, branch in ipairs(state.branches or {}) do
+		local scope = branch.returned and branch.scope
+
+		if scope and not scope.left_function then state.left_loop = scope:GetNearestLoopScope() end
+	end
+
+	apply(analyzer, state, env, true, skip)
 end
 
 do

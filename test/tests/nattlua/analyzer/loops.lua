@@ -518,3 +518,57 @@ analyze[[
     attest.equal(functions[1](), 1)
     attest.equal(functions[3](), 3)
 ]]
+analyze[[
+    -- what is known after an if that broke out of the loop is not known after the loop
+    local function f(list: List<|{T = string, x = string | nil}|>)
+        local kv
+        for _, m in ipairs(list) do
+            if m.T == "table" then
+                kv = m.x
+                if kv then break end
+            end
+        end
+        attest.equal(kv, _ as nil | string)
+    end
+    local function g(list: List<|{T = string, x = string | nil}|>)
+        local kv = 1 as 1 | string | nil
+        for _, m in ipairs(list) do
+            if m.T == "table" then
+                kv = m.x
+                if m.T == "foo" then break end
+            end
+        end
+        attest.equal(kv, _ as 1 | nil | string)
+    end
+    local function h(list: List<|{T = string, x = string | nil}|>)
+        local s = {kv = nil as nil | string}
+        for _, m in ipairs(list) do
+            if m.T == "table" then
+                s.kv = m.x
+                if s.kv then break end
+            end
+        end
+        attest.equal(s.kv, _ as nil | string)
+    end
+    local function i(list: List<|{T = string, x = string | nil}|>)
+        local kv
+        for _, m in ipairs(list) do
+            if m.T == "table" then
+                kv = m.x
+                if kv then goto continue end
+                attest.equal(kv, nil)
+            end
+            ::continue::
+        end
+        attest.equal(kv, _ as nil | string)
+    end
+    local function j(a: boolean, x: string | nil)
+        local kv: string | nil = "a" as string
+        while a do
+            kv = x
+            if not kv then break end
+            attest.equal(kv, _ as string)
+        end
+        attest.equal(kv, _ as string | nil)
+    end
+]]

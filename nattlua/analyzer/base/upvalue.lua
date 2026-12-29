@@ -128,7 +128,8 @@ do
 		scope--[[#: LexicalScope]],
 		from_tracking--[[#: boolean | nil]],
 		tuple_source--[[#: nil | {source = {tuples = List<|any|>, id = number}, index = number}]],
-		ends_with_function--[[#: boolean | nil]]
+		ends_with_function--[[#: boolean | nil]],
+		left_loop--[[#: LexicalScope | nil]]
 	)
 		local other = val:GetUpvalue()
 
@@ -167,6 +168,7 @@ do
 			from_tracking = from_tracking,
 			tuple_source = tuple_source,
 			ends_with_function = ends_with_function,
+			left_loop = left_loop,
 		}
 
 		-- what i - 1 was before i was given another value is not what it is now

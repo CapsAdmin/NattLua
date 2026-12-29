@@ -5,6 +5,7 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 
 local ipairs = _G.ipairs
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
@@ -181,7 +182,8 @@ function mutator_helpers.MutateUpvalue(
 	from_tracking--[[#: boolean | nil]],
 	narrowing--[[#: boolean | nil]],
 	tuple_source--[[#: TupleSource | nil]],
-	ends_with_function--[[#: boolean | nil]]
+	ends_with_function--[[#: boolean | nil]],
+	left_loop--[[#: LexicalScope | nil]]
 )
 	local scope = scopes.GetScope(self)
 
@@ -229,7 +231,7 @@ function mutator_helpers.MutateUpvalue(
 		end
 	end
 
-	upvalue:Mutate(val, scope, from_tracking, tuple_source, ends_with_function)
+	upvalue:Mutate(val, scope, from_tracking, tuple_source, ends_with_function, left_loop)
 
 	-- narrowing refines the value of the variable, only a real assignment makes it another key
 	if not from_tracking and not narrowing then
