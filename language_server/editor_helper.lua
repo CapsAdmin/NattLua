@@ -1230,63 +1230,25 @@ function META:CompileFile(
 
 		-- the code of a loaded file is always there, so there is always a name
 		do
-			local function collect_unreachable(node--[[#: Node | false | nil]])
-				if not node then return end
-
-				if node.statements then
-					for _, child in ipairs(node.statements) do
-						if type(child) == "table" then
-							if child.Type then
-								-- It's a statement node
-								if node_results.GetUnreachable(analyzer, child) == true then
-									local start, stop = child:GetStartStop()
-
-									if start and stop then
-										diagnostics[diag_name] = diagnostics[diag_name] or {}
-										table.insert(
-											diagnostics[diag_name],
-											{
-												severity = "hint",
-												code = code_obj,
-												start = start,
-												stop = stop,
-												message = "unreachable code",
-												unreachable = true,
-											}
-										)
-									end
-								end
-
-								collect_unreachable(child)
-							else
-								-- It's an array of statements (e.g., if branch)
-								for _, stmt in ipairs(child) do
-									if type(stmt) == "table" and stmt.Type then
-										if node_results.GetUnreachable(analyzer, stmt) == true then
-											local start, stop = stmt:GetStartStop()
-
-											if start and stop then
-												diagnostics[diag_name] = diagnostics[diag_name] or {}
-												table.insert(
-													diagnostics[diag_name],
-													{
-														severity = "hint",
-														code = code_obj,
-														start = start,
-														stop = stop,
-														message = "unreachable code",
-														unreachable = true,
-													}
-												)
-											end
-										end
-
-										collect_unreachable(stmt)
-									end
-								end
-							end
-						end
+			local function collect_unreachable(node--[[#: Node]])
+				for _, child in ipairs(node:GetNodes()) do
+					if node_results.GetUnreachable(analyzer, child) == true then
+						local start, stop = child:GetStartStop()
+						diagnostics[diag_name] = diagnostics[diag_name] or {}
+						table.insert(
+							diagnostics[diag_name],
+							{
+								severity = "hint",
+								code = code_obj,
+								start = start,
+								stop = stop,
+								message = "unreachable code",
+								unreachable = true,
+							}
+						)
 					end
+
+					collect_unreachable(child)
 				end
 			end
 
@@ -3629,7 +3591,7 @@ do
 					)
 				end
 
-				if child.statements and type(child.statements) == "table" then
+				if child:HasNodes() then
 					-- what a function that is a symbol has in it is the children of it, which are all of what is in it
 					walk(
 						child,
