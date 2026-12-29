@@ -12,6 +12,7 @@ local shared = require("nattlua.types.shared")
 local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TBaseType = TypeObject]]
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 META.Type = "string"
@@ -40,7 +41,7 @@ local function compute_hash(data--[[#: string | nil]], pattern--[[#: string | ni
 	return STRING_ID
 end
 
-function META:GetHashForMutationTracking()
+function META:GetHashForMutationTracking()--[[#: MutationKey | nil]]
 	if self.Data then return self.Hash end
 
 	local upvalue = self:GetUpvalue()
@@ -101,7 +102,7 @@ local literals = setmetatable({}--[[# as Map<|string, TString|>]], {__mode = "v"
 -- what String() gives is one string, like what LString gives
 local shared_string = META.New()
 
-function META:IsShareable()
+function META:IsShareable()--[[#: boolean]]
 	return self == shared_string or self.Data ~= false and literals[self.Data] == self
 end
 
@@ -115,7 +116,7 @@ local function LString(str--[[#: string]])--[[#: TString]]
 	return obj
 end
 
-function META:IsLiteral()
+function META:IsLiteral()--[[#: boolean]]
 	return self.Data ~= false and self.PatternContract == false
 end
 

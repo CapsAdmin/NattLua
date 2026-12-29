@@ -19,6 +19,7 @@ local False = require("nattlua.types.symbol").False
 local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TBaseType = TypeObject]]
 --[[#type META.@Name = "TRange"]]
 --[[#local type TRange = META.@SelfArgument]]
@@ -64,7 +65,7 @@ end
 
 -- a range is one value that is not known, like a number that is not, it is the value of where it is kept and not
 -- of every range that is the same
-function META:GetHashForMutationTracking()
+function META:GetHashForMutationTracking()--[[#: MutationKey | nil]]
 	if self:IsNan() then return nil end
 
 	local upvalue = self:GetUpvalue()
@@ -76,7 +77,7 @@ function META:GetHashForMutationTracking()
 	return self
 end
 
-function META:IsLiteral()
+function META:IsLiteral()--[[#: boolean]]
 	return false
 end
 
@@ -149,7 +150,7 @@ function META:UnpackRange()
 	return self:GetMin(), self:GetMax()
 end
 
-function META:IsNan()
+function META:IsNan()--[[#: boolean]]
 	return self:GetMin() ~= self:GetMin() or self:GetMax() ~= self:GetMax()
 end
 
@@ -526,7 +527,7 @@ function META.PrefixOperator(x--[[#: TRange]], op--[[#: string]])
 	return META.New(min, max)
 end
 
-function META:IsNumeric()
+function META:IsNumeric()--[[#: boolean]]
 	return type(self:GetMin()) == "number" and type(self:GetMax()) == "number"
 end
 

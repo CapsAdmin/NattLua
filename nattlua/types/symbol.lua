@@ -6,6 +6,7 @@ local shared = require("nattlua.types.shared")
 local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TBaseType = TypeObject]]
 -- what a symbol of the language has as its data, which is also the key that it is tracked by
 local TRUE = {Type = "true"}
@@ -49,7 +50,7 @@ function META:__tostring()
 	return tostring(self:GetData())
 end
 
-function META:GetHashForMutationTracking()
+function META:GetHashForMutationTracking()--[[#: MutationKey | nil]]
 	return self.Data
 end
 
@@ -58,15 +59,15 @@ function META:Copy()--[[#: TSymbol]]
 	return copy
 end
 
-function META:IsNil()
+function META:IsNil()--[[#: boolean]]
 	return self.Data == NIL
 end
 
-function META:CanBeNil()
+function META:CanBeNil()--[[#: boolean]]
 	return self.Data == NIL
 end
 
-function META:IsCertainlyNil()
+function META:IsCertainlyNil()--[[#: boolean]]
 	return self.Data == NIL
 end
 
@@ -86,7 +87,7 @@ function META:IsFalse()
 	return self.Data == FALSE
 end
 
-function META:IsLiteral()
+function META:IsLiteral()--[[#: boolean]]
 	return true
 end
 
@@ -96,7 +97,7 @@ local shared_nil--[[#: TSymbol]]
 local shared_true--[[#: TSymbol]]
 local shared_false--[[#: TSymbol]]
 
-function META:IsShareable()
+function META:IsShareable()--[[#: boolean]]
 	return self == shared_nil or self == shared_true or self == shared_false
 end
 

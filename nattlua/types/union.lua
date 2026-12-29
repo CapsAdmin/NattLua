@@ -23,6 +23,7 @@ local math_huge = _G.math.huge
 local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
 --[[#local type { TypeObject, CopyMap } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TBaseType = TypeObject]]
 --[[#type META.@Name = "TUnion"]]
 --[[#local type TUnion = META.@SelfArgument]]
@@ -52,7 +53,7 @@ do
 
 	-- The text of a table or a function is all of its fields and signatures, and theirs, which can be more than
 	-- there is time for. A union that has one, or is large, is tracked as the variable it is of or as itself
-	function META:GetHashForMutationTracking()
+	function META:GetHashForMutationTracking()--[[#: MutationKey | nil]]
 		if self.DerivedKey then return self.DerivedKey end
 
 		local data = self.Data
@@ -279,7 +280,7 @@ local function add_data(self--[[#: TUnion]], data--[[#: List<|TBaseType|>]])
 	end
 end
 
-function META:GetData()
+function META:GetData()--[[#: List<|TBaseType|>]]
 	return self.Data
 end
 
@@ -491,7 +492,7 @@ function META:IsNil()--[[#: boolean]]
 	return false
 end
 
-function META:CanBeNil()
+function META:CanBeNil()--[[#: boolean]]
 	for _, obj in ipairs(self.Data) do
 		if obj:CanBeNil() then return true end
 	end
@@ -499,7 +500,7 @@ function META:CanBeNil()
 	return false
 end
 
-function META:IsCertainlyNil()
+function META:IsCertainlyNil()--[[#: boolean]]
 	for _, obj in ipairs(self.Data) do
 		if not obj:IsCertainlyNil() then return false end
 	end
@@ -692,7 +693,7 @@ function META:IsFalsy()--[[#: boolean]]
 	return false
 end
 
-function META:IsLiteral()
+function META:IsLiteral()--[[#: boolean]]
 	for _, obj in ipairs(self.Data--[[# as List<|TBaseType|>]]) do
 		if not obj:IsLiteral() then return false end
 	end
@@ -743,7 +744,7 @@ function META:Simplify()
 	return #self.Data == 1 and self.Data[1] or self
 end
 
-function META:IsNumeric()
+function META:IsNumeric()--[[#: boolean]]
 	for _, obj in ipairs(self.Data--[[# as List<|TBaseType|>]]) do
 		if not obj:IsNumeric() then return false end
 	end

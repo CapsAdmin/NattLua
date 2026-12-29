@@ -19,6 +19,7 @@ local META = require("nattlua.types.base")()
 --[[#local type TInteger = META.@SelfArgument]]
 --[[#type TInteger.Type = "integer"]]
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TBaseType = TypeObject]]
 --[[#local type CType = "int8" | "uint8" | "int16" | "uint16" | "int32" | "uint32" | "int64" | "uint64"]]
 -- the value of an integer, a cdata
@@ -162,11 +163,11 @@ function META:GetLuaType()
 	return "cdata"
 end
 
-function META:IsLiteral()
+function META:IsLiteral()--[[#: boolean]]
 	return self.Data ~= false
 end
 
-function META:IsShareable()
+function META:IsShareable()--[[#: boolean]]
 	return self == full[self.CType] or self.Data ~= false and literals[self.Hash] == self
 end
 
@@ -200,7 +201,7 @@ local function Fresh(obj--[[#: TBaseType]])--[[#: TBaseType]]
 	return copy
 end
 
-function META:GetHashForMutationTracking()
+function META:GetHashForMutationTracking()--[[#: MutationKey | nil]]
 	if self.Data ~= false then return self end
 
 	local upvalue = self:GetUpvalue()

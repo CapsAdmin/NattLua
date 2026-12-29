@@ -21,6 +21,7 @@ local META = require("nattlua.types.base")()
 --[[#type TNumber.Type = "number"]]
 -- set when the number is the length of a table, see numeric for
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TBaseType = TypeObject]]
 --[[#type TNumber.LengthSourceTable = TypeObject | nil]]
 -- set when it is one more than the length of a table, where what is written is pushed
@@ -124,11 +125,11 @@ end
 local shared_number = META.New()
 local literals = setmetatable({}--[[# as Map<|string, TNumber|>]], {__mode = "v"})
 
-local function Number()
+local function Number()--[[#: TNumber]]
 	return shared_number
 end
 
-function META:IsShareable()
+function META:IsShareable()--[[#: boolean]]
 	return self == shared_number or self.Data ~= false and literals[self.Hash] == self
 end
 
@@ -145,7 +146,7 @@ local function LNumber(num--[[#: number | nil]])
 	return obj
 end
 
-function META:GetHashForMutationTracking()
+function META:GetHashForMutationTracking()--[[#: MutationKey | nil]]
 	if self:IsNan() then return nil end
 
 	if self.Data ~= false then return self.Data end
@@ -163,7 +164,7 @@ function META:GetHashForMutationTracking()
 	return self
 end
 
-function META:IsLiteral()
+function META:IsLiteral()--[[#: boolean]]
 	return self.Data ~= false
 end
 
@@ -335,7 +336,7 @@ do
 	end
 end
 
-function META:IsNumeric()
+function META:IsNumeric()--[[#: boolean]]
 	return true
 end
 

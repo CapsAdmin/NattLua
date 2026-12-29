@@ -1,7 +1,7 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { TFunction } = import("~/nattlua/types/function.lua")]]
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, NodeKind } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { MutatorSnapshot, IfExecution, MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 local ipairs = ipairs
 local pairs = _G.pairs
@@ -337,7 +337,7 @@ function META:FindLoopIteration()
 	return self:GetNearestLoopScope().loop_iteration
 end
 
-function META:GetStatementType()
+function META:GetStatementType()--[[#: false | NodeKind]]
 	return self.statement and self.statement.Type
 end
 

@@ -4,6 +4,7 @@ local shared = require("nattlua.types.shared")
 local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TBaseType = TypeObject]]
 --[[#type META.@Name = "TAny"]]
 --[[#local type TAny = META.@SelfArgument]]
@@ -33,7 +34,7 @@ end
 
 -- An unknown key can't be tracked by its value, but writes and reads through where it is kept are the same key
 -- (t[k] = t[k] or {}; t[k][x] = 1), see TNumber:GetHashForMutationTracking
-function META:GetHashForMutationTracking()
+function META:GetHashForMutationTracking()--[[#: MutationKey | nil]]
 	local upvalue = self:GetUpvalue()
 
 	if upvalue then return upvalue:GetHashForMutationTracking() end
@@ -47,7 +48,7 @@ function META:__tostring()
 	return "any"
 end
 
-function META:IsNil()
+function META:IsNil()--[[#: boolean]]
 	return false
 end
 
@@ -55,15 +56,15 @@ end
 local shared_any--[[#: TAny]]
 local error_any--[[#: TAny]]
 
-function META:IsShareable()
+function META:IsShareable()--[[#: boolean]]
 	return self == shared_any or self == error_any
 end
 
-function META:CanBeNil()
+function META:CanBeNil()--[[#: boolean]]
 	return true
 end
 
-function META:IsLiteral()
+function META:IsLiteral()--[[#: boolean]]
 	return false
 end
 

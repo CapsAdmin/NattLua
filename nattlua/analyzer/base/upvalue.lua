@@ -56,7 +56,7 @@ function META:__tostring()
 	return "[" .. tostring(self.Scope) .. ":" .. tostring(self.Position) .. ":" .. self.Key .. ":" .. tostring(self:GetValue()) .. "]"
 end
 
-function META:GetHashForMutationTracking()
+function META:GetHashForMutationTracking()--[[#: TUpvalue]]
 	return self
 end
 

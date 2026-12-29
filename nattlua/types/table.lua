@@ -1564,7 +1564,7 @@ function META:HasLiteralKeys()--[[#: boolean]]
 	return true
 end
 
-function META:IsLiteral()
+function META:IsLiteral()--[[#: boolean]]
 	if self:IsSuppressed() then return true end
 
 	if self:GetContract() then return false end
@@ -1895,7 +1895,7 @@ do
 		self.UniqueID = self.disabled_unique_id
 	end
 
-	function META:GetHashForMutationTracking()
+	function META:GetHashForMutationTracking()--[[#: MutationKey | nil]]
 		if self.UniqueID ~= false then return self.UniqueID end
 
 		return nil

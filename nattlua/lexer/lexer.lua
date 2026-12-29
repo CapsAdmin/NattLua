@@ -87,7 +87,7 @@ function META:SetPosition(i--[[#: number]])
 	self.Position = i
 end
 
-function META:GetPosition()
+function META:GetPosition()--[[#: number]]
 	return self.Position
 end
 

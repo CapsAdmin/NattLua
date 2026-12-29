@@ -84,7 +84,7 @@ function META:__tostring()
 	return s
 end
 
-function META:IsLiteral()
+function META:IsLiteral()--[[#: boolean]]
 	return true
 end
 

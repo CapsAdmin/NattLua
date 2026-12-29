@@ -517,7 +517,7 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 	return union
 end
 
-function META:IsLiteral()
+function META:IsLiteral()--[[#: boolean]]
 	for _, v in ipairs(self.Data) do
 		if not v:IsLiteral() then return false end
 	end
