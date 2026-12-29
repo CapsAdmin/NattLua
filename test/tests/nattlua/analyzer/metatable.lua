@@ -3369,3 +3369,49 @@ analyze[[
     local x = t + 1
     attest.equal(x, t)
 ]]
+
+-- the body of a typed method is analyzed once for all of its calls, so it does not see more of what it is called on than
+-- what self is declared as, also when that is not held in a variable or is one of several tables
+do
+	local class = [[
+		local META = {}
+		META.__index = META
+		type META.@SelfArgument = {Type = string, fd = nil | number}
+
+		function META:Count(): number
+			attest.equal(self.Type, _ as string)
+			if self.Type == "many" then return 1 end
+			return 2
+		end
+
+		local type A = {Type = "one", fd = nil | number}
+		local type B = {Type = "two", fd = nil | number}
+		setmetatable<|A, META|>
+		setmetatable<|B, META|>
+	]]
+	analyze(class .. [[
+		local function f(x: {node = A}): nil
+			attest.equal(x.node:Count(), _ as number)
+			attest.equal(x.node.Type, "one")
+		end
+	]])
+	analyze(class .. [[
+		local function f(x: A | B): nil
+			attest.equal(x:Count(), _ as number)
+			attest.equal(x.Type, _ as "one" | "two")
+		end
+	]])
+	-- a method that is not called still knows what it has checked of self after it calls something else
+	analyze(class .. [[
+		local function other(x: nil | string)
+			return nil as nil | {foo = number}, "x"
+		end
+
+		function META:Bind(x: nil | string)
+			if not self.fd then return nil end
+			if x == "*" then x = nil end
+			local a, b = other(x)
+			attest.equal(self.fd, _ as number)
+		end
+	]])
+end

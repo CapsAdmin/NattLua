@@ -19,7 +19,7 @@ Only `a:b` definitions get this. `function META.m(self)` is a normal parameter, 
 At a call (`nattlua/analyzer/operators/function_call_body.lua`), whether the receiver is checked depends on whether the method has an explicit input signature: a typed parameter, or no parameters and a return type (`SetExplicitInputSignature` in `function.lua`).
 
 - Not explicit (`function META:m()` or untyped parameters): the body is analyzed for each call with the receiver as it is. `@SelfArgument` is not checked and writes to `self` land on the receiver as they are.
-- Explicit: the receiver is checked against the signature's `self`, so against `@SelfArgument`. If the receiver is held in a variable, the body sees it through that contract and when the call ends the keys it wrote are widened to the contract on the receiver (`push_receiver_contract` / `pop_receiver_contracts`). Keys it did not write keep what was known of them; this is not the after-call widening of table arguments.
+- Explicit: the receiver is checked against the signature's `self`, so against `@SelfArgument`. The body is analyzed once for all calls, so it sees the receiver through that contract, whatever more is known of it where it is called, and when the call ends the keys it wrote are widened to the contract on the receiver (`push_receiver_contract` / `pop_receiver_contracts`). Keys it did not write keep what was known of them; this is not the after-call widening of table arguments.
 - A method that is never called is analyzed once at the end with its input signature, so `self` is the definition-time type. Without `@SelfArgument` that is `any | META`: reading a key that only instances have warns that `META` has no such key.
 
 ## The typesystem `self`

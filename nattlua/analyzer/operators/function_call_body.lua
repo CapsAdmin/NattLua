@@ -873,16 +873,41 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 				end
 			elseif
 				arg and
+				i == 1 and
+				function_node.self_call and
+				contract.Type == "table" and
+				arg ~= contract and
+				(
+					arg.Type == "union" or
+					-- a method that is not called is given a copy of its self type, which is all that is known of it
+					arg.Type == "table" and
+					(
+						arg:GetUpvalue() or
+						not arg:IsClassType() or
+						not shared.Equal(arg, contract)
+					)
+				)
+				and
+				not obj:IsInputModifier(identifier_index, "ref")
+			then
+				-- the body is analyzed once for every call, so it does not see more of the receiver than what self is declared as
+				if arg.Type == "table" then
+					push_receiver_contract(self, arg--[[# as TTable]], contract)
+				else
+					for _, member in ipairs((arg--[[# as TUnion]]):GetResolvedData()) do
+						if member.Type == "table" and member ~= contract then
+							push_receiver_contract(self, member--[[# as TTable]], contract)
+						end
+					end
+				end
+			elseif
+				arg and
 				arg.Type == "table" and
 				contract.Type == "table" and
 				arg:GetUpvalue() and
 				not obj:IsInputModifier(identifier_index, "ref")
 			then
-				if i == 1 and function_node.self_call then
-					push_receiver_contract(self, arg--[[# as TTable]], contract)
-				else
-					input:Set(i, new_view(self, arg--[[# as TTable]], contract))
-				end
+				input:Set(i, new_view(self, arg--[[# as TTable]], contract))
 			elseif not obj:IsInputModifier(identifier_index, "ref") then
 				local doit = true
 
