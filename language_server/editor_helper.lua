@@ -80,7 +80,7 @@ local Token = require("nattlua.lexer.token")
 --[[#local type { Inference } = import("~/nattlua/analyzer/parameter_inference.lua")]]
 --[[#local type { Compiler } = import("~/nattlua/compiler.lua")]]
 --[[#local type EmitterConfig = import("~/nattlua/emitter/config.nlua")]]
---[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes, RootNode, CallNode } = import("~/nattlua/parser/node.lua")]]
 local META = class.CreateTemplate("editor_helper")
 local SLOW_RECOMPILE_SECONDS = 0.5
 local MANY_RELEASED_FILES = 20
@@ -972,27 +972,20 @@ function META:CompileFile(
 		if tree.imports then
 			for _, root_node in ipairs(tree.imports) do
 				self:Yield()
-				local root = root_node.RootStatement
+				local root = root_node:GetImportedRoot()
 
-				if root_node.RootStatement then
-					-- an import that imports what is being imported is the import expression, see ParseImportExpression
-					if root_node.RootStatement.Type ~= "statement_root" then
-						root = root_node.RootStatement.RootStatement
+				-- if root is false it failed to import and will be reported shortly after
+				if root then
+					local imported_path = absolute_path(self, root:GetCode():GetName())
+
+					if path then
+						self.ImportsOf[path] = self.ImportsOf[path] or {}
+						self.ImportsOf[path][imported_path] = true
 					end
 
-					-- if root is false it failed to import and will be reported shortly after
-					if root then
-						local imported_path = absolute_path(self, root:GetCode():GetName())
-
-						if path then
-							self.ImportsOf[path] = self.ImportsOf[path] or {}
-							self.ImportsOf[path][imported_path] = true
-						end
-
-						self:SetFileContent(imported_path, root:GetCode():GetString())
-						self:LoadFile(imported_path, root:GetCode(), assert(imported_tokens[imported_path]), compiler, compiler)
-						diagnostics[imported_path] = diagnostics[imported_path] or {}
-					end
+					self:SetFileContent(imported_path, root:GetCode():GetString())
+					self:LoadFile(imported_path, root:GetCode(), assert(imported_tokens[imported_path]), compiler, compiler)
+					diagnostics[imported_path] = diagnostics[imported_path] or {}
 				end
 			end
 		end
@@ -1073,10 +1066,10 @@ function META:CompileFile(
 				not lsp_analyze and
 				tree.imports
 			then
-				local imports = {}--[[# as List<|{node = Node, root = Node | false}|>]]
+				local imports = {}--[[# as List<|{node = CallNode, root = RootNode | CallNode | false}|>]]
 
 				for _, import_node in ipairs(tree.imports) do
-					imports[#imports + 1] = {node = import_node, root = import_node.RootStatement or false}
+					imports[#imports + 1] = {node = import_node, root = import_node.RootStatement}
 					import_node.RootStatement = false
 				end
 
@@ -1153,15 +1146,9 @@ function META:CompileFile(
 			if tree.imports and cfg.analyzer.crawl_imported_functions ~= false then
 				for _, root_node in ipairs(tree.imports) do
 					self:Yield()
-					local root = root_node.RootStatement
+					local root = root_node:GetImportedRoot()
 
-					if root then
-						if root.Type ~= "statement_root" and root.RootStatement then
-							root = root.RootStatement
-						end
-
-						if root and root.Type == "statement_root" then self:MarkAnalyzed(root:GetCode():GetName()) end
-					end
+					if root then self:MarkAnalyzed(root:GetCode():GetName()) end
 				end
 			end
 
@@ -1177,7 +1164,7 @@ function META:CompileFile(
 				)
 			then
 				self:DebugLog("checking roots for on_save_path: " .. tostring(on_save_path))
-				local roots = {}
+				local roots = {}--[[# as List<|RootNode|>]]
 
 				self:DebugLog("compiler.Code:GetName() = " .. tostring(compiler.Code:GetName()))
 
@@ -1188,17 +1175,11 @@ function META:CompileFile(
 
 				if tree.imports then
 					for _, root_node in ipairs(tree.imports) do
-						local root = root_node.RootStatement
+						local root = root_node:GetImportedRoot()
 
-						if root_node.RootStatement then
-							if root_node.RootStatement.Type ~= "statement_root" then
-								root = root_node.RootStatement.RootStatement
-							end
-
-							if root and normalize_path(root:GetCode():GetName()) == normalize_path(on_save_path) then
-								self:DebugLog("found import match: " .. tostring(root:GetCode():GetName()))
-								table.insert(roots, root)
-							end
+						if root and normalize_path(root:GetCode():GetName()) == normalize_path(on_save_path) then
+							self:DebugLog("found import match: " .. tostring(root:GetCode():GetName()))
+							table.insert(roots, root)
 						end
 					end
 				end

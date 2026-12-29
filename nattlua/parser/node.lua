@@ -96,6 +96,7 @@ META.is_token = false
 --[[#local type CallNode = deferred]]
 --[[#local type TableKeyValueNode = deferred]]
 --[[#local type TableEntryNode = deferred]]
+--[[#local type RootNode = deferred]]
 -- the emitter can't be imported as a type, as it is made of nodes
 --[[#local type NodeEmitter = {
 	EmitExpression = function=(self, Node)>(nil),
@@ -343,7 +344,8 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			RootStatement = false--[[# as false | Node]],
+			-- what is imported, or the import of it when that is not parsed yet, as it imports itself
+			RootStatement = false--[[# as false | RootNode | CallNode]],
 			key = false--[[# as false | string]],
 			cache_imports_like_require = false--[[# as boolean]],
 			import_expression = false--[[# as boolean]],
@@ -1096,7 +1098,7 @@ local all_nodes = {
 			imports = false--[[# as false | List<|CallNode|>]],
 			data_import = false--[[# as boolean]],
 			statements = false--[[# as List<|Node|>]],
-			imported = false--[[# as false | Map<|string, Node | false|>]],
+			imported = false--[[# as false | Map<|string, RootNode | CallNode | false|>]],
 			tokens = false,
 		}
 	end,
@@ -2334,6 +2336,19 @@ end
 function META:GetLength()--[[#: number]]
 	local start, stop = self:GetStartStop()
 	return stop - start
+end
+
+-- the file that an import or a require is of, false when it was not followed or could not be parsed
+function META.GetImportedRoot(self--[[#: CallNode]])--[[#: RootNode | false]]
+	local root = self.RootStatement
+
+	-- a file that is imported while it is parsed, by what it imports, is known by the import that parses it
+	if root and root.Type == "expression_postfix_call" then root = root.RootStatement end
+
+	if not root then return false end
+
+	assert(root.Type == "statement_root", "the import is not parsed")
+	return root
 end
 
 function META:GetNodes()--[[#: List<|Node|>]]

@@ -782,10 +782,7 @@ return function()
 							"IMPORTS['" .. key .. "'] = function(...--[[#: ...any]]) return [===" .. "===[ " .. node.data .. " ]===" .. "===] end\n"
 						)
 					else
-						-- ugly way of dealing with recursive import
-						local root = node.RootStatement
-
-						if root and root.Type ~= "statement_root" then root = root.RootStatement end
+						local root = node:GetImportedRoot()
 
 						if root then
 							-- a module is emitted like the file that imports it, on lines of its own as a line comment
@@ -797,7 +794,7 @@ return function()
 							end
 
 							render_config.no_newlines = self.config.no_newlines or false
-							local content = (root--[[# as Node]]):Render(render_config)
+							local content = root:Render(render_config)
 
 							if content:sub(1, 1) == "#" then content = "--" .. content end
 

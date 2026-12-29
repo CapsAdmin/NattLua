@@ -1,6 +1,6 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { CallNode } = import("~/nattlua/parser/node.lua")]]
 local analysis = require("nattlua.analyzer.base.analysis")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local variables = require("nattlua.analyzer.base.variables")
@@ -35,10 +35,8 @@ local function get_package_loaded(self--[[#: Analyzer]])
 end
 
 return {
-	AnalyzeRequire = function(self--[[#: Analyzer]], node--[[#: Node]], cache--[[#: string | false]])
-		local root = node.RootStatement
-
-		if root and root.Type ~= "statement_root" then root = root.RootStatement end
+	AnalyzeRequire = function(self--[[#: Analyzer]], node--[[#: CallNode]], cache--[[#: string | false]])
+		local root = node:GetImportedRoot()
 
 		if not cache then
 			-- what was not followed by the parser can be anything

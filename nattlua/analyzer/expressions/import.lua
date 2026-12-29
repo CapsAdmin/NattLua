@@ -1,29 +1,24 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { CallNode, RootNode } = import("~/nattlua/parser/node.lua")]]
 local analysis = require("nattlua.analyzer.base.analysis")
 local LString = require("nattlua.types.string").LString
 local Any = require("nattlua.types.any").Any
 local Nil = require("nattlua.types.symbol").Nil
 
-local function analyze_import_value(self--[[#: Analyzer]], node--[[#: Node]], root--[[#: Node | false | nil]])
+local function analyze_import_value(self--[[#: Analyzer]], node--[[#: CallNode]], root--[[#: RootNode | false]])
 	if root then
 		return analysis.AnalyzeRootStatement(self, root)
 	elseif node.data then
 		return LString(node.data)
-	elseif root == false then
-		-- what was not followed by the parser can be anything
-		return Any()
 	end
 
-	return Nil()
+	-- what was not followed by the parser can be anything
+	return Any()
 end
 
 return {
-	AnalyzeImport = function(self--[[#: Analyzer]], node--[[#: Node]], cache--[[#: string | false]])
-		-- ugly way of dealing with recursive import
-		local root = node.RootStatement
-
-		if root and root.Type ~= "statement_root" then root = root.RootStatement end
+	AnalyzeImport = function(self--[[#: Analyzer]], node--[[#: CallNode]], cache--[[#: string | false]])
+		local root = node:GetImportedRoot()
 
 		if cache then
 			if cache:sub(1, 2) == "./" then cache = cache:sub(3) end
