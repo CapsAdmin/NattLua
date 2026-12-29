@@ -1199,7 +1199,6 @@ function META:CompileFile(
 
 						cfg_copy.remove_unused = true
 						cfg_copy.skip_import = true
-						cfg_copy.no_pipeline = true
 						cfg_copy.comment_type_annotations = on_save_path:sub(-#".lua") == ".lua"
 						local emitter = Emitter(cfg_copy, compiler.analyzer)
 						return emitter:BuildCode(root)
@@ -1371,7 +1370,6 @@ function META:Format(code--[[#: string]], path--[[#: string]], extra_emitter_con
 	config.emitter.comment_type_annotations = path:sub(-#".lua") == ".lua"
 	config.emitter.transpile_extensions = path:sub(-#".lua") == ".lua"
 	config.emitter.skip_import = true
-	config.emitter.no_pipeline = true
 	-- remove_unused should only be triggered by explicit request (e.g. code action),
 	-- not by the workspace-level removeUnusedOnSave setting (that goes through the Recompile save path)
 	local do_remove_unused = extra_emitter_config and extra_emitter_config.remove_unused
