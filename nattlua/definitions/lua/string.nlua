@@ -267,6 +267,8 @@ do -- Pattern matching functions
 			end
 		end
 
+		if replacement then call_operator.WidenGivenFunction(analyzer, replacement) end
+
 		return types.String(), types.Number()
 	end
 end

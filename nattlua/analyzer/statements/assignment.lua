@@ -457,7 +457,7 @@ return {
 					result_upvalue:SetDeclaredContract(declared)
 				end
 
-				local outside_kinds = not immutable and self.outside_assignments[exp_key]
+				local outside_kinds = not immutable and self.outside_assignments.locals[exp_key]
 
 				if outside_kinds then
 					table.insert(self.outside_assigned_upvalues, outside_assignments.New(result_upvalue, outside_kinds))

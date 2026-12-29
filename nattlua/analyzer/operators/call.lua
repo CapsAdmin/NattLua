@@ -8,6 +8,9 @@
 
 --[[#local type TypeFunctionCall = {func = TFunction, input = TTuple, result = false | TDeferred}]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
+--[[#local type { AssignedKind, Target } = import("~/nattlua/analyzer/outside_assignments.lua")]]
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
+local outside_assignments = require("nattlua.analyzer.outside_assignments")
 local type_values = require("nattlua.analyzer.type_values")
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
@@ -28,6 +31,8 @@ local ipairs = _G.ipairs
 local table_insert = _G.table.insert
 local table_remove = _G.table.remove
 local math_huge = _G.math.huge
+local Number = require("nattlua.types.number").Number
+local LNumber = require("nattlua.types.number").LNumber
 
 local call_operator = {}
 local function needs_input_copy(obj--[[#: TypeObject]])--[[#: boolean]]
@@ -223,6 +228,207 @@ local function table_call(self--[[#: TTable]], analyzer--[[#: Analyzer]], input-
 
 	return false,
 	error_messages.because(error_messages.table_index(self, "__call"), reason)
+end
+
+-- A function that is given to a function that does not say when it calls it can have been called any number of times
+-- after that, and before what is analyzed of it. What it assigns to is then what it was or what it is assigned.
+local widen_given_functions
+-- the same for one value, for the analyzer functions that do not know how many times they call it
+local widen_given
+
+do
+	-- the variable that the function sees by the name
+	local function find_upvalue(func--[[#: TFunction]], target--[[#: Target]])--[[#: TUpvalue | nil]]
+		local scope = func:GetScope()
+		local position = func:GetUpvaluePosition()
+		local upvalue = scope and scope:FindUpvalue(target.name, "runtime")
+
+		-- a local of the same name that is declared after the function
+		while upvalue and position and upvalue:GetPosition() > position do
+			upvalue = upvalue:GetShadow() or nil
+		end
+
+		if not upvalue or target.declaration and upvalue:GetIdentifier() ~= target.declaration then
+			return nil
+		end
+
+		return upvalue
+	end
+
+	-- one value is an example of what it can be, but not false or nil, as what else it is is known from what is
+	-- assigned. Several values are taken to be all of them when the assigned one is not known
+	local function add_known(union--[[#: ref TUnion]], val--[[#: TypeObject]], kind--[[#: AssignedKind]])
+		if val.Type ~= "union" then
+			union:AddType(val.Type == "symbol" and val or val:Widen())
+			return
+		end
+
+		for _, member in ipairs(val:GetData()) do
+			union:AddType((member.Type == "symbol" or kind == "unknown") and member or member:Widen())
+		end
+	end
+
+	local function widen_field(
+		analyzer--[[#: Analyzer]],
+		tbl--[[#: TTable]],
+		key--[[#: TypeObject]],
+		target--[[#: Target]]
+	)
+		local contract = tbl:GetContract()
+		local current = tbl:GetMutatedValue(key, scopes.GetScope(analyzer)) or
+			tbl:Get(key) or
+			Nil()
+		local val
+
+		if contract then
+			if contract.Type ~= "table" or contract:IsReadOnlyKey(key) then return end
+
+			local declared = contract:Get(key)
+
+			if not declared then return end
+
+			val = type_values.NewValueOfType(analyzer, declared)
+		else
+			local union = Union()
+			add_known(union, current, target.kind)
+			val = (
+					outside_assignments.AddKind(union, target.kind) or
+					outside_assignments.SaysMore(union)
+				)
+				and
+				union:Simplify() or
+				Any()
+		end
+
+		if not shared.Equal(current, val) then
+			mutator_helpers.MutateTable(analyzer, tbl, key, val)
+		end
+	end
+
+	local function widen_entries(analyzer--[[#: Analyzer]], tbl--[[#: TTable]], target--[[#: Target]])
+		local key = target.entry == "list" and Number() or Any()
+
+		-- what it is declared as, or what the function was seen to put there, says more
+		local contract = tbl:GetContract() or tbl
+		local known = contract.Type == "table" and contract:FindKeyValWide(key)
+
+		if known then
+			local first = LNumber(1)
+			local current = tbl:GetMutatedValue(first, scopes.GetScope(analyzer))
+
+			if target.entry == "list" and current and not contract:IsReadOnlyKey(known.key) then
+				local union = Union({current, type_values.NewValueOfType(analyzer, known.val), Nil()}):Simplify()
+
+				if not shared.Equal(current, union) then
+					mutator_helpers.MutateTable(analyzer, tbl, first, union)
+				end
+			end
+		end
+
+		if known or tbl:GetContract() then return end
+
+		local union = Union()
+		-- a key that is not known is not tracked as a mutation, see newindex_table
+		tbl:Set(key, outside_assignments.AddKind(union, target.kind) and union:Simplify() or Any(), true)
+	end
+
+	local function widen_variable(analyzer--[[#: Analyzer]], upvalue--[[#: TUpvalue]], target--[[#: Target]])
+		local current = upvalue:GetMutatedValue(scopes.GetScope(analyzer)) or upvalue:GetValue()
+		local contract = upvalue:GetDeclaredContract()
+		local val
+
+		if contract then
+			val = type_values.NewValueOfType(analyzer, contract)
+		else
+			local union = Union()
+			add_known(union, current, target.kind)
+
+			if not outside_assignments.AddKind(union, target.kind) and not outside_assignments.SaysMore(union) then
+				-- what else it was given says what it can be
+				for _, mutation in ipairs(assert(upvalue.mutator:Get())) do
+					if not mutation.from_tracking and not upvalue:IsPlaceholder(mutation.value) then
+						add_known(union, mutation.value, target.kind)
+					end
+				end
+
+				val = outside_assignments.SaysMore(union) and union:Simplify() or Any()
+			else
+				val = union:Simplify()
+			end
+		end
+
+		if shared.Equal(current, val) then return end
+
+		mutator_helpers.MutateUpvalue(analyzer, upvalue, val)
+		upvalue:SetLastAsPlaceholder()
+	end
+
+	local function widen_assigned_by(analyzer--[[#: Analyzer]], func--[[#: TFunction]])
+		local node = func:GetFunctionBodyNode()
+
+		if not node or func:GetAnalyzerFunction() then return end
+
+		for _, target in ipairs(outside_assignments.GetTargets(analyzer.outside_assignments, node)) do
+			local upvalue = find_upvalue(func, target)
+
+			if upvalue then
+				local path = target.path
+
+				if not path[1] and not target.entry then
+					widen_variable(analyzer, upvalue, target)
+				else
+					local obj = upvalue:GetMutatedValue(scopes.GetScope(analyzer))
+
+					for i = 1, target.entry and #path or #path - 1 do
+						if not obj or obj.Type ~= "table" then break end
+
+						obj = obj:GetMutatedValue(LString(assert(path[i])), scopes.GetScope(analyzer))
+					end
+
+					if obj and obj.Type == "table" then
+						if target.entry then
+							widen_entries(analyzer, obj, target)
+						else
+							widen_field(analyzer, obj, LString(assert(path[#path])), target)
+						end
+					end
+				end
+			end
+		end
+	end
+
+	function widen_given(analyzer--[[#: Analyzer]], arg--[[#: TypeObject]])
+		if arg.Type == "function" then
+			widen_assigned_by(analyzer, arg)
+		elseif arg.Type == "union" then
+			for _, member in ipairs(arg:GetData()) do
+				if member.Type == "function" then widen_assigned_by(analyzer, member) end
+			end
+		end
+	end
+
+	function widen_given_functions(analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])
+		if
+			not current_environment.IsRuntime(analyzer) or
+			not call_node or
+			call_node.Type ~= "expression_postfix_call"
+		then
+			return
+		end
+
+		for _, arg in ipairs(input:GetData()) do
+			if arg.Type == "table" then
+				-- the functions of a class are not given by giving an instance of it
+				if not arg:GetContract() and not arg:IsClassType() then
+					for _, keyval in ipairs(arg:GetData()) do
+						widen_given(analyzer, arg:GetMutatedValue(keyval.key, scopes.GetScope(analyzer)) or keyval.val)
+					end
+				end
+			else
+				widen_given(analyzer, arg)
+			end
+		end
+	end
 end
 
 local function_call
@@ -429,7 +635,19 @@ do
 
 	function function_call(self--[[#: TFunction]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]], not_recursive_call--[[#: boolean | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 		local args = collect_table_arguments(analyzer, self, input, call_node)
+		-- an analyzer function calls what it is given itself, and so does a body whose parameters are what they are given
+		local is_opaque = not self:GetAnalyzerFunction() and
+			(
+				not self:GetFunctionBodyNode() or
+				self:IsExplicitInputSignature()
+			)
+
+		if is_opaque then widen_given_functions(analyzer, input, call_node) end
+
 		local res, err = function_call_inner(self, analyzer, input, call_node, not_recursive_call)
+
+		-- the function is analyzed as if it was called once when the call says what its arguments are
+		if is_opaque then widen_given_functions(analyzer, input, call_node) end
 
 		if args then widen_table_arguments(analyzer, args) end
 
@@ -550,6 +768,10 @@ end
 local empty_list = {}
 
 local function any_call(self--[[#: TypeObject]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
+	if not (self--[[# as TAny]]):IsFromError() then
+		widen_given_functions(analyzer, input, call_node)
+	end
+
 	-- it's ok to call any types, it will just return any
 	-- check arguments that can be mutated, unless the any is what is left of a reported error, like a method that
 	-- does not exist, which is not a call that can do anything
@@ -619,4 +841,5 @@ end
 		return ret, err
 	end
 
+call_operator.WidenGivenFunction = widen_given
 return call_operator

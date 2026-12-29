@@ -187,6 +187,8 @@ do -- Array manipulation functions
 			for i, kv in ipairs(tbl:GetData()) do
 				kv.key = types.LNumber(i)
 			end
+		elseif func then
+			call_operator.WidenGivenFunction(analyzer, func)
 		end
 	end
 

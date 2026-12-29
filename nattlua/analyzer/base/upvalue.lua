@@ -16,6 +16,8 @@ local META = class.CreateTemplate("upvalue")
 	key_users = any,
 	-- what refinement.lua keeps of the variable
 	RefinementPath = any,
+	-- the any it was given when nothing was known of what a function assigned to it
+	placeholders = false | Map<|TypeObject, true|>,
 	-- how many times it was given a value, narrowing it is not one
 	write_count = number,
 	-- the keys of what the variable is with a number added (i + 1, i - 1), until it is given another value
@@ -179,6 +181,21 @@ do
 	end
 end
 
+-- the variable is given a copy of an any
+function META:SetLastAsPlaceholder()
+	local mutations = assert(self.mutator:Get())
+	local given = assert(mutations[#mutations]).value
+
+	if given.Type == "any" then
+		self.placeholders = self.placeholders or {}
+		self.placeholders[given] = true
+	end
+end
+
+function META:IsPlaceholder(val--[[#: TypeObject]])--[[#: boolean]]
+	return self.placeholders and self.placeholders[val] or false
+end
+
 local id = 0
 
 function META.New(obj--[[#: TypeObject]], key--[[#: string]], scope--[[#: LexicalScope]])
@@ -201,6 +218,7 @@ function META.New(obj--[[#: TypeObject]], key--[[#: string]], scope--[[#: Lexica
 		key_users = false,
 		RefinementPath = false,
 		derived_keys = false,
+		placeholders = false,
 		write_count = 0,
 	}
 	id = id + 1
