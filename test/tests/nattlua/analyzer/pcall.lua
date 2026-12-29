@@ -180,3 +180,14 @@ analyze[[
 	attest.equal(ok, true)
 	attest.equal(res, 1)
 ]]
+-- a function with several signatures is called with the one that takes the arguments
+analyze[[
+	local f: function=(command: string)>(number) | function=()>(boolean)
+	local ok, res = pcall(f, "x")
+	attest.equal(res, _ as number | string)
+	local ok, res = pcall(f)
+	attest.equal(res, _ as boolean | string)
+	local ok, res = xpcall(f, function(msg: any) return msg end, "x")
+	attest.equal(res, _ as number | string)
+	pcall(os.execute, "")
+]]

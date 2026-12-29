@@ -727,6 +727,18 @@ function META.New(data--[[#: nil | List<|TBaseType|>]])--[[#: TUnion]]
 	return self
 end
 
+-- whether it is one function with several signatures, and not one of several functions: every function in it is only a
+-- signature, or an analyzer function that checks its arguments against its signature
+function META:IsOverloads()--[[#: boolean]]
+	for _, obj in ipairs(self.Data) do
+		if obj.Type ~= "function" or obj:GetFunctionBodyNode() and not obj:GetAnalyzerFunction() then
+			return false
+		end
+	end
+
+	return true
+end
+
 function META:Simplify()
 	return #self.Data == 1 and self.Data[1] or self
 end

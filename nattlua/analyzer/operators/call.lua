@@ -143,24 +143,9 @@ local function union_call(self--[[#: TUnion]], analyzer--[[#: Analyzer]], input-
 		self = truthy_union
 	end
 
-	-- every member is a function that is only a signature, or an analyzer function that checks its arguments against
-	-- its signature, which the arguments are matched against one by one
-	local overloads = {}--[[# as List<|TFunction|>]]
-	local is_overload = true
-
-	for _, obj in ipairs(self.Data) do
-		if obj.Type ~= "function" or obj:GetFunctionBodyNode() and not obj:GetAnalyzerFunction() then
-			is_overload = false
-
-			break
-		end
-
-		--[[#§_G.TEMP_GLOBAL = true]]
-		table_insert(overloads, obj)
+	if self:IsOverloads() then
+		return call_overloads(analyzer, self.Data--[[# as List<|TFunction|>]], input, call_node)
 	end
-
-	--[[#§_G.TEMP_GLOBAL = nil]]
-	if is_overload then return call_overloads(analyzer, overloads, input, call_node) end
 
 	local new = Union()
 

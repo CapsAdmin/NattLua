@@ -34,6 +34,9 @@ local function should_expand(arg--[[#: TypeObject]], contract--[[#: TypeObject]]
 	if arg.Type == "range" then return true end
 
 	if arg.Type == "union" then
+		-- a function with several signatures is called as one, like the f of pcall(f)
+		if contract.Type == "function" and arg:IsOverloads() then return false end
+
 		if contract.Type == "union" and contract:IsNil() then return true end
 
 		return contract.Type ~= "any"
