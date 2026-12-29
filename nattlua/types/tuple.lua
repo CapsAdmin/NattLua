@@ -194,20 +194,6 @@ function META:CopyForReturn(map--[[#: CopyMap | nil]])--[[#: TTuple]]
 	return copy
 end
 
-function META.IsSubsetOfTupleWithoutExpansion(a--[[#: TTuple]], b--[[#: TBaseType]])--[[#: boolean, Reason | string | nil, TBaseType | nil, TBaseType | string | nil, number | nil]]
-	for i, a_val in ipairs(a:GetData()) do
-		local b_val, err = b:GetWithoutExpansion(i)
-
-		if not b_val then return b_val, err, a_val, "nil", i end
-
-		local ok, err = shared.IsSubsetOf(a_val, b_val)
-
-		if not ok then return ok, err, a_val, b_val, i end
-	end
-
-	return true
-end
-
 function META.IsSubsetOfTupleAtIndexWithoutExpansion(a--[[#: TTuple]], b--[[#: TTuple]], i--[[#: number]])--[[#: (true, nil) | (false, Reason | string, TBaseType, TBaseType, number)]]
 	local a_val, a_err = a:GetWithNumber(i)
 
