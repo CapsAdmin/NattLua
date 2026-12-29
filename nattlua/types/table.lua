@@ -296,8 +296,12 @@ function META:__tostring()--[[#: string]]
 				-- what the text of a type says is not what the program being analyzed does, so it reports nothing
 				local suppressed = analyzer.SuppressDiagnostics
 				analyzer.SuppressDiagnostics = true
+				-- the function is given a value of the table, as what it writes to self would be written to the type
+				local value = self:NewInstance()
+				value.mutator:Set(self.mutator:CopyRaw())
+				value:PushSuppress()
 				-- the call is made with the reports of the analyzer off, so what it did not give is not told
-				local returned = call(analyzer, func, Tuple({self}))
+				local returned = call(analyzer, func, Tuple({value}))
 				local str = returned and returned:GetFirstValue()
 				analyzer.SuppressDiagnostics = suppressed
 				error_messages.type_string_limit = limit

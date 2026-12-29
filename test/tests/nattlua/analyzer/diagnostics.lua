@@ -1322,6 +1322,28 @@ test("a type that is not there is an error, a global that is not there at runtim
 	equal(severity[[local a = UNKNOWN_GLOBAL]], "warning")
 end)
 
+-- what __tostring writes to self is not written to the type that it gives the text of
+analyze[[
+	local META = {}
+	META.__index = META
+	function META:__tostring()
+		local node = self
+		node.x = "written"
+		return "A"
+	end
+	local analyzer function with_meta(tbl: Table, meta: Table)
+		tbl:SetMetaTable(meta)
+		return tbl
+	end
+	local type A = with_meta<|{x = false | string | number}, META|>
+	local type B = {left = List<|A|>}
+	§assert(tostring(env.typesystem.A) == "A")
+	local function f(b: B, i: number)
+		if b.left[i] then b.left[i].x = "s" end
+	end
+	f(_ as any, _ as any)
+	attest.equal<|A.x, false | string | number|>
+]]
 -- the text of a type is what its __tostring gives, which does not make what is wrong in it and what it calls unreported
 analyze(
 	[[
