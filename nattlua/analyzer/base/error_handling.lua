@@ -279,13 +279,11 @@ do
 	end
 
 	if self.OnDiagnostic and not caught then
-		-- what is set to it by the compiler
-		local on_diagnostic = self.OnDiagnostic--[[# as function=(any, Code | nil, string, string, number, number, Node | nil, number | nil)>(nil)]]
-		on_diagnostic(self, code, msg_str, severity, start, stop, node, level)
+		self.OnDiagnostic(self, code, msg_str, severity, start, stop, node, level)
 	end
 
 	table_insert(
-		self.diagnostics--[[# as List<|any|>]],
+		self.diagnostics,
 		{
 			node = node,
 			code = code,
@@ -450,7 +448,7 @@ function error_handling.FatalError(
 	error(msg, 2)
 end
 
-function error_handling.GetDiagnostics(self--[[#: Analyzer]])--[[#: List<|any|>]]
+function error_handling.GetDiagnostics(self--[[#: Analyzer]])--[[#: Analyzer.diagnostics]]
 	return self.diagnostics
 end
 
@@ -465,8 +463,8 @@ function error_handling.ConstantIfExpressionWarning(self--[[#: Analyzer]], msg--
 	end
 
 	local key = extra_key or node
-	local warnings = self.constant_expression_warnings--[[# as Map<|any, any|>]]
-	local ordered = self.constant_expression_warnings_ordered--[[# as List<|any|>]]
+	local warnings = self.constant_expression_warnings
+	local ordered = self.constant_expression_warnings_ordered
 
 	if warnings[key] then
 		warnings[key] = false

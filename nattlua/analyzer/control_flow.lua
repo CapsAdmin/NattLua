@@ -1,4 +1,4 @@
---[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Analyzer, ExpectedDiagnostic } = import("~/nattlua/analyzer/meta.lua")]]
 
 --[[#local type { TFunction } = import("~/nattlua/types/kinds.lua")]]
 
@@ -33,8 +33,8 @@ local control_flow = {}
 -- attest.expect_diagnostic says that the statement after it reports the diagnostic. It is the one that comes after
 -- it in the same list of statements, the ones in a function that it calls are not it. One that is the last one
 -- of a block is checked when everything is analyzed (test/environment.lua)
-local function arm_expected_diagnostics(self--[[#: any]], previous--[[#: any]], statement--[[#: any]])
-	for _, expected in ipairs(self.expect_diagnostic) do
+local function arm_expected_diagnostics(list--[[#: List<|ExpectedDiagnostic|>]], previous--[[#: false | Node]], statement--[[#: Node]])
+	for _, expected in ipairs(list) do
 		if expected.after == previous and not expected.statement then
 			expected.statement = statement
 		end
@@ -51,15 +51,18 @@ local function_statements = {
 }
 
 -- a function that is not called is analyzed at the end, what is reported in it (like its arguments) is then
-local function defines_function(statement--[[#: any]])
+local function defines_function(statement--[[#: Node]])
 	if function_statements[statement.Type] then return true end
 
-	local right = statement.right
-
-	if right then
-		if right.Type then return right.Type == "expression_function" end
-
-		for _, exp in ipairs(right) do
+	if
+		(
+			statement.Type == "statement_assignment" or
+			statement.Type == "statement_local_assignment"
+		)
+		and
+		statement.right
+	then
+		for _, exp in ipairs(statement.right) do
 			if exp.Type == "expression_function" then return true end
 		end
 	end
@@ -67,8 +70,8 @@ local function defines_function(statement--[[#: any]])
 	return false
 end
 
-local function check_expected_diagnostics(self--[[#: any]], statement--[[#: any]])
-	local list = self.expect_diagnostic
+local function check_expected_diagnostics(self--[[#: Analyzer]], statement--[[#: Node]])
+	local list = assert(self.expect_diagnostic)
 
 	-- the statement was another attest.expect_diagnostic, they are all for the statement after them
 	for _, expected in ipairs(list) do
@@ -127,7 +130,7 @@ function control_flow.AnalyzeStatements(self--[[#: Analyzer]], statements)
 		local expecting = self.expect_diagnostic and self.expect_diagnostic[1]
 
 		if expecting and statement.Type ~= "statement_end_of_file" then
-			arm_expected_diagnostics(self, previous, statement)
+			arm_expected_diagnostics(assert(self.expect_diagnostic), previous, statement)
 		end
 
 		self:AnalyzeStatement(statement)

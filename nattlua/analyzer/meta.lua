@@ -1,3 +1,4 @@
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 -- The class of the analyzer is created here, and its methods are added by analyzer.lua and the files it
 -- requires. The files that analyze one kind of statement or expression import the type of it from
 -- here, importing analyzer.lua from them would be a cycle.
@@ -19,17 +20,21 @@ local META = class.CreateTemplate("analyzer")
 	start = number,
 	stop = number,
 	msg = string,
-	severity = "warning" | "error",
+	severity = string,
 	traceback = string,
+	code = Code | nil,
+	level = number | nil,
+	-- it was thrown in a call that catches it, like pcall
+	protected_call = boolean | nil,
 }]]
 -- attest.expect_diagnostic, the statement it is for is the one after the one it is in
 --[[#local type ExpectedDiagnostic = {
 	msg = string,
 	severity = "warning" | "error",
 	after = false | Node,
-	statement = nil | Node,
+	statement = nil | false | Node,
 }]]
---[[#local type ConstantWarning = {msg = any, node = Node, key = any}]]
+--[[#local type ConstantWarning = {msg = Reason | string | nil, node = Node, key = any}]]
 --[[#local type CallFrame = {
 	obj = TFunction,
 	call_node = nil | Node,
@@ -155,6 +160,7 @@ local META = class.CreateTemplate("analyzer")
 --[[#type META.Analyzer = META.@SelfArgument]]
 --[[#type META.@SelfArgument.OnDiagnostic = false | function=(META.Analyzer, Code | nil, string, string, number, number, Node | nil, number | nil)>()]]
 --[[#type META.CurrentTypeKind = CurrentTypeKind]]
+--[[#type META.ExpectedDiagnostic = ExpectedDiagnostic]]
 -- how deep calls can go before the analysis of one is cut off
 	META.max_callstack = 100
 -- how many times the same function, or call, can be in the calls before it is cut off
