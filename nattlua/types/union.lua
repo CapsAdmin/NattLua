@@ -515,7 +515,7 @@ function META:IsCertainlyNotNil()
 	return #self.Data > 0
 end
 
-function META:GetType(typ--[[#: string]])
+function META:GetType(typ--[[#: ref string]])
 	for _, obj in ipairs(self.Data) do
 		if obj.Type == typ then return obj end
 	end
