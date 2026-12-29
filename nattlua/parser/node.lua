@@ -1981,6 +1981,9 @@ local all_tokens = {
 	parent = false | Node,
 	code_start = number,
 	code_stop = number,
+	-- the name of an argument in a signature and what it is written with, like ref, on its type
+	identifier = nil | Token,
+	modifiers = false | nil | List<|List<|Token|>|>,
 }]]
 -- the tokens that the parser can put on a node of any kind, which few have, so they are not in the constructors
 --[[#local type BaseTokens = {

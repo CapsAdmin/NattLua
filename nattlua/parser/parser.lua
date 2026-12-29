@@ -150,13 +150,15 @@ function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifier
 			local type_expression = self:ExpectTypeExpression(0)
 			node.type_expression = type_expression
 
-			if node.teal_optional and type_expression.teal then
-				type_expression.teal = {kind = "optional", type = type_expression.teal}
-			end
+			if type_expression.Type == "expression_teal_type" then
+				if node.teal_optional then
+					type_expression.teal = {kind = "optional", type = type_expression.teal}
+				end
 
-			-- ...: T in Teal is any number of T
-			if self.TealCompat and node.value.sub_type == "..." and type_expression.teal then
-				type_expression.teal = {kind = "vararg", type = type_expression.teal}
+				-- ...: T in Teal is any number of T
+				if node.value.sub_type == "..." then
+					type_expression.teal = {kind = "vararg", type = type_expression.teal}
+				end
 			end
 		end
 	end

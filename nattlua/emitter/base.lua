@@ -1410,7 +1410,7 @@ return function()
 		function META:EmitFunction(node--[[#: Nodes["statement_function"] | Nodes["statement_type_function"] ]])
 			self:EmitToken(node:GetToken("function"))
 			self:Whitespace(" ")
-			self:EmitExpression(node.expression or node.identifier)
+			self:EmitExpression(node.expression)
 			self:EmitFunctionBody(node)
 			self:EmitToken(node:GetToken("end"))
 		end
@@ -1483,10 +1483,7 @@ return function()
 
 			if caret then self:EmitToken(caret) end
 
-			if node.expression or node.identifier then
-				self:EmitExpression(node.expression or node.identifier)
-			end
-
+			self:EmitExpression(node.expression)
 			self:EmitFunctionBody(node)
 			self:EmitToken(node:GetToken("end"))
 		end
@@ -2368,7 +2365,7 @@ return function()
 
 			if not self.config.omit_invalid_code then
 				local ok = self:StartEmittingInvalidLuaCode()
-				self:EmitToken(node:GetToken(":"))
+				self:EmitToken(assert(node:GetToken(":")))
 				self:Whitespace(" ")
 				self:EmitTypeExpression(node)
 				self:StopEmittingInvalidLuaCode(ok)

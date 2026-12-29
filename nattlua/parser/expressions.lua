@@ -497,7 +497,9 @@ return function(META--[[#: ref any]])
 
 					local entry = self:read_type_table_entry(i)
 
-					if entry.spread then tree.spread = true end
+					if entry.Type == "sub_statement_table_index_value" and entry.spread then
+						tree.spread = true
+					end
 
 					tree.children[i] = entry
 

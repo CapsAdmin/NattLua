@@ -469,7 +469,9 @@ return function(META--[[#: ref any]])
 			for _, ident in ipairs(node.left) do
 				local typ = ident.type_expression
 
-				if typ and typ.teal then typ.teal = {kind = "nilable", type = typ.teal} end
+				if typ and typ.Type == "expression_teal_type" then
+					typ.teal = {kind = "nilable", type = typ.teal}
+				end
 			end
 		end
 
