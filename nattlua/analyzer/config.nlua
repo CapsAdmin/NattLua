@@ -8,6 +8,8 @@ local type AnalyzerConfig = {
 	on_read_file = function=(Any, string, string)>(),
 	allow_global_lookup = boolean,
 	should_crawl_untyped_functions = boolean,
+	-- the functions of what is imported are analyzed when they are not called, unless this is false
+	crawl_imported_functions = boolean,
 	-- a parameter without a type is ref any, and is warned about unless this is false
 	warn_untyped_arguments = boolean,
 	remove_unused = boolean,
