@@ -2441,7 +2441,7 @@ return function()
 						self:EmitTypeExpression(node.key_expression)
 						self:EmitToken(node:GetToken("]"))
 						self:Whitespace(" ")
-						self:EmitToken(node:GetToken("="))
+						self:EmitToken(assert(node:GetToken("=")))
 						self:Whitespace(" ")
 						self:EmitTypeExpression(assert(node.value_expression))
 					end

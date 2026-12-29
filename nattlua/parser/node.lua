@@ -1204,7 +1204,7 @@ local all_tokens = {
 	["sub_statement_table_expression_value"] = function()
 		return {
 			["]"] = false--[[# as Token]],
-			["="] = false--[[# as Token]],
+			["="] = false--[[# as false | Token]],
 			[":"] = false--[[# as false | Token]],
 			["["] = false--[[# as Token]],
 			["table"] = false,
