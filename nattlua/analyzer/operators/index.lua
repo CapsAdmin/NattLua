@@ -483,6 +483,7 @@ end
 
 local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[[#: TypeObject]])--[[#: TUnion]]
 	local union = Union()
+	local is_missing = false
 
 	for _, obj in ipairs(obj:GetResolvedData()) do
 		if obj.Type == "tuple" then obj = error_handling.GetFirstValue(analyzer, obj) end
@@ -497,8 +498,20 @@ local function index_union(analyzer--[[#: Analyzer]], obj--[[#: TUnion]], key--[
 		else
 			local val, err = index_operator.IndexOperator(analyzer, obj, key)
 
-			if not val then error_handling.Error(analyzer, err) else union:AddType(val) end
+			if val then
+				union:AddType(val)
+			else
+				error_handling.Error(analyzer, err)
+
+				-- indexing the others, like a nil, stops the program
+				if obj.Type == "table" or obj.Type == "string" then is_missing = true end
+			end
 		end
+	end
+
+	-- when none of them has the key it is only an error
+	if is_missing and not union:IsEmpty() and current_environment.IsRuntime(analyzer) then
+		union:AddType(Nil())
 	end
 
 	return union

@@ -783,6 +783,7 @@ local function BinaryWithUnion(
 			local new_union = Union()
 			-- a table of the result that is from one side is compared to those from the other
 			local seen_l, seen_r, others_l, others_r = {}, {}, {}, {}
+			local is_missing = false
 
 			for _, l_elem in ipairs(l:GetData()) do
 				for _, r_elem in ipairs(r:GetData()) do
@@ -793,6 +794,9 @@ local function BinaryWithUnion(
 						if not ((l_elem:IsNil() or r_elem:IsNil()) and shared.IsNilUnchecked()) then
 							error_handling.Error(self, err)
 						end
+
+						-- a method that is missing stops the program when it is called
+						if op == "." and (l_elem.Type == "table" or l_elem.Type == "string") then is_missing = true end
 					elseif res == l_elem and res.Type == "table" then
 						if add_member(new_union, res, seen_l, others_l) then table.insert(others_r, res) end
 					elseif res == r_elem and res.Type == "table" then
@@ -801,6 +805,11 @@ local function BinaryWithUnion(
 						add_other(new_union, res, others_l, others_r)
 					end
 				end
+			end
+
+			-- a field that only some of them have is nil in the others, see index_union in index.lua
+			if is_missing and not new_union:IsEmpty() and current_environment.IsRuntime(self) then
+				new_union:AddType(Nil())
 			end
 
 			return new_union
