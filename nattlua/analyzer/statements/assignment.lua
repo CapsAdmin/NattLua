@@ -540,30 +540,10 @@ return {
 
 						-- Read current value at obj[idx_key]
 						local current_val = error_handling.Assert(self, self:IndexOperator(obj, idx_key))
-						-- Create binary operator: current_val op right
-						local bop = {
-							Type = "expression_binary_operator",
-							value = {
-								GetValueString = function()
-									return base_op
-								end,
-								sub_type = base_op,
-							},
-							left = {
-								Type = "expression_value",
-								value = {
-									GetValueString = function()
-										return "__tmp"
-									end,
-								},
-							},
-							right = assert(statement.right)[1],
-							parent = statement,
-						}
 						-- We need to analyze the binary op with current_val as the left operand
 						-- Reuse BinaryWithUnion pattern: analyze left and right, then combine
 						local right_val = self:AnalyzeExpression(assert(assert(statement.right)[1]))
-						local result = error_handling.AssertWithNode(self, bop, BinaryWithUnion(self, bop, current_val, right_val, base_op))
+						local result = error_handling.AssertWithNode(self, exp_key, BinaryWithUnion(self, exp_key, current_val, right_val, base_op))
 						-- Write result back
 						analyzer_state.PushCurrentExpression(self, statement.left[1])
 						self:NewIndexOperator(obj, idx_key, result)
@@ -594,7 +574,7 @@ return {
 						parent = statement,
 					}--[[# as Nodes["expression_binary_operator"] ]] -- what the binary operation reads of a node is what is set here
 					-- Analyze the binary operation to get the result type
-					local result = error_handling.AssertWithNode(self, bop, Binary(self, bop))
+					local result = error_handling.AssertWithNode(self, exp_key, Binary(self, bop))
 					-- Assign the result back to the variable
 					val = result
 					local upvalue = variables.SetLocalOrGlobalValue(self, key, val, nil, exp_key)
