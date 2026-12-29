@@ -892,7 +892,7 @@ function is_subset_of(
 			end
 
 			if overloads then
-				local reasons = {}--[[# as List<|Reason | string|>]]
+				local reasons = {}--[[# as Reason]]
 
 				for _, a_val in ipairs(a:GetData()) do
 					local ok, reason = shared.IsSubsetOf(a_val, b, visited)
