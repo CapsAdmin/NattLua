@@ -577,7 +577,7 @@ return function(META--[[#: ref any]])
 			if
 				primary_node.Type == "expression_value" and
 				first and
-				first.value and
+				first.Type == "expression_value" and
 				first.value.type == "string"
 			then
 				if primary_node.value.sub_type == "import" then
@@ -989,7 +989,6 @@ return function(META--[[#: ref any]])
 				primary_node.Type == "expression_value" and
 				first and
 				first.Type == "expression_value" and
-				first.value and
 				first.value.type == "string" and
 				(
 					primary_node.value.sub_type == "import" or
@@ -1025,7 +1024,14 @@ return function(META--[[#: ref any]])
 			end
 
 			local node = self:StartNode("expression_postfix_call", left_node)
-			node.safe_navigation = left_node.safe_navigation or false
+			-- a?.b(), the call is not made either when a is nil
+			node.safe_navigation = (
+					left_node.Type == "expression_binary_operator" or
+					left_node.Type == "expression_postfix_expression_index" or
+					left_node.Type == "expression_postfix_call"
+				)
+				and
+				left_node.safe_navigation
 			local in_ternary_middle = self.in_ternary_middle
 			self.in_ternary_middle = nil
 			self:ParsePostfixCalls(node, primary_node)

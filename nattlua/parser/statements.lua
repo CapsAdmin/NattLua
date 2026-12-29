@@ -147,7 +147,7 @@ return function(META--[[#: ref any]])
 			node.expression = expect_function_name(self)
 
 			if node.expression.Type == "expression_binary_operator" then
-				node.self_call = node.expression.right.self_call or false
+				node.self_call = node.expression.value.sub_type == ":"
 			end
 
 			if self:IsToken("<|") then
@@ -183,12 +183,16 @@ return function(META--[[#: ref any]])
 			node.expression = expect_function_name(self)
 
 			do -- hacky
-				if node.expression.Type == "expression_binary_operator" and node.expression.left then
-					node.expression.left.standalone_letter = node
-					node.expression.left.force_upvalue = force_upvalue
-				else
-					node.expression.standalone_letter = node
-					node.expression.force_upvalue = force_upvalue
+				-- the a of a.b.c
+				local first--[[#: Node]] = node.expression
+
+				while first.Type == "expression_binary_operator" do
+					first = first.left
+				end
+
+				if first.Type == "expression_value" then
+					first.standalone_letter = node
+					first.force_upvalue = force_upvalue
 				end
 
 				if node.expression.value.sub_type == ":" then node.self_call = true end
@@ -637,6 +641,18 @@ return function(META--[[#: ref any]])
 		return node
 	end
 
+	local function mark_as_assigned(nodes--[[#: List<|Node|>]])
+		for _, node in ipairs(nodes) do
+			if
+				node.Type == "expression_value" or
+				node.Type == "expression_binary_operator" or
+				node.Type == "expression_postfix_expression_index"
+			then
+				node.is_left_assignment = true
+			end
+		end
+	end
+
 	function META:ParseCallOrAssignmentStatement()--[[#: Node | false]]
 		local start = self:GetToken()
 		self:SuppressOnNode()
@@ -668,10 +684,7 @@ return function(META--[[#: ref any]])
 			node.left = left
 			node.is_compound_assignment = true
 
-			for i, v in ipairs(node.left) do
-				v.is_left_assignment = true
-			end
-
+			mark_as_assigned(left)
 			node.right = self:ParseMultipleValues(self.ExpectRuntimeExpression, 0)
 			self:ReRunOnNode(node.left)
 			node = self:EndNode(node)
@@ -683,10 +696,7 @@ return function(META--[[#: ref any]])
 			node:SetToken("=", self:ExpectToken("="))
 			node.left = left
 
-			for i, v in ipairs(node.left) do
-				v.is_left_assignment = true
-			end
-
+			mark_as_assigned(left)
 			node.right = self:ParseMultipleValues(self.ExpectRuntimeExpression, 0)
 			self:ReRunOnNode(node.left)
 			node = self:EndNode(node)

@@ -85,9 +85,10 @@ local META = class.CreateTemplate("node")
 	modifiers = false | nil | List<|List<|Token|>|>,
 	statements = nil | List<|Node|> | List<|List<|Node|>|>,
 	value = nil | false | Token | Node,
-	lua_code = nil | Node,
 }]]
 --[[#type META.@MetaTable = META]]
+-- what tells a token from a node
+META.is_token = false
 -- kinds that a field of another kind is, which are known when all of them are (see below Nodes)
 --[[#local type ValueNode = deferred]]
 --[[#local type BinaryOperatorNode = deferred]]
@@ -1981,9 +1982,22 @@ local all_tokens = {
 	parent = false | Node,
 	code_start = number,
 	code_stop = number,
+}]]
+-- the fields that the parser can put on a node of any kind when they are written, where its constructor has none
+--[[#local type BaseOptional = {
 	-- the name of an argument in a signature and what it is written with, like ref, on its type
 	identifier = nil | Token,
 	modifiers = false | nil | List<|List<|Token|>|>,
+	-- x as T
+	type_expression = false | nil | Node,
+}]]
+-- the same for the nodes of one kind
+--[[#local type KindOptional = {
+	["expression_value"] = {
+		attribute = nil | Token,
+		teal_optional = nil | boolean,
+		force_upvalue = nil | boolean,
+	},
 }]]
 -- the tokens that the parser can put on a node of any kind, which few have, so they are not in the constructors
 --[[#local type BaseTokens = {
@@ -1999,7 +2013,7 @@ local all_tokens = {
 -- a kind of node is what its constructor makes with the fields every node has, its tokens and its kind as its Type.
 -- This is what the analyzer knows of a node once it is parsed, a field that the parser sets after it is made is typed
 -- by what it is set to
---[[#analyzer function KindsOf(constructors: Table, token_constructors: Table, base: Table, base_tokens: Table, meta: Table): Table
+--[[#analyzer function KindsOf(constructors: Table, token_constructors: Table, base: Table, base_optional: Table, kind_optional: Table, base_tokens: Table, meta: Table): Table
 	local out = types.Table()
 	local scope = scopes.GetScope(analyzer)
 
@@ -2028,13 +2042,21 @@ local all_tokens = {
 		return flatten(error_handling.GetFirstValue(analyzer, error_handling.Assert(analyzer, call_operator.Call(analyzer, constructor, types.Tuple()))))
 	end
 
+	local function add_missing(tbl, fields)
+		for _, field in ipairs(fields:GetData()) do
+			if not tbl:Get(field.key) then tbl:Set(field.key, field.val) end
+		end
+	end
+
 	for _, keyval in ipairs(constructors:GetData()) do
 		local made = make(keyval.val)
 		local tokens = make(error_handling.Assert(analyzer, token_constructors:Get(keyval.key)))
 
-		for _, base_keyval in ipairs(base_tokens:GetData()) do
-			if not tokens:Get(base_keyval.key) then tokens:Set(base_keyval.key, base_keyval.val) end
-		end
+		add_missing(tokens, base_tokens)
+		add_missing(made, base_optional)
+		local optional = kind_optional:Get(keyval.key)
+
+		if optional then add_missing(made, optional) end
 
 		made:Set(types.LString("tokens"), tokens)
 
@@ -2049,7 +2071,7 @@ local all_tokens = {
 
 	return out
 end]]
---[[#type Nodes = KindsOf<|all_nodes, all_tokens, BaseNode, BaseTokens, META|>]]
+--[[#type Nodes = KindsOf<|all_nodes, all_tokens, BaseNode, BaseOptional, KindOptional, BaseTokens, META|>]]
 --[[#type Node = Nodes[NodeKind] ]]
 --[[#type ValueNode = Nodes["expression_value"] ]]
 --[[#type BinaryOperatorNode = Nodes["expression_binary_operator"] ]]
@@ -2194,6 +2216,8 @@ end
 
 function META:__tostring()
 	local str = "[" .. self.Type
+	-- a token or a node, which not every kind of expression has
+	local value = self.value
 
 	if self:IsStatement() then
 		local name = self:GetCode():GetName()
@@ -2207,24 +2231,11 @@ function META:__tostring()
 			str = str .. " @ " .. name .. ":" .. data.line_start
 		end
 	elseif self:IsExpression() then
-		if self.Type == "expression_postfix_call" then
-			local name = self:GetCode():GetName()
-
-			if name and self.lua_code and (name:sub(-4) == ".lua" or name:sub(-5) == ".nlua") then
-				local data = self:GetCode():SubPosToLineChar(self:GetStartStop())
-				local name = name
-
-				if name:sub(1, 1) == "@" then name = name:sub(2) end
-
-				str = str .. " @ " .. name .. ":" .. data.line_start
-			end
-		else
-			if self.value then
-				if self.value.is_token then
-					str = str .. " - " .. formating.QuoteToken(self.value:GetValueString())
-				else
-					str = str .. " - " .. tostring(self.value)
-				end
+		if self.Type ~= "expression_postfix_call" and value then
+			if value.is_token then
+				str = str .. " - " .. formating.QuoteToken(value:GetValueString())
+			else
+				str = str .. " - " .. tostring(value)
 			end
 		end
 	end
@@ -2338,10 +2349,12 @@ function META:GetNodes()--[[#: List<|Node|>]]
 		return flat
 	end
 
-	return statements or {}
+	-- only the ones of an if are a list for each of its blocks
+	return (statements or {})--[[# as List<|Node|>]]
 end
 
-function META:HasNodes()
+-- self is said to be any node, it is not analyzed as the kind it is called on, which may not have the field
+function META.HasNodes(self--[[#: META.@SelfArgument]])--[[#: boolean]]
 	return self.statements ~= nil
 end
 

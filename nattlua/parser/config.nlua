@@ -7,6 +7,10 @@ local type ParserConfig = {
 	on_parsed_node = function=(ref Table, ref Node)>(Node | nil),
 	check_timeout = function=(ref Table, ref number, ref number)>(),
 	skip_import = boolean,
+	-- the code is Teal
+	teal = boolean,
+	-- what is parsed as Teal is made NattLua of by the caller, with what it knows of other files
+	skip_teal_translate = boolean,
 	import_validation_only = boolean,
 	emit_environment = boolean,
 	inline_require = boolean,
