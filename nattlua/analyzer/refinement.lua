@@ -569,6 +569,9 @@ local function intersect(current--[[#: TypeObject]], known--[[#: TypeObject]])--
 	end
 
 	for _, member in ipairs(members(current)) do
+		-- the values that are narrower than the member, which it can be any of
+		local narrower = {}
+
 		for _, value in ipairs(members(known)) do
 			-- any is what it is, the values it is said to be can't say which of them it is
 			local any_value = value.Type == "any"
@@ -581,14 +584,16 @@ local function intersect(current--[[#: TypeObject]], known--[[#: TypeObject]])--
 				not any_value and
 				shared.IsValueSubsetOf(member, value)
 			then
-				table.insert(out, member)
+				narrower = {member}
 
 				break
 			elseif not any_value and shared.IsValueSubsetOf(value, member) then
-				table.insert(out, value)
-
-				break
+				table.insert(narrower, value)
 			end
+		end
+
+		for _, value in ipairs(narrower) do
+			table.insert(out, value)
 		end
 	end
 

@@ -984,3 +984,21 @@ analyze[[
         attest.equal(o.Type, _ as "a" | "c")
     end
 ]]
+analyze[[
+    -- a value that can be any of several narrower ones is all of them, in whichever order they are
+    local type S = {is = function=(self, string)>(boolean), name = function=(self)>(string)}
+    local function empty_or(self: S, q: boolean, scope: "local" | "global")
+        local word = q and "" or self:name()
+        if word == "macroexp" and scope == "local" then return nil end
+        if scope == "global" then attest.equal(word, _ as string | "") end
+    end
+    local function empty_or_after(self: S, q: boolean, scope: "local" | "global")
+        local word = q and self:name() or ""
+        if word == "macroexp" and scope == "local" then return nil end
+        if scope == "global" then attest.equal(word, _ as string | "") end
+    end
+    local function declared(word: "" | string, scope: "local" | "global")
+        if word == "macroexp" and scope == "local" then return nil end
+        if scope == "global" then attest.equal(word, _ as string | "") end
+    end
+]]
