@@ -123,7 +123,7 @@ local function check_expected_diagnostics(self--[[#: Analyzer]], statement--[[#:
 	end
 end
 
-function control_flow.AnalyzeStatements(self--[[#: Analyzer]], statements)
+function control_flow.AnalyzeStatements(self--[[#: Analyzer]], statements--[[#: List<|Node|>]])
 	local previous = false
 
 	for _, statement in ipairs(statements) do
@@ -163,10 +163,6 @@ function control_flow.AnalyzeStatements(self--[[#: Analyzer]], statements)
 			scopes.GetScope(self):ClearCertainReturn()
 			return
 		end
-	end
-
-	if scopes.GetScope(self).uncertain_function_return == nil then
-		scopes.GetScope(self).uncertain_function_return = false
 	end
 
 	if statements[1] then
@@ -265,7 +261,7 @@ function control_flow.PopBreakUncertainty(self--[[#: Analyzer]])
 	table_remove(self.break_uncertainties)
 end
 
-function control_flow.IsInBreakUncertainty(self--[[#: Analyzer]], target_scope)
+function control_flow.IsInBreakUncertainty(self--[[#: Analyzer]], target_scope--[[#: LexicalScope | nil]])--[[#: boolean]]
 	local uncertainty_state = self.break_uncertainties[#self.break_uncertainties]
 
 	if not uncertainty_state then return false end
@@ -307,14 +303,14 @@ function control_flow.EnterLoop(
 end
 
 -- Enhanced loop exit using existing patterns
-function control_flow.ExitLoop(self--[[#: Analyzer]], loop_scope)
+function control_flow.ExitLoop(self--[[#: Analyzer]])
 	control_flow.PopBreakUncertainty(self)
 	analyzer_state.PopUncertainLoop(self)
 	control_flow.PopConditionalScope(self)
 end
 
 -- Enhanced widening that works with context system
-function control_flow.WidenForUncertainty(self--[[#: Analyzer]], obj, loop_scope--[[#: LexicalScope]])
+function control_flow.WidenForUncertainty(self--[[#: Analyzer]], obj--[[#: TypeObject]], loop_scope--[[#: LexicalScope]])
 	if
 		control_flow.IsInBreakUncertainty(self, loop_scope) or
 		analyzer_state.IsInUncertainLoop(self, loop_scope) or
@@ -342,7 +338,7 @@ function control_flow.DidBreakForLoop(self--[[#: Analyzer]], loop_scope--[[#: Le
 end
 
 -- Helper to check if we should continue loop iteration
-function control_flow.ShouldContinueLoop(self--[[#: Analyzer]], loop_scope)--[[#: boolean, "certain_break" | "uncertain_break" | "certain_return" | "uncertain_return" | nil]]
+function control_flow.ShouldContinueLoop(self--[[#: Analyzer]], loop_scope--[[#: LexicalScope]])--[[#: boolean, "certain_break" | "uncertain_break" | "certain_return" | "uncertain_return" | nil]]
 	local certain_break, uncertain_break = control_flow.DidBreakForLoop(self, loop_scope)
 
 	if certain_break then return false, "certain_break" end
@@ -381,15 +377,15 @@ function control_flow.PushLoopContext(
 	return control_flow.EnterLoop(self, statement, condition_obj)
 end
 
-function control_flow.PopLoopContext(self--[[#: Analyzer]], loop_scope)
-	control_flow.ExitLoop(self, loop_scope)
+function control_flow.PopLoopContext(self--[[#: Analyzer]])
+	control_flow.ExitLoop(self)
 	control_flow.RestoreOuterBreak(self)
 end
 
-function control_flow.AnalyzeStatementsAndCollectOutputSignatures(self--[[#: Analyzer]], statement)
+function control_flow.AnalyzeStatementsAndCollectOutputSignatures(self--[[#: Analyzer]], statement--[[#: Node]])
 	local scope = scopes.GetScope(self)
 	scope:MakeFunctionScope(statement, self)
-	control_flow.AnalyzeStatements(self, statement.statements)
+	control_flow.AnalyzeStatements(self, statement:GetNodes())
 
 	if scope.missing_return and control_flow.IsMaybeReachable(self) then
 		control_flow.Return(self, statement, {Nil()})
@@ -438,7 +434,7 @@ local function leave_function(scope--[[#: LexicalScope]])
 	end
 end
 
-function control_flow.ThrowSilentError(self--[[#: Analyzer]], assert_expression)
+function control_flow.ThrowSilentError(self--[[#: Analyzer]], assert_expression--[[#: TypeObject | nil]])
 	if assert_expression and assert_expression:IsCertainlyTrue() then return end
 
 	-- an error that is thrown whenever this is run, not one of an assertion that can be true or of the left side of
@@ -511,9 +507,9 @@ end
 
 function control_flow.AssertError(
 	self--[[#: Analyzer]],
-	obj,
+	obj--[[#: TypeObject]],
 	msg--[[#: Reason | string]],
-	level--[[#: number]],
+	level--[[#: number | nil]],
 	no_report--[[#: boolean | nil]]
 )
 	if obj:IsTruthy() then
@@ -673,7 +669,7 @@ function control_flow.IsMaybeReachable(self--[[#: Analyzer]])
 	return true
 end
 
-function control_flow.Print(self--[[#: Analyzer]], ...)
+function control_flow.Print(self--[[#: Analyzer]], ...--[[#: ...TypeObject]])
 	local node = analyzer_state.GetCurrentExpression(self)--[[# as Node]]
 	local start, stop = node:GetStartStop()
 

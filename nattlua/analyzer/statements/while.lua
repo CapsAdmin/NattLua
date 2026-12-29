@@ -212,7 +212,7 @@ return {
 			count = count + 1
 		end
 
-		control_flow.PopLoopContext(self, loop_scope)
+		control_flow.PopLoopContext(self)
 
 		-- a loop that is always true and is not left with a break never ends, so what is after it is not run
 		if

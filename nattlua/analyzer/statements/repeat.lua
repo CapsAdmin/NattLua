@@ -143,7 +143,7 @@ return {
 		end
 
 		-- Clean up the loop context
-		control_flow.PopLoopContext(self, loop_scope)
+		control_flow.PopLoopContext(self)
 
 		-- a loop that is left when its condition is true, and it is always false, and is not left with a break
 		-- never ends, so what is after it is not run
