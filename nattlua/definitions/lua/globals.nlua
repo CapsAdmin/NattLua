@@ -731,6 +731,8 @@ analyzer function setmetatable2(tbl: Table, meta: Table | nil)
 end
 
 analyzer function getmetatable(tbl: Table)
+	if tbl.Type == "any" then return types.Any() end
+
 	if tbl.Type ~= "table" then return nil end
 
 	local meta = tbl:GetMetaTable()

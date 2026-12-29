@@ -3357,3 +3357,9 @@ analyze[[
 	attest.equal<|OTHER.@SelfArgument.foo, number|>
 	attest.equal<|META.@SelfArgument.bar, nil | string|>
 ]]
+analyze[[
+    local meta = {}
+    local function f(t: any) attest.equal(getmetatable(t), _ as any) end
+    attest.equal(getmetatable({}), nil)
+    attest.equal(getmetatable(setmetatable({}, meta)), meta)
+]]
