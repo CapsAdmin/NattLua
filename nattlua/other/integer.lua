@@ -8,7 +8,7 @@ local strip_integer = (
 		)
 	)--[[# as boolean]]
 
-local function string_to_integer(str--[[#: string]])--[[#: number]]
+local function string_to_integer(str--[[#: string]])--[[#: number | int64_t | uint64_t]]
 	if strip_integer then
 		str = str:lower():sub(-3)
 
