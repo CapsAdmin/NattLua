@@ -150,6 +150,22 @@ local function unpack_union_tuples(obj--[[#: TypeObject]], input--[[#: TTuple]])
 	return generate_combinations_iterative(argument_options)
 end
 
+-- one of several functions, like the iterators that ipairs gives for a union of lists, gives what any of them gives
+local function call_any_of(a--[[#: Function]], b--[[#: Function]])--[[#: Function]]
+	return function(...)
+		local results_a, results_b = {a(...)}, {b(...)}
+		local out = {}
+
+		for i = 1, math.max(#results_a, #results_b) do
+			local union = Union({results_a[i] or Nil()})
+			union:AddType(results_b[i] or Nil())
+			out[i] = union:Simplify()
+		end
+
+		return table.unpack(out)
+	end
+end
+
 local function call_and_collect(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], arguments--[[#: List<|TypeObject|>]], ret--[[#: TTuple]])--[[#: TTuple | nil]]
 	local tuple = lua_functions.LuaTypesToTuple{
 		lua_functions.CallLuaTypeFunction(analyzer, assert((obj--[[# as TFunction]]):GetAnalyzerFunction()), (obj--[[# as TFunction]]):GetScope() or scopes.GetScope(analyzer), arguments),
@@ -162,7 +178,20 @@ local function call_and_collect(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]
 		local existing = ret:GetWithNumber(i)
 
 		if existing then
-			if existing.Type == "union" then
+			local func = v.Type == "function" and v:GetAnalyzerFunction()
+			local existing_func = existing.Type == "function" and existing:GetAnalyzerFunction()
+
+			-- a union would only keep one of them
+			if
+				func and
+				existing_func and
+				func ~= existing_func and
+				shared.Equal(existing--[[# as TypeObject]], v)
+			then
+				local either = existing:Copy()
+				either:SetAnalyzerFunction(call_any_of(existing_func, func))
+				ret:Set(i, either)
+			elseif existing.Type == "union" then
 				existing:AddType(v)
 			else
 				ret:Set(i, Union({v, existing}))

@@ -167,6 +167,19 @@ analyze[[
     end
 ]]
 analyze[[
+    -- a list that is one of several gives what is in any of them
+    local function empty(q: boolean, l: List<|string|>)
+        local r = {}
+        for _, v in ipairs(q and l or {}) do r[1] = v end
+        attest.equal(r[1], _ as nil | string)
+    end
+    local function known(q: boolean, l: {"a", "b"})
+        local n = 0
+        for _, v in ipairs(q and l or {"c"}) do n = v end
+        attest.equal(n, _ as "a" | "b" | "c")
+    end
+]]
+analyze[[
     -- each entry of a list whose type says them, up to the first nil
     local function all(l: {"a", "b"})
         local s = ""
