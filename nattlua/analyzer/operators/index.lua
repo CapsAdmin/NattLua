@@ -1,6 +1,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTable, TUnion, TString, TTuple } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { TNumber, TRange } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 local ipairs = _G.ipairs
@@ -11,6 +12,7 @@ local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
 local LString = require("nattlua.types.string").LString
+local LNumber = require("nattlua.types.number").LNumber
 local Nil = require("nattlua.types.symbol").Nil
 local Tuple = require("nattlua.types.tuple").Tuple
 local String = require("nattlua.types.string").String
@@ -32,6 +34,18 @@ local function is_made_outside_function(analyzer--[[#: Analyzer]], tbl--[[#: TTa
 	return func ~= scope:GetRoot() and creation:GetNearestFunctionScope() ~= func
 end
 
+-- the length of a list is 0 when it is empty, where t[#t] is nil. A list that is not empty has a first entry
+local function is_length_of_empty(analyzer--[[#: Analyzer]], tbl--[[#: TTable]], key--[[#: TNumber | TRange]])--[[#: boolean]]
+	local source = key.LengthSourceTable
+
+	if source ~= tbl and source ~= tbl:GetContract() then return false end
+
+	if key:IsLiteral() or key.Type == "range" and key:GetMin() > 0 then return false end
+
+	local first = index_operator.IndexOperator(analyzer, tbl, LNumber(1), true)
+	return not first or first:CanBeNil()
+end
+
 local function is_string_key(key--[[#: TypeObject]])
 	if key.Type == "string" then return not key:IsLiteral() end
 
@@ -42,6 +56,18 @@ local function is_string_key(key--[[#: TypeObject]])
 	end
 
 	return true
+end
+
+-- whether something was written to the key, and not only that it is narrowed or not known what it is anymore
+local function is_written(tbl--[[#: TTable]], key--[[#: TypeObject]])--[[#: boolean]]
+	local hash = key:GetHashForMutationTracking()
+	local buckets = hash ~= nil and tbl.mutator:Get()
+
+	for _, mut in ipairs(buckets and buckets[hash] or {}) do
+		if not mut.initial and not mut.invalidation and not mut.from_tracking then return true end
+	end
+
+	return false
 end
 
 -- a table or a function, or one of several
@@ -274,6 +300,24 @@ local function index_table(
 		return union
 	end
 
+	if
+		(
+			key.Type == "number" or
+			key.Type == "range"
+		)
+		and
+		key.LengthSourceTable and
+		current_environment.IsRuntime(analyzer) and
+		is_length_of_empty(analyzer, self, key)
+	then
+		-- it is still the key that is the same variable
+		local index = key:Copy()
+		index.LengthSourceTable = nil
+		index.Upvalue = key.Upvalue
+		index.DerivedKey = key.DerivedKey
+		key = index
+	end
+
 	local contract = self:GetContract()
 
 	if contract then
@@ -303,6 +347,24 @@ local function index_table(
 			is_made_outside_function(analyzer, self.LensOf)
 		then
 			tracked = nil
+		end
+
+		-- t[n] was read before n was known to be in the list
+		if
+			tracked and
+			tracked.Type == "union" and
+			tracked:CanBeNil() and
+			(
+				key.Type == "number" or
+				key.Type == "range"
+			)
+			and
+			key.LengthSourceTable == contract and
+			not is_written(self, key) and
+			not is_narrowed_in(self, key, scope)
+		then
+			tracked = tracked:Copy()
+			tracked:RemoveType(Nil())
 		end
 
 		do

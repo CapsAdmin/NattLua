@@ -31,6 +31,7 @@ local False = require("nattlua.types.symbol").False
 local shared = require("nattlua.types.shared")
 local Number = require("nattlua.types.number").Number
 local LNumber = require("nattlua.types.number").LNumber
+local MAX_TABLE_LENGTH = require("nattlua.types.number").MAX_TABLE_LENGTH
 local NextAbove = require("nattlua.types.number").NextAbove
 local LNumberRange = require("nattlua.types.range").LNumberRange
 local String = require("nattlua.types.string").String
@@ -284,6 +285,39 @@ function M.PathOf(
 		end
 
 		return M.FieldPath(parent--[[# as Path]], key, key_path and key_path.name or derived_name)
+	end
+
+	return nil
+end
+
+-- the path of the first entry of the list whose length the expression is, #t
+local function length_path(
+	analyzer--[[#: Analyzer]],
+	node--[[#: Node]],
+	bindings--[[#: nil | Map<|string, Path | TypeObject|>]],
+	value--[[#: nil | function=(Analyzer, Node)>(TypeObject | nil)]]
+)--[[#: Path | nil]]
+	if node.Type ~= "expression_prefix_operator" or node.value.sub_type ~= "#" then
+		return nil
+	end
+
+	local parent = M.PathOf(analyzer, node.right, bindings, value)
+	return parent and M.FieldPath(parent, LNumber(1)) or nil
+end
+
+-- the same when the expression is the last entry, t[#t]
+local function last_entry_path(
+	analyzer--[[#: Analyzer]],
+	node--[[#: Node]],
+	bindings--[[#: nil | Map<|string, Path | TypeObject|>]],
+	value--[[#: nil | function=(Analyzer, Node)>(TypeObject | nil)]]
+)--[[#: Path | nil]]
+	if node.Type ~= "expression_postfix_expression_index" then return nil end
+
+	local first = length_path(analyzer, node.expression, bindings, value)
+
+	if first and first.parent == M.PathOf(analyzer, node.left, bindings, value) then
+		return first
 	end
 
 	return nil
@@ -815,6 +849,22 @@ local function equal_literal(ctx--[[#: Context]], env--[[#: Refinement]], path--
 		else
 			if shared.IsValueSubsetOf(literal, member) then table.insert(when_true, literal) end
 
+			if
+				(
+					member.Type == "number" or
+					member.Type == "range"
+				)
+				and
+				member.LengthSourceTable and
+				literal.Type == "number" and
+				literal:GetData() == 0
+			then
+				-- a length that is not 0 is at least 1
+				local length = LNumberRange(1, member.Type == "range" and member:GetMax() or MAX_TABLE_LENGTH)
+				length.LengthSourceTable = member.LengthSourceTable
+				member = length
+			end
+
 			table.insert(when_false, member)
 		end
 	end
@@ -1134,6 +1184,105 @@ local function compare(a--[[#: number]], b--[[#: number]], op--[[#: string]])--[
 	if op == "<=" then return a <= b end
 
 	return a >= b
+end
+
+-- the values without nil, and nil, of the first entry of a list. Nil when it is not told by them if there is one
+local function split_first(first--[[#: TypeObject]])--[[#: (TypeObject, TypeObject) | (nil, nil)]]
+	local has_first, has_none = {}, {}
+
+	for _, member in ipairs(members(first)) do
+		if member.Type == "any" then
+			table.insert(has_first, member)
+			table.insert(has_none, member)
+		elseif member.Type == "symbol" and member:IsNil() then
+			table.insert(has_none, member)
+		else
+			table.insert(has_first, member)
+		end
+	end
+
+	-- a list of values that can't be nil can't be told to be empty by them
+	if not has_first[1] or not has_none[1] then return nil, nil end
+
+	return union_of(has_first), union_of(has_none)
+end
+
+-- t[#t] as a condition, or compared with nil, says whether the list has a first entry
+local function last_entry(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]], is_nil--[[#: boolean]])--[[#: (Refinement, Refinement) | nil]]
+	local path = last_entry_path(analyzer, node, ctx.bindings, ctx.value)
+	local first = path and M.TypeOf(ctx, env, path)
+
+	if not path or not first then return nil end
+
+	local has_first, has_none = split_first(first)
+
+	if not has_first or not has_none then return nil end
+
+	local t, f = copy(env), copy(env)
+	narrow(ctx, t, path, has_first)
+
+	-- the last entry can be false when there is one
+	if is_nil or Union(members(has_first)):GetFalsy():IsEmpty() then narrow(ctx, f, path, has_none) end
+
+	return t, f
+end
+
+-- #t > 0 and the like say whether the list has a first entry
+local function length_relational(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]], op--[[#: string]])--[[#: (Refinement, Refinement) | nil]]
+	local path = length_path(analyzer, node.left, ctx.bindings, ctx.value)
+	local literal = path and constant_of(ctx, node.right)
+
+	if not path then
+		path = length_path(analyzer, node.right, ctx.bindings, ctx.value)
+		literal = path and constant_of(ctx, node.left)
+
+		if op ~= "==" then op = relational_ops.InvertRelationalOp(op) end
+	end
+
+	local bound = literal and literal.Type == "number" and literal:GetData()
+
+	if not path or not bound or bound ~= bound then return nil end
+
+	local tables = M.TypeOf(ctx, env, path.parent--[[# as Path]])
+	local first = M.TypeOf(ctx, env, path)
+
+	if not tables or not first then return nil end
+
+	for _, member in ipairs(members(tables)) do
+		-- the length of one with __len is not how many entries it has
+		if member.Type ~= "table" or member:GetMetaTable() then return nil end
+	end
+
+	local when_empty, when_one
+	if op == "==" then
+		when_empty, when_one = bound == 0, bound >= 1
+	else
+		when_empty = compare(0, bound, op)
+		-- whether it is so for any length that is not 0
+		when_one = compare(1, bound, op) or compare(math_huge, bound, op)
+	end
+
+	-- the same for when the comparison is false
+	local not_when_one = op == "==" or not compare(1, bound, op) or not compare(math_huge, bound, op)
+	local has_first, has_none = split_first(first)
+
+	if not has_first or not has_none then return nil end
+
+	local t, f = copy(env), copy(env)
+
+	if not when_empty then
+		narrow(ctx, t, path, has_first)
+	elseif not when_one then
+		narrow(ctx, t, path, has_none)
+	end
+
+	if when_empty then
+		narrow(ctx, f, path, has_first)
+	elseif not not_when_one then
+		narrow(ctx, f, path, has_none)
+	end
+
+	return t, f
 end
 
 -- x < 5, 5 < x and x < y narrow numbers and ranges, see relational.lua. A comparison with nan is false, so nan is
@@ -1535,6 +1684,16 @@ refine_condition = function(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node
 		elseif op == "==" or op == "~=" or op == "!=" then
 			local t, f = comparison(analyzer, ctx, node, env)
 
+			if not t then t, f = length_relational(analyzer, ctx, node, env, "==") end
+
+			if not t then
+				local literal = M.LiteralOf(node.right)
+
+				if literal and literal.Type == "symbol" and literal:IsNil() then
+					f, t = last_entry(analyzer, ctx, node.left, env, true)
+				end
+			end
+
 			if t and f then
 				if op == "==" then return t, f end
 
@@ -1546,6 +1705,14 @@ refine_condition = function(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node
 			local t, f = relational(analyzer, ctx, node, env, op)
 
 			if t and f then return t, f end
+
+			t, f = length_relational(analyzer, ctx, node, env, op)
+
+			if t and f then
+				-- the length can be known
+				apply_value(analyzer, ctx, node, t, f)
+				return t, f
+			end
 
 			return by_value(analyzer, ctx, node, env)
 		end
@@ -1611,6 +1778,15 @@ refine_condition = function(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node
 		end
 	end
 
+	do
+		local t, f = last_entry(analyzer, ctx, node, env, false)
+
+		if t and f then
+			apply_value(analyzer, ctx, node, t, f)
+			return t, f
+		end
+	end
+
 	return by_value(analyzer, ctx, node, env)
 end
 
@@ -1663,7 +1839,7 @@ end
 
 -- the paths in the expression, which are what a refinement of it can be about
 function M.CollectPaths(analyzer--[[#: Analyzer]], node--[[#: Node]], out--[[#: List<|Path|>]], seen--[[#: Map<|Path, true|>]])
-	local path = M.PathOf(analyzer, node)
+	local path = M.PathOf(analyzer, node) or length_path(analyzer, node)
 
 	if path then
 		while path and not seen[path] do

@@ -58,7 +58,13 @@ do -- Basic table manipulation functions
 				error_handling.ErrorIfFalse(analyzer, shared.IsSubsetOf(val, values))
 			end
 
-			if not tbl:HasLiteralKeys() then return end
+			if not tbl:HasLiteralKeys() then
+				if tbl.Type == "table" and not val_ then
+					mutator_helpers.SetNotEmpty(analyzer, tbl, val)
+				end
+
+				return
+			end
 
 			newindex_operator.NewIndexOperator(analyzer, tbl, pos, val)
 		end
@@ -89,6 +95,8 @@ do -- Basic table manipulation functions
 			end
 
 			newindex_operator.NewIndexOperator(analyzer, tbl, len_obj, types.Nil())
+		elseif tbl.Type == "table" and current_environment.IsRuntime(analyzer) then
+			mutator_helpers.SetMaybeEmpty(analyzer, tbl)
 		end
 
 		return val

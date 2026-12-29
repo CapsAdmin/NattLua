@@ -1,6 +1,6 @@
 --[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
 
---[[#local type { TNumber } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { TNumber, TTable } = import("~/nattlua/types/kinds.lua")]]
 
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
@@ -12,6 +12,8 @@ local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local scopes = require("nattlua.analyzer.base.scopes")
 local type_values = require("nattlua.analyzer.type_values")
 local shared = require("nattlua.types.shared")
+local Union = require("nattlua.types.union").Union
+local Nil = require("nattlua.types.symbol").Nil
 local LNumber = require("nattlua.types.number").LNumber
 local LNumberRange = require("nattlua.types.range").LNumberRange
 local MAX_TABLE_LENGTH = require("nattlua.types.number").MAX_TABLE_LENGTH
@@ -169,6 +171,31 @@ function mutator_helpers.MutateTable(
 	tbl:Mutate(key, val, scope, from_tracking)
 
 	if not from_tracking then self.narrowing:ForgetAliasKey(key) end
+end
+
+-- the first entry says whether a list is empty, which bounds t[#t], see index.lua. What was pushed is the first entry of
+-- a list that was empty
+function mutator_helpers.SetNotEmpty(self--[[#: Analyzer]], tbl--[[#: TTable]], pushed--[[#: TypeObject]])
+	local first = LNumber(1)
+	local current = tbl:GetMutatedValue(first, scopes.GetScope(self)) or Nil()
+
+	if not current:CanBeNil() then return end
+
+	local value = Union({current})
+	value:RemoveType(Nil())
+
+	if value:IsEmpty() or not tbl:GetContract() then value:AddType(pushed) end
+
+	mutator_helpers.MutateTable(self, tbl, first, value:Simplify())
+end
+
+function mutator_helpers.SetMaybeEmpty(self--[[#: Analyzer]], tbl--[[#: TTable]])
+	local first = LNumber(1)
+	local current = tbl:GetMutatedValue(first, scopes.GetScope(self)) or Nil()
+
+	if not current:CanBeNil() then
+		mutator_helpers.MutateTable(self, tbl, first, Union({current, Nil()}))
+	end
 end
 
 function mutator_helpers.GetMutatedUpvalue(self--[[#: Analyzer]], upvalue)

@@ -289,6 +289,34 @@ local function expand_key(key--[[#: TypeObject]])
 	return key:GetData()
 end
 
+-- a push says that a list is not empty, and nil at the end of it that it might be
+local function track_empty(analyzer--[[#: Analyzer]], obj--[[#: TypeObject]], key--[[#: TypeObject]], val--[[#: TypeObject]])
+	if
+		obj.Type ~= "table" or
+		(
+			key.Type ~= "number" and
+			key.Type ~= "range"
+		)
+		or
+		key:IsLiteral() or
+		not current_environment.IsRuntime(analyzer)
+	then
+		return
+	end
+
+	local contract = obj:GetContract() or obj
+
+	if key.NextAfterTable then
+		if (key.NextAfterTable == obj or key.NextAfterTable == contract) and not val:CanBeNil() then
+			mutator_helpers.SetNotEmpty(analyzer, obj, val)
+		end
+	elseif key.LengthSourceTable then
+		if (key.LengthSourceTable == obj or key.LengthSourceTable == contract) and val:CanBeNil() then
+			mutator_helpers.SetMaybeEmpty(analyzer, obj)
+		end
+	end
+end
+
 function newindex_operator.NewIndexOperator(
 	self--[[#: Analyzer]],
 	obj,
@@ -310,6 +338,7 @@ function newindex_operator.NewIndexOperator(
 			newindex_operator.NewIndexOperator(self, obj, k, merged, raw, true)
 		end
 
+		track_empty(self, obj, key, val)
 		return true
 	end
 
@@ -356,7 +385,12 @@ function newindex_operator.NewIndexOperator(
 		ok, err = obj:Set(key, val)
 	end
 
-	if not ok then error_handling.Error(self, assert(err)) end
+	if not ok then
+		error_handling.Error(self, assert(err))
+		return
+	end
+
+	track_empty(self, obj, key, val)
 end
 
 return newindex_operator

@@ -96,6 +96,7 @@ end
 function META:Copy()--[[#: TRange]]
 	local copy = LNumberRange(self:GetMin(), self:GetMax())
 	copy.LengthSourceTable = self.LengthSourceTable
+	copy.NextAfterTable = self.NextAfterTable
 	return copy
 end
 

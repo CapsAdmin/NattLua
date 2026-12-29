@@ -23,6 +23,8 @@ local META = require("nattlua.types.base")()
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
 --[[#type TNumber.LengthSourceTable = TypeObject | nil]]
+-- set when it is one more than the length of a table, where what is written is pushed
+--[[#type TNumber.NextAfterTable = TypeObject | nil]]
 -- a type of any kind, which the code tells apart by its Type
 META.Type = "number"
 META:GetSet("Data", false--[[# as number | false]])
@@ -193,6 +195,7 @@ end
 function META:Copy()--[[#: TNumber]]
 	local copy = self.New(self.Data)
 	copy.LengthSourceTable = self.LengthSourceTable
+	copy.NextAfterTable = self.NextAfterTable
 	copy:SetDontWiden(self:IsDontWiden())
 	return copy
 end

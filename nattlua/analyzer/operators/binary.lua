@@ -478,7 +478,28 @@ function Binary(
 			local cl, cr = coerce_number(l, r)
 			local nl, nr = as_numeric(cl), as_numeric(cr)
 
-			if nl and nr then return nl:BinaryOperator(nr, op) end
+			if nl and nr then
+				local res, err = nl:BinaryOperator(nr, op)
+
+				if not res then return false, assert(err) end
+
+				if
+					op == "+" and
+					nl.LengthSourceTable and
+					(res.Type == "number" or res.Type == "range") and
+					not res:IsLiteral() and
+					nr:IsLiteral() and
+					nr:GetData() == 1
+				then
+					-- what the operator gives can be a number that is shared
+					local index = res:Copy()
+					index.DerivedKey = res.DerivedKey
+					index.NextAfterTable = nl.LengthSourceTable
+					return index
+				end
+
+				return res
+			end
 		end
 
 		local res = metatable_function(self, node, ARITHMETIC_OPS[op], l, r)

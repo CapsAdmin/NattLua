@@ -184,6 +184,14 @@ return {
 					init = init:Copy()
 					init:SetDontWiden(true)
 				end
+			elseif init.LengthSourceTable and literal_max and literal_step and literal_step < 0 then
+				-- for i = #t, 1, -1 is an index of the table as it starts where the table ends
+				local length = init.LengthSourceTable
+				init = LNumberRange(
+					math.min(literal_max, MAX),
+					math.max(literal_max, init.Type == "range" and init:GetMax() or MAX)
+				)
+				init.LengthSourceTable = length
 			else
 
 				if max.Type == "any" then

@@ -129,6 +129,7 @@ local function Prefix(analyzer--[[#: Analyzer]], node--[[#: Nodes["expression_pr
 			if len.Type == "number" or len.Type == "range" then
 				-- the length can be one that is not only of this table, like a number that is shared
 				len = len:Copy()
+				len.NextAfterTable = nil
 				-- Tag with the contract table if it exists, since Get() is called on the contract
 				local contract = r:GetContract()
 
@@ -192,7 +193,7 @@ return {
 				end
 			end
 
-			return new_union
+			return new_union:Simplify()
 		end
 
 		return Prefix(analyzer, node, r)
