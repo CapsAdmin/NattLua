@@ -175,7 +175,7 @@ return {
 			self_arg.Type == "union" and
 			not (method.Type == "function" and method:IsTypedSelf())
 		then
-			local key = self:AnalyzeExpression(node.left.right)
+			local key = self:AnalyzeExpression(assert(node.left.right))
 
 			for _, self_arg in ipairs(self_arg:GetData()) do
 				-- one that does not have b was reported when b was looked up

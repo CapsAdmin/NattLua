@@ -159,7 +159,8 @@ local function get_trace_location(
 		end
 	end
 
-	return builtin_loc or trace.pc_lines[#trace.pc_lines].loc
+	local last = trace.pc_lines[#trace.pc_lines]
+	return builtin_loc or last and last.loc or "(?)"
 end
 
 local function json_string(s--[[#: string]])
@@ -299,10 +300,11 @@ function Profiler:StopSection()
 
 	local name = self.section_stack[#self.section_stack]
 
-	if #self.section_stack > 0 then
-		table_remove(self.section_stack)
-		self.section_path = table_concat(self.section_stack, " > ")
-	end
+	-- a section that was started before the profiler was
+	if not name then return end
+
+	table_remove(self.section_stack)
+	self.section_path = table_concat(self.section_stack, " > ")
 
 	self:EmitEvent{time = self.get_time(), type = "section_end", name = name, section_path = self.section_path}
 end

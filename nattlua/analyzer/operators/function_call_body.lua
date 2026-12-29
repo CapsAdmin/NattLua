@@ -672,7 +672,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 
 					if not node then
 						identifier_index = #function_node.identifiers
-						node = function_node.identifiers[identifier_index]
+						node = assert(function_node.identifiers[identifier_index])
 					end
 
 					identifier = assert(node.value):GetValueString()

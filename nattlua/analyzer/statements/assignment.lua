@@ -275,7 +275,7 @@ return {
 			-- a should be 1
 			-- b should be 1337
 			-- c should be nil
-			local last = statement.right[#statement.right]
+			local last = assert(statement.right[#statement.right])
 
 			if
 				last.Type == "expression_value" and

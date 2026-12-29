@@ -531,7 +531,7 @@ return function(META--[[#: ref any]])
 			-- global function f() is function f()
 			if word == "function" then
 				self:ExpectTokenValue("global")
-				return self:ParseFunctionStatement()
+				return self:ParseFunctionStatement() or nil
 			end
 
 			local node = self:StartNode("statement_teal_global")
