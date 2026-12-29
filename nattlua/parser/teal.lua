@@ -541,8 +541,9 @@ return function(META--[[#: ref any]])
 			if self:IsToken(":") then
 				self:ExpectToken(":")
 				local start = self:GetToken()
+				local types = self:ReadTealReturnTypes()
 
-				for i, typ in ipairs(self:ReadTealReturnTypes()) do
+				for i, typ in ipairs(types) do
 					if node.left[i] then
 						node.left[i].type_expression = self:NewTealTypeNode(typ, start)
 					end

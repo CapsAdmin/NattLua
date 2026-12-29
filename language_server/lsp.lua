@@ -1585,14 +1585,14 @@ do
 	end
 
 	for name, method in pairs(lsp.methods) do
-		lsp.methods[name] = function(params--[[#: Params]], ...--[[#: ...any]])
+		lsp.methods[name] = function(params--[[#: Params]])
 			local uri = type(params) == "table" and params.textDocument and params.textDocument.uri
 			local analyzer = uri and editor_helper:GetAnalyzerOf(to_fs_path(uri))
 
-			if not analyzer then return method(params, ...) end
+			if not analyzer then return method(params) end
 
 			analyzer_context:PushCurrentAnalyzer(analyzer)
-			return pop_and_return(xpcall(method, debug.traceback, params, ...))
+			return pop_and_return(xpcall(method, debug.traceback, params))
 		end
 	end
 end
