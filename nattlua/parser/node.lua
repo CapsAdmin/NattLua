@@ -170,6 +170,7 @@ local all_nodes = {
 			return_types = false--[[# as false | List<|Node|>]],
 			statements = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|ValueNode|>]],
+			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			parameters = false--[[# as List<|ValueNode|>]],
 			expression = false--[[# as false | Node]],
 			self_call = false--[[# as boolean]],
@@ -220,6 +221,7 @@ local all_nodes = {
 			return_types = false--[[# as List<|Node|>]],
 			identifiers = false--[[# as List<|Node|>]],
 			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
+			self_call = false--[[# as boolean]],
 			type_expression = false--[[# as false | Node]],
 			tokens = false,
 		}
@@ -2086,6 +2088,8 @@ end]]
 --[[#type BlockFunctionNode = Nodes["expression_function"] | Nodes["expression_analyzer_function"] | Nodes["expression_type_function"] | Nodes["statement_local_function"] | Nodes["statement_local_analyzer_function"] | Nodes["statement_local_type_function"] | Nodes["statement_function"] | Nodes["statement_analyzer_function"] | Nodes["statement_type_function"] ]]
 -- the kinds of nodes that make a function with a body
 --[[#type FunctionNode = BlockFunctionNode | Nodes["expression_short_function"] ]]
+-- the ones whose parameters are names. Those of an analyzer function are types, which can have a name
+--[[#type LuaFunctionNode = Nodes["expression_function"] | Nodes["expression_short_function"] | Nodes["expression_type_function"] | Nodes["statement_local_function"] | Nodes["statement_local_type_function"] | Nodes["statement_function"] | Nodes["statement_type_function"] ]]
 --[[#analyzer function KindsWithPrefix(nodes: Table, prefix: string)
 	local out = types.Union()
 
@@ -2403,6 +2407,7 @@ end
 --[[#type META.Node = Node]]
 --[[#type META.Nodes = Nodes]]
 --[[#type META.FunctionNode = FunctionNode]]
+--[[#type META.LuaFunctionNode = LuaFunctionNode]]
 --[[#type META.BlockFunctionNode = BlockFunctionNode]]
 --[[#type META.ExpressionNode = ExpressionNode]]
 --[[#type META.RootNode = RootNode]]

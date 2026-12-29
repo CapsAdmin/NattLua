@@ -3,7 +3,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
---[[#local type { Node, FunctionNode } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, LuaFunctionNode } = import("~/nattlua/parser/node.lua")]]
 local ipairs = ipairs
 local table = _G.table
 local type_values = require("nattlua.analyzer.type_values")
@@ -472,7 +472,7 @@ do
 
 	function infer_type_arguments(
 		self--[[#: Analyzer]],
-		function_node--[[#: FunctionNode]],
+		function_node--[[#: LuaFunctionNode]],
 		input--[[#: TTuple]]
 	)--[[#: Map<|string, TypeObject|>]]
 		local state = {placeholders = {}, found = {}, visited = {}}
@@ -525,7 +525,7 @@ end
 -- Shape is what is returned for it as the constraint, unless it is T: ref Shape
 local function resolve_type_arguments(
 	self--[[#: Analyzer]],
-	function_node--[[#: FunctionNode]],
+	function_node--[[#: LuaFunctionNode]],
 	input--[[#: TTuple]],
 	explicit--[[#: List<|TypeObject|>]]
 )--[[#: List<|TypeObject|>, Map<|string, TypeObject|>]]
@@ -578,7 +578,8 @@ local function is_called_in_itself(self--[[#: Analyzer]], function_node--[[#: No
 end
 
 local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[#: TTuple]])--[[#: (TTuple, nil) | (false, Reason)]]
-	local function_node = assert(obj:GetFunctionBodyNode())
+	-- an analyzer function has no body to analyze, it is called as what it is compiled to
+	local function_node = assert(obj:GetFunctionBodyNode())--[[# as LuaFunctionNode]]
 	local is_generic_function = function_node.identifiers_typesystem
 	local is_type_function = function_node.Type == "statement_local_type_function" or
 		function_node.Type == "statement_type_function" or
@@ -604,7 +605,9 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 	if is_generic_function then
 		local frame = call_stack.GetCallFrame(self)
 		local call_expression = frame and frame.call_node
-		local expressions = call_expression and call_expression.expressions_typesystem
+		local expressions = call_expression and
+			call_expression.Type == "expression_postfix_call" and
+			call_expression.expressions_typesystem
 
 		if expressions then
 			current_environment.PushAnalyzerEnvironment(self, "typesystem")
@@ -1200,7 +1203,8 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 			)
 		local whole_signature = output_signature--[[# as TTuple]]
 		local output_signature = whole_signature--[[# as TTuple | TUnion]]
-		local function_node = ret.node
+		-- a return statement, or the function when it ends without one
+		local return_node = ret.node
 
 		if current_environment.IsTypesystem(self) then
 			-- in the typesystem we must not unpack tuples when checking
@@ -1287,8 +1291,13 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 
 				if check then
 					-- the values do not fit any of the tuples, it is reported where they are returned
-					analyzer_state.PushCurrentStatement(self, function_node)
-					analyzer_state.PushCurrentExpression(self, function_node.expressions and function_node.expressions[1] or function_node)
+					analyzer_state.PushCurrentStatement(self, return_node)
+					analyzer_state.PushCurrentExpression(
+						self,
+						return_node.Type == "statement_return" and
+							return_node.expressions[1] or
+							return_node
+					)
 					local reason = errors[1]
 					local msg = error_messages.subset(output, output_signature)
 					error_handling.Error(self, reason and error_messages.because(msg, reason) or msg)
@@ -1312,23 +1321,16 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 					if err then
 						for i, v in ipairs(err) do
 							local reason, a, b, i = v[1], v[2], v[3], v[4]
-							analyzer_state.PushCurrentStatement(self, function_node)
+							analyzer_state.PushCurrentStatement(self, return_node)
 							-- the value that does not fit is the one to point at, and the last one if the values come from a call,
 							-- a function that ends without returning has nothing to point at but what it should return
-							local returned = function_node.expressions
-							local return_types = function_node.return_types
-							local at = returned and
-								(
-									returned[i] or
-									returned[#returned]
-								)
-								or
-								return_types and
-								(
-									return_types[i] or
-									return_types[#return_types]
-								) or
-								nil
+							local values = function_node.return_types
+
+							if return_node.Type == "statement_return" then
+								values = return_node.expressions
+							end
+
+							local at = values and (values[i] or values[#values]) or nil
 							analyzer_state.PushCurrentExpression(self, at)
 							error_handling.Error(self, error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
 							analyzer_state.PopCurrentExpression(self)

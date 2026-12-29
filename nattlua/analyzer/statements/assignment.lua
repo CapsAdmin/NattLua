@@ -439,6 +439,7 @@ return {
 
 			-- if all is well, create or mutate the value
 			if statement.Type == "statement_local_assignment" then
+				assert(exp_key.Type == "expression_value")
 				local immutable = false
 
 				if statement:GetToken("const") then
@@ -452,7 +453,7 @@ return {
 				if exp_key:HasModifier("const") then immutable = true end
 
 				-- local assignment: local a = 1
-				local result_upvalue = variables.CreateLocalValue(self, assert(exp_key.value):GetValueString(), val, immutable, exp_key, tuple_sources[left_pos])
+				local result_upvalue = variables.CreateLocalValue(self, exp_key.value:GetValueString(), val, immutable, exp_key, tuple_sources[left_pos])
 
 				if exp_key.type_expression then
 					result_upvalue:SetDeclaredContract(declared)
@@ -498,7 +499,9 @@ return {
 					-- x.y.z.field = ((x . y) . z) . field
 					-- We need to get the object (x.y.z) and the key (field)
 					local obj_expr = exp_key.left
-					local field_name = assert(assert(exp_key.right).value):GetValueString()
+					local field = exp_key.right
+					assert(field.Type == "expression_value")
+					local field_name = field.value:GetValueString()
 					-- Analyze the object once
 					local obj = self:AnalyzeExpression(obj_expr)
 					-- Get the current value at obj[field_name]
@@ -676,6 +679,10 @@ return {
 				else
 					-- TODO: refactor out to mutation assignment?
 					-- index assignment: foo[a] = 1
+					assert(
+						exp_key.Type == "expression_postfix_expression_index" or
+							exp_key.Type == "expression_binary_operator"
+					)
 					local obj = self:AnalyzeExpression(exp_key.left)
 
 					if current_environment.IsRuntime(self) then key = error_handling.GetFirstValue(self, key) or Nil() end

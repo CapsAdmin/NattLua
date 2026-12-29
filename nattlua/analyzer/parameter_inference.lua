@@ -1,4 +1,4 @@
---[[#local type { Node, FunctionNode, CallNode } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes, CallNode } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
@@ -27,6 +27,7 @@ local math = _G.math
 local next = _G.next
 local setmetatable = _G.setmetatable
 local assert = _G.assert
+--[[#local type RuntimeFunctionNode = Nodes["expression_function"] | Nodes["expression_short_function"] | Nodes["statement_function"] | Nodes["statement_local_function"] ]]
 --[[#local type Use = {node = Node, reason = string}]]
 --[[#local type Inference = {
 	-- the parameter, its name token is where the annotation goes
@@ -146,6 +147,16 @@ local function intersect(a--[[#: TypeObject]], b--[[#: TypeObject]])--[[#: TypeO
 	return out
 end
 
+local function is_runtime_function(node--[[#: Node]])--[[#: node is RuntimeFunctionNode]]
+	return (
+			node.Type == "expression_function" or
+			node.Type == "expression_short_function" or
+			node.Type == "statement_function" or
+			node.Type == "statement_local_function"
+		) and
+		node.environment == "runtime"
+end
+
 -- a parameter that is still ref any, which no contract of where the function was given gave a type
 local function is_untyped(analyzer--[[#: Analyzer]], function_node--[[#: Node]], index--[[#: number]])--[[#: boolean]]
 	local found = false
@@ -219,7 +230,9 @@ do
 			local op = assert(parent.value.sub_type)
 
 			if (op == "." or op == ":") and parent.left == use then
-				local key = assert(parent.right.value):GetValueString()
+				local field = parent.right
+				assert(field.Type == "expression_value")
+				local key = field.value:GetValueString()
 
 				if op == ":" and string[key] then
 					state.add(String(), "string method :" .. key .. " at " .. at)
@@ -360,7 +373,7 @@ do
 		return false
 	end
 
-	function M:InferParameter(function_node--[[#: FunctionNode]], index--[[#: number]])--[[#: Inference]]
+	function M:InferParameter(function_node--[[#: RuntimeFunctionNode]], index--[[#: number]])--[[#: Inference]]
 		local parameter = assert(function_node.identifiers[index])
 
 		if self.results[parameter] then return self.results[parameter] end
@@ -509,11 +522,10 @@ do
 
 				if
 					body and
-					body.identifiers and
+					is_runtime_function(body) and
 					body.identifiers[parameter_index] and
-					body.environment == "runtime" and
 					callee:IsInputUntyped(parameter_index) and
-					assert(body.identifiers[parameter_index].value).sub_type ~= "..."
+					body.identifiers[parameter_index].value.sub_type ~= "..."
 				then
 					local inner = self:InferParameter(body, parameter_index)
 
@@ -540,21 +552,11 @@ do
 end
 
 do
-	local function is_runtime_function(node--[[#: Node]])--[[#: boolean]]
-		return (
-				node.Type == "expression_function" or
-				node.Type == "expression_short_function" or
-				node.Type == "statement_function" or
-				node.Type == "statement_local_function"
-			) and
-			node.environment == "runtime"
-	end
-
 	-- node is anything that is in a node
 	local function walk(
 		node--[[#: any]],
 		code--[[#: Code]],
-		out--[[#: ref List<|FunctionNode|>]],
+		out--[[#: ref List<|RuntimeFunctionNode|>]],
 		seen--[[#: Map<|any, true|>]]
 	)
 		if seen[node] then return end
@@ -578,7 +580,7 @@ do
 
 	-- the parameters without a type of the functions in the file of the root node, in the order of the code
 	function M:InferFile(root--[[#: Node]])--[[#: List<|Inference|>]]
-		local functions = {}--[[# as List<|FunctionNode|>]]
+		local functions = {}--[[# as List<|RuntimeFunctionNode|>]]
 		walk(root, root:GetCode(), functions, {})
 		local out = {}
 
