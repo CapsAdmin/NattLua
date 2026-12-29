@@ -12,6 +12,7 @@ local shared = {}
 --[[#type shared.ComparedPairs = ComparedPairs]]
 local error_messages = require("nattlua.error_messages")
 local context = require("nattlua.analyzer.context")
+local metatypes = require("nattlua.definitions.lua.ffi.metatypes")
 
 -- while what values can be is compared (see IsValueSubsetOf), nil is only nil
 local comparing_values = 0
@@ -316,7 +317,63 @@ local function find_in_index(a--[[#: TTable]], key--[[#: TBaseType]])--[[#: fals
 	return false
 end
 
+-- the T of a cdata, which is what its fields are read from. A ctype has one too, but no fields
+local function get_cdata_type(obj--[[#: TBaseType]])--[[#: TBaseType | nil]]
+	if obj.Type ~= "table" or obj:GetLuaType() ~= "cdata" then return nil end
+
+	local T--[[#: TBaseType | nil]]
+
+	for _, keyval in ipairs(obj:GetData()) do
+		if keyval.key.Type == "string" then
+			local name = keyval.key:GetData()
+
+			if name == "__is_ctype" then return nil end
+
+			if name == "T" then T = keyval.val end
+		end
+	end
+
+	return T
+end
+
+-- what a cdata of a struct or of a pointer to one has, its fields and what ffi.metatype gave it (see __index of TCData)
+function shared.FindInCData(a--[[#: TTable]], key--[[#: TBaseType]])--[[#: false | {key = TBaseType, val = TBaseType}]]
+	local T = get_cdata_type(a)
+
+	if not T or T.Type ~= "table" or a:GetNullPointer() == true then return false end
+
+	local struct = key.Type == "string" and metatypes.GetPointedTo(T) or T
+	local found = struct:FindKeyValWide(key, true)
+
+	if found then return found end
+
+	local _, meta = metatypes.Get(T)
+
+	if not meta or meta.Type ~= "table" then return false end
+
+	for _, keyval in ipairs(meta:GetData()) do
+		if keyval.key.Type == "string" and keyval.key:GetData() == "__index" then
+			return keyval.val.Type == "table" and keyval.val:FindKeyValWide(key, true) or false
+		end
+	end
+
+	return false
+end
+
 local is_subset_of
+
+-- a struct, array or pointer in a struct is only made a cdata when it is read, so it is compared with the T of one
+function shared.IsCDataFieldSubsetOf(val--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: ComparedPairs | nil]])--[[#: (true, string | nil) | (false, Reason | string)]]
+	if val.Type == "table" then
+		for _, member in ipairs(b.Type == "union" and b:GetData() or {b}) do
+			local T = get_cdata_type(member)
+
+			if T and shared.IsSubsetOf(val, T, visited) then return true end
+		end
+	end
+
+	return shared.IsSubsetOf(val, b, visited)
+end
 
 -- tables and unions can be made of themselves, like a type whose fields are a union of it and others. A pair that
 -- is being compared already is a subset where it comes up again, and what a check found is kept for the rest of
@@ -641,6 +698,10 @@ function is_subset_of(
 
 					if not akeyval then akeyval = find_in_index(a, bkeyval.key) or akeyval end
 
+					local in_cdata = not akeyval and shared.FindInCData(a, bkeyval.key)
+
+					if in_cdata then akeyval = in_cdata end
+
 					-- a key that can be nil does not have to be there, which is any key where nil is not checked
 					if not akeyval then
 						if bkeyval.val:CanBeNil() or shared.IsNilUnchecked() then goto continue_field end
@@ -649,7 +710,14 @@ function is_subset_of(
 					end
 
 					a:PushSuppress()
-					local ok, err = shared.IsSubsetOf(akeyval.val, bkeyval.val, visited)
+					local ok, err
+
+					if in_cdata then
+						ok, err = shared.IsCDataFieldSubsetOf(akeyval.val, bkeyval.val, visited)
+					else
+						ok, err = shared.IsSubsetOf(akeyval.val, bkeyval.val, visited)
+					end
+
 					a:PopSuppress()
 
 					if not ok then

@@ -484,8 +484,17 @@ function META:FollowsContract(contract--[[#: TTable]])--[[#: (true, nil) | (fals
 				res, err = (metatable--[[# as TTable]]):FindKeyValExact(required_key)
 			end
 
+			local in_cdata = not res and shared.FindInCData(self, required_key)
+
 			-- a key that the contract says can be nil, like a field of any, does not have to be there
-			if not res then
+			if in_cdata then
+				local ok, err = shared.IsCDataFieldSubsetOf(in_cdata.val, keyval.val)
+
+				if not ok then
+					return false,
+					error_messages.because(error_messages.table_subset(in_cdata.key), err)
+				end
+			elseif not res then
 				if not keyval.val:CanBeNil() then return res, err end
 			else
 				local ok, err = shared.IsSubsetOf(res.val, keyval.val)
@@ -588,7 +597,12 @@ function META:ContainsAllKeysIn(contract--[[#: TTable]])
 
 			-- a key that can be nil does not have to be there, the keys after it still do, nor does any key where nil is
 			-- not checked
-			if not ok and not keyval.val:CanBeNil() and not shared.IsNilUnchecked() then
+			if
+				not ok and
+				not shared.FindInCData(self, keyval.key) and
+				not keyval.val:CanBeNil() and
+				not shared.IsNilUnchecked()
+			then
 				return false,
 				error_messages.because(error_messages.key_missing_contract(keyval.key, contract), err)
 			end

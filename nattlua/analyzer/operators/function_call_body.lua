@@ -1162,6 +1162,9 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 
 					-- objects returned by a constructor must keep their methods
 					tbl:SetMetaTable(v:GetMetaTable())
+					-- and a cdata is still one
+					tbl:SetTypeOverride(v:GetTypeOverride())
+					tbl:SetNullPointer(v:GetNullPointer())
 					output_copy:Set(i, tbl)
 				end
 			end

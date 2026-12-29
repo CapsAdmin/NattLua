@@ -1,0 +1,60 @@
+-- a cdata has the fields of its struct and what ffi.metatype gave it where a table with them is expected
+local ffi = require("ffi")
+local type Bytes = ffi.new<|"struct { const uint8_t * bytes; }"|>.bytes
+local META = {}
+META.__index = META
+
+function META:GetA()
+	return 1
+end
+
+local with_methods = ffi.metatype("struct { int32_t a; }", META)()
+local pointer = ffi.new("struct { int32_t a; }*")
+local nested = ffi.new("struct { struct { int32_t z; } inner; const uint8_t * bytes; }")
+
+local function takes_a(x: {a = number})
+	return x.a
+end
+
+local function takes_method(x: {GetA = function=(any)>(number)})
+	return x
+end
+
+local function takes_nested(x: {inner = {z = number}, bytes = Bytes})
+	return x.inner.z
+end
+
+local function takes_b(x: {b = number})
+	return x.b
+end
+
+local function takes_string(x: {a = string})
+	return x.a
+end
+
+takes_a(with_methods)
+takes_a(pointer)
+takes_method(with_methods)
+takes_nested(nested)
+local assigned: {a = number} = with_methods
+attest.expect_diagnostic<|"error", "{no_key} \"b\""|>
+takes_b(with_methods)
+attest.expect_diagnostic<|"error", "{mismatch}"|>
+takes_string(with_methods)
+attest.expect_diagnostic<|"error", "{no_key} \"a\""|>
+takes_a(ffi.typeof("struct { int32_t a; }"))
+
+do -- what a function is found to return is still a cdata
+	local function make()
+		return ffi.new("struct { int32_t a; }")
+	end
+
+	local function make_null()
+		return ffi.new("void *")
+	end
+
+	make()
+	make_null()
+	§assert(env.runtime.make:GetOutputSignature():GetFirstValue():GetLuaType() == "cdata")
+	§assert(env.runtime.make_null:GetOutputSignature():GetFirstValue():GetLuaType() == "cdata")
+end
