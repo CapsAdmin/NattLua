@@ -1504,10 +1504,16 @@ return function()
 			self:StopEmittingInvalidLuaCode(ok)
 		end
 
-		self:Whitespace(" ")
-		self:EmitToken(node:GetToken("="))
-		self:Whitespace(" ")
-		self:EmitExpression(node.value_expression)
+		local equal = node:GetToken("=")
+
+		if equal then
+			self:Whitespace(" ")
+			self:EmitToken(equal)
+			self:Whitespace(" ")
+			self:EmitExpression(node.value_expression)
+		else
+			self:EmitNonSpace(" = nil")
+		end
 	end
 
 	function META:EmitTableKeyValue(node--[[#: Nodes["sub_statement_table_key_value"] ]])

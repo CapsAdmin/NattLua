@@ -411,6 +411,9 @@ test("parser errors", function()
 
 	check{
 		{"local a = ", "expected an expression but got the end of the file"},
+		{"local a = {[1]}", "expected.-=.-}"},
+		-- the fields of b are put in a table, not in a field of it
+		{"local a = {x = ...b}", "expected.-,"},
 		{"local type T = {[] = number}", "expected a type but got.-%]"},
 		{"local type T = {[number] = }", "expected a type but got.-}"},
 		{"local type T = {a = }", "expected a type but got.-}"},

@@ -1255,6 +1255,8 @@ do
 local a = import("test/fixtures/emitter_import_comment/mod.lua")]]:find(key, nil, true)
 	)
 end
+-- a field that only has a type
+check({comment_type_annotations = true, type_annotations = true}, "local a = {[1]: number}", "local a = {[1]--[[#: number]] = nil}")
 -- lua has no postfix operators, so they are translated, but not when formatting
 check({pretty_print = true, skip_translation = true}, "local y = x++")
 

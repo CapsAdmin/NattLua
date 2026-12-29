@@ -806,7 +806,8 @@ return function(META--[[#: ref any]])
 						node.type_expression = self:ExpectTypeExpression(0)
 					end
 
-					if self:IsToken("=") then
+					-- only a field with a type can have no value
+					if not node.type_expression or self:IsToken("=") then
 						node:SetToken("=", self:ExpectToken("="))
 						node.value_expression = self:ExpectRuntimeExpression(0)
 					end
@@ -835,14 +836,7 @@ return function(META--[[#: ref any]])
 					end
 
 					node:SetToken("=", self:ExpectToken("="))
-					local spread = self:read_table_spread()
-
-					if spread then
-						node.spread = spread
-					else
-						node.value_expression = self:ExpectRuntimeExpression()
-					end
-
+					node.value_expression = self:ExpectRuntimeExpression()
 					node = self:EndNode(node)
 					return node
 				elseif
@@ -857,13 +851,7 @@ return function(META--[[#: ref any]])
 
 					if self:IsToken("=") then
 						node:SetToken("=", self:ExpectToken("="))
-						local spread = self:read_table_spread()
-
-						if spread then
-							node.spread = spread
-						else
-							node.value_expression = self:ExpectRuntimeExpression()
-						end
+						node.value_expression = self:ExpectRuntimeExpression()
 					end
 
 					node = self:EndNode(node)
