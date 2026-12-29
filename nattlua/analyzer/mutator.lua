@@ -3,7 +3,7 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { TUnion } = require("nattlua.types.union")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
---[[#local type { VariableMutator, TableMutator, MutatorSnapshot, MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { VariableMutator, TableMutator, MutatorSnapshot, Mutation, IfExecution, MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type { TTuple } = require("nattlua.types.tuple")]]
 local ipairs = _G.ipairs
 local pairs = _G.pairs
@@ -17,7 +17,7 @@ local M = {}
 --[[#local type TupleSource = {source = {tuples = List<|TTuple|>, id = number}, index = number}]]
 --[[#type M.TupleSource = TupleSource]]
 -- a value something was given in a scope, which of the scopes it is told by the scope
---[[#local type Mutation = {
+--[[#type Mutation = {
 	scope = LexicalScope,
 	value = TypeObject,
 	from_tracking = boolean | nil,
@@ -59,7 +59,7 @@ do
 	-- branch of (see LexicalScope:IsSameIfExecution)
 	local function get_reader(scope--[[#: LexicalScope]])
 		local scopes = {}--[[# as Map<|LexicalScope, true|>]]
-		local executions = {}--[[# as Map<|{}, true|>]]
+		local executions = {}--[[# as Map<|IfExecution, true|>]]
 		local current = scope
 
 		for _ = 1, 1000 do
@@ -85,7 +85,7 @@ do
 	local function in_sibling_branch(
 		mutation_scope--[[#: LexicalScope]],
 		scopes--[[#: Map<|LexicalScope, true|>]],
-		executions--[[#: Map<|{}, true|>]]
+		executions--[[#: Map<|IfExecution, true|>]]
 	)--[[#: boolean]]
 		local current = mutation_scope
 
@@ -159,7 +159,7 @@ do
 		mut--[[#: Mutation]],
 		scope--[[#: LexicalScope]],
 		reader_scopes--[[#: Map<|LexicalScope, true|>]],
-		reader_executions--[[#: Map<|{}, true|>]]
+		reader_executions--[[#: Map<|IfExecution, true|>]]
 	)--[[#: boolean | nil]]
 		if scope:IsSameIfExecution(mut.scope) then return true end
 
@@ -210,7 +210,7 @@ do
 
 			if
 				mut.scope == scope or
-				not is_part_of_sibling_scope(mut, scope, reader_scopes--[[# as Map<|LexicalScope, true|>]], reader_executions--[[# as Map<|{}, true|>]])
+				not is_part_of_sibling_scope(mut, scope, reader_scopes--[[# as Map<|LexicalScope, true|>]], reader_executions--[[# as Map<|IfExecution, true|>]])
 			then
 				local should_keep = true
 

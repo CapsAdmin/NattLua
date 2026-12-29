@@ -2,7 +2,7 @@
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { TFunction } = import("~/nattlua/types/function.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
---[[#local type { MutatorSnapshot, MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { MutatorSnapshot, IfExecution, MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 local ipairs = ipairs
 local pairs = _G.pairs
 local error = error
@@ -22,6 +22,7 @@ local META = class.CreateTemplate("lexical_scope")
 --[[#local type BranchVariables = Map<|TUpvalue, {value = TypeObject, write_count = number}|>]]
 -- by the table and what GetHashForMutationTracking gives of the key
 --[[#local type BranchFields = Map<|TypeObject, Map<|MutationKey, {value = TypeObject, write_count = number}|>|>]]
+--[[#type IfExecution = {else_variables = false | BranchVariables, else_fields = false | BranchFields}]]
 --[[#type META.BranchVariables = BranchVariables]]
 --[[#type META.BranchFields = BranchFields]]
 --[[#type META.@SelfArgument = {
@@ -61,7 +62,7 @@ local META = class.CreateTemplate("lexical_scope")
 	next_flow_scope = nil | false | self,
 	-- the same for the scopes of one time an if is run, see IsSameIfExecution, with what the else says when it is not
 	-- written, false when there is no way past the if without a branch
-	IfExecution = false | {else_variables = false | BranchVariables, else_fields = false | BranchFields},
+	IfExecution = false | IfExecution,
 	-- the scope a function that is not called is analyzed in, at the end (CrawlFunctionWithoutOrigin)
 	UncalledFunctionScope = boolean,
 	-- a function scope of a call that its function is analyzed for, which what is known where it is called holds in

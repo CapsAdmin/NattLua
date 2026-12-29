@@ -7,6 +7,10 @@ local forward = {}
 --[[#local type TableMutator = deferred]]
 -- what Snapshot of the mutator of a table gives
 --[[#local type MutatorSnapshot = deferred]]
+-- a value that is written to a variable or a field
+--[[#local type Mutation = deferred]]
+-- one time that an if is run, which its scopes have in common
+--[[#local type IfExecution = deferred]]
 -- what refinement.lua keeps of a variable, and of the table that is the environment
 --[[#local type RefinementPath = deferred]]
 -- what the changes of a field are kept by, which GetHashForMutationTracking gives of its key
@@ -15,6 +19,8 @@ local forward = {}
 --[[#type forward.VariableMutator = VariableMutator]]
 --[[#type forward.TableMutator = TableMutator]]
 --[[#type forward.MutatorSnapshot = MutatorSnapshot]]
+--[[#type forward.Mutation = Mutation]]
+--[[#type forward.IfExecution = IfExecution]]
 --[[#type forward.RefinementPath = RefinementPath]]
 --[[#type forward.MutationKey = MutationKey]]
 return forward

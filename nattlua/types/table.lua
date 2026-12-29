@@ -26,7 +26,7 @@ local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
 --[[#local type { TypeObject, CopyMap } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
---[[#local type { LexicalScope, TableMutator, MutationKey, RefinementPath } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { LexicalScope, TableMutator, Mutation, MutationKey, RefinementPath } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TTable = META.@SelfArgument]]
 --[[#type TTable.Type = "table"]]
 --[[#local type KeyVal = {
@@ -1752,7 +1752,7 @@ do
 								invalidation = false,
 							},
 							value_when_read
-						)
+						)--[[# as Mutation]]
 					)
 				else
 					table.insert(bucket, {scope = scope, value = own(val), key = key, initial = true})
