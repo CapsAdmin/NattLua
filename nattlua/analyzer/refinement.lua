@@ -136,7 +136,7 @@ do
 
 	-- key_name is the name of the path an unknown key is read through (t[s.i])
 	function M.FieldPath(parent--[[#: Path]], key--[[#: TypeObject]], key_name--[[#: nil | string]])--[[#: Path]]
-		local hash = key:GetHashForMutationTracking()
+		local hash = assert(key:GetHashForMutationTracking())
 		local path = parent.children[hash]
 
 		if not path then

@@ -48,8 +48,8 @@ META.__index = META
 }]]
 -- the refinements that variables are one of together, or what a variable is of others it was worked out of (derived)
 --[[#local type Fact = {
-	-- there is always one world at least
-	worlds = {[1] = Refinement, [number] = Refinement},
+	-- none when it is derived
+	worlds = List<|Refinement|>,
 	derived = nil | Derived,
 	scope = LexicalScope,
 	dead = boolean,
@@ -196,7 +196,7 @@ function Context.field(self--[[#: Context]], tbl--[[#: TypeObject]], key--[[#: T
 		self.fields[tbl] = by_key
 	end
 
-	local hash = key:GetHashForMutationTracking()
+	local hash = assert(key:GetHashForMutationTracking())
 	local val = by_key[hash]
 
 	if val == nil then
@@ -415,7 +415,12 @@ local function collect_assigned(statements--[[#: List<|Node|>]], out--[[#: Map<|
 			for _, left in ipairs(statement.left) do
 				local root = left
 
-				while root.left and root.Type ~= "expression_value" do
+				while
+					root.Type == "expression_binary_operator" or
+					root.Type == "expression_postfix_expression_index" or
+					root.Type == "expression_postfix_call" or
+					root.Type == "expression_postfix_operator"
+				do
 					root = root.left
 				end
 
@@ -423,17 +428,7 @@ local function collect_assigned(statements--[[#: List<|Node|>]], out--[[#: Map<|
 			end
 		end
 
-		local nested = statement.statements
-
-		if nested then
-			if nested[1] and not nested[1].Type then
-				for _, block in ipairs(nested) do
-					collect_assigned(block, out)
-				end
-			else
-				collect_assigned(nested, out)
-			end
-		end
+		if statement:HasNodes() then collect_assigned(statement:GetNodes(), out) end
 	end
 end
 
@@ -767,7 +762,7 @@ end
 -- of the tables that the path it is of can be, as the values of it that the field of that table can be
 local function apply(
 	analyzer--[[#: Analyzer]],
-	state--[[#: IfState | ExpressionState]],
+	state--[[#: {ctx = Context, left_loop = nil | LexicalScope}]],
 	env--[[#: Refinement]],
 	after--[[#: boolean]],
 	skip--[[#: Map<|string, true|>]],
@@ -1216,7 +1211,7 @@ function META:StoreAlias(analyzer--[[#: Analyzer]], state--[[#: ExpressionState]
 			while root.parent do
 				local hash = root.key and root.key:GetHashForMutationTracking()
 
-				if hash ~= nil then
+				if hash ~= nil and hash ~= false then
 					local list = self.alias_keys[hash] or {}
 					self.alias_keys[hash] = list
 					table_insert(list, upvalue)
@@ -1683,7 +1678,7 @@ do
 		local upvalue = obj:GetUpvalue()
 		local path = upvalue and refinement.RootPath(upvalue)
 
-		if not path or not fact.worlds[1].paths[path] then return nil end
+		if not path or not assert(fact.worlds[1]).paths[path] then return nil end
 
 		local values = {}
 
