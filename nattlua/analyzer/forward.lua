@@ -11,6 +11,8 @@ local forward = {}
 --[[#local type Mutation = deferred]]
 -- one time that an if is run, which its scopes have in common
 --[[#local type IfExecution = deferred]]
+-- works out what conditions say, see narrowing.lua
+--[[#local type Narrowing = deferred]]
 -- what refinement.lua keeps of a variable, and of the table that is the environment
 --[[#local type RefinementPath = deferred]]
 -- what the changes of a field are kept by, which GetHashForMutationTracking gives of its key
@@ -21,6 +23,7 @@ local forward = {}
 --[[#type forward.MutatorSnapshot = MutatorSnapshot]]
 --[[#type forward.Mutation = Mutation]]
 --[[#type forward.IfExecution = IfExecution]]
+--[[#type forward.Narrowing = Narrowing]]
 --[[#type forward.RefinementPath = RefinementPath]]
 --[[#type forward.MutationKey = MutationKey]]
 return forward

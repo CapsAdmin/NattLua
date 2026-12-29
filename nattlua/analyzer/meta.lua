@@ -6,6 +6,7 @@ local class = require("nattlua.other.class")
 local META = class.CreateTemplate("analyzer")
 --[[#type META.@Name = "Analyzer"]]
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
+--[[#local type { Narrowing } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
@@ -52,7 +53,7 @@ local META = class.CreateTemplate("analyzer")
 --[[#local type CurrentTypeKind = "function" | "table" | "tuple" | "union"]]
 --[[#type META.@SelfArgument = {
 	config = AnalyzerConfig,
-	-- compiler.lua, narrowing.lua and type_report.lua require modules that require this file, so their types can
+	-- compiler.lua and type_report.lua require modules that require this file, so their types can
 	-- not be imported here
 	compiler = any,
 	-- false before the first scope is pushed, GetScope is only called after that
@@ -145,7 +146,7 @@ local META = class.CreateTemplate("analyzer")
 	-- the casts and the expressions that are any, when the config asks for them
 	type_report = any,
 	-- works out the refinements of conditions and applies them, and compares them when the config asks
-	narrowing = any,
+	narrowing = Narrowing,
 	-- what the refinements say is applied, see AnalyzerConfig.apply_refinements
 	apply_refinements = boolean,
 	-- see AnalyzerConfig.print_runtime, which attest.print_runtime<|true|> turns on for the rest of the analysis

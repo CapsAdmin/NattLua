@@ -38,7 +38,7 @@ META.__index = META
 --[[#type META.@Name = "Narrowing"]]
 -- what the root of a path is, the table of the environment for a global
 --[[#local type Root = TUpvalue | TTable]]
---[[#local type { MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { MutationKey, Narrowing } = import("~/nattlua/analyzer/forward.lua")]]
 -- a variable that is what the operator of the node gives of left and right
 --[[#local type Derived = {
 	node = Nodes["expression_binary_operator"],
@@ -113,6 +113,7 @@ META.__index = META
 	counts = {modeled = Counts, unmodeled = Counts},
 	@MetaTable = META,
 }]]
+--[[#type Narrowing = META.@SelfArgument]]
 
 -- what the variable is to the analyzer where it is read
 local function read_variable(upvalue--[[#: TUpvalue]], scope--[[#: LexicalScope]])--[[#: TypeObject | nil]]
@@ -455,7 +456,7 @@ function META:BeginIf(analyzer--[[#: Analyzer]], statement--[[#: Nodes["statemen
 		refinement.CollectValueNodes(analyzer, exp, values)
 	end
 
-	ctx.value = function(_, node)
+	ctx.value = function(_, node--[[#: Node]])
 		return values[node] or nil
 	end
 
@@ -1147,7 +1148,7 @@ function META:BeginExpression(analyzer--[[#: Analyzer]], node--[[#: Node]])--[[#
 	ctx.aliases = self.aliases
 	local values = self.values
 	refinement.CollectValueNodes(analyzer, node, values)
-	ctx.value = function(_, node)
+	ctx.value = function(_, node--[[#: Node]])
 		return values[node] or nil
 	end
 	return {node = node, paths = paths, ctx = ctx}
@@ -1700,7 +1701,7 @@ do
 
 	-- the values of l and r that can be together in each world, when what is known of them together says which, like
 	-- x + y in a branch of x ~= y
-	function META:CorrelatedPairs(analyzer--[[#: Analyzer]], l--[[#: TypeObject]], r--[[#: TypeObject]])--[[#: List<|{TypeObject, TypeObject, number}|> | nil, Fact | nil]]
+	function META:CorrelatedPairs(analyzer--[[#: Analyzer]], l--[[#: TypeObject]], r--[[#: TypeObject]])--[[#: (List<|{TypeObject, TypeObject, number}|>, Fact) | (nil, nil)]]
 		if l:GetUpvalue() and l:GetUpvalue() == r:GetUpvalue() then return nil end
 
 		local scope = scopes.GetScope(analyzer)
