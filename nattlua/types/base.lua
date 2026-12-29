@@ -86,7 +86,7 @@ return function()
 	do -- token, expression and statement association
 		META:GetSet("Upvalue", false--[[# as false | TUpvalue]])
 		-- the key of a value that is a variable with a number added (i + 1), see TUpvalue:GetDerivedKey
-		META:GetSet("DerivedKey", false--[[# as false | {upvalue = TUpvalue, offset = number, name = string}]])
+		META:GetSet("DerivedKey", false--[[# as false | {Type = "derived", upvalue = TUpvalue, offset = number, name = string}]])
 	end
 
 	function META:GetHashForMutationTracking()--[[#: MutationKey | nil]]

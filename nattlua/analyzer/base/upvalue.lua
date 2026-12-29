@@ -21,12 +21,13 @@ local META = class.CreateTemplate("upvalue")
 	-- how many times it was given a value, narrowing it is not one
 	write_count = number,
 	-- the keys of what the variable is with a number added (i + 1, i - 1), until it is given another value
-	derived_keys = false | Map<|string, {upvalue = any, offset = number, name = string}|>,
+	derived_keys = false | Map<|string, {Type = "derived", upvalue = any, offset = number, name = string}|>,
 }]]
 --[[#local type TUpvalue = META.@SelfArgument]]
 --[[#type META.TUpvalue = TUpvalue]]
 -- the value of a literal, the symbols as the tables that they are, and what an unknown key is kept in or itself
---[[#type MutationKey = string | number | {[1] = string} | TypeObject | TUpvalue | {
+--[[#type MutationKey = string | number | {Type = "true" | "false" | "nil"} | TypeObject | TUpvalue | {
+	Type = "derived",
 	upvalue = TUpvalue,
 	offset = number,
 	name = string,
@@ -105,6 +106,7 @@ do
 
 		if not key then
 			key = {
+				Type = "derived",
 				upvalue = self,
 				offset = offset,
 				name = tostring(self:GetKey()) .. (offset < 0 and " - " or " + ") .. math.abs(offset),

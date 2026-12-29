@@ -7,14 +7,15 @@ local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
-local TRUE = {"true"}
-local FALSE = {"false"}
-local NIL = {"nil"}
+-- what a symbol of the language has as its data, which is also the key that it is tracked by
+local TRUE = {Type = "true"}
+local FALSE = {Type = "false"}
+local NIL = {Type = "nil"}
 --[[#type META.@Name = "TSymbol"]]
 --[[#local type TSymbol = META.@SelfArgument]]
 --[[#type TSymbol.Type = "symbol"]]
 META.Type = "symbol"
-META:GetSet("Data", false--[[# as TRUE | FALSE | NIL | {}]])
+META:GetSet("Data", false--[[# as TRUE | FALSE | NIL | string]])
 META:GetSet("Hash", ""--[[# as string]])
 
 -- it is not allowed, and it is not an error of the analysis that this function throws when it is called
@@ -29,7 +30,7 @@ function META:GetData()
 
 	if self.Data == FALSE then return false end
 
-	return self.Data--[[# as {}]]
+	return self.Data--[[# as string]]
 end
 
 do
