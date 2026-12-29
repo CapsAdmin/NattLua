@@ -3,7 +3,7 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, FunctionNode } = import("~/nattlua/parser/node.lua")]]
 local ipairs = ipairs
 local table = _G.table
 local type_values = require("nattlua.analyzer.type_values")
@@ -472,7 +472,7 @@ do
 
 	function infer_type_arguments(
 		self--[[#: Analyzer]],
-		function_node--[[#: Node]],
+		function_node--[[#: FunctionNode]],
 		input--[[#: TTuple]]
 	)--[[#: Map<|string, TypeObject|>]]
 		local state = {placeholders = {}, found = {}, visited = {}}
@@ -525,7 +525,7 @@ end
 -- Shape is what is returned for it as the constraint, unless it is T: ref Shape
 local function resolve_type_arguments(
 	self--[[#: Analyzer]],
-	function_node--[[#: Node]],
+	function_node--[[#: FunctionNode]],
 	input--[[#: TTuple]],
 	explicit--[[#: List<|TypeObject|>]]
 )--[[#: List<|TypeObject|>, Map<|string, TypeObject|>]]
@@ -1324,7 +1324,8 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 								(
 									return_types[i] or
 									return_types[#return_types]
-								)
+								) or
+								nil
 							analyzer_state.PushCurrentExpression(self, at)
 							error_handling.Error(self, error_messages.return_(i, error_messages.because(error_messages.subset(a, b), reason)))
 							analyzer_state.PopCurrentExpression(self)

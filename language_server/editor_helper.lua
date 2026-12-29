@@ -2780,7 +2780,7 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 			end
 
 			if not declaration.GetStartStop then
-				local code = declaration.parent:GetCode()
+				local code = assert(declaration.parent):GetCode()
 				return create_source_node(code:GetName(), code:GetString(), declaration.start, declaration.stop)
 			end
 

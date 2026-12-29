@@ -1,4 +1,4 @@
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, FunctionNode, CallNode } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
@@ -360,7 +360,7 @@ do
 		return false
 	end
 
-	function M:InferParameter(function_node--[[#: Node]], index--[[#: number]])--[[#: Inference]]
+	function M:InferParameter(function_node--[[#: FunctionNode]], index--[[#: number]])--[[#: Inference]]
 		local parameter = assert(function_node.identifiers[index])
 
 		if self.results[parameter] then return self.results[parameter] end
@@ -491,7 +491,7 @@ do
 	end
 
 	-- what the parameter at index of the function that is called says the argument is
-	function callee_requirement(self, state, call--[[#: Node]], index--[[#: number]], at--[[#: string]])
+	function callee_requirement(self, state, call--[[#: CallNode]], index--[[#: number]], at--[[#: string]])
 		-- a:b(x) gives a as the first argument
 		local input_index = index
 
@@ -554,7 +554,7 @@ do
 	local function walk(
 		node--[[#: any]],
 		code--[[#: Code]],
-		out--[[#: ref List<|Node|>]],
+		out--[[#: ref List<|FunctionNode|>]],
 		seen--[[#: Map<|any, true|>]]
 	)
 		if seen[node] then return end
@@ -578,7 +578,7 @@ do
 
 	-- the parameters without a type of the functions in the file of the root node, in the order of the code
 	function M:InferFile(root--[[#: Node]])--[[#: List<|Inference|>]]
-		local functions = {}--[[# as List<|Node|>]]
+		local functions = {}--[[# as List<|FunctionNode|>]]
 		walk(root, root:GetCode(), functions, {})
 		local out = {}
 

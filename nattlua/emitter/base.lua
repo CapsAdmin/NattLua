@@ -19,7 +19,7 @@ local B = string.byte
 
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 
---[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes, CallNode, FunctionNode } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type ParserConfig = import("~/nattlua/parser/config.nlua")]]
 --[[#local type EmitterConfig = import("~/nattlua/emitter/config.nlua")]]
@@ -1176,7 +1176,7 @@ return function()
 			return count
 		end
 
-		function META:ShouldOmitCallParentheses(node--[[#: Node]])
+		function META:ShouldOmitCallParentheses(node--[[#: CallNode]])
 			if self.config.pretty_print ~= true then return false end
 
 			if
@@ -1212,8 +1212,6 @@ return function()
 				start = expression.code_start
 				stop = expression.code_stop
 			end
-
-			if not start or not stop then return false end
 
 			local data = node:GetCode():SubPosToLineChar(start, stop)
 
@@ -1322,7 +1320,7 @@ return function()
 	end
 
 	do
-		function META:EmitFunctionBody(node--[[#: Node]], inject_analyzer_function_code)
+		function META:EmitFunctionBody(node--[[#: FunctionNode]], inject_analyzer_function_code)
 			local typesystem_open = node:GetToken("arguments_typesystem(")
 			local typesystem_close = node:GetToken("arguments_typesystem)")
 

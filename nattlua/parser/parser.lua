@@ -18,7 +18,7 @@ local io = _G.io
 
 --[[#local type { Token, TokenType } = import("~/nattlua/lexer/token.lua")]]
 
---[[#local type { NodeKind, ExpressionKind, StatementKind, Nodes, Node, expression, statement } = import("./node.lua")]]
+--[[#local type { NodeKind, ExpressionKind, StatementKind, Nodes, Node, expression, statement, RootNode } = import("./node.lua")]]
 
 local META = require("nattlua.parser.base")()
 require("nattlua.parser.expressions")(META)
@@ -147,15 +147,16 @@ function META:ParseIdentifier(expect_type--[[#: nil | boolean]], expect_modifier
 				end
 			end
 
-			node.type_expression = self:ExpectTypeExpression(0)
+			local type_expression = self:ExpectTypeExpression(0)
+			node.type_expression = type_expression
 
-			if node.teal_optional then
-				node.type_expression.teal = {kind = "optional", type = node.type_expression.teal}
+			if node.teal_optional and type_expression.teal then
+				type_expression.teal = {kind = "optional", type = type_expression.teal}
 			end
 
 			-- ...: T in Teal is any number of T
-			if self.TealCompat and node.value.sub_type == "..." and node.type_expression.teal then
-				node.type_expression.teal = {kind = "vararg", type = node.type_expression.teal}
+			if self.TealCompat and node.value.sub_type == "..." and type_expression.teal then
+				type_expression.teal = {kind = "vararg", type = type_expression.teal}
 			end
 		end
 	end
@@ -370,7 +371,7 @@ function META:LexString(str--[[#: string]], config--[[#: nil | any]])
 	return tokens, code
 end
 
-function META:ParseString(str--[[#: string]], config--[[#: nil | any]])--[[#: Node | nil, any]]
+function META:ParseString(str--[[#: string]], config--[[#: nil | any]])--[[#: RootNode | nil, any]]
 	local tokens, code = self:LexString(str, config)
 
 	if not tokens then return nil, code end

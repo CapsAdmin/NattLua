@@ -7,7 +7,7 @@ local table = _G.table
 
 --[[#local type { TTuple } = require("nattlua.types.tuple")]]
 
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, FunctionNode } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/forward.lua")]]
 
@@ -41,7 +41,7 @@ META:IsSet("ExplicitOutputSignature", false--[[# as boolean]])
 -- a function always has what it takes and gives, the ones made without it take and give nothing
 META:GetSet("InputSignature", false--[[# as TTuple]])
 META:GetSet("OutputSignature", false--[[# as TTuple]])
-META:GetSet("FunctionBodyNode", false--[[# as false | Node]])
+META:GetSet("FunctionBodyNode", false--[[# as false | FunctionNode]])
 META:GetSet("Scope", false--[[# as false | LexicalScope]])
 -- the globals of where the function was made, which its body has like a closure in lua has the environment of the
 -- function that made it, also when what the analyzer starts new code with is a different one by then

@@ -1,9 +1,9 @@
-local type { Node } = import("~/nattlua/parser/node.lua")
+local type { Node, RootNode } = import("~/nattlua/parser/node.lua")
 
 local type ParserConfig = {
 	root = Node,
-	root_statement_override_data = Node,
-	root_statement_override = Node,
+	root_statement_override_data = RootNode,
+	root_statement_override = RootNode,
 	on_parsed_node = function=(ref Table, ref Node)>(Node | nil),
 	check_timeout = function=(ref Table, ref number, ref number)>(),
 	skip_import = boolean,

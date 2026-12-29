@@ -1,6 +1,6 @@
 --[[#local type { Token, TokenType } = import("~/nattlua/lexer/token.lua")]]
 
---[[#local type { NodeKind, Nodes, Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { NodeKind, Nodes, Node, RootNode } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type ParserConfig = import("~/nattlua/parser/config.nlua")]]
 
@@ -28,7 +28,7 @@ return function()
 		tokens = List<|Token|>,
 		TokenPosition = number,
 		suppress_on_parsed_node = false | {parent = Node | false, node_stack = List<|Node|>},
-		RootStatement = false | Node,
+		RootStatement = false | RootNode,
 		-- for the timeout check
 		in_ternary_middle = boolean | nil,
 		-- the labels and the gotos of the blocks that are being parsed, the innermost last

@@ -1,6 +1,6 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes, FunctionNode } = import("~/nattlua/parser/node.lua")]]
 
 -- the lua code of analyzer functions and of §-statements, which is compiled the first time it is analyzed
 local assert = _G.assert
@@ -154,7 +154,7 @@ do
 
 	-- what an analyzer function or a §-statement compiles to. A §-statement that does not compile is false, it is
 	-- reported and not run, an analyzer function that does not compile throws when it is called
-	function analyzer_code.GetFunction(self--[[#: Analyzer]], node--[[#: Node]])--[[#: Function | false]]
+	function analyzer_code.GetFunction(self--[[#: Analyzer]], node--[[#: FunctionNode | Nodes["statement_analyzer_debug_code"] ]])--[[#: Function | false]]
 		local func = compiled[node]
 
 		if func ~= nil then return func end

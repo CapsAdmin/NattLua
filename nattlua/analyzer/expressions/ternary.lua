@@ -1,10 +1,10 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Nodes } = import("~/nattlua/parser/node.lua")]]
 local ipairs = _G.ipairs
 local control_flow = require("nattlua.analyzer.control_flow")
 local Union = require("nattlua.types.union").Union
 
-local function AnalyzeTernary(self--[[#: Analyzer]], node--[[#: Node]])
+local function AnalyzeTernary(self--[[#: Analyzer]], node--[[#: Nodes["expression_ternary"] ]])
 	local refined = self.narrowing:BeginExpression(self, node.condition)
 	local condition = self:AnalyzeExpression(node.condition)
 

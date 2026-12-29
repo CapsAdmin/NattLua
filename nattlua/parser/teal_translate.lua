@@ -1,4 +1,4 @@
---[[#local type { Node, Nodes, TealType, TealNominalType, TealTypeArg, TealRecordField, TealDeclEntry, TealEntry, TealFrame } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes, TealType, TealNominalType, TealTypeArg, TealRecordField, TealDeclEntry, TealEntry, TealFrame, RootNode, TealFunctionType } = import("~/nattlua/parser/node.lua")]]
 
 -- a Teal type declaration, a record and what is nested in it
 --[[#local type Decl = Nodes["statement_teal_type"] ]]
@@ -403,7 +403,7 @@ local function push_typeargs(T--[[#: Translator]], typeargs--[[#: List<|TealType
 	end
 end
 
-local function function_type_text(T--[[#: Translator]], t--[[#: TealType]])--[[#: string]]
+local function function_type_text(T--[[#: Translator]], t--[[#: TealFunctionType]])--[[#: string]]
 	if t.any then return "Function" end
 
 	if t.typeargs then push_typeargs(T, t.typeargs) end
@@ -1467,7 +1467,7 @@ translate_block = function(T--[[#: Translator]], statements--[[#: List<|Node|>]]
 					for _, new in ipairs(
 						parse_statements(
 							T,
-							"type _G." .. ident.value:GetValueString() .. " = " .. type_text(T, ident.type_expression.teal)
+							"type _G." .. ident.value:GetValueString() .. " = " .. type_text(T, assert(ident.type_expression.teal))
 						)
 					) do
 						table_insert(out, new)
@@ -1590,7 +1590,7 @@ walk = function(T--[[#: Translator]], node--[[#: Node]])
 end
 
 -- what can be found in each file, for x is T where T is a record of another file
-function translate.Index(files--[[#: Map<|string, Node|>]])
+function translate.Index(files--[[#: Map<|string, RootNode|>]])
 	local index = {modules = {}}
 
 	for module_name, root in pairs(files) do
