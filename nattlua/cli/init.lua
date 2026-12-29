@@ -195,7 +195,7 @@ config.commands["check"] = {
 			if options["error-only"] then
 				-- what the compiler has as OnDiagnostic
 				local original_OnDiagnostic = cmp.OnDiagnostic--[[# as function=(any, any, string, string, number, number, Node | nil, number | nil)>(nil)]]
-				cmp.OnDiagnostic = function(self, code, msg--[[#: string]], severity, start--[[#: number]], stop--[[#: number]], node--[[#: Node]], level--[[#: number]])
+				cmp.OnDiagnostic = function(self--[[#: any]], code--[[#: any]], msg--[[#: string]], severity--[[#: string]], start--[[#: number]], stop--[[#: number]], node--[[#: Node]], level--[[#: number]])
 					if severity == "error" or severity == "fatal" then
 						return original_OnDiagnostic(self, code, msg, severity, start, stop, node, level)
 					end

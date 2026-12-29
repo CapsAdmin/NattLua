@@ -233,7 +233,7 @@ end
 function META:Lex()
 	local config = self.Config
 	local lexer = Lexer(self.Code, config and config.lexer or nil)
-	lexer.OnError = function(lexer, code, msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])
+	lexer.OnError = function(_, code--[[#: Code]], msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])
 		self:OnSyntaxError(code, msg, start, stop, ...)
 	end
 	local ok, tokens = xpcall(function()--[[#: List<|Token|>]]
@@ -257,7 +257,7 @@ function META:Parse()
 
 	local config = self.Config
 	local parser = Parser(assert(self.Tokens), self.Code, config and config.parser or nil)
-	parser.OnError = function(parser, code, msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])
+	parser.OnError = function(_, code--[[#: Code]], msg--[[#: string]], start--[[#: number]], stop--[[#: number]], ...--[[#: ...any]])
 		self:OnSyntaxError(code, msg, start, stop, ...)
 	end
 	parser.OnPreCreateNode = function(_, node--[[#: Node]])
@@ -281,7 +281,7 @@ function META:SetEnvironments(runtime--[[#: TTable]], typesystem--[[#: TTable]])
 	self.default_environment = {runtime = runtime, typesystem = typesystem}
 end
 
-function META:Analyze(analyzer, ...--[[#: ...any]])
+function META:Analyze(analyzer--[[#: Analyzer | nil]], ...--[[#: ...any]])
 	if not self.SyntaxTree then
 		local ok, err = self:Parse()
 
@@ -295,7 +295,7 @@ function META:Analyze(analyzer, ...--[[#: ...any]])
 	analyzer = analyzer or Analyzer(self.Config and self.Config.analyzer or nil)
 	analyzer.compiler = self
 	self.analyzer = analyzer
-	analyzer.OnDiagnostic = function(analyzer, code, msg--[[#: string]], severity, start--[[#: number]], stop--[[#: number]], node--[[#: Node]], level--[[#: number]])
+	analyzer.OnDiagnostic = function(_, code--[[#: Code | nil]], msg--[[#: string]], severity--[[#: "warning" | "error" | "fatal"]], start--[[#: number]], stop--[[#: number]], node--[[#: Node]], level--[[#: number]])
 		self:OnDiagnostic(code, msg, severity, start, stop, node, level)
 	end
 
@@ -405,7 +405,7 @@ function META.New(
 	)
 end
 
-function META.FromFile(path--[[#: string]], config)
+function META.FromFile(path--[[#: string]], config--[[#: CompilerConfig | nil]])
 	config = copy_config(config or {})
 	config.file_path = config.file_path or path
 	local file_name = config.file_name or "@" .. path
@@ -422,7 +422,7 @@ function META.FromFile(path--[[#: string]], config)
 	return META.New(code, file_name, config)
 end
 
-function META.Load(code, name--[[#: string]], config)
+function META.Load(code--[[#: string]], name--[[#: string]], config--[[#: CompilerConfig | nil]])
 	config = copy_config(config or {})
 	local file_name = config.file_name or name
 	config.file_name = file_name

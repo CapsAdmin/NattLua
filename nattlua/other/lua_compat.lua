@@ -2,7 +2,7 @@ local callstack = require("nattlua.other.callstack")
 
 if (not _G.jit and _G._VERSION == "Lua 5.1")--[[# as boolean]] then
 	local old = xpcall
-	_G.xpcall = function(f--[[#: any]], errcb--[[#: any]], ...)
+	_G.xpcall = function(f--[[#: any]], errcb--[[#: any]], ...--[[#: ...any]])
 		local args = {...}
 		return old(function()
 			return f(unpack(args))

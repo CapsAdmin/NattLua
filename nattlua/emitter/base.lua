@@ -693,16 +693,16 @@ return function()
 			self:PopForcedLineBreaking()
 		end
 
-		function META:EmitExpressionList(tbl)
+		function META:EmitExpressionList(tbl--[[#: List<|Node|>]])
 			self:EmitNodeList(tbl, self.EmitExpression)
 		end
 
-		function META:EmitIdentifierList(tbl)
+		function META:EmitIdentifierList(tbl--[[#: List<|Node|>]])
 			self:EmitNodeList(tbl, self.EmitIdentifier)
 		end
 	end
 
-	local function encapsulate_module(content--[[#: string]], name--[[#: string]], method)
+	local function encapsulate_module(content--[[#: string]], name--[[#: string]], method--[[#: nil | string]])
 		if method == "loadstring" then
 			local len = 6
 
@@ -1317,7 +1317,7 @@ return function()
 	end
 
 	do
-		function META:EmitFunctionBody(node--[[#: BlockFunctionNode]], inject_analyzer_function_code)
+		function META:EmitFunctionBody(node--[[#: BlockFunctionNode]], inject_analyzer_function_code--[[#: nil | boolean]])
 			local typesystem_open = node:GetToken("arguments_typesystem(")
 			local typesystem_close = node:GetToken("arguments_typesystem)")
 

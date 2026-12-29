@@ -395,7 +395,7 @@ function META:ParseString(str--[[#: string]], config--[[#: nil | any]])--[[#: Ro
 	return node
 end
 
-local function read_file(self, path--[[#: string]])
+local function read_file(self--[[#: META.@SelfArgument]], path--[[#: string]])
 	path = path_util.Resolve(
 		path,
 		self.config.root_directory,
@@ -421,7 +421,7 @@ local function read_file(self, path--[[#: string]])
 	return code
 end
 
-local function format_parse_file_error(path--[[#: string]], err)
+local function format_parse_file_error(path--[[#: string]], err--[[#: string | nil]])
 	err = err == nil and "parser returned no error details" or tostring(err)
 	return err .. " path: " .. tostring(path)
 end
