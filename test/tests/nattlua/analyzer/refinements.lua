@@ -1002,3 +1002,17 @@ analyze[[
         if scope == "global" then attest.equal(word, _ as string | "") end
     end
 ]]
+-- a field that is not declared is reported and is not known to be nil, what the rest of the condition says still holds
+analyze[[
+    local type N = {name = string}
+    local type A = {kind = "a", x = number}
+    local type B = {kind = "b", x = string}
+    local function plain(n: N, x: nil | number)
+        attest.expect_diagnostic("error", "{no_key}")
+        if n.flag and x then attest.equal(x, _ as number) end
+    end
+    local function told_apart(n: N, x: A | B)
+        attest.expect_diagnostic("error", "{no_key}")
+        if n.flag and x.kind == "a" then attest.equal(x.x, _ as number) end
+    end
+]]

@@ -432,6 +432,25 @@ local function has_cdata(obj--[[#: TypeObject]])--[[#: boolean]]
 	return false
 end
 
+-- a field that is not declared by any of the types it is read from, which is reported. It is not known to be nil, the
+-- program can have set it
+local function is_undeclared(ctx--[[#: Context]], obj--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: boolean]]
+	for _, member in ipairs(members(obj)) do
+		if
+			member.Type == "any" or
+			member.Type == "table" and
+			(
+				not member:GetContract() or
+				ctx:field(member, key)
+			)
+		then
+			return false
+		end
+	end
+
+	return true
+end
+
 -- what a field of each of the values is. A value that is not a table has no fields, reading one of it is an error
 -- and not a value the field can be
 local function field_of(ctx--[[#: Context]], obj--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: TypeObject | nil]]
@@ -1760,6 +1779,13 @@ refine_condition = function(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node
 			local union = Union(members(obj))
 			local t, f = copy(env), copy(env)
 			local truthy, falsy = union:GetTruthy(), union:GetFalsy()
+
+			if truthy:IsEmpty() and path.parent then
+				local parent = M.TypeOf(ctx, env, path.parent)
+
+				if parent and is_undeclared(ctx, parent, path.key--[[# as TypeObject]]) then return t, f end
+			end
+
 			narrow(ctx, t, path, truthy:Simplify())
 			narrow(ctx, f, path, falsy:Simplify())
 
