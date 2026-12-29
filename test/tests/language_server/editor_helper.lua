@@ -705,6 +705,14 @@ do
 		assert(hints[1].label == "20")
 	end
 
+	do -- a variable that is given another has a hint, one that is given a literal does not
+		local helper = single_file("local a = 1\nlocal b = a\nlocal c = true\nlocal d = nil")
+		local hints = helper:GetInlayHints(path, 1, 1, 4, 100)
+		assert(#hints == 1)
+		assert(hints[1].start == 19)
+		assert(hints[1].label == "1")
+	end
+
 	do
 		local helper = single_file([[local x]])
 		local integers = helper:GetSemanticTokens(path)

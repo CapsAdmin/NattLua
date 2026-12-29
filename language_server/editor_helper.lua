@@ -1734,15 +1734,19 @@ do
 		for _, assignment in ipairs(assignments) do
 			if assignment.environment == "runtime" then
 				for i, left in ipairs(assignment.left) do
-					if not left:GetToken(":") and assignment.right and assignment.right[i] then
+					local right = assignment.right and assignment.right[i]
+
+					if not left:GetToken(":") and right then
 						local types = analyzer and node_results.GetAssociatedTypes(analyzer, left)
 
 						if
 							types and
 							#types > 0 and
 							(
-								assignment.right[i].Type ~= "expression_value" or
-								assignment.right[i].value.value.type == "letter"
+								right.Type ~= "expression_value" or
+								-- the type of 1 or true is what is written there
+								right.value.type == "letter" and
+								not token_info.IsKeyword(right.value)
 							)
 						then
 							local label
