@@ -29,13 +29,11 @@ do
 
 	-- a type is associated once: literals by their value, others by themselves
 	local function type_key(obj--[[#: TypeObject | TUpvalue]])
-		local obj_type = obj.Type
-
-		if obj_type == "symbol" then
+		if obj.Type == "symbol" then
 			return obj.Data
-		elseif obj_type == "string" then
+		elseif obj.Type == "string" then
 			return obj.Data or STRING_TYPE
-		elseif obj_type == "number" then
+		elseif obj.Type == "number" then
 			local data = obj.Data
 
 			if not data then return NUMBER_TYPE end
@@ -43,7 +41,7 @@ do
 			if data ~= data then return NAN_TYPE end
 
 			return data
-		elseif obj_type == "any" then
+		elseif obj.Type == "any" then
 			return ANY_TYPE
 		end
 
