@@ -163,8 +163,8 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: AnyFunctionNo
 				analyzer_state.MapTypeToNode(self, variables.CreateLocalValue(self, key.identifier:GetValueString(), args[i]), key)
 			elseif key.Type == "expression_vararg" then
 				args[i] = self:AnalyzeExpression(key)
-			elseif key.type_expression then
-				analyzer_state.MapTypeToNode(self, variables.CreateLocalValue(self, assert(key.value):GetValueString(), Any()), key)
+			elseif key.Type == "expression_value" and key.type_expression then
+				analyzer_state.MapTypeToNode(self, variables.CreateLocalValue(self, key.value:GetValueString(), Any()), key)
 				args[i] = self:AnalyzeExpression(key.type_expression)
 			elseif key.Type == "expression_value" then
 				if node.Type == "expression_function_signature" then

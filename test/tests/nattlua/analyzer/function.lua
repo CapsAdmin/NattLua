@@ -1239,3 +1239,16 @@ analyze[[
 	local type g = function=(x: <ref> string)>(nil)
 	local h: function=(x: <ref> {foo = nil | string})>(nil)
 ]]
+
+-- an argument of a signature that is a cast has no name
+analyze[[
+	local f: function=({a = 1} as any, number)>(string)
+	attest.equal(f("x", 1), _ as string)
+]]
+analyze(
+	[[
+	local f: function=({a = 1} as any, number)>(string)
+	f("x", "y")
+]],
+	"\"y\" does not match number"
+)
