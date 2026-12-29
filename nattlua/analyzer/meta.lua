@@ -81,7 +81,7 @@ local META = class.CreateTemplate("analyzer")
 	required_by_path = Map<|string, TypeObject|>,
 	parsed_paths = Map<|string, boolean|>,
 	parsed_files = Map<|string, any|>,
-	diagnostics = {[1 .. max] = Diagnostic},
+	diagnostics = List<|Diagnostic|>,
 	diagnostics_map = false | Map<|string, true|>,
 	-- the diagnostics that were made, by the identity of what their message is made of (see ReportDiagnostic)
 	diagnostic_identities = Map<|string, true|>,
