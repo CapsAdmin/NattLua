@@ -286,8 +286,27 @@ local function index_table(
 
 		local contract_val = val
 
+		local scope = scopes.GetScope(analyzer)
+		local tracked = self:GetMutatedValue(key, scope)
+
+		-- the table that a lens is of has no type of its own, and does not say that others have not added the key
+		if
+			tracked and
+			self.LensOf and
+			tracked:IsCertainlyNil() and
+			(
+				is_string_key(key) or
+				is_object_key(key)
+			)
+			and
+			not is_narrowed_in(self, key, scope) and
+			is_made_outside_function(analyzer, self.LensOf)
+		then
+			tracked = nil
+		end
+
 		do
-			local val = self:GetMutatedValue(key, scopes.GetScope(analyzer))
+			local val = tracked
 
 			if val then
 				if val.Type == "deferred" and val:IsResolved() then val = val:Unwrap() end
@@ -310,16 +329,6 @@ local function index_table(
 				val = made
 			elseif val.Type == "union" then
 				val = val:Copy(nil, true)
-			end
-		end
-
-		--TODO: this seems wrong, but it's for deferred analysis maybe not clearing up muations?
-		if self.mutator:HasMutations() then
-			local tracked = self:GetMutatedValue(key, scopes.GetScope(analyzer))
-
-			if tracked then
-				val = tracked
-				set_field_contract(val, contract_val)
 			end
 		end
 

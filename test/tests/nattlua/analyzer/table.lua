@@ -1620,3 +1620,11 @@ analyze(
 ]],
 	"string.-does not match.-number"
 )
+analyze[[
+    -- a map made outside of the function can have been given the key somewhere else
+    local type A = {Type = "a", x = number}
+    local type B = {Type = "b", y = number}
+    local map: Map<|A | B, A | B|> = setmetatable({}, {__mode = "k"})
+    local function set(k: A | B, v: A | B) map[k] = v end
+    local function get(k: A | B) attest.equal(map[k], _ as nil | A | B) end
+]]
