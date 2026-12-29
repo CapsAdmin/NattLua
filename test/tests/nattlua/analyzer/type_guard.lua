@@ -147,3 +147,53 @@ analyze[[
         local x = ((rec as any).fields as rec is RecordLikeType) and rec.meta_fields
     end
 ]]
+analyze[[
+    local META = {}
+    META.__index = META
+    local type A = {kind = "a", x = number, @MetaTable = META}
+    local type B = {kind = "b", y = string, @MetaTable = META}
+    local type C = {kind = "c", @MetaTable = META}
+
+    -- the types of a union share the method, and what it is called on is self however the method is written
+    function META.IsAB(self: A | B | C): self is (A | B)
+        return self.kind == "a" or self.kind == "b"
+    end
+
+    function META:IsKind(kind: string)
+        return self.kind == kind
+    end
+
+    function META.IsOne(self: A | B | C, n: number)
+        return n == 1
+    end
+
+    local function f(x: A | B | C, n: 1 | 2)
+        if x:IsAB() then
+            attest.equal(x.kind, _ as "a" | "b")
+        else
+            attest.equal(x.kind, "c")
+        end
+
+        if x:IsKind("b") then attest.equal(x.y, _ as string) end
+
+        if x:IsOne(n) then attest.equal(n, 1) else attest.equal(n, 2) end
+    end
+]]
+analyze[[
+    local type A = {kind = "a", x = number}
+    local type B = {kind = "b", y = string}
+    local type C = {kind = "c", z = string}
+
+    local function is_a(x: A | B | C): x is A
+        return x.kind == "a"
+    end
+
+    -- a B is never an A, it is still a B in a condition with the guard in it
+    local function f(x: B | C, q: boolean)
+        if is_a(x) and q then
+            attest.equal(x.kind, _ as "b" | "c")
+        else
+            attest.equal(x.kind, _ as "b" | "c")
+        end
+    end
+]]

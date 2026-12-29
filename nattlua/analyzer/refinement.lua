@@ -1429,7 +1429,36 @@ local function guard_of(node--[[#: Node | false | nil]])--[[#: Nodes["expression
 	return nil
 end
 
+-- whether a field that tells types apart, like kind = "a", is something else in all of what a value can be than in all
+-- of what it would have to be
+local function is_never(ctx--[[#: Context]], obj--[[#: TypeObject]], guarded--[[#: TypeObject]])--[[#: boolean]]
+	for _, member in ipairs(members(obj)) do
+		for _, wanted in ipairs(members(guarded)) do
+			local differs = false
+
+			if member.Type == "table" and wanted.Type == "table" then
+				for _, keyval in ipairs(wanted:GetData()) do
+					if keyval.key:IsLiteral() and keyval.val:IsLiteral() then
+						local val = ctx:field(member, keyval.key)
+
+						if val and val:IsLiteral() and not overlaps(val, keyval.val) then
+							differs = true
+
+							break
+						end
+					end
+				end
+			end
+
+			if not differs then return false end
+		end
+	end
+
+	return true
+end
+
 -- x is T: when it is true x is what of it is a T, or a T when none of it is, and when it is false what of it is not.
+-- When none of it can ever be a T it stays what it is.
 -- A T that is a subset of a member is what the member is when it is true, and the member is still what it can be when
 -- it is false
 local function apply_guard(
@@ -1471,7 +1500,9 @@ local function apply_guard(
 			end
 		end
 
-		narrow(ctx, t, path, kept[1] and union_of(kept) or guarded)
+		if kept[1] or not is_never(ctx, current, guarded) then
+			narrow(ctx, t, path, kept[1] and union_of(kept) or guarded)
+		end
 	end
 
 	current = M.TypeOf(ctx, f, path)
@@ -1500,6 +1531,9 @@ local function call(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: N
 	local callee = node.left
 	local func = ctx.value and ctx.value(analyzer, callee)
 
+	-- the method that all types of a union have is one function
+	if func and func.Type == "union" then func = func:Simplify() end
+
 	if not func or func.Type ~= "function" then return nil end
 
 	local body = func:GetFunctionBodyNode()
@@ -1527,11 +1561,9 @@ local function call(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: N
 
 	local arguments = {}
 
-	if body.self_call then
-		-- a method, self is what it is called on, which is the first argument of a.b(a)
-		if callee.Type == "expression_binary_operator" and callee.value.sub_type == ":" then
-			table.insert(arguments, callee.left)
-		end
+	-- what a method is called on is its first argument, also of one that is written as META.f(self)
+	if callee.Type == "expression_binary_operator" and callee.value.sub_type == ":" then
+		table.insert(arguments, callee.left)
 	end
 
 	for _, argument in ipairs(node.expressions) do
