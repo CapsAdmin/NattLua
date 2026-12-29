@@ -149,3 +149,24 @@ analyze[[
         local list: D = {kind = "list", items = {d}}
     end
 ]]
+do
+	local find = [[
+    local type Node = {kind = string, children = List<|self|>}
+    local function find(node: Node, what: string, out: ref List<|Node|>): List<|Node|>
+        for _, child in ipairs(node.children) do
+            if child.kind == what then table.insert(out, child) else find(child, WHAT, out) end
+        end
+        return out
+    end
+    local function use(n: Node)
+        attest.equal(find(n, "x", {}), _ as List<|Node|>)
+    end
+	]]
+	-- a function that takes something by ref is analyzed for each call, one of itself that is given nothing more precise
+	-- returns what the function is declared to return
+	equal(#diagnose((find:gsub("WHAT", "what"))), 0)
+	-- the body sees what is declared of what is not a ref, also when it is given something more precise
+	equal(#diagnose((find:gsub("WHAT", '"y"'))), 0)
+	-- which is still checked
+	assert(diagnose((find:gsub("WHAT", "1")))[1].msg:find("does not match", nil, true))
+end

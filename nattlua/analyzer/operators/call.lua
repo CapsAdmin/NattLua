@@ -724,6 +724,16 @@ do
 		if recursively_called then
 			if frame then table_remove(analyzer.type_function_calls) end
 
+			-- the body is not analyzed for this call, what it is given is still checked
+			if
+				self:GetFunctionBodyNode() and
+				self:IsExplicitInputSignature() and
+				current_environment.IsRuntime(analyzer) and
+				not self:GetAnalyzerFunction()
+			then
+				call_body.CheckInput(analyzer, self, input)
+			end
+
 			return recursively_called
 		end
 

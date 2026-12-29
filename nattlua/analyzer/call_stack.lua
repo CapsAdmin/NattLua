@@ -14,6 +14,7 @@ local Any = require("nattlua.types.any").Any
 local Tuple = require("nattlua.types.tuple").Tuple
 local shared = require("nattlua.types.shared")
 local math_huge = math.huge
+local math_max = math.max
 local error_messages = require("nattlua.error_messages")
 local debug_getinfo = _G.debug.getinfo
 local table_insert = _G.table.insert
@@ -57,14 +58,30 @@ do
 	-- a call that gives a function nothing more precise than a call of it that is being analyzed was given finds out
 	-- nothing that one does not, like a recursion whose arguments stay the same or only get wider from one call to the
 	-- next. Unrolling it ends only at the recursion limit
-	local function no_more_precise(input--[[#: TTuple]], frame_input--[[#: TTuple]])--[[#: boolean]]
+	local function no_more_precise(obj--[[#: TFunction]], input--[[#: TTuple]], frame_input--[[#: TTuple]])--[[#: boolean]]
 		local data = input:GetData()
 		local frame_data = frame_input:GetData()
+		local node = obj:GetFunctionBodyNode()
+		local offset = node and node.self_call and 1 or 0
+		-- the body sees what a parameter is declared as whatever it is given, unless it is a ref. An analyzer function sees
+		-- what it is given, and the type arguments of a generic function are found in that
+		local declared = node and
+			obj:IsExplicitInputSignature() and
+			not obj:GetAnalyzerFunction() and
+			not node.identifiers_typesystem
 
-		if #data ~= #frame_data then return false end
+		for i = 1, math_max(#data, #frame_data) do
+			if not declared or obj:IsInputModifier(i - offset, "ref") then
+				local arg, frame_arg = data[i], frame_data[i]
 
-		for i = 1, #data do
-			if not shared.IsSubsetOfWithoutReason(frame_data[i], data[i]) then return false end
+				if
+					not arg or
+					not frame_arg or
+					not shared.IsSubsetOfWithoutReason(frame_arg, arg)
+				then
+					return false
+				end
+			end
 		end
 
 		return true
@@ -95,7 +112,7 @@ do
 					same_func_count = same_func_count + 1
 
 					if input and frame.input and not repeats_frame then
-						repeats_frame = no_more_precise(input, frame.input)
+						repeats_frame = no_more_precise(obj, input, frame.input)
 					end
 				end
 			end
@@ -106,10 +123,22 @@ do
 			call_node and
 			not not_recursive_call
 		then
-			-- what it returns is what the call that is being analyzed finds, which is not known yet. One that says what
-			-- it returns is told by that, also for the type arguments of the call
-			if repeats_frame and not obj:IsExplicitOutputSignature() then
-				return Tuple():AddRemainder(Tuple({Any()}):SetRepeat(math_huge))
+			if repeats_frame then
+				-- what it returns is what the call that is being analyzed finds, which is not known yet
+				if not obj:IsExplicitOutputSignature() then
+					return Tuple():AddRemainder(Tuple({Any()}):SetRepeat(math_huge))
+				end
+
+				local node = obj:GetFunctionBodyNode()
+
+				-- what a generic or an analyzer function returns depends on the call
+				if
+					node and
+					not node.identifiers_typesystem and
+					not obj:GetAnalyzerFunction()
+				then
+					return obj:GetOutputSignature():CopyForReturn()
+				end
 			end
 
 			-- if the callnode is the same, or the same function appears too many times,
