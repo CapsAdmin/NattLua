@@ -184,7 +184,7 @@ local function store_semantic_tokens(fs_path--[[#: string]], data--[[#: List<|nu
 	table.insert(ids, result_id)
 
 	while #ids > MAX_KEPT_SEMANTIC_RESULTS do
-		semantic_token_cache.by_result_id[table.remove(ids, 1)] = nil
+		semantic_token_cache.by_result_id[assert(table.remove(ids, 1))] = nil
 	end
 
 	return result_id, stored.data
@@ -905,12 +905,12 @@ lsp.methods["textDocument/references"] = function(params--[[#: Params]])
 		local start, stop
 		local source_path
 
-		if item.GetStartStop then
-			start, stop = item:GetStartStop()
-			source_path = item:GetSourcePath()
-		else
+		if item.is_token then
 			start, stop = item.start, item.stop
 			source_path = assert(item.parent):GetCode():GetName()
+		else
+			start, stop = item:GetStartStop()
+			source_path = item:GetSourcePath()
 		end
 
 		source_path = source_path or path
@@ -1432,7 +1432,7 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 	local upvalue = token_info.FindUpvalue(analyzer, data.token)
 
 	-- a variable has a copy of the unknown number it is declared with (local d = i - 1), which is its own
-	if upvalue and obj.DerivedKey then obj = obj:Copy() end
+	if upvalue and obj.Type ~= "upvalue" and obj.DerivedKey then obj = obj:Copy() end
 
 	local text = tostring(obj)
 

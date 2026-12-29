@@ -128,6 +128,11 @@ local jit = _G.jit--[[# as jit | nil]]
 	-- what the language server does with what the helper finds, it sets them
 	OnDiagnostics = function=(self, string, List<|Diagnostic|>, number | nil)>(nil),
 	OnClearDiagnostics = function=(self, string, number | nil)>(nil),
+	-- what the language server does when a compile has gone on for a while, when it is over, and when all of the files
+	-- of the workspace were looked at for symbols
+	OnCompileProgress = function=(self, string | nil, number)>(nil),
+	OnCompileEnd = function=(self, string | nil, number, string | nil)>(nil),
+	OnSymbolIndex = function=(self, number, number)>(nil),
 	-- which node made a type or a variable, or a global by its key (analyzer_state.GetGlobalKey), it is made of the nodes of the base environment and what is analyzed
 	node_to_type = Map<|TypeKey, Node | Token|>,
 	-- the text of the strings that were analyzed as C or Lua code, which are highlighted as that
@@ -291,7 +296,8 @@ end
 function META:NodeToType(obj--[[#: TypeKey]])--[[#: Node | nil]]
 	local node = self.node_to_type[obj]
 
-	if node and node.GetStartStop then return node end
+	-- a name that is a token is not one
+	if node and not node.is_token then return node end
 
 	return nil
 end
@@ -385,7 +391,6 @@ function META:Yield()--[[#: nil]]
 	if self.OnYield then self:OnYield() end
 end
 
--- what the language server does when a compile has gone on for a while, and when it is over
 function META:OnCompileProgress(path--[[#: string | nil]], elapsed--[[#: number]]) end
 
 function META:OnCompileEnd(path--[[#: string | nil]], elapsed--[[#: number]], reason--[[#: string | nil]]) end
@@ -1353,7 +1358,7 @@ function META:Initialize()--[[#: nil]]
 	end
 end
 
-function META:Format(code--[[#: string]], path--[[#: string]], extra_emitter_config--[[#: AnyTable | nil]])--[[#: string | nil]]
+function META:Format(code--[[#: string]], path--[[#: string]], extra_emitter_config--[[#: EmitterConfig | nil]])--[[#: string | nil]]
 	path = path_util.Normalize(path)
 	local config = self:GetCompilerConfig(path)
 	local project_config = self.ConfigFunction(path)
@@ -1389,22 +1394,21 @@ function META:Format(code--[[#: string]], path--[[#: string]], extra_emitter_con
 		not self.PublishedSyntaxErrors[normalize_path(path) --[[# as string]]]
 
 	if can_reuse_loaded_tree and file_data then
-		local cfg_copy = {}
+		local cfg_copy = {}--[[# as EmitterConfig]]
 
 		for k, v in pairs(config.emitter) do
 			cfg_copy[k] = v
 		end
 
-		if do_remove_unused then file_data.compiler:Analyze() end
-
-		local emitter = Emitter(cfg_copy, file_data.compiler.analyzer)
-
 		if extra_emitter_config then
 			for k, v in pairs(extra_emitter_config) do
-				emitter.config[k] = v
+				cfg_copy[k] = v
 			end
 		end
 
+		if do_remove_unused then file_data.compiler:Analyze() end
+
+		local emitter = Emitter(cfg_copy, file_data.compiler.analyzer)
 		return emitter:BuildCode(assert(file_data.compiler.SyntaxTree))
 	end
 
@@ -2725,7 +2729,7 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 				return create_source_node(declaration:GetCode():GetName(), declaration:GetCode():GetString(), name.start, name.stop)
 			end
 
-			if not declaration.GetStartStop then
+			if declaration.is_token then
 				local code = assert(declaration.parent):GetCode()
 				return create_source_node(code:GetName(), code:GetString(), declaration.start, declaration.stop)
 			end
@@ -3265,15 +3269,13 @@ local function declaration_name_range(declaration--[[#: Node | Token | nil]])--[
 	if not declaration then return nil, nil end
 
 	-- a token is a declaration of a function, the identifier of a variable is a node that has its token
-	if declaration.start and declaration.stop then return declaration.start, declaration.stop end
+	if declaration.is_token then return declaration.start, declaration.stop end
 
-	local name = declaration.value
+	if declaration.Type == "expression_value" then
+		return declaration.value.start, declaration.value.stop
+	end
 
-	if type(name) == "table" and name.start then return name.start, name.stop end
-
-	if declaration.GetStartStop then return declaration:GetStartStop() end
-
-	return nil, nil
+	return declaration:GetStartStop()
 end
 
 -- include_declaration is whether the place where the variable is declared is one of the references, which it
@@ -3332,7 +3334,7 @@ function META:GetReferences(
 		local name = token:GetValueString()
 		local declaration = include_declaration == false and
 			self:NodeToType(analyzer_state.GetGlobalKey("runtime", name))
-		local declared = declaration and declaration.value
+		local declared = declaration and declaration.Type == "expression_value" and declaration.value
 
 		for path, data in pairs(self.LoadedFiles) do
 			local data_analyzer = self:GetAnalyzerOf(path)
@@ -3410,7 +3412,8 @@ do
 			kind--[[#: string]],
 			n--[[#: Node]],
 			parent_symbols--[[#: List<|Symbol|> | nil]],
-			name_node--[[#: Node | Token | nil]]
+			name_start--[[#: number | nil]],
+			name_stop--[[#: number | nil]]
 		)--[[#: Symbol | nil]]
 			name = normalize_symbol_name(name)
 
@@ -3430,19 +3433,9 @@ do
 
 			local selection_start, selection_stop = start, stop
 
-			if name_node then
-				local name_start, name_stop
-
-				if name_node.GetStartStop then
-					name_start, name_stop = name_node:GetStartStop()
-				else
-					name_start, name_stop = name_node.start, name_node.stop
-				end
-
-				-- only if it is in the statement
-				if name_start and name_start >= start and name_stop <= stop then
-					selection_start, selection_stop = name_start, name_stop
-				end
+			-- only if it is in the statement
+			if name_start and name_stop and name_start >= start and name_stop <= stop then
+				selection_start, selection_stop = name_start, name_stop
 			end
 
 			local symbol = {
@@ -3513,14 +3506,14 @@ do
 				local symbol
 
 				if child.Type == "statement_local_function" and not only_functions then
+					local identifier = child:GetToken("identifier")
 					symbol = add_symbol(
-						child:GetToken("identifier") and
-							child:GetToken("identifier"):GetValueString() or
-							"function",
+						identifier:GetValueString(),
 						"Function",
 						child,
 						current_symbols,
-						child:GetToken("identifier")
+						identifier.start,
+						identifier.stop
 					)
 				elseif child.Type == "statement_function" and child.expression then
 					local expression = child.expression
@@ -3529,21 +3522,28 @@ do
 						expression.value and
 						expression.value.value == ":"
 					-- the name of a function that is a field of a table is all of it, a.b:c, and not what is of the last operator
-					local name_node = expression
+					local name_start, name_stop = expression:GetStartStop()
 
-					if expression.Type == "expression_binary_operator" and expression.left and expression.right then
-						local leftmost = expression
+					if expression.Type == "expression_binary_operator" then
+						local leftmost = expression--[[# as Node]]
 
-						while leftmost.left do
+						while leftmost.Type == "expression_binary_operator" do
 							leftmost = leftmost.left
 						end
 
-						local name_start = leftmost:GetStartStop()
-						local _, name_stop = expression.right:GetStartStop()
-						name_node = {start = name_start, stop = name_stop}
+						name_start = leftmost:GetStartStop()
+						local _, stop = expression.right:GetStartStop()
+						name_stop = stop
 					end
 
-					symbol = add_symbol(ok and rendered or nil, is_method and "Method" or "Function", child, current_symbols, name_node)
+					symbol = add_symbol(
+						ok and rendered or nil,
+						is_method and "Method" or "Function",
+						child,
+						current_symbols,
+						name_start,
+						name_stop
+					)
 				elseif
 					not only_functions and
 					(
@@ -3562,7 +3562,7 @@ do
 								name = ok and rendered or nil
 							end
 
-							symbol = add_symbol(name, "Variable", child, current_symbols, expr)
+							symbol = add_symbol(name, "Variable", child, current_symbols, expr:GetStartStop())
 
 							-- what is looked for in all of the files is what the file gives, and not the locals that it has for
 							-- itself, local fs = require("fs"), unless they are tables, functions or types, which are what it is made of
@@ -3582,14 +3582,14 @@ do
 						end
 					end
 				elseif child.Type == "statement_local_type_function" and not only_functions then
+					local identifier = child:GetToken("identifier")
 					symbol = add_symbol(
-						child:GetToken("identifier") and
-							child:GetToken("identifier"):GetValueString() or
-							"type function",
+						identifier:GetValueString(),
 						"Function",
 						child,
 						current_symbols,
-						child:GetToken("identifier")
+						identifier.start,
+						identifier.stop
 					)
 				end
 
@@ -3614,7 +3614,7 @@ do
 
 					if key and not defines_functions(func) then
 						-- a function that is the value of a field of a table is the function of that name, and all of what is in it is its
-						local named = add_symbol(key:GetValueString(), "Function", holder, list, key)
+						local named = add_symbol(key:GetValueString(), "Function", holder, list, key.start, key.stop)
 						walk(func, named and named.children or list, named == nil)
 					else
 						-- one that makes functions of tables is not one itself: function(META) function META:Foo() end end
