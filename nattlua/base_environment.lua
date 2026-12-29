@@ -76,7 +76,7 @@ local cached_runtime = nil--[[# as nil | TTable]]
 local cached_typesystem = nil--[[# as nil | TTable]]
 local cached_node_map = nil--[[# as nil | Map<|any, any|>]]
 
-local function seed_bundle_bootstrap_globals(env--[[#: any]])
+local function seed_bundle_bootstrap_globals(env--[[#: TTable]])
 	local package_value = Table()
 	package_value:Set(LString("loaded"), Table())
 	package_value:Set(LString("preload"), Table())

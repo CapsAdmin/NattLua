@@ -1,4 +1,4 @@
---[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { TypeObject, TTable } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { LexicalScope, VariableMutator, MutationKey, RefinementPath } = import("~/nattlua/analyzer/forward.lua")]]
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local class = require("nattlua.other.class")
@@ -13,7 +13,8 @@ local META = class.CreateTemplate("upvalue")
 	Type = "upvalue",
 	mutator = VariableMutator,
 	statement = any,
-	key_users = any,
+	-- the tables that have a field that is keyed by the variable, and the key
+	key_users = false | Map<|TTable, TypeObject|>,
 	-- what refinement.lua keeps of the variable
 	RefinementPath = false | RefinementPath,
 	-- the any it was given when nothing was known of what a function assigned to it
@@ -85,8 +86,8 @@ do
 	-- Tables remember what they know about t[k] per key, and for a wide key (any, string, number)
 	-- that is the variable k. Assigning to k makes it another key, so the tables that know something
 	-- about t[k] have to be told that it no longer holds.
-	function META:RegisterKeyUser(tbl--[[#: any]], key--[[#: any]])
-		self.key_users = self.key_users or setmetatable({}, {__mode = "k"})
+	function META:RegisterKeyUser(tbl--[[#: TTable]], key--[[#: TypeObject]])
+		self.key_users = self.key_users or setmetatable({}--[[# as Map<|TTable, TypeObject|>]], {__mode = "k"})
 		self.key_users[tbl] = key
 	end
 
