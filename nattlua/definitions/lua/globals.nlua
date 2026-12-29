@@ -165,7 +165,7 @@ analyzer function pairs(tbl: AnyTable)
 end
 
 analyzer function ipairs(tbl: AnyList)
-	if tbl:IsLiteral() then
+	if tbl:IsLiteral() or tbl.Type == "table" and tbl:GetContract() and tbl:HasLiteralKeys() and tbl:IsNumericallyIndexed() then
 		local i = 1
 		return function(key, val)
 			local kv = tbl:FindKeyValExact(types.LNumber(i))
@@ -173,7 +173,16 @@ analyzer function ipairs(tbl: AnyList)
 			if not kv then return nil end
 
 			i = i + 1
-			return kv.key, kv.val
+			local val = current_environment.IsRuntime(analyzer) and
+				mutator_helpers.GetMutatedTableValue(analyzer, tbl, kv.key) or
+				kv.val
+
+			if val:IsCertainlyNil() then return nil end
+
+			-- it ends at the first nil
+			if val:CanBeNil() then return types.Union({kv.key, types.Nil()}), val end
+
+			return kv.key, val
 		end
 	end
 

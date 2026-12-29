@@ -166,3 +166,21 @@ analyze[[
         end
     end
 ]]
+analyze[[
+    -- each entry of a list whose type says them, up to the first nil
+    local function all(l: {"a", "b"})
+        local s = ""
+        for i, v in ipairs(l) do s = s .. v end
+        attest.equal(s, "ab")
+    end
+    local function maybe(l: {string, number | nil})
+        local n = 0
+        for i, v in ipairs(l) do n = i end
+        attest.equal(n, _ as 1 | 2)
+    end
+    local l = {"a", "b", "c"}
+    l[2] = nil
+    local n = 0
+    for i, v in ipairs(l) do n = i end
+    attest.equal(n, 1)
+]]

@@ -124,6 +124,11 @@ return {
 				node_results.AssociateType(self, identifier, obj)
 			end
 
+			-- the first time is certain but this one is not, like for a list that has one or two values
+			local may_have_ended = i > 1 and not uncertain_end and first_val:CanBeNil()
+
+			if may_have_ended then control_flow.PushConditionalScope(self, statement, true, true) end
+
 			local inner_scope = scopes.CreateAndPushScope(self)
 			inner_scope:SetLoopIteration(i)
 			inner_scope:SetLoopScope(true)
@@ -144,6 +149,8 @@ return {
 			if widen then analyzer_state.PopUncertainLoop(self) end
 
 			scopes.PopScope(self)
+
+			if may_have_ended then control_flow.PopConditionalScope(self) end
 
 			if self._continue_ then self._continue_ = nil end
 
