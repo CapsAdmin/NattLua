@@ -124,15 +124,7 @@ local function analyze_arguments(self--[[#: Analyzer]], node--[[#: AnyFunctionNo
 	then
 		if node.identifiers_typesystem then
 			for i, generic_type in ipairs(node.identifiers_typesystem) do
-				if generic_type.identifier and not generic_type.identifier.sub_type == "..." then
-					analyzer_state.MapTypeToNode(self, 
-						error_handling.GetFirstValue(self, 
-							variables.CreateLocalValue(self, generic_type.identifier:GetValueString(), self:AnalyzeExpression(generic_type)) or
-								Nil()
-						),
-						generic_type
-					)
-				elseif generic_type.type_expression then
+				if generic_type.type_expression then
 					analyzer_state.MapTypeToNode(self, 
 						variables.CreateLocalValue(self, generic_type.value:GetValueString(), Any()),
 						generic_type
