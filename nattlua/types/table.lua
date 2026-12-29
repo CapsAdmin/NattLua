@@ -29,7 +29,13 @@ local META = require("nattlua.types.base")()
 --[[#local type { LexicalScope, TableMutator, MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TTable = META.@SelfArgument]]
 --[[#type TTable.Type = "table"]]
---[[#type TTable.literal_data_cache = Map<|string | TBaseType, {key = TBaseType, val = TBaseType}|>]]
+--[[#local type KeyVal = {
+	key = TBaseType,
+	val = TBaseType,
+	-- written in a loop that is run any number of times, for a key that is a range
+	some_of_range = nil | true,
+}]]
+--[[#type TTable.literal_data_cache = Map<|string | TBaseType, KeyVal|>]]
 --[[#type TTable.potential_self = TBaseType | false]]
 --[[#type TTable.size = number | false]]
 --[[#type TTable.disabled_unique_id = number | false]]
@@ -43,7 +49,7 @@ local META = require("nattlua.types.base")()
 --[[#type TTable.mutator = TableMutator]]
 --[[#type META.@Name = "TTable"]]
 META.Type = "table"
-META:GetSet("Data", nil--[[# as List<|{key = TBaseType, val = TBaseType}|>]])
+META:GetSet("Data", nil--[[# as List<|KeyVal|>]])
 META:GetSet("ReferenceId", nil--[[# as string | false]])
 META:GetSet("Contracts", nil--[[# as List<|TBaseType|>]])
 -- the type the table is a value of, which what is written to it is checked against and what it has when it is not
@@ -132,6 +138,9 @@ local function own_data(self--[[#: TTable]])
 
 	for i, keyval in ipairs(self.Data) do
 		local entry = {key = keyval.key, val = keyval.val}
+
+		if keyval.some_of_range then entry.some_of_range = true end
+
 		data[i] = entry
 
 		local ck = cache_key(keyval.key)
@@ -592,7 +601,7 @@ end
 local function write_cache(
 	self--[[#: TTable]],
 	key--[[#: TBaseType]],
-	val--[[#: {key = TBaseType, val = TBaseType} | nil]]
+	val--[[#: KeyVal | nil]]
 )
 	local ck = cache_key(key)
 
@@ -651,7 +660,7 @@ local function read_cache_no_error(self--[[#: TTable]], key--[[#: TBaseType]])
 end
 
 function META:AddKey(
-	keyval--[[#: {key = TBaseType, val = TBaseType} | false | nil]],
+	keyval--[[#: KeyVal | false | nil]],
 	key--[[#: TBaseType]],
 	val--[[#: TBaseType]]
 )
@@ -839,7 +848,7 @@ function META:HasKey(key--[[#: TBaseType]])--[[#: boolean]]
 	return false
 end
 
-function META:FindKeyValExact(key--[[#: TBaseType]])--[[#: ({key = TBaseType, val = TBaseType}, nil) | (false, Reason)]]
+function META:FindKeyValExact(key--[[#: TBaseType]])--[[#: (KeyVal, nil) | (false, Reason)]]
 	if key.Type == "deferred" then key = key:Unwrap() end
 
 	local keyval = read_cache(self, key)
@@ -864,7 +873,7 @@ function META:FindKeyValExact(key--[[#: TBaseType]])--[[#: ({key = TBaseType, va
 	return false, table_index_error(self, key, reasons)
 end
 
-function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]])--[[#: ({key = TBaseType, val = TBaseType}, nil) | (false, Reason)]]
+function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]])--[[#: (KeyVal, nil) | (false, Reason)]]
 	if key.Type == "deferred" then key = key:Unwrap() end
 
 	local keyval = read_cache_no_error(self, key)
@@ -1337,6 +1346,9 @@ function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: boolean | nil]])
 		end
 
 		local entry = {key = k, val = v}
+
+		if keyval.some_of_range then entry.some_of_range = true end
+
 		d[i] = entry
 
 		local ck = cache_key(k)
@@ -1441,6 +1453,9 @@ function META:CopyForReturn(map--[[#: CopyMap | nil]], of_class--[[#: boolean | 
 		end
 
 		local entry = {key = k, val = v}
+
+		if keyval.some_of_range then entry.some_of_range = true end
+
 		d[i] = entry
 
 		local ck = cache_key(k)
@@ -1682,21 +1697,24 @@ do
 				if
 					not owner:GetContract() and
 					self:GetAnalyzerEnvironment() == "runtime" and
-					not key:IsLiteral() and
 					key.Type ~= "range" and
 					not val:CanBeNil()
 				then
-					val = Union({val, Nil()})
+					local keyval = key:IsLiteral() and owner:FindKeyValWide(key)
+
+					if not key:IsLiteral() or keyval and keyval.some_of_range then
+						val = Union({val, Nil()})
+					end
 				end
 
-				if self:GetCreationScope() then
-					if not scope:IsFlowCertainFromScope(self:GetCreationScope()) then
-						scope = self:GetCreationScope()
-					end
+				local creation = self:GetCreationScope()
+
+				if creation then
+					if not scope:IsFlowCertainFromScope(creation) then scope = creation end
 				else
 					-- a table that was not made here (a copy of a type, what a function with a return type gives)
 					-- had what it has before anything here wrote to it
-					scope = scope:GetRoot()
+					scope = assert(scope:GetRoot())
 				end
 
 				-- initial says that it is what the table has, and not something that was written to it

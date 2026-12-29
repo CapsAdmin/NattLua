@@ -192,3 +192,34 @@ analyze[[
     for i = 1, 10, _ as number do attest.equal(i, _ as 1 .. 10) end
     for i = 1, n, _ as number do attest.equal(i, _ as -inf .. inf) end
 ]]
+analyze[[
+    -- not every index is written in a loop whose end is not known
+    local function f(n: number, g: function=()>(string | nil))
+        local out = {}
+        for i = 1, math.min(n, 200) do
+            local v = g()
+            if not v then break end
+            out[i] = v
+        end
+        attest.equal(out[2], _ as nil | string)
+        attest.equal(out[1], _ as nil | string)
+        return out
+    end
+    local function f2(n: number, a: boolean)
+        local out = {}
+        for i = 1, n do out[i] = "x" end
+        attest.equal(out[2], _ as nil | "x")
+        for i = 1, #out do attest.equal(out[i], _ as "x") end
+    end
+    local function f3()
+        local out = {}
+        for i = 1, 3 do out[i] = "x" end
+        attest.equal(out[2], "x")
+        attest.equal(out[4], nil)
+    end
+    local function f4(t: {[1 .. 3] = string})
+        attest.equal(t[2], _ as string)
+        local o = t
+        attest.equal(o[2], _ as string)
+    end
+]]

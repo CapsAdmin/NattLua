@@ -236,7 +236,19 @@ local function newindex_table(
 
 	mutator_helpers.MutateTable(analyzer, obj, key, val)
 
-	if not obj:GetContract() then return obj:Set(key, val, allow_nil_set) end
+	if not obj:GetContract() then
+		local ok, err = obj:Set(key, val, allow_nil_set)
+		local creation = key.Type == "range" and obj:GetCreationScope()
+
+		-- in a loop that is run any number of times it is only written for some of the range
+		if creation and scopes.GetScope(analyzer):IsFlowUncertainFromScope(creation) then
+			local keyval = obj:FindKeyValExact(key)
+
+			if keyval then keyval.some_of_range = true end
+		end
+
+		return ok, err
+	end
 
 	return true
 end
