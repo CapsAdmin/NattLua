@@ -38,3 +38,15 @@ do -- a file that a require did not follow, as it is over the limit of what is r
 	)
 	assert(c:Parse())
 end
+
+do -- the text of a file of code is its own, also when the file is imported as code before it
+	local dir = "test/tests/nattlua/analyzer/file_importing/"
+	local path = dir .. "import_data/code.lua"
+	local c = require("nattlua").Compiler(
+		"local a = import(\"./" .. path .. "\")\nlocal b = import_data(\"./" .. path .. "\")",
+		"test"
+	)
+	local code = assert(assert(c:Parse()):Emit())
+	assert(code:find("IMPORTS['DATA_./" .. path .. "'] = ", nil, true), code)
+	assert(code:find("IMPORTS['./" .. path .. "'] = ", nil, true), code)
+end

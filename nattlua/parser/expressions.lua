@@ -1,6 +1,6 @@
 --[[#local type { Token, TokenType } = import("~/nattlua/lexer/token.lua")]]
 
---[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes, CallNode } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type ParserConfig = import("~/nattlua/parser/config.nlua")]]
 local table_insert = _G.table.insert
@@ -1355,15 +1355,11 @@ return function(META--[[#: ref any]])
 			root_node.data_import = true
 			local data
 			local err
-			local key = path
-
-			if key:sub(1, 2) == "./" then key = key:sub(3) end
 
 			if self.config.import_validation_only then
 				validate_import_path(self, path, node.path, start)
 				node.data = node.data or ""
 			elseif not imported[key] then
-				-- also one that was not followed where it is required
 				imported[key] = node
 
 				if node.path:sub(-3) == "lua" then
@@ -1394,7 +1390,6 @@ return function(META--[[#: ref any]])
 						-- there is no data, what is wrong is said by the error
 						data = ""
 					else
-						imported[key] = root
 						data = root:Render{
 							pretty_print = true,
 							comment_type_annotations = false,
@@ -1425,7 +1420,8 @@ return function(META--[[#: ref any]])
 
 				node.data = data
 			else
-				node.data = imported[key].data
+				-- the key is only of what is imported as data, the file itself is imported by its path
+				node.data = (imported[key]--[[# as CallNode]]).data
 			end
 
 			if (_G.dont_hoist_import--[[# as number | nil]]) and (_G.dont_hoist_import--[[# as number]]) > 0 then return end
