@@ -598,7 +598,7 @@ end
 do -- what a name refers to, for x is T
 	local function nested_item(decl--[[#: Decl]], name--[[#: string]])--[[#: Decl | nil]]
 		for _, item in ipairs(decl.items) do
-			if item.Type == "statement_teal_type" and item.name == name then return item end
+			if is_node(item) and item.name == name then return item end
 		end
 	end
 
@@ -616,7 +616,7 @@ do -- what a name refers to, for x is T
 	-- declaration are looked up: the records it is in, innermost last, and its module
 	local function follow(
 		T--[[#: Translator]],
-		entry--[[#: {decl = Decl | nil, module = string | nil}]],
+		entry--[[#: {decl = Decl | false | nil, module = string | nil}]],
 		names--[[#: List<|string|>]],
 		i--[[#: number]],
 		scope--[[#: Scope | nil]]
@@ -644,7 +644,7 @@ do -- what a name refers to, for x is T
 
 			module = mod
 			parents = {}
-			obj = export.decl
+			obj = export.decl or nil
 
 			for _, name in ipairs(more) do
 				if not obj then return end
@@ -661,7 +661,7 @@ do -- what a name refers to, for x is T
 
 			module = mod
 			parents = {}
-			obj = export.decl
+			obj = export.decl or nil
 		end
 
 		for j = i, #names do
@@ -1467,7 +1467,7 @@ translate_block = function(T--[[#: Translator]], statements--[[#: List<|Node|>]]
 					for _, new in ipairs(
 						parse_statements(
 							T,
-							"type _G." .. ident.value:GetValueString() .. " = " .. type_text(T, assert(ident.type_expression.teal))
+							"type _G." .. ident.value:GetValueString() .. " = " .. type_text(T, assert(get_teal(ident.type_expression)))
 						)
 					) do
 						table_insert(out, new)
@@ -1578,14 +1578,12 @@ walk = function(T--[[#: Translator]], node--[[#: Node]])
 		end
 	end
 
-	if node.statements then
-		if node.Type == "statement_if" then
-			for _, block in ipairs(node.statements) do
-				translate_block(T, block)
-			end
-		else
-			translate_block(T, node.statements)
+	if node.Type == "statement_if" then
+		for _, block in ipairs(node.statements) do
+			translate_block(T, block)
 		end
+	elseif node:HasNodes() then
+		translate_block(T, node:GetNodes())
 	end
 end
 
@@ -1611,7 +1609,7 @@ function translate.Index(files--[[#: Map<|string, RootNode|>]])
 	return index
 end
 
-function translate.Translate(root--[[#: Node]], parser--[[#: any]], index--[[#: any]])
+function translate.Translate(root--[[#: RootNode]], parser--[[#: any]], index--[[#: any]])
 	local T = {index = index or translate.Index({}), frames = {}, parser = parser, self_path = false, self_entry = false}
 	translate_block(T, root.statements)
 end

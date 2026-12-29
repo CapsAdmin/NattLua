@@ -50,7 +50,7 @@ local type { Token } = import("~/nattlua/lexer/token.lua")]]
 	frame = TealFrame,
 	hoist = boolean | nil,
 }]]
---[[#local type TealEntry = TealDeclEntry | {path = string, module = string | nil, done = true}]]
+--[[#local type TealEntry = TealDeclEntry | {path = string, module = string | nil, done = true, decl = nil | false}]]
 --[[#type TealFrame = {
 	names = Map<|string, TealEntry|>,
 	macros = Map<|string, TealMacroexpNode|>,
@@ -932,7 +932,7 @@ local all_nodes = {
 			code_start = false--[[# as number]],
 			code_stop = false--[[# as number]],
 			parent = false--[[# as false | Node]],
-			name = false--[[# as false | string]],
+			name = false--[[# as string]],
 			identifiers = false--[[# as List<|ValueNode|>]],
 			identifiers_typesystem = false--[[# as false | List<|ValueNode|>]],
 			return_types = false--[[# as false | List<|Node|>]],
