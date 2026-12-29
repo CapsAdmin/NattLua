@@ -249,7 +249,7 @@ function META:AddDistinctType(e--[[#: TBaseType]])
 	return self
 end
 
-local function add_data(self, data--[[#: List<|TBaseType|>]])
+local function add_data(self--[[#: TUnion]], data--[[#: List<|TBaseType|>]])
 	local len = #data
 
 	for i = 1, len do

@@ -1267,7 +1267,7 @@ function META:CopyLiteralness(from--[[#: TypeObject]], map--[[#: CopyMap | nil]]
 	return copy--[[# as TTable]]
 end
 
-function META:CopyLiteralness2(from)
+function META:CopyLiteralness2(from--[[#: TBaseType]])
 	if from.Type ~= self.Type then return self end
 
 	if shared.Equal(self, from) then return self end

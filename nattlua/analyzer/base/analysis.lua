@@ -1,4 +1,4 @@
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
@@ -32,13 +32,13 @@ local analysis = {}
 
 function analysis.AnalyzeRootStatement(
 	self--[[#: Analyzer]],
-	statement,
+	statement--[[#: Nodes["statement_root"] ]],
 	a--[[#: TypeObject | nil]],
 	b--[[#: TypeObject | nil]],
-	c,
-	d,
-	e,
-	f
+	c--[[#: TypeObject | nil]],
+	d--[[#: TypeObject | nil]],
+	e--[[#: TypeObject | nil]],
+	f--[[#: TypeObject | nil]]
 )
 	--if not a and self.analyzed_root_statements[statement] then
 	--return self.analyzed_root_statements[statement]:Copy({}, true)
@@ -172,7 +172,7 @@ do
 		scopes.PopScope(self)
 	end
 
-	function analysis.AddToUnreachableCodeAnalysis(self--[[#: Analyzer]], obj)
+	function analysis.AddToUnreachableCodeAnalysis(self--[[#: Analyzer]], obj--[[#: TFunction]])
 		self.deferred_calls = self.deferred_calls or {}
 		table_insert(self.deferred_calls, obj)
 	end
@@ -275,7 +275,7 @@ do
 	end
 end
 
-local function read_file(self, path--[[#: string]])
+local function read_file(self--[[#: Analyzer]], path--[[#: string]])
 	path = path_util.Resolve(
 		path,
 		self.config.root_directory,
@@ -301,7 +301,7 @@ local function read_file(self, path--[[#: string]])
 	return code
 end
 
-function analysis.ParseFile(self--[[#: Analyzer]], path)
+function analysis.ParseFile(self--[[#: Analyzer]], path--[[#: string]])
 	self.parsed_paths[path] = true
 	local imported = self.compiler and self.compiler.SyntaxTree and self.compiler.SyntaxTree.imported
 

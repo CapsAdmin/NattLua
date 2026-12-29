@@ -113,7 +113,7 @@ return {
 				if is_uncertain then
 					analyzer_state.PushUncertainLoop(self, loop_scope)
 					-- Use enhanced widening with context awareness
-					i = control_flow.WidenForUncertainty(self, LNumber(i), loop_scope)
+					i = control_flow.WidenForUncertainty(self, LNumber(i), loop_scope)--[[# as TNumber]]
 					brk = true
 				else
 					i = LNumber(i)

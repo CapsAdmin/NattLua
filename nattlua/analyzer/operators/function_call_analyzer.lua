@@ -155,7 +155,7 @@ end
 
 -- one of several functions, like the iterators that ipairs gives for a union of lists, gives what any of them gives
 local function call_any_of(a--[[#: Function]], b--[[#: Function]])--[[#: Function]]
-	return function(...)
+	return function(...--[[#: ...TypeObject]])
 		local results_a, results_b = {a(...)}, {b(...)}
 		local out = {}
 

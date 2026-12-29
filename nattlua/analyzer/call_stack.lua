@@ -72,7 +72,7 @@ do
 
 	function call_stack.PushCallFrame(
 		self--[[#: Analyzer]],
-		obj,
+		obj--[[#: TFunction]],
 		call_node--[[#: Node | nil]],
 		not_recursive_call--[[#: boolean | nil]],
 		input--[[#: TTuple | nil]]

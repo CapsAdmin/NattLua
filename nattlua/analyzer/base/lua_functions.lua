@@ -3,6 +3,7 @@
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TString } = import("~/nattlua/types/kinds.lua")]]
 
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 
@@ -121,7 +122,7 @@ do
 		return ok, a, b, c, d, e, f, g
 	end
 
-	function lua_functions.CallLuaTypeFunction(self--[[#: Analyzer]], func--[[#: Function]], scope--[[#: LexicalScope]], args)
+	function lua_functions.CallLuaTypeFunction(self--[[#: Analyzer]], func--[[#: Function]], scope--[[#: LexicalScope]], args--[[#: List<|TypeObject|>]])
 		self.function_scope = scope
 		current_func = func
 		local ok, a, b, c, d, e, f, g = lua_functions.ProtectedCall(self, func, table.unpack(args))
@@ -163,7 +164,7 @@ do
 			current_environment.PopAnalyzerEnvironment(self.analyzer)
 		end
 
-		function lua_functions.GetScopeHelper(self--[[#: Analyzer]], scope)
+		function lua_functions.GetScopeHelper(self--[[#: Analyzer]], scope--[[#: LexicalScope]])
 			-- kept by the analyzer and not by the scope, the scopes of the definitions are of every analyzer
 			local helper = self.scope_helpers[scope]
 
@@ -180,13 +181,13 @@ do
 
 		function lua_functions.CallTypesystemUpvalue(
 			self--[[#: Analyzer]],
-			name,
+			name--[[#: TString]],
 			a--[[#: TypeObject]],
 			b--[[#: TypeObject]],
-			c,
-			d,
-			e,
-			f
+			c--[[#: TypeObject | nil]],
+			d--[[#: TypeObject | nil]],
+			e--[[#: TypeObject | nil]],
+			f--[[#: TypeObject | nil]]
 		)
 			-- TODO
 			-- this is very internal-ish code
@@ -196,12 +197,12 @@ do
 
 			if not generics_func then
 				current_environment.PopAnalyzerEnvironment(self)
-				error("cannot find typesystem function " .. name:GetData())
+				error("cannot find typesystem function " .. tostring(name))
 			end
 
 			if generics_func.Type ~= "function" then
 				current_environment.PopAnalyzerEnvironment(self)
-				error("cannot find typesystem function " .. name:GetData())
+				error("cannot find typesystem function " .. tostring(name))
 			end
 
 			local argument_tuple = Tuple{a, b, c, d, e, f}
@@ -214,7 +215,7 @@ do
 		end
 	end
 
-	function lua_functions.GetCallInfo(self--[[#: Analyzer]], level)
+	function lua_functions.GetCallInfo(self--[[#: Analyzer]], level--[[#: number | nil]])
 		level = level or 1
 		local stack = call_stack.GetCallStack(self)
 
@@ -238,7 +239,7 @@ do
 		}
 	end
 
-	function lua_functions.TypeTraceback(self--[[#: Analyzer]], from)
+	function lua_functions.TypeTraceback(self--[[#: Analyzer]], from--[[#: number | nil]])
 		from = from or 1
 		local out = {}
 

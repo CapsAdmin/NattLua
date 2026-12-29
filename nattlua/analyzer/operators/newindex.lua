@@ -319,7 +319,7 @@ end
 
 function newindex_operator.NewIndexOperator(
 	self--[[#: Analyzer]],
-	obj,
+	obj--[[#: TypeObject]],
 	key--[[#: TypeObject]],
 	val--[[#: TypeObject]],
 	raw--[[#: boolean | nil]],

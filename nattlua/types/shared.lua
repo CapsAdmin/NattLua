@@ -1089,7 +1089,7 @@ function is_subset_of(
 	end
 end
 
-function shared.LogicalComparison(l--[[#: TBaseType]], r--[[#: TBaseType]], op--[[#: string]], env)
+function shared.LogicalComparison(l--[[#: TBaseType]], r--[[#: TBaseType]], op--[[#: string]], env--[[#: nil | "runtime" | "typesystem"]])
 	if l.Type == "any" then
 		if op == "==" then return true -- TODO: should be nil (true | false)?
 		end

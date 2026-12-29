@@ -4,6 +4,8 @@
 
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
+
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
@@ -89,7 +91,7 @@ function analyzer_state.GetCurrentExpression(self--[[#: Analyzer]])--[[#: Node |
 	return self.current_expressions[#self.current_expressions] or nil
 end
 
-function analyzer_state.MapTypeToNode(self--[[#: Analyzer]], typ, node--[[#: Node | Token]])
+function analyzer_state.MapTypeToNode(self--[[#: Analyzer]], typ--[[#: TypeObject | TUpvalue | nil]], node--[[#: Node | Token]])
 	if not typ or not node then return end
 
 	self.type_to_node[typ] = node

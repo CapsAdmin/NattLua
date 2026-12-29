@@ -1,6 +1,7 @@
 --[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
 
 --[[#local type { TNumber, TTable } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 
@@ -18,11 +19,11 @@ local LNumber = require("nattlua.types.number").LNumber
 local LNumberRange = require("nattlua.types.range").LNumberRange
 local MAX_TABLE_LENGTH = require("nattlua.types.number").MAX_TABLE_LENGTH
 local mutator_helpers = {}
-local get_array_length--[[#: function=(any, any)>(any)]]
+local get_array_length--[[#: function=(Analyzer, TypeObject)>(TypeObject)]]
 
 -- In a loop that runs a number of times that is not known, what is added to a table that is made outside of it
 -- can be added any number of times, so the length of it is at least what it is
-function mutator_helpers.GetArrayLengthFromTable(self--[[#: Analyzer]], tbl)
+function mutator_helpers.GetArrayLengthFromTable(self--[[#: Analyzer]], tbl--[[#: TypeObject]])--[[#: TypeObject]]
 	local len = get_array_length(self, tbl)
 	local scope = scopes.GetScope(self)
 	local creation_scope = tbl.Type == "table" and tbl:GetCreationScope()
@@ -45,12 +46,8 @@ function mutator_helpers.GetArrayLengthFromTable(self--[[#: Analyzer]], tbl)
 	return len
 end
 
-get_array_length = function(self--[[#: Analyzer]], tbl--[[#: any]])
-	if tbl.Type ~= "table" then
-		if tbl.GetArrayLength then return tbl:GetArrayLength() end
-
-		return LNumber(0)
-	end
+get_array_length = function(self--[[#: Analyzer]], tbl--[[#: TypeObject]])--[[#: TypeObject]]
+	if tbl.Type ~= "table" then return LNumber(0) end
 
 	local len_type = tbl:GetArrayLength()
 	local scope = scopes.GetScope(self)
@@ -131,13 +128,13 @@ get_array_length = function(self--[[#: Analyzer]], tbl--[[#: any]])
 	return LNumber(final_len)
 end
 
-function mutator_helpers.GetMutatedTableValue(self--[[#: Analyzer]], tbl, key--[[#: TypeObject]])
+function mutator_helpers.GetMutatedTableValue(self--[[#: Analyzer]], tbl--[[#: TTable]], key--[[#: TypeObject]])
 	return tbl:GetMutatedValue(key, scopes.GetScope(self))
 end
 
 function mutator_helpers.MutateTable(
 	self--[[#: Analyzer]],
-	tbl,
+	tbl--[[#: TTable]],
 	key--[[#: TypeObject]],
 	val--[[#: TypeObject]],
 	from_tracking--[[#: boolean | nil]]
@@ -198,13 +195,13 @@ function mutator_helpers.SetMaybeEmpty(self--[[#: Analyzer]], tbl--[[#: TTable]]
 	end
 end
 
-function mutator_helpers.GetMutatedUpvalue(self--[[#: Analyzer]], upvalue)
+function mutator_helpers.GetMutatedUpvalue(self--[[#: Analyzer]], upvalue--[[#: TUpvalue]])
 	return upvalue:GetMutatedValue(scopes.GetScope(self))
 end
 
 function mutator_helpers.MutateUpvalue(
 	self--[[#: Analyzer]],
-	upvalue,
+	upvalue--[[#: TUpvalue]],
 	val--[[#: TypeObject]],
 	from_tracking--[[#: boolean | nil]],
 	narrowing--[[#: boolean | nil]],
