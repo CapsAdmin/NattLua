@@ -897,3 +897,22 @@ analyze[[
     local inner = v.cbs.visitor
     if inner then attest.equal(inner.cbs.after("a", 1), _ as number) end
 ]]
+
+-- several values given to what is not a function
+do
+	local two = "local function two<||> return 1, 2 end\n"
+	analyze(two .. [[
+		local type T = any
+		local type x = T<|two<||>|>
+		attest.equal(x, _ as any)
+	]])
+	analyze(two .. [[
+		local function first<|a: any|> return a end
+		local function second<|a: any, b: any|> return b end
+		local type T = first | second
+		attest.equal(T<|two<||>|>, first<|two<||>|>)
+	]])
+	analyze(two .. "local type x = {a = 1}<|two<||>|>", "has no key __call")
+	analyze(two .. "local type T = {a = 1} local type x = T<|two<||>|>", "has no key __call")
+	analyze(two .. "local type T = 5 local type x = T<|two<||>|>", "5 cannot be called")
+end

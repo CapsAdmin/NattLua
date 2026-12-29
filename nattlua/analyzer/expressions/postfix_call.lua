@@ -24,6 +24,7 @@ local function normalize_tuples(self--[[#: Analyzer]], callable--[[#: TypeObject
 		types[1].Type == "tuple" and
 		(
 			not is_typesystem or
+			callable.Type == "function" and
 			callable:GetInputSignature():GetTupleLength() == math_huge
 		)
 	then
