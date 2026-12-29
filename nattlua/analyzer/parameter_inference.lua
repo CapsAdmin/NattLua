@@ -40,7 +40,25 @@ local assert = _G.assert
 	-- the requirements of the body contradict each other
 	conflict = boolean,
 }]]
+-- what the uses of a parameter say of it
+--[[#local type State = {
+	fields = Map<|string, true|>,
+	optional = boolean,
+	returned = boolean,
+	called = boolean,
+	-- the locals it is given to, by the node that declares them
+	aliases = Map<|Node, true|>,
+	add = function=(TypeObject | false, string)>(),
+	hint = function=(TypeObject, string)>(),
+}]]
 local M = {}
+M.__index = M
+--[[#type M.@SelfArgument = {
+	analyzer = Analyzer,
+	uses = Map<|Node, List<|Node|>|>,
+	results = Map<|Node, Inference|>,
+	@MetaTable = M,
+}]]
 --[[#type M.Inference = Inference]]
 local arithmetic = {
 	["+"] = true,
@@ -212,14 +230,14 @@ function M.New(analyzer--[[#: Analyzer]])
 	end
 
 	local self = {analyzer = analyzer, uses = uses, results = {}}
-	return setmetatable(self, {__index = M})
+	return setmetatable(self, M)
 end
 
 do
 	local callee_requirement
 
 	-- what one use of a variable requires of it, added to the state
-	local function visit_use(self, state, use--[[#: Node]], declaration--[[#: Node]])
+	local function visit_use(self--[[#: M.@SelfArgument]], state--[[#: State]], use--[[#: Node]], declaration--[[#: Node]])
 		local parent = use.parent
 
 		if not parent then return end
@@ -338,7 +356,7 @@ do
 	end
 
 	-- type(x) == "number" says the parameter can be a number, and that what is done to it is done to a number
-	local function type_guard(self, use--[[#: Node]])--[[#: string | false]]
+	local function type_guard(use--[[#: Node]])--[[#: string | false]]
 		local call = use.parent
 
 		if
@@ -376,7 +394,9 @@ do
 	function M:InferParameter(function_node--[[#: RuntimeFunctionNode]], index--[[#: number]])--[[#: Inference]]
 		local parameter = assert(function_node.identifiers[index])
 
-		if self.results[parameter] then return self.results[parameter] end
+		local known = self.results[parameter]
+
+		if known then return known end
 
 		local name = assert(parameter.value):GetValueString()
 		local result = {parameter = parameter, name = name, type = false, reasons = {}, conflict = false}
@@ -393,7 +413,7 @@ do
 			aliases = {},
 		}
 
-		function state.add(obj, reason)
+		function state.add(obj--[[#: TypeObject | false]], reason--[[#: string]])
 			table.insert(result.reasons, reason)
 
 			if not obj then return end
@@ -414,13 +434,13 @@ do
 			requirement = both
 		end
 
-		function state.hint(obj, reason)
+		function state.hint(obj--[[#: TypeObject]], reason--[[#: string]])
 			table.insert(result.reasons, reason)
 			table.insert(hints, obj)
 		end
 
 		for _, use in ipairs(self.uses[parameter] or {}) do
-			local guard = type_guard(self, use)
+			local guard = type_guard(use)
 
 			if guard then
 				if guard == "nil" then
@@ -504,7 +524,7 @@ do
 	end
 
 	-- what the parameter at index of the function that is called says the argument is
-	function callee_requirement(self, state, call--[[#: CallNode]], index--[[#: number]], at--[[#: string]])
+	function callee_requirement(self--[[#: M.@SelfArgument]], state--[[#: State]], call--[[#: CallNode]], index--[[#: number]], at--[[#: string]])
 		-- a:b(x) gives a as the first argument
 		local input_index = index
 
@@ -546,7 +566,7 @@ do
 
 		if not any_found then return end
 
-		local obj = found:GetData()[2] and found or found:GetData()[1]
+		local obj = found:Simplify()
 		state.add(obj, "given to " .. call.left:Render() .. " at " .. at)
 	end
 end
