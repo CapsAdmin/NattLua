@@ -39,6 +39,11 @@ local META = class.CreateTemplate("lexer")
 	comment_escape = false | string,
 	OnError = function=(self: self, code: Code, msg: string, start: number | nil, stop: number | nil)>(),
 	Config = LexerConfig | nil,
+	-- for the timeout check
+	check_count = number,
+	start_time = false | number,
+	last_checkpoint_count = number,
+	last_checkpoint_time = false | number,
 }]]
 --[[#local type Lexer = META.@SelfArgument]]
 --[[#type META.Lexer = Lexer]]
@@ -117,13 +122,10 @@ do
 			self.last_checkpoint_time = now
 		end
 
-		self.check_count = (self.check_count or 0) + 1
+		self.check_count = self.check_count + 1
 
 		if
-			self.check_count - (
-				self.last_checkpoint_count or
-				0
-			) < checkpoint_iterations and
+			self.check_count - self.last_checkpoint_count < checkpoint_iterations and
 			now - (
 				self.last_checkpoint_time or
 				now
@@ -134,7 +136,7 @@ do
 
 		self.last_checkpoint_count = self.check_count
 		self.last_checkpoint_time = now
-		callback(self, self.check_count, now - self.start_time)
+		callback(self, self.check_count, now - (self.start_time or now))
 	end
 end
 
