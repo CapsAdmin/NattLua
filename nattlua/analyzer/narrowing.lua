@@ -1049,6 +1049,17 @@ function META:ApplyBranch(analyzer--[[#: Analyzer]], statement--[[#: Nodes["stat
 	local branch = assert(branches[branch_index(statement, block)])
 	local scope = scopes.GetScope(analyzer)
 	scope.RefinedVariables, scope.RefinedFields = refined_values(state.ctx, branch.env)
+	local run_by_refined = next(branch.env.paths) ~= nil and not branch.env.unreachable
+
+	for _, other in ipairs(branches) do
+		if not run_by_refined then break end
+
+		if other ~= branch and refinement.CanBeBoth(branch.env, other.env) then
+			run_by_refined = false
+		end
+	end
+
+	scope:SetRunByRefined(run_by_refined)
 	local execution = scope.IfExecution
 
 	if execution and #statement.statements == #statement.expressions and not execution.else_variables then

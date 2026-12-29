@@ -277,27 +277,44 @@ function META:GetRefinedField(tbl--[[#: TypeObject]], hash--[[#: MutationKey]])-
 	return refined and refined.value or false
 end
 
--- the conditions of both branches say a variable is the same in them, like two ifs of the same variable that is not
--- given another value between them
+-- that the branch is run whenever the variables and the fields are what the condition says they are in it, and not only
+-- when something else is so too
+META:IsSet("RunByRefined", false--[[# as boolean]])
+
+local function is_same_refined(
+	a--[[#: nil | {value = TypeObject, write_count = number}]],
+	b--[[#: {value = TypeObject, write_count = number}]]
+)--[[#: boolean]]
+	return a ~= nil and a.write_count == b.write_count and shared.Equal(a.value, b.value)
+end
+
+-- what the condition of this branch says is enough for the other one to have been run, like two ifs of the same
+-- variables that are not given other values between them
 function META:RefinesSameAs(scope--[[#: META.LexicalScope]])--[[#: boolean]]
-	local a = self:GetRefinedVariables()
-	local b = scope:GetRefinedVariables()
+	if not scope:IsRunByRefined() then return false end
 
-	if not a or not b then return false end
+	local variables, other_variables = self:GetRefinedVariables(), scope:GetRefinedVariables()
+	local tables, other_tables = self:GetRefinedFields(), scope:GetRefinedFields()
 
-	for upvalue, refined in pairs(a) do
-		local other = b[upvalue]
+	if not variables or not other_variables or not tables or not other_tables then
+		return false
+	end
 
-		if
-			other and
-			other.write_count == refined.write_count and
-			shared.Equal(refined.value, other.value)
-		then
-			return true
+	for upvalue, refined in pairs(other_variables) do
+		if not is_same_refined(variables[upvalue], refined) then return false end
+	end
+
+	for tbl, other_fields in pairs(other_tables) do
+		local fields = tables[tbl]
+
+		if not fields then return false end
+
+		for hash, refined in pairs(other_fields) do
+			if not is_same_refined(fields[hash], refined) then return false end
 		end
 	end
 
-	return false
+	return true
 end
 
 META:GetSet("PreviousConditionalSibling", false--[[# as false | META.LexicalScope]])

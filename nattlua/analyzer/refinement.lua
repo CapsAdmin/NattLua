@@ -664,6 +664,30 @@ local function agree(a--[[#: Refinement]], b--[[#: Refinement]])--[[#: boolean]]
 	return true
 end
 
+-- whether what the refinement says of the paths can be so in the other one
+function M.CanBeBoth(refinement--[[#: Refinement]], other--[[#: Refinement]])--[[#: boolean]]
+	if other.unreachable then return false end
+
+	for _, world in ipairs(other.worlds or {other}) do
+		local fits = not world.unreachable
+
+		for path, value in pairs(refinement.paths) do
+			local current = world.paths[path]
+
+			-- an any is any in both, that it is what the refinement asks for is not known and is taken to be told by it
+			if current and (value.Type == "any" or not overlaps(current, value)) then
+				fits = false
+
+				break
+			end
+		end
+
+		if fits then return true end
+	end
+
+	return false
+end
+
 -- the refinement is narrowed to the worlds that what it says of their paths can be, and that one of the worlds it is
 -- one of can be, see Join
 function M.Correlate(ctx--[[#: Context]], refinement--[[#: Refinement]], worlds--[[#: List<|Refinement|>]])

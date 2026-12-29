@@ -180,10 +180,19 @@ do
 		if mut.scope == scope then return false end
 
 		local test_scope_b = mut.scope:FindFirstConditionalScope()
-		return test_scope_b ~= false and
-			test_scope_b ~= test_scope_a and
-			obj.Type ~= "table" and
-			test_scope_a:RefinesSameAs(test_scope_b)
+
+		if
+			not test_scope_b or
+			test_scope_b == test_scope_a or
+			obj.Type == "table" or
+			not test_scope_a:RefinesSameAs(test_scope_b)
+		then
+			return false
+		end
+
+		-- the first of the two ifs is run too
+		local parent = test_scope_b:GetParent()
+		return not parent or not parent:IsFlowUncertainFromScope(scope)
 	end
 
 	-- Filter out mutations that are contained in other mutations' scopes

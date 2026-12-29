@@ -1936,3 +1936,27 @@ analyze[[
     local function field(t: {f = number | nil}, r: boolean) if not t.f and r then t.f = 1 end attest.equal(t.f, _ as number | nil) end
     local function field_only(t: {f = number | nil}) if not t.f then t.f = 1 end attest.equal(t.f, _ as number) end
 ]]
+analyze[[
+    -- what an if assigned is known in another one when all of what the first asks for is so in it
+    local type S = string | nil
+    local type O = {p = boolean, q = boolean}
+    local function same(x: S) local y: S if x then y = "a" as string end if x then attest.equal(y, _ as string) end end
+    local function both(x: S, r: S) local y: S if x and r then y = "a" as string end if x and r then attest.equal(y, _ as string) end end
+    local function one_of_two(x: S, r: S) local y: S if x and r then y = "a" as string end if x then attest.equal(y, _ as S) end end
+    local function more(x: S, r: S) local y: S if x then y = "a" as string end if x and r then attest.equal(y, _ as string) end end
+    local function other_value(x: string) local y: S if x ~= "a" then y = "a" as string end if x ~= "b" then attest.equal(y, _ as S) end end
+    local function call(x: S, f: function=()>(boolean)) local y: S if x and f() then y = "a" as string end if x then attest.equal(y, _ as S) end end
+    local function either(x: S, p: S, q: S) local y: S if x and (p or q) then y = "a" as string end if x then attest.equal(y, _ as S) end end
+    local function after_another(x: S, r: S) local y: S if r then elseif x then y = "a" as string end if x then attest.equal(y, _ as S) end end
+    local function in_another(x: S, q: boolean) local y: S if q then if x then y = "a" as string end end if x then attest.equal(y, _ as S) end end
+    local function field(o: O) local y: S if o.p then y = "a" as string end if o.p then attest.equal(y, _ as string) end end
+    local function one_of_two_fields(o: O) local y: S if o.p and o.q then y = "a" as string end if o.p then attest.equal(y, _ as S) end end
+    local function written_field(o: O, b: boolean)
+        local y: S
+        o.p = b
+        if o.p then y = "a" as string end
+        o.p = b == false
+        if o.p then attest.equal(y, _ as S) end
+    end
+    local function any_field(o: Map<|string, any|>) local y: S if o.p then y = "a" as string end if o.p then attest.equal(y, _ as string) end end
+]]
