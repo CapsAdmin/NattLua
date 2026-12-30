@@ -467,6 +467,38 @@ analyze[[
     attest.equal(x, 2)
 ]]
 analyze[[
+    -- how many values ... has is only known when the function is called
+    local function any_number(...: ...number)
+        attest.equal(select("#", ...), _ as number)
+    end
+    local function at_least_one(a: number, ...: ...number)
+        attest.equal(select("#", a, ...), _ as number)
+    end
+    local function none(...)
+        attest.equal(select("#", ...), 0)
+    end
+    none()
+]]
+analyze[[
+    local function init(...: ...number)
+        local args = {} as List<|number|>
+        for i = 1, select("#", ...) do
+            table.insert(args, (select(i, ...)))
+        end
+        attest.equal(args[1], _ as nil | number)
+    end
+]]
+analyze(
+	[[
+    local function f(...: ...number)
+        for i = 1, select("#", ...) do
+            local x = 1 + {}
+        end
+    end
+]],
+	"not a valid binary operation"
+)
+analyze[[
     local function f(index: number)
         local x = select(index, 1, 2, 3)
         attest.equal(x, _ as any)

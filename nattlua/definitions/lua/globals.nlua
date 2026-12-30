@@ -639,6 +639,15 @@ type select = analyzer function(index: number | "#", ...: ...any): ...any
 		return types.Tuple():AddRemainder(types.Tuple({types.Any()}):SetRepeat(math.huge))
 	end
 
+	if index:GetData() == "#" and x then
+		local last = select(select("#", ...), ...)
+
+		-- it is any number of values, which can be none
+		if last and last.Type == "tuple" and last:HasInfiniteValues() then
+			return types.Number()
+		end
+	end
+
 	if x and x.Type == "tuple" then
 		if index:GetData() == "#" then return x:GetSafeLength() end
 
