@@ -185,6 +185,44 @@ local function shrink_union_to_function_signature(obj--[[#: TUnion]])
 	return Function(arg, ret)
 end
 
+-- a function given to a parameter that says what it takes and returns is analyzed as that, where it does not say so itself
+local function type_callback(func--[[#: TFunction]], contract--[[#: TypeObject]])
+	if contract.Type == "union" then
+		contract = shrink_union_to_function_signature(contract) or contract
+
+		if contract.Type == "function" then
+			func:SetInferredInputSignature(contract:GetInputSignature())
+			func:SetOutputSignature(contract:GetOutputSignature())
+			func:SetExplicitInputSignature(true)
+			func:SetExplicitOutputSignature(true)
+			func:SetCalled(false)
+		end
+
+		return
+	end
+
+	if contract.Type ~= "function" then return end
+
+	if not func:IsExplicitInputSignature() then
+		-- a copy, as what is written to the tables in it is not written to the contract
+		local input = contract:GetInputSignature():Copy(nil, true)
+
+		if not contract:GetInputSignature():IsInfinite() then
+			input = input:Slice(1, func:GetInputSignature():GetTupleLength())
+		end
+
+		func:SetInferredInputSignature(input)
+		func:SetCalled(false)
+	end
+
+	if not func:IsExplicitOutputSignature() then
+		func:SetOutputSignature(contract:GetOutputSignature())
+		func.OutputModifiers = contract.OutputModifiers
+		func:SetExplicitOutputSignature(true)
+		func:SetCalled(false)
+	end
+end
+
 local function check_argument_against_contract(self--[[#: Analyzer]], arg--[[#: TypeObject | false]], contract--[[#: TypeObject]], i--[[#: number]])
 	-- f(1, ...) passes whatever ... holds, the value of this parameter is the first of those
 	if arg and arg.Type == "tuple" and contract.Type ~= "tuple" then
@@ -732,84 +770,9 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 					signature_override[i] = val
 				end
 
-				-- coerce untyped functions to contract callbacks, a parameter without a type has no contract for them
-				if
-					arg and
-					arg.Type == "function" and
-					not obj:IsInputUntyped(identifier_index)
-				then
-					local func = arg
-
-					if
-						signature_override[i] and
-						signature_override[i].Type == "union" and
-						not obj:IsInputModifier(identifier_index, "ref")
-					then
-						local merged = shrink_union_to_function_signature(signature_override[i])
-
-						if merged then
-							(func--[[# as TFunction]]):SetInferredInputSignature(merged:GetInputSignature())
-							;(func--[[# as TFunction]]):SetOutputSignature(merged:GetOutputSignature())
-							;(func--[[# as TFunction]]):SetExplicitInputSignature(true)
-							;(func--[[# as TFunction]]):SetExplicitOutputSignature(true)
-							;(func--[[# as TFunction]]):SetCalled(false)
-						end
-					else
-						if not (func--[[# as TFunction]]):IsExplicitInputSignature() then
-							local contract = signature_override[i] or input_signature_of(obj):GetWithNumber(i)--[[# as TypeObject]]
-
-							if contract then
-								if contract.Type == "union" then
-									local tup = Tuple()
-
-									for _, func in ipairs(contract:GetData()) do
-										if func.Type == "function" then tup:Merge(func:GetInputSignature()) end
-									end
-
-									;(func--[[# as TFunction]]):SetInferredInputSignature(tup)
-								elseif contract.Type == "function" then
-									local len = input_signature_of(func):GetTupleLength()
-									local contract_input = input_signature_of(contract)
-									local new = contract_input:Copy(nil, true)
-									local err
-
-									if not contract_input:IsInfinite() then
-										new, err = new:Slice(1, len)
-									end
-
-									if not new then
-										error_handling.Error(self, err)
-									else
-										(func--[[# as TFunction]]):SetInferredInputSignature(new) -- force copy tables so we don't mutate the contract
-									end
-								end
-
-								;(func--[[# as TFunction]]):SetCalled(false)
-							end
-						end
-
-						if not (func--[[# as TFunction]]):IsExplicitOutputSignature() then
-							local contract = signature_override[i] or output_signature_of(obj):GetWithNumber(i)--[[# as TypeObject]]
-
-							if contract then
-								if contract.Type == "union" then
-									local tup = Tuple()
-
-									for _, func in ipairs(contract:GetData()) do
-										if func.Type == "function" then tup:Merge(func:GetOutputSignature()) end
-									end
-
-									;(func--[[# as TFunction]]):SetOutputSignature(tup)
-								elseif contract.Type == "function" then
-									(func--[[# as TFunction]]):SetOutputSignature(contract:GetOutputSignature())
-									;(func--[[# as TFunction]]).OutputModifiers = contract.OutputModifiers
-								end
-
-								;(func--[[# as TFunction]]):SetExplicitOutputSignature(true)
-								;(func--[[# as TFunction]]):SetCalled(false)
-							end
-						end
-					end
+				-- a parameter without a type has no contract for a callback
+				if arg.Type == "function" and not obj:IsInputUntyped(identifier_index) then
+					type_callback(arg--[[# as TFunction]], signature_override[i] or contract)
 				end
 			end
 		end
@@ -1024,11 +987,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 			local name = assert(identifier.value)
 
 			if name.sub_type == "..." then
-				local val, err = input:Slice(argi)
-
-				if not val then return val, err end
-
-				variables.CreateLocalValue(self, name:GetValueString(), val)
+				variables.CreateLocalValue(self, name:GetValueString(), input:Slice(argi))
 			else
 				local val
 
@@ -1137,31 +1096,11 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 		end
 
 		-- the output is a tuple whatever the returns are
-		local first = union[1]--[[# as TypeObject]]
+		local all = #union == 1 and union[1] or Union(union)
 
-		if #union == 1 then
-			if first.Type == "tuple" then
-				output = first--[[# as TTuple]]
-			elseif first.Type == "union" then
-				local simplified = (first--[[# as TUnion]]):Simplify()
+		if all.Type == "union" then all = all:Simplify() end
 
-				if simplified.Type == "tuple" then
-					output = simplified--[[# as TTuple]]
-				else
-					output = Tuple({simplified})
-				end
-			else
-				output = Tuple({first})
-			end
-		else
-			local simplified = Union(union):Simplify()
-
-			if simplified.Type == "tuple" then
-				output = simplified--[[# as TTuple]]
-			else
-				output = Tuple({simplified})
-			end
-		end
+		output = all.Type == "tuple" and all--[[# as TTuple]] or Tuple({all})
 	end
 
 	if not obj:IsExplicitOutputSignature() then
