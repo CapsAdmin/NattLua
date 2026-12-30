@@ -1,4 +1,5 @@
 local setmetatable = _G.setmetatable
+local next = _G.next
 local mutator = require("nattlua.analyzer.mutator")
 local table = _G.table
 local ipairs = _G.ipairs
@@ -1338,16 +1339,34 @@ local function copy_val_for_return(val--[[#: TBaseType | false]], map--[[#: Copy
 	return val:CopyForReturn(map)
 end
 
-function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: boolean | nil]])--[[#: TTable]]
+function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: boolean | nil]], of_class--[[#: boolean | nil]])--[[#: TTable]]
 	map = map or {}
 	local existing = map[self]
 
 	if existing then return existing--[[# as TTable]] end
 
+	-- a class that what is copied refers to is still that class. A copy of it would be a copy of every class that it
+	-- refers to in turn, which are then compared field by field with the ones they are copies of. The class itself has
+	-- its self argument copied with it (of_class)
+	if not of_class and next(map) and self:IsClassType() then return self end
+
 	local copy = META.New()
 	local d = copy.Data
 	local literal_data_cache = copy.literal_data_cache
 	map[self] = copy -- map any lua references from self to this new copy
+
+	local self_argument = self.SelfArgument
+
+	-- the methods of a class that is copied take the self argument of the copy, so it is copied before they are
+	if
+		self_argument and
+		self_argument ~= self and
+		self_argument.Type == "table" and
+		not self.is_value_of_type
+	then
+		(self_argument--[[# as TTable]]):Copy(map, copy_tables, true)
+	end
+
 	local src = self.Data
 
 	for i = 1, #src do
@@ -1403,8 +1422,8 @@ function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: boolean | nil]])
 	copy.MutationLimit = self.MutationLimit
 	copy.NullPointer = self.NullPointer
 
-	if self.SelfArgument then
-		copy.SelfArgument = self.SelfArgument:Copy(map, copy_tables)
+	if self_argument then
+		copy.SelfArgument = self_argument:Copy(map, copy_tables)
 	end
 
 	return copy
@@ -1422,7 +1441,7 @@ function META:ShallowCopy()--[[#: TTable]]
 
 	if self.SelfArgument then map[self.SelfArgument] = self.SelfArgument end
 
-	return self:Copy(map)
+	return self:Copy(map, nil, true)
 end
 
 function META:CopyForReturn(map--[[#: CopyMap | nil]], of_class--[[#: boolean | nil]])--[[#: TTable]]
