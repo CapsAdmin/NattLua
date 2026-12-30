@@ -17,6 +17,7 @@ Use the luajit installed on the system. `nattlua.lua` is the CLI entry point; pr
 - Run the whole test suite: `luajit nattlua.lua test` (about 12s). `NATTLUA_TEST_SERIAL=1` runs everything in one process.
 - Profile the tests: `luajit nattlua.lua profile [filter]`
 - Check the whole project with itself: `luajit nattlua.lua self-check` (`--error-only`, `--max-errors=n`, `--profile`, `--report` for the casts and where any comes from). Self-checking (bootstrapping) is a work in progress: it reports errors and takes about a minute. It reports only the first error of a function body (`first_error_per_function` in `nlconfig.lua`), as the others are mostly caused by it.
+- Compare the analysis of a pinned commit with what was recorded: `luajit test/self_check_baseline.lua` (about two minutes, see [agent-docs/testing.md](agent-docs/testing.md)). Run it after refactoring the compiler.
 - Build the single file bundle: `luajit nattlua.lua build fast` (writes `build_output.lua`)
 
 - If you need to write a temporary script to run, write it in `./tmp/` (git-ignored, and ignored by the checker).

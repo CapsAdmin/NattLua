@@ -62,6 +62,15 @@ The `attest` definitions are in `nattlua/definitions/attest.nlua`.
 
 Every fixed analyzer bug gets a regression test that fails before the fix. A test whose expectation encodes old wording or old inference may be updated, but in a commit of its own that says so.
 
+## The baseline
+
+`luajit test/self_check_baseline.lua` analyzes the sources of a pinned commit with the analyzer and the definitions of the working tree, and compares the diagnostics and the type of every expression with `test/fixtures/self_check_baseline.txt`. The sources never change, so a difference is a change of the analysis.
+
+- A refactor must not change it. A difference that is not wanted is a bug: reproduce it in a small test of its own, then fix it.
+- A fix or a feature can change it. Look at every expression it lists, then record it with `--update`, in the commit that changes it.
+- The recorded type of each expression is too large for the repository and is only in `tmp/self_check_baseline/`. Without it only the files that differ are listed. To get it back, run `--update` on a commit where the baseline passes.
+- It does not run the emitter, the formatter or the language server, only the analysis of their sources. The test suite is for those.
+
 ## Where tests go
 
 - Analyzer behaviour: `test/tests/nattlua/analyzer/`, multi file scenarios in `test/tests/nattlua/analyzer/complex/`
