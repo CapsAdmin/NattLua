@@ -2,7 +2,7 @@
 
 -- every kind of type is compared here and the kinds import this file, so they can't be imported
 -- back. What is checked of them is their tag (.Type), after which the kind is what the code uses
---[[#local type { TypeObject, TTable } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { TypeObject, TTable, TUnion } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
 -- the tables, tuples and unions that Equal is comparing
 --[[#local type ComparedTypes = Map<|TBaseType, true|>]]
@@ -532,6 +532,51 @@ do
 	end
 end
 
+-- whether a is a subset of one of the members of the union. When it is not, the member that failed deepest is the one it
+-- nearly was, the others only say that they differ. members is what GetResolvedData gives of the union, for one that
+-- looks for many types in it, as it can be a new list each time
+local function is_subset_of_member(
+	a--[[#: TBaseType]],
+	b--[[#: TUnion]],
+	visited--[[#: ComparedPairs | nil]],
+	members--[[#: List<|TBaseType|> | nil]]
+)--[[#: (true, nil) | (false, Reason)]]
+	-- a literal that the union has is found by its hash
+	if a.Hash and b.literal_data_cache[a.Hash] ~= nil then return true end
+
+	members = members or b:GetResolvedData()
+
+	-- the same table is often in both, and comparing it with the others before it is most of the work
+	for _, obj in ipairs(members) do
+		if obj == a then return true end
+	end
+
+	local closest--[[#: Reason | nil]]
+	local closest_depth = 1
+
+	for _, obj in ipairs(members) do
+		local ok, reason = shared.IsSubsetOf(a, obj, visited)
+
+		if ok then return true end
+
+		if not error_messages.quiet then
+			local depth = error_messages.ReasonDepth(reason)
+
+			if depth > closest_depth then
+				-- only a reason has a depth
+				closest = reason--[[# as Reason]]
+				closest_depth = depth
+			end
+		end
+	end
+
+	if closest then
+		return false, error_messages.because(error_messages.subset(a, b), closest)
+	end
+
+	return false, error_messages.subset(a, b)
+end
+
 function is_subset_of(
 	a--[[#: TBaseType]],
 	b--[[#: TBaseType]],
@@ -562,7 +607,7 @@ function is_subset_of(
 	if b.Type == "any" then return true end
 
 	if a.Type == "number" then
-		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
+		if b.Type == "union" then return is_subset_of_member(a, b, visited) end
 
 		if b.Type == "range" then
 			if a.Data and a.Data >= b:GetMin() and a.Data <= b:GetMax() then
@@ -588,7 +633,7 @@ function is_subset_of(
 	end
 
 	if a.Type == "string" then
-		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
+		if b.Type == "union" then return is_subset_of_member(a, b, visited) end
 
 		if b.Type ~= "string" then return false, error_messages.subset(a, b) end
 
@@ -612,7 +657,7 @@ function is_subset_of(
 
 	if a.Type == "symbol" then
 		if b.Type == "union" then
-			local ok, reason = b:IsTargetSubsetOfChild(a, visited)
+			local ok, reason = is_subset_of_member(a, b, visited)
 
 			if not ok and a:IsNil() and shared.IsNilUnchecked() then return true end
 
@@ -796,31 +841,7 @@ function is_subset_of(
 
 			return true, "all is equal"
 		elseif b.Type == "union" then
-			local closest--[[#: Reason | nil]]
-			local closest_depth = 1
-
-			for _, obj in ipairs(b.Data) do
-				local ok, err = shared.IsSubsetOf(a, obj, visited)
-
-				if ok then return true, "a is subset of one in the union" end
-
-				-- the member that failed deepest is the one it nearly was, the others only say that they differ
-				if not error_messages.quiet then
-					local depth = error_messages.ReasonDepth(err)
-
-					if depth > closest_depth then
-						-- only a reason has a depth
-						closest = err--[[# as Reason]]
-						closest_depth = depth
-					end
-				end
-			end
-
-			if closest then
-				return false, error_messages.because(error_messages.subset(a, b), closest)
-			end
-
-			return false, error_messages.subset(a, b)
+			return is_subset_of_member(a, b, visited)
 		end
 
 		return false, error_messages.subset(a, b)
@@ -837,7 +858,7 @@ function is_subset_of(
 			if t and t.Type == "any" and #a:GetData() == 0 then return true end
 		end
 
-		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
+		if b.Type == "union" then return is_subset_of_member(a, b, visited) end
 
 		do
 			local t = a:GetWithNumber(1)
@@ -917,83 +938,24 @@ function is_subset_of(
 			end
 		end
 
-		-- a deferred member is the members of what it refers to, which are each looked for in the target
-		local b_data = b.Type == "union" and b:GetResolvedData()
+		-- a deferred member is the members of what it refers to
+		local members = b.Type == "union" and b:GetResolvedData() or nil
 
 		for _, a_val in ipairs(a:GetResolvedData()) do
-			if b_data then
-				a:PushSuppress()
-				local reasons--[[#: List<|Reason | string|> | nil]]
-				-- a literal that the union has is found by its hash
-				local found = b_data[1] ~= nil and
-					a_val.Hash and
-					b.literal_data_cache[a_val.Hash] ~= nil or
-					false
+			a:PushSuppress()
+			local ok, reason
 
-				-- the same table is often in both, and comparing it with the others before it is most of the work
-				if not found then
-					for _, obj in ipairs(b_data) do
-						if obj == a_val then
-							found = true
-
-							break
-						end
-					end
-				end
-
-				if not found then
-					for i, obj in ipairs(b_data) do
-						local ok, reason = shared.IsSubsetOf(a_val, obj, visited)
-
-						if ok then
-							found = true
-
-							break
-						end
-
-						if not error_messages.quiet then
-							reasons = reasons or {}--[[# as List<|Reason | string|>]]
-							reasons[i] = reason
-						end
-					end
-				end
-
-				a:PopSuppress()
-
-				if not found then
-					-- an empty union has nothing that could explain it
-					if not reasons then return false, error_messages.subset(a_val, b) end
-
-					-- members that failed deeper than a plain mismatch are the ones it nearly was, the others say nothing more
-					local deepest = 1
-					local depths = {}
-
-					for i, reason in pairs(reasons) do
-						depths[i] = error_messages.ReasonDepth(reason)
-
-						if depths[i] > deepest then deepest = depths[i] end
-					end
-
-					if deepest > 1 then
-						local closest = {}
-
-						for i, reason in pairs(reasons) do
-							if depths[i] == deepest then closest[#closest + 1] = reason end
-						end
-
-						reasons = closest
-					end
-
-					return false, error_messages.because(error_messages.subset(a_val, b), reasons--[[# as Reason]])
-				end
+			-- a deferred member that is not resolved yet is only found by being the same one
+			if b.Type == "union" then
+				ok, reason = is_subset_of_member(a_val, b, visited, members)
 			else
-				a:PushSuppress()
-				local ok, reason = shared.IsSubsetOf(a_val, b, visited)
-				a:PopSuppress()
+				ok, reason = shared.IsSubsetOf(a_val, b, visited)
+			end
 
-				if not ok then
-					return false, error_messages.because(error_messages.subset(a_val, b), reason)
-				end
+			a:PopSuppress()
+
+			if not ok then
+				return false, error_messages.because(error_messages.subset(a_val, b), reason)
 			end
 		end
 
@@ -1002,7 +964,7 @@ function is_subset_of(
 
 	-- an integer is a cdata and never a number, int64_t and uint64_t are each the integers of their range
 	if a.Type == "integer" then
-		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
+		if b.Type == "union" then return is_subset_of_member(a, b, visited) end
 
 		-- a box of a narrower type, uint8_t(3), is an int64 to everything but tostring
 		if
@@ -1022,7 +984,7 @@ function is_subset_of(
 	end
 
 	if a.Type == "range" then
-		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
+		if b.Type == "union" then return is_subset_of_member(a, b, visited) end
 
 		if b.Type == "number" and not b.Data then return true end
 
@@ -1034,7 +996,7 @@ function is_subset_of(
 	end
 
 	if a.Type == "function" then
-		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
+		if b.Type == "union" then return is_subset_of_member(a, b, visited) end
 
 		if b.Type ~= "function" then return false, error_messages.subset(a, b) end
 

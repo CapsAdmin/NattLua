@@ -4,6 +4,13 @@ local Union = require("nattlua.types.union").Union
 local Tuple = require("nattlua.types.tuple").Tuple
 local cast = require("nattlua.analyzer.cast")
 local shared = require("nattlua.types.shared")
+local error_messages = require("nattlua.error_messages")
+local Table = require("nattlua.types.table").Table
+local LString = require("nattlua.types.string").LString
+local String = require("nattlua.types.string").String
+local Deferred = require("nattlua.types.deferred").Deferred
+local Nil = require("nattlua.types.symbol").Nil
+local False = require("nattlua.types.symbol").False
 
 test("a union should not contain duplicates", function()
 	assert(shared.Equal(Union(cast{"a", "b", "a", "a"}), Union(cast({"a", "b"}))))
@@ -65,7 +72,6 @@ end)
 assert(tostring(Union()) == "|")
 
 test("adding numbers, strings and ranges to a union should not scan the union", function()
-	local LString = require("nattlua.types.string").LString
 	local LNumberRange = require("nattlua.types.range").LNumberRange
 	local equal = shared.Equal
 	local calls = 0
@@ -89,3 +95,53 @@ test("adding numbers, strings and ranges to a union should not scan the union", 
 	assert(ok, err)
 	assert(calls == 0, "shared.Equal was called " .. calls .. " times")
 end)
+
+test("a deferred member that is not resolved yet is a subset of a union that has it too", function()
+	local deferred = Deferred()
+	local a = Union({deferred, Nil()})
+	local b = Union({deferred, False(), Nil()})
+	assert(shared.IsSubsetOf(a, b))
+	assert(shared.IsSubsetOfWithoutReason(a, b))
+	assert(not shared.IsSubsetOf(b, a))
+	assert(not shared.IsSubsetOf(Union({Deferred(), Nil()}), b))
+end)
+
+do
+	local function table_of(fields)
+		local tbl = Table()
+
+		for key, val in pairs(fields) do
+			tbl:Set(LString(key), val)
+		end
+
+		return tbl
+	end
+
+	local function why(a, b)
+		local ok, reason = shared.IsSubsetOf(a, b)
+		assert(not ok)
+		return error_messages.ErrorMessageToString(reason)
+	end
+
+	test("why a type is not one of a union", function()
+		-- the members that are nothing like it are not listed
+		equal(error_messages.ExpandPhrases("\"x\" {mismatch} \"a\" | \"b\"", false), why(LString("x"), Union({LString("a"), LString("b")})))
+		equal(
+			error_messages.ExpandPhrases("string {mismatch} nil | number", false),
+			why(Union({String(), Nil()}), Union({Number(), Nil()}))
+		)
+		-- the one that it nearly was is
+		local circle = table_of({kind = LString("circle"), r = Number()})
+		local rect = table_of({kind = LString("rect"), w = Number()})
+		local wrong = table_of({kind = LString("rect"), w = String()})
+		local shape = Union({circle, rect, Nil()})
+		local reason = why(wrong, shape)
+		assert(reason:find(error_messages.ExpandPhrases("{because} field \"w\" {mismatch} {because} string {mismatch} number", false), nil, true))
+		-- and is said the same way of a member of a union, without repeating it
+		equal(reason, why(Union({wrong, Nil()}), shape))
+		-- the first one when more are as near
+		reason = why(table_of({z = Number()}), Union({table_of({x = Number()}), table_of({y = Number()})}))
+		assert(reason:find(error_messages.ExpandPhrases("{no_key} \"x\"", false), nil, true))
+		assert(not reason:find(error_messages.ExpandPhrases("{no_key} \"y\"", false), nil, true))
+	end)
+end

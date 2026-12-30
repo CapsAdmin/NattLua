@@ -29,7 +29,6 @@ local META = require("nattlua.types.base")()
 --[[#local type TUnion = META.@SelfArgument]]
 --[[#type TUnion.Type = "union"]]
 --[[#type TUnion.literal_data_cache = Map<|string, TBaseType|>]]
---[[#local type { ComparedPairs } = require("nattlua.types.shared")]]
 --[[#type TUnion.tuple_source_union = {union = TUnion, index = number} | false]]
 META.Type = "union"
 META:GetSet("Data", false--[[# as List<|TBaseType|>]])
@@ -512,14 +511,6 @@ function META:GetType(typ--[[#: ref string]])
 	end
 
 	return false
-end
-
-function META:IsTargetSubsetOfChild(target--[[#: TBaseType]], visited--[[#: ComparedPairs | nil]])--[[#: (true, nil) | (false, Reason)]]
-	for _, obj in ipairs(self.Data) do
-		if shared.IsSubsetOf(target, obj, visited) then return true end
-	end
-
-	return false, error_messages.subset(target, self)
 end
 
 function META:Union(union--[[#: TUnion]])

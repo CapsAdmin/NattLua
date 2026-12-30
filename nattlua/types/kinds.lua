@@ -4,6 +4,8 @@
 
 --[[#local type DeclaredTable = import("~/nattlua/types/type_object.lua").TTable]]
 
+--[[#local type DeclaredUnion = import("~/nattlua/types/type_object.lua").TUnion]]
+
 --[[#local type { TTable } = require("nattlua.types.table")]]
 
 --[[#local type { TUnion } = require("nattlua.types.union")]]
@@ -29,6 +31,7 @@
 local kinds = {}
 --[[#type TypeObject = TTable | TUnion | TTuple | TFunction | TNumber | TString | TAny | TSymbol | TRange | TDeferred | TInteger]]
 --[[#type DeclaredTable = TTable]]
+--[[#type DeclaredUnion = TUnion]]
 --[[#type kinds.TypeObject = TypeObject]]
 --[[#type kinds.TTable = TTable]]
 --[[#type kinds.TUnion = TUnion]]
