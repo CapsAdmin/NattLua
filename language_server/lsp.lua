@@ -47,49 +47,6 @@ function lsp.Checkpoint()
 end
 
 local TextDocumentSyncKind = {None = 0, Full = 1, Incremental = 2}
-local SemanticTokenTypes = {
-	-- identifiers or reference
-	"class", -- a class type. maybe META or Meta?
-	"typeParameter", -- local type >foo< = true
-	"parameter", -- function argument: function foo(>a<)
-	"variable", -- a local or global variable.
-	"property", -- a member property, member field, or member variable.
-	"enumMember", -- an enumeration property, constant, or member. uppercase variables and global non tables? local FOO = true ?
-	"event", --  an event property.
-	"function", -- local or global function: local function >foo<
-	"method", --  a member function or method: string.>bar<()
-	"type", -- misc type
-	-- tokens
-	"comment", -- 
-	"string", -- 
-	"keyword", -- 
-	"number", -- 
-	"regexp", -- regular expression literal.
-	"operator", --
-	"decorator", -- decorator syntax, maybe for @Foo in tables, $ and §
-	-- other identifiers or references
-	"namespace", -- namespace, module, or package.
-	"enum", -- 
-	"interface", --
-	"struct", -- 
-	"decorator", -- decorators and annotations.
-	"macro", --  a macro.
-	"label", --  a label. ??
-}
-local SemanticTokenModifiers = {
-	"declaration", -- For declarations of symbols.
-	"definition", -- For definitions of symbols, for example, in header files.
-	"readonly", -- For readonly variables and member fields (constants).
-	"static", -- For class members (static members).
-	"private", -- For class members (static members).
-	"deprecated", -- For symbols that should no longer be used.
-	"abstract", -- For types and member functions that are abstract.
-	"async", -- For functions that are marked async.
-	"modification", -- For variable references where the variable is assigned to.
-	"documentation", -- For occurrences of symbols in documentation.
-	"defaultLibrary", -- For symbols that are part of the standard library.
-}
-
 -- the range of what SubPosToLineChar gives, with the characters counted the way an editor counts them
 local function range_of_data(code--[[#: Code]], data--[[#: LineRange]])--[[#: LspRange]]
 	local text = code:GetString()
@@ -591,8 +548,8 @@ lsp.methods["initialize"] = function(params--[[#: Params]])
 			},
 			semanticTokensProvider = {
 				legend = {
-					tokenTypes = SemanticTokenTypes,
-					tokenModifiers = SemanticTokenModifiers,
+					tokenTypes = token_info.SemanticTokenTypes,
+					tokenModifiers = token_info.SemanticTokenModifiers,
 				},
 				full = {delta = true},
 				range = false,
