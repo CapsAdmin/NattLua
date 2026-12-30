@@ -269,8 +269,7 @@ do
 		end
 	end
 
-	-- node is any as the fields that are read depend on what kind it is
-	walk = function(node--[[#: any]], scope--[[#: ref Scope]], found--[[#: ref Found]])--[[#: nil]]
+	walk = function(node--[[#: Node]], scope--[[#: ref Scope]], found--[[#: ref Found]])--[[#: nil]]
 		local kind = node.Type
 
 		if node.environment == "typesystem" or typesystem_functions[kind] then return end
@@ -330,20 +329,27 @@ do
 			for _, block in ipairs(node.statements) do
 				walk_list(block, new_scope(scope, scope.function_node), found)
 			end
-		elseif node.identifiers and node.statements then
-			local is_loop = kind == "statement_generic_for" or kind == "statement_numeric_for"
+		elseif kind == "statement_generic_for" or kind == "statement_numeric_for" then
+			walk_list(node.expressions, scope, found)
+			local inner = new_scope(scope, scope.function_node)
 
-			if is_loop then
-				walk_list(node.expressions, scope, found)
-			else
-				if kind == "statement_local_function" then
-					declare(scope, node:GetToken("identifier"):GetValueString(), false, node)
-				end
-
-				table_insert(get_info(found, scope.function_node).functions, node)
+			for _, identifier in ipairs(node.identifiers) do
+				declare(inner, identifier.value:GetValueString(), false)
 			end
 
-			local inner = new_scope(scope, is_loop and scope.function_node or node)
+			walk_list(node.statements, inner, found)
+		elseif
+			kind == "expression_function" or
+			kind == "expression_short_function" or
+			kind == "statement_function" or
+			kind == "statement_local_function"
+		then
+			if kind == "statement_local_function" then
+				declare(scope, node:GetToken("identifier"):GetValueString(), false, node)
+			end
+
+			table_insert(get_info(found, scope.function_node).functions, node)
+			local inner = new_scope(scope, node)
 
 			if node.self_call then declare(inner, "self", false) end
 
@@ -352,16 +358,19 @@ do
 			end
 
 			walk_list(node.statements, inner, found)
-		elseif node.statements then
-			-- the condition of a repeat sees the locals of its body
+		elseif
+			kind == "statement_do" or
+			kind == "statement_while" or
+			kind == "statement_repeat" or
+			kind == "statement_root"
+		then
 			local inner = new_scope(scope, scope.function_node)
 
-			if node.expression and kind ~= "statement_repeat" then
-				walk(node.expression, scope, found)
-			end
+			if kind == "statement_while" then walk(node.expression, scope, found) end
 
 			walk_list(node.statements, inner, found)
 
+			-- the condition of a repeat sees the locals of its body
 			if kind == "statement_repeat" then walk(node.expression, inner, found) end
 		else
 			if kind == "expression_postfix_call" and node.expressions[1] and is_table_insert(node.left, scope) then
@@ -369,7 +378,8 @@ do
 			end
 
 			for _, field in ipairs(expression_fields) do
-				local child = node[field]
+				-- which kinds of nodes have it is not told apart
+				local child = (node--[[# as any]])[field]
 
 				if type(child) == "table" then
 					if child.code_start then
