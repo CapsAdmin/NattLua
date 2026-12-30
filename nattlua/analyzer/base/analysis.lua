@@ -8,7 +8,6 @@
 local assert = _G.assert
 local ipairs = ipairs
 local debug = debug
-local io = io
 local control_flow = require("nattlua.analyzer.control_flow")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
@@ -20,7 +19,7 @@ local Nil = require("nattlua.types.symbol").Nil
 local Union = require("nattlua.types.union").Union
 local Any = require("nattlua.types.any").Any
 local context = require("nattlua.analyzer.context")
-local path_util = require("nattlua.other.path")
+local source_file = require("nattlua.other.source_file")
 local table = _G.table
 local table_insert = table.insert
 local math = _G.math
@@ -275,32 +274,6 @@ do
 	end
 end
 
-local function read_file(self--[[#: Analyzer]], path--[[#: string]])
-	path = path_util.Resolve(
-		path,
-		self.config.root_directory,
-		self.config.working_directory,
-		self.config.file_path
-	)
-
-	if self.config.pre_read_file then
-		local code = self.config.pre_read_file(self, path)
-
-		if code then return code end
-	end
-
-	local f = assert(io.open(path, "rb"))
-	-- a directory can be opened and not read
-	local code, err = f:read("*a")
-	f:close()
-
-	if not code then error(path .. ": " .. tostring(err), 0) end
-
-	if self.config.on_read_file then self.config.on_read_file(self, path, code) end
-
-	return code
-end
-
 function analysis.ParseFile(self--[[#: Analyzer]], path--[[#: string]])
 	self.parsed_paths[path] = true
 	local imported = self.compiler and self.compiler.SyntaxTree and self.compiler.SyntaxTree.imported
@@ -317,7 +290,7 @@ function analysis.ParseFile(self--[[#: Analyzer]], path--[[#: string]])
 	-- an if that is true in one and false in another is not constant
 	if self.parsed_files[path] then return self.parsed_files[path] end
 
-	local code = read_file(self, path)
+	local code = source_file.Read(self, self.config, path)
 	local compiler = require("nattlua.compiler").New(
 		code,
 		"@" .. path,

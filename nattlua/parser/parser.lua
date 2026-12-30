@@ -5,7 +5,7 @@
 --ANALYZE
 local Code = require("nattlua.code").New
 local Lexer = require("nattlua.lexer.lexer").New
-local path_util = require("nattlua.other.path")
+local source_file = require("nattlua.other.source_file")
 local math = _G.math
 local math_huge = math.huge
 local table_insert = _G.table.insert
@@ -14,7 +14,6 @@ local pcall = _G.pcall
 local xpcall = _G.xpcall
 local assert = _G.assert
 local debug = _G.debug
-local io = _G.io
 
 --[[#local type { Token, TokenType } = import("~/nattlua/lexer/token.lua")]]
 
@@ -401,39 +400,13 @@ function META:ParseString(str--[[#: string]], config--[[#: nil | ParserConfig]])
 	return node
 end
 
-local function read_file(self--[[#: META.@SelfArgument]], path--[[#: string]])
-	path = path_util.Resolve(
-		path,
-		self.config.root_directory,
-		self.config.working_directory,
-		self.config.file_path
-	)
-
-	if self.config.pre_read_file then
-		local code = self.config.pre_read_file(self, path)
-
-		if code then return code end
-	end
-
-	local f = assert(io.open(path, "rb"))
-	-- a directory can be opened and not read
-	local code, err = f:read("*a")
-	f:close()
-
-	if not code then error(path .. ": " .. tostring(err), 0) end
-
-	if self.config.on_read_file then self.config.on_read_file(self, path, code) end
-
-	return code
-end
-
 local function format_parse_file_error(path--[[#: string]], err--[[#: string | nil]])
 	err = err == nil and "parser returned no error details" or tostring(err)
 	return err .. " path: " .. tostring(path)
 end
 
 function META:ParseFile(path--[[#: string]], config--[[#: nil | ParserConfig]])--[[#: (nil, string) | (RootNode, nil)]]
-	local ok, code = pcall(read_file, self, path)
+	local ok, code = pcall(source_file.Read, self, self.config, path)
 
 	if not ok then return nil, format_parse_file_error(path, code) end
 
