@@ -460,6 +460,69 @@ end
 
 local ReadNumberAnnotations = string_reader(runtime_syntax:GetNumberAnnotations(), true, true)
 
+local function is_binary_digit(c--[[#: number]])--[[#: boolean]]
+	return c == B("0") or c == B("1")
+end
+
+-- the digits of a number, up to what ends it. What is after the exponent character is said to be of the exponent name
+local function read_digits(
+	self--[[#: Lexer]],
+	is_digit--[[#: function=(number)>(boolean)]],
+	can_have_dot--[[#: boolean]],
+	exponent_lower--[[#: string]],
+	exponent_upper--[[#: string]],
+	exponent_name--[[#: string]],
+	malformed--[[#: string]]
+)--[[#: "number" | false]]
+	for _ = self:GetPosition(), self:GetLength() do
+		if self:GetPosition() > self:GetLength() then break end
+
+		while self:IsString("_") do
+			self:Advance(1)
+
+			if self:GetPosition() > self:GetLength() then break end
+		end
+
+		if self:GetPosition() > self:GetLength() then break end
+
+		if can_have_dot and self:IsString(".") then
+			-- 22..66 would be a number range
+			-- so we have to return 22 only
+			if self:IsStringOffset(".", 1) then break end
+
+			can_have_dot = false
+			self:Advance(1)
+		end
+
+		if is_digit(self:PeekByte()) then
+			self:Advance(1)
+		else
+			if IsSpace(self:PeekByte()) or IsSymbol(self:PeekByte()) then break end
+
+			if self:IsString(exponent_lower) or self:IsString(exponent_upper) then
+				if self:ReadNumberPowExponent(exponent_name) then break end
+			end
+
+			local what = ReadNumberAnnotations(self)
+
+			if what then
+				self:Advance(#what)
+
+				break
+			end
+
+			self:Error(
+				malformed:format(string.char(self:PeekByte())),
+				self:GetPosition() - 1,
+				self:GetPosition()
+			)
+			return false
+		end
+	end
+
+	return "number"
+end
+
 function META:ReadHexNumber()
 	if
 		not self:IsString("0") or
@@ -472,55 +535,7 @@ function META:ReadHexNumber()
 	end
 
 	self:Advance(2)
-	local has_dot = false
-
-	for _ = self:GetPosition(), self:GetLength() do
-		if self:GetPosition() > self:GetLength() then break end
-
-		while self:IsString("_") do
-			self:Advance(1)
-
-			if self:GetPosition() > self:GetLength() then break end
-		end
-
-		if self:GetPosition() > self:GetLength() then break end
-
-		if not has_dot and self:IsString(".") then
-			-- 22..66 would be a number range
-			-- so we have to return 22 only
-			if self:IsStringOffset(".", 1) then break end
-
-			has_dot = true
-			self:Advance(1)
-		end
-
-		if IsHex(self:PeekByte()) then
-			self:Advance(1)
-		else
-			if IsSpace(self:PeekByte()) or IsSymbol(self:PeekByte()) then break end
-
-			if self:IsString("p") or self:IsString("P") then
-				if self:ReadNumberPowExponent("pow") then break end
-			end
-
-			local what = ReadNumberAnnotations(self)
-
-			if what then
-				self:Advance(#what)
-
-				break
-			end
-
-			self:Error(
-				"malformed hex number, got " .. string.char(self:PeekByte()),
-				self:GetPosition() - 1,
-				self:GetPosition()
-			)
-			return false
-		end
-	end
-
-	return "number"
+	return read_digits(self, IsHex, true, "p", "P", "pow", "malformed hex number, got %s")
 end
 
 function META:ReadBinaryNumber()
@@ -536,45 +551,15 @@ function META:ReadBinaryNumber()
 
 	-- skip past 0b
 	self:Advance(2)
-
-	for _ = self:GetPosition(), self:GetLength() do
-		if self:GetPosition() > self:GetLength() then break end
-
-		while self:IsString("_") do
-			self:Advance(1)
-
-			if self:GetPosition() > self:GetLength() then break end
-		end
-
-		if self:GetPosition() > self:GetLength() then break end
-
-		if self:IsString("1") or self:IsString("0") then
-			self:Advance(1)
-		else
-			if IsSpace(self:PeekByte()) or IsSymbol(self:PeekByte()) then break end
-
-			if self:IsString("e") or self:IsString("E") then
-				if self:ReadNumberPowExponent("exponent") then break end
-			end
-
-			local what = ReadNumberAnnotations(self)
-
-			if what then
-				self:Advance(#what)
-
-				break
-			end
-
-			self:Error(
-				"malformed binary number, got " .. string.char(self:PeekByte()),
-				self:GetPosition() - 1,
-				self:GetPosition()
-			)
-			return false
-		end
-	end
-
-	return "number"
+	return read_digits(
+		self,
+		is_binary_digit,
+		false,
+		"e",
+		"E",
+		"exponent",
+		"malformed binary number, got %s"
+	)
 end
 
 function META:ReadDecimalNumber()
@@ -590,60 +575,19 @@ function META:ReadDecimalNumber()
 
 	-- if we start with a dot
 	-- .0
-	local has_dot = false
+	local has_dot = self:IsString(".")
 
-	if self:IsString(".") then
-		has_dot = true
-		self:Advance(1)
-	end
+	if has_dot then self:Advance(1) end
 
-	for _ = self:GetPosition(), self:GetLength() do
-		if self:GetPosition() > self:GetLength() then break end
-
-		while self:IsString("_") do
-			self:Advance(1)
-
-			if self:GetPosition() > self:GetLength() then break end
-		end
-
-		if self:GetPosition() > self:GetLength() then break end
-
-		if not has_dot and self:IsString(".") then
-			-- 22..66 would be a number range
-			-- so we have to return 22 only
-			if self:IsStringOffset(".", 1) then break end
-
-			has_dot = true
-			self:Advance(1)
-		end
-
-		if IsNumber(self:PeekByte()) then
-			self:Advance(1)
-		else
-			if IsSpace(self:PeekByte()) or IsSymbol(self:PeekByte()) then break end
-
-			if self:IsString("e") or self:IsString("E") then
-				if self:ReadNumberPowExponent("exponent") then break end
-			end
-
-			local what = ReadNumberAnnotations(self)
-
-			if what then
-				self:Advance(#what)
-
-				break
-			end
-
-			self:Error(
-				"malformed number, got " .. string.char(self:PeekByte()) .. " in decimal notation",
-				self:GetPosition() - 1,
-				self:GetPosition()
-			)
-			return false
-		end
-	end
-
-	return "number"
+	return read_digits(
+		self,
+		IsNumber,
+		not has_dot,
+		"e",
+		"E",
+		"exponent",
+		"malformed number, got %s in decimal notation"
+	)
 end
 
 function META:ReadMultilineString()--[[#: TokenReturnType]]
