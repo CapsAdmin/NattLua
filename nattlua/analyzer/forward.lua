@@ -2,6 +2,9 @@
 -- have a mutator, which has mutations in scopes, which have variables. The file that has all of one says what it is, and
 -- what was made with it is that from then on, like TypeObject in type_object.lua
 local forward = {}
+--[[#local type Analyzer = deferred]]
+-- a node of the syntax tree, whose tokens have the node they are in
+--[[#local type Node = deferred]]
 --[[#local type LexicalScope = deferred]]
 --[[#local type VariableMutator = deferred]]
 --[[#local type TableMutator = deferred]]
@@ -17,6 +20,12 @@ local forward = {}
 --[[#local type RefinementPath = deferred]]
 -- what the changes of a field are kept by, which GetHashForMutationTracking gives of its key
 --[[#local type MutationKey = deferred]]
+-- what the analyzer is given the code by, and what it keeps of how well the code is typed, as compiler.lua and
+-- type_report.lua require what requires the analyzer
+--[[#local type Compiler = deferred]]
+--[[#local type TypeReport = deferred]]
+--[[#type forward.Analyzer = Analyzer]]
+--[[#type forward.Node = Node]]
 --[[#type forward.LexicalScope = LexicalScope]]
 --[[#type forward.VariableMutator = VariableMutator]]
 --[[#type forward.TableMutator = TableMutator]]
@@ -26,4 +35,6 @@ local forward = {}
 --[[#type forward.Narrowing = Narrowing]]
 --[[#type forward.RefinementPath = RefinementPath]]
 --[[#type forward.MutationKey = MutationKey]]
+--[[#type forward.Compiler = Compiler]]
+--[[#type forward.TypeReport = TypeReport]]
 return forward

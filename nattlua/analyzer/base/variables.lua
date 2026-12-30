@@ -40,6 +40,11 @@ function variables.CreateLocalValue(
 		existing and
 		existing:IsImmutable() and
 		existing.statement and
+		(
+			existing.statement.Type == "statement_local_assignment" or
+			existing.statement.Type == "statement_local_function"
+		)
+		and
 		existing.statement:GetToken("const")
 	then
 		error_handling.Error(self, error_messages.const_redeclaration(key))

@@ -4,7 +4,7 @@
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 -- what is known of a branch of an if, the conditions are analyzed before any of the branches
 --[[#local type Block = {
-	statements = any,
+	statements = List<|Node|>,
 	obj = TypeObject,
 	is_else = boolean | nil,
 	scope = LexicalScope | nil,

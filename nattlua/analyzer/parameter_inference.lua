@@ -199,12 +199,12 @@ function M.New(analyzer--[[#: Analyzer]])
 	local uses = {}--[[# as Map<|Node, List<|Node|>|>]]
 
 	for key, types in pairs(analyzer.node_types) do
-		if key.parent and key.type then
+		if key.is_token and key.parent then
 			for _, obj in ipairs(types.Type and {types} or types) do
 				if obj.Type == "upvalue" then
 					local declaration = obj:GetParameterNode() or obj:GetIdentifier()
 
-					if declaration and key.parent ~= declaration then
+					if declaration and not declaration.is_token and key.parent ~= declaration then
 						local list = uses[declaration] or {}
 						uses[declaration] = list
 						local found = false

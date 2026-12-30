@@ -7,7 +7,7 @@
 
 --[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 
---[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Analyzer, ScopeHelper } = import("~/nattlua/analyzer/meta.lua")]]
 
 local tonumber = tonumber
 local ipairs = ipairs
@@ -151,14 +151,14 @@ do
 	do
 		local scope_meta = {}
 
-		function scope_meta.__index(self--[[#: any]], key--[[#: string]])
+		function scope_meta.__index(self--[[#: ScopeHelper]], key--[[#: string]])
 			current_environment.PushAnalyzerEnvironment(self.analyzer, self.env)
 			local val = variables.GetLocalOrGlobalValue(self.analyzer, LString(key), self.scope)
 			current_environment.PopAnalyzerEnvironment(self.analyzer)
 			return val
 		end
 
-		function scope_meta.__newindex(self--[[#: any]], key--[[#: string]], val--[[#: TypeObject]])
+		function scope_meta.__newindex(self--[[#: ScopeHelper]], key--[[#: string]], val--[[#: TypeObject]])
 			current_environment.PushAnalyzerEnvironment(self.analyzer, self.env)
 			variables.SetLocalOrGlobalValue(self.analyzer, LString(key), val, self.scope)
 			current_environment.PopAnalyzerEnvironment(self.analyzer)
@@ -227,9 +227,10 @@ do
 		if not node then return end
 
 		local start, stop = node:GetStartStop()
-		local info = self.compiler:GetCode():SubPosToLineChar(start, stop)
+		local code = assert(self.compiler):GetCode()
+		local info = code:SubPosToLineChar(start, stop)
 		return {
-			source = self.compiler:GetCode():GetName(),
+			source = code:GetName(),
 			line = info.line_start,
 			col = info.character_start,
 			start = start,
@@ -248,8 +249,9 @@ do
 				local start, stop = v.call_node:GetStartStop()
 
 				if start and stop then
-					local part = self.compiler:GetCode():BuildSourceCodePointMessage("", start, stop, 1)
-					table.insert(out, part .. "#" .. tostring(i) .. ": " .. self.compiler:GetCode():GetName())
+					local code = assert(self.compiler):GetCode()
+					local part = code:BuildSourceCodePointMessage("", start, stop, 1)
+					table.insert(out, part .. "#" .. tostring(i) .. ": " .. code:GetName())
 				end
 			end
 		end

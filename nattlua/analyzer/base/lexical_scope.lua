@@ -2,7 +2,7 @@
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { TFunction } = import("~/nattlua/types/function.lua")]]
 --[[#local type { Node, NodeKind } = import("~/nattlua/parser/node.lua")]]
---[[#local type { MutatorSnapshot, IfExecution, MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { Analyzer, MutatorSnapshot, IfExecution, MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 local ipairs = ipairs
 local pairs = _G.pairs
 local error = error
@@ -37,8 +37,7 @@ local META = class.CreateTemplate("lexical_scope")
 	returns = false | List<|{node = Node, types = List<|TypeObject|>}|>,
 	statement = false | Node,
 	node = false | Node,
-	-- it is made of scopes and can't be imported here
-	analyzer = any,
+	analyzer = false | Analyzer,
 	missing_return = boolean,
 	-- the scopes that threw an error out of this function
 	lua_silent_error = false | List<|self|>,
@@ -86,19 +85,19 @@ local META = class.CreateTemplate("lexical_scope")
 --[[#type LexicalScope = META.LexicalScope]]
 
 do
-	function META:IsUncertain()
+	function META:IsUncertain()--[[#: boolean]]
 		return self:IsTruthy() and self:IsFalsy()
 	end
 
-	function META:IsCertain()
+	function META:IsCertain()--[[#: boolean]]
 		return not self:IsUncertain()
 	end
 
-	function META:IsCertainlyFalse()
+	function META:IsCertainlyFalse()--[[#: boolean]]
 		return self:IsFalsy() and not self:IsTruthy()
 	end
 
-	function META:IsCertainlyTrue()
+	function META:IsCertainlyTrue()--[[#: boolean]]
 		return self:IsTruthy() and not self:IsFalsy()
 	end
 
@@ -383,7 +382,7 @@ end
 
 do
 	-- the analyzer tells what the node was last analyzed as, which is the function that is called
-	function META:MakeFunctionScope(node--[[#: Node]], analyzer--[[#: any]])
+	function META:MakeFunctionScope(node--[[#: Node]], analyzer--[[#: Analyzer]])
 		self.returns = {}
 		self.node = node
 		self.analyzer = analyzer
@@ -391,10 +390,10 @@ do
 
 	-- what the node of the function scope was last analyzed as, see node_results.GetLastAssociatedType. That file is
 	-- not required here, what it imports imports this file
-	function META:GetAnalyzedFunction()--[[#: TypeObject | nil]]
+	function META:GetAnalyzedFunction()--[[#: TypeObject | TUpvalue | nil]]
 		if not self.node then return nil end
 
-		local types = self.analyzer.node_types[self.node]
+		local types = assert(self.analyzer).node_types[self.node]
 
 		if not types or types.Type then return types end
 

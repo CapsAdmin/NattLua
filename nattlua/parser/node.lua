@@ -71,7 +71,7 @@ local class = require("nattlua.other.class")
 local META = class.CreateTemplate("node")
 --[[#type META.@Name = "Node"]]
 -- a node is one of the kinds of nodes, which are made from the constructors in all_nodes below
---[[#local type Node = deferred]]
+--[[#local type { Node } = import("~/nattlua/analyzer/forward.lua")]]
 -- what the methods read of a node. What else a node has is told by its kind, see KindsOf
 --[[#type META.@SelfArgument = {
 	@Name = "Node",
@@ -2222,7 +2222,7 @@ do
 	end
 end
 
-function META:__tostring()
+function META:__tostring()--[[#: string]]
 	local str = "[" .. self.Type
 	-- a token or a node, which not every kind of expression has
 	local value = self.value

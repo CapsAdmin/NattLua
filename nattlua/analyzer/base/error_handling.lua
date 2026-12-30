@@ -2,6 +2,8 @@
 
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 
+--[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
+
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
 
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
@@ -452,7 +454,7 @@ function error_handling.GetDiagnostics(self--[[#: Analyzer]])--[[#: Analyzer.dia
 	return self.diagnostics
 end
 
-function error_handling.ConstantIfExpressionWarning(self--[[#: Analyzer]], msg--[[#: Reason | string | nil]], extra_key--[[#: any]])--[[#: nil]]
+function error_handling.ConstantIfExpressionWarning(self--[[#: Analyzer]], msg--[[#: Reason | string | nil]], extra_key--[[#: Node | Token | nil]])--[[#: nil]]
 	local node = analyzer_state.GetCurrentExpression(self) or
 		analyzer_state.GetCurrentStatement(self)
 	assert(node)
@@ -505,7 +507,7 @@ function error_handling.ReportUnusedUpvalues(self--[[#: Analyzer]], custom_scope
 		if name ~= "_" then
 			local identifier = upvalue:GetIdentifier()
 
-			if identifier and type(identifier) == "table" and identifier.GetStartStop then
+			if identifier and not identifier.is_token then
 				error_handling.Warning(self, name .. " is never used", identifier)
 			end
 		end

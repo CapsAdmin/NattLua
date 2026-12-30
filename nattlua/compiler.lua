@@ -1,5 +1,6 @@
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Compiler } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { Code } = import("~/nattlua/code.lua")]]
 --[[#local type { TTable } = import("~/nattlua/types/table.lua")]]
@@ -63,7 +64,8 @@ local NATTLUA_MARKDOWN_OUTPUT = _G.NATTLUA_MARKDOWN_OUTPUT--[[# as boolean | nil
 	-- what follows the first syntax error is mostly caused by it
 	reported_syntax_error = boolean,
 }]]
---[[#type META.Compiler = META.@SelfArgument]]
+--[[#type Compiler = META.@SelfArgument]]
+--[[#type META.Compiler = Compiler]]
 
 function META:GetCode()
 	return self.Code

@@ -1,4 +1,5 @@
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { TypeReport } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 -- What the analysis of a program says of how well it is typed, when the config asks for it (type_report): the casts
@@ -8,12 +9,13 @@ local shared = require("nattlua.types.shared")
 local LString = require("nattlua.types.string").LString
 local ipairs = _G.ipairs
 local pairs = _G.pairs
+local assert = _G.assert
 local tostring = _G.tostring
 local table = _G.table
 local math = _G.math
 local string = _G.string
 --[[#local type CastKind = "any" | "from any" | "narrowing" | "widening" | "unrelated" | "nothing"]]
---[[#local type Report = {
+--[[#type TypeReport = {
 	-- what each cast did each time it was analyzed
 	casts = Map<|Node, Map<|CastKind, number|>|>,
 	-- how many times an expression was analyzed and how many of them it was any
@@ -25,7 +27,7 @@ local string = _G.string
 }]]
 local M = {}
 
-function M.New()--[[#: Report]]
+function M.New()--[[#: TypeReport]]
 	return {
 		casts = {},
 		expressions = {},
@@ -85,7 +87,7 @@ local function type_name(obj--[[#: TypeObject]])--[[#: string]]
 	return obj.Type
 end
 
-local function where_any_comes_from(analyzer--[[#: Analyzer]], report--[[#: Report]], node--[[#: Node]])--[[#: {kind = string, source = string} | false]]
+local function where_any_comes_from(analyzer--[[#: Analyzer]], report--[[#: TypeReport]], node--[[#: Node]])--[[#: {kind = string, source = string} | false]]
 	if node:IsExpression() and node:GetToken("as") then
 		return {kind = "cast to any", source = location(node)}
 	end
@@ -147,7 +149,7 @@ end
 
 -- called with what an expression was before a cast of it and what it is
 function M.Record(analyzer--[[#: Analyzer]], node--[[#: Node]], before--[[#: TypeObject]], obj--[[#: TypeObject]])
-	local report = analyzer.type_report--[[# as Report]]
+	local report = assert(analyzer.type_report)
 
 	if node:IsExpression() and node:GetToken("as") and node.type_expression then
 		local counts = report.casts[node] or {}
@@ -210,7 +212,7 @@ do
 		return list
 	end
 
-	function M.Print(report--[[#: Report]], write--[[#: function=(string)>()]], limit--[[#: number]])
+	function M.Print(report--[[#: TypeReport]], write--[[#: function=(string)>()]], limit--[[#: number]])
 		local casts_by_kind = {}--[[# as Map<|CastKind, number|>]]
 		local casts_by_file = {}--[[# as Map<|string, number|>]]
 		local listed = {}--[[# as Map<|CastKind, List<|string|>|>]]

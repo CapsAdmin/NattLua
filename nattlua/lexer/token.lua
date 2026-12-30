@@ -14,6 +14,7 @@ local assert = _G.assert
 -- fake is the type of tokens that the language server makes for the parts of a string it shows as code
 --[[#type META.TokenType = "analyzer_debug_code" | "parser_debug_code" | "letter" | "string" | "number" | "symbol" | "end_of_file" | "shebang" | "unknown" | "fake" | META.TokenWhitespaceType]]
 --[[#local type Token = deferred]]
+--[[#local type { Node } = import("~/nattlua/analyzer/forward.lua")]]
 -- what the parser and the analyzer tell of a token later, and what the ffi definitions' c parser tells of it
 --[[#local type TokenFields = {
 	type = META.TokenType,
@@ -22,8 +23,7 @@ local assert = _G.assert
 	stop = number,
 	string_value = nil | string,
 	whitespace = nil | List<|Token|>,
-	-- the node, which can't be imported as it imports the token
-	parent = nil | any,
+	parent = nil | false | Node,
 	c_keyword = nil | true,
 	unexpanded_form = nil | Token,
 }]]

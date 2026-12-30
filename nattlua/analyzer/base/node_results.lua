@@ -13,6 +13,7 @@
 -- what an analyzer found out about the nodes and tokens it analyzed. It is kept by the analyzer and not on the
 -- nodes, so a syntax tree is the same data whatever analyzed it, and nodes that are shared between analyses (the
 -- ones of the base environment) do not keep what each of them found
+local ipairs = _G.ipairs
 local setmetatable = _G.setmetatable
 local assert = _G.assert
 local node_results = {}
@@ -23,12 +24,13 @@ do
 	local NAN_TYPE = {}
 	local ANY_TYPE = {}
 	local SETS_FROM = 8
+	--[[#local type TypeKey = string | number | TypeObject | TUpvalue | {Type = "true" | "false" | "nil"} | {}]]
 	-- the types of a long list by their key, which a short list is searched for instead
-	local sets = setmetatable({}--[[# as Map<|List<|any|>, Map<|any, true|>|>]], {__mode = "k"})
+	local sets = setmetatable({}--[[# as Map<|List<|TypeObject | TUpvalue|>, Map<|TypeKey, true|>|>]], {__mode = "k"})
 	local no_types = {}
 
 	-- a type is associated once: literals by their value, others by themselves
-	local function type_key(obj--[[#: TypeObject | TUpvalue]])
+	local function type_key(obj--[[#: TypeObject | TUpvalue]])--[[#: TypeKey]]
 		if obj.Type == "symbol" then
 			return obj.Data
 		elseif obj.Type == "string" then
@@ -71,8 +73,8 @@ do
 		local len = #types
 
 		if len < SETS_FROM then
-			for i = 1, len do
-				if type_key(types[i]) == key then return end
+			for _, other in ipairs(types) do
+				if type_key(other) == key then return end
 			end
 
 			types[len + 1] = obj
@@ -80,8 +82,8 @@ do
 			if len + 1 == SETS_FROM then
 				local set = {}
 
-				for i = 1, SETS_FROM do
-					set[type_key(types[i])] = true
+				for _, other in ipairs(types) do
+					set[type_key(other)] = true
 				end
 
 				sets[types] = set
