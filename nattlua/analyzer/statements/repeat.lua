@@ -152,7 +152,7 @@ return {
 
 		-- the loop is left when its condition is true, when there is no break in it
 		if refined and not has_break(statement.statements) then
-			self.narrowing:ApplyCondition(self, refined, "after repeat", true, true)
+			self.narrowing:ApplyCondition(self, refined, true, "after")
 		end
 	end,
 }

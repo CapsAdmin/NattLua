@@ -71,14 +71,13 @@ local Boolean = require("nattlua.types.union").Boolean
 	-- what each variable and field was read as, false when it is not known
 	variables = Map<|TUpvalue, TypeObject | false|>,
 	fields = Map<|TypeObject, Map<|MutationKey, TypeObject | false|>|>,
-	modeled = boolean,
-	reasons = nil | Map<|string, number|>,
 	-- what the analysis gave of an expression in the condition that is not a path or a constant
-	value = nil | function=(Analyzer, Node)>(TypeObject | nil),
+	value = function=(Analyzer, Node)>(TypeObject | nil),
 	-- what the names in the body of a function a call is refined with are, see call
-	bindings = nil | Map<|string, Path | TypeObject|>,
-	depth = nil | number,
-	aliases = nil | Map<|TUpvalue | TTable, Alias|>,
+	bindings = false | Map<|string, Path | TypeObject|>,
+	-- how many calls that is in
+	depth = number,
+	aliases = Map<|TUpvalue | TTable, Alias|>,
 }]]
 local M = {}
 --[[#type M.Path = Path]]
@@ -87,7 +86,6 @@ local M = {}
 --[[#type M.Alias = Alias]]
 -- the most refinements that are kept as the ones a refinement is one of
 local MAX_WORLDS = 16
-local given_argument
 
 M.MAX_WORLDS = MAX_WORLDS
 
@@ -186,7 +184,7 @@ end
 function M.PathOf(
 	analyzer--[[#: Analyzer]],
 	node--[[#: Node]],
-	bindings--[[#: nil | Map<|string, Path | TypeObject|>]],
+	bindings--[[#: false | nil | Map<|string, Path | TypeObject|>]],
 	value--[[#: nil | function=(Analyzer, Node)>(TypeObject | nil)]]
 )--[[#: Path | nil]]
 	-- x as T is what the cast says, not what x is
@@ -308,7 +306,7 @@ end
 local function length_path(
 	analyzer--[[#: Analyzer]],
 	node--[[#: Node]],
-	bindings--[[#: nil | Map<|string, Path | TypeObject|>]],
+	bindings--[[#: false | nil | Map<|string, Path | TypeObject|>]],
 	value--[[#: nil | function=(Analyzer, Node)>(TypeObject | nil)]]
 )--[[#: Path | nil]]
 	if node.Type ~= "expression_prefix_operator" or node.value.sub_type ~= "#" then
@@ -323,7 +321,7 @@ end
 local function last_entry_path(
 	analyzer--[[#: Analyzer]],
 	node--[[#: Node]],
-	bindings--[[#: nil | Map<|string, Path | TypeObject|>]],
+	bindings--[[#: false | nil | Map<|string, Path | TypeObject|>]],
 	value--[[#: nil | function=(Analyzer, Node)>(TypeObject | nil)]]
 )--[[#: Path | nil]]
 	if node.Type ~= "expression_postfix_expression_index" then return nil end
@@ -376,7 +374,7 @@ local function constant_of(ctx--[[#: Context]], node--[[#: Node]])--[[#: TypeObj
 		return nil
 	end
 
-	local value = ctx.value and ctx.value(ctx.analyzer, node)
+	local value = ctx.value(ctx.analyzer, node)
 
 	if
 		value and
@@ -548,7 +546,7 @@ M.Copy = copy
 local function narrow(ctx--[[#: Context]], refinement--[[#: Refinement]], path--[[#: Path]], obj--[[#: TypeObject]])
 	refinement.paths[path] = obj
 	local parent = path.parent
-	local alias = not parent and ctx.aliases and ctx.aliases[path.upvalue]
+	local alias = not parent and ctx.aliases[path.upvalue]
 
 	-- a variable that was given the value of a path is the same value as it
 	if alias and alias.copy_of then M.Narrow(ctx, refinement, alias.copy_of, obj) end
@@ -1118,10 +1116,10 @@ local function type_call_path(analyzer--[[#: Analyzer]], ctx--[[#: Context]], no
 end
 
 -- the argument that a call gives, like attest.equal(x, T) gives x, when the analysis gave it as the value of the call
-function given_argument(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Node]])--[[#: Node | nil]]
+local function given_argument(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Node]])--[[#: Node | nil]]
 	local value_of = ctx.value
 
-	if node.Type ~= "expression_postfix_call" or not value_of or ctx.bindings then return nil end
+	if node.Type ~= "expression_postfix_call" or ctx.bindings then return nil end
 
 	local value = value_of(analyzer, node)
 
@@ -1175,7 +1173,7 @@ local function comparison(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--
 	if literal then return equal_literal(ctx, env, path, literal) end
 
 	-- the path is one of the values that the other side can be, which can be several
-	local value = ctx.value and ctx.value(analyzer, other)
+	local value = ctx.value(analyzer, other)
 
 	if not value then return nil end
 
@@ -1544,10 +1542,10 @@ local function apply_guard(
 end
 
 local function call(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Nodes["expression_postfix_call"] ]], env--[[#: Refinement]])--[[#: (Refinement, Refinement) | nil]]
-	if (ctx.depth or 0) > 8 then return nil end
+	if ctx.depth > 8 then return nil end
 
 	local callee = node.left
-	local func = ctx.value and ctx.value(analyzer, callee)
+	local func = ctx.value(analyzer, callee)
 
 	-- the method that all types of a union have is one function
 	if func and func.Type == "union" then func = func:Simplify() end
@@ -1608,7 +1606,7 @@ local function call(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: N
 	end
 
 	local saved_bindings, saved_depth = ctx.bindings, ctx.depth
-	ctx.bindings, ctx.depth = bindings, (ctx.depth or 0) + 1
+	ctx.bindings, ctx.depth = bindings, ctx.depth + 1
 	local t, f
 
 	if returned then
@@ -1642,83 +1640,23 @@ local function with_alias(ctx--[[#: Context]], refinement--[[#: Refinement]], al
 	if worlds then refinement.worlds = within(refinement.worlds, worlds) end
 end
 
--- why a part of a condition says nothing, counted when the context asks for it (ctx.reasons)
-local function unmodeled_reason(analyzer--[[#: Analyzer]], node--[[#: Node]])--[[#: string]]
-	if node.type_expression then return "cast" end
-
-	if node.Type == "expression_postfix_call" then
-		local callee = node.left
-
-		if callee.Type == "expression_binary_operator" and callee.value.sub_type == ":" then
-			return "method call"
-		end
-
-		return "call"
-	end
-
-	if node.Type == "expression_binary_operator" then
-		local op = node.value.sub_type
-
-		if op == "<" or op == ">" or op == "<=" or op == ">=" then return "relational" end
-
-		if op == "==" or op == "~=" or op == "!=" then
-			for _, side in ipairs({node.left, node.right}) do
-				if side.Type == "expression_postfix_call" then return "comparison with a call" end
-			end
-
-			return "comparison"
-		end
-
-		return "operator " .. tostring(op)
-	end
-
-	if node.Type == "expression_value" and node.value.type == "letter" then return "global" end
-
-	if M.PathOf(analyzer, node) then return "path of cdata or of what is not known" end
-
-	return node.Type
-end
-
-local function unmodeled(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Node]])
-	ctx.modeled = false
-	local reasons = ctx.reasons
-
-	if reasons then
-		local reason = unmodeled_reason(analyzer, node)
-		reasons[reason] = (reasons[reason] or 0) + 1
-	end
-end
-
--- what the value the analysis gave of an expression says of when it is true (t) and false (f), a number is never false.
--- Gives whether it says something
-local function apply_value(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Node]], t--[[#: Refinement]], f--[[#: Refinement]])--[[#: boolean]]
-	local value = ctx.value and not ctx.bindings and ctx.value(analyzer, node)
+-- what the value the analysis gave of an expression says of when it is true (t) and false (f), a number is never false
+local function apply_value(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Node]], t--[[#: Refinement]], f--[[#: Refinement]])
+	local value = not ctx.bindings and ctx.value(analyzer, node)
 
 	if value and value.Type == "tuple" then value = value:GetWithNumber(1) end
 
-	if not value then return false end
+	if not value then return end
 
 	if value:IsCertainlyTrue() then
 		f.unreachable = true
-		return true
 	elseif value:IsCertainlyFalse() then
 		t.unreachable = true
-		return true
 	end
-
-	return false
-end
-
-local function by_value(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]])--[[#: Refinement, Refinement]]
-	local t, f = copy(env), copy(env)
-
-	if not apply_value(analyzer, ctx, node, t, f) then unmodeled(analyzer, ctx, node) end
-
-	return t, f
 end
 
 -- what the condition says when it is true and when it is false, as refinements over env. What is not known of a part
--- of it says nothing, and ctx.modeled is false after it
+-- of it says nothing
 local refine_condition
 
 function M.Refine(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]])--[[#: Refinement, Refinement]]
@@ -1768,8 +1706,6 @@ refine_condition = function(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node
 
 				return f, t
 			end
-
-			return by_value(analyzer, ctx, node, env)
 		elseif op == "<" or op == ">" or op == "<=" or op == ">=" then
 			local t, f = relational(analyzer, ctx, node, env, op)
 
@@ -1782,8 +1718,6 @@ refine_condition = function(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node
 				apply_value(analyzer, ctx, node, t, f)
 				return t, f
 			end
-
-			return by_value(analyzer, ctx, node, env)
 		end
 	end
 
@@ -1843,7 +1777,7 @@ refine_condition = function(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node
 
 			if falsy:IsEmpty() then f.unreachable = true end
 
-			local alias = not path.parent and not ctx.bindings and ctx.aliases and ctx.aliases[path.upvalue]
+			local alias = not path.parent and not ctx.bindings and ctx.aliases[path.upvalue]
 
 			if alias then
 				with_alias(ctx, t, alias.when_true)
@@ -1863,7 +1797,9 @@ refine_condition = function(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node
 		end
 	end
 
-	return by_value(analyzer, ctx, node, env)
+	local t, f = copy(env), copy(env)
+	apply_value(analyzer, ctx, node, t, f)
+	return t, f
 end
 
 -- the sides of comparisons in the expression that are not paths or constants, whose values the analysis gives
@@ -1885,7 +1821,7 @@ function M.CollectValueNodes(analyzer--[[#: Analyzer]], node--[[#: Node]], out--
 			end
 		end
 
-		-- what is not modeled of it is what its value says, see by_value
+		-- what is not known of it is what its value says, see apply_value
 		if op ~= "and" and op ~= "or" then out[node] = false end
 
 		M.CollectValueNodes(analyzer, node.left, out)

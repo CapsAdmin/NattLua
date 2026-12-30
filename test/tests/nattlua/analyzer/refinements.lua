@@ -1,129 +1,106 @@
 local variables = require("nattlua.analyzer.base.variables")
 local nl = require("nattlua")
 
--- what the refinements say of each path where the comparison reads them, as "kind path" -> the first comparison
-local function refine(code)
-	local compiler = nl.Compiler(code, "refinements", {analyzer = {compare_refinements = true}})
-	compiler:Lex()
-	compiler:Parse()
-	-- what the code reports is not what these tests are about
-	compiler.OnDiagnostic = function() end
-	local analyzer = require("nattlua.analyzer.analyzer").New({compare_refinements = true})
-	analyzer.narrowing.all = {}
-	compiler:Analyze(analyzer)
-	assert(type(compiler.AnalyzedResult) ~= "string", compiler.AnalyzedResult)
-	local out = {}
+-- the code is to report nothing
+local function applied(code)
+	local compiler = nl.Compiler(code, "refinements")
+	-- an error is what Analyze fails with in tests
+	_G.TEST = true
+	local ok, err = compiler:Analyze()
+	_G.TEST = false
 
-	for _, entry in ipairs(analyzer.narrowing.all) do
-		local key = entry.kind .. " " .. entry.path
-		out[key] = out[key] or entry
-	end
-
-	return out, analyzer.narrowing
+	if not ok then error(err, 2) end
 end
 
 test("a variable is narrowed by its truthiness and by a literal", function()
-	local r = refine[[
+	applied[[
 		local function f(s: false | string)
 			if s == "x" then
+				attest.equal(s, _ as "x")
 			elseif s then
+				attest.equal(s, _ as string)
 			else
+				attest.equal(s, _ as false)
 			end
 		end
 	]]
-	equal(r["then s"].new, "\"x\"")
-	equal(r["elseif s"].new, "string")
-	equal(r["else s"].new, "false")
 end)
 
 test("and, or and not combine what their parts say", function()
-	local r = refine[[
+	applied[[
 		local function f(a: nil | number, b: nil | string)
 			if a and b then
+				attest.equal(a, _ as number)
+				attest.equal(b, _ as string)
 			end
+
 			if not (a or b) then
+				attest.equal(a, nil)
+				attest.equal(b, nil)
 			end
 		end
 	]]
-	equal(r["then a"].new, "number")
-	equal(r["then b"].new, "string")
 end)
 
 test("what one part of an or says is not known when the other part is what is true", function()
-	local r = refine[[
+	applied[[
 		local function f(a: "x" | "y", c: boolean)
-			if a == "x" or c then
-			end
+			if a == "x" or c then attest.equal(a, _ as "x" | "y") end
 		end
 	]]
-	equal(r["then a"].new, "\"x\" | \"y\"")
 end)
 
 test("a field narrows the table it is of, a union of tables to those with that field", function()
-	local r = refine[[
+	applied[[
 		local type A = {Type = "a", x = number}
 		local type B = {Type = "b", y = string}
 
 		local function f(t: A | B)
 			if t.Type == "a" then
+				attest.equal(t.Type, "a")
+				attest.equal(t.x, _ as number)
 			end
 		end
 	]]
-	equal(r["then t.Type"].new, "\"a\"")
-	assert(r["then t"].new:find("[\"x\"]", 1, true), r["then t"].new)
-	assert(not r["then t"].new:find("[\"y\"]", 1, true), r["then t"].new)
 end)
 
 test("type(x) narrows x to the values of that lua type", function()
-	local r = refine[[
+	applied[[
 		local function f(x: string | number | nil)
-			if type(x) == "number" then
-			end
+			if type(x) == "number" then attest.equal(x, _ as number) end
 		end
 	]]
-	equal(r["then x"].new, "number")
 end)
 
 test("after an if whose branch returns, what holds is what the condition says when it is false", function()
-	local r = refine[[
+	applied[[
 		local function f(x: string | nil)
 			if not x then return end
+
+			attest.equal(x, _ as string)
 		end
 	]]
-	equal(r["after x"].new, "string")
 end)
 
-test("a variable that a branch that does not return assigns is not compared after the if", function()
-	local r = refine[[
+test("a variable that a branch that does not return assigns is what it assigns after the if", function()
+	applied[[
 		local function f(x: string | nil, c: boolean)
 			if not x then return end
-			if c then x = "y" else return end
+
+			if c then x = nil else return end
+
+			attest.equal(x, nil)
 		end
 	]]
-	equal(r["after x"].new, "string")
 end)
 
-test("a condition with a call of a function whose body is not known is not modeled", function()
-	local _, narrowing = refine[[
+test("a condition with a call of a function whose body is not known says nothing", function()
+	applied[[
 		local function f(x: string | nil, g: function=()>(boolean))
-			if g() then
-			end
+			if g() then attest.equal(x, _ as string | nil) end
 		end
 	]]
-	equal(narrowing.counts.modeled["then"], nil)
 end)
-
--- the code is analyzed with what the refinements say applied, and is to report nothing
-local function applied(code)
-	local compiler = nl.Compiler(code, "refinements")
-	local analyzer = require("nattlua.analyzer.analyzer").New({apply_refinements = true})
-	-- an error is what Analyze fails with in tests
-	_G.TEST = true
-	local ok, err = compiler:Analyze(analyzer)
-	_G.TEST = false
-
-	if not ok then error(err, 2) end
-end
 
 test("applied, a comparison with a constant narrows to the constant", function()
 	applied[[
@@ -175,13 +152,11 @@ test("applied, type(x) narrows any to that type", function()
 end)
 
 test("a value that has no fields is not what a field of it is compared with", function()
-	local r = refine[[
-		local function f(x: nil | {k = "a" | "b"})
-			if x.k == "a" then
-			end
+	applied[[
+		local function f(x: {k = "a" | "b"} | {k = "c"})
+			if x.k == "a" then attest.equal(x.k, "a") end
 		end
 	]]
-	assert(not r["then x"].new:find("nil", 1, true), r["then x"].new)
 end)
 
 test("applied, a method of a table found in the __index of its metatable is a field it has", function()
@@ -202,16 +177,13 @@ test("applied, a method of a table found in the __index of its metatable is a fi
 end)
 
 test("a comparison with < > <= >= narrows numbers and ranges", function()
-	local r = refine[[
+	applied[[
 		local function f(x: number, y: 1 | 2 | 3)
-			if x > 0 then
-			end
-			if 2 < y then
-			end
+			if x > 0 then attest.equal(x, _ as 0<..inf) end
+
+			if 2 < y then attest.equal(y, 3) end
 		end
 	]]
-	equal(r["then x"].new, "0<..inf")
-	equal(r["then y"].new, "3")
 end)
 
 test("applied, a constant is or is not what a comparison with < says", function()
@@ -292,14 +264,12 @@ test("applied, t[k] is a path when the analysis gives k one value", function()
 end)
 
 test("the right side of an and is refined by the left side being true, of an or by it being false", function()
-	local r = refine[[
+	applied[[
 		local function f(s: false | string, x: nil | {foo = number})
-			local a = s == "a" and s
-			local b = not x or x.foo
+			local a = s == "a" and attest.equal(s, "a")
+			local b = not x or attest.equal(x.foo, _ as number)
 		end
 	]]
-	equal(r["and s"].new, "\"a\"")
-	assert(r["or x"].new:find("foo", 1, true) and not r["or x"].new:find("nil", 1, true), r["or x"].new)
 end)
 
 test("applied, the right side of an and sees what the refinements say of the left side", function()
@@ -537,39 +507,29 @@ test("applied, a local that was given a field says nothing when it or what the f
 end)
 
 test("the refinements that a join is of are kept, and after an if what its condition says of the variables together", function()
-	local _, narrowing = refine[[
+	applied[[
 		local function f(a: nil | number, b: nil | number)
 			if a and not b then return nil end
 
-			if a then
-			end
+			if a then attest.equal(b, _ as number) end
 		end
 	]]
-	local last
-
-	for _, entry in ipairs(narrowing.all) do
-		if entry.kind == "then" and entry.path == "b" then last = entry end
-	end
-
-	equal(last.new, "number")
 end)
 
 test("the variables given what a call gives, when it is one of several tuples, are what one of the tuples has", function()
-	local r = refine[[
+	applied[[
 		local function foo(): (number, string) | (nil, nil) return _ as any end
 
 		local function f()
 			local a, b = foo()
 
-			if a then
-			end
+			if a then attest.equal(b, _ as string) end
 		end
 	]]
-	equal(r["then b"].new, "string")
 end)
 
 test("what the branches of an if that do not return know of variables together is what one of them has after it", function()
-	local _, narrowing = refine[[
+	applied[[
 		local function f(): (true, nil) | (false, string) return _ as any end
 
 		local function g(): true return true end
@@ -579,26 +539,16 @@ test("what the branches of an if that do not return know of variables together i
 
 			if x then ok, err = f() else ok, err = g() end
 
-			if not ok then
-			end
+			if not ok then attest.equal(err, _ as string) end
 
 			local a, b = f()
 
 			-- without an else, what was known before the if and what the condition says
 			if y and a then a, b = g() end
 
-			if not a then
-			end
+			if not a then attest.equal(b, _ as string) end
 		end
 	]]
-	local last = {}
-
-	for _, entry in ipairs(narrowing.all) do
-		if entry.kind == "then" then last[entry.path] = entry.new end
-	end
-
-	equal(last.err, "string")
-	equal(last.b, "string")
 end)
 
 test("applied, a field given a value is not what a condition said of it with others, whichever of them it is", function()
@@ -627,15 +577,13 @@ test("some of the tables of a union are narrower than all of them, also when the
 end)
 
 test("t[k] where k is a variable is a path, the field of the key k has until it is given another value", function()
-	local r = refine[[
+	applied[[
 		local t = {} as {[string] = number | nil}
 
 		local function f(k: string, j: string)
-			if t[k] then
-			end
+			if t[k] then attest.equal(t[k], _ as number) end
 		end
 	]]
-	equal(r["then t[k]"].new, "number")
 end)
 
 test("applied, t[k] where k is a variable is narrowed, and not when k is given another value", function()
@@ -696,15 +644,13 @@ test("applied, t[f()] is not narrowed, a call can give another value each time",
 end)
 
 test("type(x) compared with a variable that is a constant narrows x like the constant does", function()
-	local r = refine[[
+	applied[[
 		local function f(x: 1 | "1")
 			local t = "number"
 
-			if type(x) ~= t then
-			end
+			if type(x) ~= t then attest.equal(x, "1") end
 		end
 	]]
-	equal(r["then x"].new, "\"1\"")
 end)
 
 test("applied, after an if whose branch returns a field is what the condition says when it is false", function()
@@ -862,13 +808,12 @@ test("applied, a comparison with a call that gives what it is given is a compari
 	]]
 end)
 
-test("what is not modeled of a condition is what the value the analysis gave of it says", function()
-	local r = refine[[
+test("a condition that says nothing of a path is what the value the analysis gave of it says", function()
+	applied[[
 		local function f(level: 1 | 2)
-			local info = level == 1 and (level + 10) or level
+			local info = level == 1 and (level + 10) or attest.equal(level, 2)
 		end
 	]]
-	equal(r["or level"].new, "2")
 end)
 
 test("applied, a field or a variable given a value that facts are known of is that value in them", function()

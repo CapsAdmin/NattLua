@@ -79,7 +79,7 @@ local function increment_use_count(self--[[#: TUpvalue]])
 	end
 end
 
-function META:GetValue()
+function META:GetValue()--[[#: TypeObject]]
 	increment_use_count(self)
 	return self.Value
 end

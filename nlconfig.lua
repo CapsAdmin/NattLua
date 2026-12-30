@@ -334,46 +334,6 @@ do -- custom commands specific for nattlua
 			end
 		end,
 	}
-	config.commands["refinements"] = {
-		description = "Compare what the refinements of conditions say with what the paths are (see nattlua/analyzer/narrowing.lua), for the given files or the self-check",
-		usage = "nattlua refinements [path ...] [--max=n] [--filter=text]",
-		options = {
-			{name = "max", description = "how many of the differences to list (default 200)", arg = "number"},
-			{name = "filter", description = "only list the differences whose line has the text", arg = "string"},
-			{
-				name = "applied",
-				description = "compare with the refinements applied, which shows where writing them did not take",
-			},
-		},
-		cb = function(args, options, config, cli)
-			local analyzer
-
-			if args[1] then
-				local Compiler = require("nattlua.compiler")
-				local analyzer_config = {}
-
-				for k, v in pairs(config.analyzer or {}) do
-					analyzer_config[k] = v
-				end
-
-				analyzer_config.compare_refinements = true
-				analyzer_config.apply_refinements = options.applied and true or false
-				analyzer = require("nattlua.analyzer.analyzer").New(analyzer_config)
-
-				for _, path in ipairs(args) do
-					local compiler = Compiler.FromFile(path, config)
-					compiler.OnDiagnostic = function() end
-					compiler:Analyze(analyzer)
-				end
-			else
-				analyzer = analyze_self_check(config, cli, function(compiler)
-					compiler.OnDiagnostic = function() end
-				end, {compare_refinements = true, apply_refinements = options.applied and true or false})
-			end
-
-			analyzer.narrowing:Print(io.write, tonumber(options.max) or 200, options.filter)
-		end,
-	}
 	config.commands["probe"] = {
 		description = "Show what the self-check analysis says of the expressions at a position each time it analyzes them: the type, the calls it is analyzed for and the variables in it",
 		usage = "nattlua probe path:line[:column] [--locals] [--diagnostics] [--max=n]",

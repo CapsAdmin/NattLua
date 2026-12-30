@@ -4,6 +4,8 @@
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 -- what is known of a branch of an if, the conditions are analyzed before any of the branches
 --[[#local type Block = {
+	-- which of the blocks of the if it is
+	index = number,
 	statements = List<|Node|>,
 	obj = TypeObject,
 	is_else = boolean | nil,
@@ -25,9 +27,7 @@ return {
 		local blocks = {}--[[# as List<|Block|>]]
 		-- the scopes of this time the if is run, see LexicalScope:IsSameIfExecution
 		local execution = {else_variables = false, else_fields = false}
-		local narrowing = (self.apply_refinements or self.narrowing.compare) and self.narrowing
-
-		if narrowing then narrowing:BeginIf(self, statement) end
+		local refined = self.narrowing:BeginIf(self, statement)
 		local og_statement = statement
 
 		for i, statements in ipairs(statement.statements) do
@@ -42,7 +42,7 @@ return {
 					else_scope:SetConditionScope(true)
 					else_scope.IfExecution = execution
 
-					if narrowing and self.apply_refinements then narrowing:ApplyElseCondition(self, statement, i) end
+					self.narrowing:ApplyElseCondition(self, refined, i)
 				end
 
 				local obj = self:AnalyzeConditionalExpression(exp)
@@ -53,7 +53,8 @@ return {
 					table_insert(
 						blocks,
 						{
-							statements = statements,
+							index = i,
+						statements = statements,
 							obj = obj,
 						}
 					)
@@ -61,7 +62,8 @@ return {
 					table_insert(
 						blocks,
 						{
-							statements = statements,
+							index = i,
+						statements = statements,
 							obj = obj,
 						}
 					)
@@ -160,7 +162,8 @@ return {
 					table_insert(
 						blocks,
 						{
-							statements = statements,
+							index = i,
+						statements = statements,
 							obj = prev_obj,
 							is_else = true,
 						}
@@ -194,24 +197,12 @@ return {
 
 			if block.is_else then scope:SetElseConditionalScope(true) end
 
-			if narrowing then
-				if self.apply_refinements then narrowing:ApplyBranch(self, statement, block) end
-
-				narrowing:CompareBranch(self, statement, block)
-			end
-
+			local branch = self.narrowing:ApplyBranch(self, refined, block.index)
 			control_flow.AnalyzeStatements(self, block.statements)
-
-			if narrowing then narrowing:EndBranch(statement, block, scope) end
-
+			self.narrowing:EndBranch(branch, block.statements, scope)
 			control_flow.PopConditionalScope(self)
 		end
 
-
-		if narrowing then
-			if self.apply_refinements then narrowing:ApplyAfter(self, statement) end
-
-			narrowing:AfterIf(self, statement)
-		end
+		self.narrowing:EndIf(self, refined)
 	end,
 }

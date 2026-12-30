@@ -153,10 +153,8 @@ local META = class.CreateTemplate("analyzer")
 	analyzed_statements = false | Map<|Node, true|>,
 	-- the casts and the expressions that are any, when the config asks for them
 	type_report = false | TypeReport,
-	-- works out the refinements of conditions and applies them, and compares them when the config asks
+	-- works out the refinements of conditions and applies them
 	narrowing = Narrowing,
-	-- what the refinements say is applied, see AnalyzerConfig.apply_refinements
-	apply_refinements = boolean,
 	-- see AnalyzerConfig.print_runtime, which attest.print_runtime<|true|> turns on for the rest of the analysis
 	print_runtime = boolean,
 	enable_random_functions = boolean,
@@ -255,15 +253,7 @@ function META.New(config--[[#: AnalyzerConfig | nil]])
 			statement_count = 0,
 			analyzed_statements = config.count_statements and {} or false,
 			type_report = config.type_report and type_report.New() or false,
-			narrowing = narrowing.New(
-				(
-						config.compare_refinements or
-						os.getenv("NATTLUA_COMPARE_REFINEMENTS")
-					) and
-					true or
-					false
-			),
-			apply_refinements = config.apply_refinements ~= false and os.getenv("NATTLUA_REFINEMENTS") ~= "0",
+			narrowing = narrowing.New(),
 			print_runtime = config.print_runtime or false,
 			functions_with_error = {},
 			suppressed_error_count = 0,

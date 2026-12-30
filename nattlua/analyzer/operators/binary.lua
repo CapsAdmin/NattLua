@@ -896,7 +896,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 		else
 			-- the right side is run when the left side is true, which is what it sees of it
 			control_flow.PushConditionalScope(self, node, l:IsTruthy(), l:IsFalsy())
-			if refined then self.narrowing:ApplyExpression(self, refined, true) end
+			if refined then self.narrowing:ApplyCondition(self, refined, true, "expression") end
 			r = self:AnalyzeExpression(node.right)
 
 			control_flow.PopConditionalScope(self)
@@ -927,7 +927,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 			-- the right side is run when the left side is false, which is what it sees of it
 			local scope = control_flow.PushConditionalScope(self, node, l:IsTruthy(), l:IsFalsy())
 			scope:SetElseConditionalScope(true)
-			if refined then self.narrowing:ApplyExpression(self, refined, false) end
+			if refined then self.narrowing:ApplyCondition(self, refined, false, "expression") end
 			self.LEFT_SIDE_OR = l
 			r = self:AnalyzeExpression(node.right)
 			self.LEFT_SIDE_OR = false

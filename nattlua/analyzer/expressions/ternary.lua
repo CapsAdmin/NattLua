@@ -17,7 +17,7 @@ local function AnalyzeTernary(self--[[#: Analyzer]], node--[[#: Nodes["expressio
 
 	for i, expression in ipairs({node.then_expr, node.else_expr}) do
 		control_flow.PushConditionalScope(self, node, condition:IsTruthy(), condition:IsFalsy())
-		if refined then self.narrowing:ApplyExpression(self, refined, i == 1) end
+		if refined then self.narrowing:ApplyCondition(self, refined, i == 1, "expression") end
 		branches[i] = self:AnalyzeExpression(expression)
 
 		control_flow.PopConditionalScope(self)

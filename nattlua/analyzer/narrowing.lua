@@ -7,14 +7,11 @@
 --[[#local type { LexicalScope, BranchVariables, BranchFields } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 -- The narrowing of the analyzer: what the refinements of refinement.lua say of the paths in conditions is written as
--- mutations where it holds, see agent-docs/analyzer.md. When the config asks for it (compare_refinements) it is also
--- compared with what the paths are there, which shows where a write did not take.
+-- mutations where it holds, see agent-docs/analyzer.md
 local ipairs = _G.ipairs
 local pairs = _G.pairs
 local next = _G.next
-local tostring = _G.tostring
 local table_insert = _G.table.insert
-local table_remove = _G.table.remove
 local pcall = _G.pcall
 local setmetatable = _G.setmetatable
 local rawset = _G.rawset
@@ -57,7 +54,6 @@ META.__index = META
 -- a branch of an if, and the else that is not written when it has none (implicit)
 --[[#local type Branch = {
 	env = Refinement,
-	modeled = boolean,
 	implicit = nil | true,
 	analyzed = nil | true,
 	returned = nil | boolean,
@@ -68,9 +64,10 @@ META.__index = META
 -- an if that is being analyzed, what its conditions say is worked out when it starts
 --[[#local type IfState = {
 	statement = Nodes["statement_if"],
-	paths = List<|Path|>,
 	ctx = Context,
-	branches = false | List<|Branch|>,
+	branches = List<|Branch|>,
+	-- what the conditions that were worked out say when all of them are false
+	env = Refinement,
 	assigned = false | Map<|string, {upvalue = TUpvalue, value = TypeObject | false, facts = false | List<|Fact|>}|>,
 	-- the loop that a branch left with a break or a continue, what is known after the if is not known after it
 	left_loop = nil | LexicalScope,
@@ -78,27 +75,10 @@ META.__index = META
 -- the left side of an and or an or, see BeginExpression
 --[[#local type ExpressionState = {
 	node = Node,
-	paths = List<|Path|>,
 	ctx = Context,
 	left_loop = nil | LexicalScope,
 }]]
--- a block of an if statement, or the else that is not written
---[[#local type Block = {statements = List<|Node|>}]]
--- how a path compares, see Compare
---[[#local type Diff = {
-	kind = string,
-	modeled = boolean,
-	relation = string,
-	path = string,
-	old = string,
-	new = string,
-	node = Node,
-}]]
---[[#local type Counts = Map<|string, Map<|string, number|>|>]]
 --[[#type META.@SelfArgument = {
-	compare = boolean,
-	diffs = List<|Diff|>,
-	reasons = Map<|string, number|>,
 	values = Map<|Node, TypeObject | false|>,
 	aliases = Map<|Root, Alias|>,
 	alias_roots = Map<|Root, List<|TUpvalue|>|>,
@@ -108,9 +88,6 @@ META.__index = META
 	fact_keys = Map<|MutationKey, List<|Fact|>|>,
 	world_values = Map<|TypeObject, {fact = Fact, values = List<|TypeObject|>}|>,
 	observed = Map<|TypeObject, Map<|MutationKey, TypeObject|>|>,
-	all = false | List<|Diff|>,
-	stack = List<|IfState|>,
-	counts = {modeled = Counts, unmodeled = Counts},
 	@MetaTable = META,
 }]]
 --[[#type Narrowing = META.@SelfArgument]]
@@ -119,9 +96,6 @@ META.__index = META
 local function read_variable(upvalue--[[#: TUpvalue]], scope--[[#: LexicalScope]])--[[#: TypeObject | nil]]
 	return upvalue.mutator:Resolve(scope, upvalue) or upvalue:GetValue() or nil
 end
-
-local read_field
-local arithmetic
 
 -- the fields of the table are what an __index function of the typesystem gives (cdata), a field that is written is
 -- what is written to it, see index_table
@@ -132,43 +106,41 @@ local function typed_index(tbl--[[#: TTable]])--[[#: boolean]]
 	return node and node.environment == "typesystem" or false
 end
 
-do
-	-- what a field of a table is to the analyzer where it is read, as the index operator finds it, without what it
-	-- records or reports. An __index function of the runtime is not called, that would analyze a call, one of the
-	-- typesystem says what the field is, like the one of cdata
-	function read_field(analyzer--[[#: Analyzer]], tbl--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: TypeObject | nil]]
-		local meta = tbl:GetMetaTable()
-		local index = meta and meta:Get(LString("__index"))
+-- what a field of a table is to the analyzer where it is read, as the index operator finds it, without what it
+-- records or reports. An __index function of the runtime is not called, that would analyze a call, one of the
+-- typesystem says what the field is, like the one of cdata
+local function read_field(analyzer--[[#: Analyzer]], tbl--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: TypeObject | nil]]
+	local meta = tbl:GetMetaTable()
+	local index = meta and meta:Get(LString("__index"))
 
-		if index and index.Type == "function" and not tbl:Get(key) then
-			if tbl.Type ~= "table" or not typed_index(tbl) then return nil end
+	if index and index.Type == "function" and not tbl:Get(key) then
+		if tbl.Type ~= "table" or not typed_index(tbl) then return nil end
 
-			-- a key that was written to is what was written, the others are what __index gave where the field was read
-			local hash = key:GetHashForMutationTracking()
+		-- a key that was written to is what was written, the others are what __index gave where the field was read
+		local hash = key:GetHashForMutationTracking()
 
-			if hash == nil then return nil end
+		if hash == nil then return nil end
 
-			local buckets = tbl.mutator:Get()
+		local buckets = tbl.mutator:Get()
 
-			if buckets and buckets[hash] then
-				local mutated = tbl:GetMutatedValue(key, scopes.GetScope(analyzer))
+		if buckets and buckets[hash] then
+			local mutated = tbl:GetMutatedValue(key, scopes.GetScope(analyzer))
 
-				if mutated and mutated.Type ~= "symbol" then return mutated end
-			end
-
-			local observed = analyzer.narrowing.observed[tbl]
-			return observed and observed[hash] or nil
+			if mutated and mutated.Type ~= "symbol" then return mutated end
 		end
 
-		local suppress = analyzer.SuppressDiagnostics
-		analyzer.SuppressDiagnostics = true
-		local ok, val = pcall(analyzer.IndexOperator, analyzer, tbl, key)
-		analyzer.SuppressDiagnostics = suppress
-
-		if ok and val then return val end
-
-		return nil
+		local observed = analyzer.narrowing.observed[tbl]
+		return observed and observed[hash] or nil
 	end
+
+	local suppress = analyzer.SuppressDiagnostics
+	analyzer.SuppressDiagnostics = true
+	local ok, val = pcall(analyzer.IndexOperator, analyzer, tbl, key)
+	analyzer.SuppressDiagnostics = suppress
+
+	if ok and val then return val end
+
+	return nil
 end
 
 -- what the paths are at a scope, read once each; a table with methods so that making one does not make closures
@@ -212,11 +184,41 @@ function Context.field(self--[[#: Context]], tbl--[[#: TypeObject]], key--[[#: T
 	return val or nil
 end
 
+-- what the analysis gave of an expression in a condition, see AnalyzeExpression
+local function value_in_condition(analyzer--[[#: Analyzer]], node--[[#: Node]])--[[#: TypeObject | nil]]
+	return analyzer.narrowing.values[node] or nil
+end
+
 local function context_at(analyzer--[[#: Analyzer]], scope--[[#: LexicalScope]])--[[#: Context]]
 	return setmetatable(
-		{analyzer = analyzer, scope = scope, variables = {}, fields = {}, modeled = true},
+		{
+			analyzer = analyzer,
+			scope = scope,
+			variables = {},
+			fields = {},
+			value = value_in_condition,
+			aliases = analyzer.narrowing.aliases,
+			bindings = false,
+			depth = 0,
+		},
 		Context
 	)
+end
+
+-- the context a condition is refined in, made before it is analyzed: what the paths in it are is read then, which
+-- narrowing applied after it can't change
+local function context_of(analyzer--[[#: Analyzer]], conditions--[[#: List<|Node|>]], paths--[[#: List<|Path|>]])--[[#: Context]]
+	local ctx = context_at(analyzer, scopes.GetScope(analyzer))
+
+	for _, path in ipairs(paths) do
+		refinement.TypeOf(ctx, nothing, path)
+	end
+
+	for _, node in ipairs(conditions) do
+		refinement.CollectValueNodes(analyzer, node, analyzer.narrowing.values)
+	end
+
+	return ctx
 end
 
 -- a union that has no values, also when its members are unions that have none
@@ -371,17 +373,12 @@ local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil
 	return "different"
 end
 
--- how what the refinements say of a path compares with what the path is, see Compare
+-- how what a path is known to be compares with what it is
 META.Relation = relation
 
-function META.New(compare--[[#: boolean]])
+function META.New()
 	return setmetatable(
 		{
-			-- whether what the refinements say is compared with the narrowing, and not only applied
-			compare = compare,
-			diffs = {},
-			-- why the parts of conditions that say nothing do not, by how many there are
-			reasons = {},
 			-- the expressions in conditions whose values the analysis gives, false until it has (see AnalyzeExpression)
 			values = setmetatable({}, {__mode = "k"}),
 			-- what the conditions that variables were given say, by the variable (see StoreAlias)
@@ -399,11 +396,6 @@ function META.New(compare--[[#: boolean]])
 			world_values = setmetatable({}, {__mode = "k"}),
 			-- what __index functions of the typesystem gave of fields, by the table and the key, see ObserveField
 			observed = setmetatable({}, {__mode = "k"}),
-			-- every comparison, also the ones that are the same, when it is set (for tests)
-			all = false--[[# as false | List<|Diff|>]],
-			stack = {},
-			-- kind -> relation -> count, for the conditions that are modeled and the ones that are not
-			counts = {modeled = {}, unmodeled = {}},
 		},
 		META
 	)
@@ -433,194 +425,60 @@ local function collect_assigned(statements--[[#: List<|Node|>]], out--[[#: Map<|
 	end
 end
 
-function META:BeginIf(analyzer--[[#: Analyzer]], statement--[[#: Nodes["statement_if"] ]])
+function META:BeginIf(analyzer--[[#: Analyzer]], statement--[[#: Nodes["statement_if"] ]])--[[#: IfState]]
 	local scope = scopes.GetScope(analyzer)
-	local paths, seen = {}, {}
+	local names = {}
 
-	for _, exp in ipairs(statement.expressions) do
-		refinement.CollectPaths(analyzer, exp, paths, seen)
-	end
-
-	local ctx = context_at(analyzer, scope)
-
-	for _, path in ipairs(paths) do
-		refinement.TypeOf(ctx, nothing, path)
-	end
-
-	if self.compare then ctx.reasons = self.reasons end
-
-	ctx.aliases = self.aliases
-	local values = self.values
-
-	for _, exp in ipairs(statement.expressions) do
-		refinement.CollectValueNodes(analyzer, exp, values)
-	end
-
-	ctx.value = function(_, node--[[#: Node]])
-		return values[node] or nil
+	for _, block in ipairs(statement.statements) do
+		collect_assigned(block, names)
 	end
 
 	local assigned = false
 
 	-- the variables the branches assign, and what was known of them together before the if, see JoinFacts
-	if analyzer.apply_refinements then
-		local names = {}
+	if next(names) then
+		assigned = {}
 
-		for _, block in ipairs(statement.statements) do
-			collect_assigned(block, names)
-		end
+		for name in pairs(names) do
+			local upvalue = variables.FindLocalUpvalue(analyzer, LString(name), scope)
 
-		if next(names) then
-			assigned = {}
-
-			for name in pairs(names) do
-				local upvalue = variables.FindLocalUpvalue(analyzer, LString(name), scope)
-
-				if upvalue then
-					local facts = self.facts[upvalue]
-					assigned[name] = {
-						upvalue = upvalue,
-						value = read_variable(upvalue, scope) or false,
-						facts = facts and tablex.copy(facts) or false,
-					}
-				end
-			end
-		end
-	end
-
-	table_insert(
-		self.stack,
-		{
-			statement = statement,
-			paths = paths,
-			ctx = ctx,
-			branches = false,
-			assigned = assigned,
-		}
-	)
-end
-
--- what the conditions say, worked out when the first branch is entered, as the values of what is compared in them are
--- known when they are analyzed
-local function branches_of(self--[[#: META.@SelfArgument]], state--[[#: IfState]], analyzer--[[#: Analyzer]])--[[#: List<|Branch|>]]
-	local branches = state.branches
-
-	if branches then return branches end
-
-	branches = {}--[[# as List<|Branch|>]]
-	local ctx = state.ctx
-	local statement = state.statement
-	local env = refinement.New()
-	local else_modeled = true
-
-	for i, exp in ipairs(statement.expressions) do
-		ctx.modeled = true
-		local when_true, when_false = refinement.Refine(analyzer, ctx, exp, env)
-		branches[i] = {env = when_true, modeled = ctx.modeled and else_modeled}
-		else_modeled = else_modeled and ctx.modeled
-		env = when_false
-	end
-
-	branches[#statement.expressions + 1] = {env = env, modeled = else_modeled, implicit = true}
-
-	for _, branch in ipairs(branches) do
-		self:Correlate(analyzer, ctx, branch.env)
-	end
-
-	state.branches = branches
-	return branches
-end
-
-function META:GetState(statement--[[#: Nodes["statement_if"] ]])
-	for i = #self.stack, 1, -1 do
-		local state = self.stack[i]
-
-		if state.statement == statement then return state, i end
-	end
-end
-
-local function branch_index(statement--[[#: Nodes["statement_if"] ]], block--[[#: Block]])--[[#: number]]
-	for i, statements in ipairs(statement.statements) do
-		if statements == block.statements then return i end
-	end
-
-	return #statement.expressions + 1
-end
-
-function META:Compare(analyzer--[[#: Analyzer]], state--[[#: IfState | ExpressionState]], kind--[[#: string]], env--[[#: Refinement]], modeled--[[#: boolean]], node--[[#: Node]], skip--[[#: nil | Map<|string, true|>]])
-	local old_ctx = context_at(analyzer, scopes.GetScope(analyzer))
-	local counts = modeled and self.counts.modeled or self.counts.unmodeled
-	counts[kind] = counts[kind] or {}
-
-	-- the paths of the condition, and the ones that what is known of them together narrows
-	local paths = {}
-	local seen = {}
-
-	for _, path in ipairs(state.paths) do
-		seen[path] = true
-		table_insert(paths, path)
-	end
-
-	for path in pairs(env.paths) do
-		if not seen[path] then
-			seen[path] = true
-			table_insert(paths, path)
-		end
-	end
-
-	for _, path in ipairs(paths) do
-		local root = path
-
-		while root.parent do
-			root = root.parent
-		end
-
-		if not (skip and skip[root.name]) then
-			local new = refinement.TypeOf(state.ctx, env, path)
-			local old = refinement.TypeOf(old_ctx, nothing, path)
-			local rel = relation(old, new)
-
-			-- the refinements say the code can't be run, which the analyzer runs anyway
-			if rel ~= "same" and new and is_empty(new) then rel = "new unreachable" end
-			counts[kind][rel] = (counts[kind][rel] or 0) + 1
-
-			if rel ~= "same" and rel ~= "new unreachable" or self.all then
-				local entry = {
-					kind = kind,
-					modeled = modeled,
-					relation = rel,
-					path = path.name,
-					old = old and tostring(old) or "?",
-					new = new and tostring(new) or "?",
-					node = node,
+			if upvalue then
+				local facts = self.facts[upvalue]
+				assigned[name] = {
+					upvalue = upvalue,
+					value = read_variable(upvalue, scope) or false,
+					facts = facts and tablex.copy(facts) or false,
 				}
-
-				if rel ~= "same" and rel ~= "new unreachable" then table_insert(self.diffs, entry) end
-
-				if self.all then table_insert(self.all, entry) end
 			end
 		end
 	end
+
+	local paths, seen = {}, {}
+
+	for _, node in ipairs(statement.expressions) do
+		refinement.CollectPaths(analyzer, node, paths, seen)
+	end
+
+	return {
+		statement = statement,
+		ctx = context_of(analyzer, statement.expressions, paths),
+		branches = {},
+		env = refinement.New(),
+		assigned = assigned,
+	}
 end
 
--- the branch is entered and the analyzer has applied what the conditions say in it
-function META:CompareBranch(analyzer--[[#: Analyzer]], statement--[[#: Nodes["statement_if"] ]], block--[[#: Block]])
-	local state = self:GetState(statement)
-
-	if not state or not self.compare then return end
-
-	local i = branch_index(statement, block)
-	local branch = assert(branches_of(self, state, analyzer)[i])
-	local kind = branch.implicit and "else" or i == 1 and "then" or "elseif"
-	self:Compare(analyzer, state, kind, branch.env, branch.modeled, statement.expressions[i] or statement, nil)
+-- works out what the conditions up to the one at count say, which have been analyzed, as that is when the values of what
+-- is compared in them are known
+local function refine_branches(analyzer--[[#: Analyzer]], state--[[#: IfState]], count--[[#: number]])
+	for i = #state.branches + 1, count do
+		local when_true, when_false = refinement.Refine(analyzer, state.ctx, assert(state.statement.expressions[i]), state.env)
+		state.branches[i] = {env = when_true}
+		state.env = when_false
+	end
 end
 
-function META:EndBranch(statement--[[#: Nodes["statement_if"] ]], block--[[#: Block]], scope--[[#: LexicalScope]])
-	local state = self:GetState(statement)
-
-	if not state then return end
-
-	local branch = assert(state.branches and state.branches[branch_index(statement, block)])
+function META:EndBranch(branch--[[#: Branch]], statements--[[#: List<|Node|>]], scope--[[#: LexicalScope]])
 	branch.analyzed = true
 	branch.returned = scope.ended
 	branch.scope = scope
@@ -633,67 +491,7 @@ function META:EndBranch(statement--[[#: Nodes["statement_if"] ]], block--[[#: Bl
 
 	branch.facts = facts
 	branch.assigned = {}
-	collect_assigned(block.statements, branch.assigned)
-end
-
--- what the paths are after the if when a branch returned: what the branches that do not return say, joined, without
--- the variables that they assign
-function META:AfterEnv(analyzer--[[#: Analyzer]], state--[[#: IfState]])--[[#: Refinement | nil, Map<|string, true|>, boolean]]
-	local returned = false
-	local through = {}
-	local skip = {}
-	local modeled = true
-
-	for _, branch in ipairs(state.branches or {}) do
-		if branch.analyzed and branch.returned then
-			returned = true
-		elseif branch.analyzed or branch.implicit then
-			table_insert(through, branch)
-			modeled = modeled and branch.modeled
-
-			for name in pairs(branch.assigned or {}) do
-				skip[name] = true
-			end
-		end
-	end
-
-	if not returned or not through[1] then return nil, skip, modeled end
-
-	local env = through[1].env
-
-	for i = 2, #through do
-		env = refinement.Join(state.ctx, env, through[i].env)
-	end
-
-	self:Correlate(analyzer, state.ctx, env)
-	return env, skip, modeled
-end
-
--- after the if, where what the branches that returned did not say holds
-function META:AfterIf(analyzer--[[#: Analyzer]], statement--[[#: Nodes["statement_if"] ]])
-	local state, index = self:GetState(statement)
-
-	if not state then return end
-
-	for i = #self.stack, index, -1 do
-		table_remove(self.stack, i)
-	end
-
-	local env, skip, modeled = self:AfterEnv(analyzer, state)
-
-	if analyzer.apply_refinements then
-		self:JoinFacts(analyzer, state)
-
-		if env then self:StoreFacts(analyzer, env) end
-	end
-
-	if env and self.compare then
-		self:Compare(analyzer, state, "after", env, modeled, statement, skip)
-	end
-end
-
-local function by_count(a--[[#: {reason = string, count = number}]], b--[[#: {reason = string, count = number}]])
-	return a.count > b.count
+	collect_assigned(statements, branch.assigned)
 end
 
 -- what is written of a field is not written to a table that is a type, which other values of it share, but to a copy
@@ -1035,14 +833,20 @@ local function refined_values(ctx--[[#: Context]], env--[[#: Refinement]])--[[#:
 	return refined_variables, refined_fields
 end
 
--- the branch is entered, what its condition and the ones before it say is what the paths are in it
-function META:ApplyBranch(analyzer--[[#: Analyzer]], statement--[[#: Nodes["statement_if"] ]], block--[[#: Block]])
-	local state = self:GetState(statement)
+-- the branch at the index is entered, what its condition and the ones before it say is what the paths are in it
+function META:ApplyBranch(analyzer--[[#: Analyzer]], state--[[#: IfState]], index--[[#: number]])--[[#: Branch]]
+	local statement, branches = state.statement, state.branches
 
-	if not state then return end
+	if #branches <= #statement.expressions then
+		refine_branches(analyzer, state, #statement.expressions)
+		branches[#statement.expressions + 1] = {env = state.env, implicit = true}
 
-	local branches = branches_of(self, state, analyzer)
-	local branch = assert(branches[branch_index(statement, block)])
+		for _, branch in ipairs(branches) do
+			self:Correlate(analyzer, state.ctx, branch.env)
+		end
+	end
+
+	local branch = assert(branches[index])
 	local scope = scopes.GetScope(analyzer)
 	scope.RefinedVariables, scope.RefinedFields = refined_values(state.ctx, branch.env)
 	local run_by_refined = next(branch.env.paths) ~= nil and not branch.env.unreachable
@@ -1065,59 +869,58 @@ function META:ApplyBranch(analyzer--[[#: Analyzer]], statement--[[#: Nodes["stat
 	apply(analyzer, state, branch.env, false, {})
 	-- what the condition says of variables together holds in the branch, which is the scope the fact is of
 	self:StoreFacts(analyzer, branch.env)
+	return branch
 end
 
 -- the condition of an elseif is analyzed where the conditions before it are false
-function META:ApplyElseCondition(analyzer--[[#: Analyzer]], statement--[[#: Nodes["statement_if"] ]], index--[[#: number]])
-	local state = self:GetState(statement)
-
-	if not state then return end
-
-	local ctx = state.ctx
-	local env = refinement.New()
-
-	for i = 1, index - 1 do
-		ctx.modeled = true
-		local _, when_false = refinement.Refine(analyzer, ctx, assert(statement.expressions[i]), env)
-		env = when_false
-	end
-
-	self:Correlate(analyzer, ctx, env)
+function META:ApplyElseCondition(analyzer--[[#: Analyzer]], state--[[#: IfState]], index--[[#: number]])
+	refine_branches(analyzer, state, index - 1)
+	local env = refinement.Copy(state.env)
+	self:Correlate(analyzer, state.ctx, env)
 	apply(analyzer, state, env, false, {})
 end
 
--- after the if, when a branch returned, what the branches that did not return say is what the paths are
-function META:ApplyAfter(analyzer--[[#: Analyzer]], statement--[[#: Nodes["statement_if"] ]])
-	local state = self:GetState(statement)
+-- after the if, when a branch returned, what the branches that did not return say, joined, is what the paths are, but
+-- the variables that they assign
+function META:EndIf(analyzer--[[#: Analyzer]], state--[[#: IfState]])
+	local returned = false
+	local env = nil--[[# as Refinement | nil]]
+	local skip = {}
 
-	if not state then return end
-
-	local env, skip = self:AfterEnv(analyzer, state)
-
-	if not env then return end
-
-	for _, branch in ipairs(state.branches or {}) do
+	for _, branch in ipairs(state.branches) do
 		local scope = branch.returned and branch.scope
 
-		if scope and not scope.left_function then state.left_loop = scope:GetNearestLoopScope() end
+		if scope then
+			returned = true
+
+			if not scope.left_function then state.left_loop = scope:GetNearestLoopScope() end
+		elseif branch.analyzed or branch.implicit then
+			env = env and refinement.Join(state.ctx, env, branch.env) or branch.env
+
+			for name in pairs(branch.assigned or {}) do
+				skip[name] = true
+			end
+		end
 	end
 
-	apply(analyzer, state, env, true, skip)
+	if env and returned then
+		self:Correlate(analyzer, state.ctx, env)
+		apply(analyzer, state, env, true, skip)
+	end
+
+	self:JoinFacts(analyzer, state)
+
+	if env and returned then self:StoreFacts(analyzer, env) end
 end
 
-do
-	-- assert(x): what x says when it is true is what the paths are after it, the code after it is not run when it is not
-	function META:ApplyAssertion(analyzer--[[#: Analyzer]], node--[[#: Node]])
-		if not analyzer.apply_refinements then return end
-
-		local ctx = context_at(analyzer, scopes.GetScope(analyzer))
-		ctx.aliases = self.aliases
-		-- the value the analysis gave of an expression that was analyzed
-		ctx.value = node_results.GetLastAssociatedType
-		local when_true = refinement.Refine(analyzer, ctx, node, nothing)
-		self:Correlate(analyzer, ctx, when_true)
-		apply(analyzer, {ctx = ctx}, when_true, true, {})
-	end
+-- assert(x): what x says when it is true is what the paths are after it, the code after it is not run when it is not
+function META:ApplyAssertion(analyzer--[[#: Analyzer]], node--[[#: Node]])
+	local ctx = context_at(analyzer, scopes.GetScope(analyzer))
+	-- the value the analysis gave of an expression that was analyzed
+	ctx.value = node_results.GetLastAssociatedType
+	local when_true = refinement.Refine(analyzer, ctx, node, nothing)
+	self:Correlate(analyzer, ctx, when_true)
+	apply(analyzer, {ctx = ctx}, when_true, true, {})
 end
 
 -- what was said after an if in the function is not known of what it shares when the function is done, see apply
@@ -1129,65 +932,28 @@ function META:RemovePersistentNarrowing(function_scope--[[#: LexicalScope]])
 	function_scope.persistent_narrowing = nil
 end
 
--- the left side of an and or an or is analyzed, what it says when it is true or false is what the right side sees
+-- a condition is about to be analyzed, like the left side of an and, whose right side sees what it says when it is true
 function META:BeginExpression(analyzer--[[#: Analyzer]], node--[[#: Node]])--[[#: nil | ExpressionState]]
-	if not analyzer.apply_refinements and not self.compare then return nil end
-
-	local paths, seen = {}, {}
-	refinement.CollectPaths(analyzer, node, paths, seen)
+	local paths = {}
+	refinement.CollectPaths(analyzer, node, paths, {})
 
 	if not paths[1] then return nil end
 
-	local ctx = context_at(analyzer, scopes.GetScope(analyzer))
-
-	-- what the paths are before the condition is analyzed, which narrowing applied after it can't change
-	for _, path in ipairs(paths) do
-		refinement.TypeOf(ctx, nothing, path)
-	end
-
-	ctx.aliases = self.aliases
-	local values = self.values
-	refinement.CollectValueNodes(analyzer, node, values)
-	ctx.value = function(_, node--[[#: Node]])
-		return values[node] or nil
-	end
-	return {node = node, paths = paths, ctx = ctx}
+	return {node = node, ctx = context_of(analyzer, {node}, paths)}
 end
 
--- the right side is analyzed when the left side is true (and) or false (or), in the scope the right side is analyzed in
-function META:ApplyExpression(analyzer--[[#: Analyzer]], state--[[#: ExpressionState]], truthy--[[#: boolean]])
-	local ctx = state.ctx
-	ctx.modeled = true
-	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, nothing)
-	local env = truthy and when_true or when_false
-	self:Correlate(analyzer, ctx, env)
-
-	if analyzer.apply_refinements then apply(analyzer, state, env, false, {}, true) end
-
-	if self.compare then
-		self:Compare(analyzer, state, truthy and "and" or "or", env, ctx.modeled, state.node, nil)
-	end
-end
-
--- the body of a while loop is run when its condition is true (kind "while"), and what is after it when it is false,
--- after a repeat loop when it is true (kinds "after while", "after repeat"), which is only so when the loop can't be left
--- by a break
+-- what the condition says when it is true or false is what the paths are where it is that: in the right side of an and
+-- or an or (expression), in the body of a while loop, and after a loop that is not left with a break (after)
 function META:ApplyCondition(
 	analyzer--[[#: Analyzer]],
 	state--[[#: ExpressionState]],
-	kind--[[#: string]],
 	truthy--[[#: boolean]],
-	after--[[#: boolean]]
+	where--[[#: "expression" | "body" | "after"]]
 )
-	local ctx = state.ctx
-	ctx.modeled = true
-	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, nothing)
+	local when_true, when_false = refinement.Refine(analyzer, state.ctx, state.node, nothing)
 	local env = truthy and when_true or when_false
-	self:Correlate(analyzer, ctx, env)
-
-	if analyzer.apply_refinements then apply(analyzer, state, env, after, {}) end
-
-	if self.compare then self:Compare(analyzer, state, kind, env, ctx.modeled, state.node, nil) end
+	self:Correlate(analyzer, state.ctx, env)
+	apply(analyzer, state, env, where == "after", {}, where == "expression")
 end
 
 local function says_nothing(refined--[[#: Refinement]])--[[#: boolean]]
@@ -1198,7 +964,6 @@ end
 -- looked up here, so it is before the variable is made, local x = x ~= nil is of the x before it
 function META:GetAlias(analyzer--[[#: Analyzer]], state--[[#: ExpressionState]])--[[#: Alias | nil]]
 	local ctx = state.ctx
-	ctx.modeled = true
 	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, nothing)
 
 	if says_nothing(when_true) and says_nothing(when_false) then return nil end
@@ -1311,8 +1076,6 @@ end
 
 -- target = source where what is known of source with other variables is known of target too, as it is the same value
 function META:StoreCopyFact(analyzer--[[#: Analyzer]], target--[[#: Path]], source_node--[[#: Node]])
-	if not analyzer.apply_refinements then return end
-
 	-- {sum = z}, the field is z in what is known of z with others, also in a table in it
 	if source_node.Type == "expression_table" then
 		for _, entry in ipairs(source_node.children) do
@@ -1600,8 +1363,6 @@ do
 
 	-- local z = x + y where x and y are constants, z is what it is of the constants x and y are, one world for each
 	function META:StoreArithmeticFact(analyzer--[[#: Analyzer]], upvalue--[[#: TUpvalue]], node--[[#: Nodes["expression_binary_operator"] ]])
-		if not analyzer.apply_refinements then return end
-
 		local op = ops[node.value.sub_type]
 
 		if not op then return end
@@ -1659,7 +1420,7 @@ do
 end
 
 -- what z = x + y is of what x and y are in the refinement, nil when the operator can't tell
-function arithmetic(analyzer--[[#: Analyzer]], ctx--[[#: Context]], env--[[#: Refinement]], derived--[[#: Derived]])--[[#: TypeObject | nil]]
+local function arithmetic(analyzer--[[#: Analyzer]], ctx--[[#: Context]], env--[[#: Refinement]], derived--[[#: Derived]])--[[#: TypeObject | nil]]
 	local a, b = derived.left, derived.right
 
 	if a.Type == "path" then a = refinement.TypeOf(ctx, env, a) end
@@ -1866,60 +1627,6 @@ function META:ForgetAliasKey(key--[[#: TypeObject]])
 	end
 
 	self.alias_keys[hash] = nil
-end
-
--- the number of comparisons of each kind and how they compare, and the ones that differ
-function META:Print(write--[[#: function=(string)>()]], max--[[#: number]], filter--[[#: nil | string]])
-	for _, which in ipairs({"modeled", "unmodeled"}) do
-		write(which .. " conditions:\n")
-
-		for _, kind in ipairs({"then", "elseif", "else", "after", "and", "or", "while", "after while", "after repeat"}) do
-			local counts = self.counts[which][kind]
-
-			if counts and next(counts) then
-				local line = "  " .. kind .. ":"
-
-				for _, rel in ipairs({"same", "new narrower", "old narrower", "different", "unknown", "new unreachable"}) do
-					if counts[rel] then line = line .. " " .. rel .. "=" .. counts[rel] end
-				end
-
-				write(line .. "\n")
-			end
-		end
-	end
-
-	local reasons = {}--[[# as List<|{reason = string, count = number}|>]]
-
-	for reason, count in pairs(self.reasons) do
-		table_insert(reasons, {reason = reason, count = count})
-	end
-
-	table.sort(reasons, by_count)
-
-	write("parts of conditions that are not modeled:\n")
-
-	for _, entry in ipairs(reasons) do
-		write("  " .. entry.count .. " " .. entry.reason .. "\n")
-	end
-
-	local shown = 0
-
-	for _, diff in ipairs(self.diffs) do
-		if shown >= max then break end
-
-		local node = diff.node
-		local where = node:GetCode():GetName() .. ":" .. node:GetCode():SubPosToLineChar(node.code_start, node.code_stop).line_start
-		local line = where .. " [" .. diff.kind .. (
-				diff.modeled and
-				"" or
-				", unmodeled"
-			) .. "] " .. diff.relation .. " " .. diff.path .. ": old " .. diff.old:gsub("%s+", " ") .. " | new " .. diff.new:gsub("%s+", " ")
-
-		if not filter or line:find(filter, 1, true) then
-			shown = shown + 1
-			write(line:sub(1, 400) .. "\n")
-		end
-	end
 end
 
 return META

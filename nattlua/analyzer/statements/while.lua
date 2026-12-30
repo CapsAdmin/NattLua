@@ -37,7 +37,7 @@ local function analyze_next_times(self--[[#: Analyzer]], statement--[[#: Nodes["
 		again = not self:AnalyzeConditionalExpression(condition):IsCertainlyFalse()
 
 		if again and refined then
-			self.narrowing:ApplyCondition(self, refined, "while", true, false)
+			self.narrowing:ApplyCondition(self, refined, true, "body")
 		end
 	end
 
@@ -102,7 +102,7 @@ return {
 		local count = 0
 		local loop_scope = control_flow.PushLoopContext(self, statement, obj)
 
-		if refined then self.narrowing:ApplyCondition(self, refined, "while", true, false) end
+		if refined then self.narrowing:ApplyCondition(self, refined, true, "body") end
 
 		local returns = loop_scope:GetNearestFunctionScope():GetOutputSignature()
 		local ended_by_break = false
@@ -175,7 +175,7 @@ return {
 						-- a loop that runs any number of times from the start was analyzed with what the variables are
 						-- before it, the next times start with what it wrote, like a counter that is not 0 anymore
 						if next_refined then
-							self.narrowing:ApplyCondition(self, next_refined, "while", true, false)
+							self.narrowing:ApplyCondition(self, next_refined, true, "body")
 						end
 
 						clear_unreachable(self, statement.statements)
@@ -228,7 +228,7 @@ return {
 
 		-- the loop is left when its condition is false, when there is no break in it
 		if refined and not has_break(statement.statements) then
-			self.narrowing:ApplyCondition(self, refined, "after while", false, true)
+			self.narrowing:ApplyCondition(self, refined, false, "after")
 		end
 	end,
 }
