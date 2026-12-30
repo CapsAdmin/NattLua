@@ -135,14 +135,15 @@ function M.IsKeyword(token--[[#: Token]])--[[#: boolean]]
 		return true
 	end
 
-	if token.parent then
+	do
+		local index = token.parent and token.parent.Type == "expression_value" and token.parent.parent
+
 		if
-			token.parent.Type == "expression_value" and
-			token.parent.parent.Type == "expression_binary_operator" and
+			index and
+			index.Type == "expression_binary_operator" and
 			(
-				token.parent.parent.value and
-				token.parent.parent.value.sub_type == "." or
-				token.parent.parent.value.sub_type == ":"
+				index.value.sub_type == "." or
+				index.value.sub_type == ":"
 			)
 		then
 			if token:ValueEquals("@") then return true end
@@ -302,16 +303,17 @@ function M.IsTable(analyzer--[[#: Analyzer | nil]], token--[[#: Token]])--[[#: b
 end
 
 function M.IsOtherType(analyzer--[[#: Analyzer | nil]], token--[[#: Token]])--[[#: boolean]]
-	if token.parent and token.parent.standalone_letter then
-		if token.parent.environment == "typesystem" then return true end
+	local parent = token.parent
 
-		return false
-	end
-
-	if token.parent and token.parent.is_identifier then
-		if token.parent.environment == "typesystem" then return true end
-
-		return false
+	if
+		parent and
+		parent.Type == "expression_value" and
+		(
+			parent.standalone_letter or
+			parent.is_identifier
+		)
+	then
+		return parent.environment == "typesystem"
 	end
 
 	local obj = M.GetMainType(analyzer, token)

@@ -288,9 +288,7 @@ local function declaration_of(upvalue--[[#: TUpvalue | nil]])--[[#: Node | Token
 	local identifier = upvalue:GetIdentifier()
 
 	-- a node, or the token of the name of a local function
-	if identifier and type(identifier) == "table" and (identifier.GetStartStop or identifier.start) then
-		return identifier
-	end
+	return identifier or nil
 end
 
 function META:NodeToType(obj--[[#: TypeKey]])--[[#: Node | nil]]
@@ -1873,8 +1871,7 @@ local function find_builtin_definition_node(token--[[#: Token | nil]])--[[#: Sou
 		expression.value and
 		expression.value.value == "." and
 		expression.right == value_node and
-		expression.left and
-		expression.left.value
+		expression.left.Type == "expression_value"
 	then
 		root_name = expression.left.value:GetValueString()
 		member_name = token:GetValueString()
@@ -1994,7 +1991,7 @@ local function field_of(token--[[#: Token]])--[[#: Node | nil, string | nil]]
 			parent.Type == "sub_statement_table_expression_value" and
 			parent.key_expression == node
 		then
-			return parent.parent, token:GetStringValue()
+			return parent.parent or nil, token:GetStringValue()
 		end
 	end
 end
@@ -2671,9 +2668,10 @@ function META:GetDefinition(path--[[#: string]], line--[[#: number]], character-
 			local rank = 3
 
 			if node.Type == "sub_statement_table_key_value" then
-				rank = node.parent.Type == "expression_type_table" and 0 or 1
+				rank = node.parent and node.parent.Type == "expression_type_table" and 0 or 1
 			elseif node.parent and node.parent.Type == "sub_statement_table_expression_value" then
-				rank = node.parent.parent.Type == "expression_type_table" and 0 or 1
+				local tbl = node.parent.parent
+				rank = tbl and tbl.Type == "expression_type_table" and 0 or 1
 			else
 				local statement = node.parent and node.parent.parent
 
