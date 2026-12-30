@@ -26,10 +26,6 @@ return function(META--[[#: ref any]])
 		self:ExpectToken(">")
 	end
 
-	function META:IsTealClosingAngle()
-		return self:IsToken(">") or self:IsToken(">>")
-	end
-
 	function META:ReadTealTypeArguments()--[[#: List<|TealTypeArg|>]]
 		local list = {}
 		self:ExpectToken("<")
@@ -276,10 +272,6 @@ return function(META--[[#: ref any]])
 	function META:ParseTealExpression()--[[#: Node]]
 		local start = self:GetToken()
 		return self:NewTealTypeNode(self:ReadTealType(), start)
-	end
-
-	function META:ExpectTealExpression()--[[#: Node]]
-		return self:ParseTealExpression()
 	end
 
 	-- the generic parameters of a function, as the identifiers of a NattLua generic function

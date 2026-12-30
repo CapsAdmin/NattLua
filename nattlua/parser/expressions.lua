@@ -717,37 +717,6 @@ return function(META--[[#: ref any]])
 			return node
 		end
 
-		function META:IsTypeExpression()--[[#: boolean]]
-			local token = self:GetToken()
-
-			if token.type == "string" or token.type == "number" then return true end
-
-			return not (
-				not token or
-				token.type == "end_of_file" or
-				token.sub_type == (
-					"}"
-				)
-				or
-				token.sub_type == (
-					","
-				)
-				or
-				token.sub_type == (
-					"]"
-				)
-				or
-				(
-					typesystem_syntax:IsKeyword(token) and
-					not typesystem_syntax:IsPrefixOperator(token)
-					and
-					not typesystem_syntax:IsValue(token)
-					and
-					token.sub_type ~= "function"
-				)
-			)
-		end
-
 		function META:ExpectTypeExpression(priority--[[#: number | nil]])--[[#: Node]]
 			local token = self:GetToken()
 

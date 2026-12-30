@@ -441,22 +441,6 @@ return function()
 			return self:ParseToken()
 		end
 
-		function META:ExpectValueTranslate(
-			str--[[#: string]],
-			new_str--[[#: string]],
-			error_start--[[#: Token | nil]],
-			error_stop--[[#: Token | nil]]
-		)--[[#: Token]]
-			if not self:IsTokenValue(str) then
-				error_expect(self, str, "value", error_start, error_stop)
-				return self:NewToken("letter", str)
-			end
-
-			local tk = self:ParseToken()
-			tk:ReplaceValue(new_str)
-			return tk
-		end
-
 		function META:ExpectTokenType(
 			str--[[#: TokenType]],
 			error_start--[[#: Token | nil]],

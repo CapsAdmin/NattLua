@@ -23,7 +23,6 @@ local META = class.CreateTemplate("syntax")
 	BinaryOperators = Map<|string, true|>,
 	PrefixOperators = Map<|string, true|>,
 	PostfixOperators = Map<|string, true|>,
-	PrimaryBinaryOperators = Map<|string, true|>,
 	SymbolPairs = Map<|string, string|>, -- used by language server
 	KeywordValues = Map<|string, true|>,
 	Keywords = Map<|string, true|>,
@@ -43,7 +42,6 @@ function META.New()
 			BinaryOperators = {},
 			PrefixOperators = {},
 			PostfixOperators = {},
-			PrimaryBinaryOperators = {},
 			SymbolPairs = {},
 			KeywordValues = {},
 			Keywords = {},
@@ -136,7 +134,6 @@ function META:AddPrimaryBinaryOperators(tbl--[[#: List<|string|>]])
 	self:AddSymbols(tbl)
 
 	for _, str in ipairs(tbl) do
-		self.PrimaryBinaryOperators[str] = true
 		self.ReadMap[str] = true
 	end
 end
@@ -249,12 +246,6 @@ function META:IsPostfixOperator(token--[[#: Token]])--[[#: boolean]]
 	return self.PostfixOperators[token.sub_type] or false
 end
 
-function META:IsPrimaryBinaryOperator(token--[[#: Token]])--[[#: boolean]]
-	if not has_sub_type(token) then return false end
-
-	return self.PrimaryBinaryOperators[token.sub_type] or false
-end
-
 function META:IsVariableName(token--[[#: Token]])--[[#: boolean]]
 	return not token.sub_type
 end
@@ -327,93 +318,37 @@ function META:GetTokenType(tk--[[#: Token]])--[[#: string]]
 	return tk.type
 end
 
-function META:IsRuntimeExpression(token--[[#: Token]])--[[#: boolean]]
-	if token.type == "number" or token.type == "string" then return true end
-
-	-- letter with no sub type means its an identifier
-	if token.type == "letter" and not token.sub_type then return true end
-
-	if token.sub_type == "function" then return true end
-
-	if token.sub_type == "|" then return true end
-
-	if token.sub_type == "{" then return true end
-
-	if token.sub_type == "(" then return true end
-
-	if token.sub_type == "$" then return true end
-
-	if token.sub_type == "<" then return true end -- lsx expression
-	if self:IsPrefixOperator(token) then return true end
-
-	if self:IsKeywordValue(token) then return true end
-
-	if self:IsKeyword(token) then return false end
-
-	if token.type == "letter" then return true end
-
-	return false
-end
-
 function META:IsTypesystemExpression(token--[[#: Token]])--[[#: boolean]]
-	do
-		if token.type == "string" or token.type == "number" then return true end
+	if token.type == "string" or token.type == "number" then return true end
 
-		return not (
-			not token or
-			token.type == "end_of_file" or
-			token.sub_type == (
-				"}"
-			)
-			or
-			token.sub_type == (
-				","
-			)
-			or
-			token.sub_type == (
-				"]"
-			)
-			or
-			token.sub_type == (
-				")"
-			)
-			or
-			(
-				self:IsKeyword(token) and
-				not self:IsPrefixOperator(token)
-				and
-				not self:IsValue(token)
-				and
-				token.sub_type ~= "function"
-			)
+	return not (
+		not token or
+		token.type == "end_of_file" or
+		token.sub_type == (
+			"}"
 		)
-	end
-
-	if token.type == "number" or token.type == "string" then return true end
-
-	-- letter with no sub type means its an identifier
-	if token.type == "letter" and not token.sub_type then return true end
-
-	if token.sub_type == "function" then return true end
-
-	if token.sub_type == "|" then return true end
-
-	if token.sub_type == "{" then return true end
-
-	if token.sub_type == "(" then return true end
-
-	if token.sub_type == "$" then return true end
-
-	if token.sub_type == "<" then return true end -- lsx expression
-	if self:IsPrefixOperator(token) then return true end
-
-	if self:IsKeywordValue(token) then return true end
-
-	if self:IsKeyword(token) then return false end
-
-	if token.type == "letter" then return true end
-
-	return false
+		or
+		token.sub_type == (
+			","
+		)
+		or
+		token.sub_type == (
+			"]"
+		)
+		or
+		token.sub_type == (
+			")"
+		)
+		or
+		(
+			self:IsKeyword(token) and
+			not self:IsPrefixOperator(token)
+			and
+			not self:IsValue(token)
+			and
+			token.sub_type ~= "function"
+		)
+	)
 end
 
 return META
