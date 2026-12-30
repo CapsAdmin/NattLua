@@ -121,6 +121,28 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 	return false, error_messages.undefined_get(self, key)
 end
 
+-- what a copy has as it is
+local function copy_fields(self--[[#: TFunction]], copy--[[#: TFunction]])--[[#: nil]]
+	copy.UpvaluePosition = self.UpvaluePosition
+	copy.AnalyzerFunction = self.AnalyzerFunction
+	copy.Scope = self.Scope
+	copy.RuntimeEnvironment = self.RuntimeEnvironment
+	copy.TypesystemEnvironment = self.TypesystemEnvironment
+	copy.FunctionBodyNode = self.FunctionBodyNode
+	copy.InputIdentifiers = self.InputIdentifiers
+	copy.Called = self.Called
+	copy.CalledQuietly = self.CalledQuietly
+	copy.ExplicitInputSignature = self.ExplicitInputSignature
+	copy.ExplicitOutputSignature = self.ExplicitOutputSignature
+	copy.ArgumentsInferred = self.ArgumentsInferred
+	copy.PreventInputArgumentExpansion = self.PreventInputArgumentExpansion
+	copy.AfterCall = self.AfterCall
+	copy.LiteralFunction = self.LiteralFunction
+	copy.TypedSelf = self.TypedSelf
+	copy.InputModifiers = self.InputModifiers
+	copy.OutputModifiers = self.OutputModifiers
+end
+
 function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: boolean | nil]])--[[#: TFunction]]
 	map = map or {}
 	local existing = map[self]
@@ -156,24 +178,7 @@ function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: boolean | nil]])
 		end
 	end
 
-	copy.UpvaluePosition = self.UpvaluePosition
-	copy.AnalyzerFunction = self.AnalyzerFunction
-	copy.Scope = self.Scope
-	copy.RuntimeEnvironment = self.RuntimeEnvironment
-	copy.TypesystemEnvironment = self.TypesystemEnvironment
-	copy.FunctionBodyNode = self.FunctionBodyNode
-	copy.InputIdentifiers = self.InputIdentifiers
-	copy.Called = self.Called
-	copy.CalledQuietly = self.CalledQuietly
-	copy.ExplicitInputSignature = self.ExplicitInputSignature
-	copy.ExplicitOutputSignature = self.ExplicitOutputSignature
-	copy.ArgumentsInferred = self.ArgumentsInferred
-	copy.PreventInputArgumentExpansion = self.PreventInputArgumentExpansion
-	copy.AfterCall = self.AfterCall
-	copy.LiteralFunction = self.LiteralFunction
-	copy.TypedSelf = self.TypedSelf
-	copy.InputModifiers = self.InputModifiers
-	copy.OutputModifiers = self.OutputModifiers
+	copy_fields(self, copy)
 	return copy
 end
 
@@ -208,24 +213,7 @@ function META:CopyForReturn(map--[[#: CopyMap | nil]])--[[#: TFunction]]
 		end
 	end
 
-	copy.UpvaluePosition = self.UpvaluePosition
-	copy.AnalyzerFunction = self.AnalyzerFunction
-	copy.Scope = self.Scope
-	copy.RuntimeEnvironment = self.RuntimeEnvironment
-	copy.TypesystemEnvironment = self.TypesystemEnvironment
-	copy.FunctionBodyNode = self.FunctionBodyNode
-	copy.InputIdentifiers = self.InputIdentifiers
-	copy.Called = self.Called
-	copy.CalledQuietly = self.CalledQuietly
-	copy.ExplicitInputSignature = self.ExplicitInputSignature
-	copy.ExplicitOutputSignature = self.ExplicitOutputSignature
-	copy.ArgumentsInferred = self.ArgumentsInferred
-	copy.PreventInputArgumentExpansion = self.PreventInputArgumentExpansion
-	copy.AfterCall = self.AfterCall
-	copy.LiteralFunction = self.LiteralFunction
-	copy.TypedSelf = self.TypedSelf
-	copy.InputModifiers = self.InputModifiers
-	copy.OutputModifiers = self.OutputModifiers
+	copy_fields(self, copy)
 	return copy
 end
 

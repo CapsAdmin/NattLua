@@ -1312,6 +1312,25 @@ function META:CoerceUntypedFunctions(from--[[#: TTable]])
 	end
 end
 
+-- what a copy has besides its keys and values
+local function copy_fields(self--[[#: TTable]], copy--[[#: TTable]], map--[[#: CopyMap]])--[[#: nil]]
+	-- the metatable is also copied if it is part of what is copied, as it is for a class and the self type of it
+	copy.MetaTable = self.MetaTable and map[self.MetaTable] or self.MetaTable
+	-- one that is its own contract (@Contract = self) still is
+	copy.Contract = self.Contract == self and copy or self.Contract
+	copy.is_value_of_type = self.is_value_of_type
+	copy.ReadOnlyKeys = self.ReadOnlyKeys
+	copy.AnalyzerEnvironment = self.AnalyzerEnvironment
+	copy.mutator:Set(self.mutator:CopyRaw())
+	copy.CreationScope = self.CreationScope
+	copy.UniqueID = self.UniqueID
+	copy.Name = self.Name
+	copy.TypeOverride = self.TypeOverride
+	copy.Origin = self:GetOrigin()
+	copy.MutationLimit = self.MutationLimit
+	copy.NullPointer = self.NullPointer
+end
+
 function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: boolean | nil]], of_class--[[#: boolean | nil]])--[[#: TTable]]
 	map = map or {}
 	local existing = map[self]
@@ -1378,22 +1397,8 @@ function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: boolean | nil]],
 		if ck then literal_data_cache[ck] = entry end
 	end
 
-	-- the metatable is also copied if it is part of what is copied, as it is for a class and the self type of it
-	copy.MetaTable = self.MetaTable and map[self.MetaTable] or self.MetaTable
-	-- one that is its own contract (@Contract = self) still is
-	copy.Contract = self.Contract == self and copy or self.Contract
-	copy.is_value_of_type = self.is_value_of_type
-	copy.ReadOnlyKeys = self.ReadOnlyKeys
-	copy.AnalyzerEnvironment = self.AnalyzerEnvironment
-	copy.mutator:Set(self.mutator:CopyRaw())
-	copy.CreationScope = self.CreationScope
-	copy.UniqueID = self.UniqueID
-	copy.Name = self.Name
-	copy.TypeOverride = self.TypeOverride
+	copy_fields(self, copy, map)
 	copy.ReferenceId = self.ReferenceId
-	copy.Origin = self:GetOrigin()
-	copy.MutationLimit = self.MutationLimit
-	copy.NullPointer = self.NullPointer
 
 	if self_argument then
 		copy.SelfArgument = self_argument:Copy(map, copy_tables)
@@ -1485,21 +1490,8 @@ function META:CopyForReturn(map--[[#: CopyMap | nil]], of_class--[[#: boolean | 
 		if ck then literal_data_cache[ck] = entry end
 	end
 
-	-- the metatable is also copied if it is part of what is copied, as it is for a class and the self type of it
-	copy.MetaTable = self.MetaTable and map[self.MetaTable] or self.MetaTable
-	copy.Contract = self.Contract == self and copy or self.Contract
-	copy.is_value_of_type = self.is_value_of_type
-	copy.ReadOnlyKeys = self.ReadOnlyKeys
-	copy.AnalyzerEnvironment = self.AnalyzerEnvironment
-	copy.mutator:Set(self.mutator:CopyRaw())
-	copy.CreationScope = self.CreationScope
-	copy.UniqueID = self.UniqueID
-	copy.Name = self.Name
-	copy.TypeOverride = self.TypeOverride
+	copy_fields(self, copy, map)
 	copy.ReferenceId = false
-	copy.Origin = self:GetOrigin()
-	copy.MutationLimit = self.MutationLimit
-	copy.NullPointer = self.NullPointer
 
 	local self_argument = self:GetSelfArgument()
 
