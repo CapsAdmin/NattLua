@@ -42,18 +42,41 @@ local M = {}
 -- also the ones that are not kept
 --[[#local type Bucket = {[number] = Mutation | nil, invalidations = number | nil, write_count = number | nil}]]
 
--- is made further down, where what it needs is
-local at_call_site--[[#: function=(LexicalScope)>(LexicalScope)]]
+-- A do block always runs, a write in it is a write in the scope around it. If it were not it would not be known that
+-- the write is in the branch of an if that the do is in, and the value from before the if would be a way to get past it
+local function without_do_blocks(scope--[[#: LexicalScope]])--[[#: LexicalScope]]
+	while scope:GetStatementType() == "statement_do" do
+		local parent = scope:GetParent()
+
+		if not parent then break end
+
+		scope = parent
+	end
+
+	return scope
+end
+
+-- A write that is in the scope of a function (not in an if or a loop of it) is done where the function is called. A
+-- call in a branch of an if is then a write in that branch, and a write after it replaces it like it would replace a
+-- write that is not in a function. Narrowing is not, it is only so inside the function
+local function at_call_site(scope--[[#: LexicalScope]])--[[#: LexicalScope]]
+	for _ = 1, 1000 do
+		local caller = scope.CallerScope
+
+		if not caller or caller.UncalledFunctionScope then break end
+
+		scope = without_do_blocks(caller)
+	end
+
+	return scope
+end
 
 do
-	local ipairs = _G.ipairs
-	local table = _G.table
-	local table_remove = _G.table.remove
 	local Union = require("nattlua.types.union").Union
 	local shallow_copy = require("nattlua.other.tablex").copy
 
 	-- is made further down, where what it needs is
-	local reached_by_every_way--[[#: function=(LexicalScope | false, LexicalScope, List<|Mutation|>, number)>(boolean)]]
+	local reached_by_every_way--[[#: function=(LexicalScope | false, LexicalScope, List<|Mutation|>)>(boolean)]]
 
 	-- The scopes that are run for the scope that reads the value to run, and the times ifs were run that they are a
 	-- branch of (see LexicalScope:IsSameIfExecution)
@@ -260,7 +283,7 @@ do
 			if
 				not mut.from_tracking and
 				mut.scope:IsFlowUncertainFromScope(scope) and
-				reached_by_every_way(mut.scope, scope, mutations, 1)
+				reached_by_every_way(mut.scope, scope, mutations)
 			then
 				local result = shallow_copy(mutations)--[[# as List<|Mutation|>]]
 
@@ -391,7 +414,7 @@ do
 					mut.scope == branch or
 					(
 						branch:FlowContains(mut.scope) and
-						reached_by_every_way(mut.scope, branch, mutations, 1)
+						reached_by_every_way(mut.scope, branch, mutations)
 					)
 				)
 			then
@@ -402,23 +425,31 @@ do
 		return false
 	end
 
+	-- the other branches of the time the if was run that the branch is of
+	local function get_other_branches(branch--[[#: LexicalScope]])--[[#: List<|LexicalScope|>]]
+		local others = {}
+		local parent = branch:GetParent()
+
+		if not parent then return others end
+
+		for _, child in ipairs(parent:GetChildren()) do
+			if child ~= branch and not child:IsConditionScope() and child:IsSameIfExecution(branch) then
+				table_insert(others, child)
+			end
+		end
+
+		return others
+	end
+
 	-- The ways to get past an if statement with an else are its branches. The value from before it is only
 	-- the value of a branch when the other branches give a value themselves, as then it is not the
 	-- value after the statement in any other way
 	local function other_branches_give_value(branch--[[#: LexicalScope]], mutations--[[#: List<|Mutation|>]])--[[#: boolean]]
-		local parent = branch:GetParent()
-
-		if not parent then return false end
-
+		local others = get_other_branches(branch)
 		local has_else = branch:IsElseConditionalScope()
-		local others = {}
 
-		for _, child in ipairs(parent:GetChildren()) do
-			if child ~= branch and not child:IsConditionScope() and child:IsSameIfExecution(branch) then
-				if child:IsElseConditionalScope() then has_else = true end
-
-				table_insert(others, child)
-			end
+		for _, other in ipairs(others) do
+			if other:IsElseConditionalScope() then has_else = true end
 		end
 
 		if not has_else or not others[1] then return false end
@@ -434,22 +465,21 @@ do
 	reached_by_every_way = function(
 		current--[[#: LexicalScope | false]],
 		scope--[[#: LexicalScope]],
-		mutations--[[#: List<|Mutation|>]],
-		depth--[[#: number]]
+		mutations--[[#: List<|Mutation|>]]
 	)--[[#: boolean]]
-		if not current then return true end
+		for _ = 1, 100 do
+			if not current then return true end
 
-		local uncertain, uncertain_scope = current:IsFlowUncertainFromScope(scope)
+			local uncertain, branch = current:IsFlowUncertainFromScope(scope)
 
-		if not uncertain then return true end
+			if not uncertain then return true end
 
-		if depth > 100 or not uncertain_scope then return false end
+			if not branch or not other_branches_give_value(branch, mutations) then return false end
 
-		local branch = uncertain_scope--[[# as LexicalScope]]
+			current = branch:GetParent()
+		end
 
-		if not other_branches_give_value(branch, mutations) then return false end
-
-		return reached_by_every_way(branch:GetParent(), scope, mutations, depth + 1)
+		return false
 	end
 
 	-- if a mutation before the one at the index was done in the branch
@@ -478,6 +508,20 @@ do
 		return false
 	end
 
+	-- what the branch says the variable, or the field of the table, is
+	local function get_refined(
+		branch--[[#: LexicalScope]],
+		obj--[[#: TUpvalue | TypeObject]],
+		hash--[[#: MutationKey | nil]]
+	)--[[#: false | TypeObject]]
+		if obj.Type == "upvalue" then return branch:GetRefinedUpvalue(obj) end
+
+		-- a key that is not known has none
+		if hash == nil then return false end
+
+		return branch:GetRefinedField(obj, hash)
+	end
+
 	-- whether another way past the if than the branch, that gives no value, can have the value
 	local function is_left_elsewhere(
 		value--[[#: TypeObject]],
@@ -504,24 +548,13 @@ do
 			if not other or has_value(other, value) then return true end
 		end
 
-		local parent = branch:GetParent()
-
-		for _, child in ipairs(parent and parent:GetChildren() or {}) do
+		for _, child in ipairs(get_other_branches(branch)) do
 			if
-				child ~= branch and
-				not child:IsConditionScope() and
-				child:IsSameIfExecution(branch) and
 				child:GetRefinedVariables() and
 				not gives_value_in(mutations, child) and
 				not ended_before(child, scope)
 			then
-				local other
-
-				if obj.Type == "upvalue" then
-					other = child:GetRefinedUpvalue(obj)
-				elseif hash ~= nil then
-					other = child:GetRefinedField(obj, hash)
-				end
+				local other = get_refined(child, obj, hash)
 
 				if not other or has_value(other, value) then return true end
 			end
@@ -559,14 +592,8 @@ do
 
 			-- what the condition says is only so where the if is reached, which is not all of the places it is read
 			-- from when the if is in a branch, unless the other ways to get there give a value
-			if reached_by_every_way(parent, scope, mutations, 1) then
-				local val
-
-				if obj.Type == "upvalue" then
-					val = branch:GetRefinedUpvalue(obj)
-				elseif hash ~= nil then
-					val = branch:GetRefinedField(obj, hash)
-				end
+			if reached_by_every_way(parent, scope, mutations) then
+				local val = get_refined(branch, obj, hash)
 
 				if val then
 					for _, member in ipairs(val.Type == "union" and (val--[[# as TUnion]]):GetData() or {val}) do
@@ -659,40 +686,33 @@ do
 		local first = get_value(first_mutation)
 
 		if not mutations[2] and first.Type ~= "union" then return first end
-		local union = first.Type == "union" and (first--[[# as TUnion]]):ShallowCopy() or Union()
-		local start = first.Type == "union" and 2 or 1
+		local union = first.Type == "union" and (first--[[# as TUnion]]):ShallowCopy() or Union({first})
 
-		for i = start, #mutations do
+		for i = 2, #mutations do
 			local mut = mutations[i]--[[# as Mutation]]
 			local value = get_value(mut)
+			local narrowed = remove_refined(union, mutations, i, obj, scope)
 
-			if i > 1 then
-				if obj.Type == "upvalue" then
-					remove_refined(union, mutations, i, obj, scope)
-				elseif obj.Type == "table" then
-					local narrowed = remove_refined(union, mutations, i, obj, scope)
-
-					if
-						not narrowed and
-						value.Type ~= "any" and
-						-- any has every value, a value that is written does not say that it was replaced
-						first_mutation.value.Type ~= "any" and
-						first_mutation.value.Type ~= "union" and
-						first_mutation.value.Type ~= "function" and
-						union:HasTypeObject(value) and
-						-- one value object is now shared by every value of a type (number), a write of it in
-						-- another branch, or the same write again in a loop, can not tell that the first value was
-						-- replaced. Only narrowing can, or the first value is in what is written and is not lost
-						(
-							mut.from_tracking or
-							shared.IsSubsetOf(first_mutation.value, value)
-						) and
-						-- a value that the first one has, like 5 and number, does not say that it was replaced
-						not shared.IsSubsetOf(value, first_mutation.value)
-					then
-						union:RemoveType(first_mutation.value)
-					end
-				end
+			if
+				obj.Type == "table" and
+				not narrowed and
+				value.Type ~= "any" and
+				-- any has every value, a value that is written does not say that it was replaced
+				first_mutation.value.Type ~= "any" and
+				first_mutation.value.Type ~= "union" and
+				first_mutation.value.Type ~= "function" and
+				union:HasTypeObject(value) and
+				-- one value object is now shared by every value of a type (number), a write of it in
+				-- another branch, or the same write again in a loop, can not tell that the first value was
+				-- replaced. Only narrowing can, or the first value is in what is written and is not lost
+				(
+					mut.from_tracking or
+					shared.IsSubsetOf(first_mutation.value, value)
+				) and
+				-- a value that the first one has, like 5 and number, does not say that it was replaced
+				not shared.IsSubsetOf(value, first_mutation.value)
+			then
+				union:RemoveType(first_mutation.value)
 			end
 
 			union:AddType(value)
@@ -774,35 +794,6 @@ do
 
 		first.value = union
 	end
-end
-
--- A do block always runs, a write in it is a write in the scope around it. If it were not it would not be known that
--- the write is in the branch of an if that the do is in, and the value from before the if would be a way to get past it
-local function without_do_blocks(scope--[[#: LexicalScope]])--[[#: LexicalScope]]
-	while scope:GetStatementType() == "statement_do" do
-		local parent = scope:GetParent()
-
-		if not parent then break end
-
-		scope = parent
-	end
-
-	return scope
-end
-
--- A write that is in the scope of a function (not in an if or a loop of it) is done where the function is called. A
--- call in a branch of an if is then a write in that branch, and a write after it replaces it like it would replace a
--- write that is not in a function. Narrowing is not, it is only so inside the function
-at_call_site = function(scope--[[#: LexicalScope]])--[[#: LexicalScope]]
-	for _ = 1, 1000 do
-		local caller = scope.CallerScope
-
-		if not caller or caller.UncalledFunctionScope then break end
-
-		scope = without_do_blocks(caller)
-	end
-
-	return scope
 end
 
 -- A write in the same scope as the write before it makes that one dead, nothing can see it any more.
