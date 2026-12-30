@@ -627,13 +627,6 @@ do
 	-- a, b = f() in one branch and a, b = g() in another are from the tuples of both, that a and b still tell apart
 	-- after the branches are joined. Both are given the same union of them, which is how they are told to be siblings
 	local merged_tuple_sources = setmetatable({}, {__mode = "v"})
-	local is_merged_tuple_source = setmetatable({}, {__mode = "k"})
-
-	-- the siblings of a value from a merged source are the values the variables have where they are read, and not what
-	-- they were last given
-	function M.IsMergedTupleSource(union--[[#: TUnion]])--[[#: boolean]]
-		return is_merged_tuple_source[union] == true
-	end
 
 	local function merged_tuple_source(mutations--[[#: List<|Mutation|>]])--[[#: TUnion | false, number | nil]]
 		local index
@@ -665,7 +658,6 @@ do
 			end
 
 			merged_tuple_sources[key] = merged
-			is_merged_tuple_source[merged] = true
 		end
 
 		return merged, index

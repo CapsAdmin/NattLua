@@ -178,7 +178,6 @@ function control_flow.Break(self--[[#: Analyzer]])
 	local loop_scope = scope:GetNearestLoopScope()
 	-- Use context system to track break states
 	local break_state = {
-		break_scope = scope,
 		loop_scope = loop_scope,
 		is_certain = scope:IsCertain(),
 		is_uncertain = scope:IsUncertain(),
@@ -230,12 +229,6 @@ function control_flow.DidUncertainBreakAround(self--[[#: Analyzer]], loop_scope-
 
 	local broken = break_state.loop_scope
 	return broken == loop_scope or broken and broken:Contains(loop_scope) or false
-end
-
--- Get the current break scope (for debugging/inspection)
-function control_flow.GetBreakScope(self--[[#: Analyzer]])
-	local break_state = self.break_states[#self.break_states]
-	return break_state and break_state.break_scope or nil
 end
 
 -- all of the breaks are of the loop that is analyzed, those of an outer loop are put aside

@@ -113,11 +113,6 @@ function error_handling.AssertFallback(
 	return ok, err, ...
 end
 
--- what a function that returns (true, nil) | (false, Reason) says went wrong is a warning
-function error_handling.AssertWarning(self--[[#: Analyzer]], ok--[[#: boolean]], err--[[#: Reason | string | nil]])--[[#: nil]]
-	if not ok then error_handling.Warning(self, assert(err)) end
-end
-
 function error_handling.AssertWithNode(
 	self--[[#: Analyzer]],
 	node--[[#: Node]],
