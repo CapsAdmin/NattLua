@@ -508,9 +508,9 @@ function is_subset_of(
 		b = first
 	end
 
-	if a.Type == "number" then
-		if b.Type == "any" then return true end
+	if b.Type == "any" then return true end
 
+	if a.Type == "number" then
 		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
 
 		if b.Type == "range" then
@@ -523,30 +523,12 @@ function is_subset_of(
 
 		if b.Type ~= "number" then return false, error_messages.subset(a, b) end
 
-		if a.Data and b.Data then
-			if a:IsNan() and b:IsNan() then return true end
+		if not b.Data or a.Data == b.Data or a:IsNan() and b:IsNan() then return true end
 
-			if a.Data == b.Data then return true end
-
-			return false, error_messages.subset(a, b)
-		elseif a.Data == false and b.Data == false then
-			-- number contains number
-			return true
-		elseif a.Data and not b.Data then
-			-- 42 subset of number?
-			return true
-		elseif not a.Data and b.Data then
-			-- number subset of 42 ?
-			return false, error_messages.subset(a, b)
-		end
-
-		-- number == number
-		return true
+		return false, error_messages.subset(a, b)
 	end
 
 	if a.Type == "deferred" then
-		if b.Type == "any" then return true end
-
 		local unwrapped = a:Unwrap()
 
 		if unwrapped == a then return false, "deferred type could not be unwrapped" end
@@ -555,46 +537,29 @@ function is_subset_of(
 	end
 
 	if a.Type == "string" then
-		if b.Type == "any" then return true end
-
 		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
 
 		if b.Type ~= "string" then return false, error_messages.subset(a, b) end
 
-		if not a.Data and b.PatternContract then
-			if a.PatternContract == b.PatternContract then return true end
-
-			return false, error_messages.string_pattern_type_mismatch(a)
-		end
-
-		if a.Data == b.Data and not b.PatternContract then -- "a" subsetof "b" or string subsetof string
-			return true
-		end
-
-		if a.Data and not b.Data and not b.PatternContract then -- "a" subsetof string
-			return true
-		end
-
 		if b.PatternContract then
-			local str = a.Data
+			if not a.Data then
+				-- TODO: this is not correct, it should be .Data but I have not yet decided this behavior yet
+				if a.PatternContract == b.PatternContract then return true end
 
-			if not str then -- TODO: this is not correct, it should be .Data but I have not yet decided this behavior yet
 				return false, error_messages.string_pattern_type_mismatch(a)
 			end
 
-			if not str:find(b.PatternContract) then
-				return false, error_messages.string_pattern_match_fail(a, b.PatternContract)
-			end
+			if a.Data:find(b.PatternContract) then return true end
 
-			return true
+			return false, error_messages.string_pattern_match_fail(a, b.PatternContract)
 		end
+
+		if not b.Data or a.Data == b.Data then return true end
 
 		return false, error_messages.subset(a, b)
 	end
 
 	if a.Type == "symbol" then
-		if b.Type == "any" then return true end
-
 		if b.Type == "union" then
 			local ok, reason = b:IsTargetSubsetOfChild(a, visited)
 
@@ -614,8 +579,6 @@ function is_subset_of(
 
 	if a.Type == "table" then
 		if a:IsSuppressed() then return true, "suppressed" end
-
-		if b.Type == "any" then return true, "b is any" end
 
 		do
 			local contract = a:GetContract()
@@ -832,8 +795,6 @@ function is_subset_of(
 			end
 		end
 
-		if b.Type == "any" then return true end
-
 		if b.Type == "table" then
 			if not b:IsNumericallyIndexed() then
 				return false, error_messages.numerically_indexed(b)
@@ -871,8 +832,6 @@ function is_subset_of(
 
 	if a.Type == "union" then
 		if a:IsSuppressed() then return true, "suppressed" end
-
-		if b.Type == "any" then return true end
 
 		if a:IsEmpty() then
 			return false,
@@ -991,8 +950,6 @@ function is_subset_of(
 
 	-- an integer is a cdata and never a number, int64_t and uint64_t are each the integers of their range
 	if a.Type == "integer" then
-		if b.Type == "any" then return true end
-
 		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
 
 		-- a box of a narrower type, uint8_t(3), is an int64 to everything but tostring
@@ -1013,8 +970,6 @@ function is_subset_of(
 	end
 
 	if a.Type == "range" then
-		if b.Type == "any" then return true end
-
 		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
 
 		if b.Type == "number" and not b.Data then return true end
@@ -1028,8 +983,6 @@ function is_subset_of(
 
 	if a.Type == "function" then
 		if b.Type == "union" then return b:IsTargetSubsetOfChild(a, visited) end
-
-		if b.Type == "any" then return true end
 
 		if b.Type ~= "function" then return false, error_messages.subset(a, b) end
 
