@@ -37,7 +37,7 @@ analyze[[
     local t = {a = 1}
     t.a = 2
     -- a copy has the writes of the table it was copied from
-    § local copy = env.runtime.t:Copy() assert(copy.mutator:HasWrites()) copy.mutator:ClearTracked()
+    § local copy = env.runtime.t:Copy() assert(copy.mutator:HasWrites())
 ]]
 
 test("a table misses a key of a contract that comes after a key that can be nil", function()

@@ -318,15 +318,13 @@ do
 		-- First pass: Filter out sibling scope mutations and contained scopes
 		local filtered = filter_non_contained_mutations(mutations, scope)
 
-		if not filtered or #filtered == 0 then return nil end
+		if not filtered[1] then return nil end
 
 		-- Second pass: Handle else conditional cases
-		local after_else_handling = handle_else_conditionals(filtered, scope)
-
-		if #after_else_handling == 0 then return nil end
+		filtered = handle_else_conditionals(filtered, scope)
 
 		-- Final pass: Process based on certain overrides
-		return process_certain_overrides(after_else_handling, scope, obj)
+		return process_certain_overrides(filtered, scope, obj)
 	end
 
 	local function get_value(mut--[[#: Mutation]])--[[#: TypeObject]]
@@ -362,53 +360,21 @@ do
 		return value
 	end
 
-	-- Check if union has both generic number and range types
-	local function has_generic_number_and_range(data--[[#: List<|TypeObject|>]])--[[#: boolean]]
-		local has_generic_number, has_range = false, false
-
-		for _, elem in ipairs(data) do
-			if elem.Type == "number" and not elem:IsLiteral() then
-				has_generic_number = true
-			elseif elem.Type == "range" then
-				has_range = true
-			end
-
-			if has_generic_number and has_range then return true end
-		end
-
-		return false
-	end
-
-	-- Narrow: remove generic number when range is present (inside if-block)
-	local function narrow_number_ranges(union--[[#: TypeObject]], first--[[#: TypeObject]])--[[#: nil]]
-		if first.Type ~= "number" or first:IsLiteral() or union.Type ~= "union" then
-			return
-		end
-
-		local union = union--[[# as TUnion]]
+	-- the ranges that a number that is not known was narrowed to in a branch are that number after it
+	local function remove_ranges_of_number(union--[[#: TUnion]])
 		local data = union:GetData()
 
-		if has_generic_number_and_range(data) then
-			for i = #data, 1, -1 do
-				if data[i].Type == "number" and not data[i]:IsLiteral() then
-					((union--[[# as TUnion]])--[[# as TUnion]]):RemoveType(data[i])
+		for i = 1, #data do
+			local number = data[i]--[[# as TypeObject]]
+
+			if number.Type == "number" and not number:IsLiteral() then
+				for i = #data, 1, -1 do
+					local member = data[i]--[[# as TypeObject]]
+
+					if member.Type == "range" then union:RemoveType(member) end
 				end
-			end
-		end
-	end
 
-	-- Widen: remove ranges when generic number is present (after if-blocks)
-	local function widen_number_ranges(union--[[#: TypeObject]], first--[[#: TypeObject]])--[[#: nil]]
-		if first.Type ~= "number" or first:IsLiteral() or union.Type ~= "union" then
-			return
-		end
-
-		local union = union--[[# as TUnion]]
-		local data = union:GetData()
-
-		if has_generic_number_and_range(data) then
-			for i = #data, 1, -1 do
-				if data[i].Type == "range" then ((union--[[# as TUnion]])--[[# as TUnion]]):RemoveType(data[i]) end
+				break
 			end
 		end
 	end
@@ -673,20 +639,16 @@ do
 			-- one value is what a union of it would simplify to, which is not made for every read
 			if first.Type ~= "union" then return first end
 
-			local union = first.Type == "union" and (first--[[# as TUnion]]):ShallowCopy() or Union({first})
+			local union = (first--[[# as TUnion]]):ShallowCopy()
 
 			if obj.Type == "upvalue" then union:SetUpvalue(obj) end
 
-			narrow_number_ranges(union, first)
-			local result = union:Simplify()
 			-- what one assignment of several values gave is still a value of that tuple
-			local source = first.Type == "union" and first:GetTupleSourceUnion()
+			local source = (first--[[# as TUnion]]):GetTupleSourceUnion()
 
-			if source and result.Type == "union" then
-				result:SetTupleSourceUnion(source.union, source.index)
-			end
+			if source then union:SetTupleSourceUnion(source.union, source.index) end
 
-			return result
+			return union
 		end
 
 		local mutations = remove_redundant_mutations(mutations, scope, obj)
@@ -738,7 +700,8 @@ do
 
 		if obj.Type == "upvalue" then union:SetUpvalue(obj) end
 
-		widen_number_ranges(union, first)
+		if first.Type == "number" and not first:IsLiteral() then remove_ranges_of_number(union) end
+
 		local result = union:Simplify()
 
 		if obj.Type == "upvalue" and result.Type == "union" then
@@ -842,16 +805,6 @@ at_call_site = function(scope--[[#: LexicalScope]])--[[#: LexicalScope]]
 	return scope
 end
 
--- whether the narrowing of a mutation is gone when the scope is over (all of the narrowing if there is no scope)
-local function narrowing_ends_with(mut--[[#: Mutation]], scope--[[#: LexicalScope | nil]])--[[#: boolean]]
-	if not mut.from_tracking then return false end
-
-	if not scope then return true end
-
-	local ended = scope--[[# as LexicalScope]]
-	return rawequal(mut.scope, ended) or ended:Contains(mut.scope)
-end
-
 -- A write in the same scope as the write before it makes that one dead, nothing can see it any more.
 -- Not in a loop though, there the writes of all the iterations are what the value after the loop can
 -- be, and not narrowing, which says what the value is and does not change it. What a table has before it is
@@ -916,10 +869,6 @@ do -- upvalues
 		return M.IsNarrowed(self.mutations, scope, obj)
 	end
 
-	function LinearMutator:Clear()
-		self.mutations = false
-	end
-
 	function LinearMutator:HasMutations()
 		return self.mutations ~= false
 	end
@@ -937,20 +886,6 @@ do -- upvalues
 			if mut.ends_with_function and mut.scope == scope then
 				table_remove(mutations, i)
 			end
-		end
-	end
-
-	-- what was narrowed in a scope, or in what is in it, is not known any more when it is over, what was narrowed in
-	-- the scopes that it is in is
-	function LinearMutator:ClearTracked(scope--[[#: LexicalScope | nil]])
-		local mutations = self.mutations
-
-		if not mutations then return end
-
-		for i = #mutations, 1, -1 do
-			local mut = mutations[i]--[[# as Mutation]]
-
-			if narrowing_ends_with(mut, scope) then table_remove(mutations, i) end
 		end
 	end
 
@@ -1127,20 +1062,6 @@ do -- table
 		end
 
 		return false
-	end
-
-	function HashedMutator:ClearTracked(scope--[[#: LexicalScope | nil]])
-		local list = self.mutations_list
-
-		if not list then return end
-
-		for _, bucket in ipairs(list) do
-			for i = #bucket, 1, -1 do
-				local mut = bucket[i]--[[# as Mutation]]
-
-				if narrowing_ends_with(mut, scope) then table_remove(bucket, i) end
-			end
-		end
 	end
 
 	function HashedMutator:Get()
