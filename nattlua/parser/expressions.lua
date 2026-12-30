@@ -1,6 +1,6 @@
 --[[#local type { Token, TokenType } = import("~/nattlua/lexer/token.lua")]]
 
---[[#local type { Node, Nodes, CallNode, TableEntryNode } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes, CallNode, TableEntryNode, RootNode } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type ParserConfig = import("~/nattlua/parser/config.nlua")]]
 local table_insert = _G.table.insert
@@ -1158,6 +1158,36 @@ return function(META--[[#: ref any]])
 			return self:ParseValueExpressionToken()
 		end
 
+		-- the root of the file, or nil when it is reported that there is none
+		local function parse_import(
+			self--[[#: META.@SelfArgument]],
+			requested_path--[[#: string]],
+			path--[[#: string]],
+			start--[[#: Token]],
+			config--[[#: ParserConfig]]
+		)--[[#: RootNode | nil]]
+			config.working_directory = self.config.working_directory
+			config.cache_imports_like_require = self.config.cache_imports_like_require
+			config.on_parsed_node = self.config.on_parsed_node
+			config.pre_read_file = self.config.pre_read_file
+			config.on_read_file = self.config.on_read_file
+			config.on_parsed_file = self.config.on_parsed_file
+			config.root_directory = self.config.root_directory
+			config.import_budget = self.config.import_budget
+			local root, err = self:ParseFile(path, config)
+
+			if not root then
+				self:Error(
+					"error importing file: $1",
+					start,
+					start,
+					get_import_error_details(requested_path, path, err)
+				)
+			end
+
+			return root
+		end
+
 		function META:HandleImportExpression(
 			node--[[#: Nodes["expression_postfix_call"] ]],
 			tkname--[[#: Token]],
@@ -1245,32 +1275,13 @@ return function(META--[[#: ref any]])
 					node.RootStatement = false
 				elseif imported[key] == nil then
 					imported[key] = node
-					local root, err = self:ParseFile(
+					local root = parse_import(
+						self,
+						str,
 						path,
-						{
-							root_statement_override = root_node,
-							path = node.path,
-							working_directory = self.config.working_directory,
-							inline_require = not root_node.data_import,
-							cache_imports_like_require = self.config.cache_imports_like_require,
-							on_parsed_node = self.config.on_parsed_node,
-							pre_read_file = self.config.pre_read_file,
-							on_read_file = self.config.on_read_file,
-							on_parsed_file = self.config.on_parsed_file,
-							root_directory = self.config.root_directory,
-							import_budget = self.config.import_budget,
-						}
+						start,
+						{root_statement_override = root_node, inline_require = not root_node.data_import}
 					)
-
-					if not root then
-						self:Error(
-							"error importing file: $1",
-							start,
-							start,
-							get_import_error_details(str, path, err)
-						)
-					end
-
 					imported[key] = root
 					node.RootStatement = root or false
 				else
@@ -1279,19 +1290,15 @@ return function(META--[[#: ref any]])
 				end
 			end
 
-			if root_node.data_import and dont_hoist_import then
-				root_node.imports = root_node.imports or {}
-				table_insert(root_node.imports, node)
-				return
+			local root = root_node
+
+			if
+				not (root_node.data_import and dont_hoist_import) and
+				(tkname.sub_type ~= "require" or self.config.inline_require)
+			then
+				root = assert(self.RootStatement, "parsed outside of a root")
 			end
 
-			if tkname.sub_type == "require" and not self.config.inline_require then
-				root_node.imports = root_node.imports or {}
-				table_insert(root_node.imports, node)
-				return
-			end
-
-			local root = assert(self.RootStatement, "parsed outside of a root")
 			root.imports = root.imports or {}
 			table_insert(root.imports, node)
 		end
@@ -1328,30 +1335,9 @@ return function(META--[[#: ref any]])
 				imported[key] = node
 
 				if node.path:sub(-3) == "lua" then
-					local root, err = self:ParseFile(
-						node.path,
-						{
-							root_statement_override_data = root_node,
-							path = node.path,
-							working_directory = self.config.working_directory,
-							cache_imports_like_require = self.config.cache_imports_like_require,
-							on_parsed_node = self.config.on_parsed_node,
-							pre_read_file = self.config.pre_read_file,
-							on_read_file = self.config.on_read_file,
-							on_parsed_file = self.config.on_parsed_file,
-							root_directory = self.config.root_directory,
-							import_budget = self.config.import_budget,
-						--inline_require = true,
-						}
-					)
+					local root = parse_import(self, path, node.path, start, {root_statement_override_data = root_node})
 
 					if not root then
-						self:Error(
-							"error importing file: $1",
-							start,
-							start,
-							get_import_error_details(path, node.path, err)
-						)
 						-- there is no data, what is wrong is said by the error
 						data = ""
 					else
