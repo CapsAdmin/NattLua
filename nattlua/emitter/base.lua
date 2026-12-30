@@ -50,7 +50,6 @@ return function()
 	--[[#type META.@SelfArgument.is_call_expression = boolean]]
 	--[[#type META.@SelfArgument.inside_call_expression = boolean]]
 	--[[#type META.@SelfArgument.OnEmitStatement = false | Function]]
-	--[[#type META.@SelfArgument.loop_nodes = false | List<|Node|>]]
 	--[[#type META.@SelfArgument.tracking_indents = false | Map<|string, List<|{info = {to = string | Map<|string, true|>}, level = number}|>|>]]
 	--[[#type META.@SelfArgument.done = false | Map<|string, true|>]]
 	-- the analyzer that analyzed what is emitted, the types of the nodes are emitted from it
@@ -441,23 +440,6 @@ return function()
 		function META:Concat()
 			return table.concat(self.out)
 		end
-
-		do
-			function META:PushLoop(node--[[#: Node]])
-				self.loop_nodes = self.loop_nodes or {}
-				table.insert(self.loop_nodes, node)
-			end
-
-			function META:PopLoop()
-				table.remove(assert(self.loop_nodes))
-			end
-
-			function META:GetLoopNode()
-				if self.loop_nodes then return self.loop_nodes[#self.loop_nodes] end
-
-				return nil
-			end
-		end
 	end
 
 	do -- newline breaking
@@ -557,7 +539,6 @@ return function()
 				during_comment_type = self.during_comment_type,
 				comment_type_opener = self.comment_type_opener,
 				done = self.done,
-				loop_nodes = self.loop_nodes,
 				measuring_flat = self.measuring_flat,
 			}
 			self.out = {}
@@ -610,7 +591,6 @@ return function()
 			self.during_comment_type = saved.during_comment_type
 			self.comment_type_opener = saved.comment_type_opener
 			self.done = saved.done
-			self.loop_nodes = saved.loop_nodes
 			self.measuring_flat = saved.measuring_flat
 
 			if not ok then return nil end
@@ -1844,18 +1824,15 @@ return function()
 		self:EmitExpressionList(node.expressions)
 		self:Whitespace(" ")
 		self:EmitToken(node:GetToken("do"))
-		self:PushLoop(node)
 		self:Whitespace("\n")
 		self:EmitBlock(node.statements)
 		self:Whitespace("\n")
 		self:Whitespace("\t")
-		self:PopLoop()
 		self:EmitToken(node:GetToken("end"))
 	end
 
 	function META:EmitNumericForStatement(node--[[#: Nodes["statement_numeric_for"] ]])
 		self:EmitToken(node:GetToken("for"))
-		self:PushLoop(node)
 		self:Whitespace(" ")
 		self:EmitIdentifierList(node.identifiers)
 		self:Whitespace(" ")
@@ -1868,7 +1845,6 @@ return function()
 		self:EmitBlock(node.statements)
 		self:Whitespace("\n")
 		self:Whitespace("\t")
-		self:PopLoop()
 		self:EmitToken(node:GetToken("end"))
 	end
 
@@ -1876,24 +1852,20 @@ return function()
 		self:EmitToken(node:GetToken("while"))
 		self:EmitLineBreakableExpression(node.expression)
 		self:EmitToken(node:GetToken("do"))
-		self:PushLoop(node)
 		self:Whitespace("\n")
 		self:EmitBlock(node.statements)
 		self:Whitespace("\n")
 		self:Whitespace("\t")
-		self:PopLoop()
 		self:EmitToken(node:GetToken("end"))
 	end
 
 	function META:EmitRepeatStatement(node--[[#: Nodes["statement_repeat"] ]])
 		self:EmitToken(node:GetToken("repeat"))
-		self:PushLoop(node)
 		self:Whitespace("\n")
 		self:EmitBlock(node.statements)
 		self:Whitespace("\t")
 		self:Whitespace("\n")
 		self:Whitespace("\t")
-		self:PopLoop()
 		self:EmitToken(node:GetToken("until"))
 		self:Whitespace(" ")
 		self:EmitExpression(node.expression)
@@ -2943,7 +2915,6 @@ return function()
 				is_call_expression = false,
 				inside_call_expression = false,
 				OnEmitStatement = false,
-				loop_nodes = false,
 				last_indent_index = false,
 				last_newline_index = false,
 				tracking_indents = false,
