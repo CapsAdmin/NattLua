@@ -104,3 +104,25 @@ test("a copy refers to the same classes as what it is a copy of", function()
 	assert(copy ~= class)
 	assert(copy:Get(LString("next")) == copy)
 end)
+
+test("what told tables apart before does not change what a table is a subset of", function()
+	local function tagged(tag)
+		local tbl = Table()
+		tbl:Set(LString("tag"), LString(tag))
+		return tbl
+	end
+
+	local class, instance = tagged("class"), tagged("instance")
+	instance:SetMetaTable(class)
+	local contracted = tagged("a")
+	contracted:SetContract(tagged("b"))
+
+	for _ = 1, 2 do
+		assert(shared.IsSubsetOfWithoutReason(class, instance))
+		assert(shared.IsSubsetOfWithoutReason(contracted, tagged("a")))
+		assert(shared.IsSubsetOfWithoutReason(contracted, tagged("b")))
+		assert(not shared.IsSubsetOfWithoutReason(contracted, tagged("c")))
+		-- the key that tells these apart is tried first from here on
+		assert(not shared.IsSubsetOfWithoutReason(tagged("a"), tagged("b")))
+	end
+end)

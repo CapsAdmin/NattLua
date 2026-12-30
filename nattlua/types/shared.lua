@@ -375,6 +375,48 @@ function shared.IsCDataFieldSubsetOf(val--[[#: TBaseType]], b--[[#: TBaseType]],
 	return shared.IsSubsetOf(val, b, visited)
 end
 
+-- the hash of the key that last told two tables apart by a different literal string, like the Type of a kind of node. It
+-- is most often what tells the next ones apart too, and when it is not they are compared as usual
+local tag_hash = false--[[# as false | string]]
+
+-- whether that key tells the tables, and what the first is a value of, apart. Most checks of tables are of two kinds of
+-- nodes, which this is a lot cheaper for than comparing them
+local function has_other_tag(a--[[#: TTable]], b--[[#: TTable]])--[[#: boolean]]
+	if not tag_hash then return false end
+
+	local bkeyval = b.literal_data_cache[tag_hash]
+	local bval = bkeyval and bkeyval.val
+
+	if not bval or bval.Type ~= "string" or not bval:IsLiteral() then return false end
+
+	for _ = 1, 10 do
+		-- what is a subset whatever the fields are
+		if a:IsSuppressed() or b:GetMetaTable() == a then return false end
+
+		local akeyval = a.literal_data_cache[tag_hash]
+		local aval = akeyval and akeyval.val
+
+		if
+			not aval or
+			aval.Type ~= "string" or
+			not aval:IsLiteral() or
+			aval:GetData() == bval:GetData()
+		then
+			return false
+		end
+
+		local contract = a:GetContract()
+
+		if not contract or contract == a then return true end
+
+		if contract.Type ~= "table" then return false end
+
+		a = contract
+	end
+
+	return false
+end
+
 -- tables and unions can be made of themselves, like a type whose fields are a union of it and others. A pair that
 -- is being compared already is a subset where it comes up again, and what a check found is kept for the rest of
 -- it, so it does not compare the same pairs over and over
@@ -399,6 +441,15 @@ local function subset_cached(
 		)
 	then
 		return is_subset_of(a, b, visited, max_length)
+	end
+
+	if
+		error_messages.quiet and
+		a.Type == "table" and
+		b.Type == "table" and
+		has_other_tag(a, b)
+	then
+		return false, error_messages.subset(a, b)
 	end
 
 	visited = visited or {}
@@ -647,6 +698,7 @@ function is_subset_of(
 					local aval = akeyval and akeyval.val
 
 					if aval and aval.Type == "string" and aval:IsLiteral() and aval:GetData() ~= bval:GetData() then
+						tag_hash = bkeyval.key.Hash--[[# as false | string]]
 						return false, error_messages.table_literal(akeyval.key, aval, bval)
 					end
 				end
