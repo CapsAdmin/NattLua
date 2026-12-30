@@ -54,7 +54,11 @@ local META = class.CreateTemplate("lexical_scope")
 	ended = boolean,
 	-- the tables that the methods that are running were called on, and what their mutators had before
 	receivers = List<|{tbl = TypeObject, snapshot = MutatorSnapshot}|>,
+	-- it and the scopes around it, going up, and how many they are
 	ParentList = List<|self|>,
+	depth = number,
+	-- a scope is made after its parents and the scope it is called from
+	created_at = number,
 	-- the scope that the function of this scope was called from, see IsUncertainFromScope
 	CallerScope = false | self,
 	-- GetNextFlowScope, false when there is none and nil before it is asked for
@@ -70,7 +74,6 @@ local META = class.CreateTemplate("lexical_scope")
 	AnyNumberOfTimes = boolean,
 	-- where the variables of the time around a loop that is analyzed start, see scopes.StartNextPass
 	pass_position = number,
-	ParentMap = Map<|self, self|>,
 	Root = false | self,
 	throws = boolean,
 	upvalues = {
@@ -109,32 +112,6 @@ META:IsSet("ConditionalScope", false--[[# as boolean]])
 META:GetSet("Parent", false--[[# as false | META.LexicalScope]])
 META:GetSet("Children", {}--[[# as List<|META.LexicalScope|>]])
 
-function META:SetParent(parent--[[#: false | META.LexicalScope]])
-	self.Parent = parent
-
-	if parent then table_insert(parent:GetChildren(), self) end
-
-	self:BuildParentCache()
-end
-
-function META:BuildParentCache()
-	self.ParentList[1] = self
-	self.ParentMap[self] = self
-	local parent = self.Parent
-
-	if not parent then
-		self.Root = self
-		return
-	end
-
-	for i, scope in ipairs(parent.ParentList) do
-		self.ParentList[i + 1] = scope
-		self.ParentMap[scope] = scope
-	end
-
-	self.Root = parent.Root
-end
-
 -- what comes after in this scope is not run, and in the scopes around it up to until that always run it
 function META:End(until_scope--[[#: META.LexicalScope]])
 	for _, scope in ipairs(self.ParentList) do
@@ -147,7 +124,7 @@ function META:End(until_scope--[[#: META.LexicalScope]])
 end
 
 function META:Contains(scope--[[#: META.LexicalScope]])
-	return scope.ParentMap[self] ~= nil
+	return scope.ParentList[scope.depth - self.depth + 1] == self
 end
 
 -- The scopes that are run for this one to run are the parents of it up to the function it is in, and then the ones of
@@ -173,18 +150,15 @@ function META:GetNextFlowScope()--[[#: false | META.LexicalScope]]
 	return next
 end
 
--- like Contains, but through the calls of functions, see GetNextFlowScope
-function META:FlowContains(scope--[[#: META.LexicalScope]])
-	local current = scope
+-- like Contains, but through the calls of functions, see GetNextFlowScope. The ones further up are older, so it is not
+-- one of them when it is newer than where the walk has come to
+function META:FlowContains(scope--[[#: META.LexicalScope]])--[[#: boolean]]
+	local current = scope--[[# as false | META.LexicalScope]]
 
-	for _ = 1, 1000 do
-		if current.ParentMap[self] ~= nil then return true end
+	while current and current.created_at >= self.created_at do
+		if self:Contains(current) then return true end
 
-		local next = current:GetNextFlowScope()
-
-		if not next then return false end
-
-		current = next
+		current = current:GetNextFlowScope()
 	end
 
 	return false
@@ -512,7 +486,7 @@ do
 
 	-- Like IsUncertainFromScope, but for what a value is when it is read in from. What is done in a function is
 	-- done where the function is called, which can be in an if, and the parents of a function scope are where the
-	-- function was made. See GetFlowParentList
+	-- function was made. See GetNextFlowScope
 	function META:IsFlowUncertainFromScope(from--[[#: META.LexicalScope]])
 		if from == self then return false end
 
@@ -662,20 +636,21 @@ function META.New(parent--[[#: META.LexicalScope | nil]], upvalue_position--[[#:
 		ended = false,
 		receivers = {},
 		ParentList = {},
+		depth = 1,
+		created_at = pos,
 		CallerScope = false,
 		IfExecution = false,
 		UncalledFunctionScope = false,
 		AnalyzedPerCall = false,
 		AnyNumberOfTimes = false,
 		pass_position = 0,
-		ParentMap = {},
 		Root = false,
 		throws = false,
 		ElseConditionalScope = false,
 		ConditionalScope = false,
 		Truthy = false,
 		Falsy = false,
-		Parent = false,
+		Parent = parent or false,
 		LoopScope = false,
 		ConditionScope = false,
 		NextConditionalSibling = false,
@@ -691,8 +666,21 @@ function META.New(parent--[[#: META.LexicalScope | nil]], upvalue_position--[[#:
 			},
 		},
 	}
-	scope:SetParent(parent or false)
 	pos = pos + 1
+	scope.ParentList[1] = scope
+
+	if parent then
+		for i, around in ipairs(parent.ParentList) do
+			scope.ParentList[i + 1] = around
+		end
+
+		scope.depth = parent.depth + 1
+		scope.Root = parent.Root
+		table_insert(parent:GetChildren(), scope)
+	else
+		scope.Root = scope
+	end
+
 	return scope
 end
 
