@@ -171,7 +171,7 @@ do
 
 		for _, chunk in ipairs(stringx.split(translate_data, ";")) do
 			local args = stringx.split(chunk, ",")
-			local key = table.remove(args, 1)
+			local key = assert(table.remove(args, 1))
 
 			for i, v in ipairs(args) do
 				if v == "COMMA" then v = "," end

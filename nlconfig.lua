@@ -225,6 +225,10 @@ do -- custom commands specific for nattlua
 			"./nattlua.lua",
 			"./language_server/main.lua",
 			"./language_server/lsp.lua",
+			-- the definitions load these when they are analyzed, which is not a require of the code that is checked
+			"./nattlua/definitions/lua/ffi/parser.lua",
+			"./nattlua/definitions/lua/ffi/emitter.lua",
+			"./nattlua/other/utf8.lua",
 		}
 		local analyzer_config = {}
 
