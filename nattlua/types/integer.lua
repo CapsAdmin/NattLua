@@ -471,13 +471,9 @@ do
 		return nil
 	end
 
-	-- l or r is an integer, the other an integer, a number or a range of numbers
-	function META.BinaryOperator(l--[[#: TBaseType]], r--[[#: TBaseType]], op--[[#: string]])--[[#: (TBaseType, nil) | (false, Reason)]]
-		local func = operators[op]
-
-		if not func then return false, error_messages.binary(op, l, r) end
-
-		local ctype = (
+	-- an operation with an uint64 is one of uint64
+	local function operation_type(l--[[#: TBaseType]], r--[[#: TBaseType]])--[[#: "int64" | "uint64"]]
+		return (
 				l.Type == "integer" and
 				l.CType == "uint64" or
 				r.Type == "integer" and
@@ -486,6 +482,15 @@ do
 			and
 			"uint64" or
 			"int64"
+	end
+
+	-- l or r is an integer, the other an integer, a number or a range of numbers
+	function META.BinaryOperator(l--[[#: TBaseType]], r--[[#: TBaseType]], op--[[#: string]])--[[#: (TBaseType, nil) | (false, Reason)]]
+		local func = operators[op]
+
+		if not func then return false, error_messages.binary(op, l, r) end
+
+		local ctype = operation_type(l, r)
 		local a1, a2 = convert(l, ctype)
 		local b1, b2 = convert(r, ctype)
 
@@ -512,15 +517,7 @@ do
 	-- true or false when it is known, nil when it is not. The sides are converted like for arithmetic, 3LL < 3.5 is
 	-- 3LL < 3LL
 	function META.Compare(l--[[#: TBaseType]], r--[[#: TBaseType]], op--[[#: string]])--[[#: boolean | nil]]
-		local ctype = (
-				l.Type == "integer" and
-				l.CType == "uint64" or
-				r.Type == "integer" and
-				r.CType == "uint64"
-			)
-			and
-			"uint64" or
-			"int64"
+		local ctype = operation_type(l, r)
 		local a1, a2 = convert(l, ctype)
 		local b1, b2 = convert(r, ctype)
 
