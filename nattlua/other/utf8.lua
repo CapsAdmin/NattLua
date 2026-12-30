@@ -182,18 +182,7 @@ function utf8.to_list(str--[[#: string]])
 
 		if not byte then break end
 
-		local length = 1
-
-		if byte >= 128 then
-			if byte >= 240 then
-				length = 4
-			elseif byte >= 224 then
-				length = 3
-			elseif byte >= 192 then
-				length = 2
-			end
-		end
-
+		local length = utf8.byte_length(str, i)
 		tbl[tbl_i] = str:sub(i, i + length - 1)
 		i = i + length
 	end
