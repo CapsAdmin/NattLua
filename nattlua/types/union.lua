@@ -448,16 +448,6 @@ function META:GetFalsy()
 	return copy
 end
 
-function META:IsType(typ--[[#: string]])
-	if self:IsEmpty() then return false end
-
-	for _, obj in ipairs(self.Data) do
-		if obj.Type ~= typ then return false end
-	end
-
-	return true
-end
-
 function META:IsTypeExceptNil(typ--[[#: string]])
 	if self:IsEmpty() then return false end
 
@@ -540,25 +530,6 @@ function META:Union(union--[[#: TUnion]])
 	end
 
 	return copy
-end
-
-local function copy_val(
-	val--[[#: TBaseType]],
-	map--[[#: CopyMap]],
-	copy_tables--[[#: nil | boolean]]
-)
-	if not val then return val end
-
-	-- if it's already copied
-	if map[val] then return map[val] end
-
-	if val.Type == "table" and not copy_tables then
-		return val
-	else
-		map[val] = val:Copy(map, copy_tables)
-	end
-
-	return map[val]
 end
 
 do

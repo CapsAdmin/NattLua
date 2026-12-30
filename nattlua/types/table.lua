@@ -1312,37 +1312,6 @@ function META:CoerceUntypedFunctions(from--[[#: TTable]])
 	end
 end
 
-local function copy_val(val--[[#: TBaseType | false]], map--[[#: CopyMap]], copy_tables--[[#: boolean | nil]])
-	if not val then return val end
-
-	if map[val] then
-		-- if the specific reference is already copied, just return it
-		return map[val]
-	end
-
-	map[val] = val:Copy(map, copy_tables)
-	return map[val]
-end
-
-local function copy_val_for_return(val--[[#: TBaseType | false]], map--[[#: CopyMap]])
-	if not val then return val end
-
-	local val_type = val.Type
-
-	if
-		val_type ~= "tuple" and
-		val_type ~= "union" and
-		val_type ~= "table" and
-		val_type ~= "function"
-	then
-		return val
-	end
-
-	if map[val] then return map[val] end
-
-	return val:CopyForReturn(map)
-end
-
 function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: boolean | nil]], of_class--[[#: boolean | nil]])--[[#: TTable]]
 	map = map or {}
 	local existing = map[self]

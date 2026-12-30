@@ -121,16 +121,6 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 	return false, error_messages.undefined_get(self, key)
 end
 
-local function copy_val(val--[[#: TBaseType | false]], map--[[#: CopyMap]], copy_tables--[[#: boolean | nil]])
-	if not val then return val end
-
-	-- if it's already copied
-	if map[val] then return map[val] end
-
-	map[val] = val:Copy(map, copy_tables)
-	return map[val]
-end
-
 function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: boolean | nil]])--[[#: TFunction]]
 	map = map or {}
 	local existing = map[self]

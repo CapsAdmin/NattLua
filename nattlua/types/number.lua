@@ -205,10 +205,6 @@ function META:IsNan()--[[#: boolean]]
 	return self.Data ~= self.Data
 end
 
-function META:IsInf()--[[#: boolean]]
-	return self.Data and math.abs(self.Data) == math.huge
-end
-
 function META:__tostring()--[[#: string]]
 	local n = self.Data
 
