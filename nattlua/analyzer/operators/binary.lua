@@ -959,12 +959,10 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 
 	local ok, err = BinaryWithUnion(self, node, l, r, op)
 
-	if not ok and not err then
-		print("Binary operator failed without error message", node, op, l, r)
-	end
+	if not ok then return false, err end
 
 	-- i + 1 or i - 1 of a variable i that is not known is a key of its own, t[i - 1] is the same field each time
-	if ok and (op == "+" or op == "-") and current_environment.IsRuntime(self) and not ok:IsLiteral() then
+	if (op == "+" or op == "-") and current_environment.IsRuntime(self) and not ok:IsLiteral() then
 		local upvalue, offset = false, false
 
 		if r.Type == "number" and r:IsLiteral() and type(r:GetData()) == "number" and l:GetUpvalue() then
@@ -989,7 +987,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 		end
 	end
 
-	return ok, err
+	return ok
 end
 
 return {
