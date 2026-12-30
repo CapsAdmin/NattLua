@@ -161,3 +161,30 @@ analyze(
 ]],
 	"return #1: %(\"x\", 2%) does not match %(number, number%)"
 )
+
+-- an if in a branch that might not be run, whose branches all return, only ends that branch
+for _, body in ipairs({
+	"if a then if b then return 1 else return 2 end end",
+	"if a then do if b then return 1 else return 2 end end end",
+	"if a then if b then return 1 else error('x') end end",
+	"if a then if b then return 1 elseif c then return 2 else return 3 end end",
+	"if a then if b then return 1 else if c then return 2 else return 3 end end end",
+	"for i = 1, 10 do if a then if b then return 1 else return 2 end end end",
+}) do
+	analyze(
+		"local function f(a: boolean, b: boolean, c: boolean): number " .. body .. " return nil + 1 end",
+		"nil %+ 1 is not a valid binary operation"
+	)
+end
+
+-- when every way through the if returns, what is after it is not run
+for _, body in ipairs({
+	"if a then return 1 else if b then return 2 else return 3 end end",
+	"if a then if b then return 1 else return 2 end else return 3 end",
+	"if a then if b then return 1 else return 2 end else if c then return 3 else return 4 end end",
+	"if a then do if b then return 1 else return 2 end end else return 3 end",
+}) do
+	analyze(
+		"local function f(a: boolean, b: boolean, c: boolean): number " .. body .. " return nil + 1 end"
+	)
+end

@@ -568,10 +568,28 @@ function control_flow.Return(self--[[#: Analyzer]], node--[[#: Node]], types--[[
 		function_scope.uncertain_function_return = true
 
 		-- one of the branches is always run, so when the else and every branch before it leave the function, nothing
-		-- after the if is run
-		if scope:IsElseConditionalScope() and every_branch_before_left(scope) then
-			function_scope.uncertain_function_return = false
-			function_scope:CertainReturn()
+		-- after the if is run, up to the branch the if is in, which might not be run
+		local branch = scope
+
+		while branch:IsElseConditionalScope() and every_branch_before_left(branch) do
+			local outer = assert(branch:GetParent())
+			outer:CertainReturn()
+
+			while outer ~= function_scope do
+				outer.left_function = true
+
+				if outer:IsUncertain() then break end
+
+				outer = assert(outer:GetParent())
+			end
+
+			if outer == function_scope then
+				function_scope.uncertain_function_return = false
+
+				break
+			end
+
+			branch = outer
 		end
 	elseif function_scope.uncertain_function_return then
 		function_scope.uncertain_function_return = false
