@@ -909,16 +909,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 			then
 				input:Set(i, new_view(self, arg--[[# as TTable]], contract))
 			elseif not obj:IsInputModifier(identifier_index, "ref") then
-				local doit = true
-
-				if contract.Type == "union" then
-					local t = contract:GetType("table")
-
-					if t and t.potential_self then doit = false end
-				end
-
-				if doit and not (i == 1 and function_node.self_call) then
-					-- if it's not a ref argument we pass the incoming value
+				if not (i == 1 and function_node.self_call) then
 					-- skip self parameter to avoid replacing the actual receiver with the contract type
 					input:Set(i, get_argument_value(self, arg, contract))
 				elseif

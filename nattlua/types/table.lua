@@ -37,7 +37,6 @@ local META = require("nattlua.types.base")()
 	some_of_range = nil | true,
 }]]
 --[[#type TTable.literal_data_cache = Map<|string | TBaseType, KeyVal|>]]
---[[#type TTable.potential_self = TBaseType | false]]
 --[[#type TTable.size = number | false]]
 --[[#type TTable.disabled_unique_id = number | false]]
 -- Data and literal_data_cache are those of the contract, see NewInstance
@@ -1939,7 +1938,6 @@ function META.New()--[[#: TTable]]
 		Contracts = {},
 		TypeOverride = false,
 		mutator = mutator.Hashed(),
-		potential_self = false,
 		string_metatable = false,
 		size = false,
 		disabled_unique_id = false,
