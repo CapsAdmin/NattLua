@@ -48,31 +48,38 @@ function lsp.Checkpoint()
 end
 
 local TextDocumentSyncKind = {None = 0, Full = 1, Incremental = 2}
--- the range of what SubPosToLineChar gives, with the characters counted the way an editor counts them
-local function range_of_data(code--[[#: Code]], data--[[#: LineRange]])--[[#: LspRange]]
-	local text = code:GetString()
-	local line_start = data.line_start - 1
-	local line_stop = data.line_stop - 1
-	return {
-		start = {
-			line = line_start,
-			character = positions.ByteToUnit(text, line_start, data.character_start - 1),
-		},
-		["end"] = {
-			line = line_stop,
-			-- the column of the last byte is the number of bytes before the end
-			character = positions.ByteToUnit(text, line_stop, data.character_stop),
-		},
-	}
-end
-
-local function get_range(code--[[#: Code]], start--[[#: number]], stop--[[#: number]])--[[#: LspRange]]
-	return range_of_data(code, code:SubPosToLineChar(start, stop))
-end
-
 local editor_helper = EditorHelper.New()
 lsp.editor_helper = editor_helper
 editor_helper.debug = false--[[# as boolean]]
+
+-- a range of the text that a document was compiled from, with the characters in bytes from 0, in the text that the editor
+-- has. The second is whether it is still there
+local function current_range(path--[[#: string]], code--[[#: Code]], range--[[#: LspRange]])--[[#: LspRange, boolean]]
+	local loaded = editor_helper:IsLoaded(path) and editor_helper:GetFile(path)
+
+	if not loaded or loaded.code ~= code or not loaded.edits[1] then
+		return positions.RangeToUnits(code:GetString(), range), true
+	end
+
+	local moved, exact = editor_helper:ToCurrentRange(path, range)
+	return positions.RangeToUnits(assert(editor_helper:GetCurrentContent(path)), moved), exact
+end
+
+-- the range of what SubPosToLineChar gives, where the column of the last byte is the number of bytes before the end
+local function range_of_data(code--[[#: Code]], data--[[#: LineRange]])--[[#: LspRange, boolean]]
+	return current_range(
+		code:GetName(),
+		code,
+		{
+			start = {line = data.line_start - 1, character = data.character_start - 1},
+			["end"] = {line = data.line_stop - 1, character = data.character_stop},
+		}
+	)
+end
+
+local function get_range(code--[[#: Code]], start--[[#: number]], stop--[[#: number]])--[[#: LspRange, boolean]]
+	return range_of_data(code, code:SubPosToLineChar(start, stop))
+end
 
 do
 	-- how long after the last change a document is looked at, which the tests of the server make short
@@ -194,22 +201,16 @@ local function compute_semantic_token_edit(old_data--[[#: List<|number|>]], new_
 	}
 end
 
-local function build_semantic_tokens_full(fs_path--[[#: string]])--[[#: Params]]
-	if editor_helper:ShouldDeferInteractiveRefresh(fs_path) then
-		local normalized_path = path.Normalize(fs_path)
-		local existing = semantic_token_cache.by_path[normalized_path]
+-- the answer to what is asked about a text that is not the one that is looked at
+local CONTENT_MODIFIED = {code = -32801, message = "the document was changed"}
+lsp.CONTENT_MODIFIED = CONTENT_MODIFIED
 
-		if existing then
-			return {
-				data = existing.data,
-				resultId = existing.result_id,
-			}
-		end
+local function build_semantic_tokens_full(fs_path--[[#: string]])--[[#: (Params, nil) | (nil, {code = number, message = string})]]
+	if not editor_helper:EnsureReadable(fs_path) then return {data = {}} end
 
-		return {data = {}}
-	end
-
-	if not editor_helper:EnsureParsed(fs_path) then return {data = {}} end
+	-- an editor moves the tokens it has with what is written, which is better than any that are of another text. It is
+	-- told to ask again when there are new ones
+	if editor_helper:GetFile(fs_path).edits[1] then return nil, CONTENT_MODIFIED end
 
 	local result_id, data = store_semantic_tokens(fs_path, editor_helper:GetSemanticTokens(fs_path))
 	return {
@@ -218,45 +219,10 @@ local function build_semantic_tokens_full(fs_path--[[#: string]])--[[#: Params]]
 	}
 end
 
-local function build_semantic_tokens_delta(fs_path--[[#: string]], previous_result_id--[[#: string]])--[[#: Params]]
-	if editor_helper:ShouldDeferInteractiveRefresh(fs_path) then
-		local normalized_path = path.Normalize(fs_path)
-		local previous = semantic_token_cache.by_result_id[previous_result_id]
-		local existing = semantic_token_cache.by_path[normalized_path]
+local function build_semantic_tokens_delta(fs_path--[[#: string]], previous_result_id--[[#: string]])--[[#: (Params, nil) | (nil, {code = number, message = string})]]
+	if not editor_helper:EnsureReadable(fs_path) then return {data = {}} end
 
-		if previous and existing and previous.path == normalized_path then
-			if
-				previous.result_id == existing.result_id or
-				arrays_equal(previous.data, existing.data)
-			then
-				return {
-					edits = {},
-					resultId = existing.result_id,
-				}
-			end
-
-			return {
-				edits = {compute_semantic_token_edit(previous.data, existing.data)},
-				resultId = existing.result_id,
-			}
-		end
-
-		if existing then
-			return {
-				data = existing.data,
-				resultId = existing.result_id,
-			}
-		end
-
-		return previous and
-			{
-				edits = {},
-				resultId = previous_result_id,
-			} or
-			{data = {}}
-	end
-
-	if not editor_helper:EnsureParsed(fs_path) then return {data = {}} end
+	if editor_helper:GetFile(fs_path).edits[1] then return nil, CONTENT_MODIFIED end
 
 	local previous = semantic_token_cache.by_result_id[previous_result_id]
 
@@ -290,12 +256,15 @@ local function to_lsp_path(url--[[#: string]])--[[#: string]]
 	return path.PathToUrlScheme(url)
 end
 
--- the position that an editor gives is of characters in units, and the code is looked at in bytes
+-- the position that an editor gives is of characters in units, and the text is looked at in bytes
 local function byte_position(path--[[#: string]], position--[[#: {line = number, character = number}]])--[[#: number, number]]
-	if not editor_helper:IsLoaded(path) then return position.line, position.character end
-
-	local text = editor_helper:GetCode(path):GetString()
+	local text = editor_helper:GetCurrentContent(path) or ""
 	return position.line, positions.UnitToByte(text, position.line, position.character)
+end
+
+-- where that is in the text that the document was compiled from, and whether it was there
+local function compiled_position(path--[[#: string]], position--[[#: {line = number, character = number}]])--[[#: number, number, boolean]]
+	return editor_helper:ToCompiledPlace(path, byte_position(path, position))
 end
 
 editor_helper:SetConfigFunction(function(path--[[#: string | nil]])
@@ -360,20 +329,31 @@ function editor_helper:OnDiagnostics(path--[[#: string]], data--[[#: List<|Diagn
 
 	for i, v in ipairs(data) do
 		-- what was reported without a place in the code is shown at the start of the file
-		local range = v.code and
-			get_range(v.code, v.start, v.stop) or
-			{start = {line = 0, character = 0}, ["end"] = {line = 0, character = 0}}
+		local range = {start = {line = 0, character = 0}, ["end"] = {line = 0, character = 0}}--[[# as LspRange]]
 		local tags
+
+		if v.code then
+			local exact
+			range, exact = get_range(v.code, v.start, v.stop)
+
+			-- what was wrong with code that is written again since is looked at again soon
+			if not exact then goto continue end
+		end
 
 		if v.message:find("is never used") or v.unreachable then tags = {1} end
 
-		diagnostics[i] = {
-			severity = DiagnosticSeverity[v.severity],
-			source = "nattlua",
-			range = range,
-			message = with_trace and (v.message .. "\n" .. (v.trace or "no trace")) or v.message,
-			tags = tags,
-		}
+		table.insert(
+			diagnostics,
+			{
+				severity = DiagnosticSeverity[v.severity],
+				source = "nattlua",
+				range = range,
+				message = with_trace and (v.message .. "\n" .. (v.trace or "no trace")) or v.message,
+				tags = tags,
+			}
+		)
+
+		::continue::
 	end
 
 	lsp.Call{
@@ -487,6 +467,8 @@ do
 
 		local delay = editor_helper:GetNextRefreshDelay()
 
+		if editor_helper.HasGarbage then return 0 end
+
 		if delay then return delay end
 
 		-- the files are looked at one step after the other, once it has been quiet for the first
@@ -501,6 +483,12 @@ do
 
 		if editor_helper:RefreshDirtyFiles() then
 			lsp.RequestRefresh()
+
+			return
+		end
+
+		if editor_helper.HasGarbage then
+			editor_helper:CollectGarbage()
 
 			return
 		end
@@ -826,14 +814,18 @@ lsp.methods["nattlua/visibleEditors"] = function(params--[[#: Params]])
 			not editor_helper:IsLightLspMode(path) and
 			not editor_helper:IsCompiledAsItself(path)
 		then
-			editor_helper:Recompile(path)
+			editor_helper:MarkDue(path)
 		end
 	end
 end
 lsp.methods["textDocument/didOpen"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 	editor_helper:SetFileVersion(path, params.textDocument.version)
-	editor_helper:OpenFile(path, params.textDocument.text)
+	editor_helper:OpenFile(path, params.textDocument.text, false)
+
+	if editor_helper:ShouldRecompileOnOpen(path) and not editor_helper:IsLightLspMode(path) then
+		editor_helper:MarkDue(path)
+	end
 end
 lsp.methods["textDocument/didClose"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
@@ -925,7 +917,7 @@ do
 
 		-- the text that is being written is often something that can not be read, which is not a reason to give
 		-- nothing: what the text said before it is what is known
-		if not editor_helper:EnsureAnalyzed(path) and not editor_helper:IsLoaded(path) then
+		if not editor_helper:EnsureAnswerable(path) and not editor_helper:IsLoaded(path) then
 			return {isIncomplete = false, items = {}}
 		end
 
@@ -944,7 +936,6 @@ do
 					kind = "function"
 				elseif t == "table" then
 					kind = "struct"
-					val = "table"
 				elseif t == "keyword" then
 					kind = "keyword"
 				elseif t == "upvalue" then
@@ -968,29 +959,29 @@ end
 lsp.methods["textDocument/inlayHint"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 
-	if editor_helper:ShouldDeferInteractiveRefresh(path) then return {} end
-
-	if not editor_helper:EnsureParsed(path) then return {} end
-
-	if not editor_helper:IsAnalyzed(path) then return {} end
+	if not editor_helper:IsAnalyzed(path) or not editor_helper:EnsureAnswerable(path, true) then
+		return {}
+	end
 
 	local result = {}
-
-	local start_line, start_character = byte_position(path, params.range.start)
-	local stop_line, stop_character = byte_position(path, params.range["end"])
+	local start_line, start_character = compiled_position(path, params.range.start)
+	local stop_line, stop_character = compiled_position(path, params.range["end"])
 
 	for _, hint in ipairs(
 		editor_helper:GetInlayHints(path, start_line + 1, start_character + 1, stop_line + 1, stop_character + 1)
 	) do
-		local range = get_range(editor_helper:GetCode(path), hint.start, hint.stop)
-		table.insert(
-			result,
-			{
-				type = 1, -- type
-				label = ": " .. hint.label:gsub("%s+", " "),
-				position = range["end"],
-			}
-		)
+		local range, exact = get_range(editor_helper:GetCode(path), hint.start, hint.stop)
+
+		if exact then
+			table.insert(
+				result,
+				{
+					type = 1, -- type
+					label = ": " .. hint.label:gsub("%s+", " "),
+					position = range["end"],
+				}
+			)
+		end
 	end
 
 	return result
@@ -1032,14 +1023,12 @@ do
 		end
 
 		node.kind = symbol_kind[node.kind] or node.kind
-		local text = editor_helper:GetCode(path):GetString()
+		local code = editor_helper:GetCode(path)
 
 		-- the ranges are made with characters in bytes
-		if node.range then node.range = positions.RangeToUnits(text, node.range) end
+		if node.range then node.range = current_range(path, code, node.range) end
 
-		if node.selectionRange then
-			node.selectionRange = positions.RangeToUnits(text, node.selectionRange)
-		end
+		if node.selectionRange then node.selectionRange = current_range(path, code, node.selectionRange) end
 
 		if node.children then
 			for _, child in ipairs(node.children) do
@@ -1069,33 +1058,28 @@ do
 	lsp.methods["textDocument/foldingRange"] = function(params--[[#: Params]])
 		local path = to_fs_path(params.textDocument.uri)
 
-		-- while the person is typing it is what was last read that is folded
-		if editor_helper:ShouldDeferInteractiveRefresh(path) then
-			if not editor_helper:IsParsed(path) then return {} end
+		if not editor_helper:EnsureReadable(path) then return {} end
 
-			return editor_helper:GetFoldingRanges(path)
+		local folds = editor_helper:GetFoldingRanges(path)
+
+		for _, fold in ipairs(folds) do
+			local range = editor_helper:ToCurrentRange(
+				path,
+				{
+					start = {line = fold.startLine, character = 0},
+					["end"] = {line = fold.endLine, character = 1},
+				}
+			)
+			fold.startLine = range.start.line
+			fold.endLine = range["end"].line
 		end
 
-		if not editor_helper:EnsureParsed(path) then return {} end
-
-		return editor_helper:GetFoldingRanges(path)
+		return folds
 	end
 	lsp.methods["textDocument/documentSymbol"] = function(params--[[#: Params]])
 		local path = to_fs_path(params.textDocument.uri)
 
-		if editor_helper:ShouldDeferInteractiveRefresh(path) then
-			if not editor_helper:IsParsed(path) then return {} end
-
-			local nodes = editor_helper:GetSymbolTree(path)
-
-			for _, node in ipairs(nodes) do
-				translate(node, path)
-			end
-
-			return nodes
-		end
-
-		if not editor_helper:EnsureParsed(path) then return {} end
+		if not editor_helper:EnsureReadable(path) then return {} end
 
 		local nodes = editor_helper:GetSymbolTree(path)
 
@@ -1155,23 +1139,26 @@ end
 lsp.methods["textDocument/documentHighlight"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 
-	if editor_helper:ShouldDeferInteractiveRefresh(path) then return {} end
+	if not editor_helper:IsAnalyzed(path) or not editor_helper:EnsureAnswerable(path, true) then
+		return {}
+	end
 
-	if not editor_helper:EnsureParsed(path) then return {} end
-
-	if not editor_helper:IsAnalyzed(path) then return {} end
-
-	local highlights = editor_helper:GetUpvalueHighlightRanges(path, byte_position(path, params.position))
+	local line, character, exact = compiled_position(path, params.position)
+	local highlights = exact and editor_helper:GetUpvalueHighlightRanges(path, line, character)
 
 	if not highlights then return {} end
 
 	local result = {}
 
 	for i, range_data in ipairs(highlights) do
-		table.insert(result, {
-			range = range_of_data(editor_helper:GetCode(path), range_data),
-			kind = 1, -- Text
-		})
+		local range, exact = range_of_data(editor_helper:GetCode(path), range_data)
+
+		if exact then
+			table.insert(result, {
+				range = range,
+				kind = 1, -- Text
+			})
+		end
 	end
 
 	return result
@@ -1179,9 +1166,10 @@ end
 lsp.methods["textDocument/signatureHelp"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 
-	if not editor_helper:EnsureAnalyzed(path) then return {} end
+	if not editor_helper:EnsureAnswerable(path) then return {} end
 
-	local result = editor_helper:GetSignatureHelp(path, byte_position(path, params.position))
+	local line, character, exact = compiled_position(path, params.position)
+	local result = exact and editor_helper:GetSignatureHelp(path, line, character)
 	return result or {signatures = {}, activeSignature = 0, activeParameter = 0}
 end
 -- what is not a name that can be renamed is told why, as a request that can not be done
@@ -1325,9 +1313,10 @@ end
 lsp.methods["textDocument/definition"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 
-	if not editor_helper:EnsureAnalyzed(path) then return {} end
+	if not editor_helper:EnsureAnswerable(path) then return {} end
 
-	local node = editor_helper:GetDefinition(path, byte_position(path, params.position))
+	local line, character, exact = compiled_position(path, params.position)
+	local node = exact and editor_helper:GetDefinition(path, line, character)
 
 	if node and node.GetStartStop then
 		local start, stop = node:GetStartStop()
@@ -1362,9 +1351,14 @@ end
 lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 	local path = to_fs_path(params.textDocument.uri)
 
-	if not editor_helper:EnsureAnalyzed(path) then return {} end
+	if not editor_helper:EnsureAnswerable(path) then return {} end
 
-	local data = editor_helper:GetHover(path, byte_position(path, params.position))
+	local line, character, exact = compiled_position(path, params.position)
+
+	-- what is hovered is written since it was last looked at
+	if not exact then return {} end
+
+	local data = editor_helper:GetHover(path, line, character)
 	local analyzer = editor_helper:GetAnalyzerOf(path)
 
 	if not data or not data.obj then return {} end
@@ -1522,6 +1516,8 @@ end
 -- around the request as the types are not shown while that analyzer analyzes
 do
 	local analyzer_context = require("nattlua.analyzer.context")
+	local timeout = require("nattlua.analyzer.base.timeout")
+	local MAX_SECONDS_TO_SHOW_TYPES = 1
 
 	local function pop_and_return(ok--[[#: boolean]], ...--[[#: ...any]])
 		analyzer_context:PopCurrentAnalyzer()
@@ -1538,9 +1534,43 @@ do
 
 			if not analyzer then return method(params) end
 
+			timeout.Restart(analyzer, MAX_SECONDS_TO_SHOW_TYPES)
 			analyzer_context:PushCurrentAnalyzer(analyzer)
 			return pop_and_return(xpcall(method, debug.traceback, params))
 		end
+	end
+end
+
+do
+	-- what is answered with what the documents are now, and what of a document it is made of
+	local made_of = {
+		["textDocument/hover"] = "types",
+		["textDocument/completion"] = "types",
+		["textDocument/signatureHelp"] = "types",
+		["textDocument/definition"] = "types",
+		["textDocument/documentHighlight"] = "types",
+		["textDocument/inlayHint"] = "types",
+		["textDocument/semanticTokens/full"] = "syntax",
+		["textDocument/semanticTokens/full/delta"] = "syntax",
+		["textDocument/foldingRange"] = "syntax",
+		["textDocument/documentSymbol"] = "syntax",
+		["textDocument/formatting"] = "text",
+		["nattlua/format"] = "text",
+	}--[[# as Map<|string, "types" | "syntax" | "text"|>]]
+
+	-- whether a request can be answered while a document is compiled, without compiling anything for it
+	function lsp.CanAnswerNow(method--[[#: string]], params--[[#: Params]])--[[#: boolean]]
+		local what = made_of[method]
+
+		if not what then return false end
+
+		if what == "text" then return true end
+
+		local path = to_fs_path(params.textDocument.uri)
+
+		if what == "types" then return editor_helper:IsAnalyzed(path) end
+
+		return editor_helper:IsParsed(path)
 	end
 end
 

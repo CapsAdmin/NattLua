@@ -3,6 +3,7 @@ local ffi = require("ffi")
 local lsp = require("language_server.lsp")
 local json = require("language_server.json")
 local rpc_util = require("language_server.jsonrpc")
+local analyzer_context = require("nattlua.analyzer.context")
 local OUTPUT = io.stderr -- using STDERR explcitly to have a clean channel
 -- what is said in a session is written to files in the working directory, unless it is told not to
 local record_session = not os.getenv("NATTLUA_LSP_NO_SESSION_LOG")
@@ -149,8 +150,24 @@ local pending = {}--[[# as List<|Entry|>]]
 	body = string | nil,
 	started = number,
 	co = thread,
+	-- how many analyzers were at work when it was started
+	depth = number,
+	-- whether it is done in the middle of another one, see answer_now
+	nested = boolean,
 }]]
 local active_job = nil--[[# as nil | Job]]
+-- what the editor tells that is quick to take in, which is taken in at once so that what the server works on is known to
+-- be outdated, and what is asked next is answered for the text that the editor has
+local immediate_notifications = {
+	["textDocument/didOpen"] = true,
+	["textDocument/didChange"] = true,
+	["textDocument/didClose"] = true,
+	["nattlua/visibleEditors"] = true,
+	["workspace/didChangeWatchedFiles"] = true,
+	["workspace/didChangeConfiguration"] = true,
+	["$/setTrace"] = true,
+	["exit"] = true,
+}--[[# as Map<|string, boolean|>]]
 
 local function enqueue_message(body--[[#: string]])
 	local rpc = decode_message(body)
@@ -192,7 +209,7 @@ local trace_jobs = os.getenv("NATTLUA_LSP_TRACE_JOBS") ~= nil
 -- how much memory the lua heap is, after each job: the heap and the memory of the process are not the same
 local trace_memory = os.getenv("NATTLUA_LSP_TRACE_MEMORY") ~= nil
 
-local function start_job(entry--[[#: Entry]])
+local function start_job(entry--[[#: Entry]], nested--[[#: boolean]])
 	local id = type(entry.rpc) == "table" and entry.rpc.id or nil
 
 	if trace_jobs then
@@ -209,6 +226,8 @@ local function start_job(entry--[[#: Entry]])
 		active_job = {
 			method = "idle work",
 			started = lsp.editor_helper:GetTime(),
+			depth = analyzer_context:GetAnalyzerDepth(),
+			nested = nested,
 			co = coroutine.create(function()
 				lsp.OnIdle()
 			end),
@@ -222,6 +241,8 @@ local function start_job(entry--[[#: Entry]])
 		method = type(entry.rpc) == "table" and entry.rpc.method or "?",
 		body = entry.body,
 		started = lsp.editor_helper:GetTime(),
+		depth = analyzer_context:GetAnalyzerDepth(),
+		nested = nested,
 		co = coroutine.create(function()
 			local rpc = entry.rpc
 
@@ -259,7 +280,10 @@ local function finish_job(response--[[#: any]])
 	end
 
 	-- a job that is cancelled, or that failed, was left in the middle of a compile
-	lsp.EndProgress()
+	if active_job and not active_job.nested then
+		lsp.editor_helper:AbandonCompile()
+		analyzer_context:PopToAnalyzerDepth(active_job.depth)
+	end
 
 	if active_job and lsp.trace ~= "off" then
 		local error_code = type(response) == "table" and response.error and response.error.code
@@ -313,18 +337,97 @@ local function step_job()
 	if coroutine.status(job.co) == "dead" then finish_job(response) end
 end
 
+local function content_modified(id--[[#: string | number]])
+	return {jsonrpc = "2.0", id = id, error = lsp.CONTENT_MODIFIED}
+end
+
+-- does what is quick to do while another job is worked on
+local function answer_now(entry--[[#: Entry]])--[[#: nil]]
+	local outer = active_job
+	start_job(entry, true)
+
+	while active_job do
+		step_job()
+	end
+
+	active_job = outer
+end
+
+-- takes in what the editor says while a job is worked on
+local function receive_while_working()
+	local body = read_message(0)
+
+	while body do
+		enqueue_message(body)
+		body = read_message(0)
+	end
+
+	local i = 1
+
+	while pending[i] do
+		local entry = pending[i]--[[# as Entry]]
+		local rpc = entry.rpc
+
+		if type(rpc) ~= "table" then
+			i = i + 1
+		elseif rpc.id == nil then
+			-- what the editor tells is done in order
+			if not immediate_notifications[rpc.method] then return end
+
+			table.remove(pending, i)
+
+			-- what was asked about the text before is not what the person sees anymore
+			if rpc.method == "textDocument/didChange" then
+				for j = i - 1, 1, -1 do
+					local asked = pending[j] and pending[j].rpc
+
+					if
+						asked and
+						asked.params and
+						asked.params.textDocument and
+						asked.params.textDocument.uri == rpc.params.textDocument.uri
+					then
+						table.remove(pending, j)
+						i = i - 1
+						lsp.ClearCancelledRequest(asked.id)
+						write_message(content_modified(asked.id))
+					end
+				end
+			end
+
+			answer_now(entry)
+		elseif
+			not lsp.IsRequestCancelled(rpc.id) and
+			(
+				rpc.method == "shutdown" or
+				lsp.CanAnswerNow(rpc.method, rpc.params)
+			)
+		then
+			table.remove(pending, i)
+			answer_now(entry)
+		else
+			i = i + 1
+		end
+	end
+end
+
 -- the server runs until the process is stopped, analyzing it going around forever would never end
 while true--[[# as boolean]] do
 	local ok, err = pcall(function()
 		if active_job then
-			local body = read_message(0)
+			receive_while_working()
 
-			while body do
-				enqueue_message(body)
-				body = read_message(0)
+			-- nobody is there to be answered
+			if input_closed then lsp.OnExit(lsp.shutdown_requested and 0 or 1) end
+
+			-- what was received can have been done in the middle of it, which gives it back
+			local id = (active_job--[[# as Job]]).id
+
+			if lsp.editor_helper:IsCompileOutdated(id ~= nil) then
+				finish_job(id ~= nil and content_modified(id) or nil)
+			else
+				step_job()
 			end
-
-			step_job()
 		else
 			if not pending[1] then
 				-- it waits for the editor, or for the time when a document that was changed is looked at
@@ -343,7 +446,19 @@ while true--[[# as boolean]] do
 				end
 			end
 
-			if pending[1] then start_job(table.remove(pending, 1)) end
+			-- a request can be cancelled by what comes after it
+			local body = read_message(0)
+
+			while body do
+				enqueue_message(body)
+				body = read_message(0)
+			end
+
+			if pending[1] then
+				start_job(table.remove(pending, 1), false)
+				-- what can be answered at once is, before the text is changed by what is read next
+				step_job()
+			end
 		end
 	end)
 

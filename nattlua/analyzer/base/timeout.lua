@@ -21,6 +21,19 @@ end
 
 local os_clock = os.clock
 
+-- the analyzer is used again after its analysis, to show the types it made. The limits of the analysis are not the ones of
+-- that, and it can have ended at one of them
+function timeout.Restart(self--[[#: Analyzer]], max_time_seconds--[[#: number]])--[[#: nil]]
+	self.start_time = false
+	self.check_count = 0
+	self.last_checkpoint_count = 0
+	self.last_checkpoint_time = false
+	self.timeout = false
+	self.out_of_memory = false
+	self.config.max_time_seconds = max_time_seconds
+	self.config.max_memory_mb = nil
+end
+
 function timeout.CheckTimeout(self--[[#: Analyzer]])
 	local start_prof = os_clock()
 

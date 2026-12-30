@@ -103,12 +103,18 @@ local jit = _G.jit--[[# as jit | nil]]
 --[[#type KeyValue = {val = string, obj = TypeObject | TUpvalue | "keyword"}]]
 -- a node of the syntax tree, or one that is made to point at a file that is not code, which has the same methods
 --[[#type SourceNode = {GetCode = function=(self)>(Code), GetStartStop = function=(self)>(number, number), GetSourcePath = function=(self)>(string)}]]
---[[#type FileData = {code = Code, tokens = List<|Token|>, compiler = Compiler, analyzed_by = Compiler | false, parsed = boolean, analyzed = boolean, analysis_skipped = boolean | nil}]]
+-- edits is what was changed in the text of the file since it was compiled to this
+--[[#type FileData = {code = Code, tokens = List<|Token|>, compiler = Compiler, analyzed_by = Compiler | false, parsed = boolean, analyzed = boolean, analysis_skipped = boolean | nil, edits = List<|positions.Edit|>}]]
 --[[#local type TypeKey = TypeObject | TUpvalue | {name = string}]]
 --[[#type META.@SelfArgument = {
 	TempFiles = Map<|string, string|>,
 	LoadedFiles = Map<|string, FileData|>,
-	DirtyFiles = Map<|string, boolean|>,
+	-- the documents that are not what they were compiled as, by which of all of the changes made them so
+	DirtyFiles = Map<|string, number|>,
+	ChangeCount = number,
+	-- how long the last compile of a file took, and the files whose last compile was abandoned
+	CompileSeconds = Map<|string, number|>,
+	Abandoned = Map<|string, boolean|>,
 	DirtySince = Map<|string, number|>,
 	OpenFiles = Map<|string, boolean|>,
 	-- the version that the editor gave the text of an open document, which diagnostics are published for
@@ -119,11 +125,13 @@ local jit = _G.jit--[[# as jit | nil]]
 	-- the files that a file imported when it was last read, by the path of the file
 	ImportsOf = Map<|string, Map<|string, boolean|>|>,
 	UseVisibleFilesForOpen = boolean,
+	-- whether what was let go of is so much that it is not left to the collector
+	HasGarbage = boolean,
 	InteractiveRefreshDelay = number,
 	-- the language server sets what it wants done while a long task is running, and the time it uses
 	OnYield = false | function=(self)>(nil),
 	-- the file that is compiled and when it was started, which what is slow is told of while it goes on
-	Compiling = false | {path = string | nil, started = number},
+	Compiling = false | {path = string | nil, started = number, change = number | nil},
 	Now = nil | function=(self)>(number),
 	debug = boolean,
 	-- what the language server does with what the helper finds, it sets them
@@ -250,7 +258,10 @@ function META.New()
 		{
 			TempFiles = {}--[[# as Map<|string, string|>]],
 			LoadedFiles = {}--[[# as Map<|string, FileData|>]],
-			DirtyFiles = {}--[[# as Map<|string, boolean|>]],
+			DirtyFiles = {}--[[# as Map<|string, number|>]],
+			ChangeCount = 0--[[# as number]],
+			CompileSeconds = {}--[[# as Map<|string, number|>]],
+			Abandoned = {}--[[# as Map<|string, boolean|>]],
 			DirtySince = {}--[[# as Map<|string, number|>]],
 			OpenFiles = {}--[[# as Map<|string, boolean|>]],
 			FileVersions = {}--[[# as Map<|string, number|>]],
@@ -266,9 +277,10 @@ function META.New()
 			PublishedSyntaxErrors = {}--[[# as Map<|string, boolean|>]],
 			ImportsOf = {}--[[# as Map<|string, Map<|string, boolean|>|>]],
 			UseVisibleFilesForOpen = false--[[# as boolean]],
+			HasGarbage = false--[[# as boolean]],
 			InteractiveRefreshDelay = 0.25--[[# as number]],
 			OnYield = false--[[# as false | function=(META.@SelfArgument)>(nil)]],
-			Compiling = false--[[# as false | {path = string | nil, started = number}]],
+			Compiling = false--[[# as false | {path = string | nil, started = number, change = number | nil}]],
 			debug = false--[[# as boolean]],
 			node_to_type = copy_base_node_to_type(),
 			embedded_code = {}--[[# as Map<|string, "c" | "lua"|>]],
@@ -415,13 +427,20 @@ do
 
 	function META:IsDirty(path--[[#: string]])--[[#: boolean]]
 		path = path_util.Normalize(path)
-		return self.DirtyFiles[path] == true
+		return self.DirtyFiles[path] ~= nil
 	end
 
 	function META:MarkDirty(path--[[#: string]])--[[#: nil]]
 		path = path_util.Normalize(path)
-		self.DirtyFiles[path] = true
+		self.ChangeCount = self.ChangeCount + 1
+		self.DirtyFiles[path] = self.ChangeCount
 		self.DirtySince[path] = self:GetTime()
+	end
+
+	-- to be looked at as soon as nothing else is done, as nobody is typing in it
+	function META:MarkDue(path--[[#: string]])--[[#: nil]]
+		self:MarkDirty(path)
+		self.DirtySince[path_util.Normalize(path)] = -math.huge
 	end
 
 	function META:ClearDirty(path--[[#: string]])--[[#: nil]]
@@ -547,23 +566,54 @@ function META:GetFile(path--[[#: string]])--[[#: FileData]]
 
 	-- an imported file has the compiler that parsed it, and is analyzed by the compiler of the file that imports it,
 	-- whose analyzer has the types of its nodes
-	function META:LoadFile(
+	function META:LoadFile(path--[[#: string]], data--[[#: FileData]])--[[#: nil]]
+		local text = data.code:GetString()
+		local current = self.TempFiles[path]
+		-- the text can be changed while it is compiled
+		data.edits = current and current ~= text and {positions.Diff(text, current)} or {}
+		self.LoadedFiles[path] = data
+	end
+
+	-- a place in the text of the editor, in the text that the file was compiled from. The line and the column in bytes
+	-- are from 0, and it is not exact when it is in what was written since
+	function META:ToCompiledPlace(path--[[#: string]], line--[[#: number]], column--[[#: number]])--[[#: number, number, boolean]]
+		local data = self.LoadedFiles[path_util.Normalize(path)]
+
+		if not data or not data.edits[1] then return line, column, true end
+
+		local offset = positions.ToOffset(self:GetCurrentContent(path)--[[# as string]], line, column)
+		local before, exact = positions.BeforeEdits(data.edits, offset)
+		line, column = positions.FromOffset(data.code:GetString(), before)
+		return line, column, exact
+	end
+
+	-- the other way around, for a range of what was compiled whose end is after the last byte of it
+	function META:ToCurrentRange(
 		path--[[#: string]],
-		code--[[#: Code]],
-		tokens--[[#: List<|Token|>]],
-		compiler--[[#: Compiler]],
-		analyzed_by--[[#: Compiler | false]],
-		analyzed--[[#: boolean | nil]]
-	)--[[#: nil]]
-		path = path_util.Normalize(path)
-		self.LoadedFiles[path] = {
-			code = code,
-			tokens = tokens,
-			compiler = compiler,
-			analyzed_by = analyzed_by,
-			parsed = true,
-			analyzed = analyzed == true,
-		}
+		range--[[#: LspRange]]
+	)--[[#: LspRange, boolean]]
+		local data = self.LoadedFiles[path_util.Normalize(path)]
+
+		if not data or not data.edits[1] then return range, true end
+
+		local compiled, current = data.code:GetString(), self:GetCurrentContent(path)--[[# as string]]
+		local start, start_exact = positions.AfterEdits(
+			data.edits,
+			positions.ToOffset(compiled, range.start.line, range.start.character)
+		)
+		-- the last byte is what is followed, as what is written right after it is not a part of it
+		local stop, stop_exact = positions.AfterEdits(
+			data.edits,
+			positions.ToOffset(compiled, range["end"].line, range["end"].character) - 1
+		)
+		local start_line, start_column = positions.FromOffset(current, start)
+		local stop_line, stop_column = positions.FromOffset(current, math.max(stop + 1, start))
+		return {
+			start = {line = start_line, character = start_column},
+			["end"] = {line = stop_line, character = stop_column},
+		},
+		start_exact and
+		stop_exact
 	end
 
 	function META:MarkAnalyzed(path--[[#: string]])--[[#: nil]]
@@ -681,7 +731,7 @@ function META:EvictFile(path--[[#: string]])--[[#: nil]]
 	self.LoadedFiles[path] = nil
 	self.ImportsOf[path] = nil
 
-	if self:ReleaseUnusedFiles() >= MANY_RELEASED_FILES then collectgarbage() end
+	if self:ReleaseUnusedFiles() >= MANY_RELEASED_FILES then self.HasGarbage = true end
 end
 
 function META:IsVisibleFile(path--[[#: string | nil]])--[[#: boolean]]
@@ -760,12 +810,14 @@ function META:Recompile(
 	on_save_path--[[#: string | nil]],
 	target_state--[[#: string | nil]]
 )--[[#: boolean, string | nil]]
+	if path then path = normalize_path(path) end
+
 	local started = self:GetTime()
 	-- a compile can start another one, which is part of the first
 	local outermost = not self.Compiling
 
 	if outermost then
-		self.Compiling = {path = path, started = started}
+		self.Compiling = {path = path, started = started, change = path and self.DirtyFiles[path]}
 		self:OnCompileProgress(path, 0)
 	end
 
@@ -773,6 +825,12 @@ function META:Recompile(
 
 	if outermost then
 		self.Compiling = false
+
+		if path then
+			self.CompileSeconds[path] = self:GetTime() - started
+			self.Abandoned[path] = nil
+		end
+
 		self:OnCompileEnd(path, self:GetTime() - started, reason)
 	end
 
@@ -783,10 +841,61 @@ function META:Recompile(
 
 		-- what was compiled before is not used now, and it is as much as what is used: the collector would
 		-- wait for the memory to be twice what it was, and it would be so after the next compile too
-		collectgarbage()
+		self.HasGarbage = true
 	end
 
 	return ok, reason
+end
+
+-- collects a big heap a little at a time, as it takes seconds in which nothing would be answered. It is not gone on with
+-- when there is a document to look at, unless it is done to have room for that
+function META:CollectGarbage(for_compile--[[#: boolean | nil]])--[[#: nil]]
+	self.HasGarbage = false
+
+	-- what became garbage after the collector went by it is only found the next time around
+	for _ = 1, 2 do
+		while not collectgarbage("step", 4000) do
+			self:Yield()
+
+			if not for_compile and self:GetNextRefreshDelay() == 0 then
+				self.HasGarbage = true
+
+				return
+			end
+		end
+	end
+end
+
+-- whether what is compiled now is not what is wanted anymore, as the text was changed since. When this was so for the
+-- last compile of it too it is let go on, as somebody who never stops typing would never be told anything. What is
+-- compiled for a request is of no use then
+function META:IsCompileOutdated(for_request--[[#: boolean]])--[[#: boolean]]
+	local compiling = self.Compiling
+
+	if not compiling or not compiling.path then return false end
+
+	if for_request then return self.DirtyFiles[compiling.path] ~= compiling.change end
+
+	-- a document that is not seen anymore is not looked at
+	if not self:IsRefreshedWhenIdle(compiling.path) then return true end
+
+	return self.DirtyFiles[compiling.path] ~= compiling.change and not self.Abandoned[compiling.path]
+end
+
+-- what is compiled now is not gone on with. What the documents were compiled to before is what they still are
+function META:AbandonCompile()--[[#: nil]]
+	local compiling = self.Compiling
+
+	if not compiling then return end
+
+	self.Compiling = false
+
+	if compiling.path then self.Abandoned[compiling.path] = true end
+
+	error_messages.type_string_limit = false
+	error_messages.type_string_calls = true
+	error_messages.quiet = false
+	self:OnCompileEnd(compiling.path, self:GetTime() - compiling.started, "abandoned")
 end
 
 function META:CompileFile(
@@ -806,32 +915,33 @@ function META:CompileFile(
 
 	-- what the other documents were compiled to is kept for them, which is let go of when there is no room for it
 	-- and this one. They are compiled again when they are looked at
+	if path and self.HasGarbage and collectgarbage("count") > cfg.lsp.max_memory_mb * 1024 / 2 then
+		self:CollectGarbage(true)
+	end
+
 	if path and collectgarbage("count") > cfg.lsp.max_memory_mb * 1024 / 2 then
 		for open_path in pairs(self.OpenFiles) do
 			if open_path ~= path then self:EvictFile(open_path) end
 		end
 
-		self.LoadedFiles[path] = nil
-		self.ImportsOf[path] = nil
-		self:ReleaseUnusedFiles()
+		-- what this one was compiled to is what is answered with until it is compiled, if there is room for both
+		if collectgarbage("count") > cfg.lsp.max_memory_mb * 1024 * 3 / 4 then
+			self.LoadedFiles[path] = nil
+			self.ImportsOf[path] = nil
+		end
 
+		self:ReleaseUnusedFiles()
 		self:ResetBaseEnvironment()
 
 		-- traces keep the objects they were compiled with
 		if jit then jit.flush() end
 
-		collectgarbage()
+		self:CollectGarbage(true)
 	end
 
 	diagnostics = diagnostics or {}
-	-- the text that is analyzed is the one of now, and what is published is for the version of it. The editor can
-	-- change the text while this yields
-	local versions = {}--[[# as Map<|string, number|>]]
-
-	for version_path, version in pairs(self.FileVersions) do
-		versions[version_path] = version
-	end
-
+	-- the editor can change the text while this yields, and the document is then still to be looked at
+	local change = path and self.DirtyFiles[path]
 	local light_lsp_mode = cfg.lsp and (cfg.lsp.analyze == false or cfg.lsp.parse_only)
 	local syntax_only = target_state == "syntax"
 
@@ -909,7 +1019,6 @@ function META:CompileFile(
 	cfg.parser.on_parsed_file = function(path--[[#: string]], compiler--[[#: Compiler]])
 		local tokens = assert(compiler.Tokens)
 		imported_tokens[absolute_path(self, path)] = tokens
-		self:LoadFile(path, compiler.Code, tokens, compiler, false)
 	end
 	cfg.parser.inline_require = not light_lsp_mode and not syntax_only
 	self:DebugLog("[ " .. entry_point .. " ] compiling")
@@ -967,10 +1076,41 @@ function META:CompileFile(
 
 	local ok, err = compiler:Parse()
 
-	-- what it imports is found again by the parse
-	if path then self.ImportsOf[path] = {} end
-
 	if ok then
+		-- what the files are compiled to, which they are not until it is done as what they were before is what is
+		-- answered with until then
+		local loaded = {}--[[# as Map<|string, FileData|>]]
+		local imports = {}--[[# as Map<|string, boolean|>]]
+
+		local function load(path--[[#: string]], code--[[#: Code]], tokens--[[#: List<|Token|>]])
+			if not self.TempFiles[path] then self:SetFileContent(path, code:GetString()) end
+
+			loaded[path] = {
+				code = code,
+				tokens = tokens,
+				compiler = compiler,
+				analyzed_by = false,
+				parsed = true,
+				analyzed = false,
+				edits = {},
+			}
+		end
+
+		local function use_loaded()
+			for loaded_path, data in pairs(loaded) do
+				-- an open document that is analyzed as itself has more to say than what imports it
+				if
+					loaded_path == path or
+					not self.OpenFiles[loaded_path] or
+					not self:IsAnalyzed(loaded_path)
+				then
+					self:LoadFile(loaded_path, data)
+				end
+			end
+
+			if path then self.ImportsOf[path] = imports end
+		end
+
 		local tree = assert(compiler.SyntaxTree)
 		local tokens = assert(compiler.Tokens)
 
@@ -983,13 +1123,8 @@ function META:CompileFile(
 				if root then
 					local imported_path = absolute_path(self, root:GetCode():GetName())
 
-					if path then
-						self.ImportsOf[path] = self.ImportsOf[path] or {}
-						self.ImportsOf[path][imported_path] = true
-					end
-
-					self:SetFileContent(imported_path, root:GetCode():GetString())
-					self:LoadFile(imported_path, root:GetCode(), assert(imported_tokens[imported_path]), compiler, compiler)
+					imports[imported_path] = true
+					load(imported_path, root:GetCode(), assert(imported_tokens[imported_path]))
 					diagnostics[imported_path] = diagnostics[imported_path] or {}
 				end
 			end
@@ -997,8 +1132,7 @@ function META:CompileFile(
 
 		-- Always load the main file itself
 		if path then
-			self:SetFileContent(path, compiler.Code:GetString())
-			self:LoadFile(path, compiler.Code, tokens, compiler, compiler)
+			load(path, compiler.Code, tokens)
 			diagnostics[path] = diagnostics[path] or {}
 
 			if import_budget.skipped > 0 then
@@ -1057,10 +1191,13 @@ function META:CompileFile(
 
 		-- the file is not one that is analyzed, which is not so for a file that was only asked to be parsed
 		if path and not should_analyze and not target_state then
-			local data = self.LoadedFiles[path]
-
-			if data then data.analysis_skipped = true end
+			assert(loaded[path]).analysis_skipped = true
 		end
+
+		-- a document that was never analyzed has its names and blocks to show while it is
+		local has_analysis = should_analyze and path and self:IsAnalyzed(path)
+
+		if not has_analysis then use_loaded() end
 
 		if should_analyze then
 			local restore_import_roots
@@ -1128,6 +1265,12 @@ function META:CompileFile(
 			end
 
 			local analyzer = assert(compiler.analyzer)
+
+			for _, data in pairs(loaded) do
+				data.analyzed_by = compiler
+			end
+
+			if has_analysis then use_loaded() end
 
 			for typ, node in pairs(analyzer_state.GetTypeToNodeMap(analyzer)) do
 				self.node_to_type[typ] = node
@@ -1318,9 +1461,9 @@ function META:CompileFile(
 				self.PublishedSyntaxErrors[key] = has_syntax_error or nil
 
 				if #data > 0 then
-					self:OnDiagnostics(name, data, versions[key])
+					self:OnDiagnostics(name, data, self.FileVersions[key])
 				else
-					self:OnClearDiagnostics(name, versions[key])
+					self:OnClearDiagnostics(name, self.FileVersions[key])
 				end
 			end
 		end
@@ -1342,7 +1485,7 @@ function META:CompileFile(
 
 	self.PublishedDiagnostics = next_published
 
-	if path then self:ClearDirty(path) end
+	if path and self.DirtyFiles[path] == change then self:ClearDirty(path) end
 
 	return true
 end
@@ -1427,6 +1570,9 @@ function META:OpenFile(path--[[#: string]], code--[[#: string]], should_recompil
 	self.OpenFiles[path] = true
 	self:SetFileContent(path, code)
 
+	-- it can be compiled already, by what imports it
+	if self.LoadedFiles[path] then self:LoadFile(path, self.LoadedFiles[path]) end
+
 	if should_recompile == nil then
 		should_recompile = self:ShouldRecompileOnOpen(path)
 	end
@@ -1449,7 +1595,7 @@ function META:CloseFile(path--[[#: string]])--[[#: nil]]
 	self.ImportsOf[path] = nil
 
 	-- the collector waits for the memory to be twice what it was, and what was released is as much as is used
-	if self:ReleaseUnusedFiles() >= MANY_RELEASED_FILES then collectgarbage() end
+	if self:ReleaseUnusedFiles() >= MANY_RELEASED_FILES then self.HasGarbage = true end
 
 	self:OnClearDiagnostics(path)
 end
@@ -1513,6 +1659,12 @@ end
 function META:UpdateFile(path--[[#: string]], code--[[#: string]])--[[#: nil]]
 	path = path_util.Normalize(path)
 	forget_modules_of(path)
+	local data = self.LoadedFiles[path]
+
+	if data then
+		table.insert(data.edits, positions.Diff(self:GetCurrentContent(path) or "", code))
+	end
+
 	self:SetFileContent(path, code)
 	self:MarkDirty(path)
 	self:MarkImportersDirty(path)
@@ -1564,12 +1716,18 @@ function META:SaveFile(path--[[#: string]])--[[#: nil]]
 			cfg.emitter and
 			cfg.emitter.remove_unused
 		)
-	local target_state = "syntax"
 
-	if needs_full_save_refresh then target_state = nil end
+	if not needs_full_save_refresh then
+		-- what is on the disk is what the editor has, unless something else wrote it
+		local saved = fs.read(path)
+
+		if saved and saved ~= content then self:UpdateFile(path, saved) end
+
+		return
+	end
 
 	self:SetFileContent(path, nil)
-	assert(self:Recompile(path, nil, nil, path, target_state))
+	assert(self:Recompile(path, nil, nil, path))
 end
 
 function META:EnsureLoaded(path--[[#: string]])--[[#: boolean]]
@@ -1589,6 +1747,38 @@ function META:EnsureParsed(path--[[#: string]])--[[#: boolean]]
 	end
 
 	return self:IsParsed(path)
+end
+
+-- what a person waits for is answered with what the document was the last time it was analyzed, when analyzing it again
+-- is slow or something is being analyzed. What nobody asked for (passive) does not make it analyzed while it is typed in
+function META:EnsureAnswerable(path--[[#: string]], passive--[[#: boolean | nil]])--[[#: boolean]]
+	path = path_util.Normalize(path)
+
+	if self:IsAnalyzed(path) then
+		if
+			self.Compiling or
+			(self.CompileSeconds[path] or 0) > SLOW_RECOMPILE_SECONDS or
+			passive and
+			self:ShouldDeferInteractiveRefresh(path)
+		then
+			return true
+		end
+	end
+
+	return self:EnsureAnalyzed(path)
+end
+
+-- the same for what is made of the syntax tree
+function META:EnsureReadable(path--[[#: string]])--[[#: boolean]]
+	path = path_util.Normalize(path)
+
+	if self:IsAnalyzed(path) then return self:EnsureAnswerable(path, true) end
+
+	if self:IsParsed(path) and (self.Compiling or self:ShouldDeferInteractiveRefresh(path)) then
+		return true
+	end
+
+	return self:EnsureParsed(path)
 end
 
 function META:EnsureAnalyzed(path--[[#: string]])--[[#: boolean]]
@@ -3002,7 +3192,9 @@ do
 	end
 
 	local function tostring_val(obj--[[#: TypeObject]])--[[#: string]]
-		return error_messages.TypeToString(obj, 100)
+		if obj.Type == "table" then return "table" end
+
+		return error_messages.TypeToString(obj, 100, true)
 	end
 
 	local function get_key_values(self--[[#: META.@SelfArgument]], obj--[[#: TypeObject | TUpvalue | nil]], scope--[[#: LexicalScope | nil]], runtime--[[#: boolean]])--[[#: Map<|string, KeyValue|> | nil]]
@@ -3144,7 +3336,7 @@ do
 
 		if not separator then
 			-- anywhere else it is what is named in the scope of the place
-			local data = self:GetHover(path, line, math.max(character - #prefix - 1, 0))
+			local data = self:GetHover(path, self:ToCompiledPlace(path, line, math.max(character - #prefix - 1, 0)))
 
 			if not data then return get_key_values(self, nil, nil, false), {context = "name", prefix = prefix} end
 
@@ -3156,7 +3348,7 @@ do
 
 		if object_character < 0 then return nil, {context = "member", prefix = prefix} end
 
-		local data = self:GetHover(path, line, object_character)
+		local data = self:GetHover(path, self:ToCompiledPlace(path, line, object_character))
 
 		-- the word before the separator is the word that the type is of, and not some other that is there
 		-- in the text that was last read
@@ -3174,7 +3366,7 @@ do
 			-- the text that was read does not have it where it is now, it is what is being written. What it
 			-- is, is what the words before the separator name, in the scope that was there before it
 			local chain = rest:sub(1, #rest - 1):match("([%w_%.:]+)$")
-			obj, scope = self:ResolveNameChain(path, text, chain)
+			obj, scope = self:ResolveNameChain(path, line, object_character + 1 - #(chain or ""), chain)
 		end
 
 		if not obj or obj.Type == "any" then return nil, {context = "member", prefix = prefix} end
@@ -3183,8 +3375,8 @@ do
 	end
 
 	-- What a chain of names like a.b.c is, by the variable a in the scope that the last text that could be read
-	-- had at the place where the text now is different, and the keys b and c of it
-	function META:ResolveNameChain(path--[[#: string]], text--[[#: string]], chain--[[#: string | nil]])--[[#: TypeObject | nil, LexicalScope | nil]]
+	-- had at the place of the chain, and the keys b and c of it
+	function META:ResolveNameChain(path--[[#: string]], line--[[#: number]], column--[[#: number]], chain--[[#: string | nil]])--[[#: TypeObject | nil, LexicalScope | nil]]
 		if not chain or not self:IsLoaded(path) then return nil, nil end
 
 		local names = {}--[[# as List<|string|>]]
@@ -3196,22 +3388,16 @@ do
 		if not names[1] then return nil, nil end
 
 		local data = self:GetFile(path)
-		local old = data.code:GetString()
-		local same = 0
-		local limit = math.min(#old, #text)
-
-		while same < limit and old:byte(same + 1) == text:byte(same + 1) do
-			same = same + 1
-		end
-
-		-- the last token that is before what is different, that has a scope
+		local compiled_line, compiled_column = self:ToCompiledPlace(path, line, column)
+		local offset = positions.ToOffset(data.code:GetString(), compiled_line, compiled_column)
+		-- the last token that is before it, that has a scope
 		local scope
 		local analyzer = self:GetAnalyzerOf(path)
 
 		for i = #data.tokens, 1, -1 do
 			local token = data.tokens[i]
 
-			if token.stop <= same then
+			if token.stop < offset then
 				local _, _, found = token_info.FindType(analyzer, token)
 
 				if found then

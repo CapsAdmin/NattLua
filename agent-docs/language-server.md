@@ -37,6 +37,18 @@ A name that is built from literals (`META:GetSet("Name")` makes `Name`, `SetName
 
 A visible `.lua` or `.nlua` file is analyzed as its own entry point, and what it imports or requires is analyzed with it, so a change to a file costs the size of its import graph and not of the project. `lsp.entry_point` in the project config (from `get-compiler-config`) analyzes from that file instead, `lsp.analyze = false` only parses, and `ignorefiles` skips files. `analyzer.max_time_seconds` is 10 in the editor unless the config sets it, so a big graph gives what was found so far. The functions of imported files that are not called are not analyzed (`analyzer.crawl_imported_functions`, which `lsp.entry_point` turns back on), as that was most of the time of an edit; an imported file gets its diagnostics from the analysis of itself, and what is said of it by the analysis of another file is not published. `require` resolves against the server's working directory, which the extension sets to the workspace folder.
 
+## Answering while a document is analyzed
+
+A compile runs in a coroutine that yields (`check_timeout`), and `main.lua` reads what the editor sends in between. Rules:
+
+- What a document was compiled to stays until the next compile of it is done (`CompileFile` stages the files in `loaded`), so requests are answered from the last finished analysis (`EnsureAnswerable`, `EnsureReadable`). Only a document that was never analyzed shows its syntax first.
+- The text can be newer than that analysis. `FileData.edits` has what was written since, and every position goes through `ToCompiledPlace` (what is asked) and `ToCurrentRange` (what is answered). Both say whether the place is exact, one in rewritten text is not.
+- `lsp.CanAnswerNow` says which requests can be answered in the middle of a compile. These must not compile anything, and answers can come in another order than the requests.
+- Notifications of the text and of what is shown are taken in at once (`immediate_notifications`), others in order. A change makes the compile outdated: it is abandoned (`AbandonCompile`), but not twice in a row for idle work, or somebody who keeps typing would get no diagnostics.
+- A request that was made for a text that has changed is answered with `ContentModified` (-32801), after which the editor asks again.
+- Anything slow has to yield. A full `collectgarbage()` of a big heap takes seconds, so it is done in steps when idle (`HasGarbage`, `CollectGarbage`).
+- Showing types runs the analyzer again after its analysis, which can have ended at a limit. `timeout.Restart` gives it limits of its own.
+
 ## Limits
 
 A project without types can require most of itself from any file. The editor bounds what a compile can cost, and what is over the bounds is `any` or not analyzed instead of a server that does not answer. Set under `lsp` in the project config:
@@ -61,7 +73,7 @@ When the client can register capabilities dynamically, the server asks it to wat
 
 A document with a big import graph costs hundreds of megabytes to a gigabyte (parse trees and tokens of every imported file; graphs are not shared between documents). What keeps it alive:
 
-- LuaJIT traces keep the objects they were compiled with, so a replaced compiler is not freed until `jit.flush()`. `Recompile` flushes and collects after a slow compile.
+- LuaJIT traces keep the objects they were compiled with, so a replaced compiler is not freed until `jit.flush()`. `Recompile` flushes after a slow compile and has the garbage collected when idle.
 - Imported files are released with `ReleaseUnusedFiles` when nothing imports them anymore. Documents that stop being visible are evicted (`EvictFile`) and compiled again when seen, so rename and references do not see hidden documents.
 - Caches keyed by document version (positions, semantic token results) must be bounded.
 - RSS stays at its high-water mark after memory is freed; compare the Lua heap (`NATTLUA_LSP_TRACE_MEMORY`) instead.

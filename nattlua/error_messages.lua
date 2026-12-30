@@ -26,6 +26,8 @@ error_messages.type_string_limit = false--[[# as false | number]]
 -- how many more tables and unions are looked at for it. A limit on the text is not one on the work, as all of the members
 -- of a union are needed to order them, and theirs in turn
 error_messages.type_string_budget = 0--[[# as number]]
+-- the text of a table with a __tostring is what calling it gives, which is slow when there are many types to show
+error_messages.type_string_calls = true--[[# as boolean]]
 -- while a subset check runs quietly (see shared.IsSubsetOf) the reasons it builds are not kept, as most checks that
 -- fail are tries of one member of a union among others, so the builders it uses give this instead
 error_messages.quiet = false--[[# as boolean]]
@@ -82,14 +84,17 @@ function error_messages.IsOverTypeStringBudget()--[[#: boolean]]
 end
 
 -- the start of the text of a type, or of a variable. The whole text of types that refer to each other can be too long to ever be made
-function error_messages.TypeToString(obj--[[#: TypeObject | TUpvalue]], max_length--[[#: number]])--[[#: string]]
+function error_messages.TypeToString(obj--[[#: TypeObject | TUpvalue]], max_length--[[#: number]], without_calls--[[#: boolean | nil]])--[[#: string]]
+	local prev_calls = error_messages.type_string_calls
 	local prev = error_messages.type_string_limit
 	local prev_budget = error_messages.type_string_budget
 	error_messages.type_string_limit = max_length + 1
 	error_messages.type_string_budget = MAX_TYPES_IN_TEXT
+	error_messages.type_string_calls = not without_calls
 	local ok, str = pcall(tostring, obj)
 	error_messages.type_string_limit = prev
 	error_messages.type_string_budget = prev_budget
+	error_messages.type_string_calls = prev_calls
 
 	if not ok then error(str, 0) end
 

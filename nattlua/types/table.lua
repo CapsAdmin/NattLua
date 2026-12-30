@@ -296,7 +296,7 @@ function META:__tostring()--[[#: string]]
 
 	local meta = self:GetMetaTable()
 
-	if meta and meta.Type == "table" then
+	if meta and meta.Type == "table" and error_messages.type_string_calls then
 		local func = meta:Get(LString("__tostring"))
 
 		if func then

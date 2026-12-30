@@ -462,10 +462,50 @@ do
 
 		return old_fs_read(read_path)
 	end
+	helper:OpenFile(save_path, "local value = 1")
+	assert(helper:IsAnalyzed(save_path))
+	-- what is saved is what was looked at
 	helper:SaveFile(save_path)
-	assert(helper:IsParsed(save_path))
-	assert(not helper:IsAnalyzed(save_path))
+	assert(helper:IsAnalyzed(save_path))
+	assert(not helper:IsDirty(save_path))
 	fs.read = old_fs_read
+end
+
+do
+	local positions = require("language_server.positions")
+	local helper = EditorHelper.New()
+	local path = "./places.nlua"
+	helper:OpenFile(path, "local a = 1\nlocal b = a\nlocal c = b")
+	-- two places are written in, and what is between them is still what it was
+	helper:UpdateFile(path, "-- new\nlocal a = 1\nlocal b = a\nlocal c = b")
+	helper:UpdateFile(path, "-- new\nlocal a = 1\nlocal b = a\nlocal c = b + 1")
+	local line, column, exact = helper:ToCompiledPlace(path, 2, 6)
+	assert(line == 1 and column == 6 and exact)
+	local _, _, exact = helper:ToCompiledPlace(path, 0, 3)
+	assert(not exact)
+	local range, exact = helper:ToCurrentRange(path, {start = {line = 1, character = 6}, ["end"] = {line = 1, character = 7}})
+	assert(range.start.line == 2 and range.start.character == 6 and exact)
+	assert(range["end"].line == 2 and range["end"].character == 7)
+	-- a compile that is not done has not changed what the document was compiled to
+	helper.OnYield = function()
+		assert(helper:IsAnalyzed(path))
+	end
+	assert(helper:EnsureAnalyzed(path))
+	helper.OnYield = false
+	local line, column, exact = helper:ToCompiledPlace(path, 0, 3)
+	assert(line == 0 and column == 3 and exact)
+	-- there and back again for each place that is still there
+	local old, new = "aXbYc", "aabbYY"
+	local edits = {positions.Diff(old, new)}
+
+	for i = 1, #old do
+		local after, exact = positions.AfterEdits(edits, i)
+
+		if exact then
+			assert(old:sub(i, i) == new:sub(after, after))
+			assert(positions.BeforeEdits(edits, after) == i)
+		end
+	end
 end
 
 do

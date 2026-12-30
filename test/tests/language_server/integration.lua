@@ -174,7 +174,7 @@ do
 		lsp.editor_helper:IsDirty(file_path),
 		"Burst semantic tokens should not clear dirty state"
 	)
-	assert(delta.resultId == full.resultId, "Burst semantic tokens should reuse cached result")
+	assert(delta == nil, "there are no semantic tokens of a text that is not looked at yet")
 	local symbols = client:Call(lsp, "textDocument/documentSymbol", {textDocument = {uri = file_uri}})
 	assert(#symbols > 0, "Burst document symbols should return stale parsed tree")
 	assert(

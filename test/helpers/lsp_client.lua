@@ -69,6 +69,8 @@ function META:Notify(lsp, method, params)
 
 	if lsp.methods[method] then lsp.methods[method](params) end
 
+	-- what the server does when it has nothing more to read
+	lsp.OnIdle()
 	lsp.Call = old_call
 end
 

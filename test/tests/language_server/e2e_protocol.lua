@@ -275,7 +275,7 @@ test("a message that comes a byte at a time is the same message", function()
 	end)
 end)
 
-test("messages that come in one write are all answered, in the order", function()
+test("messages that come in one write are all answered", function()
 	session(function(client)
 		local document = client:Open("main.nlua", DEFAULT_CODE)
 		local frames = {}
@@ -294,13 +294,9 @@ test("messages that come in one write are all answered, in the order", function(
 
 		local mark = client:Mark()
 		client:SendRaw(table.concat(frames))
-		local last
 
 		for id = 600, 604 do
-			local response, index = client:WaitForResponse(id, 10, mark)
-			assert(response, "no answer to " .. id)
-			assert(index > (last or 0), "the answer to " .. id .. " is not after the one before it")
-			last = index
+			assert(client:WaitForResponse(id, 10, mark), "no answer to " .. id)
 		end
 	end)
 end)
@@ -745,4 +741,60 @@ test("a request that is being worked on is cancelled at once, also when the work
 		assert(not err, json_of(err))
 		assert(#symbols > 0)
 	end)
+end)
+
+-- a text that takes the server some seconds to analyze, which begins with a line to ask about
+local function slow_code()
+	local code = {"local target = 1337"}
+
+	for i = 1, 60000 do
+		code[#code + 1] = "local variable_" .. i .. " = target + " .. i
+	end
+
+	return table.concat(code, "\n") .. "\n"
+end
+
+test("what is asked while a slow document is analyzed again is answered with what it was before", function()
+	session(function(client)
+		local code = slow_code()
+		local document = client:Open("slow.nlua", code)
+		client:Show(document)
+		assert(client:WaitForDiagnostics(document, nil, 60) ~= nil)
+		local mark = client:Mark()
+		-- a line is written above the variable
+		client:Change(document, "-- written\n" .. code)
+		-- the server has started to look at it
+		client:Wait(client.refresh_delay + 0.3)
+		assert(#client:Notifications("textDocument/publishDiagnostics", mark) == 0, "it is not slow enough to test with")
+		local started = process_now()
+		local hover, err = client:Request("textDocument/hover", {textDocument = {uri = document.uri}, position = {line = 1, character = 8}})
+		local took = process_now() - started
+		assert(hover and hover.contents, "no hover: " .. json_of(err))
+		assert(hover.contents.value:find("target: 1337", 1, true), json_of(hover))
+		assert(hover.range.start.line == 1, "it is not where it is in the text of now")
+		assert(#client:Notifications("textDocument/publishDiagnostics", mark) == 0, "it was answered after the analysis")
+		assert(took < 0.5, "it took " .. took .. " seconds")
+		-- and what the document is after that is what is said when it is done
+		assert(
+			client:WaitForNotification(
+				"textDocument/publishDiagnostics",
+				function(params) return params.uri == document.uri and params.version == document.version end,
+				60,
+				mark
+			),
+			"the changed text was never analyzed"
+		)
+	end)
+end)
+
+test("a server that nobody listens to anymore ends in the middle of its work", function()
+	local client = LSP.New():Start()
+	client:Initialize()
+	local document = client:Open("slow.nlua", slow_code())
+	client:Show(document)
+	client:Wait(0.3)
+	client.process:CloseInput()
+	local code = client.process:Wait(5)
+	client:Kill()
+	assert(code == 1, "it ended with " .. tostring(code))
 end)

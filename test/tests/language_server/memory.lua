@@ -194,9 +194,13 @@ do -- the memory of what was released is given back when it is much, as the coll
 	local ok, err = pcall(function()
 		helper:OpenFile("./memory_small.nlua", "local a = 1\n")
 		helper:CloseFile("./memory_small.nlua")
-		assert(collects == 0, "the memory was collected for a file that released nothing")
+		assert(not helper.HasGarbage, "the memory is to be collected for a file that released nothing")
 		helper:CloseFile("./memory_main.nlua")
+		assert(collects == 0, "the memory was collected while the editor waits for the document to be closed")
+		assert(helper.HasGarbage, "the memory of the files that were released is not to be collected")
+		helper:CollectGarbage()
 		assert(collects > 0, "the memory of the files that were released was not collected")
+		assert(not helper.HasGarbage, "the memory is collected again and again")
 	end)
 
 	_G.collectgarbage = collect

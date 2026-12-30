@@ -134,6 +134,85 @@ function positions.Line(text--[[#: string]], line--[[#: number]])--[[#: string]]
 	return string_sub(text, start, next_start - 2)
 end
 
+-- where a place in a text is counted in bytes from the start of it, from 1
+function positions.ToOffset(text--[[#: string]], line--[[#: number]], column--[[#: number]])--[[#: number]]
+	local start = get(text).starts[line + 1]
+	return start and math.min(start + column, #text + 1) or #text + 1
+end
+
+-- the line and the column in bytes, both from 0, of a place counted in bytes
+function positions.FromOffset(text--[[#: string]], offset--[[#: number]])--[[#: number, number]]
+	local starts = get(text).starts
+	local low, high = 1, #starts
+
+	while low < high do
+		local middle = math.ceil((low + high) / 2)
+
+		if (starts[middle]--[[# as number]]) <= offset then low = middle else high = middle - 1 end
+	end
+
+	return low - 1, offset - (starts[low]--[[# as number]])
+end
+
+-- what is different between two texts, as one place: the bytes from start to old_stop are those to new_stop
+--[[#type positions.Edit = {start = number, old_stop = number, new_stop = number}]]
+
+function positions.Diff(old--[[#: string]], new--[[#: string]])--[[#: positions.Edit]]
+	local start = 1
+	local shortest = math.min(#old, #new)
+
+	while start <= shortest and string_byte(old, start) == string_byte(new, start) do
+		start = start + 1
+	end
+
+	local old_stop, new_stop = #old, #new
+
+	while
+		old_stop >= start and
+		new_stop >= start and
+		string_byte(old, old_stop) == string_byte(new, new_stop)
+	do
+		old_stop = old_stop - 1
+		new_stop = new_stop - 1
+	end
+
+	return {start = start, old_stop = old_stop, new_stop = new_stop}
+end
+
+-- where a place is after the edits, and whether it is still there. One that is not is where the edit starts
+function positions.AfterEdits(edits--[[#: List<|positions.Edit|>]], offset--[[#: number]])--[[#: number, boolean]]
+	local exact = true
+
+	for _, edit in ipairs(edits) do
+		if offset > edit.old_stop and offset >= edit.start then
+			offset = offset + edit.new_stop - edit.old_stop
+		elseif offset >= edit.start then
+			offset = edit.start
+			exact = false
+		end
+	end
+
+	return offset, exact
+end
+
+-- where a place was before the edits, and whether it was there
+function positions.BeforeEdits(edits--[[#: List<|positions.Edit|>]], offset--[[#: number]])--[[#: number, boolean]]
+	local exact = true
+
+	for i = #edits, 1, -1 do
+		local edit = edits[i]--[[# as positions.Edit]]
+
+		if offset > edit.new_stop and offset >= edit.start then
+			offset = offset + edit.old_stop - edit.new_stop
+		elseif offset >= edit.start then
+			offset = edit.start
+			exact = false
+		end
+	end
+
+	return offset, exact
+end
+
 -- a position {line, character} with the character in bytes, to one with it in units
 function positions.PositionToUnits(text--[[#: string]], position--[[#: {line = number, character = number}]])
 	return {
