@@ -601,6 +601,20 @@ test("what the branches of an if that do not return know of variables together i
 	equal(last.b, "string")
 end)
 
+test("applied, a field given a value is not what a condition said of it with others, whichever of them it is", function()
+	applied[[
+		local function f(a: nil | number, t: {x = nil | number})
+			if a or t.x then
+				if not a then attest.equal(t.x, _ as number) end
+
+				t.x = _ as nil | number
+
+				if not a then attest.equal(t.x, _ as nil | number) end
+			end
+		end
+	]]
+end)
+
 test("some of the tables of a union are narrower than all of them, also when their structure makes them subsets of each other", function()
 	local LString = require("nattlua.types.string").LString
 	local analyzer = analyze[[

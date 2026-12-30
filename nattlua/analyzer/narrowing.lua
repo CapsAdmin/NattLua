@@ -1270,13 +1270,18 @@ function META:StoreFacts(analyzer--[[#: Analyzer]], env--[[#: Refinement]])
 	end
 
 	-- a field with the key is given a value, see ForgetAliasKey
-	for path in pairs(worlds[1] and worlds[1].paths or {}) do
-		local hash = path.key and path.key:GetHashForMutationTracking()
+	local seen = {}
 
-		if hash ~= nil and hash ~= false then
-			local list = self.fact_keys[hash] or {}
-			self.fact_keys[hash] = list
-			table_insert(list, fact)
+	for _, world in ipairs(worlds) do
+		for path in pairs(world.paths) do
+			local hash = path.key and path.key:GetHashForMutationTracking()
+
+			if hash ~= nil and hash ~= false and not seen[hash] then
+				seen[hash] = true
+				local list = self.fact_keys[hash] or {}
+				self.fact_keys[hash] = list
+				table_insert(list, fact)
+			end
 		end
 	end
 end
