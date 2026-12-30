@@ -1,13 +1,15 @@
 local ipairs = _G.ipairs
+local assert = _G.assert
 local error = _G.error
 local META = require("nattlua.emitter.base")()
+--[[#local type { Node, Nodes, RootNode, CDeclaration, CInitDeclarator, CDeclarator, CSpecifier, CRecord, CEnum, CExpression } = import("~/nattlua/parser/node.lua")]]
 
-function META:BuildCode(block)
+function META:BuildCode(block--[[#: RootNode]])--[[#: string]]
 	self:EmitStatements(block.statements)
 	return self:Concat()
 end
 
-function META:EmitStatement(node)
+function META:EmitStatement(node--[[#: Node]])--[[#: nil]]
 	if node.Type == "expression_c_declaration" then
 		self:EmitCDeclaration(node)
 	elseif node.Type == "statement_c_directive" then
@@ -21,9 +23,11 @@ function META:EmitStatement(node)
 	end
 end
 
-function META:EmitCDeclaration(node)
-	if node:GetToken("...") then
-		self:EmitToken(node:GetToken("..."))
+function META:EmitCDeclaration(node--[[#: CDeclaration]])--[[#: nil]]
+	local dots = node:GetToken("...")
+
+	if dots then
+		self:EmitToken(dots)
 	else
 		local commented = false
 
@@ -41,16 +45,20 @@ function META:EmitCDeclaration(node)
 			self:EmitCInitDeclarator(decl)
 		end
 
-		if node:GetToken(";") then self:EmitToken(node:GetToken(";")) end
+		local semicolon = node:GetToken(";")
+
+		if semicolon then self:EmitToken(semicolon) end
 
 		if commented then self:Emit("*/") end
 	end
 
-	if node:GetToken(",") then self:EmitToken(node:GetToken(",")) end
+	local comma = node:GetToken(",")
+
+	if comma then self:EmitToken(comma) end
 end
 
 -- specifiers and attributes are tokens or the nodes of struct, union, enum, $ and __attribute__
-function META:EmitCAttributes(list)
+function META:EmitCAttributes(list--[[#: List<|CSpecifier|>]])--[[#: nil]]
 	for _, v in ipairs(list) do
 		if v.is_token then
 			self:EmitToken(v)
@@ -71,25 +79,31 @@ function META:EmitCAttributes(list)
 	end
 end
 
-function META:EmitCInitDeclarator(node)
+function META:EmitCInitDeclarator(node--[[#: CInitDeclarator]])--[[#: nil]]
 	if node.declarator then self:EmitCDeclarator(node.declarator) end
 
-	if node:GetToken(":") then
-		self:EmitToken(node:GetToken(":"))
+	local colon = node:GetToken(":")
+
+	if colon and node.bitfield_expression then
+		self:EmitToken(colon)
 		self:EmitCExpression(node.bitfield_expression)
 	end
 
 	self:EmitCAttributes(node.attributes)
 
-	if node:GetToken("=") then
-		self:EmitToken(node:GetToken("="))
+	local equal = node:GetToken("=")
+
+	if equal and node.default_expression then
+		self:EmitToken(equal)
 		self:EmitCExpression(node.default_expression)
 	end
 
-	if node:GetToken(",") then self:EmitToken(node:GetToken(",")) end
+	local comma = node:GetToken(",")
+
+	if comma then self:EmitToken(comma) end
 end
 
-function META:EmitCDeclarator(node)
+function META:EmitCDeclarator(node--[[#: CDeclarator]])--[[#: nil]]
 	if node.Type == "expression_c_identifier" then
 		self:EmitToken(node:GetToken("identifier"))
 	elseif node.Type == "expression_dollar_sign" then
@@ -106,7 +120,9 @@ function META:EmitCDeclarator(node)
 	elseif node.Type == "expression_c_group" then
 		self:EmitToken(node:GetToken("("))
 		self:EmitCAttributes(node.attributes)
-		self:EmitCDeclarator(node.declarator)
+
+		if node.declarator then self:EmitCDeclarator(node.declarator) end
+
 		self:EmitToken(node:GetToken(")"))
 	elseif node.Type == "expression_c_array" then
 		if node.declarator then self:EmitCDeclarator(node.declarator) end
@@ -137,53 +153,62 @@ function META:EmitCDeclarator(node)
 	end
 end
 
-function META:EmitCRecord(node)
-	self:EmitToken(node:GetToken(node.Type == "expression_union" and "union" or "struct"))
-	self:EmitCAttributes(node.attributes)
-
-	if node:GetToken("identifier") then
-		self:EmitToken(node:GetToken("identifier"))
+function META:EmitCRecord(node--[[#: CRecord]])--[[#: nil]]
+	if node.Type == "expression_union" then
+		self:EmitToken(node:GetToken("union"))
+	else
+		self:EmitToken(node:GetToken("struct"))
 	end
 
-	if node:GetToken("{") then
-		self:EmitToken(node:GetToken("{"))
+	self:EmitCAttributes(node.attributes)
+	local identifier = node:GetToken("identifier")
+
+	if identifier then self:EmitToken(identifier) end
+
+	local left, right = node:GetToken("{"), node:GetToken("}")
+
+	if left and right and node.fields and node.postfix_attributes then
+		self:EmitToken(left)
 
 		for _, field in ipairs(node.fields) do
 			self:EmitCDeclaration(field)
 		end
 
-		self:EmitToken(node:GetToken("}"))
+		self:EmitToken(right)
 		self:EmitCAttributes(node.postfix_attributes)
 	end
 end
 
-function META:EmitCEnum(node)
+function META:EmitCEnum(node--[[#: CEnum]])--[[#: nil]]
 	self:EmitToken(node:GetToken("enum"))
 	self:EmitCAttributes(node.attributes)
 
-	if node:GetToken("identifier") then
-		self:EmitToken(node:GetToken("identifier"))
-	end
+	local identifier = node:GetToken("identifier")
 
-	if node:GetToken("{") then
-		self:EmitToken(node:GetToken("{"))
+	if identifier then self:EmitToken(identifier) end
+
+	local left, right = node:GetToken("{"), node:GetToken("}")
+
+	if left and right and node.fields then
+		self:EmitToken(left)
 
 		for _, v in ipairs(node.fields) do
 			self:EmitToken(v:GetToken("identifier"))
+			local equal, comma = v:GetToken("="), v:GetToken(",")
 
-			if v:GetToken("=") then
-				self:EmitToken(v:GetToken("="))
+			if equal and v.expression then
+				self:EmitToken(equal)
 				self:EmitCExpression(v.expression)
 			end
 
-			if v:GetToken(",") then self:EmitToken(v:GetToken(",")) end
+			if comma then self:EmitToken(comma) end
 		end
 
-		self:EmitToken(node:GetToken("}"))
+		self:EmitToken(right)
 	end
 end
 
-function META:EmitCExpression(node)
+function META:EmitCExpression(node--[[#: CExpression]])--[[#: nil]]
 	local kind = node.Type
 
 	if kind == "expression_c_value" then
@@ -192,7 +217,7 @@ function META:EmitCExpression(node)
 				self:EmitToken(tk)
 			end
 		else
-			self:EmitToken(node:GetToken("value"))
+			self:EmitToken(assert(node:GetToken("value")))
 		end
 	elseif kind == "expression_dollar_sign" then
 		self:EmitToken(node:GetToken("$"))
@@ -222,11 +247,11 @@ function META:EmitCExpression(node)
 		self:EmitToken(node:GetToken("sizeof"))
 
 		if node.type_name then
-			self:EmitToken(node:GetToken("("))
+			self:EmitToken(assert(node:GetToken("(")))
 			self:EmitCDeclaration(node.type_name)
-			self:EmitToken(node:GetToken(")"))
+			self:EmitToken(assert(node:GetToken(")")))
 		else
-			self:EmitCExpression(node.expression)
+			self:EmitCExpression(assert(node.expression))
 		end
 	elseif kind == "expression_c_member" then
 		self:EmitCExpression(node.left)

@@ -20,8 +20,25 @@ local Lexer = require("nattlua.lexer.lexer").New
 local Code = require("nattlua.code").New
 local table = _G.table
 local ipairs = _G.ipairs
+local assert = _G.assert
 local error = _G.error
 local tonumber = _G.tonumber
+--[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
+
+--[[#local type Source = import("~/nattlua/code.lua").Code]]
+
+--[[#local type { Node, Nodes, RootNode, CDeclaration, CInitDeclarator, CDeclarator, CSpecifier, CRecord, CEnum, CAttribute, CExpression } = import("~/nattlua/parser/node.lua")]]
+-- what is being declared: "field" is of a struct or union, "type_name" is of sizeof or a cast
+--[[#local type DeclarationMode = "declaration" | "field" | "parameter" | "type_name"]]
+-- "direct" when the declarator must have a name, "abstract" when it must not and "either" for parameters
+--[[#local type DeclaratorMode = "direct" | "abstract" | "either"]]
+--[[#type META.@SelfArgument.typedef_names = Map<|string, true|>]]
+-- the most a field of a struct is aligned to in bytes, set by #pragma pack, false is no limit
+--[[#type META.@SelfArgument.pack_stack = List<|number | false|>]]
+-- set when a function declarator has a body, the declaration ends with it
+--[[#type META.@SelfArgument.function_body = false | Nodes["expression_c_function"] ]]
+--[[#local type Self = META.@SelfArgument]]
+--[[#local type Words = Map<|string, true|>]]
 -- the words that make up a type
 local type_words = {
 	["void"] = true,
@@ -46,7 +63,7 @@ local type_words = {
 	["__signed"] = true,
 	["__signed__"] = true,
 	["unsigned"] = true,
-}
+}--[[# as Words]]
 -- the words that change a type or a declaration but are not a type
 local qualifier_words = {
 	["const"] = true,
@@ -73,7 +90,7 @@ local qualifier_words = {
 	["__stdcall"] = true,
 	["__ptr32"] = true,
 	["__ptr64"] = true,
-}
+}--[[# as Words]]
 -- the storage classes each kind of declaration can have
 local storage_words = {
 	["typedef"] = true,
@@ -81,7 +98,7 @@ local storage_words = {
 	["static"] = true,
 	["auto"] = true,
 	["register"] = true,
-}
+}--[[# as Words]]
 local allowed_storage = {
 	declaration = {["typedef"] = true, ["extern"] = true, ["static"] = true},
 	field = {["static"] = true},
@@ -96,17 +113,17 @@ local attribute_words = {
 	["__asm"] = true,
 	["__asm__"] = true,
 	["__declspec"] = true,
-}
+}--[[# as Words]]
 local record_words = {
 	["struct"] = true,
 	["union"] = true,
 	["enum"] = true,
-}
+}--[[# as Words]]
 local sizeof_words = {
 	["sizeof"] = true,
 	["__alignof"] = true,
 	["__alignof__"] = true,
-}
+}--[[# as Words]]
 local predefined_typedefs = {
 	["int8_t"] = true,
 	["int16_t"] = true,
@@ -125,33 +142,40 @@ local predefined_typedefs = {
 	["va_list"] = true,
 	["__builtin_va_list"] = true,
 	["__gnuc_va_list"] = true,
-}
+}--[[# as Words]]
 
-local function is_keyword(word)
-	return type_words[word] or
+local function is_keyword(word--[[#: string]])--[[#: boolean]]
+	return (type_words[word] or
 		qualifier_words[word] or
 		attribute_words[word] or
 		record_words[word] or
-		sizeof_words[word]
+		sizeof_words[word]) == true
 end
 
 local old_new = META.New
 
 -- typedef_names are the names declared by typedef before this code, they are needed to tell
 -- the parameters of an abstract function type from parentheses around a declarator: int (T)
-function META.New(tokens, code, typedef_names)
+function META.New(
+	tokens--[[#: List<|Token|>]],
+	code--[[#: Source]],
+	typedef_names--[[#: Map<|string, true|> | nil]]
+)
 	local self = old_new(tokens, code)
 	self.typedef_names = typedef_names or {}
 	self.dollar_signs = false
-	-- the most a field of a struct is aligned to in bytes, set by #pragma pack, false is no limit
 	self.pack_stack = {false}
-	-- set when a function declarator has a body, the declaration ends with it
 	self.function_body = false
 	return self
 end
 
 -- a C declaration is not worth reading past its first error, what follows is mostly caused by it
-function META:Error(msg, start_token, stop_token, ...)
+function META:Error(
+	msg--[[#: string]],
+	start_token--[[#: Token | nil]],
+	stop_token--[[#: Token | nil]],
+	...--[[#: ...any]]
+)
 	local tk = self:GetToken()
 	local start = start_token and start_token.start or tk.start
 	local stop = stop_token and stop_token.stop or tk.stop
@@ -159,13 +183,22 @@ function META:Error(msg, start_token, stop_token, ...)
 	error(msg, 0)
 end
 
-function META:OnError(code, msg, start, stop)
+function META:OnError(
+	code--[[#: Source]],
+	msg--[[#: string]],
+	start--[[#: number]],
+	stop--[[#: number]],
+	...--[[#: ...any]]
+)
 	local pos = code:SubPosToLineChar(start, stop)
-	error(msg .. " at " .. pos.line_start .. ":" .. pos.character_start, 0)
+
+	-- throwing is what it is for, and not an error of the analysis
+	;
+	(error--[[# as any]])(msg .. " at " .. pos.line_start .. ":" .. pos.character_start, 0)
 end
 
 -- can the token at offset start the specifiers of a declaration
-function META:IsCTypeStart(offset)
+function META:IsCTypeStart(offset--[[#: number]])--[[#: boolean]]
 	local tk = self:GetTokenOffset(offset)
 
 	if tk.sub_type == "$" then return true end
@@ -178,12 +211,11 @@ function META:IsCTypeStart(offset)
 			not sizeof_words[word]
 		)
 		or
-		self.typedef_names[word] or
-		predefined_typedefs[word] or
-		false
+		self.typedef_names[word] == true or
+		predefined_typedefs[word] == true
 end
 
-function META:ParseRootNode()
+function META:ParseRootNode()--[[#: RootNode]]
 	local node = self:StartNode("statement_root")
 	node:SetCode(self.Code)
 	node.statements = {}
@@ -216,9 +248,9 @@ end
 
 -- LuaJIT reads #pragma pack and line numbers (#line 10, # 10 "file.h"), there is no preprocessor
 -- the lexer reads a # on the first line as a shebang, which is the whole line in one token
-function META:ParseCDirective()
+function META:ParseCDirective()--[[#: Nodes["statement_c_directive"] ]]
 	local node = self:StartNode("statement_c_directive")
-	local words = {}
+	local words = {}--[[# as List<|Token|>]]
 	node.directive = {}
 
 	if self:IsTokenType("shebang") then
@@ -273,7 +305,7 @@ function META:ParseCDirective()
 			i = i + 1
 
 			if words[i] and words[i]:ValueEquals("push") then
-				table.insert(stack, stack[#stack])
+				table.insert(stack, stack[#stack] or false)
 				i = i + 1
 
 				if words[i] and words[i]:ValueEquals(",") then i = i + 1 end
@@ -291,7 +323,7 @@ function META:ParseCDirective()
 				if stack[#stack] == 0 then stack[#stack] = 1 end
 
 				i = i + 1
-			elseif words[i - 1]:ValueEquals("(") then
+			elseif assert(words[i - 1]):ValueEquals("(") then
 				stack[#stack] = false
 			end
 
@@ -308,17 +340,20 @@ function META:ParseCDirective()
 end
 
 do
-	local function get_name(declarator)
+	local function get_name(declarator--[[#: false | CDeclarator]])--[[#: string | nil]]
 		while declarator do
 			if declarator.Type == "expression_c_identifier" then
 				return declarator:GetToken("identifier"):GetValueString()
 			end
 
+			-- a name that is given as an argument is not known here
+			if declarator.Type == "expression_dollar_sign" then return end
+
 			declarator = declarator.declarator
 		end
 	end
 
-	local function has_word(list, word)
+	local function has_word(list--[[#: List<|CSpecifier|>]], word--[[#: string]])--[[#: boolean]]
 		for _, v in ipairs(list) do
 			if v.is_token and v:ValueEquals(word) then return true end
 		end
@@ -333,9 +368,7 @@ do
 		type_name = "abstract",
 	}
 
-	-- mode is what is being declared: "declaration", "field" (of a struct or union), "parameter" or
-	-- "type_name" (of sizeof or a cast)
-	function META:ParseCDeclaration(mode, first)
+	function META:ParseCDeclaration(mode--[[#: DeclarationMode]], first--[[#: boolean | nil]])--[[#: CDeclaration]]
 		local node = self:StartNode("expression_c_declaration")
 		node.declarators = {}
 
@@ -414,11 +447,11 @@ do
 end
 
 -- returns the specifiers and whether one of them is a struct, union or enum
-function META:ParseCSpecifiers(mode)
-	local out = {}
+function META:ParseCSpecifiers(mode--[[#: DeclarationMode]])--[[#: List<|CSpecifier|>, boolean]]
+	local out = {}--[[# as List<|CSpecifier|>]]
 	-- a typedef name is the type only if there is no type yet, otherwise it is the declared name:
 	-- in "foo_t x" foo_t is the type, in "int foo_t" it is the name
-	local type_kind = false
+	local type_kind = false--[[# as false | "named" | "words"]]
 	local has_record = false
 	local start = self:GetToken()
 
@@ -478,8 +511,8 @@ function META:ParseCSpecifiers(mode)
 	return out, has_record
 end
 
-function META:ParseCAttributes()
-	local out = {}
+function META:ParseCAttributes()--[[#: List<|CSpecifier|>]]
+	local out = {}--[[# as List<|CSpecifier|>]]
 
 	for _ = self:GetPosition(), self:GetLength() do
 		local tk = self:GetToken()
@@ -514,7 +547,7 @@ do
 	}
 
 	-- what is in parentheses that is not read, like the arguments of __attribute__((format(printf, 1, 2)))
-	local function skip_balanced(self)
+	local function skip_balanced(self--[[#: Self]])
 		local start = self:GetToken()
 		local depth = 0
 
@@ -535,11 +568,11 @@ do
 
 	-- __attribute__((packed, aligned(4))), __declspec(align(16)) and asm("name")
 	-- what the attribute says is in .attribute_values, the tokens it is written with in .attribute_tokens
-	function META:ParseCAttribute()
+	function META:ParseCAttribute()--[[#: CAttribute]]
 		local node = self:StartNode("expression_attribute_expression")
 		local word = self:GetToken():GetValueString()
 		node:SetToken("__attribute__", self:ParseToken())
-		local values = {}
+		local values = {}--[[# as CAttribute["attribute_values"] ]]
 		node.attribute_values = values
 		local start = self:GetPosition()
 
@@ -600,10 +633,10 @@ do
 			skip_balanced(self)
 		end
 
-		local tokens = {}
+		local tokens = {}--[[# as List<|Token|>]]
 
 		for i = start, self:GetPosition() - 1 do
-			table.insert(tokens, self.tokens[i])
+			table.insert(tokens, assert(self.tokens[i]))
 		end
 
 		node.attribute_tokens = tokens
@@ -611,7 +644,7 @@ do
 	end
 end
 
-function META:ParseDollarSign()
+function META:ParseDollarSign()--[[#: Nodes["expression_dollar_sign"] ]]
 	local node = self:StartNode("expression_dollar_sign")
 	node:SetToken("$", self:ParseToken())
 	node = self:EndNode(node)
@@ -621,7 +654,11 @@ function META:ParseDollarSign()
 	return node
 end
 
-function META:ParseCInitDeclarator(mode, declarator_mode, can_initialize)
+function META:ParseCInitDeclarator(
+	mode--[[#: DeclarationMode]],
+	declarator_mode--[[#: DeclaratorMode]],
+	can_initialize--[[#: boolean]]
+)--[[#: CInitDeclarator]]
 	local node = self:StartNode("expression_c_init_declarator")
 
 	-- int : 3; is an unnamed bitfield
@@ -651,9 +688,7 @@ function META:ParseCInitDeclarator(mode, declarator_mode, can_initialize)
 	return self:EndNode(node)
 end
 
--- mode is "direct" when the declarator must have a name, "abstract" when it must not and
--- "either" for parameters
-function META:ParseCDeclarator(mode)
+function META:ParseCDeclarator(mode--[[#: DeclaratorMode]])--[[#: false | CDeclarator]]
 	if self:IsToken("*") then
 		local node = self:StartNode("expression_c_pointer")
 		node:SetToken("*", self:ParseToken())
@@ -670,7 +705,7 @@ function META:ParseCDeclarator(mode)
 		return self:EndNode(node)
 	end
 
-	local node = false
+	local node = false--[[# as false | CDeclarator]]
 
 	if self:IsToken("(") then
 		local paren = self:ParseToken()
@@ -747,7 +782,7 @@ function META:ParseCDeclarator(mode)
 end
 
 -- the ( is already read
-function META:ParseCParameters(node, can_have_body)
+function META:ParseCParameters(node--[[#: Nodes["expression_c_function"] ]], can_have_body--[[#: boolean]])--[[#: nil]]
 	node.parameters = {}
 
 	if not self:IsToken(")") then
@@ -764,14 +799,12 @@ function META:ParseCParameters(node, can_have_body)
 	-- (void) is the only place void can be a parameter
 	local first = node.parameters[1]
 
-	if
-		node.parameters[2] and
-		not first.declarators[1] and
-		first.specifiers[1] and
-		first.specifiers[#first.specifiers].is_token and
-		first.specifiers[#first.specifiers]:ValueEquals("void")
-	then
-		self:Error("void must be the only parameter", first.specifiers[1])
+	if first and node.parameters[2] and not first.declarators[1] then
+		local specifier = first.specifiers[#first.specifiers]
+
+		if specifier and specifier.is_token and specifier:ValueEquals("void") then
+			self:Error("void must be the only parameter", specifier)
+		end
 	end
 
 	node:SetToken(")", self:ExpectToken(")"))
@@ -780,7 +813,7 @@ function META:ParseCParameters(node, can_have_body)
 	if can_have_body and self:IsToken("{") then
 		local start = self:GetToken()
 		local depth = 0
-		local body = {}
+		local body = {}--[[# as List<|Token|>]]
 
 		for _ = self:GetPosition(), self:GetLength() do
 			if self:IsTokenType("end_of_file") then self:ErrorExpected("'}'", start) end
@@ -802,7 +835,7 @@ function META:ParseCParameters(node, can_have_body)
 end
 
 -- struct or union
-function META:ParseCRecord()
+function META:ParseCRecord()--[[#: CRecord]]
 	local word = self:GetToken():GetValueString()
 	local node = self:StartNode(word == "union" and "expression_union" or "expression_struct")
 	node:SetToken(word, self:ParseToken())
@@ -827,7 +860,7 @@ function META:ParseCRecord()
 		node:SetToken("}", self:ExpectToken("}"))
 		-- the attributes after } are of the struct, like the ones before its name
 		node.postfix_attributes = self:ParseCAttributes()
-		node.pack = self.pack_stack[#self.pack_stack]
+		node.pack = self.pack_stack[#self.pack_stack] or false
 	elseif not node:GetToken("identifier") then
 		self:ErrorExpected("a name or '{'")
 	end
@@ -835,7 +868,7 @@ function META:ParseCRecord()
 	return self:EndNode(node)
 end
 
-function META:ParseCEnum()
+function META:ParseCEnum()--[[#: CEnum]]
 	local node = self:StartNode("expression_enum")
 	node:SetToken("enum", self:ParseToken())
 	node.attributes = self:ParseCAttributes()
@@ -908,7 +941,7 @@ do
 
 	-- reads the binary operators that bind at least as tight as priority, ?: is read at priority 0
 	-- the comma operator is only read where ParseCCommaExpression is
-	function META:ParseCExpression(priority)
+	function META:ParseCExpression(priority--[[#: number]])--[[#: CExpression]]
 		local node = self:ParseCUnaryExpression()
 
 		for _ = self:GetPosition(), self:GetLength() do
@@ -944,7 +977,7 @@ do
 		return node
 	end
 
-	function META:ParseCCommaExpression()
+	function META:ParseCCommaExpression()--[[#: CExpression]]
 		local node = self:ParseCExpression(0)
 
 		for _ = self:GetPosition(), self:GetLength() do
@@ -960,9 +993,9 @@ do
 		return node
 	end
 
-	function META:ParseCUnaryExpression()
+	function META:ParseCUnaryExpression()--[[#: CExpression]]
 		local tk = self:GetToken()
-		local node
+		local node--[[#: CExpression]]
 
 		if tk.type == "number" or (tk.type == "letter" and tk:GetValueString():find("^%d")) then
 			-- 10u is read as a letter
