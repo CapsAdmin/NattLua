@@ -35,7 +35,6 @@ local phrases = {
 	no_key = "has no key",
 	key_not_allowed = "is not allowed by",
 	the_key = "key",
-	the_value = "the value",
 	cannot_index = "cannot index",
 	cannot_be_called = "cannot be called",
 	does_not_exist = "does not exist",
@@ -185,12 +184,6 @@ function error_messages.special_field_at_runtime(key--[[#: TypeObject]])--[[#: R
 	return {"the special field", key, "is only known to the typesystem, read it with local type"}
 end
 
-function error_messages.table_value(reason--[[#: Reason | string]])
-	if error_messages.quiet then return QUIET end
-
-	return {phrases.the_value, reason}
-end
-
 do -- string pattern
 	function error_messages.string_pattern_invalid_construction(a--[[#: TypeObject]])--[[#: Reason]]
 		return {
@@ -247,10 +240,6 @@ do -- modifier errors
 
 	function error_messages.unique_must_be_table(a--[[#: TypeObject]])--[[#: Reason]]
 		return {a, "must be a table"}
-	end
-
-	function error_messages.not_literal(a--[[#: TypeObject]])--[[#: Reason]]
-		return {a, "is not a literal"}
 	end
 end
 
@@ -311,10 +300,6 @@ do -- union errors
 
 	function error_messages.empty_union()--[[#: Reason]]
 		return {"union is empty"}
-	end
-
-	function error_messages.union_numbers_only(self--[[#: TypeObject]])--[[#: Reason]]
-		return {"union must contain numbers only", self}
 	end
 end
 
@@ -378,20 +363,6 @@ do -- operator errors
 	function error_messages.union_contains_non_callable(obj--[[#: TypeObject]], v--[[#: TypeObject]])--[[#: Reason]]
 		return {"union", obj, "contains uncallable object", v}
 	end
-
-	function error_messages.number_overflow()--[[#: Reason]]
-		return {"number overflow"}
-	end
-end
-
-function error_messages.mutating_function_argument(obj--[[#: TypeObject]], i--[[#: number]])--[[#: Reason]]
-	return {
-		"mutating function argument ",
-		obj,
-		" #",
-		i,
-		" without a contract",
-	}
 end
 
 function error_messages.global_assignment(key--[[#: TypeObject]], val--[[#: TypeObject]])--[[#: Reason]]
