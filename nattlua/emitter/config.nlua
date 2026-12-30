@@ -2,7 +2,7 @@ local type EmitterConfig = {
 	pretty_print = boolean,
 	no_newlines = boolean,
 	extra_indent = {
-		[string] = {to = string} | string,
+		[string] = {to = string | Map<|string, true|>} | string,
 	},
 	string_quote = string,
 	type_annotations = boolean | "explicit",

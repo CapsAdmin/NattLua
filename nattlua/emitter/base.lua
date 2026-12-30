@@ -21,6 +21,9 @@ local B = string.byte
 
 --[[#local type { Node, Nodes, CallNode, RootNode, BlockFunctionNode, ExpressionNode } = import("~/nattlua/parser/node.lua")]]
 
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type ParserConfig = import("~/nattlua/parser/config.nlua")]]
 --[[#local type EmitterConfig = import("~/nattlua/emitter/config.nlua")]]
 -- the config the emitter has is the one it was given with what it needs to have filled in
@@ -48,10 +51,10 @@ return function()
 	--[[#type META.@SelfArgument.inside_call_expression = boolean]]
 	--[[#type META.@SelfArgument.OnEmitStatement = false | Function]]
 	--[[#type META.@SelfArgument.loop_nodes = false | List<|Node|>]]
-	--[[#type META.@SelfArgument.tracking_indents = false | Map<|string, List<|{info = any, level = number}|>|>]]
+	--[[#type META.@SelfArgument.tracking_indents = false | Map<|string, List<|{info = {to = string | Map<|string, true|>}, level = number}|>|>]]
 	--[[#type META.@SelfArgument.done = false | Map<|string, true|>]]
 	-- the analyzer that analyzed what is emitted, the types of the nodes are emitted from it
-	--[[#type META.@SelfArgument.analyzer = false | any]]
+	--[[#type META.@SelfArgument.analyzer = false | Analyzer]]
 	--[[#type META.@SelfArgument.pre_toggle_level = nil | number]]
 	--[[#type META.@SelfArgument.emitting_function_signature = boolean | nil]]
 	--[[#type META.@SelfArgument.measuring_flat = boolean | nil]]
@@ -62,13 +65,13 @@ return function()
 	do
 		local no_types = {}
 
-		function META:GetAssociatedTypes(node--[[#: Node | Token]])--[[#: List<|any|>]]
+		function META:GetAssociatedTypes(node--[[#: Node | Token]])--[[#: List<|TypeObject | TUpvalue|>]]
 			if not self.analyzer then return no_types end
 
 			return node_results.GetAssociatedTypes(self.analyzer, node)
 		end
 
-		function META:GetLastAssociatedType(node--[[#: Node]])--[[#: any]]
+		function META:GetLastAssociatedType(node--[[#: Node]])--[[#: TypeObject | nil]]
 			if not self.analyzer then return nil end
 
 			return node_results.GetLastAssociatedType(self.analyzer, node)
@@ -262,7 +265,7 @@ return function()
 			return token.type == "comment_escape" and token:GetValueString():sub(1, 2) == "--"
 		end
 
-		function META:EmitToken(token--[[#: Token]], translate--[[#: any]])
+		function META:EmitToken(token--[[#: Token]], translate--[[#: string | nil]])
 			if
 				self.config.extra_indent and
 				self.config.pretty_print == true and
@@ -270,20 +273,21 @@ return function()
 			then
 				local tracking = self.tracking_indents or {}
 				self.tracking_indents = tracking
+				local info = self.config.extra_indent[token:GetValueString()]
 
-				if type(self.config.extra_indent[token:GetValueString()]) == "table" then
+				if type(info) == "table" then
 					self:Indent()
-					local info = self.config.extra_indent[token:GetValueString()]--[[# as {to = string | Map<|string, any|>}]]
+					local to = info.to
 
-					if type(info.to) == "table" then
-						for to in pairs(info.to) do
-							local indents = tracking[to] or {}
-							tracking[to] = indents
+					if type(to) == "table" then
+						for name in pairs(to) do
+							local indents = tracking[name] or {}
+							tracking[name] = indents
 							table.insert(indents, {info = info, level = self.level})
 						end
 					else
-						local indents = tracking[info.to] or {}
-						tracking[info.to] = indents
+						local indents = tracking[to] or {}
+						tracking[to] = indents
 						table.insert(indents, {info = info, level = self.level})
 					end
 				elseif tracking[token:GetValueString()] then
@@ -414,13 +418,7 @@ return function()
 			translate = self:TranslateToken(token) or translate
 
 			if translate then
-				if type(translate) == "table" then
-					self:Emit(translate[token:GetValueString()] or token:GetValueString())
-				elseif type(translate) == "function" then
-					self:Emit(translate(token:GetValueString()))
-				elseif translate ~= "" then
-					self:Emit(translate)
-				end
+				if translate ~= "" then self:Emit(translate) end
 			else
 				self:Emit(token:GetValueString())
 			end
@@ -2278,10 +2276,12 @@ return function()
 					self:Whitespace(" ")
 				end
 			end
-		elseif self:GetLastAssociatedType(node) and self.config.type_annotations ~= "explicit" then
+		elseif self.config.type_annotations ~= "explicit" then
 			local str = {}--[[# as List<|string|>]]
 			-- this iterates the first return tuple
 			local obj = self:GetLastAssociatedType(node)
+
+			if not obj then return end
 
 			if obj.Type == "table" then obj = obj:GetContract() or obj end
 
@@ -2308,8 +2308,10 @@ return function()
 	function META:EmitAnnotationExpression(node--[[#: Node]])
 		if node.type_expression then
 			self:EmitTypeExpression(node.type_expression)
-		elseif self:GetLastAssociatedType(node) and self.config.type_annotations ~= "explicit" then
+		elseif self.config.type_annotations ~= "explicit" then
 			local obj = self:GetLastAssociatedType(node)
+
+			if not obj then return end
 
 			if obj.Type == "table" then obj = obj:GetContract() or obj end
 
@@ -2916,7 +2918,7 @@ return function()
 		return nil
 	end
 
-	function META.New(config--[[#: EmitterConfig | nil]], analyzer--[[#: any]])
+	function META.New(config--[[#: EmitterConfig | nil]], analyzer--[[#: Analyzer | false | nil]])
 		config = config or {}
 		config.max_argument_length = config.max_argument_length or 5
 		config.max_line_length = config.max_line_length or 80
