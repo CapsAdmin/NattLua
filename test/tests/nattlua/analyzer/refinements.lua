@@ -390,6 +390,152 @@ test("applied, a local that was given a condition says nothing when what it is a
 	]]
 end)
 
+test("applied, a local that was given a field narrows what the field is of", function()
+	applied[[
+		local type A = {Type = "a", x = number}
+		local type B = {Type = "b", y = string}
+		local type C = {Type = "c", y = boolean}
+
+		local function chain(node: A | B | C)
+			local kind = node.Type
+
+			if kind == "a" then
+				attest.equal(node.x, _ as number)
+			elseif kind == "b" then
+				attest.equal(node.y, _ as string)
+			else
+				attest.equal(node.y, _ as boolean)
+			end
+		end
+
+		local function either(node: A | B | C)
+			local kind = node.Type
+
+			if kind == "b" or kind == "c" then attest.equal(node.y, _ as string | boolean) end
+
+			local copy = kind
+
+			if copy ~= "a" then return end
+
+			attest.equal(node.x, _ as number)
+		end
+
+		local function nested(t: {node = A | B})
+			local kind = t.node.Type
+
+			if kind == "a" and t.node.x > 1 then attest.equal(t.node.x, _ as 1<..inf) end
+		end
+
+		local function value(t: {x = number | string | nil})
+			local x = t.x
+
+			if type(x) == "number" then
+				attest.equal(t.x, _ as number)
+			elseif x ~= nil then
+				attest.equal(t.x, _ as string)
+			end
+		end
+	]]
+end)
+
+test("applied, a local that is given a variable of the same name is of the variable before it", function()
+	applied[[
+		local type A = {Type = "a", x = number}
+		local type B = {Type = "b", x = string}
+
+		local function f(node: A | B, x: number | nil)
+			local before, y = node, x
+
+			do
+				local node, x = node, x ~= nil
+
+				if node.Type == "a" then attest.equal(node.x, _ as number) end
+
+				if x then
+					attest.equal(x, _ as true)
+					attest.equal(y, _ as number | nil)
+				end
+
+				local y = y ~= nil
+
+				if y then attest.equal(y, _ as true) end
+			end
+		end
+
+		local function same(x: number | nil)
+			local x = x
+
+			if x ~= nil then attest.equal(x, _ as number) end
+		end
+	]]
+end)
+
+test("applied, a local that was given a field says nothing when it or what the field is of is given another value", function()
+	applied[[
+		local type A = {Type = "a"}
+		local type B = {Type = "b"}
+
+		local function table_written(node: A | B, other: A | B)
+			local kind = node.Type
+			node = other
+
+			if kind == "a" then attest.equal(node.Type, _ as "a" | "b") end
+		end
+
+		local function local_written(node: A | B, other: "a" | "b")
+			local kind = node.Type
+			kind = other
+
+			if kind == "a" then attest.equal(node.Type, _ as "a" | "b") end
+		end
+
+		local function field_written(t: ref {x = nil | number}, other: nil | number)
+			local x = t.x
+			t.x = other
+
+			if x then attest.equal(t.x, _ as nil | number) end
+		end
+
+		local function written_by_call(node: A | B, other: A | B)
+			local kind = node.Type
+			local function set() node = other end
+			set()
+
+			if kind == "a" then attest.equal(node.Type, _ as "a" | "b") end
+		end
+
+		local function local_written_by_call(node: A | B, other: "a" | "b")
+			local kind = node.Type
+			local function set() kind = other end
+			set()
+
+			if kind == "a" then attest.equal(node.Type, _ as "a" | "b") end
+		end
+
+		local function maybe_written(node: A | B, other: A | B, maybe: boolean)
+			local kind = node.Type
+
+			if maybe then node = other end
+
+			if kind == "a" then attest.equal(node.Type, _ as "a" | "b") end
+		end
+
+		local function written_in_loop(node: A | B, list: List<|A | B|>)
+			local kind = node.Type
+			local seen = nil
+
+			for _, other in ipairs(list) do
+				if kind == "a" then seen = node.Type end
+
+				node = other
+			end
+
+			-- the first time it is "a", the other times it is of what was in the list
+			attest.equal(seen, _ as nil | "a" | "b")
+		end
+	]]
+end)
+
 test("the refinements that a join is of are kept, and after an if what its condition says of the variables together", function()
 	local _, narrowing = refine[[
 		local function f(a: nil | number, b: nil | number)

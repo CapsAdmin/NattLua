@@ -1,6 +1,6 @@
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
---[[#local type { ExpressionState } = require("nattlua.analyzer.narrowing")]]
+--[[#local type { Alias } = import("~/nattlua/analyzer/refinement.lua")]]
 --[[#local type { TTable } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
@@ -128,7 +128,7 @@ return {
 		local right = {}--[[# as List<|TypeObject | false|>]]
 		-- a, b = f() assigns a and b from the same tuple, which is told to where branches that assign them are joined
 		local tuple_sources = {}--[[# as List<|TupleSource | nil|>]]
-		local alias_states = {}--[[# as List<|ExpressionState | false|>]]
+		local aliases = {}--[[# as List<|Alias | nil|>]]
 
 		-- first we evaluate the left hand side
 		for left_pos, exp_key in ipairs(statement.left) do
@@ -154,10 +154,12 @@ return {
 				self.left_assigned_depth = #self.current_types.table
 				self.left_assigned_reference = false
 				-- local ok = x ~= nil, what the condition says is what ok says, see StoreAlias
-				alias_states[right_pos] = statement.Type == "statement_local_assignment" and
+				local state = statement.Type == "statement_local_assignment" and
 					self.narrowing:BeginExpression(self, exp_val) or
-					false
+					nil
 				local obj = self:AnalyzeExpression(exp_val)
+
+				if state then aliases[right_pos] = self.narrowing:GetAlias(self, state) end
 
 				if obj.Type == "union" and obj:GetCardinality() == 1 then
 					obj = obj:GetData()[1] or obj
@@ -466,9 +468,9 @@ return {
 					table.insert(self.outside_assigned_upvalues, outside_assignments.New(result_upvalue, outside_kinds))
 				end
 
-				if alias_states[left_pos] then
-					self.narrowing:StoreAlias(self, alias_states[left_pos], result_upvalue)
-				end
+				local alias = aliases[left_pos]
+
+				if alias then self.narrowing:StoreAlias(alias, result_upvalue) end
 
 				local source = tuple_sources[left_pos]
 

@@ -59,6 +59,9 @@ local Boolean = require("nattlua.types.union").Boolean
 	-- that a is true and b is false, which the join of them says nothing of
 	worlds = nil | List<|self|>,
 }]]
+-- what a variable that was given a condition says when it is true and when it is false (local ok = x ~= nil), and the
+-- path it was given the value of (local kind = node.Type)
+--[[#local type Alias = {when_true = Refinement, when_false = Refinement, copy_of = Path | nil}]]
 -- where a refinement gets what a variable is when it has no path for it, and what a field of a table is
 --[[#local type Context = {
 	variable = function=(self, TUpvalue | TTable)>(TypeObject | nil),
@@ -75,13 +78,13 @@ local Boolean = require("nattlua.types.union").Boolean
 	-- what the names in the body of a function a call is refined with are, see call
 	bindings = nil | Map<|string, Path | TypeObject|>,
 	depth = nil | number,
-	-- what a variable that was given a condition says when it is true and when it is false (local ok = x ~= nil)
-	aliases = nil | Map<|TUpvalue | TTable, {when_true = Refinement, when_false = Refinement}|>,
+	aliases = nil | Map<|TUpvalue | TTable, Alias|>,
 }]]
 local M = {}
 --[[#type M.Path = Path]]
 --[[#type M.Refinement = Refinement]]
 --[[#type M.Context = Context]]
+--[[#type M.Alias = Alias]]
 -- the most refinements that are kept as the ones a refinement is one of
 local MAX_WORLDS = 16
 local given_argument
@@ -545,6 +548,10 @@ M.Copy = copy
 local function narrow(ctx--[[#: Context]], refinement--[[#: Refinement]], path--[[#: Path]], obj--[[#: TypeObject]])
 	refinement.paths[path] = obj
 	local parent = path.parent
+	local alias = not parent and ctx.aliases and ctx.aliases[path.upvalue]
+
+	-- a variable that was given the value of a path is the same value as it
+	if alias and alias.copy_of then M.Narrow(ctx, refinement, alias.copy_of, obj) end
 
 	while parent do
 		local parent_obj = M.TypeOf(ctx, refinement, parent)

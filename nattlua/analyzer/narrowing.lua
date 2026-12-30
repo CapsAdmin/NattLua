@@ -1,7 +1,7 @@
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
---[[#local type { Refinement, Path, Context } = import("~/nattlua/analyzer/refinement.lua")]]
+--[[#local type { Refinement, Path, Context, Alias } = import("~/nattlua/analyzer/refinement.lua")]]
 --[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
 --[[#local type { TTable } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { LexicalScope, BranchVariables, BranchFields } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
@@ -95,13 +95,12 @@ META.__index = META
 	node = Node,
 }]]
 --[[#local type Counts = Map<|string, Map<|string, number|>|>]]
---[[#type META.ExpressionState = ExpressionState]]
 --[[#type META.@SelfArgument = {
 	compare = boolean,
 	diffs = List<|Diff|>,
 	reasons = Map<|string, number|>,
 	values = Map<|Node, TypeObject | false|>,
-	aliases = Map<|Root, {when_true = Refinement, when_false = Refinement}|>,
+	aliases = Map<|Root, Alias|>,
 	alias_roots = Map<|Root, List<|TUpvalue|>|>,
 	alias_keys = Map<|MutationKey, List<|TUpvalue|>|>,
 	facts = Map<|Root, List<|Fact|>|>,
@@ -1195,18 +1194,28 @@ local function says_nothing(refined--[[#: Refinement]])--[[#: boolean]]
 	return not next(refined.paths) and not refined.worlds and not refined.unreachable
 end
 
--- a variable is given a condition (local ok = x ~= nil), what it says when the variable is true and when it is false is
--- what an if of the variable says too, until the variable or what it is about is given another value
-function META:StoreAlias(analyzer--[[#: Analyzer]], state--[[#: ExpressionState]], upvalue--[[#: TUpvalue]])
+-- what StoreAlias is given for a variable that is given what was analyzed, nil when it says nothing. The names in it are
+-- looked up here, so it is before the variable is made, local x = x ~= nil is of the x before it
+function META:GetAlias(analyzer--[[#: Analyzer]], state--[[#: ExpressionState]])--[[#: Alias | nil]]
 	local ctx = state.ctx
 	ctx.modeled = true
 	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, nothing)
 
-	if says_nothing(when_true) and says_nothing(when_false) then return end
+	if says_nothing(when_true) and says_nothing(when_false) then return nil end
 
-	self.aliases[upvalue] = {when_true = when_true, when_false = when_false}
+	return {
+		when_true = when_true,
+		when_false = when_false,
+		copy_of = refinement.PathOf(analyzer, state.node, nil, ctx.value),
+	}
+end
 
-	for _, refined in ipairs({when_true, when_false}) do
+-- a variable is given a condition (local ok = x ~= nil), what it says when the variable is true and when it is false is
+-- what an if of the variable says too, until the variable or what it is about is given another value
+function META:StoreAlias(alias--[[#: Alias]], upvalue--[[#: TUpvalue]])
+	self.aliases[upvalue] = alias
+
+	for _, refined in ipairs({alias.when_true, alias.when_false}) do
 		for path in pairs(refined.paths) do
 			local root = path
 
