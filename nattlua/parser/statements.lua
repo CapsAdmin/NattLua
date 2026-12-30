@@ -35,24 +35,27 @@ return function(META--[[#: ref any]])
 			return false
 		end
 
+		-- default, {a, b} = value
+		function META:ParseDestructureAssignment(
+			node--[[#: Nodes["statement_destructure_assignment"] | Nodes["statement_local_destructure_assignment"] ]]
+		)--[[#: nil]]
+			if self:IsTokenType("letter") then
+				node.default = self:ParseValueExpressionToken()
+				node.default_comma = self:ExpectToken(",")
+			end
+
+			node:SetToken("{", self:ExpectToken("{"))
+			node.left = self:ParseMultipleValues(self.ParseIdentifier)
+			node:SetToken("}", self:ExpectToken("}"))
+			node:SetToken("=", self:ExpectToken("="))
+			node.right = self:ExpectRuntimeExpression(0)
+		end
+
 		function META:ParseDestructureAssignmentStatement()--[[#: Node | false]]
 			if not self:IsDestructureStatement() then return false end
 
 			local node = self:StartNode("statement_destructure_assignment")
-
-			do
-				if self:IsTokenType("letter") then
-					node.default = self:ParseValueExpressionToken()
-					node.default_comma = self:ExpectToken(",")
-				end
-
-				node:SetToken("{", self:ExpectToken("{"))
-				node.left = self:ParseMultipleValues(self.ParseIdentifier)
-				node:SetToken("}", self:ExpectToken("}"))
-				node:SetToken("=", self:ExpectToken("="))
-				node.right = self:ExpectRuntimeExpression(0)
-			end
-
+			self:ParseDestructureAssignment(node)
 			node = self:EndNode(node)
 			return node
 		end
@@ -68,19 +71,7 @@ return function(META--[[#: ref any]])
 				node.environment = "typesystem"
 			end
 
-			do -- remaining
-				if self:IsTokenType("letter") then
-					node.default = self:ParseValueExpressionToken()
-					node.default_comma = self:ExpectToken(",")
-				end
-
-				node:SetToken("{", self:ExpectToken("{"))
-				node.left = self:ParseMultipleValues(self.ParseIdentifier)
-				node:SetToken("}", self:ExpectToken("}"))
-				node:SetToken("=", self:ExpectToken("="))
-				node.right = self:ExpectRuntimeExpression(0)
-			end
-
+			self:ParseDestructureAssignment(node)
 			node = self:EndNode(node)
 			return node
 		end
