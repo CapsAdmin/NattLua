@@ -876,3 +876,17 @@ analyze[=[
 	ffi.C.take_b(ffi.new("$[1]", b))
 	attest.equal(ffi.C.b_to_a(ffi.new("$[1]", b))[0].a, _ as 0 .. 4294967295)
 ]=]
+-- void is a type like any other to ffi.typeof and ffi.cast
+analyze[[
+    local ffi = require("ffi")
+    local ptr: any
+    local a = ffi.typeof("void")
+    local b = ffi.cast("void", ptr)
+]]
+-- the name of a field can be given as an argument
+analyze[[
+    local ffi = require("ffi")
+    local obj = ffi.typeof("struct { int $; }", "foo")()
+    obj.foo = 5
+    attest.equal(obj.foo, 5)
+]]

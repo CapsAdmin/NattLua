@@ -1,6 +1,11 @@
 --[[HOTRELOAD
 	run_test("test/tests/nattlua/c_declarations/cdef.nlua")
 ]]
+--[[#local type { TypeObject, TTable, TTuple, TFunction } = import("~/nattlua/types/kinds.lua")]]
+
+--[[#local type { CIntegerType } = import("~/nattlua/types/type_object.lua")]]
+
+--[[#local type { Node, RootNode } = import("~/nattlua/parser/node.lua")]]
 local math = _G.math
 local setmetatable = _G.setmetatable
 local ipairs = _G.ipairs
@@ -26,6 +31,25 @@ local shared = require("nattlua.types.shared")
 local ERROR_REDECLARE = false
 local ast_walker = require("nattlua.definitions.lua.ffi.ast_walker")
 local base_type_name = ast_walker.BaseTypeName
+--[[#type META.@Name = "CDeclarationAnalyzer"]]
+--[[#local type { CType, State, DollarSign } = ast_walker]]
+-- "cdef" declares what the code says, "typeof" and "ffinew" are of the one type it is
+--[[#local type Mode = "cdef" | "typeof" | "ffinew"]]
+--[[#local type ProcessType = function=(key: TypeObject, obj: TypeObject, is_typedef: boolean, mode: Mode)>(TypeObject)]]
+--[[#type META.@SelfArgument = {
+	type_table = TTable,
+	vars_table = TTable,
+	-- the argument of TYPEOF_CDECL is being cast, which is the type that is asked for and not an argument
+	super_hack = boolean,
+	-- what TYPEOF_CDECL is given, false when that is void
+	captured = false | TypeObject,
+	-- what was given to fill in each $ and ?
+	dollar_signs_vars = Map<|DollarSign, TypeObject|>,
+	-- the structs that are being cast, which their fields can point to
+	current_decls = List<|{ident = string, tbl = TTable}|>,
+	c_state = State,
+}]]
+--[[#local type Self = META.@SelfArgument]]
 require("nattlua.other.context_mixin")(META)
 local valid_qualifiers = {
 	["double"] = true,
@@ -73,7 +97,7 @@ local valid_qualifiers = {
 	["signed long long int"] = true,
 	["unsigned long long"] = true,
 	["unsigned long long int"] = true,
-}
+}--[[# as Map<|string, true|>]]
 
 -- what a box of a narrow integer type is, ffi.new("uint8_t", 3) is uint8_t(3)
 local box_types = {
@@ -85,7 +109,7 @@ local box_types = {
 	["uint16_t"] = "uint16",
 	["int32_t"] = "int32",
 	["uint32_t"] = "uint32",
-}
+}--[[# as Map<|string, CIntegerType|>]]
 -- the 64 bit integer types, what is read of them is an integer (a cdata) and not a number. The ones that are as wide
 -- as the platform makes them are 64 bit when they are in the luajit that runs the analyzer
 local integer_types = {
@@ -97,7 +121,7 @@ local integer_types = {
 	["signed long long int"] = "int64",
 	["unsigned long long"] = "uint64",
 	["unsigned long long int"] = "uint64",
-}
+}--[[# as Map<|string, "int64" | "uint64"|>]]
 
 do
 	local ffi = _G.jit and require("ffi")
@@ -115,7 +139,7 @@ do
 			["intptr_t"] = "int64",
 			["uintptr_t"] = "uint64",
 			["ptrdiff_t"] = "int64",
-		}) do
+		}--[[# as Map<|string, "int64" | "uint64"|>]]) do
 			if ffi.sizeof(name) == 8 then integer_types[name] = ctype end
 		end
 	end
@@ -131,14 +155,21 @@ local integer_ranges = {
 	["uint16_t"] = {0, 65535},
 	["int32_t"] = {-2147483648, 2147483647},
 	["uint32_t"] = {0, 4294967295},
-}
+}--[[# as Map<|string, {number, number}|>]]
 
-local function cast(self, decl)
+-- a name that is given as an argument to $ is whatever string type the argument is
+local function name_type(self--[[#: Self]], name--[[#: string | DollarSign]])--[[#: TypeObject]]
+	if type(name) == "string" then return LString(name) end
+
+	return assert(self.dollar_signs_vars[name])
+end
+
+local function cast(self--[[#: Self]], decl--[[#: CType]])--[[#: TypeObject]]
 	if decl.type == "array" then
-		local size
+		local size--[[#: TypeObject]]
 
 		if decl.dollar_sign then
-			size = self.dollar_signs_vars[decl.dollar_sign]
+			size = assert(self.dollar_signs_vars[decl.dollar_sign])
 		else
 			size = LNumber(decl.length or math.huge)
 		end
@@ -156,7 +187,7 @@ local function cast(self, decl)
 		end
 
 		local arr = Table()
-		arr:Set(size, cast(self, assert(decl.of)))
+		arr:Set(size, cast(self, decl.of))
 		return arr
 	elseif decl.type == "constant" then
 		if decl.value then return LNumber(decl.value) end
@@ -173,7 +204,7 @@ local function cast(self, decl)
 		return cast(self, decl.of)
 	elseif decl.type == "pointer" then
 		local arr = Table()
-		arr:Set(Number(), cast(self, assert(decl.of)))
+		arr:Set(Number(), cast(self, decl.of))
 
 		-- what it points to can't be written to through it
 		if decl.of.type == "type" then
@@ -195,13 +226,14 @@ local function cast(self, decl)
 				-- only catch struct, union and enum TYPE declarations
 				if v.type == "struct" or v.type == "union" then
 					local ident = v.identifier
-					local tbl
+					local tbl--[[#: TypeObject]]
 
 					if v.fields then
-						tbl = Table()
+						local struct = Table()
+						tbl = struct
 
 						if ident then
-							table.insert(self.current_decls, {ident = ident, tbl = tbl})
+							table.insert(self.current_decls, {ident = ident, tbl = struct})
 						end
 
 						for _, v in ipairs(v.fields) do
@@ -224,27 +256,25 @@ local function cast(self, decl)
 									-- anonymous enum only declares its values
 									if obj.Type == "table" then
 										for _, kv in ipairs(obj:GetData()) do
-											tbl:Set(kv.key, kv.val)
+											struct:Set(kv.key, kv.val)
 										end
 									end
 								else
-									tbl:Set(LString(v.identifier), obj)
+									struct:Set(name_type(self, v.identifier), obj)
 								end
 							end
 						end
 
 						if ident then table.remove(self.current_decls) end
 					elseif ident then
-						local current = self.current_decls and self.current_decls[#self.current_decls]
+						local current = self.current_decls[#self.current_decls]
 
 						if current and current.ident == v.identifier then
 							-- recursion
 							tbl = current.tbl
 						else
 							-- previously defined type or new type {}
-							tbl = self.type_table:Get(LString(ident)) or
-								self.type_table:Get(LString(ident)) or
-								Table()
+							tbl = self.type_table:Get(LString(ident)) or Table()
 						end
 					else
 						error("what")
@@ -282,13 +312,16 @@ local function cast(self, decl)
 
 		local t = base_type_name(decl.modifiers)
 
-		if integer_ranges[t] then
-			local obj = LNumberRange(integer_ranges[t][1], integer_ranges[t][2])
+		local range = integer_ranges[t]
+		local integer_type = integer_types[t]
+
+		if range then
+			local obj = LNumberRange(range[1], range[2])
 			-- what a box of the type is, a read of it is a number
-			obj.CIntegerType = box_types[t]
+			obj.CIntegerType = assert(box_types[t])
 			return obj
-		elseif integer_types[t] then
-			return Integer(integer_types[t])
+		elseif integer_type then
+			return Integer(integer_type)
 		elseif valid_qualifiers[t] then
 			return Number()
 		elseif t == "bool" or t == "_Bool" then
@@ -301,24 +334,21 @@ local function cast(self, decl)
 		elseif t == "void" then
 			return Any()
 		elseif t == "$" or t == "?" then
-			return self.dollar_signs_vars[decl.dollar_sign]
+			return assert(self.dollar_signs_vars[assert(decl.dollar_sign)])
 		elseif t == "va_list" then
 			return Tuple():AddRemainder(Tuple({Any()}):SetRepeat(math.huge))
 		else
 			local s = LString(t)
-			local obj, err = self.type_table:Get(s)
+			local obj = self.type_table:Get(s)
 
 			if not obj then error(tostring(s) .. " is not a declared type") end
 
-			if obj then return obj end
+			return obj
 		end
-
-		return Number()
 	elseif decl.type == "va_list" then
 		return Tuple():AddRemainder(Tuple({Any()}):SetRepeat(math.huge))
 	elseif decl.type == "function" then
-		local args = {}
-		local rets = {}
+		local args = {}--[[# as List<|TypeObject|>]]
 
 		if not self.super_hack then self:PushContextRef("function_argument") end
 
@@ -334,20 +364,26 @@ local function cast(self, decl)
 
 		if not self.super_hack then self:PopContextRef("function_argument") end
 
-		local ret = cast(self, assert(decl.rets))
+		local ret = cast(self, decl.rets.of)
 
 		-- void is any, which is what a void pointer points to, a function that returns void returns nothing
 		if ret.Type == "any" then return (Function(Tuple(args), Tuple({}))) end
 
 		return (Function(Tuple(args), Tuple{ret}))
-	elseif decl.type == "root" then
-		return (cast(self, assert(decl.of)))
 	end
 
 	error("unknown type " .. decl.type)
 end
 
-local function callback(decl, ident, typedef, node, self, process_type, mode)
+local function callback(
+	decl--[[#: CType]],
+	ident--[[#: nil | string | DollarSign]],
+	typedef--[[#: boolean]],
+	node--[[#: Node]],
+	self--[[#: Self]],
+	process_type--[[#: ProcessType]],
+	mode--[[#: Mode]]
+)
 	if ident == "TYPEOF_CDECL" then self.super_hack = true -- TODO
 	end
 
@@ -356,14 +392,7 @@ local function callback(decl, ident, typedef, node, self, process_type, mode)
 	-- a declaration of only a type (struct foo {}; enum {A};) declares no variable, cast declared the type
 	if node.Type == "expression_c_declaration" then return end
 
-	local key
-
-	if type(ident) == "table" then
-		-- a name given as an argument to $ is whatever string type the argument is
-		key = self.dollar_signs_vars[ident]
-	else
-		key = LString(ident)
-	end
+	local key = name_type(self, assert(ident))
 
 	if typedef then
 		obj = process_type(key, obj, true, mode)
@@ -374,45 +403,53 @@ local function callback(decl, ident, typedef, node, self, process_type, mode)
 	end
 
 	if ident == "TYPEOF_CDECL" then
-		self.captured = obj:GetData()[1].val:GetInputSignature():GetData()[1]
+		-- it is a pointer to a function, which takes the type
+		local func = assert((obj--[[# as TTable]]):GetData()[1]).val--[[# as TFunction]]
+		self.captured = (func:GetInputSignature()--[[# as TTuple]]):GetData()[1] or false
 	end
 
 	if ident == "TYPEOF_CDECL" then self.super_hack = false -- TODO
 	end
 end
 
--- state is the C declarations that were made before, which the constant expressions can use
-function META:AnalyzeRoot(ast, vars, typs, process_type, mode, state)
-	self.type_table = typs or Table()
-	self.vars_table = vars or Table()
-	self.c_state = state
-	state.dollar_values = {}
+function META:AnalyzeRoot(ast--[[#: RootNode]], process_type--[[#: ProcessType]], mode--[[#: Mode]])--[[#: TTable, TTable]]
+	local dollar_values = {}--[[# as Map<|DollarSign, number|>]]
 
-	if self.dollar_signs_vars then
-		for node, obj in pairs(self.dollar_signs_vars) do
-			if obj.Type == "number" and obj:IsLiteral() then
-				state.dollar_values[node] = obj:GetData()
-			end
+	for node, obj in pairs(self.dollar_signs_vars) do
+		if obj.Type == "number" then
+			local n = obj:GetData()
+
+			if type(n) == "number" then dollar_values[node] = n end
 		end
 	end
+
+	local state = self.c_state
+	state.dollar_values = dollar_values
 
 	ast_walker.Walk(ast, state, callback, self, process_type, mode)
 	return self.vars_table, self.type_table
 end
 
-function META.New()
+-- vars, types and state are the C declarations that were made before, which are added to. state has what the constant
+-- expressions can use
+function META.New(
+	vars--[[#: TTable]],
+	types--[[#: TTable]],
+	state--[[#: State]],
+	dollar_signs_vars--[[#: Map<|DollarSign, TypeObject|>]]
+)
 	return META.NewObject{
 		context_values = {},
-		type_table = false,
-		vars_table = false,
-		analyzer = false,
-		context_ref = false,
+		context_ref = {},
+		type_table = types,
+		vars_table = vars,
 		super_hack = false,
-		env = false,
-		dollar_signs_vars = false,
+		captured = false,
+		dollar_signs_vars = dollar_signs_vars,
 		current_decls = {},
-		c_state = false,
+		c_state = state,
 	}
 end
 
+--[[#type META.Mode = Mode]]
 return META

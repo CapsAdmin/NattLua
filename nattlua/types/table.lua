@@ -48,6 +48,12 @@ local META = require("nattlua.types.base")()
 --[[#type TTable.string_metatable = false | TTable]]
 -- the mutations of the fields, see mutator.lua
 --[[#type TTable.mutator = TableMutator]]
+-- of the tables that are what a C declaration points to, see ffi/analyzer.lua: what it points to is const, and it is
+-- given a string
+--[[#type TTable.const_pointer = nil | true]]
+--[[#type TTable.is_string = nil | true]]
+-- a cdata that is being filled in with what it is made with, see ffi/main.lua
+--[[#type TTable.cdata_initializing = nil | boolean]]
 -- what refinement.lua keeps of a table that is the environment
 --[[#type TTable.RefinementPath = false | RefinementPath]]
 --[[#type META.@Name = "TTable"]]

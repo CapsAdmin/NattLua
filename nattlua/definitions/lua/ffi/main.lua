@@ -5,6 +5,11 @@ run_test("test/tests/nattlua/c_declarations/parsing.lua")
 run_test("test/tests/nattlua/c_declarations/typed_ffi.lua")
 
 ]]
+--[[#local type { TypeObject, TTable, TTuple, TUnion, TFunction, TInteger, TString } = import("~/nattlua/types/kinds.lua")]]
+
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
+
+--[[#local type { Reason } = import("~/nattlua/error_messages.lua")]]
 local pcall = _G.pcall
 local assert = _G.assert
 local ipairs = _G.ipairs
@@ -18,6 +23,7 @@ local current_environment = require("nattlua.analyzer.base.current_environment")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local lua_functions = require("nattlua.analyzer.base.lua_functions")
 local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
+local index_operator = require("nattlua.analyzer.operators.index")
 local newindex_operator = require("nattlua.analyzer.operators.newindex")
 local scopes = require("nattlua.analyzer.base.scopes")
 local Function = require("nattlua.types.function").Function
@@ -42,6 +48,8 @@ local Parser = require("nattlua.definitions.lua.ffi.parser").New
 local Analyzer = require("nattlua.definitions.lua.ffi.analyzer").New
 local Code = require("nattlua.code").New
 local ast_walker = require("nattlua.definitions.lua.ffi.ast_walker")
+--[[#local type { Mode } = require("nattlua.definitions.lua.ffi.analyzer")]]
+--[[#local type { DollarSign } = ast_walker]]
 local variables = Table()
 local types = Table()
 -- the C side of what was declared, the constants, typedefs and structs constant expressions can use
@@ -49,28 +57,27 @@ local c_state = ast_walker.NewState()
 local analyzer_context = require("nattlua.analyzer.context")
 local metatypes = require("nattlua.definitions.lua.ffi.metatypes")
 
-local function C_DECLARATIONS()
-	local analyzer = assert(analyzer_context:GetCurrentAnalyzer(), "no analyzer in context")
-	local env = lua_functions.GetScopeHelper(analyzer, analyzer.function_scope)
-	local C, err = env.runtime.ffi:Get(LString("C"))
-
-	if not C then
-		print(err)
-		error_handling.FatalError(analyzer, "cannot find C declarations")
-	end
-
-	return C
+local function current_analyzer()--[[#: Analyzer]]
+	return assert(analyzer_context:GetCurrentAnalyzer(), "no analyzer in context")
 end
 
-local function gen(parser, ...)
-	local analyzer = analyzer_context:GetCurrentAnalyzer()
-	local new = {}
+-- a variable of the scope of the definitions
+local function get_value(analyzer--[[#: Analyzer]], env--[[#: "runtime" | "typesystem"]], name--[[#: string]])--[[#: TypeObject]]
+	return error_handling.Assert(
+		analyzer,
+		lua_functions.GetScopeValue(analyzer, assert(analyzer.function_scope), env, name)
+	)
+end
 
-	for i, v in ipairs(parser.dollar_signs) do
-		local ct = select(i, ...)
+local function gen(dollar_signs--[[#: List<|DollarSign|>]], ...--[[#: ...(TypeObject | nil)]])--[[#: Map<|DollarSign, TypeObject|>]]
+	local analyzer = current_analyzer()
+	local new = {}--[[# as Map<|DollarSign, TypeObject|>]]
+
+	for i, v in ipairs(dollar_signs) do
+		local ct--[[#: nil | TypeObject]] = select(i, ...)
 
 		if not ct then
-			if v:GetToken("$"):GetValueString() == "?" then
+			if assert(v:GetToken("$")):GetValueString() == "?" then
 				-- the length of a variable length array can be given later by ffi.new(ct, n) or ct(n)
 				ct = Number()
 			else
@@ -79,7 +86,7 @@ local function gen(parser, ...)
 		end
 
 		if ct.Type == "union" then
-			local u = {}
+			local u = {}--[[# as List<|TypeObject|>]]
 
 			for i, obj in ipairs(ct:GetData()) do
 				if obj.Type == "table" then
@@ -101,19 +108,23 @@ local function gen(parser, ...)
 	return new
 end
 
-local function TCType(obj)
-	local analyzer = analyzer_context:GetCurrentAnalyzer()
-	local env = lua_functions.GetScopeHelper(analyzer, analyzer.function_scope)
-	return call_operator.Call(analyzer, env.typesystem.TCType, Tuple({obj})):GetFirstValue()
+local function TCType(obj--[[#: TypeObject]])--[[#: TypeObject]]
+	local analyzer = current_analyzer()
+	return error_handling.GetFirstValue(
+		analyzer,
+		call_operator.Call(analyzer, get_value(analyzer, "typesystem", "TCType"), Tuple({obj}))
+	)
 end
 
-local function TCData(obj, ...)
-	local analyzer = analyzer_context:GetCurrentAnalyzer()
-	local env = lua_functions.GetScopeHelper(analyzer, analyzer.function_scope)
-	return call_operator.Call(analyzer, env.typesystem.TCData, Tuple({obj, ...})):GetFirstValue()
+local function TCData(obj--[[#: TypeObject]], ...--[[#: ...TypeObject]])--[[#: TTable]]
+	local analyzer = current_analyzer()
+	return error_handling.GetFirstValue(
+		analyzer,
+		call_operator.Call(analyzer, get_value(analyzer, "typesystem", "TCData"), Tuple({obj, ...}))
+	)--[[# as TTable]]
 end
 
-local function process_arg(obj)
+local function process_arg(obj--[[#: TypeObject]])--[[#: nil | TypeObject]]
 	-- luajit converts any number, integer or box of one that is given to a number argument
 	if obj.Type == "number" or obj.Type == "integer" then
 		return Union({TCData(Number()), Number(), integer.Integer("int64"), integer.Integer("uint64")})
@@ -128,7 +139,7 @@ local function process_arg(obj)
 			return Union{TCData(typ:Copy()), Nil(), TCData(obj), obj.is_string and String() or nil}
 		end
 	elseif obj.Type == "union" then
-		local u = {}
+		local u = {}--[[# as List<|TypeObject|>]]
 
 		for i, obj in ipairs(obj:GetData()) do
 			if obj.Type == "table" then u[i] = TCData(obj) else u[i] = obj end
@@ -136,14 +147,18 @@ local function process_arg(obj)
 
 		return Union(u)
 	end
+
+	return nil
 end
 
-local function process_type(key, obj, is_typedef, mode)
+local function process_type(key--[[#: TypeObject]], obj--[[#: TypeObject]], is_typedef--[[#: boolean]], mode--[[#: Mode]])--[[#: TypeObject]]
 	if obj.Type == "function" then
 		-- c can write to what a pointer that is not const points to
-		local out_arguments = {}
+		local out_arguments = {}--[[# as List<|number|>]]
+		local input_signature = obj:GetInputSignature()--[[# as TTuple]]
+		local output_signature = obj:GetOutputSignature()--[[# as TTuple]]
 
-		for i, v in ipairs(obj:GetInputSignature():GetData()) do
+		for i, v in ipairs(input_signature:GetData()) do
 			if v.Type == "table" and not v.const_pointer then
 				local kv = v:GetData()[1]
 
@@ -154,7 +169,7 @@ local function process_type(key, obj, is_typedef, mode)
 		end
 
 		if out_arguments[1] then
-			obj:SetAfterCall(function(analyzer, input)
+			obj:SetAfterCall(function(analyzer--[[#: Analyzer]], input--[[#: TTuple]])
 				for _, i in ipairs(out_arguments) do
 					local arg = input:GetWithNumber(i)
 
@@ -163,54 +178,45 @@ local function process_type(key, obj, is_typedef, mode)
 			end)
 		end
 
-		for i, v in ipairs(obj:GetInputSignature():GetData()) do
+		for i, v in ipairs(input_signature:GetData()) do
 			local newtype = process_arg(v)
 
-			if newtype then obj:GetInputSignature():Set(i, newtype) end
+			if newtype then input_signature:Set(i, newtype) end
 		end
 
-		local ret = obj:GetOutputSignature():GetFirstValue()
+		local ret = output_signature:GetData()[1]
 
-		if ret then
-			if ret.Type == "table" then
-				if
-					ret:GetData()[1].key.Type == "number" and
-					not ret:GetData()[1].key:IsLiteral()
-				then
-					-- a pointer that is returned can be NULL, which is a cdata that == nil, and not nil
-					obj:GetOutputSignature():Set(1, TCData(ret))
-				else
-					obj:GetOutputSignature():Set(1, TCData(ret))
-				end
-			end
-		end
+		-- a pointer that is returned can be NULL, which is a cdata that == nil, and not nil
+		if ret and ret.Type == "table" then output_signature:Set(1, TCData(ret)) end
 	end
 
-	local analyzer = assert(analyzer_context:GetCurrentAnalyzer(), "no analyzer in context")
+	local analyzer = current_analyzer()
 
 	if current_environment.IsRuntime(analyzer) then
 		if mode == "cdef" and not is_typedef then
-			newindex_operator.NewIndexOperator(analyzer, C_DECLARATIONS(), key, obj)
+			newindex_operator.NewIndexOperator(analyzer, assert(get_value(analyzer, "runtime", "ffi"):Get(LString("C"))), key, obj)
 		end
 	end
 
 	return obj
 end
 
-local function analyze(c_code, mode, ...)
+-- returns the type that is asked for when mode is not "cdef", and the $ and ? that were filled in
+local function analyze(c_code--[[#: TypeObject]], mode--[[#: Mode]], ...--[[#: ...(TypeObject | nil)]])--[[#: TypeObject, boolean]]
 	if c_code.Type == "union" then
-		local vars, typs, captured
+		local captured--[[#: TypeObject]] = Any()
+		local has_dollar_signs = false
 
 		for _, v in ipairs(c_code:GetData()) do
-			vars, typs, captured = analyze(v, mode, ...)
+			captured, has_dollar_signs = analyze(v, mode, ...)
 		end
 
-		return vars, typs, captured
+		return captured, has_dollar_signs
 	end
 
 	local c_code_raw = c_code:GetData()
 	assert(type(c_code_raw) == "string", "c_code:GetData() must return a string")
-	analyzer_state.MarkEmbeddedCode(assert(analyzer_context:GetCurrentAnalyzer(), "no analyzer in context"), c_code_raw, "c")
+	analyzer_state.MarkEmbeddedCode(current_analyzer(), c_code_raw, "c")
 
 	if mode == "typeof" then
 		c_code_raw = "typedef void (*TYPEOF_CDECL)(" .. c_code_raw .. ");"
@@ -219,34 +225,31 @@ local function analyze(c_code, mode, ...)
 	end
 
 	local code = Code(c_code_raw, "test.c")
-	local lex = Lexer(code)
-	local tokens = lex:GetTokens()
-	local typedef_names = {}
+	local typedef_names = {}--[[# as Map<|string, true|>]]
 
 	for _, kv in ipairs(types:GetData()) do
-		if kv.key.Type == "string" and kv.key:IsLiteral() then
-			typedef_names[kv.key:GetData()] = true
+		if kv.key.Type == "string" then
+			local name = kv.key:GetData()
+
+			if name then typedef_names[name] = true end
 		end
 	end
 
-	local parser = Parser(tokens, code, typedef_names)
+	local parser = Parser(Lexer(code):GetTokens(), code, typedef_names)
 	local ast = parser:ParseRootNode()
-	local a = Analyzer()
-
-	if parser.dollar_signs then
-		a.dollar_signs_vars = gen(parser, ...)
-	end
-
-	local vars, typs = a:AnalyzeRoot(ast, variables, types, process_type, mode, c_state)
-	return vars, typs, a.captured, parser.dollar_signs
+	local dollar_signs = parser.dollar_signs
+	local a = Analyzer(variables, types, c_state, dollar_signs and gen(dollar_signs, ...) or {})
+	a:AnalyzeRoot(ast, process_type, mode)
+	-- (void) takes nothing, and void is any
+	return a.captured or Any(), dollar_signs ~= false
 end
 
 local ok, ffi = pcall(require, "ffi")
 
-function cparser.sizeof(cdecl, len)
+function cparser.sizeof(cdecl--[[#: TypeObject]], len--[[#: nil | TypeObject]])--[[#: number | TypeObject]]
 	-- TODO: support non string sizeof
 	if ffi and cdecl.Type == "string" and cdecl:IsLiteral() then
-		local vars, typs, ctype = analyze(cdecl, "typeof")
+		analyze(cdecl, "typeof")
 		local ok, val = pcall(ffi.sizeof, cdecl:GetData(), len and len:GetData() or nil)
 
 		if ok then return val end
@@ -255,12 +258,10 @@ function cparser.sizeof(cdecl, len)
 	return Number()
 end
 
-function cparser.cdef(cdecl, ...)
+function cparser.cdef(cdecl--[[#: TypeObject]], ...--[[#: ...(TypeObject | nil)]])--[[#: TTable, TTable]]
 	assert(cdecl:IsLiteral(), "cdecl must be a string literal")
-	local vars, typs = analyze(cdecl, "cdef", ...)
-	variables = vars
-	types = typs
-	return vars, typs
+	analyze(cdecl, "cdef", ...)
+	return variables, types
 end
 
 -- what was declared in C, without an analyzer to take it out of the environment of
@@ -274,15 +275,15 @@ function cparser.reset()
 	variables = Table()
 	types = Table()
 	c_state = ast_walker.NewState()
-	local analyzer = assert(analyzer_context:GetCurrentAnalyzer(), "no analyzer in context")
-	local env = lua_functions.GetScopeHelper(analyzer, analyzer.function_scope)
-	env.runtime.ffi.mutator:Clear()
-	error_handling.ErrorIfFalse(analyzer, env.runtime.ffi:Set(LString("C"), Table()))
+	local analyzer = current_analyzer()
+	local ffi_module = get_value(analyzer, "runtime", "ffi")--[[# as TTable]]
+	ffi_module.mutator:Clear()
+	error_handling.ErrorIfFalse(analyzer, ffi_module:Set(LString("C"), Table()))
 end
 
-function cparser.cast(cdecl, src)
+function cparser.cast(cdecl--[[#: TypeObject]], src--[[#: nil | TypeObject]])--[[#: nil | TypeObject]]
 	if cdecl.Type == "string" and cdecl:IsLiteral() then
-		local vars, typs, ctype = analyze(cdecl, "ffinew")
+		local ctype = analyze(cdecl, "ffinew")
 
 		if src and (ctype.Type == "integer" or ctype.Type == "range" and ctype.CIntegerType) then
 			return cparser.box(ctype, src)
@@ -294,11 +295,11 @@ function cparser.cast(cdecl, src)
 
 		return cdata
 	elseif cdecl.Type == "function" then
-		local vars, typs, ctype = analyze(LString("void(*)()"), "ffinew")
+		local ctype = analyze(LString("void(*)()"), "ffinew")
 		return TCData(ctype)
 	elseif cdecl.Type == "table" then
-		if src.Type == "string" then
-			local vars, typs, ctype = analyze(LString("const char *"), "ffinew")
+		if src and src.Type == "string" then
+			local ctype = analyze(LString("const char *"), "ffinew")
 			return TCData(ctype)
 		end
 
@@ -314,40 +315,38 @@ function cparser.cast(cdecl, src)
 
 		return TCData(cdecl)
 	end
+
+	return nil
 end
 
-function cparser.box(T, ...)
+function cparser.box(T--[[#: TypeObject]], value--[[#: nil | TypeObject]])--[[#: TypeObject]]
 	local ctype = T.Type == "integer" and T.CType or T.Type == "range" and T.CIntegerType
 
 	if not ctype then return Nil() end
 
-	local value = ...
-
-	if value and value.Type == "tuple" then value = value:GetWithNumber(1) end
+	if value and value.Type == "tuple" then
+		value = value:GetWithNumber(1) or nil
+	end
 
 	-- a box is a new object each time it is made, see TInteger.Identity
-	if not value then return integer.Fresh(integer.ConvertTo(LNumber(0), ctype)) end
+	if not value then return integer.Fresh(assert(integer.ConvertTo(LNumber(0), ctype))) end
 
 	return integer.Fresh(integer.ConvertTo(value, ctype) or integer.Integer(ctype))
 end
 
-function cparser.typeof(cdecl, ...)
+function cparser.typeof(cdecl--[[#: TypeObject]], ...--[[#: ...(TypeObject | nil)]])--[[#: TypeObject]]
 	if cdecl.Type == "string" and cdecl:IsLiteral() then
-		local args = {...}
-
-		if args[1] and args[1].Type == "tuple" then args = args[1]:ToTable() end
-
-		local vars, typs, ctype = analyze(cdecl, "typeof", ...)
+		local ctype = analyze(cdecl, "typeof", ...)
 		return TCType(ctype)
 	end
 
-	local vars, typs, ctype = analyze(LString("void *"), "typeof")
+	local ctype = analyze(LString("void *"), "typeof")
 	return TCType(ctype)
 end
 
-function cparser.typeof_arg(cdecl, ...)
+function cparser.typeof_arg(cdecl--[[#: TypeObject]], ...--[[#: ...(TypeObject | nil)]])--[[#: TypeObject]]
 	assert(cdecl:IsLiteral(), "c_declaration must be a string literal")
-	local vars, typs, ctype = analyze(cdecl, "typeof", ...)
+	local ctype = analyze(cdecl, "typeof", ...)
 	return process_arg(ctype) or ctype
 end
 
@@ -355,7 +354,7 @@ end
 -- numbers and booleans are read as is, the rest is a cdata. A pointer can be NULL, which is still a cdata
 -- (it is truthy, only == nil tells it apart)
 -- obj is a union if the key could be any of several fields
-function cparser.element(obj)
+function cparser.element(obj--[[#: TypeObject]])--[[#: TypeObject]]
 	if obj.Type == "union" then
 		local out = Union()
 
@@ -370,47 +369,47 @@ function cparser.element(obj)
 		return obj
 	end
 
-	if obj.Type == "table" then
-		local data = obj:GetData()
-
-	end
-
 	return TCData(obj)
 end
 
-function cparser.call(func, ...)
-	local analyzer = analyzer_context:GetCurrentAnalyzer()
+function cparser.call(func--[[#: TypeObject]], ...--[[#: ...TypeObject]])--[[#: nil | TypeObject]]
+	local analyzer = current_analyzer()
 	local ret = error_handling.Assert(analyzer, call_operator.Call(analyzer, func, Tuple({...})))
 
-	if not ret then return Any() end
+	-- the error was reported
+	if ret.Type ~= "tuple" then return Any() end
 
 	local first = ret:GetWithNumber(1)
 
-	if not first then return end
+	if not first then return nil end
 
 	return cparser.element(first)
 end
 
-local function is_cdata(obj)
+local function is_cdata(obj--[[#: TypeObject]])--[[#: boolean]]
 	return obj.Type == "table" and obj:GetLuaType() == "cdata"
 end
 
 do
-	local function unbox(obj)
+	local function unbox(obj--[[#: TypeObject]])--[[#: TypeObject]]
 		if is_cdata(obj) then
 			local T = obj:Get(LString("T"))
 
-			if T and (T.Type == "number" or T.Type == "range") then return integer.ConvertTo(T, "int64") end
+			if T and (T.Type == "number" or T.Type == "range") then
+				return integer.ConvertTo(T, "int64") or integer.Integer("int64")
+			end
 		end
 
 		return obj
 	end
 
 	-- b is nil for the prefix -
-	function cparser.arithmetic(op, a, b)
+	function cparser.arithmetic(op--[[#: string]], a--[[#: TypeObject]], b--[[#: TypeObject]])--[[#: TypeObject | false]]
 		local l = unbox(a)
 
-		if b.Type == "symbol" and b:IsNil() then return l:PrefixOperator(op) end
+		if b.Type == "symbol" and b:IsNil() then
+			return assert(l.Type == "integer" and l):PrefixOperator(op)
+		end
 
 		local r = unbox(b)
 
@@ -426,24 +425,25 @@ do
 	end
 end
 
-local function is_nil(obj)
+local function is_nil(obj--[[#: TypeObject]])--[[#: boolean]]
 	return obj.Type == "symbol" and obj:IsNil()
 end
 
 -- a pointer is a table with one key that is any number, an array has the keys 0 .. n
-local function is_pointer_table(obj)
+local function is_pointer_table(obj--[[#: TypeObject]])--[[#: boolean]]
 	if obj.Type ~= "table" then return false end
 
 	local data = obj:GetData()
-	return #data == 1 and data[1].key.Type == "number" and not data[1].key:IsLiteral()
+	local kv = data[1]
+	return kv ~= nil and data[2] == nil and kv.key.Type == "number" and not kv.key:IsLiteral()
 end
 
 -- what the field (or element) key of a cdata of the type T is declared as
-local function field_decl(T, key)
+local function field_decl(T--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: nil | TypeObject]]
 	if T.Type ~= "table" then return nil end
 
 	if is_pointer_table(T) and key.Type == "string" then
-		local of = T:GetData()[1].val
+		local of = assert(T:GetData()[1]).val
 		return of.Type == "table" and of:Get(key) or nil
 	end
 
@@ -458,10 +458,10 @@ local function field_decl(T, key)
 end
 
 -- what is stored in a field that is declared as decl when value is written to it, like luajit converts it
-local function convert(decl, value)
+local function convert(decl--[[#: TypeObject]], value--[[#: TypeObject]])--[[#: (TypeObject, nil) | (nil, Reason | nil)]]
 	if value.Type == "union" then
 		local out = Union()
-		local first_err
+		local first_err--[[#: nil | Reason]]
 
 		for _, v in ipairs(value:GetData()) do
 			local stored, err = convert(decl, v)
@@ -479,19 +479,19 @@ local function convert(decl, value)
 		-- indexed. It is an error when it is only nil (TODO: a strict mode that says it)
 		if out:IsEmpty() then return nil, first_err end
 
-		return out
+		return out, nil
 	end
 
-	if value.Type == "any" then return cparser.element(decl) end
+	if value.Type == "any" then return cparser.element(decl), nil end
 
 	-- a 64 bit field holds an integer, what is written to it is converted
 	if decl.Type == "integer" then
 		local stored = integer.ConvertTo(value, decl.CType)
 
-		if stored then return stored end
+		if stored then return stored, nil end
 
 		-- a box of a double, which is converted like the number in it
-		if is_cdata(value) then return decl end
+		if is_cdata(value) then return decl, nil end
 
 		return nil, {"cannot convert ", value, " to ", decl}
 	end
@@ -499,10 +499,10 @@ local function convert(decl, value)
 	-- an integer written to a narrower field is cut to it, and read as a number
 	if decl.Type == "range" and value.Type == "integer" then
 		if value:IsLiteral() and decl.CIntegerType then
-			return LNumber(tonumber(integer.ConvertTo(value, decl.CIntegerType):GetData()))
+			return LNumber(tonumber(assert(assert(integer.ConvertTo(value, decl.CIntegerType)):GetData()))), nil
 		end
 
-		return decl
+		return decl, nil
 	end
 
 	-- an integer type is a range, what is written to it is converted to it like luajit does: a number is cut to an
@@ -513,27 +513,27 @@ local function convert(decl, value)
 			local n = value:GetData()
 			n = n < 0 and math.ceil(n) or math.floor(n)
 
-			if n ~= n or n == math.huge or n == -math.huge then return decl end
+			if n ~= n or n == math.huge or n == -math.huge then return decl, nil end
 
 			if n < min or n > max then n = (n - min) % (max - min + 1) + min end
 
-			return LNumber(n)
+			return LNumber(n), nil
 		end
 
 		if value.Type == "range" and value:GetMin() >= decl:GetMin() and value:GetMax() <= decl:GetMax() then
-			return value
+			return value, nil
 		end
 
-		if value.Type == "number" or value.Type == "range" or is_cdata(value) then return decl end
+		if value.Type == "number" or value.Type == "range" or is_cdata(value) then return decl, nil end
 
 		return nil, {"cannot convert ", value, " to ", decl}
 	end
 
 	if decl.Type == "number" then
-		if value.Type == "number" or value.Type == "range" then return value end
+		if value.Type == "number" or value.Type == "range" then return value, nil end
 
 		-- a boxed number, like an int64_t
-		if is_cdata(value) then return Number() end
+		if is_cdata(value) then return Number(), nil end
 
 		return nil, {"cannot convert ", value, " to ", decl}
 	end
@@ -541,13 +541,13 @@ local function convert(decl, value)
 	-- a field that is one of several types (like a pointer that can be nil), what it is written as is the first
 	-- of them that it can be
 	if decl.Type == "union" and not shared.IsSubsetOf(decl, Boolean()) then
-		local first_err
+		local first_err--[[#: nil | Reason]]
 
 		for _, d in ipairs(decl:GetData()) do
 			if not is_nil(d) then
 				local stored, err = convert(d, value)
 
-				if stored then return stored end
+				if stored then return stored, nil end
 
 				first_err = first_err or err
 			end
@@ -558,14 +558,14 @@ local function convert(decl, value)
 
 	-- bool
 	if decl.Type == "union" or decl.Type == "symbol" then
-		if value.Type == "symbol" and not is_nil(value) then return value end
+		if value.Type == "symbol" and not is_nil(value) then return value, nil end
 
-		if value.Type == "number" or value.Type == "range" then return Boolean() end
+		if value.Type == "number" or value.Type == "range" then return Boolean(), nil end
 
 		return nil, {"cannot convert ", value, " to ", decl}
 	end
 
-	if decl.Type == "function" then return cparser.element(decl) end
+	if decl.Type == "function" then return cparser.element(decl), nil end
 
 	if decl.Type == "table" then
 		if is_pointer_table(decl) then
@@ -573,13 +573,13 @@ local function convert(decl, value)
 			if is_nil(value) then
 				local ptr = TCData(decl)
 				ptr:SetNullPointer(true)
-				return ptr
+				return ptr, nil
 			end
 
-			if is_cdata(value) then return value end
+			if is_cdata(value) then return value, nil end
 
 			-- a string is a pointer to its characters
-			if value.Type == "string" then return TCData(decl) end
+			if value.Type == "string" then return TCData(decl), nil end
 
 			return nil, {"cannot convert ", value, " to a pointer"}
 		end
@@ -590,21 +590,27 @@ local function convert(decl, value)
 
 			if not is_cdata(value) then cparser.init(child, value) end
 
-			return child
+			return child, nil
 		end
 
 		return nil, {"cannot convert ", value, " to ", decl}
 	end
 
-	return value
+	return value, nil
 end
 
-local function write(analyzer, self, key, decl, stored)
+local function write(
+	analyzer--[[#: Analyzer]],
+	self--[[#: TTable]],
+	key--[[#: TypeObject]],
+	decl--[[#: TypeObject]],
+	stored--[[#: TypeObject]]
+)
 	local buckets = self.mutator:Get()
 
 	-- a key that is not known, like arr[i], can be any of the ones that were written before
 	if not key:IsLiteral() then
-		local keys = {}
+		local keys = {}--[[# as List<|TypeObject|>]]
 
 		for _, bucket in pairs(buckets or {}) do
 			local entry = bucket[#bucket]
@@ -638,8 +644,8 @@ local function write(analyzer, self, key, decl, stored)
 end
 
 -- cdata[key] = value, what is read after it is what was written, converted to what the field is
-function cparser.newindex(self, key, value)
-	local analyzer = analyzer_context:GetCurrentAnalyzer()
+function cparser.newindex(self--[[#: TTable]], key--[[#: TypeObject]], value--[[#: TypeObject]])--[[#: nil]]
+	local analyzer = current_analyzer()
 
 	if self:GetNullPointer() == true then
 		error_handling.Error(analyzer, "attempt to index null cdata")
@@ -684,7 +690,7 @@ function cparser.newindex(self, key, value)
 	local stored, err = convert(decl, value)
 
 	if not stored then
-		error_handling.Error(analyzer, err)
+		error_handling.Error(analyzer, assert(err))
 		return
 	end
 
@@ -692,14 +698,14 @@ function cparser.newindex(self, key, value)
 end
 
 -- ffi.new(ct, ...) and ct(...) fill in the cdata with what is given, which is like writing to its fields
-function cparser.init(obj, ...)
-	local analyzer = analyzer_context:GetCurrentAnalyzer()
+function cparser.init(obj--[[#: TTable]], ...--[[#: ...TypeObject]])--[[#: nil]]
+	local analyzer = current_analyzer()
 	local T = obj:Get(LString("T"))
 
 	if not T or T.Type ~= "table" or is_pointer_table(T) then return end
 
 	-- what is given from the typesystem is a tuple
-	local args = {}
+	local args = {}--[[# as List<|TypeObject|>]]
 
 	for i = 1, select("#", ...) do
 		local v = select(i, ...)
@@ -713,17 +719,15 @@ function cparser.init(obj, ...)
 		end
 	end
 
-	local first = args[1]
-
-	if not first then return end
+	if not args[1] then return end
 
 	obj.cdata_initializing = true
 	cparser.fill(obj, T, args)
 	obj.cdata_initializing = false
 end
 
-function cparser.fill(obj, T, args)
-	local analyzer = analyzer_context:GetCurrentAnalyzer()
+function cparser.fill(obj--[[#: TTable]], T--[[#: TTable]], args--[[#: List<|TypeObject|>]])--[[#: nil]]
+	local analyzer = current_analyzer()
 	local first = args[1]
 
 	if not first then return end
@@ -735,7 +739,7 @@ function cparser.fill(obj, T, args)
 	if kv.key.Type == "number" or kv.key.Type == "range" then
 		if first.Type ~= "table" or is_cdata(first) then return end
 
-		local values = {}
+		local values = {}--[[# as List<|TypeObject|>]]
 
 		for i = 1, 10000 do
 			local v = first:Get(LNumber(i))
@@ -750,7 +754,7 @@ function cparser.fill(obj, T, args)
 		if kv.key.Type == "range" then
 			size = kv.key:GetMax() + 1
 		elseif kv.key:IsLiteral() then
-			size = kv.key:GetData() + 1
+			size = assert(kv.key:GetData()) + 1
 		end
 
 		if #values > size then error_handling.Error(analyzer, "too many initializers") end
@@ -783,7 +787,7 @@ end
 
 -- c can write to what it is given a pointer to, what was written to it before is not known any more. What is in
 -- it, and what it points to, too
-function cparser.reset_cdata(obj, visited)
+function cparser.reset_cdata(obj--[[#: TypeObject]], visited--[[#: nil | Map<|TypeObject, true|>]])--[[#: nil]]
 	visited = visited or {}
 
 	if obj.Type == "union" then
@@ -794,15 +798,15 @@ function cparser.reset_cdata(obj, visited)
 		return
 	end
 
-	if not is_cdata(obj) or visited[obj] then return end
+	if obj.Type ~= "table" or not is_cdata(obj) or visited[obj] then return end
 
 	visited[obj] = true
-	local analyzer = analyzer_context:GetCurrentAnalyzer()
+	local analyzer = current_analyzer()
 	local T = obj:Get(LString("T"))
 
 	if not T or T.Type ~= "table" then return end
 
-	local keys = {}
+	local keys = {}--[[# as List<|TypeObject|>]]
 
 	for _, bucket in pairs(obj.mutator:Get() or {}) do
 		local entry = bucket[#bucket]
@@ -832,19 +836,19 @@ function cparser.reset_cdata(obj, visited)
 	end
 end
 
-function cparser.get_type(cdecl, ...)
+function cparser.get_type(cdecl--[[#: TypeObject]], ...--[[#: ...(TypeObject | nil)]])--[[#: TypeObject]]
 	assert(cdecl:IsLiteral(), "c_declaration must be a string literal")
-	local vars, typs, ctype = analyze(cdecl, "typeof", ...)
+	local ctype = analyze(cdecl, "typeof", ...)
 	return TCData(ctype)
 end
 
-function cparser.get_raw_type(cdecl, ...)
+function cparser.get_raw_type(cdecl--[[#: TypeObject]], ...--[[#: ...(TypeObject | nil)]])--[[#: TypeObject]]
 	assert(cdecl:IsLiteral(), "c_declaration must be a string literal")
-	local vars, typs, ctype = analyze(cdecl, "typeof", ...)
+	local ctype = analyze(cdecl, "typeof", ...)
 	return ctype
 end
 
-function cparser.new(cdecl, ...)
+function cparser.new(cdecl--[[#: TypeObject]], ...--[[#: ...TypeObject]])--[[#: TypeObject]]
 	-- a ctype that is one of several, ie a struct that is not the same on every os
 	if cdecl.Type == "union" then
 		local out = Union()
@@ -867,22 +871,21 @@ function cparser.new(cdecl, ...)
 		return TCData(Any())
 	end
 
-	local vars, typs, ctype, dollar_signs = analyze(cdecl, "ffinew", ...)
+	local ctype, has_dollar_signs = analyze(cdecl, "ffinew", ...)
 
-	if dollar_signs then return TCData(ctype) end
+	if has_dollar_signs then return TCData(ctype) end
 
 	return TCData(ctype, ...)
 end
 
 do
-	function cparser.metatype(ctype, meta)
-		local T
+	function cparser.metatype(ctype--[[#: TypeObject]], meta--[[#: TypeObject]])--[[#: TypeObject]]
+		local T--[[#: nil | TypeObject]]
 
 		if ctype.Type == "string" and ctype:IsLiteral() then
-			local _, _, ct = analyze(ctype, "typeof")
-			T = ct
+			T = analyze(ctype, "typeof")
 		elseif ctype.Type == "table" then
-			T = ctype:Get(LString("T"))
+			T = ctype:Get(LString("T")) or nil
 		end
 
 		if not T then return ctype end
@@ -892,7 +895,7 @@ do
 		return TCType(T)
 	end
 
-	local function get_metamethod(T, name)
+	local function get_metamethod(T--[[#: TypeObject]], name--[[#: string]])--[[#: nil | TypeObject]]
 		local _, meta = metatypes.Get(T)
 
 		if not meta then return nil end
@@ -900,27 +903,28 @@ do
 		return meta:Get(LString(name)) or nil
 	end
 
-	local function call_in_runtime(func, args)
-		local analyzer = analyzer_context:GetCurrentAnalyzer()
+	local function call_in_runtime(func--[[#: TypeObject]], args--[[#: List<|TypeObject|>]])--[[#: TypeObject]]
+		local analyzer = current_analyzer()
 		current_environment.PushAnalyzerEnvironment(analyzer, "runtime")
 		local ret = error_handling.Assert(analyzer, call_operator.Call(analyzer, func, Tuple(args)))
 		current_environment.PopAnalyzerEnvironment(analyzer)
 
-		if not ret then return Any() end
+		-- the error was reported
+		if ret.Type ~= "tuple" then return Any() end
 
 		return ret:GetWithNumber(1) or Nil()
 	end
 
-	function cparser.has_metamethod(T, name)
-		return get_metamethod(T, name:GetData()) and True() or False()
+	function cparser.has_metamethod(T--[[#: TypeObject]], name--[[#: TString]])--[[#: TypeObject]]
+		return get_metamethod(T, assert(name:GetData())) and True() or False()
 	end
 
-	function cparser.call_metamethod(T, name, ...)
-		return call_in_runtime(get_metamethod(T, name:GetData()), {...})
+	function cparser.call_metamethod(T--[[#: TypeObject]], name--[[#: TString]], ...--[[#: ...TypeObject]])--[[#: TypeObject]]
+		return call_in_runtime(assert(get_metamethod(T, assert(name:GetData()))), {...})
 	end
 
 	-- a key that is not a field of the struct is looked up in the __index of its metatable
-	function cparser.has_meta_index(T, key)
+	function cparser.has_meta_index(T--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: TypeObject]]
 		local struct, meta = metatypes.Get(T)
 
 		if not struct or key.Type ~= "string" or not key:IsLiteral() then return False() end
@@ -930,21 +934,21 @@ do
 		return meta:Get(LString("__index")) and True() or False()
 	end
 
-	function cparser.meta_index(self, T, key)
+	function cparser.meta_index(self--[[#: TypeObject]], T--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: TypeObject]]
 		local _, meta = metatypes.Get(T)
-		local index = meta:Get(LString("__index"))
+		local index = assert(assert(meta):Get(LString("__index")))
 
 		if index.Type == "function" then return call_in_runtime(index, {self, key}) end
 
-		local analyzer = analyzer_context:GetCurrentAnalyzer()
+		local analyzer = current_analyzer()
 		current_environment.PushAnalyzerEnvironment(analyzer, "runtime")
-		local val = error_handling.Assert(analyzer, analyzer:IndexOperator(index, key))
+		local val = error_handling.Assert(analyzer, index_operator.IndexOperator(analyzer, index, key))
 		current_environment.PopAnalyzerEnvironment(analyzer)
-		return val or Any()
+		return val
 	end
 end
 
-function cparser.load(lib--[[#: string]])
+function cparser.load(lib--[[#: TypeObject]])--[[#: TTable]]
 	return variables
 end
 

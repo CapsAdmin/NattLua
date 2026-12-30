@@ -7,4 +7,6 @@ local type_object = {}
 --[[#type type_object.TTable = TTable]]
 -- the copies that were made of what is copied together, which refers to itself
 --[[#type type_object.CopyMap = Map<|TypeObject, TypeObject|>]]
+-- the integer types of C, by how wide they are
+--[[#type type_object.CIntegerType = "int8" | "uint8" | "int16" | "uint16" | "int32" | "uint32" | "int64" | "uint64"]]
 return type_object

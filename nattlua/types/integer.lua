@@ -18,10 +18,10 @@ local META = require("nattlua.types.base")()
 --[[#type META.@Name = "TInteger"]]
 --[[#local type TInteger = META.@SelfArgument]]
 --[[#type TInteger.Type = "integer"]]
---[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { TypeObject, CIntegerType } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TBaseType = TypeObject]]
---[[#local type CType = "int8" | "uint8" | "int16" | "uint16" | "int32" | "uint32" | "int64" | "uint64"]]
+--[[#local type CType = CIntegerType]]
 -- the value of an integer, a cdata
 --[[#local type Box = int64_t | uint64_t]]
 META.Type = "integer"

@@ -7,8 +7,104 @@
 -- consts like LuaJIT does: with 32 bit integers that are int32 or uint32, and the constants,
 -- typedefs, structs and variables declared before them, which are kept in a state that lives as
 -- long as the declarations do.
+--[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
+
+--[[#local type { Node, Nodes, RootNode, CDeclaration, CDeclarator, CSpecifier, CRecord, CEnum, CEnumField, CExpression } = import("~/nattlua/parser/node.lua")]]
+--[[#local type DollarSign = Nodes["expression_dollar_sign"] ]]
+--[[#local type CType = deferred]]
+--[[#local type Enum = deferred]]
+-- value is an uint32, or nil when it is not known, id is what evaluate says of its type and number is what lua reads
+--[[#local type Constant = {value = nil | number, id = number, number = nil | number, ctype = CType}]]
+-- what a type has when it is the one of a field, a parameter or a declaration
+--[[#local type Name = nil | string | DollarSign]]
+--[[#local type Declared = {
+	identifier = Name,
+	padding = nil | boolean,
+	bits = nil | number,
+	bits_unknown = nil | true,
+	field_packed = nil | true,
+	-- false when the size it is aligned to is not known
+	field_aligned = nil | false | number,
+	aligned = nil | false | number,
+}]]
+--[[#local type Record = {
+	type = "struct" | "union",
+	identifier = nil | string,
+	-- it has none when it is only named
+	fields = nil | List<|CType|>,
+	packed = nil | true,
+	aligned = nil | false | number,
+	pack = nil | false | number,
+	layout_size = nil | number,
+	layout_align = nil | number,
+}]]
+--[[#type Enum = {
+	type = "enum",
+	identifier = nil | string,
+	fields = List<|{
+		type = "enum_field",
+		identifier = string,
+		expression = false | CExpression,
+		value = nil | number,
+		constant = Constant,
+	}|>,
+}]]
+--[[#local type NamedType = Declared & {
+	type = "type",
+	modifiers = List<|string | Record | Enum|>,
+	dollar_sign = nil | DollarSign,
+}]]
+--[[#local type ArrayType = Declared & {
+	type = "array",
+	-- the size as it is written, "" when there is none
+	size = string,
+	length = nil | number,
+	vector = nil | true,
+	dollar_sign = nil | DollarSign,
+	of = CType,
+}]]
+--[[#local type ConstantType = Declared & {
+	type = "constant",
+	value = nil | number,
+	constant = Constant,
+	expression = nil | CExpression,
+	enum = nil | Enum,
+	of = CType,
+}]]
+--[[#type CType = NamedType | ArrayType | ConstantType | (Declared & {type = "pointer", modifiers = List<|string|>, of = CType}) | (Declared & {type = "reference", of = CType}) | (Declared & {type = "va_list"}) | (Declared & {
+	type = "function",
+	args = List<|CType|>,
+	rets = {type = "root", of = CType},
+})]]
+--[[#local type Attributes = {
+	packed = nil | true,
+	aligned = nil | false | number,
+	vector_size = nil | false | number,
+	mode = nil | string,
+}]]
+--[[#local type State = {
+	constants = Map<|string, Constant|>,
+	typedefs = Map<|string, CType|>,
+	-- "struct foo", "union foo" and "enum foo" that have been defined
+	records = Map<|string, Record | Enum|>,
+	-- the variables and functions, an expression can take their type: sizeof(foo)
+	externs = Map<|string, CType|>,
+	-- the numbers given to $ for this code
+	dollar_values = false | Map<|DollarSign, number|>,
+	-- the enum constants of the declaration that is folded, they are given to the callback
+	pending_constants = List<|{typ = ConstantType, name = string, node = CEnumField}|>,
+	-- keep the constants of 64 bit integers, which LuaJIT does not have, without a value:
+	-- binding_gen makes them lua numbers like 1ULL
+	wide_constants = boolean,
+}]]
+--[[#local type BaseType = {
+	size = number,
+	align = number,
+	kind = "signed" | "unsigned" | "bool" | "float" | "complex" | "pointer",
+}]]
+--[[#local type Words = Map<|string, true|>]]
+local assert = _G.assert
 local ipairs = _G.ipairs
-local pairs = _G.pairs
 local pcall = _G.pcall
 local table = _G.table
 local type = _G.type
@@ -19,38 +115,31 @@ local math = _G.math
 local bit = require("bit")
 local Emitter = require("nattlua.definitions.lua.ffi.emitter").New
 local ast_walker = {}
+--[[#type ast_walker.CType = CType]]
+--[[#type ast_walker.Record = Record]]
+--[[#type ast_walker.Enum = Enum]]
+--[[#type ast_walker.State = State]]
+--[[#type ast_walker.Constant = Constant]]
+--[[#type ast_walker.DollarSign = DollarSign]]
 
-function ast_walker.NewState()
+function ast_walker.NewState()--[[#: State]]
 	return {
-		-- name = {value = uint32 or nil when it is not known, id = see evaluate, number = the value lua reads, ctype}
 		constants = {},
 		typedefs = {},
-		-- "struct foo", "union foo" and "enum foo" that have been defined
 		records = {},
-		-- the variables and functions, an expression can take their type: sizeof(foo)
 		externs = {},
-		-- the numbers given to $ for this code
 		dollar_values = false,
-		-- the enum constants of the declaration that is folded, they are given to the callback
 		pending_constants = {},
-		-- keep the constants of 64 bit integers, which LuaJIT does not have, without a value:
-		-- binding_gen makes them lua numbers like 1ULL
 		wide_constants = false,
 	}
 end
 
-local function fail(node, msg)
-	local code = node:GetCode()
-
-	if code then
-		local pos = code:SubPosToLineChar(node.code_start, node.code_stop)
-		msg = msg .. " at " .. pos.line_start .. ":" .. pos.character_start
-	end
-
-	error(msg, 0)
+local function fail(node--[[#: Node]], msg--[[#: string]])
+	local pos = node:GetCode():SubPosToLineChar(node.code_start, node.code_stop)
+	error(msg .. " at " .. pos.line_start .. ":" .. pos.character_start, 0)
 end
 
-function ast_walker.Render(node)
+function ast_walker.Render(node--[[#: CExpression]])--[[#: string]]
 	local em = Emitter(
 		{
 			pretty_print = true,
@@ -63,7 +152,7 @@ function ast_walker.Render(node)
 	return em:Concat()
 end
 
-local base_types = {}
+local base_types = {}--[[# as Map<|string, BaseType|>]]
 ast_walker.BaseTypes = base_types
 
 do
@@ -73,8 +162,12 @@ do
 	local long_size = ok and ffi.sizeof("long") or 8
 	local wchar_size = ok and ffi.sizeof("wchar_t") or 4
 
-	-- kind is "signed", "unsigned", "bool", "float", "complex" or "pointer"
-	local function def(names, size, kind, align)
+	local function def(
+		names--[[#: string]],
+		size--[[#: number]],
+		kind--[[#: BaseType["kind"] ]],
+		align--[[#: number | nil]]
+	)
 		for name in names:gmatch("[^,]+") do
 			base_types[name] = {size = size, align = align or size, kind = kind}
 		end
@@ -105,7 +198,7 @@ do
 	ast_walker.pointer_size = pointer_size
 end
 
-local base_type_name
+local base_type_name--[[#: function=(modifiers: List<|string | Record | Enum|>)>(string)]]
 
 do
 	-- the words that do not say what the type is
@@ -133,35 +226,35 @@ do
 		["__stdcall"] = true,
 		["__ptr32"] = true,
 		["__ptr64"] = true,
-	}
+	}--[[# as Words]]
 	local sign_words = {
 		["signed"] = "signed",
 		["__signed"] = "signed",
 		["__signed__"] = "signed",
 		["unsigned"] = "unsigned",
-	}
+	}--[[# as Map<|string, "signed" | "unsigned"|>]]
 	local complex_words = {
 		["_Complex"] = true,
 		["complex"] = true,
 		["__complex"] = true,
 		["__complex__"] = true,
-	}
+	}--[[# as Words]]
 	local sized_ints = {
 		["__int8"] = "8",
 		["__int16"] = "16",
 		["__int32"] = "32",
 		["__int64"] = "64",
-	}
+	}--[[# as Map<|string, string|>]]
 
 	-- the name of the type that the words of a declaration make, which is a key of base_types when it
 	-- is not a typedef: char unsigned is "unsigned char", long unsigned long int is
 	-- "unsigned long long" and unsigned __int8 is "uint8_t"
-	function base_type_name(modifiers)
-		local sign = false
+	function base_type_name(modifiers--[[#: List<|string | Record | Enum|>]])--[[#: string]]
+		local sign = false--[[# as false | "signed" | "unsigned"]]
 		local longs = 0
 		local short = false
 		local complex = false
-		local name = false
+		local name = false--[[# as false | string]]
 
 		for _, word in ipairs(modifiers) do
 			if type(word) == "string" and not ignored_words[word] then
@@ -187,7 +280,7 @@ do
 
 		if name == "double" and longs == 1 then return "long double" end
 
-		if sized_ints[name] then
+		if name and sized_ints[name] then
 			return (sign == "unsigned" and "uint" or "int") .. sized_ints[name] .. "_t"
 		end
 
@@ -211,12 +304,12 @@ do
 	ast_walker.BaseTypeName = base_type_name
 end
 
-local int_type = {type = "type", modifiers = {"int"}}
-local uint_type = {type = "type", modifiers = {"unsigned", "int"}}
-local char_type = {type = "type", modifiers = {"char"}}
+local int_type = {type = "type", modifiers = {"int"}}--[[# as CType]]
+local uint_type = {type = "type", modifiers = {"unsigned", "int"}}--[[# as CType]]
+local char_type = {type = "type", modifiers = {"char"}}--[[# as CType]]
 
 -- the struct, union or enum the type is, with its fields, false if it is not one or not defined
-local function record_of(typ, state)
+local function record_of(typ--[[#: CType]], state--[[#: State]])--[[#: false | Record | Enum]]
 	for _ = 1, 100 do
 		if typ.type ~= "type" then return false end
 
@@ -241,7 +334,7 @@ local function record_of(typ, state)
 end
 
 -- the base type a type is when typedefs are looked through, false for a struct, union or enum
-local function base_type_of(typ, state)
+local function base_type_of(typ--[[#: CType]], state--[[#: State]])--[[#: false | BaseType]]
 	for _ = 1, 100 do
 		if typ.type ~= "type" or type(typ.modifiers[#typ.modifiers]) == "table" then
 			return false
@@ -262,7 +355,7 @@ local function base_type_of(typ, state)
 end
 
 -- the type a typedef name stands for
-local function resolve_typedef(typ, state)
+local function resolve_typedef(typ--[[#: CType]], state--[[#: State]])--[[#: CType]]
 	for _ = 1, 100 do
 		if typ.type ~= "type" then return typ end
 
@@ -276,14 +369,14 @@ local function resolve_typedef(typ, state)
 	return typ
 end
 
-local const_words = {["const"] = true, ["__const"] = true, ["__const__"] = true}
+local const_words = {["const"] = true, ["__const"] = true, ["__const__"] = true}--[[# as Words]]
 
-local function is_const(typ, state)
+local function is_const(typ--[[#: CType]], state--[[#: State]])--[[#: boolean]]
 	for _ = 1, 100 do
 		if typ.type ~= "type" then return false end
 
 		for _, word in ipairs(typ.modifiers) do
-			if const_words[word] then return true end
+			if type(word) == "string" and const_words[word] then return true end
 		end
 
 		local def = state.typedefs[base_type_name(typ.modifiers)]
@@ -297,29 +390,31 @@ local function is_const(typ, state)
 end
 
 ast_walker.BaseTypeOf = base_type_of
-local size_of
+local size_of--[[#: function=(typ: CType, state: State)>((number, number) | (nil, nil))]]
 
 do
-	local function align_up(n, align)
+	local function align_up(n--[[#: number]], align--[[#: number]])--[[#: number]]
 		return math.ceil(n / align) * align
 	end
 
-	local size_of_unaligned
+	local size_of_unaligned--[[#: function=(typ: CType, state: State)>((number, number) | (nil, nil))]]
 
 	-- lays out the fields like lj_cparse.c's cp_struct_layout, offsets are in bits
-	local function record_layout(record, state)
-		if record.layout_size then return record.layout_size, record.layout_align end
+	local function record_layout(record--[[#: Record]], state--[[#: State]])--[[#: (number, number) | (nil, nil)]]
+		if record.layout_size and record.layout_align then
+			return record.layout_size, record.layout_align
+		end
 
 		local is_union = record.type == "union"
 		local max_align = record.aligned or 1
 		local offset = 0
 		local union_size = 0
 
-		for _, field in ipairs(record.fields) do
-			local transparent_enum = field.type == "type" and
-				not field.identifier and
-				type(field.modifiers[#field.modifiers]) == "table" and
-				field.modifiers[#field.modifiers].type == "enum"
+		for _, field in ipairs(assert(record.fields)) do
+			local last = field.type == "type" and field.modifiers[#field.modifiers]
+			local transparent_enum = not field.identifier and
+				type(last) == "table" and
+				last.type == "enum"
 
 			if field.type ~= "constant" and not transparent_enum then
 				local size, align = size_of(field, state)
@@ -331,7 +426,9 @@ do
 					size = align and 0
 				end
 
-				if not size or field.bits_unknown or field.field_aligned == false then return nil end
+				if not size or not align or field.bits_unknown or field.field_aligned == false then
+					return nil, nil
+				end
 
 				if record.packed or field.field_packed then
 					align = field.field_aligned or 1
@@ -382,12 +479,12 @@ do
 	end
 
 	-- the size and alignment of a type in bytes, nil when it has none or it is not known
-	function size_of(typ, state)
+	function size_of(typ--[[#: CType]], state--[[#: State]])--[[#: (number, number) | (nil, nil)]]
 		if typ.aligned ~= nil then
 			-- __attribute__((aligned(n))) on a declaration gives its type that alignment
 			local size = size_of_unaligned(typ, state)
 
-			if not size or not typ.aligned then return nil end
+			if not size or not typ.aligned then return nil, nil end
 
 			return size, typ.aligned
 		end
@@ -395,17 +492,17 @@ do
 		return size_of_unaligned(typ, state)
 	end
 
-	function size_of_unaligned(typ, state)
+	function size_of_unaligned(typ--[[#: CType]], state--[[#: State]])--[[#: (number, number) | (nil, nil)]]
 		local kind = typ.type
 
 		if kind == "pointer" or kind == "reference" then
 			return ast_walker.pointer_size, ast_walker.pointer_size
 		elseif kind == "array" then
-			if not typ.length then return nil end
+			if not typ.length then return nil, nil end
 
 			local size, align = size_of(typ.of, state)
 
-			if not size then return nil end
+			if not size then return nil, nil end
 
 			if typ.vector then
 				return typ.length * size, math.min(typ.length * size, 16)
@@ -420,7 +517,9 @@ do
 
 				local record = record_of(typ, state)
 
-				if not record or record.aligned == false then return nil end
+				if not record or record.type == "enum" or record.aligned == false then
+					return nil, nil
+				end
 
 				return record_layout(record, state)
 			end
@@ -436,17 +535,17 @@ do
 			return size_of(typ.of, state)
 		end
 
-		return nil
+		return nil, nil
 	end
 
 	ast_walker.SizeOf = size_of
 end
 
-local evaluate
-local specifiers_type
-local fold_declarator
+local evaluate--[[#: function=(node: CExpression, state: State)>(nil | number, number, nil | CType)]]
+local specifiers_type--[[#: function=(specifiers: List<|CSpecifier|>, state: State)>(NamedType, boolean, Attributes)]]
+local fold_declarator--[[#: function=(node: false | CDeclarator, typ: CType, state: State)>(CType, Name)]]
 
-local function fold_type_name(node, state)
+local function fold_type_name(node--[[#: CDeclaration]], state--[[#: State]])--[[#: CType]]
 	local base = specifiers_type(node.specifiers, state)
 	local decl = node.declarators[1]
 
@@ -459,26 +558,26 @@ do
 	local MOD = 4294967296
 	local INT32, UINT32, OTHER = 1, 2, 3
 
-	local function to_u32(n)
+	local function to_u32(n--[[#: number]])--[[#: number]]
 		return bit.tobit(n) % MOD
 	end
 
-	local function to_i32(u)
+	local function to_i32(u--[[#: number]])--[[#: number]]
 		return bit.tobit(u)
 	end
 
 	-- u32 * u32 without the precision a double does not have
-	local function mul32(a, b)
+	local function mul32(a--[[#: number]], b--[[#: number]])--[[#: number]]
 		local a_lo, b_lo = a % 65536, b % 65536
 		local hi = ((a - a_lo) / 65536 * b_lo + a_lo * (b - b_lo) / 65536) % 65536
 		return (hi * 65536 + a_lo * b_lo) % MOD
 	end
 
-	local escapes = {a = 7, b = 8, f = 12, n = 10, r = 13, t = 9, v = 11, e = 27}
+	local escapes = {a = 7, b = 8, f = 12, n = 10, r = 13, t = 9, v = 11, e = 27}--[[# as Map<|string, number|>]]
 
 	-- the bytes of a C string or character literal, the quotes are taken off
-	local function c_string_bytes(str)
-		local out = {}
+	local function c_string_bytes(str--[[#: string]])--[[#: List<|number|>]]
+		local out = {}--[[# as List<|number|>]]
 		local i = 2
 		local stop = #str - 1
 
@@ -492,12 +591,12 @@ do
 					out[#out + 1] = escapes[e]
 					i = i + 2
 				elseif e == "x" then
-					local hex = str:match("^%x*", i + 2)
+					local hex = assert(str:match("^%x*", i + 2))
 					out[#out + 1] = (tonumber(hex, 16) or 0) % 256
 					i = i + 2 + #hex
 				elseif e:find("%d") then
 					-- like LuaJIT, any digit, up to 3 of them
-					local digits = str:match("^%d%d?%d?", i + 1)
+					local digits = assert(str:match("^%d%d?%d?", i + 1))
 					local n = 0
 
 					for j = 1, #digits do
@@ -520,7 +619,7 @@ do
 	end
 
 	-- LuaJIT reads numbers that fit 32 bits, with an u to make them unsigned
-	local function parse_integer(str, node)
+	local function parse_integer(str--[[#: string]], node--[[#: CExpression]])--[[#: number, number]]
 		local s = str:lower()
 		local unsigned = false
 
@@ -547,7 +646,7 @@ do
 	end
 
 	-- the id of the type that a cast or a constant gives a value
-	local function id_of(typ, state)
+	local function id_of(typ--[[#: CType]], state--[[#: State]])--[[#: number]]
 		local resolved = resolve_typedef(typ, state)
 
 		if resolved.type == "type" and not is_const(typ, state) then
@@ -562,7 +661,7 @@ do
 	end
 
 	-- whether sizeof can be taken of the type, LuaJIT errors for void, functions and what is not defined
-	local function check_complete(node, typ, state)
+	local function check_complete(node--[[#: CExpression]], typ--[[#: CType]], state--[[#: State]])
 		local resolved = resolve_typedef(typ, state)
 
 		if resolved.type == "function" then fail(node, "a function has no size") end
@@ -589,13 +688,13 @@ do
 		["!="] = true,
 		["&&"] = true,
 		["||"] = true,
-	}
+	}--[[# as Words]]
 
 	-- returns the value as an uint32 or nil when it is not known, the id of its type and its C
 	-- type, which sizeof, . and -> need
 	-- the id is INT32, UINT32 or OTHER like the type ids of LuaJIT: the larger one of two is the
 	-- type of what an operator gives and only INT32 is signed
-	function evaluate(node, state)
+	function evaluate(node--[[#: CExpression]], state--[[#: State]])--[[#: nil | number, number, nil | CType]]
 		local kind = node.Type
 
 		if kind == "expression_c_value" then
@@ -609,7 +708,7 @@ do
 				return nil, OTHER, {type = "array", length = length, size = tostring(length), of = char_type}
 			end
 
-			local tk = node:GetToken("value")
+			local tk = assert(node:GetToken("value"))
 			local str = tk:GetValueString()
 
 			if tk.type == "string" then
@@ -617,8 +716,10 @@ do
 
 				if #bytes ~= 1 then fail(node, "a character constant must be one character") end
 
+				local byte = assert(bytes[1])
+
 				-- char is signed
-				return to_u32(bytes[1] >= 128 and bytes[1] - 256 or bytes[1]), INT32, int_type
+				return to_u32(byte >= 128 and byte - 256 or byte), INT32, int_type
 			end
 
 			if str:find("^%d") then
@@ -652,7 +753,7 @@ do
 			if node.type_name then
 				typ = fold_type_name(node.type_name, state)
 			else
-				local _, _, t = evaluate(node.expression, state)
+				local _, _, t = evaluate(assert(node.expression), state)
 				typ = t
 			end
 
@@ -855,7 +956,7 @@ do
 	end
 
 	-- the value of an integer expression as a lua number, nil if it is not known
-	function ast_walker.Evaluate(node, state)
+	function ast_walker.Evaluate(node--[[#: CExpression]], state--[[#: State]])--[[#: nil | number]]
 		local value, id, typ = evaluate(node, state)
 
 		-- what is not an integer is not a constant: "foo", (float)1 or (int *)0
@@ -886,7 +987,7 @@ do
 	end
 
 	-- static const int K = 1; the value is converted to the type, LuaJIT only allows integers of up to 32 bits
-	function ast_walker.MakeConstant(typ, node, state)
+	function ast_walker.MakeConstant(typ--[[#: CType]], node--[[#: CExpression]], state--[[#: State]])--[[#: Constant]]
 		local base = base_type_of(typ, state)
 
 		if state.wide_constants and base and base.size > 4 and is_const(typ, state) then
@@ -929,11 +1030,12 @@ do
 
 	-- enum values count up from the one before, LuaJIT keeps uint32 values that do not fit int32
 	-- returns the constants of the fields
-	function ast_walker.EnumConstants(node, state)
-		local value, id = 0, INT32
-		local out = {}
+	function ast_walker.EnumConstants(node--[[#: CEnum]], state--[[#: State]])--[[#: List<|Constant|>]]
+		local value = 0--[[# as nil | number]]
+		local id = INT32--[[# as number]]
+		local out = {}--[[# as List<|Constant|>]]
 
-		for _, field in ipairs(node.fields) do
+		for _, field in ipairs(assert(node.fields)) do
 			if field.expression then
 				local v, v_id = evaluate(field.expression, state)
 				ast_walker.Evaluate(field.expression, state)
@@ -946,7 +1048,7 @@ do
 			local constant = {
 				value = value,
 				id = id,
-				number = value and (id == INT32 and to_i32(value) or value),
+				number = value and (id == INT32 and to_i32(value) or value) or nil,
 				ctype = id == INT32 and int_type or uint_type,
 			}
 			-- the constants are global and the next field can use them: enum {A, B = A + 1}
@@ -965,8 +1067,8 @@ do
 end
 
 -- finds a field by name, also in the anonymous structs, unions and enums it has
-function ast_walker.FindField(record, name, state)
-	for _, field in ipairs(record.fields) do
+function ast_walker.FindField(record--[[#: Record]], name--[[#: string]], state--[[#: State]])--[[#: nil | CType]]
+	for _, field in ipairs(assert(record.fields)) do
 		if field.identifier == name then return field end
 
 		if not field.identifier and field.type == "type" then
@@ -992,7 +1094,7 @@ end
 
 -- what the attributes of a list of specifiers or declarator attributes say
 -- aligned and vector_size are false when their size is not known
-local function read_attributes(list, out, state)
+local function read_attributes(list--[[#: List<|CSpecifier|>]], out--[[#: ref Attributes]], state--[[#: State]])--[[#: Attributes]]
 	for _, v in ipairs(list) do
 		if not v.is_token and v.Type == "expression_attribute_expression" then
 			local values = v.attribute_values
@@ -1020,12 +1122,12 @@ local function read_attributes(list, out, state)
 end
 
 do
-	local mode_sizes = {Q = 1, H = 2, S = 4, D = 8, T = 16, O = 32}
-	local int_names = {[1] = "int8_t", [2] = "int16_t", [4] = "int32_t", [8] = "int64_t", [16] = "__int128"}
-	local uint_names = {[1] = "uint8_t", [2] = "uint16_t", [4] = "uint32_t", [8] = "uint64_t", [16] = "unsigned __int128"}
+	local mode_sizes = {Q = 1, H = 2, S = 4, D = 8, T = 16, O = 32}--[[# as Map<|string, number|>]]
+	local int_names = {[1] = "int8_t", [2] = "int16_t", [4] = "int32_t", [8] = "int64_t", [16] = "__int128"}--[[# as Map<|number, string|>]]
+	local uint_names = {[1] = "uint8_t", [2] = "uint16_t", [4] = "uint32_t", [8] = "uint64_t", [16] = "unsigned __int128"}--[[# as Map<|number, string|>]]
 
 	-- mode(DI) makes an integer 64 bit, vector_size(16) and mode(V4SI) make a number a vector of them
-	local function apply_type_attributes(typ, attributes, state)
+	local function apply_type_attributes(typ--[[#: CType]], attributes--[[#: Attributes]], state--[[#: State]])--[[#: CType]]
 		if not attributes.mode and not attributes.vector_size then return typ end
 
 		local base = base_type_of(typ, state)
@@ -1054,10 +1156,10 @@ do
 
 				if name then
 					typ = {type = "type", modifiers = {name}}
-					base = base_types[name]
+					base = assert(base_types[name])
 				end
 
-				if count then vector_size = tonumber(count) * size end
+				if count then vector_size = assert(tonumber(count)) * size end
 			end
 		end
 
@@ -1072,11 +1174,11 @@ do
 		return typ
 	end
 
-	local function copy_type(base)
+	local function copy_type(base--[[#: NamedType]])--[[#: NamedType]]
 		return {type = "type", modifiers = base.modifiers, dollar_sign = base.dollar_sign}
 	end
 
-	local function is_static(base)
+	local function is_static(base--[[#: NamedType]])--[[#: boolean]]
 		for _, word in ipairs(base.modifiers) do
 			if word == "static" then return true end
 		end
@@ -1084,30 +1186,37 @@ do
 		return false
 	end
 
-	local function merge_attributes(list, base_attributes, state)
+	local function merge_attributes(list--[[#: List<|CSpecifier|>]], base--[[#: Attributes]], state--[[#: State]])--[[#: Attributes]]
 		local attributes = read_attributes(list, {}, state)
 
-		for k, v in pairs(base_attributes) do
-			if attributes[k] == nil then attributes[k] = v end
-		end
+		if attributes.packed == nil then attributes.packed = base.packed end
+
+		if attributes.aligned == nil then attributes.aligned = base.aligned end
+
+		if attributes.vector_size == nil then attributes.vector_size = base.vector_size end
+
+		if attributes.mode == nil then attributes.mode = base.mode end
 
 		return attributes
 	end
 
 	-- attributes are the ones of the specifiers before it: __declspec(align(16)) struct foo {}
-	local function record_type(node, state, attributes)
+	local function record_type(node--[[#: CRecord]], state--[[#: State]], attributes--[[#: Attributes]])--[[#: Record]]
+		local identifier = node:GetToken("identifier")
 		local out = {
 			type = node.Type == "expression_union" and "union" or "struct",
-			identifier = node:GetToken("identifier") and node:GetToken("identifier"):GetValueString() or nil,
-		}
+			identifier = identifier and identifier:GetValueString() or nil,
+		}--[[# as Record]]
 
 		if node.fields then
 			attributes = merge_attributes(node.attributes, attributes, state)
-			read_attributes(node.postfix_attributes, attributes, state)
+			read_attributes(assert(node.postfix_attributes), attributes, state)
 			out.packed = attributes.packed
 			out.aligned = attributes.aligned
 			out.pack = node.pack
-			out.fields = {}
+			local fields = {}--[[# as List<|CType|>]]
+			out.fields = fields
+			local field_count = #node.fields
 
 			for i, field in ipairs(node.fields) do
 				local base, _, base_attributes = specifiers_type(field.specifiers, state)
@@ -1118,13 +1227,13 @@ do
 						fail(field, "a field must have a name")
 					end
 
-					table.insert(out.fields, copy_type(base))
+					table.insert(fields, copy_type(base))
 				end
 
 				for _, decl in ipairs(field.declarators) do
 					local attributes = merge_attributes(decl.attributes, base_attributes, state)
 					local typ = apply_type_attributes(copy_type(base), attributes, state)
-					local name
+					local name--[[#: Name]]
 
 					if decl.declarator then
 						typ, name = fold_declarator(decl.declarator, typ, state)
@@ -1151,7 +1260,7 @@ do
 								typ.size == "?"
 							)
 							and
-							i ~= #node.fields
+							i ~= field_count
 						then
 							fail(decl, "only the last field can be an array without a size")
 						end
@@ -1204,7 +1313,7 @@ do
 					-- an unnamed bitfield is padding
 					typ.padding = not decl.declarator
 					typ.identifier = name
-					table.insert(out.fields, typ)
+					table.insert(fields, typ)
 				end
 			end
 
@@ -1214,19 +1323,22 @@ do
 		return out
 	end
 
-	local function enum_type(node, state)
+	local function enum_type(node--[[#: CEnum]], state--[[#: State]])--[[#: Enum]]
+		local identifier = node:GetToken("identifier")
 		local out = {
 			type = "enum",
 			fields = {},
-			identifier = node:GetToken("identifier") and node:GetToken("identifier"):GetValueString() or nil,
-		}
+			identifier = identifier and identifier:GetValueString() or nil,
+		}--[[# as Enum]]
 
-		if node.fields then
+		local fields = node.fields
+
+		if fields then
 			local constants = ast_walker.EnumConstants(node, state)
 
-			for i, field in ipairs(node.fields) do
+			for i, field in ipairs(fields) do
 				local name = field:GetToken("identifier"):GetValueString()
-				local constant = constants[i]
+				local constant = assert(constants[i])
 				table.insert(
 					state.pending_constants,
 					{
@@ -1254,11 +1366,11 @@ do
 	end
 
 	-- returns the type, whether the specifiers declare a typedef and what their attributes say
-	function specifiers_type(specifiers, state)
-		local modifiers = {}
-		local dollar_sign
+	function specifiers_type(specifiers--[[#: List<|CSpecifier|>]], state--[[#: State]])--[[#: NamedType, boolean, Attributes]]
+		local modifiers = {}--[[# as List<|string | Record | Enum|>]]
+		local dollar_sign--[[#: nil | DollarSign]]
 		local is_typedef = false
-		local attributes = {}
+		local attributes = {}--[[# as Attributes]]
 
 		for _, v in ipairs(specifiers) do
 			if v.is_token then
@@ -1283,8 +1395,8 @@ do
 		return {type = "type", modifiers = modifiers, dollar_sign = dollar_sign}, is_typedef, attributes
 	end
 
-	local function parameter_types(parameters, state)
-		local args = {}
+	local function parameter_types(parameters--[[#: List<|CDeclaration|>]], state--[[#: State]])--[[#: List<|CType|>]]
+		local args = {}--[[# as List<|CType|>]]
 
 		for _, param in ipairs(parameters) do
 			if param:GetToken("...") then
@@ -1310,7 +1422,7 @@ do
 	-- the outermost declarator node says what the type is made into first:
 	-- in int *x[3] it is the pointer, x is an array of 3 pointers to int
 	-- returns the type and the declared name
-	function fold_declarator(node, typ, state)
+	function fold_declarator(node--[[#: false | CDeclarator]], typ--[[#: CType]], state--[[#: State]])--[[#: CType, Name]]
 		while node do
 			local kind = node.Type
 
@@ -1324,7 +1436,7 @@ do
 					fail(node, "a pointer can't point to a reference")
 				end
 
-				local modifiers = {}
+				local modifiers = {}--[[# as List<|string|>]]
 
 				for _, v in ipairs(node.attributes) do
 					if v.is_token then table.insert(modifiers, v:GetValueString()) end
@@ -1349,8 +1461,8 @@ do
 				end
 
 				local size = node.expression
-				local length = nil
-				local dollar_sign = nil
+				local length = nil--[[# as nil | number]]
+				local dollar_sign = nil--[[# as nil | DollarSign]]
 
 				if size and size.Type == "expression_dollar_sign" then
 					dollar_sign = size
@@ -1391,7 +1503,16 @@ do
 		return typ
 	end
 
-	local function flush_constants(state, callback, ...)
+	-- ... is what Walk was given to give it
+	--[[#local type Callback = function=(
+		typ: CType,
+		name: Name,
+		is_typedef: boolean,
+		node: Node,
+		...: ...any
+	)>()]]
+
+	local function flush_constants(state--[[#: State]], callback--[[#: Callback]], ...--[[#: ...any]])
 		local pending = state.pending_constants
 
 		if not pending[1] then return end
@@ -1407,7 +1528,7 @@ do
 	-- value (a "constant" with .enum) and for a struct, union or enum that is declared without a
 	-- name (node is the declarator, the enum field or the declaration)
 	-- the name is the $ node when it is given as an argument
-	function ast_walker.Walk(root, state, callback, ...)
+	function ast_walker.Walk(root--[[#: RootNode]], state--[[#: State]], callback--[[#: Callback]], ...--[[#: ...any]])
 		state.pending_constants = {}
 
 		for _, node in ipairs(root.statements) do

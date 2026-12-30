@@ -149,13 +149,26 @@ do
 	end
 
 	do
+		-- the variable that a scope sees by the name
+		function lua_functions.GetScopeValue(
+			self--[[#: Analyzer]],
+			scope--[[#: LexicalScope]],
+			env--[[#: "runtime" | "typesystem"]],
+			name--[[#: string]]
+		)--[[#: (TypeObject, nil) | (false, Reason)]]
+			current_environment.PushAnalyzerEnvironment(self, env)
+			local val, err = variables.GetLocalOrGlobalValue(self, LString(name), scope)
+			current_environment.PopAnalyzerEnvironment(self)
+
+			if val then return val, nil end
+
+			return false, assert(err)
+		end
+
 		local scope_meta = {}
 
 		function scope_meta.__index(self--[[#: ScopeHelper]], key--[[#: string]])
-			current_environment.PushAnalyzerEnvironment(self.analyzer, self.env)
-			local val = variables.GetLocalOrGlobalValue(self.analyzer, LString(key), self.scope)
-			current_environment.PopAnalyzerEnvironment(self.analyzer)
-			return val
+			return (lua_functions.GetScopeValue(self.analyzer, self.scope, self.env, key))
 		end
 
 		function scope_meta.__newindex(self--[[#: ScopeHelper]], key--[[#: string]], val--[[#: TypeObject]])

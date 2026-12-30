@@ -18,7 +18,7 @@ local False = require("nattlua.types.symbol").False
 
 local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
---[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { TypeObject, CIntegerType } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TBaseType = TypeObject]]
 --[[#type META.@Name = "TRange"]]
@@ -27,7 +27,7 @@ local META = require("nattlua.types.base")()
 --[[#type TRange.Type = "range"]]
 --[[#type TRange.Data = nil]]
 -- the C integer type of a range that is what a field of that type holds, see ffi/analyzer.lua
---[[#type TRange.CIntegerType = false | string]]
+--[[#type TRange.CIntegerType = false | CIntegerType]]
 -- the same as they are on a number, see number.lua
 --[[#type TRange.LengthSourceTable = TypeObject | nil]]
 --[[#type TRange.NextAfterTable = TypeObject | nil]]
