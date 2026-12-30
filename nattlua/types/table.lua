@@ -15,7 +15,6 @@ local Tuple = require("nattlua.types.tuple").Tuple
 local error_messages = require("nattlua.error_messages")
 local context = require("nattlua.analyzer.context")
 local current_environment = require("nattlua.analyzer.base.current_environment")
-local table_sort = require("nattlua.other.sort")
 local Any = require("nattlua.types.any").Any
 local shared = require("nattlua.types.shared")
 local math_huge = math.huge
@@ -38,7 +37,6 @@ local META = require("nattlua.types.base")()
 }]]
 --[[#type TTable.literal_data_cache = Map<|string | TBaseType, KeyVal|>]]
 --[[#type TTable.size = number | false]]
---[[#type TTable.disabled_unique_id = number | false]]
 -- Data and literal_data_cache are those of the contract, see NewInstance
 --[[#type TTable.shared_data = boolean]]
 -- made by NewInstance, a value of its contract whose fields are values of their types, which it keeps the environment of
@@ -437,8 +435,6 @@ function META:GetArrayLength()--[[#: TBaseType]]
 
 		if key.Type == "range" then
 			-- TODO: not very accurate
-			if key:IsLiteral() then return key:Copy() end
-
 			return key
 		elseif key.Type == "number" then
 			local n = key:GetData()
@@ -585,10 +581,6 @@ function META:IsEmpty()--[[#: boolean]]
 	return not self.Data[1]
 end
 
-function META.IsSubsetOf(a--[[#: TTable]], b--[[#: TBaseType]])--[[#: (true, string | nil) | (false, Reason | string)]]
-	return shared.IsSubsetOf(a, b)
-end
-
 -- a table assigned to a contract can't have keys the contract doesn't allow
 function META:ContainsOnlyKeysIn(contract--[[#: TTable]])
 	for _, keyval in ipairs(self.Data) do
@@ -632,20 +624,6 @@ local function write_cache(
 	if ck then self.literal_data_cache[ck] = val end
 end
 
-local function read_cache(self--[[#: TTable]], key--[[#: TBaseType]])
-	local ck = cache_key(key)
-
-	if ck then
-		local val = self.literal_data_cache[ck]
-
-		if val then return val end
-
-		return false, error_messages.table_index(self, key)
-	end
-
-	return nil
-end
-
 -- why a key was not found. Comparing a literal key against every literal key of the table only
 -- repeats that they differ, so a reason is only kept when the table has a wider key to explain.
 local MAX_REASONS = 3
@@ -675,7 +653,8 @@ local function is_other_literal_key(key--[[#: TBaseType]], other--[[#: TBaseType
 	return other.Type == key.Type and other:IsLiteral()
 end
 
-local function read_cache_no_error(self--[[#: TTable]], key--[[#: TBaseType]])
+-- nil when it is not there or the key is not one that the cache has
+local function read_cache(self--[[#: TTable]], key--[[#: TBaseType]])
 	local ck = cache_key(key)
 
 	if ck then return self.literal_data_cache[ck] end
@@ -796,52 +775,6 @@ do
 		return table.concat(out, separator and separator:GetData()--[[# as string]] or nil)
 	end
 
-	function META:Remove(index--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason)]]
-		local index_num = index:GetData()
-		own_data(self)
-		local removed_val--[[#: TBaseType | nil]] = nil
-		local found_index--[[#: number | nil]] = nil
-
-		for i = #self.Data, 1, -1 do
-			local keyval = self.Data[i]
-
-			if keyval and keyval.key.Type == "number" and keyval.key:IsLiteral() then
-				local key_num = keyval.key:GetData()
-
-				if key_num == index_num then
-					removed_val = keyval.val
-					found_index = i
-					table.remove(self.Data, i)
-					write_cache(self, keyval.key, nil)
-
-					break
-				end
-			end
-		end
-
-		if not found_index then
-			return false, error_messages.table_index(self, index)
-		end
-
-		for i, keyval in ipairs(self.Data) do
-			if keyval and keyval.key.Type == "number" and keyval.key:IsLiteral() then
-				local key_num = keyval.key:GetData()--[[# as number]]
-
-				if key_num > (index_num--[[# as number]]) then
-					write_cache(self, keyval.key, nil)
-					local new_key = LNumber(key_num - 1)
-					keyval.key = new_key
-					write_cache(self, new_key, keyval)
-				end
-			end
-		end
-
-		if self.size and (self.size--[[# as number]]) > (index_num--[[# as number]]) then
-			self.size = (self.size--[[# as number]]) - 1
-		end
-
-		return removed_val--[[# as TBaseType]]
-	end
 end
 
 function META:GetValueUnion()--[[#: TBaseType]]
@@ -857,7 +790,7 @@ end
 function META:HasKey(key--[[#: TBaseType]])--[[#: boolean]]
 	if key.Type == "deferred" then key = key:Unwrap() end
 
-	if read_cache_no_error(self, key) then return true end
+	if read_cache(self, key) then return true end
 
 	local skip_literals = is_literal_key(key)
 
@@ -900,7 +833,7 @@ end
 function META:FindKeyValWide(key--[[#: TBaseType]], reverse--[[#: boolean | nil]])--[[#: (KeyVal, nil) | (false, Reason)]]
 	if key.Type == "deferred" then key = key:Unwrap() end
 
-	local keyval = read_cache_no_error(self, key)
+	local keyval = read_cache(self, key)
 
 	if keyval then return keyval end
 
@@ -1018,7 +951,7 @@ function META:SetExplicit(key--[[#: TBaseType]], val--[[#: TBaseType]])--[[#: (t
 	end
 
 	-- if the key exists, check if we can replace it and maybe the value
-	self:AddKey(read_cache_no_error(self, key), key, val)
+	self:AddKey(read_cache(self, key), key, val)
 	return true
 end
 
@@ -1269,25 +1202,6 @@ function META:CopyLiteralness(from--[[#: TypeObject]], map--[[#: CopyMap | nil]]
 	end
 
 	return copy--[[# as TTable]]
-end
-
-function META:CopyLiteralness2(from--[[#: TBaseType]])
-	if from.Type ~= self.Type then return self end
-
-	if shared.Equal(self, from) then return self end
-
-	local ref_map = {[from] = self}
-
-	for _, keyval_from in ipairs(from:GetData()) do
-		local keyval, reason = self:FindKeyValExact(keyval_from.key)
-
-		if keyval then
-			self:Delete(keyval.key)
-			self:AddKey(nil, keyval_from.key:Copy(ref_map), keyval_from.val:Copy(ref_map))
-		end
-	end
-
-	return self
 end
 
 -- keys that are not in the contract are left alone, not following the contract is reported when
@@ -1576,11 +1490,6 @@ function META:IsLiteral()--[[#: boolean]]
 	return true
 end
 
-local function unpack_keyval(keyval--[[#: ref {key = TBaseType, val = TBaseType}]])
-	local key, val = keyval.key, keyval.val
-	return key, val
-end
-
 function META.Extend(a--[[#: TTable]], b--[[#: TTable]])--[[#: (TTable, nil) | (false, Reason | string)]]
 	local own_contract = a:GetContract() == a
 	a = a:Copy()
@@ -1605,15 +1514,14 @@ function META.Extend(a--[[#: TTable]], b--[[#: TTable]])--[[#: (TTable, nil) | (
 end
 
 function META.Union(a--[[#: TTable]], b--[[#: TTable]])--[[#: TTable]]
-	assert(b.Type == "table")
 	local copy = META.New()
 
 	for _, keyval in ipairs(a:GetData()) do
-		copy:Set(unpack_keyval(keyval))
+		copy:Set(keyval.key, keyval.val)
 	end
 
 	for _, keyval in ipairs(b:GetData()) do
-		copy:Set(unpack_keyval(keyval))
+		copy:Set(keyval.key, keyval.val)
 	end
 
 	return copy
@@ -1688,68 +1596,63 @@ do
 		end
 
 		if bucket[1] == nil then
-			if (self.Type--[[# as string]]) == "table" then
-				-- initialize the table mutations with an existing value or nil, a lens shares them with its table
-				local owner = self
+			-- initialize the table mutations with an existing value or nil, a lens shares them with its table
+			local owner = self.LensOf or self
+			local contract = owner:GetContract()
+			local val = (((contract or owner)--[[# as TTable]]):Get(key) or Nil())--[[# as TBaseType]]
+			-- a field of a value of a type is a value of the field's type, which is this table's own
+			local of_type = contract and
+				contract ~= owner and
+				(self:GetAnalyzerEnvironment() == "runtime" or owner.is_value_of_type) or
+				-- self in a method is the class type, what is written to a table in it is not written to the type
+				owner:IsClassType() and
+				owner:GetAnalyzerEnvironment() == "typesystem"
 
-				if self.LensOf then owner = self.LensOf--[[# as TTable]] end
+			-- a table that has no contract has the entry of a wide key, [string] = 1, if it
+			-- was set for some key, a variable that is a string might not be that key. Get says that
+			-- of a range of numbers already, by the keys that are in it
+			if
+				not owner:GetContract() and
+				self:GetAnalyzerEnvironment() == "runtime" and
+				key.Type ~= "range" and
+				not val:CanBeNil()
+			then
+				local keyval = key:IsLiteral() and owner:FindKeyValWide(key)
 
-				local contract = owner:GetContract()
-				local val = (((contract or owner)--[[# as TTable]]):Get(key) or Nil())--[[# as TBaseType]]
-				-- a field of a value of a type is a value of the field's type, which is this table's own
-				local of_type = contract and
-					contract ~= owner and
-					(self:GetAnalyzerEnvironment() == "runtime" or owner.is_value_of_type) or
-					-- self in a method is the class type, what is written to a table in it is not written to the type
-					owner:IsClassType() and
-					owner:GetAnalyzerEnvironment() == "typesystem"
-
-				-- a table that has no contract has the entry of a wide key, [string] = 1, if it
-				-- was set for some key, a variable that is a string might not be that key. Get says that
-				-- of a range of numbers already, by the keys that are in it
-				if
-					not owner:GetContract() and
-					self:GetAnalyzerEnvironment() == "runtime" and
-					key.Type ~= "range" and
-					not val:CanBeNil()
-				then
-					local keyval = key:IsLiteral() and owner:FindKeyValWide(key)
-
-					if not key:IsLiteral() or keyval and keyval.some_of_range then
-						val = Union({val, Nil()})
-					end
+				if not key:IsLiteral() or keyval and keyval.some_of_range then
+					val = Union({val, Nil()})
 				end
+			end
 
-				local creation = self:GetCreationScope()
+			local creation = self:GetCreationScope()
 
-				if creation then
-					if not scope:IsFlowCertainFromScope(creation) then scope = creation end
-				else
-					-- a table that was not made here (a copy of a type, what a function with a return type gives)
-					-- had what it has before anything here wrote to it
-					scope = assert(scope:GetRoot())
-				end
+			if creation then
+				if not scope:IsFlowCertainFromScope(creation) then scope = creation end
+			else
+				-- a table that was not made here (a copy of a type, what a function with a return type gives)
+				-- had what it has before anything here wrote to it
+				scope = assert(scope:GetRoot())
+			end
 
-				-- initial says that it is what the table has, and not something that was written to it
-				if of_type then
-					-- the value of the type is made when it is read, most fields are written to before that
-					table.insert(
-						bucket,
-						setmetatable(
-							{
-								scope = scope,
-								of_type = val,
-								key = key,
-								initial = true,
-								from_tracking = false,
-								invalidation = false,
-							},
-							value_when_read
-						)--[[# as Mutation]]
-					)
-				else
-					table.insert(bucket, {scope = scope, value = own(val), key = key, initial = true})
-				end
+			-- initial says that it is what the table has, and not something that was written to it
+			if of_type then
+				-- the value of the type is made when it is read, most fields are written to before that
+				table.insert(
+					bucket,
+					setmetatable(
+						{
+							scope = scope,
+							of_type = val,
+							key = key,
+							initial = true,
+							from_tracking = false,
+							invalidation = false,
+						},
+						value_when_read
+					)--[[# as Mutation]]
+				)
+			else
+				table.insert(bucket, {scope = scope, value = own(val), key = key, initial = true})
 			end
 		end
 	end
@@ -1849,7 +1752,6 @@ do
 end
 
 do
-	--[[#type TTable.disabled_unique_id = number | false]]
 	META:GetSet("UniqueID", false--[[# as false | number]])
 	local ref = 0
 
@@ -1868,15 +1770,6 @@ do
 		return self.UniqueID ~= false
 	end
 
-	function META:DisableUniqueness()
-		self.disabled_unique_id = self.UniqueID
-		self.UniqueID = false--[[# as false | number]]
-	end
-
-	function META:EnableUniqueness()
-		self.UniqueID = self.disabled_unique_id
-	end
-
 	function META:GetHashForMutationTracking()--[[#: MutationKey | nil]]
 		if self.UniqueID ~= false then return self.UniqueID end
 
@@ -1884,10 +1777,6 @@ do
 	end
 
 	function META.IsSameUniqueType(a--[[#: TTable]], b--[[#: TTable]])--[[#: (true, nil) | (false, Reason)]]
-		if (b.Type--[[# as string]]) ~= "table" then
-			return false, error_messages.subset(a, b)
-		end
-
 		if (a.UniqueID--[[# as number | false]]) and not b.UniqueID then
 			return false, error_messages.unique_type_type_mismatch(a, b)
 		end
@@ -1902,10 +1791,6 @@ end
 
 do -- comes from tbl.@TypeOverride = "my name"
 	META:GetSet("TypeOverride", false--[[# as false | TBaseType]])
-
-	function META:SetTypeOverride(name--[[#: false | TBaseType]])
-		self.TypeOverride = name
-	end
 end
 
 function META:GetLuaType()
@@ -1932,14 +1817,12 @@ function META.New()--[[#: TTable]]
 		DerivedKey = false,
 		UniqueID = false,
 		Name = false,
-		Self = false,
 		literal_data_cache = {},
 		Contracts = {},
 		TypeOverride = false,
 		mutator = mutator.Hashed(),
 		string_metatable = false,
 		size = false,
-		disabled_unique_id = false,
 		co_func = false,
 		func = false,
 		ReferenceId = false,
