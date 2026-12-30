@@ -142,13 +142,6 @@ function positions.PositionToUnits(text--[[#: string]], position--[[#: {line = n
 	}
 end
 
-function positions.PositionToBytes(text--[[#: string]], position--[[#: {line = number, character = number}]])
-	return {
-		line = position.line,
-		character = positions.UnitToByte(text, position.line, position.character),
-	}
-end
-
 function positions.RangeToUnits(
 	text--[[#: string]],
 	range--[[#: {start = {line = number, character = number}, ["end"] = {line = number, character = number}}]]

@@ -1533,16 +1533,6 @@ do
 		}
 	end
 
-	function lsp.LogMessage(type--[[#: "error" | "warning" | "info" | "log"]], msg--[[#: string]])
-		lsp.Call{
-			method = "window/logMessage",
-			params = {
-				type = assert(MessageType[type]),
-				message = msg,
-			},
-		}
-	end
-
 	function lsp.PublishDecorations(path--[[#: string]])
 		local highlights = editor_helper:GetHighlightRanges(path)
 
