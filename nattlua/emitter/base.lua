@@ -1460,11 +1460,10 @@ return function()
 		end
 	end
 
-	function META:EmitTableExpressionValue(node--[[#: Nodes["sub_statement_table_expression_value"] ]])
-		self:EmitToken(node:GetToken("["))
-		self:EmitExpression(node.key_expression)
-		self:EmitToken(node:GetToken("]"))
-
+	-- the : number of {a: number = 1}
+	function META:EmitTableFieldType(
+		node--[[#: Nodes["sub_statement_table_expression_value"] | Nodes["sub_statement_table_key_value"] ]]
+	)
 		local colon = node:GetToken(":")
 
 		if colon then
@@ -1474,6 +1473,14 @@ return function()
 			self:EmitTypeExpression(assert(node.type_expression))
 			self:StopEmittingInvalidLuaCode(ok)
 		end
+	end
+
+	function META:EmitTableExpressionValue(node--[[#: Nodes["sub_statement_table_expression_value"] ]])
+		self:EmitToken(node:GetToken("["))
+		self:EmitExpression(node.key_expression)
+		self:EmitToken(node:GetToken("]"))
+
+		self:EmitTableFieldType(node)
 
 		local equal = node:GetToken("=")
 
@@ -1490,15 +1497,7 @@ return function()
 	function META:EmitTableKeyValue(node--[[#: Nodes["sub_statement_table_key_value"] ]])
 		self:EmitToken(node:GetToken("identifier"))
 
-		local colon = node:GetToken(":")
-
-		if colon then
-			local ok = self:StartEmittingInvalidLuaCode()
-			self:EmitToken(colon)
-			self:Whitespace(" ")
-			self:EmitTypeExpression(assert(node.type_expression))
-			self:StopEmittingInvalidLuaCode(ok)
-		end
+		self:EmitTableFieldType(node)
 
 		local equal = node:GetToken("=")
 
