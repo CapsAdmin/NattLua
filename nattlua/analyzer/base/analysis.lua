@@ -215,53 +215,33 @@ do
 
 			self.deferred_calls = {}
 
-			for i = #batch, 1, -1 do
-				local func = assert(batch[i])
+			-- the ones that say what they take are analyzed first
+			for pass = 1, 2 do
+				local explicit = pass == 1
 
-				if
-					func:IsExplicitInputSignature() and
-					(
-						not func:IsCalled() or
-						func:IsCalledQuietly()
-					)
-					and
-					not done[func] and
-					(
-						not only_code or
-						assert(func:GetFunctionBodyNode()):GetCode() == only_code
-					)
-				then
-					func:SetCalled(false)
-					widen_outside_assigned(self)
-					analysis.CrawlFunctionWithoutOrigin(self, func)
-					called_count = called_count + 1
-					done[func] = true
-					func:SetCalled(false)
-				end
-			end
+				for i = #batch, 1, -1 do
+					local func = assert(batch[i])
 
-			for i = #batch, 1, -1 do
-				local func = assert(batch[i])
-
-				if
-					not func:IsExplicitInputSignature() and
-					(
-						not func:IsCalled() or
-						func:IsCalledQuietly()
-					)
-					and
-					not done[func] and
-					(
-						not only_code or
-						assert(func:GetFunctionBodyNode()):GetCode() == only_code
-					)
-				then
-					func:SetCalled(false)
-					widen_outside_assigned(self)
-					analysis.CrawlFunctionWithoutOrigin(self, func)
-					called_count = called_count + 1
-					done[func] = true
-					func:SetCalled(false)
+					if
+						func:IsExplicitInputSignature() == explicit and
+						(
+							not func:IsCalled() or
+							func:IsCalledQuietly()
+						)
+						and
+						not done[func] and
+						(
+							not only_code or
+							assert(func:GetFunctionBodyNode()):GetCode() == only_code
+						)
+					then
+						func:SetCalled(false)
+						widen_outside_assigned(self)
+						analysis.CrawlFunctionWithoutOrigin(self, func)
+						called_count = called_count + 1
+						done[func] = true
+						func:SetCalled(false)
+					end
 				end
 			end
 		end
