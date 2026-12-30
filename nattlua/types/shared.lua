@@ -299,7 +299,7 @@ local function find_in_index(a--[[#: TTable]], key--[[#: TBaseType]])--[[#: fals
 
 			if index.Type ~= "table" or index == a then return false end
 
-			local found = index:FindKeyValWide(key, true)
+			local found = index:FindKeyValExact(key)
 
 			if found then return found end
 
@@ -307,7 +307,7 @@ local function find_in_index(a--[[#: TTable]], key--[[#: TBaseType]])--[[#: fals
 			local contract = index:GetContract()
 
 			if contract and contract.Type == "table" and contract ~= a then
-				return contract:FindKeyValWide(key, true) or false
+				return contract:FindKeyValExact(key) or false
 			end
 
 			return false
@@ -343,7 +343,7 @@ function shared.FindInCData(a--[[#: TTable]], key--[[#: TBaseType]])--[[#: false
 	if not T or T.Type ~= "table" or a:GetNullPointer() == true then return false end
 
 	local struct = key.Type == "string" and metatypes.GetPointedTo(T) or T
-	local found = struct:FindKeyValWide(key, true)
+	local found = struct:FindKeyValExact(key)
 
 	if found then return found end
 
@@ -353,7 +353,7 @@ function shared.FindInCData(a--[[#: TTable]], key--[[#: TBaseType]])--[[#: false
 
 	for _, keyval in ipairs(meta:GetData()) do
 		if keyval.key.Type == "string" and keyval.key:GetData() == "__index" then
-			return keyval.val.Type == "table" and keyval.val:FindKeyValWide(key, true) or false
+			return keyval.val.Type == "table" and keyval.val:FindKeyValExact(key) or false
 		end
 	end
 
@@ -730,7 +730,7 @@ function is_subset_of(
 
 				for _, bkeyval in ipairs(b:GetData()) do
 					if not bkeyval.val:CanBeNil() then
-						local _, reason = a:FindKeyValWide(bkeyval.key, true)
+						local _, reason = a:FindKeyValExact(bkeyval.key)
 						return false, error_messages.because(error_messages.subset(a, b), assert(reason))
 					end
 				end
@@ -744,7 +744,7 @@ function is_subset_of(
 				local bval = bkeyval.val
 
 				if bval.Type == "string" and bval:IsLiteral() and bkeyval.key.Type == "string" then
-					local akeyval = a:FindKeyValWide(bkeyval.key, true)
+					local akeyval = a:FindKeyValExact(bkeyval.key)
 					local aval = akeyval and akeyval.val
 
 					if aval and aval.Type == "string" and aval:IsLiteral() and aval:GetData() ~= bval:GetData() then
@@ -759,7 +759,7 @@ function is_subset_of(
 				if bkeyval.key:GetData() == "__may_be_null" then goto continue_field end
 
 				do
-					local akeyval, reason = a:FindKeyValWide(bkeyval.key, true)
+					local akeyval, reason = a:FindKeyValExact(bkeyval.key)
 
 					if not akeyval then akeyval = find_in_index(a, bkeyval.key) or akeyval end
 
