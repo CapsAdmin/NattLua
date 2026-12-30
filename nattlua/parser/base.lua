@@ -88,7 +88,6 @@ return function()
 				last_checkpoint_time = false,
 				dollar_signs = false--[[# as false | List<|Node|>]],
 				-- the values of the contexts are made when it is made, they are here for what it is
-				context_values = {},
 				context_ref = {},
 				context_value_parser_environment = {}--[[# as List<|"typesystem" | "runtime"|>]],
 				context_value_parser_environment_i = 0--[[# as number]],

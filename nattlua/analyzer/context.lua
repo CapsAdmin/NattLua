@@ -33,7 +33,6 @@ end
 -- the values of the analyzer are made when it is made, they are here for what it is
 return META.NewObject(
 	{
-		context_values = {},
 		context_ref = {},
 		context_value_analyzer = {}--[[# as List<|Analyzer|>]],
 		context_value_analyzer_i = 0--[[# as number]],

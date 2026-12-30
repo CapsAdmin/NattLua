@@ -439,7 +439,6 @@ function META.New(
 	dollar_signs_vars--[[#: Map<|DollarSign, TypeObject|>]]
 )
 	return META.NewObject{
-		context_values = {},
 		context_ref = {},
 		type_table = types,
 		vars_table = vars,
