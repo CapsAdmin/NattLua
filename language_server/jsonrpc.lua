@@ -32,7 +32,7 @@ local JSONRPC_ERRORS = {
 }
 
 -- the id of an error is null when it is not known which request it is the answer to
-local function error_response(id--[[#: nil | string]], code--[[#: number]], message--[[#: string]])
+local function error_response(id--[[#: nil | string | number]], code--[[#: number]], message--[[#: string]])
 	return {
 		jsonrpc = VERSION,
 		id = id == nil and json.null or id,

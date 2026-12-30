@@ -13,9 +13,7 @@ local callstack = require("nattlua.other.callstack")
 
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 
---[[#type TreeNode = {[number] = self | nil, value = any | nil, max_len = nil | number}]]
 --[[#type BinaryOperatorInfo = {op = string, left_priority = number, right_priority = number}]]
---[[#type CompiledTree = {tree = TreeNode, lookup = nil | Function}]]
 local META = class.CreateTemplate("syntax")
 --[[#type META.@Name = "Syntax"]]
 --[[#type META.@SelfArgument = {

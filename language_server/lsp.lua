@@ -13,6 +13,7 @@ local EditorHelper = require("language_server.editor_helper")
 --[[#local type LineRange = EditorHelper.LineRange]]
 local node_results = require("nattlua.analyzer.base.node_results")
 local parameter_inference = require("nattlua.analyzer.parameter_inference")
+--[[#local type Inference = parameter_inference.Inference]]
 local formating = require("nattlua.other.formating")
 local path = require("nattlua.other.path")
 local table_print = require("nattlua.other.table_print").print
@@ -657,7 +658,7 @@ lsp.methods["workspace/didChangeWatchedFiles"] = function(params--[[#: Params]])
 	end
 end
 -- the edit that writes the type of a parameter after it, a comment in a .lua file
-local function parameter_annotation_edit(path--[[#: string]], inference--[[#: any]])--[[#: {range = LspRange, newText = string}]]
+local function parameter_annotation_edit(path--[[#: string]], inference--[[#: Inference]])--[[#: {range = LspRange, newText = string}]]
 	local position = get_range(editor_helper:GetCode(path), inference.parameter:GetStartStop())["end"]
 	return {
 		range = {start = position, ["end"] = position},

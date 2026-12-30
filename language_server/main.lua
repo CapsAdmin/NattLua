@@ -129,7 +129,7 @@ local function decode_message(body--[[#: string]])--[[#: any]]
 	if ok then return rpc end
 end
 
-local function cancellation_response(id--[[#: any]])
+local function cancellation_response(id--[[#: string | number]])
 	return {
 		jsonrpc = "2.0",
 		id = id,
@@ -144,7 +144,7 @@ end
 --[[#local type Entry = {body = string | nil, rpc = any, idle = nil | boolean}]]
 local pending = {}--[[# as List<|Entry|>]]
 --[[#local type Job = {
-	id = any,
+	id = string | number | nil,
 	method = string,
 	body = string | nil,
 	started = number,
