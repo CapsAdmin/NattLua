@@ -70,6 +70,47 @@ local function is_narrower_value(analyzer--[[#: Analyzer]], val--[[#: TypeObject
 	return false
 end
 
+-- the value as the contract has it, the table to see through the contract when it is one that something else has too,
+-- and if it is narrower than the contract. The node is what gives the value, if there is one
+local function follow_contract(
+	analyzer--[[#: Analyzer]],
+	val--[[#: TypeObject]],
+	contract--[[#: TypeObject]],
+	node--[[#: Node | false | nil]]
+)--[[#: TypeObject, TTable | false, boolean]]
+	local lens = val.Type == "table" and
+		contract.Type == "table" and
+		node and
+		node.Type ~= "expression_table" and
+		val or
+		false
+	local narrower = is_narrower_value(analyzer, val, contract)
+
+	-- any, or something that can be any, is what the contract says it is
+	if
+		(
+			val.Type == "any" or
+			val.Type == "union" and
+			val:HasType("any")
+		) and
+		contract.Type ~= "any" and
+		not (
+			contract.Type == "union" and
+			contract:HasType("any")
+		)
+	then
+		val = type_values.NewValueOfType(analyzer, contract)
+	-- we copy the literalness of the contract so that
+	-- local a: number = 1
+	-- becomes
+	-- local a: number = number
+	elseif not lens and not narrower then
+		val = val:CopyLiteralness(contract)
+	end
+
+	return val, lens, narrower
+end
+
 -- type T = deferred declares T before what it is, which assigning T says. What was made with T before has the
 -- deferred, which is what it says from then on
 local function resolve_deferred(existing--[[#: TypeObject | false | nil]], val--[[#: TypeObject]])
@@ -336,35 +377,7 @@ return {
 						contract = contract:GetWithNumber(1) or contract
 					end
 
-					lens = val.Type == "table" and
-						contract.Type == "table" and
-						statement.right and
-						statement.right[left_pos] and
-						statement.right[left_pos].Type ~= "expression_table" and
-						val
-					narrower = is_narrower_value(self, val, contract)
-
-					-- any, or something that can be any, is what the contract says it is
-					if
-									(
-										val.Type == "any" or
-										val.Type == "union" and
-										val:HasType("any")
-									) and
-									contract.Type ~= "any" and
-									not (
-										contract.Type == "union" and
-										contract:HasType("any")
-									)
-								then
-						val = type_values.NewValueOfType(self, contract)
-					-- we copy the literalness of the contract so that
-					-- local a: number = 1
-					-- becomes
-					-- local a: number = number
-					elseif not lens and not narrower then
-						val = val:CopyLiteralness(contract)
-					end
+					val, lens, narrower = follow_contract(self, val, contract, statement.right and statement.right[left_pos])
 
 					if val.Type == "table" and contract.Type == "table" then
 						-- coerce any untyped functions based on contract
@@ -613,31 +626,8 @@ return {
 
 							if contract then
 								-- b = a where b is declared with a contract, b is the table that a is, seen through it
-								local lens = val.Type == "table" and
-									contract.Type == "table" and
-									statement.right and
-									statement.right[left_pos] and
-									statement.right[left_pos].Type ~= "expression_table" and
-									val
-								local narrower = is_narrower_value(self, val, contract)
-
-								-- any, or something that can be any, is what the contract says it is
-								if
-									(
-										val.Type == "any" or
-										val.Type == "union" and
-										val:HasType("any")
-									) and
-									contract.Type ~= "any" and
-									not (
-										contract.Type == "union" and
-										contract:HasType("any")
-									)
-								then
-									val = type_values.NewValueOfType(self, contract)
-								elseif not lens and not narrower then
-									val = val:CopyLiteralness(contract)
-								end
+								local lens, narrower
+								val, lens, narrower = follow_contract(self, val, contract, statement.right and statement.right[left_pos])
 
 								analyzer_state.PushCurrentExpression(self, exp_key)
 								error_handling.ErrorIfFalse(
