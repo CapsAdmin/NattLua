@@ -22,7 +22,7 @@ local math_huge = _G.math.huge
 
 local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
---[[#local type { TypeObject, CopyMap } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { TypeObject, CopyMap, TTable } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TBaseType = TypeObject]]
 --[[#type META.@Name = "TUnion"]]
@@ -171,12 +171,36 @@ local function add(self--[[#: TUnion]], obj--[[#: TBaseType]])
 	self.Data[#self.Data + 1] = obj
 end
 
+-- the literal string that a table has at the key, like the Type of a kind of node
+local function get_tag(tbl--[[#: TTable]], key--[[#: string]])--[[#: string | false]]
+	local keyval = tbl.literal_data_cache[key]
+	return keyval and keyval.val.Type == "string" and keyval.val.Hash or false
+end
+
 local function find_index(self--[[#: TUnion]], obj--[[#: TBaseType]])
 	local data = self.Data
 	local len = #data
+	-- most tables in a union are told apart by one key, which is cheaper to look at than whether they are Equal
+	local key = shared.GetTagHash()
+	local tag = false--[[# as string | false]]
+
+	if key and obj.Type == "table" and not obj:IsUnique() and not obj.Name then
+		local contract = obj:GetContract()
+
+		-- tables with the same name are Equal whatever is in them
+		if not contract or contract.Type ~= "table" or not contract.Name then
+			tag = get_tag(obj, key)
+		end
+	end
 
 	for i = 1, len do
 		local v = data[i]
+
+		if tag and key and v.Type == "table" then
+			local other = get_tag(v, key)
+
+			if other and other ~= tag then goto continue end
+		end
 
 		-- functions of other bodies are not the same, which is cheaper to tell than whether they are Equal
 		if
@@ -191,6 +215,8 @@ local function find_index(self--[[#: TUnion]], obj--[[#: TBaseType]])
 		then
 			return i
 		end
+
+		::continue::
 	end
 
 	return nil

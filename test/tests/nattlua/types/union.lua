@@ -96,6 +96,27 @@ test("adding numbers, strings and ranges to a union should not scan the union", 
 	assert(calls == 0, "shared.Equal was called " .. calls .. " times")
 end)
 
+test("tables that a key tells apart are only the same when they are equal or have the same name", function()
+	local function kind(name, value)
+		local tbl = Table()
+		tbl:Set(LString("kind"), LString(name))
+		tbl:Set(LString("value"), value)
+		return tbl
+	end
+
+	-- the key is the one that last told two tables apart
+	assert(not shared.IsSubsetOf(kind("a", Number()), kind("b", Number())))
+	equal(shared.GetTagHash(), LString("kind").Hash)
+	equal(Union({kind("a", Number()), kind("b", Number())}):GetCardinality(), 2)
+	equal(Union({kind("a", Number()), kind("b", Number()), kind("a", Number())}):GetCardinality(), 2)
+	equal(Union({kind("a", Number()), kind("a", String())}):GetCardinality(), 2)
+	local a, b = kind("a", Number()), kind("b", Number())
+	a:SetName(LString("T"))
+	b:SetName(LString("T"))
+	equal(Union({a, b}):GetCardinality(), 1)
+	equal(Union({a:NewInstance(), b:NewInstance()}):GetCardinality(), 1)
+end)
+
 test("a deferred member that is not resolved yet is a subset of a union that has it too", function()
 	local deferred = Deferred()
 	local a = Union({deferred, Nil()})

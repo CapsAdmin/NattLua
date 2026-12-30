@@ -379,6 +379,11 @@ end
 -- is most often what tells the next ones apart too, and when it is not they are compared as usual
 local tag_hash = false--[[# as false | string]]
 
+-- false until two tables were told apart
+function shared.GetTagHash()--[[#: false | string]]
+	return tag_hash
+end
+
 -- whether that key tells the tables, and what the first is a value of, apart. Most checks of tables are of two kinds of
 -- nodes, which this is a lot cheaper for than comparing them
 local function has_other_tag(a--[[#: TTable]], b--[[#: TTable]])--[[#: boolean]]
