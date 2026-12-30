@@ -705,7 +705,7 @@ local function call_body(self--[[#: Analyzer]], obj--[[#: TFunction]], input--[[
 
 					local ok, err = check_argument_against_contract(self, arg, contract, i)
 
-					if not ok then error_handling.Error(self, error_messages.argument(i, err)) end
+					if not ok then error_handling.Error(self, err) end
 
 					signature_override[i] = arg
 				elseif type_expression then

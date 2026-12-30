@@ -847,6 +847,16 @@ test("untyped parameters are not warned about when warn_untyped_arguments is fal
 	equal(#diagnostics, 0)
 end)
 
+test("what is wrong with the value of a ref parameter names the argument once", function()
+	equal(
+		only([=[
+		local function f(x: ref number) end
+		f("a")
+	]=]).msg,
+		"argument #1: \"a\" does not match number"
+	)
+end)
+
 test("a callback that gets its parameter types from where it is passed is not warned about", function()
 	local diagnostics = diagnose[=[
 		local function apply(f: function=(number)>(number), n: number)
