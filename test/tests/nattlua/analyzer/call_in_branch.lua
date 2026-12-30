@@ -153,3 +153,15 @@ analyze[[
 
     attest.equal(t.i, _ as number | 5)
 ]]
+analyze[[
+    -- a function without a return that is called in a branch that might not be run still returns nothing
+    local str: string
+    local x: boolean
+
+    if x then
+        local count = 0
+        str:gsub("a", function(s) count = count + 1 end)
+        local function f() local y = 1 end
+        attest.equal(f(), nil)
+    end
+]]

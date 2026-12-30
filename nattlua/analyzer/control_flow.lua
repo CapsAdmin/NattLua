@@ -674,16 +674,6 @@ function control_flow.IsMaybeReachable(self--[[#: Analyzer]])
 		end
 	end
 
-	for _, frame in ipairs(call_stack.GetCallStack(self)) do
-		local parent_scope = frame.scope
-
-		if parent_scope.uncertain_function_return then return true end
-
-		if not parent_scope:IsCertain() and parent_scope:IsCertainFromScope(scope) then
-			return false
-		end
-	end
-
 	return true
 end
 
