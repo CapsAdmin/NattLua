@@ -13,13 +13,8 @@ local stringx = require("nattlua.other.string")
 local ansi = require("nattlua.other.ansi")
 local formating = {}
 -- set by the functions below, the code that uses them can run between the calls
-local is_plain = false--[[# as boolean]]
 local is_markdown = false--[[# as boolean]]
 local is_color = ansi.is_supported()--[[# as boolean]]
-
-function formating.SetPlain(b--[[#: boolean]])
-	is_plain = b
-end
 
 function formating.SetMarkdown(b--[[#: boolean]])
 	is_markdown = b
@@ -61,8 +56,6 @@ local select = _G.select
 
 function formating.QuoteToken(str--[[#: string]])--[[#: string]]
 	if is_markdown then return "`" .. str .. "`" end
-
-	if is_plain then return "'" .. str .. "'" end
 
 	return "❲" .. str .. "❳"
 end
@@ -861,7 +854,7 @@ function formating.BuildSourceCodePointMessage2(
 	end
 
 	-- ── Color + Unicode post-processing ──────────────────────────────────────
-	if is_color and not is_markdown and not is_plain then
+	if is_color and not is_markdown then
 		local sev_color = ansi.severity_color(config.severity)
 		local border_color = sev_color
 		local spans = get_highlight_spans(d.local_str)

@@ -62,28 +62,6 @@ local function parse_args(args--[[#: List<|string|>]], allowed_options--[[#: Lis
 	return parsed_args, options
 end
 
-local function get_compiler_config(config--[[#: AnyTable]])
-	local compiler_config = {}
-
-	for k, v in pairs(config.lexer) do
-		compiler_config[k] = v
-	end
-
-	for k, v in pairs(config.parser) do
-		compiler_config[k] = v
-	end
-
-	for k, v in pairs(config.analyzer) do
-		compiler_config[k] = v
-	end
-
-	for k, v in pairs(config.emitter) do
-		compiler_config[k] = v
-	end
-
-	return compiler_config
-end
-
 local config = {}
 config.analyzer = {
 	inline_require = true,

@@ -56,8 +56,4 @@ end
 
 colors.SetEnabled = colors.set_enabled
 
-function colors.IsEnabled()
-	return use_colors
-end
-
 return colors
