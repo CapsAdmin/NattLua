@@ -166,7 +166,7 @@ local META = class.CreateTemplate("analyzer")
 }]]
 --[[#type Analyzer = META.@SelfArgument]]
 --[[#type META.Analyzer = Analyzer]]
---[[#type META.@SelfArgument.OnDiagnostic = false | function=(META.Analyzer, Code | nil, string, string, number, number, Node | nil, number | nil)>()]]
+--[[#type META.@SelfArgument.OnDiagnostic = false | function=(META.Analyzer, Code | nil, string, "warning" | "error" | "fatal", number, number, Node | nil, number | nil)>()]]
 --[[#type META.ScopeHelper = ScopeHelper]]
 --[[#type META.CurrentTypeKind = CurrentTypeKind]]
 --[[#type META.ExpectedDiagnostic = ExpectedDiagnostic]]

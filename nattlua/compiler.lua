@@ -63,6 +63,18 @@ local NATTLUA_MARKDOWN_OUTPUT = _G.NATTLUA_MARKDOWN_OUTPUT--[[# as boolean | nil
 	errors = List<|string|>,
 	-- what follows the first syntax error is mostly caused by it
 	reported_syntax_error = boolean,
+	-- what is wrong with the code is told to this, which is replaced to do something else with it than to print it
+	OnDiagnostic = function=(
+		self,
+		Code | nil,
+		string,
+		"warning" | "error" | "fatal",
+		number,
+		number,
+		Node | nil,
+		number | nil,
+		...any
+	)>(),
 }]]
 --[[#type Compiler = META.@SelfArgument]]
 --[[#type META.Compiler = Compiler]]
@@ -201,7 +213,7 @@ function META:OnDiagnostic(
 end
 
 -- what was thrown is returned as it is when there is nothing to add to it, so it is not always a string
-local traceback = function(self--[[#: META.@SelfArgument]], obj--[[#: any]], msg--[[#: any]])--[[#: any]]
+local traceback = function(self--[[#: META.@SelfArgument]], msg--[[#: any]])--[[#: any]]
 	if self.debug or (_G.TEST--[[# as boolean | nil]]) or NATTLUA_MARKDOWN_OUTPUT then
 		local ret = {
 			xpcall(function()
@@ -241,7 +253,7 @@ function META:Lex()
 	local ok, tokens = xpcall(function()--[[#: List<|Token|>]]
 		return lexer:GetTokens()
 	end, function(msg--[[#: any]])
-		return traceback(self, lexer, msg)
+		return traceback(self, msg)
 	end)
 
 	if not ok then return nil, tokens end
@@ -268,7 +280,7 @@ function META:Parse()
 	local ok, res = xpcall(function()
 		return parser:ParseRootNode()
 	end, function(msg--[[#: any]])
-		return traceback(self, parser, msg)
+		return traceback(self, msg)
 	end)
 
 	if not ok then return nil, res end
@@ -322,7 +334,7 @@ function META:Analyze(analyzer--[[#: Analyzer | nil]], ...--[[#: ...any]])
 
 		return res
 	end, function(msg--[[#: any]])
-		return traceback(self, analyzer, msg) .. "\n" .. callstack.traceback(nil, 2)
+		return traceback(self, msg) .. "\n" .. callstack.traceback(nil, 2)
 	end)
 	self.AnalyzedResult = res
 
@@ -402,6 +414,7 @@ function META.New(
 			is_base_environment = false--[[# as boolean]],
 			errors = {},
 			reported_syntax_error = false--[[# as boolean]],
+			OnDiagnostic = META.OnDiagnostic,
 		},
 		true
 	)

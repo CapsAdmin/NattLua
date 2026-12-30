@@ -1,4 +1,9 @@
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+
+--[[#local type { Code } = import<|"~/nattlua/code.lua"|>]]
+
+--[[#local type { Compiler } = import("~/nattlua/analyzer/forward.lua")]]
+
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local Compiler = require("nattlua.compiler")
 local fs = require("nattlua.other.fs")
@@ -162,7 +167,7 @@ config.commands["check"] = {
 			config = copy_and_deep_merge(config, config.entry_point_config)
 		end
 
-		local cmp = {}--[[# as List<|any|>]]
+		local cmp = {}--[[# as List<|Compiler|>]]
 		local entry_point = nil
 
 		if options["show-severity"] then config.analyzer.show_severity = true end
@@ -193,9 +198,8 @@ config.commands["check"] = {
 
 		for _, cmp in ipairs(cmp) do
 			if options["error-only"] then
-				-- what the compiler has as OnDiagnostic
-				local original_OnDiagnostic = cmp.OnDiagnostic--[[# as function=(any, any, string, string, number, number, Node | nil, number | nil)>(nil)]]
-				cmp.OnDiagnostic = function(self--[[#: any]], code--[[#: any]], msg--[[#: string]], severity--[[#: string]], start--[[#: number]], stop--[[#: number]], node--[[#: Node]], level--[[#: number]])
+				local original_OnDiagnostic = cmp.OnDiagnostic
+				cmp.OnDiagnostic = function(self--[[#: Compiler]], code--[[#: Code | nil]], msg--[[#: string]], severity--[[#: "warning" | "error" | "fatal"]], start--[[#: number]], stop--[[#: number]], node--[[#: Node | nil]], level--[[#: number | nil]])
 					if severity == "error" or severity == "fatal" then
 						return original_OnDiagnostic(self, code, msg, severity, start, stop, node, level)
 					end

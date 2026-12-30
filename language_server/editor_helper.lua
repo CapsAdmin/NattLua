@@ -936,7 +936,7 @@ function META:CompileFile(
 		_--[[#: Compiler]],
 		code--[[#: Code]],
 		msg--[[#: string]],
-		severity--[[#: string]],
+		severity--[[#: "warning" | "error" | "fatal"]],
 		start--[[#: number]],
 		stop--[[#: number]],
 		node--[[#: Node | nil]],
