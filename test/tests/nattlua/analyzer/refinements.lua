@@ -571,7 +571,7 @@ test("some of the tables of a union are narrower than all of them, also when the
 		local all = _ as {a = number | nil} | {}
 	]]
 	local all = variables.GetLocalOrGlobalValue(analyzer, LString("all"))
-	local relation = require("nattlua.analyzer.narrowing").Relation
+	local relation = require("nattlua.analyzer.refinement").Relation
 	equal(relation(all, all:GetData()[1]), "new narrower")
 	equal(relation(all, all), "same")
 end)

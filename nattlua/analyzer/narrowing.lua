@@ -14,7 +14,6 @@ local next = _G.next
 local table_insert = _G.table.insert
 local pcall = _G.pcall
 local setmetatable = _G.setmetatable
-local rawset = _G.rawset
 local BinaryInner = require("nattlua.analyzer.operators.binary").BinaryInner
 local variables = require("nattlua.analyzer.base.variables")
 local node_results = require("nattlua.analyzer.base.node_results")
@@ -26,6 +25,13 @@ local LString = require("nattlua.types.string").LString
 local Union = require("nattlua.types.union").Union
 local Nil = require("nattlua.types.symbol").Nil
 local members = refinement.Members
+
+local function add_to(lists--[[#: Map<|any, List<|any|>|>]], key--[[#: any]], value--[[#: any]])
+	local list = lists[key]
+
+	if list then table_insert(list, value) else lists[key] = {value} end
+end
+
 -- what is read of a refinement that says nothing, which is not written to
 local nothing = refinement.New()
 local LNumber = require("nattlua.types.number").LNumber
@@ -68,7 +74,7 @@ META.__index = META
 	branches = List<|Branch|>,
 	-- what the conditions that were worked out say when all of them are false
 	env = Refinement,
-	assigned = false | Map<|string, {upvalue = TUpvalue, value = TypeObject | false, facts = false | List<|Fact|>}|>,
+	assigned = false | Map<|string, {upvalue = TUpvalue, value = TypeObject, facts = false | List<|Fact|>}|>,
 	-- the loop that a branch left with a break or a continue, what is known after the if is not known after it
 	left_loop = nil | LexicalScope,
 }]]
@@ -93,8 +99,8 @@ META.__index = META
 --[[#type Narrowing = META.@SelfArgument]]
 
 -- what the variable is to the analyzer where it is read
-local function read_variable(upvalue--[[#: TUpvalue]], scope--[[#: LexicalScope]])--[[#: TypeObject | nil]]
-	return upvalue.mutator:Resolve(scope, upvalue) or upvalue:GetValue() or nil
+local function read_variable(upvalue--[[#: TUpvalue]], scope--[[#: LexicalScope]])--[[#: TypeObject]]
+	return upvalue.mutator:Resolve(scope, upvalue) or upvalue:GetValue()
 end
 
 -- the fields of the table are what an __index function of the typesystem gives (cdata), a field that is written is
@@ -147,18 +153,18 @@ end
 local Context = {}
 Context.__index = Context
 
-function Context.variable(self--[[#: Context]], upvalue--[[#: Root]])--[[#: TypeObject | nil]]
+function Context.variable(self--[[#: Context]], upvalue--[[#: Root]])--[[#: TypeObject]]
 	-- the root of the path of a global is the table of the environment
 	if upvalue.Type == "table" then return upvalue end
 
 	local val = self.variables[upvalue]
 
-	if val == nil then
-		val = read_variable(upvalue, self.scope) or false
+	if not val then
+		val = read_variable(upvalue, self.scope)
 		self.variables[upvalue] = val
 	end
 
-	return val or nil
+	return val
 end
 
 function Context.field(self--[[#: Context]], tbl--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: TypeObject | nil]]
@@ -220,161 +226,6 @@ local function context_of(analyzer--[[#: Analyzer]], conditions--[[#: List<|Node
 
 	return ctx
 end
-
--- a union that has no values, also when its members are unions that have none
-local function is_empty(obj--[[#: TypeObject]])--[[#: boolean]]
-	if obj.Type ~= "union" then return false end
-
-	for _, member in ipairs(obj:GetData()) do
-		if not is_empty(member) then return false end
-	end
-
-	return true
-end
-
-local function has_any(obj--[[#: TypeObject]])--[[#: boolean]]
-	for _, member in ipairs(members(obj)) do
-		if member.Type == "any" then return true end
-	end
-
-	return false
-end
-
--- how many of the values are false or nil
-local function falsy_members(obj--[[#: TypeObject]])--[[#: number]]
-	local count = 0
-
-	for _, member in ipairs(members(obj)) do
-		if member.Type == "symbol" and member:IsFalsy() then count = count + 1 end
-	end
-
-	return count
-end
-
--- tables that refer to themselves can be subsets of each other by their structure, and any is a subset of all of them,
--- which of them a value is is what tells them apart: the values of new are some of the members of old
-local function fewer_tables(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#: boolean]]
-	local old_tables = {}
-	local old_count = 0
-
-	local old_has_any = false
-
-	for _, member in ipairs(members(old)) do
-		old_tables[member] = true
-		old_count = old_count + 1
-
-		if member.Type == "any" then old_has_any = true end
-	end
-
-	local new_count = 0
-
-	for _, member in ipairs(members(new)) do
-		if not old_tables[member] and not (member.Type == "any" and old_has_any) then
-			return false
-		end
-
-		new_count = new_count + 1
-	end
-
-	return new_count < old_count
-end
-
--- the number of values that are known to be or not to be a NULL pointer
-local function null_pointers(obj--[[#: TypeObject]])--[[#: number]]
-	local count = 0
-
-	for _, member in ipairs(members(obj)) do
-		if member.Type == "table" and member:GetNullPointer() ~= nil then count = count + 1 end
-	end
-
-	return count
-end
-
--- a table is a subset of one with more fields that can be nil and the other way around, the one that has fields the
--- other does not is what the other is known to be
-local function table_more_fields(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#: boolean]]
-	if old.Type ~= "table" or new.Type ~= "table" then return false end
-
-	-- what a table of a declared type has is what the type says, a guard sees the same table as another type
-	local old_contract, new_contract = old:GetContract(), new:GetContract()
-
-	if old_contract and old_contract.Type == "table" then old = old_contract end
-
-	if new_contract and new_contract.Type == "table" then new = new_contract end
-
-	for _, keyval in ipairs(old:GetData()) do
-		if not new:FindKeyValExact(keyval.key) then return false end
-	end
-
-	for _, keyval in ipairs(new:GetData()) do
-		if not old:FindKeyValExact(keyval.key) then return true end
-	end
-
-	return false
-end
-
-local function has_member(list--[[#: List<|TypeObject|>]], obj--[[#: TypeObject]])--[[#: boolean]]
-	for _, member in ipairs(list) do
-		if member == obj then return true end
-	end
-
-	return false
-end
-
--- of unions, a member of new with more fields than a member of old that it replaced
-local function more_fields(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#: boolean]]
-	if old.Type ~= "union" and new.Type ~= "union" then return table_more_fields(old, new) end
-
-	local old_members, new_members = members(old), members(new)
-
-	for _, n in ipairs(new_members) do
-		if not has_member(old_members, n) then
-			for _, o in ipairs(old_members) do
-				if not has_member(new_members, o) and table_more_fields(o, n) then return true end
-			end
-		end
-	end
-
-	return false
-end
-
-local function relation(old--[[#: TypeObject | nil]], new--[[#: TypeObject | nil]])--[[#: string]]
-	if not old or not new then return "unknown" end
-
-	if is_empty(old) and is_empty(new) then return "same" end
-
-	local new_in_old = shared.IsValueSubsetOf(new, old)
-	local old_in_new = shared.IsValueSubsetOf(old, new)
-
-	if new_in_old and old_in_new then
-		-- any is a subset of everything and everything of it, but false | any is not any when it is known not to be false,
-		-- and any is not what it is known to be
-		if falsy_members(old) > falsy_members(new) then return "new narrower" end
-
-		if has_any(old) and not has_any(new) then return "new narrower" end
-
-		-- some of the tables, which their structure can make look like all of them ({} and {a = nil | number})
-		if fewer_tables(old, new) then return "new narrower" end
-
-		-- a pointer that is known to be NULL or not to be is the pointer that could be either
-		if null_pointers(old) < null_pointers(new) then return "new narrower" end
-
-		if more_fields(old, new) then return "new narrower" end
-
-		if more_fields(new, old) then return "old narrower" end
-
-		return "same"
-	end
-
-	if new_in_old then return "new narrower" end
-
-	if old_in_new then return "old narrower" end
-
-	return "different"
-end
-
--- how what a path is known to be compares with what it is
-META.Relation = relation
 
 function META.New()
 	return setmetatable(
@@ -446,7 +297,7 @@ function META:BeginIf(analyzer--[[#: Analyzer]], statement--[[#: Nodes["statemen
 				local facts = self.facts[upvalue]
 				assigned[name] = {
 					upvalue = upvalue,
-					value = read_variable(upvalue, scope) or false,
+					value = read_variable(upvalue, scope),
 					facts = facts and tablex.copy(facts) or false,
 				}
 			end
@@ -472,7 +323,7 @@ end
 -- is compared in them are known
 local function refine_branches(analyzer--[[#: Analyzer]], state--[[#: IfState]], count--[[#: number]])
 	for i = #state.branches + 1, count do
-		local when_true, when_false = refinement.Refine(analyzer, state.ctx, assert(state.statement.expressions[i]), state.env)
+		local when_true, when_false = refinement.Refine(state.ctx, assert(state.statement.expressions[i]), state.env)
 		state.branches[i] = {env = when_true}
 		state.env = when_false
 	end
@@ -500,23 +351,7 @@ local function copy_member(member--[[#: TTable]], after--[[#: boolean]])--[[#: b
 	return member:IsClassType() or after and member:GetAnalyzerEnvironment() ~= "runtime"
 end
 
-local function path_depth(path--[[#: Path]])--[[#: number]]
-	local depth = 0
-
-	while path.parent do
-		depth = depth + 1
-		path = path.parent
-	end
-
-	return depth
-end
-
--- the deepest last, which is the one that is taken off the list
-local function by_depth_of_path(a--[[#: Path]], b--[[#: Path]])
-	return path_depth(a) < path_depth(b)
-end
-
-local function by_depth(a--[[#: {depth = number, path = Path, obj = TypeObject}]], b--[[#: {depth = number, path = Path, obj = TypeObject}]])
+local function by_depth(a--[[#: Path]], b--[[#: Path]])
 	return a.depth < b.depth
 end
 
@@ -538,23 +373,116 @@ local function like_value_of_type(own--[[#: TypeObject]], own_type--[[#: TypeObj
 	return nil
 end
 
--- what a variable is after an if that left the scope. One from outside of the function is only that until the function
--- is over, see RemovePersistentNarrowing. What is made in the function can still read its own variables after that
-local function narrow_after(
+local function write_variable(
 	analyzer--[[#: Analyzer]],
-	upvalue--[[#: TUpvalue]],
+	state--[[#: {ctx = Context, left_loop = nil | LexicalScope}]],
+	path--[[#: Path]],
 	obj--[[#: TypeObject]],
-	left_loop--[[#: nil | LexicalScope]]
+	after--[[#: boolean]]
 )
+	-- the root of a global is what it was, it is not written
+	local upvalue = path.upvalue--[[# as TUpvalue]]
+
+	if not after then
+		mutator_helpers.MutateUpvalue(analyzer, upvalue, obj, true)
+		return
+	end
+
+	-- one from outside of the function is only what it is after an if that left the scope until the function is over, see
+	-- RemovePersistentNarrowing. What is made in the function can still read its own variables after that
 	local scope = scopes.GetScope(analyzer)
 	local function_scope = scope:GetNearestFunctionScope()
 	local from_outside = not function_scope:Contains(upvalue:GetScope())
-	mutator_helpers.MutateUpvalue(analyzer, upvalue, obj, false, true, nil, from_outside, left_loop)
+	mutator_helpers.MutateUpvalue(analyzer, upvalue, obj, false, true, nil, from_outside, state.left_loop)
 
 	if from_outside then
 		function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
 		table_insert(function_scope.persistent_narrowing, {obj = upvalue, scope = scope})
 	end
+end
+
+-- after the if, a field of a table that is a type (a parameter of a declared type) is narrowed on a copy of it, which the
+-- variable is narrowed to: the type is what other values of it are too. Gives whether it is a copy
+local function write_field(
+	analyzer--[[#: Analyzer]],
+	member--[[#: TTable]],
+	path--[[#: Path]],
+	value--[[#: TypeObject]],
+	after--[[#: boolean]],
+	copies--[[#: Map<|TypeObject, TTable|>]]
+)--[[#: boolean]]
+	local key = path.key--[[# as TypeObject]]
+
+	if not copy_member(member, after) or (path.parent--[[# as Path]]).global then
+		mutator_helpers.MutateTable(analyzer, member, key, value, true)
+		return false
+	end
+
+	local copy = copies[member]
+
+	if not copy then
+		copy = member:ShallowCopy()
+		copies[member] = copy
+	end
+
+	-- the field is what it is narrowed to from the start, what was written to it before is what it is narrowed from. Its
+	-- type is still the one of the table, which what is written to it is checked with
+	copy.mutator:Restart(
+		assert(path.hash),
+		{
+			scope = assert(scopes.GetScope(analyzer):GetRoot()),
+			value = value,
+			key = key,
+			initial = true,
+		}
+	)
+	return true
+end
+
+-- the values of field that are what the path is narrowed to
+local function narrow_field(field--[[#: TypeObject]], obj--[[#: TypeObject]])--[[#: TypeObject]]
+	-- a field that is any among others, like nil | any, is what it is narrowed to
+	if refinement.HasType(field, "any") then return obj end
+
+	local values = members(obj)
+	-- an any among them comes from another table whose field is any, and any value is like it. It says nothing of the
+	-- values here, unless it is all there is
+	local known = {}--[[# as List<|TypeObject|>]]
+
+	for _, value in ipairs(values) do
+		if value.Type ~= "any" then table_insert(known, value) end
+	end
+
+	if known[1] then values = known end
+
+	local kept = Union()
+
+	for _, own in ipairs(members(field)) do
+		-- the same table is often in both, and comparing it with the others before it is most of the work
+		if refinement.HasMember(values, own) then
+			kept:AddType(own)
+		else
+			-- a value of a type is like a value of the same type, and seldom like the others, which are many in a union of
+			-- the kinds of a class
+			local own_type = own.Type == "table" and own:GetContract()
+			local value = own_type and like_value_of_type(own, own_type, values)
+
+			if not value then
+				for _, v in ipairs(values) do
+					if shared.IsValueSubsetOf(own, v) or shared.IsValueSubsetOf(v, own) then
+						value = v
+
+						break
+					end
+				end
+			end
+
+			-- string narrowed to "a" is "a"
+			if value then kept:AddType(shared.IsValueSubsetOf(own, value) and own or value) end
+		end
+	end
+
+	return kept:Simplify()
 end
 
 -- what the refinement says of the paths it has is written over what they are. A field is written to each
@@ -570,68 +498,38 @@ local function apply(
 	-- what can't be run is not given values, the analyzer decides on its own whether it runs it
 	if env.unreachable then return end
 
+	local ctx = state.ctx
+	local scope = scopes.GetScope(analyzer)
+	local old_ctx = context_at(analyzer, scope)
 	local paths = {}
-	local old_ctx = context_at(analyzer, scopes.GetScope(analyzer))
 
 	for path, obj in pairs(env.paths) do
-		local depth = 0
-		local root = path
-		-- the field of the root that the path is in
-		local first = path
+		-- what the path already is is not written again, and in an expression a wider type is not written over it.
+		-- A path that can't be anything is not written, the analyzer decides on its own whether the code is run
+		if not skip[path.variable] and not refinement.IsEmpty(obj) then
+			local relation = refinement.Relation(refinement.TypeOf(old_ctx, nothing, path), obj)
 
-		while root.parent do
-			depth = depth + 1
-			first = root
-			root = root.parent
-		end
-
-		-- what the path already is is not written again
-		-- a path that can't be anything is not written, the analyzer decides on its own whether the code is run. In an
-		-- expression a wider type is not written over what the path is
-		local old_obj = refinement.TypeOf(old_ctx, nothing, path)
-		local rel = relation(old_obj, obj)
-
-		-- a global that a branch assigns is what the path is from the environment
-		local skip_name = root.global and first.name or root.name
-
-		if
-			not skip[skip_name] and
-			not is_empty(obj) and
-			rel ~= "same" and
-			not (expression and rel == "old narrower")
-		then
-			table_insert(paths, {path = path, depth = depth, obj = obj})
+			if relation ~= "same" and not (expression and relation == "old narrower") then
+				table_insert(paths, path)
+			end
 		end
 	end
 
 	-- a table is narrowed before its fields, which are written to the tables it is narrowed to
 	table.sort(paths, by_depth)
-	-- after the if, a field of a table that is a type (a parameter of a declared type) is narrowed on a copy of it,
-	-- which the variable is narrowed to: the type is what other values of it are too
-	local copies = false--[[# as false | Map<|TypeObject, TTable|>]]
-	local copied_roots = false--[[# as false | List<|Path|>]]
+	local copies = {}--[[# as Map<|TypeObject, TTable|>]]
+	-- the paths that have copies among their tables
+	local copied = {}--[[# as List<|Path|>]]
 
-	for _, entry in ipairs(paths) do
-		local path = entry.path
-		local obj = entry.obj
+	for _, path in ipairs(paths) do
+		local obj, parent = assert(env.paths[path]), path.parent
 
-		if not path.parent then
-			-- the root of a global is not a path of its own in a refinement
-			local upvalue = path.upvalue--[[# as TUpvalue]]
-
-			if obj.Type == "union" then obj = obj:Copy() end
-
-			if after then
-				narrow_after(analyzer, upvalue, obj, state.left_loop)
-			else
-				mutator_helpers.MutateUpvalue(analyzer, upvalue, obj, true)
-			end
+		if not parent then
+			write_variable(analyzer, state, path, obj.Type == "union" and obj:Copy() or obj, after)
 		else
-			local parent = refinement.TypeOf(state.ctx, env, path.parent)
 			local key = path.key--[[# as TypeObject]]
-			local scope = scopes.GetScope(analyzer)
 
-			for _, member in ipairs(parent and (members(parent)) or {}) do
+			for _, member in ipairs(members(refinement.TypeOf(ctx, env, parent))) do
 				-- a field that is found in the __index of the metatable, like a method, is not one of the table
 				if
 					member.Type == "table" and
@@ -641,100 +539,16 @@ local function apply(
 						typed_index(member)
 					)
 				then
-					local field = state.ctx:field(member, key)
+					local field = ctx:field(member, key)
 
 					-- what is not known of this table or is any to it is not what the field is said to be of the others,
 					-- like the Type of a class that is read in its own file
-					if not field or field.Type == "any" then goto next_member end
-
-					-- the values the field of this table has that are what the path is narrowed to, a value of another table
-					-- that is like one of them is not one of its
-					local kept = Union()
-
-					-- a field that is any among others, like nil | any, is what it is narrowed to
-					if has_any(field) then
-						kept = obj
-					else
-						local values = members(obj)
-						-- an any among them comes from another table whose field is any, and any value is like it. It says
-						-- nothing of the values here, unless it is all there is
-						local known = {}--[[# as List<|TypeObject|>]]
-
-						for _, value in ipairs(values) do
-							if value.Type ~= "any" then table_insert(known, value) end
+					if field and field.Type ~= "any" then
+						if write_field(analyzer, member, path, narrow_field(field, obj), after, copies) then
+							table_insert(copied, parent)
 						end
-
-						if known[1] then values = known end
-
-						for _, own in ipairs(members(field)) do
-							local found = false
-
-							-- the same table is often in both, and comparing it with the others before it is most of the work
-							for _, value in ipairs(values) do
-								if own == value then
-									found = true
-
-									break
-								end
-							end
-
-							if found then
-								kept:AddType(own)
-							else
-								-- a value of a type is like a value of the same type, and seldom like the others, which
-								-- are many in a union of the kinds of a class
-								local own_type = own.Type == "table" and own:GetContract()
-								local value = own_type and like_value_of_type(own, own_type, values)
-
-								if not value then
-									for _, v in ipairs(values) do
-										if shared.IsValueSubsetOf(own, v) or shared.IsValueSubsetOf(v, own) then
-											value = v
-
-											break
-										end
-									end
-								end
-
-								if value then
-									-- string narrowed to "a" is "a"
-									kept:AddType(shared.IsValueSubsetOf(own, value) and own or value)
-								end
-							end
-						end
-
-						kept = kept:Simplify()
 					end
-
-					if copy_member(member, after) and not path.parent.global then
-						copies = copies or {}
-						local copy = copies[member]
-
-						if not copy then
-							copy = member:ShallowCopy()
-							copies[member] = copy
-						end
-
-						-- the field is what it is narrowed to from the start, what was written to it before is what it is
-						-- narrowed from. Its type is still the one of the table, which what is written to it is checked with
-						copy.mutator:Restart(
-							assert(key:GetHashForMutationTracking()),
-							{
-								scope = assert(scopes.GetScope(analyzer):GetRoot()),
-								value = kept,
-								key = key,
-								initial = true,
-							}
-						)
-						copied_roots = copied_roots or {}
-						table_insert(copied_roots, path.parent)
-					else
-						mutator_helpers.MutateTable(analyzer, member, key, kept, true)
-					end
-
 				end
-
-				::next_member::
 			end
 		end
 	end
@@ -743,60 +557,30 @@ local function apply(
 	-- when the path is not a variable, so the copies are copied up to the variable
 	local done = {}
 
-	while copied_roots and #copied_roots > 0 do
-		table.sort(copied_roots, by_depth_of_path)
-		local root = assert(table.remove(copied_roots))
+	while copied[1] do
+		table.sort(copied, by_depth)
+		local path = assert(table.remove(copied))
 
-		if not done[root] then
-			done[root] = true
-			local obj = refinement.TypeOf(state.ctx, env, root)
+		if not done[path] then
+			done[path] = true
+			local parent = path.parent
+			local narrowed = Union()
 
-			if obj then
-				local narrowed = Union()
+			for _, member in ipairs(members(refinement.TypeOf(ctx, env, path))) do
+				narrowed:AddType(copies[member] or member)
+			end
 
-				for _, member in ipairs(members(obj)) do
-					narrowed:AddType(copies and copies[member] or member)
-				end
+			narrowed = narrowed:Simplify()
 
-				narrowed = narrowed:Simplify()
+			if not parent then
+				write_variable(analyzer, state, path, narrowed, after)
+			else
+				local key = path.key--[[# as TypeObject]]
 
-				if not root.parent then
-					-- the root of a global is a table, which is not copied (see copy_member)
-					local upvalue = root.upvalue--[[# as TUpvalue]]
-
-					if after then
-						narrow_after(analyzer, upvalue, narrowed, state.left_loop)
-					else
-						mutator_helpers.MutateUpvalue(analyzer, upvalue, narrowed, true)
-					end
-				else
-					local above = refinement.TypeOf(state.ctx, env, root.parent)
-					local key = root.key--[[# as TypeObject]]
-
-					for _, member in ipairs(above and members(above) or {}) do
-						if member.Type == "table" and (member:Get(key) or member:GetMutatedValue(key, scopes.GetScope(analyzer))) then
-							if copy_member(member, after) and not root.parent.global then
-								copies = copies or {}
-								local copy = copies[member]
-
-								if not copy then
-									copy = member:ShallowCopy()
-									copies[member] = copy
-								end
-
-								copy.mutator:Restart(
-									assert(key:GetHashForMutationTracking()),
-									{
-										scope = assert(scopes.GetScope(analyzer):GetRoot()),
-										value = narrowed,
-										key = key,
-										initial = true,
-									}
-								)
-								table_insert(copied_roots, root.parent)
-							else
-								mutator_helpers.MutateTable(analyzer, member, key, narrowed, true)
-							end
+				for _, member in ipairs(members(refinement.TypeOf(ctx, env, parent))) do
+					if member.Type == "table" and (member:Get(key) or member:GetMutatedValue(key, scope)) then
+						if write_field(analyzer, member, path, narrowed, after, copies) then
+							table_insert(copied, parent)
 						end
 					end
 				end
@@ -817,11 +601,10 @@ local function refined_values(ctx--[[#: Context]], env--[[#: Refinement]])--[[#:
 			local upvalue = path.upvalue--[[# as TUpvalue]]
 			refined_variables[upvalue] = {value = obj, write_count = upvalue.write_count}
 		else
-			local parent = refinement.TypeOf(ctx, env, path.parent)
-			local hash = (path.key--[[# as TypeObject]]):GetHashForMutationTracking()
+			local hash = assert(path.hash)
 
-			for _, member in ipairs(parent and (members(parent)) or {}) do
-				if member.Type == "table" and hash ~= nil then
+			for _, member in ipairs(members(refinement.TypeOf(ctx, env, path.parent))) do
+				if member.Type == "table" then
 					local fields = refined_fields[member] or {}
 					refined_fields[member] = fields
 					fields[hash] = {value = obj, write_count = member.mutator:GetWriteCount(hash)}
@@ -842,7 +625,7 @@ function META:ApplyBranch(analyzer--[[#: Analyzer]], state--[[#: IfState]], inde
 		branches[#statement.expressions + 1] = {env = state.env, implicit = true}
 
 		for _, branch in ipairs(branches) do
-			self:Correlate(analyzer, state.ctx, branch.env)
+			self:Correlate(state.ctx, branch.env)
 		end
 	end
 
@@ -876,7 +659,7 @@ end
 function META:ApplyElseCondition(analyzer--[[#: Analyzer]], state--[[#: IfState]], index--[[#: number]])
 	refine_branches(analyzer, state, index - 1)
 	local env = refinement.Copy(state.env)
-	self:Correlate(analyzer, state.ctx, env)
+	self:Correlate(state.ctx, env)
 	apply(analyzer, state, env, false, {})
 end
 
@@ -904,7 +687,7 @@ function META:EndIf(analyzer--[[#: Analyzer]], state--[[#: IfState]])
 	end
 
 	if env and returned then
-		self:Correlate(analyzer, state.ctx, env)
+		self:Correlate(state.ctx, env)
 		apply(analyzer, state, env, true, skip)
 	end
 
@@ -918,8 +701,8 @@ function META:ApplyAssertion(analyzer--[[#: Analyzer]], node--[[#: Node]])
 	local ctx = context_at(analyzer, scopes.GetScope(analyzer))
 	-- the value the analysis gave of an expression that was analyzed
 	ctx.value = node_results.GetLastAssociatedType
-	local when_true = refinement.Refine(analyzer, ctx, node, nothing)
-	self:Correlate(analyzer, ctx, when_true)
+	local when_true = refinement.Refine(ctx, node, nothing)
+	self:Correlate(ctx, when_true)
 	apply(analyzer, {ctx = ctx}, when_true, true, {})
 end
 
@@ -950,9 +733,9 @@ function META:ApplyCondition(
 	truthy--[[#: boolean]],
 	where--[[#: "expression" | "body" | "after"]]
 )
-	local when_true, when_false = refinement.Refine(analyzer, state.ctx, state.node, nothing)
+	local when_true, when_false = refinement.Refine(state.ctx, state.node, nothing)
 	local env = truthy and when_true or when_false
-	self:Correlate(analyzer, state.ctx, env)
+	self:Correlate(state.ctx, env)
 	apply(analyzer, state, env, where == "after", {}, where == "expression")
 end
 
@@ -964,14 +747,14 @@ end
 -- looked up here, so it is before the variable is made, local x = x ~= nil is of the x before it
 function META:GetAlias(analyzer--[[#: Analyzer]], state--[[#: ExpressionState]])--[[#: Alias | nil]]
 	local ctx = state.ctx
-	local when_true, when_false = refinement.Refine(analyzer, ctx, state.node, nothing)
+	local when_true, when_false = refinement.Refine(ctx, state.node, nothing)
 
 	if says_nothing(when_true) and says_nothing(when_false) then return nil end
 
 	return {
 		when_true = when_true,
 		when_false = when_false,
-		copy_of = refinement.PathOf(analyzer, state.node, nil, ctx.value),
+		copy_of = refinement.PathOf(analyzer, state.node, ctx),
 	}
 end
 
@@ -985,20 +768,11 @@ function META:StoreAlias(alias--[[#: Alias]], upvalue--[[#: TUpvalue]])
 			local root = path
 
 			while root.parent do
-				local hash = root.key and root.key:GetHashForMutationTracking()
-
-				if hash ~= nil and hash ~= false then
-					local list = self.alias_keys[hash] or {}
-					self.alias_keys[hash] = list
-					table_insert(list, upvalue)
-				end
-
+				add_to(self.alias_keys, root.hash, upvalue)
 				root = root.parent
 			end
 
-			local list = self.alias_roots[root.upvalue] or {}
-			self.alias_roots[root.upvalue] = list
-			table_insert(list, upvalue)
+			add_to(self.alias_roots, root.upvalue, upvalue)
 		end
 	end
 end
@@ -1015,6 +789,11 @@ local function roots_of(refinements--[[#: List<|Refinement|>]], out--[[#: Map<|R
 	return out
 end
 
+-- whether the fact is so in the scope
+local function holds(fact--[[#: Fact]], scope--[[#: LexicalScope]])--[[#: boolean]]
+	return not fact.dead and fact.scope:Contains(scope)
+end
+
 -- after an if, what its conditions say together (F of a and b is that a is false, or that a is true and b is false) is
 -- known of the variables, until one of them is given another value
 function META:StoreFacts(analyzer--[[#: Analyzer]], env--[[#: Refinement]])
@@ -1024,14 +803,10 @@ function META:StoreFacts(analyzer--[[#: Analyzer]], env--[[#: Refinement]])
 
 	local scope = scopes.GetScope(analyzer)
 	local fact = {worlds = worlds, scope = scope, dead = false}
-	local by_scope = self.scope_facts[scope] or {}
-	self.scope_facts[scope] = by_scope
-	table_insert(by_scope, fact)
+	add_to(self.scope_facts, scope, fact)
 
 	for upvalue in pairs(roots_of(worlds, {})) do
-		local list = self.facts[upvalue] or {}
-		self.facts[upvalue] = list
-		table_insert(list, fact)
+		add_to(self.facts, upvalue, fact)
 	end
 
 	-- a field with the key is given a value, see ForgetAliasKey
@@ -1039,13 +814,9 @@ function META:StoreFacts(analyzer--[[#: Analyzer]], env--[[#: Refinement]])
 
 	for _, world in ipairs(worlds) do
 		for path in pairs(world.paths) do
-			local hash = path.key and path.key:GetHashForMutationTracking()
-
-			if hash ~= nil and hash ~= false and not seen[hash] then
-				seen[hash] = true
-				local list = self.fact_keys[hash] or {}
-				self.fact_keys[hash] = list
-				table_insert(list, fact)
+			if path.hash and not seen[path.hash] then
+				seen[path.hash] = true
+				add_to(self.fact_keys, path.hash, fact)
 			end
 		end
 	end
@@ -1060,16 +831,9 @@ function META:StoreDerivedFact(
 
 	for _, path in ipairs({derived.result, derived.left, derived.right}) do
 		if path.Type == "path" then
-			local list = self.facts[path.upvalue] or {}
-			self.facts[path.upvalue] = list
-			table_insert(list, fact)
-			local hash = path.key and path.key:GetHashForMutationTracking()
+			add_to(self.facts, path.upvalue, fact)
 
-			if hash ~= nil and hash ~= false then
-				local keys = self.fact_keys[hash] or {}
-				self.fact_keys[hash] = keys
-				table_insert(keys, fact)
-			end
+			if path.hash then add_to(self.fact_keys, path.hash, fact) end
 		end
 	end
 end
@@ -1105,39 +869,27 @@ function META:StoreCopyFact(analyzer--[[#: Analyzer]], target--[[#: Path]], sour
 	for i = 1, #facts do
 		local fact = facts[i]
 
-		if
-			not fact.dead and
-			(
-				fact.scope == scope or
-				fact.scope:Contains(scope)
-			)
-			and
-			fact.derived and
-			fact.derived.result == source
-		then
-			self:StoreDerivedFact(
-				analyzer,
-				{node = fact.derived.node, result = target, left = fact.derived.left, right = fact.derived.right}
-			)
-		elseif
-			not fact.dead and
-			(
-				fact.scope == scope or
-				fact.scope:Contains(scope)
-			)
-			and
-			fact.worlds[1] and
-			fact.worlds[1].paths[source]
-		then
-			local worlds = {}--[[# as List<|Refinement|>]]
+		if holds(fact, scope) then
+			local derived = fact.derived
 
-			for i, world in ipairs(fact.worlds) do
-				local copy = refinement.Copy(world)
-				copy.paths[target] = world.paths[source]
-				worlds[i] = copy
+			if derived then
+				if derived.result == source then
+					self:StoreDerivedFact(
+						analyzer,
+						{node = derived.node, result = target, left = derived.left, right = derived.right}
+					)
+				end
+			elseif fact.worlds[1] and fact.worlds[1].paths[source] then
+				local worlds = {}--[[# as List<|Refinement|>]]
+
+				for i, world in ipairs(fact.worlds) do
+					local copy = refinement.Copy(world)
+					copy.paths[target] = world.paths[source]
+					worlds[i] = copy
+				end
+
+				self:StoreFacts(analyzer, refinement.New(worlds))
 			end
-
-			self:StoreFacts(analyzer, refinement.New(worlds))
 		end
 	end
 end
@@ -1163,9 +915,7 @@ function META:StoreTupleFact(analyzer--[[#: Analyzer]], members--[[#: List<|{upv
 	local by_source = {}--[[# as Map<|TupleSource["source"], List<|{upvalue = TUpvalue, index = number}|>|>]]
 
 	for _, member in ipairs(members) do
-		local list = by_source[member.source.source] or {}
-		by_source[member.source.source] = list
-		table_insert(list, {upvalue = member.upvalue, index = member.source.index})
+		add_to(by_source, member.source.source, {upvalue = member.upvalue, index = member.source.index})
 	end
 
 	for source, list in pairs(by_source) do
@@ -1210,13 +960,7 @@ function META:JoinFacts(analyzer--[[#: Analyzer]], state--[[#: IfState]])
 		roots[info.upvalue] = info
 
 		for _, fact in ipairs(info.facts or {}) do
-			if
-				not seen[fact] and
-				(
-					fact.scope == scope or
-					fact.scope:Contains(scope)
-				)
-			then
+			if not seen[fact] and fact.scope:Contains(scope) then
 				seen[fact] = true
 				table_insert(outer, fact)
 				any_facts = true
@@ -1309,11 +1053,7 @@ function META:JoinFacts(analyzer--[[#: Analyzer]], state--[[#: IfState]])
 			end
 
 			for _, world in ipairs(worlds) do
-				if not world.paths[path] then
-					if not val then return end
-
-					world.paths[path] = val
-				end
+				if not world.paths[path] then world.paths[path] = val end
 			end
 		end
 
@@ -1354,11 +1094,7 @@ do
 		if not path or path.parent then return nil, nil end
 
 		-- the path of a global has a parent
-		local val = read_variable(path.upvalue--[[# as TUpvalue]], scopes.GetScope(analyzer))
-
-		if not val then return nil, nil end
-
-		return members(val), path
+		return members(read_variable(path.upvalue--[[# as TUpvalue]], scopes.GetScope(analyzer))), path
 	end
 
 	-- local z = x + y where x and y are constants, z is what it is of the constants x and y are, one world for each
@@ -1420,21 +1156,19 @@ do
 end
 
 -- what z = x + y is of what x and y are in the refinement, nil when the operator can't tell
-local function arithmetic(analyzer--[[#: Analyzer]], ctx--[[#: Context]], env--[[#: Refinement]], derived--[[#: Derived]])--[[#: TypeObject | nil]]
+local function arithmetic(ctx--[[#: Context]], env--[[#: Refinement]], derived--[[#: Derived]])--[[#: TypeObject | nil]]
 	local a, b = derived.left, derived.right
 
 	if a.Type == "path" then a = refinement.TypeOf(ctx, env, a) end
 
 	if b.Type == "path" then b = refinement.TypeOf(ctx, env, b) end
 
-	if not a or not b then return nil end
-
 	local op = assert(derived.node.value.sub_type)
 	local out = Union()
 
 	for _, l in ipairs(members(a)) do
 		for _, r in ipairs(members(b)) do
-			local value = BinaryInner(analyzer, derived.node, l, r, op)
+			local value = BinaryInner(ctx.analyzer, derived.node, l, r, op)
 
 			if not value then return nil end
 
@@ -1483,14 +1217,7 @@ do
 		local scope = scopes.GetScope(analyzer)
 
 		for _, fact in ipairs(find_fact(self, analyzer, l)) do
-			if
-				fact.worlds[1] and
-				not fact.dead and
-				(
-					fact.scope == scope or
-					fact.scope:Contains(scope)
-				)
-			then
+			if fact.worlds[1] and holds(fact, scope) then
 				local a, b = per_world(self, l, fact), per_world(self, r, fact)
 
 				if a and b then
@@ -1524,12 +1251,12 @@ do
 end
 
 -- what is known of the variables of the refinement together with others narrows it
-function META:Correlate(analyzer--[[#: Analyzer]], ctx--[[#: Context]], env--[[#: Refinement]])
+function META:Correlate(ctx--[[#: Context]], env--[[#: Refinement]])
 	local facts = self.facts
 
 	if not next(facts) then return end
 
-	local scope = scopes.GetScope(analyzer)
+	local scope = scopes.GetScope(ctx.analyzer)
 	local done = {}
 	local seen = {}
 	local pending = roots_of(env.worlds or {}, roots_of({env}, {}))
@@ -1542,19 +1269,12 @@ function META:Correlate(analyzer--[[#: Analyzer]], ctx--[[#: Context]], env--[[#
 			seen[upvalue] = true
 
 			for _, fact in ipairs(facts[upvalue] or {}) do
-				if
-					not done[fact] and
-					not fact.dead and
-					(
-						fact.scope == scope or
-						fact.scope:Contains(scope)
-					)
-				then
+				if not done[fact] and holds(fact, scope) then
 					done[fact] = true
 					local derived = fact.derived
 
 					if derived then
-						local value = arithmetic(analyzer, ctx, env, derived)
+						local value = arithmetic(ctx, env, derived)
 
 						if value then
 							refinement.Narrow(ctx, env, derived.result, value)

@@ -44,10 +44,15 @@ local Boolean = require("nattlua.types.union").Boolean
 	upvalue = TUpvalue | TTable,
 	parent = false | self,
 	key = TypeObject | false,
-	-- by what GetHashForMutationTracking gives of the key, which is of any kind
+	-- what GetHashForMutationTracking gives of the key
+	hash = MutationKey | false,
 	children = Map<|MutationKey, self|>,
 	name = string,
-	global = nil | true,
+	-- the name of the variable or the global that it is in
+	variable = string,
+	-- how many fields it is from the root
+	depth = number,
+	global = boolean,
 }]]
 --[[#local type Path = RefinementPath]]
 -- what the paths are, over an environment
@@ -64,12 +69,12 @@ local Boolean = require("nattlua.types.union").Boolean
 --[[#local type Alias = {when_true = Refinement, when_false = Refinement, copy_of = Path | nil}]]
 -- where a refinement gets what a variable is when it has no path for it, and what a field of a table is
 --[[#local type Context = {
-	variable = function=(self, TUpvalue | TTable)>(TypeObject | nil),
+	variable = function=(self, TUpvalue | TTable)>(TypeObject),
 	field = function=(self, TypeObject, TypeObject)>(TypeObject | nil),
 	analyzer = Analyzer,
 	scope = LexicalScope,
-	-- what each variable and field was read as, false when it is not known
-	variables = Map<|TUpvalue, TypeObject | false|>,
+	-- what each variable and field was read as
+	variables = Map<|TUpvalue, TypeObject|>,
 	fields = Map<|TypeObject, Map<|MutationKey, TypeObject | false|>|>,
 	-- what the analysis gave of an expression in the condition that is not a path or a constant
 	value = function=(Analyzer, Node)>(TypeObject | nil),
@@ -94,75 +99,64 @@ function M.New(worlds--[[#: nil | List<|Refinement|>]])--[[#: Refinement]]
 	return {paths = {}, worlds = worlds}
 end
 
-do
-	-- the root path of a variable is kept by the variable, and not in a table that is weak by it, as the path
-	-- refers to the variable, which would then never be collected
-	function M.RootPath(upvalue--[[#: TUpvalue]])--[[#: Path]]
-		local path = upvalue.RefinementPath
+-- the root path of a variable is kept by the variable, and not in a table that is weak by it, as the path refers to the
+-- variable, which would then never be collected. A global is a field of the table that is the environment, which is the
+-- root of its path
+function M.RootPath(upvalue--[[#: TUpvalue | TTable]])--[[#: Path]]
+	local path = upvalue.RefinementPath
 
-		if not path then
-			path = {
-				Type = "path",
-				upvalue = upvalue,
-				parent = false,
-				key = false,
-				children = {},
-				name = tostring(upvalue:GetKey()),
-			}
-			upvalue.RefinementPath = path
-		end
-
-		return path
+	if not path then
+		local name = upvalue.Type == "table" and "" or tostring(upvalue:GetKey())
+		path = {
+			Type = "path",
+			upvalue = upvalue,
+			parent = false,
+			key = false,
+			hash = false,
+			children = {},
+			name = name,
+			variable = name,
+			depth = 0,
+			global = upvalue.Type == "table",
+		}
+		upvalue.RefinementPath = path
 	end
 
-	-- a global is a field of the table that is the environment, which is the root of its path
-	function M.GlobalRootPath(env--[[#: TTable]])--[[#: Path]]
-		local path = env.RefinementPath
+	return path
+end
 
-		if not path then
-			path = {
-				Type = "path",
-				upvalue = env,
-				parent = false,
-				key = false,
-				children = {},
-				name = "",
-				global = true,
-			}
-			env.RefinementPath = path
-		end
+-- key_name is the name of the path an unknown key is read through (t[s.i])
+function M.FieldPath(parent--[[#: Path]], key--[[#: TypeObject]], key_name--[[#: nil | string]])--[[#: Path]]
+	local hash = assert(key:GetHashForMutationTracking())
+	local path = parent.children[hash]
 
-		return path
+	if not path then
+		local data = key.Type ~= "union" and key:GetData()
+		local name = parent.name .. (
+				parent.global and
+				tostring(data) or
+				not data and
+				"[" .. (key_name or tostring(assert(key:GetUpvalue()):GetKey())) .. "]" or
+				key.Type == "string" and
+				("." .. tostring(data)) or
+				"[" .. tostring(data) .. "]"
+			)
+		path = {
+			Type = "path",
+			upvalue = parent.upvalue,
+			parent = parent,
+			key = key,
+			hash = hash,
+			children = {},
+			name = name,
+			variable = parent.global and name or parent.variable,
+			depth = parent.depth + 1,
+			global = false,
+		}
+		parent.children[hash] = path
 	end
 
-	-- key_name is the name of the path an unknown key is read through (t[s.i])
-	function M.FieldPath(parent--[[#: Path]], key--[[#: TypeObject]], key_name--[[#: nil | string]])--[[#: Path]]
-		local hash = assert(key:GetHashForMutationTracking())
-		local path = parent.children[hash]
-
-		if not path then
-			local data = key.Type ~= "union" and key:GetData()
-			path = {
-				Type = "path",
-				upvalue = parent.upvalue,
-				parent = parent,
-				key = key,
-				children = {},
-				name = parent.name .. (
-						parent.global and
-						tostring(data) or
-						not data and
-						"[" .. (key_name or tostring(assert(key:GetUpvalue()):GetKey())) .. "]" or
-						key.Type == "string" and
-						("." .. tostring(data)) or
-						"[" .. tostring(data) .. "]"
-					),
-			}
-			parent.children[hash] = path
-		end
-
-		return path
-	end
+	return path
 end
 
 -- a key that is one of several numbers or strings, like a counter that is 0 the first time around a loop and any
@@ -180,12 +174,12 @@ local function is_key_union(obj--[[#: TypeObject]])--[[#: boolean]]
 end
 
 -- the path an expression is, when it is a variable or a constant field of one. In the body of a function that a call
--- is refined with, the names are its parameters, which are the paths of what the call gives them (bindings)
+-- is refined with, the names are its parameters, which are the paths of what the call gives them (bindings).
+-- Without a context it is what is known before the condition is analyzed
 function M.PathOf(
 	analyzer--[[#: Analyzer]],
 	node--[[#: Node]],
-	bindings--[[#: false | nil | Map<|string, Path | TypeObject|>]],
-	value--[[#: nil | function=(Analyzer, Node)>(TypeObject | nil)]]
+	ctx--[[#: nil | Context]]
 )--[[#: Path | nil]]
 	-- x as T is what the cast says, not what x is
 	if node.type_expression then return nil end
@@ -195,8 +189,8 @@ function M.PathOf(
 
 		if tk.type ~= "letter" then return nil end
 
-		if bindings then
-			local bound = bindings[tk:GetValueString()]
+		if ctx and ctx.bindings then
+			local bound = ctx.bindings[tk:GetValueString()]
 
 			if bound and bound.Type == "path" then return bound end
 
@@ -228,25 +222,25 @@ function M.PathOf(
 			return nil
 		end
 
-		return M.FieldPath(M.GlobalRootPath(env), key)
+		return M.FieldPath(M.RootPath(env), key)
 	elseif node.Type == "expression_binary_operator" then
 		if node.value.sub_type ~= "." then return nil end
 
-		local parent = M.PathOf(analyzer, node.left, bindings, value)
+		local parent = M.PathOf(analyzer, node.left, ctx)
 
 		if not parent or node.right.Type ~= "expression_value" then return nil end
 
 		return M.FieldPath(parent, LString(node.right.value:GetValueString()))
 	elseif node.Type == "expression_postfix_expression_index" then
-		local parent = M.PathOf(analyzer, node.left, bindings, value)
+		local parent = M.PathOf(analyzer, node.left, ctx)
 		local key = parent and M.LiteralOf(node.expression)
 		local key_path
 		local derived_name = nil--[[# as nil | string]]
 
 		-- t[i] where the analysis gave i one value, like the index of a loop that is unrolled, or t[k] where k is a
 		-- path (k, s.i), whose value is the key of the field until the path is given another
-		if parent and not key and value and not bindings then
-			local obj = value(analyzer, node.expression)
+		if parent and not key and ctx and not ctx.bindings then
+			local obj = ctx.value(ctx.analyzer, node.expression)
 
 			if obj and (obj.Type == "string" or obj.Type == "number") and obj:IsLiteral() then
 				key = obj
@@ -263,7 +257,7 @@ function M.PathOf(
 				-- a key that is not known is where it is kept, see TNumber:GetHashForMutationTracking
 				obj:GetHashForMutationTracking() ~= nil
 			then
-				key_path = M.PathOf(analyzer, node.expression, bindings, value)
+				key_path = M.PathOf(analyzer, node.expression, ctx)
 
 				if key_path then
 					key = obj
@@ -275,7 +269,7 @@ function M.PathOf(
 			elseif obj and obj.Type == "union" then
 				-- one of several tables or functions has the variable that it is of as its key. One that is only a table can
 				-- be what several variables have, so it does not say which variable it is
-				local path = M.PathOf(analyzer, node.expression, bindings, value)
+				local path = M.PathOf(analyzer, node.expression, ctx)
 
 				if path and not path.parent and obj:GetHashForMutationTracking() == path.upvalue then
 					key = obj
@@ -306,14 +300,13 @@ end
 local function length_path(
 	analyzer--[[#: Analyzer]],
 	node--[[#: Node]],
-	bindings--[[#: false | nil | Map<|string, Path | TypeObject|>]],
-	value--[[#: nil | function=(Analyzer, Node)>(TypeObject | nil)]]
+	ctx--[[#: nil | Context]]
 )--[[#: Path | nil]]
 	if node.Type ~= "expression_prefix_operator" or node.value.sub_type ~= "#" then
 		return nil
 	end
 
-	local parent = M.PathOf(analyzer, node.right, bindings, value)
+	local parent = M.PathOf(analyzer, node.right, ctx)
 	return parent and M.FieldPath(parent, LNumber(1)) or nil
 end
 
@@ -321,14 +314,13 @@ end
 local function last_entry_path(
 	analyzer--[[#: Analyzer]],
 	node--[[#: Node]],
-	bindings--[[#: false | nil | Map<|string, Path | TypeObject|>]],
-	value--[[#: nil | function=(Analyzer, Node)>(TypeObject | nil)]]
+	ctx--[[#: nil | Context]]
 )--[[#: Path | nil]]
 	if node.Type ~= "expression_postfix_expression_index" then return nil end
 
-	local first = length_path(analyzer, node.expression, bindings, value)
+	local first = length_path(analyzer, node.expression, ctx)
 
-	if first and first.parent == M.PathOf(analyzer, node.left, bindings, value) then
+	if first and first.parent == M.PathOf(analyzer, node.left, ctx) then
 		return first
 	end
 
@@ -354,6 +346,10 @@ function M.LiteralOf(node--[[#: Node]])--[[#: TypeObject | nil]]
 	end
 
 	return nil
+end
+
+local function path_of(ctx--[[#: Context]], node--[[#: Node]])--[[#: Path | nil]]
+	return M.PathOf(ctx.analyzer, node, ctx)
 end
 
 -- the constant an expression is, or the one the analysis gave of it
@@ -422,6 +418,20 @@ local function union_of(list--[[#: List<|TypeObject|>]])--[[#: TypeObject]]
 	return Union(list):Simplify()
 end
 
+function M.HasType(obj--[[#: TypeObject]], type--[[#: string]])--[[#: boolean]]
+	for _, member in ipairs(members(obj)) do
+		if member.Type == type then return true end
+	end
+
+	return false
+end
+
+local has_type = M.HasType
+
+local function is_cdata(obj--[[#: TypeObject]])--[[#: boolean]]
+	return obj.Type == "table" and (obj:GetLuaType() == "cdata" or obj.TypeOverride == "cdata")
+end
+
 -- a number that is not known can be nan, and nan is not less, greater or equal to anything
 local function can_be_nan(obj--[[#: TypeObject]])--[[#: boolean]]
 	for _, member in ipairs(members(obj)) do
@@ -436,9 +446,7 @@ end
 -- what is known of cdata, like whether a pointer is null, is not modeled yet
 local function has_cdata(obj--[[#: TypeObject]])--[[#: boolean]]
 	for _, member in ipairs(members(obj)) do
-		if member.Type == "table" and (member:GetLuaType() == "cdata" or member.TypeOverride == "cdata") then
-			return true
-		end
+		if is_cdata(member) then return true end
 	end
 
 	return false
@@ -465,7 +473,7 @@ end
 
 -- what a field of each of the values is. A value that is not a table has no fields, reading one of it is an error
 -- and not a value the field can be
-local function field_of(ctx--[[#: Context]], obj--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: TypeObject | nil]]
+local function field_of(ctx--[[#: Context]], obj--[[#: TypeObject]], key--[[#: TypeObject]])--[[#: TypeObject]]
 	local out = {}
 
 	for _, member in ipairs(members(obj)) do
@@ -480,7 +488,7 @@ local function field_of(ctx--[[#: Context]], obj--[[#: TypeObject]], key--[[#: T
 end
 
 -- what the path is in the refinement, or in the environment it is over
-function M.TypeOf(ctx--[[#: Context]], refinement--[[#: Refinement]], path--[[#: Path]])--[[#: TypeObject | nil]]
+function M.TypeOf(ctx--[[#: Context]], refinement--[[#: Refinement]], path--[[#: Path]])--[[#: TypeObject]]
 	if refinement.unreachable then return Union() end
 
 	local obj = refinement.paths[path]
@@ -488,8 +496,7 @@ function M.TypeOf(ctx--[[#: Context]], refinement--[[#: Refinement]], path--[[#:
 	if obj then return obj end
 
 	if path.parent then
-		local parent = M.TypeOf(ctx, refinement, path.parent)
-		return parent and field_of(ctx, parent, path.key--[[# as TypeObject]])
+		return field_of(ctx, M.TypeOf(ctx, refinement, path.parent), path.key--[[# as TypeObject]])
 	end
 
 	return ctx:variable(path.upvalue)
@@ -552,10 +559,6 @@ local function narrow(ctx--[[#: Context]], refinement--[[#: Refinement]], path--
 	if alias and alias.copy_of then M.Narrow(ctx, refinement, alias.copy_of, obj) end
 
 	while parent do
-		local parent_obj = M.TypeOf(ctx, refinement, parent)
-
-		if not parent_obj then return end
-
 		local kept = {}
 		-- the any of what a field is narrowed to comes from a value whose field is any, it does not make the fields of
 		-- the others overlap it
@@ -565,7 +568,7 @@ local function narrow(ctx--[[#: Context]], refinement--[[#: Refinement]], path--
 			if member.Type ~= "any" then only_any = false end
 		end
 
-		for _, member in ipairs(members(parent_obj)) do
+		for _, member in ipairs(members(M.TypeOf(ctx, refinement, parent))) do
 			if member.Type == "table" then
 				if overlaps(ctx:field(member, path.key--[[# as TypeObject]]) or Nil(), obj, not only_any) then
 					table.insert(kept, member)
@@ -627,15 +630,7 @@ end
 local function intersect(current--[[#: TypeObject]], known--[[#: TypeObject]])--[[#: TypeObject]]
 	local out = {}
 	-- nil | any that is known to be any is the any, the nil is not
-	local both_any = false
-
-	for _, member in ipairs(members(current)) do
-		if member.Type == "any" then
-			for _, value in ipairs(members(known)) do
-				if value.Type == "any" then both_any = true end
-			end
-		end
-	end
+	local both_any = has_type(current, "any") and has_type(known, "any")
 
 	for _, member in ipairs(members(current)) do
 		-- the values that are narrower than the member, which it can be any of
@@ -669,11 +664,150 @@ local function intersect(current--[[#: TypeObject]], known--[[#: TypeObject]])--
 	return union_of(out)
 end
 
+-- a union that has no values, also when its members are unions that have none
+function M.IsEmpty(obj--[[#: TypeObject]])--[[#: boolean]]
+	if obj.Type ~= "union" then return false end
+
+	for _, member in ipairs(obj:GetData()) do
+		if not M.IsEmpty(member) then return false end
+	end
+
+	return true
+end
+
+-- how many of the values are false or nil
+local function falsy_members(obj--[[#: TypeObject]])--[[#: number]]
+	local count = 0
+
+	for _, member in ipairs(members(obj)) do
+		if member.Type == "symbol" and member:IsFalsy() then count = count + 1 end
+	end
+
+	return count
+end
+
+-- tables that refer to themselves can be subsets of each other by their structure, and any is a subset of all of them,
+-- which of them a value is is what tells them apart: the values of new are some of the members of old
+local function fewer_tables(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#: boolean]]
+	local old_tables = {}
+	local old_count = 0
+
+	local old_has_any = has_type(old, "any")
+
+	for _, member in ipairs(members(old)) do
+		old_tables[member] = true
+		old_count = old_count + 1
+	end
+
+	local new_count = 0
+
+	for _, member in ipairs(members(new)) do
+		if not old_tables[member] and not (member.Type == "any" and old_has_any) then
+			return false
+		end
+
+		new_count = new_count + 1
+	end
+
+	return new_count < old_count
+end
+
+-- the number of values that are known to be or not to be a NULL pointer
+local function null_pointers(obj--[[#: TypeObject]])--[[#: number]]
+	local count = 0
+
+	for _, member in ipairs(members(obj)) do
+		if member.Type == "table" and member:GetNullPointer() ~= nil then count = count + 1 end
+	end
+
+	return count
+end
+
+-- a table is a subset of one with more fields that can be nil and the other way around, the one that has fields the
+-- other does not is what the other is known to be
+local function table_more_fields(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#: boolean]]
+	if old.Type ~= "table" or new.Type ~= "table" then return false end
+
+	-- what a table of a declared type has is what the type says, a guard sees the same table as another type
+	local old_contract, new_contract = old:GetContract(), new:GetContract()
+
+	if old_contract and old_contract.Type == "table" then old = old_contract end
+
+	if new_contract and new_contract.Type == "table" then new = new_contract end
+
+	for _, keyval in ipairs(old:GetData()) do
+		if not new:FindKeyValExact(keyval.key) then return false end
+	end
+
+	for _, keyval in ipairs(new:GetData()) do
+		if not old:FindKeyValExact(keyval.key) then return true end
+	end
+
+	return false
+end
+
+function M.HasMember(list--[[#: List<|TypeObject|>]], obj--[[#: TypeObject]])--[[#: boolean]]
+	for _, member in ipairs(list) do
+		if member == obj then return true end
+	end
+
+	return false
+end
+
+-- of unions, a member of new with more fields than a member of old that it replaced
+local function more_fields(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#: boolean]]
+	if old.Type ~= "union" and new.Type ~= "union" then return table_more_fields(old, new) end
+
+	local old_members, new_members = members(old), members(new)
+
+	for _, n in ipairs(new_members) do
+		if not M.HasMember(old_members, n) then
+			for _, o in ipairs(old_members) do
+				if not M.HasMember(new_members, o) and table_more_fields(o, n) then return true end
+			end
+		end
+	end
+
+	return false
+end
+
+-- how what a value is known to be compares with what it was
+function M.Relation(old--[[#: TypeObject]], new--[[#: TypeObject]])--[[#: "same" | "new narrower" | "old narrower" | "different"]]
+	if M.IsEmpty(old) and M.IsEmpty(new) then return "same" end
+
+	local new_in_old = shared.IsValueSubsetOf(new, old)
+	local old_in_new = shared.IsValueSubsetOf(old, new)
+
+	if new_in_old and old_in_new then
+		-- any is a subset of everything and everything of it, but false | any is not any when it is known not to be false,
+		-- and any is not what it is known to be
+		if falsy_members(old) > falsy_members(new) then return "new narrower" end
+
+		if has_type(old, "any") and not has_type(new, "any") then return "new narrower" end
+
+		-- some of the tables, which their structure can make look like all of them ({} and {a = nil | number})
+		if fewer_tables(old, new) then return "new narrower" end
+
+		-- a pointer that is known to be NULL or not to be is the pointer that could be either
+		if null_pointers(old) < null_pointers(new) then return "new narrower" end
+
+		if more_fields(old, new) then return "new narrower" end
+
+		if more_fields(new, old) then return "old narrower" end
+
+		return "same"
+	end
+
+	if new_in_old then return "new narrower" end
+
+	if old_in_new then return "old narrower" end
+
+	return "different"
+end
+
 -- the path is narrowed to what it is and what it is known to be
 function M.Narrow(ctx--[[#: Context]], refinement--[[#: Refinement]], path--[[#: Path]], known--[[#: TypeObject]])
-	local current = M.TypeOf(ctx, refinement, path)
-
-	if current then narrow(ctx, refinement, path, intersect(current, known)) end
+	narrow(ctx, refinement, path, intersect(M.TypeOf(ctx, refinement, path), known))
 end
 
 -- what is true in one or the other, for each path what it is in either
@@ -687,10 +821,7 @@ function M.Join(ctx--[[#: Context]], a--[[#: Refinement]], b--[[#: Refinement]])
 	for _, refinement in ipairs({a, b}) do
 		for path in pairs(refinement.paths) do
 			if not paths[path] then
-				local x = M.TypeOf(ctx, a, path)
-				local y = M.TypeOf(ctx, b, path)
-
-				if x and y then paths[path] = whole_numbers(union_of({x, y})) end
+				paths[path] = whole_numbers(union_of({M.TypeOf(ctx, a, path), M.TypeOf(ctx, b, path)}))
 			end
 		end
 	end
@@ -773,9 +904,7 @@ function M.Correlate(ctx--[[#: Context]], refinement--[[#: Refinement]], worlds-
 			local fits = true
 
 			for path, value in pairs(world.paths) do
-				local current = M.TypeOf(ctx, refinement, path)
-
-				if current and not overlaps(current, value) then
+				if not overlaps(M.TypeOf(ctx, refinement, path), value) then
 					fits = false
 
 					break
@@ -812,35 +941,41 @@ function M.Correlate(ctx--[[#: Context]], refinement--[[#: Refinement]], worlds-
 				local values = {}
 
 				for _, other in ipairs(compatible) do
-					local value = M.TypeOf(ctx, other, path)
 					-- one that does not say what the path is might not have a value that the path is a field of
 					local parent = path.parent and not other.paths[path] and M.TypeOf(ctx, other, path.parent)
 
-					if not value or parent and parent:CanBeNil() then
+					if parent and parent:CanBeNil() then
 						values = nil
 
 						break
 					end
 
-					table.insert(values, value)
+					table.insert(values, M.TypeOf(ctx, other, path))
 				end
 
-				local current = M.TypeOf(ctx, refinement, path)
-
-				if values and current then
-					narrow(ctx, refinement, path, intersect(current, union_of(values)))
-				end
+				if values then M.Narrow(ctx, refinement, path, union_of(values)) end
 			end
 		end
 	end
 end
 
+-- the path is one of the values in when_true when it is true, and one of those in when_false when it is false
+local function split(
+	ctx--[[#: Context]],
+	env--[[#: Refinement]],
+	path--[[#: Path]],
+	when_true--[[#: TypeObject]],
+	when_false--[[#: TypeObject]]
+)--[[#: Refinement, Refinement]]
+	local t, f = copy(env), copy(env)
+	narrow(ctx, t, path, when_true)
+	narrow(ctx, f, path, when_false)
+	return t, f
+end
+
 -- path == literal: the values that can be it, the ones that are not a constant become it
 local function equal_literal(ctx--[[#: Context]], env--[[#: Refinement]], path--[[#: Path]], literal--[[#: TypeObject]])--[[#: (Refinement, Refinement) | nil]]
 	local obj = M.TypeOf(ctx, env, path)
-
-	if not obj then return nil end
-
 	local cdata = has_cdata(obj)
 
 	-- a pointer is == nil when it is NULL, which is a flag of the cdata and not a value it can be
@@ -849,7 +984,7 @@ local function equal_literal(ctx--[[#: Context]], env--[[#: Refinement]], path--
 	local when_true, when_false = {}, {}
 
 	for _, member in ipairs(members(obj)) do
-		if cdata and member.Type == "table" and (member:GetLuaType() == "cdata" or member.TypeOverride == "cdata") then
+		if cdata and is_cdata(member) then
 			local null = member:Copy()
 			null:SetNullPointer(true)
 			table.insert(when_true, null)
@@ -904,21 +1039,14 @@ local function equal_literal(ctx--[[#: Context]], env--[[#: Refinement]], path--
 		end
 	end
 
-	local t, f = copy(env), copy(env)
-	narrow(ctx, t, path, union_of(when_true))
-	narrow(ctx, f, path, union_of(when_false))
-	return t, f
+	return split(ctx, env, path, union_of(when_true), union_of(when_false))
 end
 
 -- the values of the path that can be one of the values of other
-local function overlapping(ctx--[[#: Context]], env--[[#: Refinement]], path--[[#: Path]], other--[[#: TypeObject]])--[[#: TypeObject | nil]]
-	local obj = M.TypeOf(ctx, env, path)
-
-	if not obj then return nil end
-
+local function overlapping(ctx--[[#: Context]], env--[[#: Refinement]], path--[[#: Path]], other--[[#: TypeObject]])--[[#: TypeObject]]
 	local out = {}
 
-	for _, member in ipairs(members(obj)) do
+	for _, member in ipairs(members(M.TypeOf(ctx, env, path))) do
 		-- an integer is narrowed to the part of it that other can be
 		if member.Type == "integer" then member = integer.NarrowBy(member, other, "==") end
 
@@ -951,7 +1079,6 @@ local function constants(obj--[[#: TypeObject]])--[[#: List<|TypeObject|> | nil]
 	return out
 end
 
--- path == path: each is one of the values the other can be when it is true, nothing is known when it is false
 -- the worlds that are in both of the lists of worlds, each what the two say together, nil when there are too many
 local function within(own--[[#: List<|Refinement|> | nil]], worlds--[[#: List<|Refinement|>]])--[[#: List<|Refinement|> | nil]]
 	if not own then return #worlds <= MAX_WORLDS and worlds or nil end
@@ -1005,10 +1132,10 @@ local function worlds_of_pairs(
 	return within(env.worlds, worlds)
 end
 
+-- path == path: each is one of the values the other can be when it is true. When it is false something is only known
+-- of constants
 local function equal_paths(ctx--[[#: Context]], env--[[#: Refinement]], a--[[#: Path]], b--[[#: Path]])--[[#: (Refinement, Refinement) | nil]]
 	local a_obj, b_obj = M.TypeOf(ctx, env, a), M.TypeOf(ctx, env, b)
-
-	if not a_obj or not b_obj then return nil end
 
 	-- x == x is false only when x is nan
 	if a == b then
@@ -1032,15 +1159,9 @@ local function equal_paths(ctx--[[#: Context]], env--[[#: Refinement]], a--[[#: 
 		return t, f
 	end
 
-	local a_narrowed = overlapping(ctx, env, a, b_obj)
-	local b_narrowed = overlapping(ctx, env, b, a_obj)
-
-	if not a_narrowed or not b_narrowed then return nil end
-
-	local t = copy(env)
-	narrow(ctx, t, a, a_narrowed)
-	narrow(ctx, t, b, b_narrowed)
-	local f = copy(env)
+	local t, f = copy(env), copy(env)
+	narrow(ctx, t, a, overlapping(ctx, env, a, b_obj))
+	narrow(ctx, t, b, overlapping(ctx, env, b, a_obj))
 
 	-- constants that are compared are the ones that are the same when it is true, and the ones that are not when it
 	-- is false, as worlds of both of them
@@ -1074,9 +1195,6 @@ local any_of_lua_type = {
 -- type(path) == "name"
 local function lua_type_is(ctx--[[#: Context]], env--[[#: Refinement]], path--[[#: Path]], name--[[#: string]])--[[#: (Refinement, Refinement) | nil]]
 	local obj = M.TypeOf(ctx, env, path)
-
-	if not obj then return nil end
-
 	local when_true, when_false = {}, {}
 
 	for _, member in ipairs(members(obj)) do
@@ -1091,13 +1209,10 @@ local function lua_type_is(ctx--[[#: Context]], env--[[#: Refinement]], path--[[
 		end
 	end
 
-	local t, f = copy(env), copy(env)
-	narrow(ctx, t, path, union_of(when_true))
-	narrow(ctx, f, path, union_of(when_false))
-	return t, f
+	return split(ctx, env, path, union_of(when_true), union_of(when_false))
 end
 
-local function type_call_path(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Node]])--[[#: Path | nil]]
+local function type_call_path(ctx--[[#: Context]], node--[[#: Node]])--[[#: Path | nil]]
 	if node.Type ~= "expression_postfix_call" then return nil end
 
 	local callee = node.left
@@ -1112,44 +1227,42 @@ local function type_call_path(analyzer--[[#: Analyzer]], ctx--[[#: Context]], no
 		return nil
 	end
 
-	return M.PathOf(analyzer, argument, ctx.bindings, ctx.value)
+	return path_of(ctx, argument)
 end
 
 -- the argument that a call gives, like attest.equal(x, T) gives x, when the analysis gave it as the value of the call
-local function given_argument(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Node]])--[[#: Node | nil]]
-	local value_of = ctx.value
-
+local function given_argument(ctx--[[#: Context]], node--[[#: Node]])--[[#: Node | nil]]
 	if node.Type ~= "expression_postfix_call" or ctx.bindings then return nil end
 
-	local value = value_of(analyzer, node)
+	local value = ctx.value(ctx.analyzer, node)
 
 	if value and value.Type == "tuple" then value = value:GetWithNumber(1) end
 
 	if not value then return nil end
 
 	for _, arg in ipairs(node.expressions) do
-		if value_of(analyzer, arg) == value and M.PathOf(analyzer, arg, nil, value_of) then return arg end
+		if ctx.value(ctx.analyzer, arg) == value and path_of(ctx, arg) then return arg end
 	end
 
 	return nil
 end
 
-local function comparison(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]])--[[#: (Refinement, Refinement) | nil]]
+local function comparison(ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]])--[[#: (Refinement, Refinement) | nil]]
 	local left, right = node.left, node.right
-	left = given_argument(analyzer, ctx, left) or left
-	right = given_argument(analyzer, ctx, right) or right
-	local type_path = type_call_path(analyzer, ctx, left)
+	left = given_argument(ctx, left) or left
+	right = given_argument(ctx, right) or right
+	local type_path = type_call_path(ctx, left)
 	local other = right
 
 	if not type_path then
-		type_path = type_call_path(analyzer, ctx, right)
+		type_path = type_call_path(ctx, right)
 		other = left
 	end
 
 	if type_path then
 		-- the name can be a variable that is a constant (local t = "number")
 		local name = constant_of(ctx, other)
-		local name_path = not name and M.PathOf(analyzer, other, ctx.bindings, ctx.value)
+		local name_path = not name and path_of(ctx, other)
 
 		if name_path then name = M.TypeOf(ctx, env, name_path) end
 
@@ -1158,7 +1271,7 @@ local function comparison(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--
 		end
 	end
 
-	local left_path, right_path = M.PathOf(analyzer, left, ctx.bindings, ctx.value), M.PathOf(analyzer, right, ctx.bindings, ctx.value)
+	local left_path, right_path = path_of(ctx, left), path_of(ctx, right)
 
 	if left_path and right_path then return equal_paths(ctx, env, left_path, right_path) end
 
@@ -1173,25 +1286,13 @@ local function comparison(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--
 	if literal then return equal_literal(ctx, env, path, literal) end
 
 	-- the path is one of the values that the other side can be, which can be several
-	local value = ctx.value(analyzer, other)
+	local value = ctx.value(ctx.analyzer, other)
 
 	if not value then return nil end
 
-	local narrowed = overlapping(ctx, env, path, value)
-
-	if not narrowed then return nil end
-
 	local t = copy(env)
-	narrow(ctx, t, path, narrowed)
+	narrow(ctx, t, path, overlapping(ctx, env, path, value))
 	return t, copy(env)
-end
-
-local function has_integer(obj--[[#: TypeObject]])--[[#: boolean]]
-	for _, member in ipairs(members(obj)) do
-		if member.Type == "integer" then return true end
-	end
-
-	return false
 end
 
 -- the integers of obj narrowed by obj op other, what is not an integer stays
@@ -1243,13 +1344,12 @@ local function split_first(first--[[#: TypeObject]])--[[#: (TypeObject, TypeObje
 end
 
 -- t[#t] as a condition, or compared with nil, says whether the list has a first entry
-local function last_entry(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]], is_nil--[[#: boolean]])--[[#: (Refinement, Refinement) | nil]]
-	local path = last_entry_path(analyzer, node, ctx.bindings, ctx.value)
-	local first = path and M.TypeOf(ctx, env, path)
+local function last_entry(ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]], is_nil--[[#: boolean]])--[[#: (Refinement, Refinement) | nil]]
+	local path = last_entry_path(ctx.analyzer, node, ctx)
 
-	if not path or not first then return nil end
+	if not path then return nil end
 
-	local has_first, has_none = split_first(first)
+	local has_first, has_none = split_first(M.TypeOf(ctx, env, path))
 
 	if not has_first or not has_none then return nil end
 
@@ -1263,12 +1363,12 @@ local function last_entry(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--
 end
 
 -- #t > 0 and the like say whether the list has a first entry
-local function length_relational(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]], op--[[#: string]])--[[#: (Refinement, Refinement) | nil]]
-	local path = length_path(analyzer, node.left, ctx.bindings, ctx.value)
+local function length_relational(ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]], op--[[#: string]])--[[#: (Refinement, Refinement) | nil]]
+	local path = length_path(ctx.analyzer, node.left, ctx)
 	local literal = path and constant_of(ctx, node.right)
 
 	if not path then
-		path = length_path(analyzer, node.right, ctx.bindings, ctx.value)
+		path = length_path(ctx.analyzer, node.right, ctx)
 		literal = path and constant_of(ctx, node.left)
 
 		if op ~= "==" then op = relational_ops.InvertRelationalOp(op) end
@@ -1278,12 +1378,7 @@ local function length_relational(analyzer--[[#: Analyzer]], ctx--[[#: Context]],
 
 	if not path or not bound or bound ~= bound then return nil end
 
-	local tables = M.TypeOf(ctx, env, path.parent--[[# as Path]])
-	local first = M.TypeOf(ctx, env, path)
-
-	if not tables or not first then return nil end
-
-	for _, member in ipairs(members(tables)) do
+	for _, member in ipairs(members(M.TypeOf(ctx, env, path.parent--[[# as Path]]))) do
 		-- the length of one with __len is not how many entries it has
 		if member.Type ~= "table" or member:GetMetaTable() then return nil end
 	end
@@ -1299,7 +1394,7 @@ local function length_relational(analyzer--[[#: Analyzer]], ctx--[[#: Context]],
 
 	-- the same for when the comparison is false
 	local not_when_one = op == "==" or not compare(1, bound, op) or not compare(math_huge, bound, op)
-	local has_first, has_none = split_first(first)
+	local has_first, has_none = split_first(M.TypeOf(ctx, env, path))
 
 	if not has_first or not has_none then return nil end
 
@@ -1322,8 +1417,8 @@ end
 
 -- x < 5, 5 < x and x < y narrow numbers and ranges, see relational.lua. A comparison with nan is false, so nan is
 -- in what the false branch is, and when the other side can be nan the false branch says nothing of this one
-local function relational(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]], op--[[#: string]])--[[#: (Refinement, Refinement) | nil]]
-	local left_path, right_path = M.PathOf(analyzer, node.left, ctx.bindings, ctx.value), M.PathOf(analyzer, node.right, ctx.bindings, ctx.value)
+local function relational(ctx--[[#: Context]], node--[[#: Nodes["expression_binary_operator"] ]], env--[[#: Refinement]], op--[[#: string]])--[[#: (Refinement, Refinement) | nil]]
+	local left_path, right_path = path_of(ctx, node.left), path_of(ctx, node.right)
 	local t, f = copy(env), copy(env)
 	local negated = relational_ops.NegateRelationalOp(op)
 
@@ -1333,13 +1428,13 @@ local function relational(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--
 		local a = left_path and M.TypeOf(ctx, env, left_path) or constant_of(ctx, node.left)
 		local b = right_path and M.TypeOf(ctx, env, right_path) or constant_of(ctx, node.right)
 
-		if a and b and (has_integer(a) or has_integer(b)) then
-			if left_path and has_integer(a) then
+		if a and b and (has_type(a, "integer") or has_type(b, "integer")) then
+			if left_path and has_type(a, "integer") then
 				narrow(ctx, t, left_path, narrow_integers(a, b, op))
 				narrow(ctx, f, left_path, narrow_integers(a, b, negated))
 			end
 
-			if right_path and has_integer(b) then
+			if right_path and has_type(b, "integer") then
 				narrow(ctx, t, right_path, narrow_integers(b, a, relational_ops.InvertRelationalOp(op)))
 				narrow(ctx, f, right_path, narrow_integers(b, a, relational_ops.InvertRelationalOp(negated)))
 			end
@@ -1353,7 +1448,7 @@ local function relational(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--
 	if left_path and right_path then
 		local a, b = M.TypeOf(ctx, env, left_path), M.TypeOf(ctx, env, right_path)
 
-		if not a or not b or has_cdata(a) or has_cdata(b) then return nil end
+		if has_cdata(a) or has_cdata(b) then return nil end
 
 		local a_literal = a.Type == "number" and a:IsLiteral()
 		local b_literal = b.Type == "number" and b:IsLiteral()
@@ -1400,7 +1495,7 @@ local function relational(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--
 
 	local obj = M.TypeOf(ctx, env, path)
 
-	if not obj or has_cdata(obj) then return nil end
+	if has_cdata(obj) then return nil end
 
 	local bound = literal.Type == "number" and literal:GetData()
 
@@ -1437,7 +1532,6 @@ local function relational(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--
 	return t, f
 end
 
--- a call of a function whose body is return <condition> says what the condition says of what the call gives it
 -- the x is T of a condition cast to it, or of the return type of a function
 local function guard_of(node--[[#: Node | false | nil]])--[[#: Nodes["expression_binary_operator"] | nil]]
 	if node and node.Type == "expression_binary_operator" and node.value.sub_type == "is" then return node end
@@ -1478,24 +1572,23 @@ end
 -- A T that is a subset of a member is what the member is when it is true, and the member is still what it can be when
 -- it is false
 local function apply_guard(
-	analyzer--[[#: Analyzer]],
 	ctx--[[#: Context]],
 	guard--[[#: Nodes["expression_binary_operator"] ]],
 	t--[[#: Refinement]],
 	f--[[#: Refinement]]
 )
-	local guarded = node_results.GetLastAssociatedType(analyzer, guard.right)
+	local guarded = node_results.GetLastAssociatedType(ctx.analyzer, guard.right)
 
 	if not guarded then return end
 
-	local path = M.PathOf(analyzer, guard.left, ctx.bindings, ctx.value)
+	local path = path_of(ctx, guard.left)
 
 	if not path then return end
 
 	local can_be_nil = guarded:CanBeNil()
 	local current = M.TypeOf(ctx, t, path)
 
-	if current then
+	do
 		local kept = {}
 
 		for _, member in ipairs(members(current)) do
@@ -1521,17 +1614,15 @@ local function apply_guard(
 		end
 	end
 
-	current = M.TypeOf(ctx, f, path)
-
-	if current then
+	do
 		local kept = {}
 
-		for _, member in ipairs(members(current)) do
+		for _, member in ipairs(members(M.TypeOf(ctx, f, path))) do
 			if member.Type == "symbol" and member:IsNil() then
 				if not can_be_nil then table.insert(kept, member) end
 			else
 				-- a member the guarded type is narrower than can still be something else, one that is the same is not
-				local relation = analyzer.narrowing.Relation(member, guarded)
+				local relation = M.Relation(member, guarded)
 
 				if relation == "different" or relation == "new narrower" then table.insert(kept, member) end
 			end
@@ -1541,11 +1632,12 @@ local function apply_guard(
 	end
 end
 
-local function call(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Nodes["expression_postfix_call"] ]], env--[[#: Refinement]])--[[#: (Refinement, Refinement) | nil]]
+-- a call of a function whose body is return <condition> says what the condition says of what the call gives it
+local function call(ctx--[[#: Context]], node--[[#: Nodes["expression_postfix_call"] ]], env--[[#: Refinement]])--[[#: (Refinement, Refinement) | nil]]
 	if ctx.depth > 8 then return nil end
 
 	local callee = node.left
-	local func = ctx.value(analyzer, callee)
+	local func = ctx.value(ctx.analyzer, callee)
 
 	-- the method that all types of a union have is one function
 	if func and func.Type == "union" then func = func:Simplify() end
@@ -1599,7 +1691,7 @@ local function call(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: N
 		local argument = arguments[i]
 
 		if argument then
-			local bound = M.PathOf(analyzer, argument, ctx.bindings, ctx.value) or constant_of(ctx, argument)
+			local bound = path_of(ctx, argument) or constant_of(ctx, argument)
 
 			if bound then bindings[name] = bound end
 		end
@@ -1610,12 +1702,12 @@ local function call(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: N
 	local t, f
 
 	if returned then
-		t, f = M.Refine(analyzer, ctx, returned, env)
+		t, f = M.Refine(ctx, returned, env)
 	else
 		t, f = copy(env), copy(env)
 	end
 
-	if guard then apply_guard(analyzer, ctx, guard, t, f) end
+	if guard then apply_guard(ctx, guard, t, f) end
 
 	ctx.bindings, ctx.depth = saved_bindings, saved_depth
 	return t, f
@@ -1629,9 +1721,7 @@ local function with_alias(ctx--[[#: Context]], refinement--[[#: Refinement]], al
 	end
 
 	for path, known in pairs(alias.paths) do
-		local current = M.TypeOf(ctx, refinement, path)
-
-		if current then narrow(ctx, refinement, path, intersect(current, known)) end
+		M.Narrow(ctx, refinement, path, known)
 	end
 
 	-- what the condition says of the variables together, x == y of constants
@@ -1641,8 +1731,8 @@ local function with_alias(ctx--[[#: Context]], refinement--[[#: Refinement]], al
 end
 
 -- what the value the analysis gave of an expression says of when it is true (t) and false (f), a number is never false
-local function apply_value(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Node]], t--[[#: Refinement]], f--[[#: Refinement]])
-	local value = not ctx.bindings and ctx.value(analyzer, node)
+local function apply_value(ctx--[[#: Context]], node--[[#: Node]], t--[[#: Refinement]], f--[[#: Refinement]])
+	local value = not ctx.bindings and ctx.value(ctx.analyzer, node)
 
 	if value and value.Type == "tuple" then value = value:GetWithNumber(1) end
 
@@ -1657,23 +1747,9 @@ end
 
 -- what the condition says when it is true and when it is false, as refinements over env. What is not known of a part
 -- of it says nothing
-local refine_condition
-
-function M.Refine(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]])--[[#: Refinement, Refinement]]
-	local guard = guard_of(node.type_expression)
-
-	if guard then
-		local t, f = refine_condition(analyzer, ctx, node, env)
-		apply_guard(analyzer, ctx, guard, t, f)
-		return t, f
-	end
-
-	return refine_condition(analyzer, ctx, node, env)
-end
-
-refine_condition = function(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]])--[[#: Refinement, Refinement]]
+local function refine_condition(ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]])--[[#: Refinement, Refinement]]
 	if node.Type == "expression_prefix_operator" and node.value.sub_type == "not" then
-		local t, f = M.Refine(analyzer, ctx, node.right, env)
+		local t, f = M.Refine(ctx, node.right, env)
 		return f, t
 	end
 
@@ -1681,23 +1757,23 @@ refine_condition = function(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node
 		local op = node.value.sub_type
 
 		if op == "and" then
-			local a_true, a_false = M.Refine(analyzer, ctx, node.left, env)
-			local b_true, b_false = M.Refine(analyzer, ctx, node.right, a_true)
+			local a_true, a_false = M.Refine(ctx, node.left, env)
+			local b_true, b_false = M.Refine(ctx, node.right, a_true)
 			return b_true, M.Join(ctx, a_false, b_false)
 		elseif op == "or" then
-			local a_true, a_false = M.Refine(analyzer, ctx, node.left, env)
-			local b_true, b_false = M.Refine(analyzer, ctx, node.right, a_false)
+			local a_true, a_false = M.Refine(ctx, node.left, env)
+			local b_true, b_false = M.Refine(ctx, node.right, a_false)
 			return M.Join(ctx, a_true, b_true), b_false
 		elseif op == "==" or op == "~=" or op == "!=" then
-			local t, f = comparison(analyzer, ctx, node, env)
+			local t, f = comparison(ctx, node, env)
 
-			if not t then t, f = length_relational(analyzer, ctx, node, env, "==") end
+			if not t then t, f = length_relational(ctx, node, env, "==") end
 
 			if not t then
 				local literal = M.LiteralOf(node.right)
 
 				if literal and literal.Type == "symbol" and literal:IsNil() then
-					f, t = last_entry(analyzer, ctx, node.left, env, true)
+					f, t = last_entry(ctx, node.left, env, true)
 				end
 			end
 
@@ -1707,15 +1783,15 @@ refine_condition = function(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node
 				return f, t
 			end
 		elseif op == "<" or op == ">" or op == "<=" or op == ">=" then
-			local t, f = relational(analyzer, ctx, node, env, op)
+			local t, f = relational(ctx, node, env, op)
 
 			if t and f then return t, f end
 
-			t, f = length_relational(analyzer, ctx, node, env, op)
+			t, f = length_relational(ctx, node, env, op)
 
 			if t and f then
 				-- the length can be known
-				apply_value(analyzer, ctx, node, t, f)
+				apply_value(ctx, node, t, f)
 				return t, f
 			end
 		end
@@ -1723,83 +1799,80 @@ refine_condition = function(analyzer--[[#: Analyzer]], ctx--[[#: Context]], node
 
 	local literal = M.LiteralOf(node)
 
-	if literal then
+	if literal or node.Type == "expression_table" or node.Type == "expression_function" then
 		local unreachable = copy(env)
 		unreachable.unreachable = true
 
-		if literal:IsTruthy() then return copy(env), unreachable end
+		if literal and literal:IsFalsy() then return unreachable, copy(env) end
 
-		return unreachable, copy(env)
-	end
-
-	if node.Type == "expression_table" or node.Type == "expression_function" then
-		local unreachable = copy(env)
-		unreachable.unreachable = true
 		return copy(env), unreachable
 	end
 
 	if node.Type == "expression_postfix_call" then
-		local t, f = call(analyzer, ctx, node, env)
+		local t, f = call(ctx, node, env)
 
 		if t and f then
 			-- what the body returns can be a value that is always true, like {...}
-			apply_value(analyzer, ctx, node, t, f)
+			apply_value(ctx, node, t, f)
 			return t, f
 		end
 
 		-- a call that gives what it is given (attest.equal(x, T)) is true when what it is given is
-		local given = given_argument(analyzer, ctx, node)
+		local given = given_argument(ctx, node)
 
-		if given then return M.Refine(analyzer, ctx, given, env) end
+		if given then return M.Refine(ctx, given, env) end
 	end
 
-	local path = M.PathOf(analyzer, node, ctx.bindings, ctx.value)
+	local path = path_of(ctx, node)
 
 	if path then
-		local obj = M.TypeOf(ctx, env, path)
-
 		-- cdata is true, also when it is a NULL pointer
-		if obj then
-			local union = Union(members(obj))
-			local t, f = copy(env), copy(env)
-			local truthy, falsy = union:GetTruthy(), union:GetFalsy()
+		local union = Union(members(M.TypeOf(ctx, env, path)))
+		local truthy, falsy = union:GetTruthy(), union:GetFalsy()
 
-			if truthy:IsEmpty() and path.parent then
-				local parent = M.TypeOf(ctx, env, path.parent)
-
-				if parent and is_undeclared(ctx, parent, path.key--[[# as TypeObject]]) then return t, f end
-			end
-
-			narrow(ctx, t, path, truthy:Simplify())
-			narrow(ctx, f, path, falsy:Simplify())
-
-			if truthy:IsEmpty() then t.unreachable = true end
-
-			if falsy:IsEmpty() then f.unreachable = true end
-
-			local alias = not path.parent and not ctx.bindings and ctx.aliases[path.upvalue]
-
-			if alias then
-				with_alias(ctx, t, alias.when_true)
-				with_alias(ctx, f, alias.when_false)
-			end
-
-			return t, f
+		if
+			truthy:IsEmpty() and
+			path.parent and
+			is_undeclared(ctx, M.TypeOf(ctx, env, path.parent), path.key--[[# as TypeObject]])
+		then
+			return copy(env), copy(env)
 		end
+
+		local t, f = split(ctx, env, path, truthy:Simplify(), falsy:Simplify())
+
+		if truthy:IsEmpty() then t.unreachable = true end
+
+		if falsy:IsEmpty() then f.unreachable = true end
+
+		local alias = not path.parent and not ctx.bindings and ctx.aliases[path.upvalue]
+
+		if alias then
+			with_alias(ctx, t, alias.when_true)
+			with_alias(ctx, f, alias.when_false)
+		end
+
+		return t, f
 	end
 
-	do
-		local t, f = last_entry(analyzer, ctx, node, env, false)
+	local t, f = last_entry(ctx, node, env, false)
 
-		if t and f then
-			apply_value(analyzer, ctx, node, t, f)
-			return t, f
-		end
-	end
+	if not t or not f then t, f = copy(env), copy(env) end
 
-	local t, f = copy(env), copy(env)
-	apply_value(analyzer, ctx, node, t, f)
+	apply_value(ctx, node, t, f)
 	return t, f
+end
+
+-- the condition, with what the x is T that it is cast to says
+function M.Refine(ctx--[[#: Context]], node--[[#: Node]], env--[[#: Refinement]])--[[#: Refinement, Refinement]]
+	local guard = guard_of(node.type_expression)
+
+	if guard then
+		local t, f = refine_condition(ctx, node, env)
+		apply_guard(ctx, guard, t, f)
+		return t, f
+	end
+
+	return refine_condition(ctx, node, env)
 end
 
 -- the sides of comparisons in the expression that are not paths or constants, whose values the analysis gives

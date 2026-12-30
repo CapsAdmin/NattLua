@@ -64,7 +64,7 @@ local function is_narrower_value(analyzer--[[#: Analyzer]], val--[[#: TypeObject
 	if contract.Type == "deferred" and contract:IsResolved() then contract = contract:Unwrap() end
 
 	for _, member in ipairs(contract.Type == "union" and contract:GetData() or {contract}) do
-		if member ~= own and analyzer.narrowing.Relation(member, own) == "new narrower" then return true end
+		if member ~= own and refinement.Relation(member, own) == "new narrower" then return true end
 	end
 
 	return false
