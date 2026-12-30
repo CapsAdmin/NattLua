@@ -847,6 +847,28 @@ test("untyped parameters are not warned about when warn_untyped_arguments is fal
 	equal(#diagnostics, 0)
 end)
 
+test("a callback is what the parameter says it is in every call and not only in the first", function()
+	for _, parameter in ipairs({
+		"function=(number)>(string)",
+		"nil | function=(number)>(string)",
+		"(function=(number)>(string)) | (function=(string)>(string))",
+	}) do
+		local f = "local function f(cb: " .. parameter .. ") end\n"
+		equal(#diagnose(f .. "f(function(n) return 'x' end)\nf(function(n) return 'y' end)"), 0)
+		local d = only(f .. "f(function(n) return 'x' end)\nf(function(n) return 1 end)")
+		equal(d.msg, "return #1: 1 does not match string")
+		equal(d.text, "1")
+	end
+
+	analyze([[
+		local function f(cb: nil | function=(number)>(string)) end
+		f(function(n) return "x" end)
+		f(function(n) attest.equal(n, _ as number) return "y" end)
+		f(nil)
+		f()
+	]])
+end)
+
 test("what is wrong with the value of a ref parameter names the argument once", function()
 	equal(
 		only([=[

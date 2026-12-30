@@ -187,6 +187,9 @@ end
 
 -- a function given to a parameter that says what it takes and returns is analyzed as that, where it does not say so itself
 local function type_callback(func--[[#: TFunction]], contract--[[#: TypeObject]])
+	-- an optional callback is given as the function it can be
+	if contract.Type == "union" then contract = contract:RemoveCertainlyFalsy() end
+
 	if contract.Type == "union" then
 		contract = shrink_union_to_function_signature(contract) or contract
 
@@ -290,6 +293,9 @@ local function check_input(self--[[#: Analyzer]], obj--[[#: TypeObject]], input-
 		end
 
 		local arg = input:GetWithNumber(i)
+
+		if arg and arg.Type == "function" then type_callback(arg--[[# as TFunction]], contract) end
+
 		local ok, reason = check_argument_against_contract(self, arg, contract, i)
 
 		if not ok then
