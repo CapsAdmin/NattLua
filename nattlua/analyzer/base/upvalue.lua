@@ -1,6 +1,6 @@
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { TypeObject, TTable } = import("~/nattlua/types/type_object.lua")]]
---[[#local type { Node, LexicalScope, VariableMutator, MutationKey, RefinementPath } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { Node, LexicalScope, VariableMutator, MutationKey, RefinementPath, TupleSource } = import("~/nattlua/analyzer/forward.lua")]]
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local class = require("nattlua.other.class")
 local tostring = _G.tostring
@@ -129,12 +129,11 @@ do
 		return self.mutator:IsNarrowed(scope, self)
 	end
 
-	-- the tuples of the source are TTuple, which can't be imported here as the types import this
 	function META:Mutate(
 		val--[[#: TypeObject]],
 		scope--[[#: LexicalScope]],
 		from_tracking--[[#: boolean | nil]],
-		tuple_source--[[#: nil | {source = {tuples = List<|any|>, id = number}, index = number}]],
+		tuple_source--[[#: TupleSource | nil]],
 		ends_with_function--[[#: boolean | nil]],
 		left_loop--[[#: LexicalScope | nil]]
 	)

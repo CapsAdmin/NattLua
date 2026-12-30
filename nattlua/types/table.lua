@@ -291,8 +291,6 @@ function META:__tostring()--[[#: string]]
 			local analyzer = context:GetCurrentAnalyzer()
 
 			if analyzer then
-				-- the analyzer is not a type this file knows
-				local call = analyzer.Call--[[# as function=(any, TBaseType, TBaseType)>(TBaseType | false | nil, Reason | string | nil)]]
 				-- what is analyzed in the call makes its text of types whole (a union is told apart by it)
 				local limit = error_messages.type_string_limit
 				error_messages.type_string_limit = false
@@ -304,7 +302,7 @@ function META:__tostring()--[[#: string]]
 				value.mutator:Set(self.mutator:CopyRaw())
 				value:PushSuppress()
 				-- the call is made with the reports of the analyzer off, so what it did not give is not told
-				local returned = call(analyzer, func, Tuple({value}))
+				local returned = analyzer:Call(func, Tuple({value}))
 				local str = returned and returned:GetFirstValue()
 				analyzer.SuppressDiagnostics = suppressed
 				error_messages.type_string_limit = limit
@@ -955,7 +953,7 @@ function META:Set(key--[[#: TBaseType]], val--[[#: TBaseType | nil]], no_delete-
 
 		if a and current_environment.GetCurrentAnalyzerEnvironment(a) == "typesystem" then
 			-- the setter that is told by the name, each takes a type of its own
-			local func = self["Set" .. key:GetData():sub(2)]--[[# as function=(TTable, any)>(TTable) | nil]]
+			local func = self["Set" .. key:GetData():sub(2)]--[[# as function=(TTable, TBaseType | nil)>(TTable) | nil]]
 
 			if not func then
 				return false, error_messages.unknown_special_field(key)
@@ -1002,7 +1000,7 @@ end
 function META:SetExplicit(key--[[#: TBaseType]], val--[[#: TBaseType]])--[[#: (true, nil) | (false, Reason | string)]]
 	if key.Type == "string" and key:IsLiteral() and key:GetData():sub(1, 1) == "@" then
 		-- the setter that is told by the name, each takes a type of its own
-		local func = self["Set" .. key:GetData():sub(2)]--[[# as function=(TTable, any)>(TTable) | nil]]
+		local func = self["Set" .. key:GetData():sub(2)]--[[# as function=(TTable, TBaseType | nil)>(TTable) | nil]]
 
 		if not func then return false, error_messages.unknown_special_field(key) end
 

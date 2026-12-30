@@ -1,3 +1,5 @@
+--[[#local type { Analyzer } = import("~/nattlua/analyzer/forward.lua")]]
+
 local class = require("nattlua.other.class")
 local META = class.CreateTemplate("analyzer_context")
 --[[#type META.@Name = "AnalyzerContext"]]
@@ -5,11 +7,11 @@ local META = class.CreateTemplate("analyzer_context")
 require("nattlua.other.context_mixin")(META)
 local push, get, get_offset, pop = META:SetupContextValue("analyzer")
 
-function META:GetCurrentAnalyzer()
+function META:GetCurrentAnalyzer()--[[#: Analyzer | nil]]
 	return get(self)
 end
 
-function META:PushCurrentAnalyzer(a--[[#: any]])
+function META:PushCurrentAnalyzer(a--[[#: Analyzer]])
 	push(self, a)
 end
 
@@ -33,7 +35,7 @@ return META.NewObject(
 	{
 		context_values = {},
 		context_ref = {},
-		context_value_analyzer = {}--[[# as List<|any|>]],
+		context_value_analyzer = {}--[[# as List<|Analyzer|>]],
 		context_value_analyzer_i = 0--[[# as number]],
 	},
 	true

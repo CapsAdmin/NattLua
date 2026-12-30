@@ -36,10 +36,7 @@ function timeout.CheckTimeout(self--[[#: Analyzer]])
 	self.check_count = (self.check_count or 0) + 1
 	local count = self.check_count
 	local elapsed = start_prof - self.start_time
-	local callback = (
-			self.config and
-			self.config.check_timeout
-		)--[[# as function=(any, number, number)>(nil) | nil]]
+	local callback = self.config.check_timeout
 
 	if
 		callback and

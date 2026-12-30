@@ -95,6 +95,7 @@ META.__index = META
 	node = Node,
 }]]
 --[[#local type Counts = Map<|string, Map<|string, number|>|>]]
+--[[#type META.ExpressionState = ExpressionState]]
 --[[#type META.@SelfArgument = {
 	compare = boolean,
 	diffs = List<|Diff|>,

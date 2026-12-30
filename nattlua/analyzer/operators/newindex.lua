@@ -255,7 +255,7 @@ end
 
 -- a union of keys that are known
 -- the keys a key that is one of several can be, for "a" | "b", and for t[#t + 1] = v where #t is 0 .. 2
-local function expand_key(key--[[#: TypeObject]])
+local function expand_key(key--[[#: TypeObject]])--[[#: List<|TypeObject|> | false]]
 	if key.Type == "range" then
 		local min, max = key:GetMin(), key:GetMax()
 
@@ -331,7 +331,7 @@ function newindex_operator.NewIndexOperator(
 	local expanded = obj.Type == "table" and current_environment.IsRuntime(self) and expand_key(key)
 
 	if expanded then
-		for _, k in ipairs(expanded--[[# as List<|any|>]]) do
+		for _, k in ipairs(expanded) do
 			local merged = Union()
 			merged:AddType(val)
 			merged:AddType((obj--[[# as TTable]]):GetMutatedValue(k, scopes.GetScope(self)) or Nil())

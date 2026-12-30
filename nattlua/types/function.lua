@@ -9,7 +9,7 @@ local table = _G.table
 
 --[[#local type { Node, FunctionNode } = import("~/nattlua/parser/node.lua")]]
 
---[[#local type { LexicalScope } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { LexicalScope, Analyzer } = import("~/nattlua/analyzer/forward.lua")]]
 
 local Tuple = require("nattlua.types.tuple").Tuple
 local VarArg = require("nattlua.types.tuple").VarArg
@@ -57,7 +57,7 @@ META:IsSet("TypedSelf", false--[[# as boolean]])
 META:GetSet("PreventInputArgumentExpansion", false)
 -- called with the analyzer, which is not a type this file knows, and the arguments after a function without a body (like
 -- a c function) is called
-META:GetSet("AfterCall", false--[[# as false | function=(any, TTuple)>()]])
+META:GetSet("AfterCall", false--[[# as false | function=(Analyzer, TTuple)>()]])
 META:GetSet("InputModifiers", false--[[# as TFunction.InputModifiers]])
 META:GetSet("OutputModifiers", false--[[# as TFunction.OutputModifiers]])
 
@@ -107,7 +107,7 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 		if a and current_environment.GetCurrentAnalyzerEnvironment(a) == "typesystem" then
 			local name = key:GetData():sub(2)
 			-- the getter that is told by the name, what it gives is made a type of
-			local func = special_fields[name] and self["Get" .. name]--[[# as function=(TFunction)>(any) | nil]]
+			local func = special_fields[name] and self["Get" .. name]--[[# as function=(TFunction)>(number | TTuple) | nil]]
 
 			if not func then
 				return false, error_messages.unknown_special_field(key)

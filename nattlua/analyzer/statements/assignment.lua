@@ -1,5 +1,6 @@
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
+--[[#local type { ExpressionState } = require("nattlua.analyzer.narrowing")]]
 --[[#local type { TTable } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
@@ -127,7 +128,7 @@ return {
 		local right = {}--[[# as List<|TypeObject | false|>]]
 		-- a, b = f() assigns a and b from the same tuple, which is told to where branches that assign them are joined
 		local tuple_sources = {}--[[# as List<|TupleSource | nil|>]]
-		local alias_states = {}--[[# as List<|any|>]]
+		local alias_states = {}--[[# as List<|ExpressionState | false|>]]
 
 		-- first we evaluate the left hand side
 		for left_pos, exp_key in ipairs(statement.left) do

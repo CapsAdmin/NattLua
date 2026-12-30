@@ -3,7 +3,7 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { TUnion } = require("nattlua.types.union")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
---[[#local type { VariableMutator, TableMutator, MutatorSnapshot, Mutation, IfExecution, MutationKey } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { VariableMutator, TableMutator, MutatorSnapshot, Mutation, IfExecution, MutationKey, TupleSource } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type { TTuple } = require("nattlua.types.tuple")]]
 local ipairs = _G.ipairs
 local pairs = _G.pairs
@@ -14,7 +14,7 @@ local table_remove = _G.table.remove
 local shared = require("nattlua.types.shared")
 local M = {}
 -- the assignment of several values from one tuple a value is from, and which of them it is
---[[#local type TupleSource = {source = {tuples = List<|TTuple|>, id = number}, index = number}]]
+--[[#type TupleSource = {source = {tuples = List<|TTuple|>, id = number}, index = number}]]
 --[[#type M.TupleSource = TupleSource]]
 -- a value something was given in a scope, which of the scopes it is told by the scope
 --[[#type Mutation = {
