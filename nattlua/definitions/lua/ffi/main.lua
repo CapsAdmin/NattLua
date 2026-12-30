@@ -719,8 +719,6 @@ function cparser.init(obj--[[#: TTable]], ...--[[#: ...TypeObject]])--[[#: nil]]
 		end
 	end
 
-	if not args[1] then return end
-
 	obj.cdata_initializing = true
 	cparser.fill(obj, T, args)
 	obj.cdata_initializing = false
