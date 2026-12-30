@@ -361,88 +361,66 @@ function error_handling.GetArgumentNode(self--[[#: Analyzer]], i--[[#: number]],
 	return call_node
 end
 
-function error_handling.Error(
-	self--[[#: Analyzer]],
-	msg--[[#: Reason | string]],
-	level_or_node--[[#: number | Node | nil]],
-	node--[[#: Node | nil]]
-)--[[#: nil]]
-	local level
+do
+	-- the node is the one that is being analyzed when none is given
+	local function report(
+		self--[[#: Analyzer]],
+		msg--[[#: Reason | string]],
+		severity--[[#: "error" | "warning" | "fatal"]],
+		level_or_node--[[#: number | Node | nil]],
+		node--[[#: Node | nil]],
+		thrown--[[#: boolean | nil]]
+	)--[[#: nil]]
+		local level
 
-	if type(level_or_node) == "number" then
-		level = level_or_node
-	else
-		node = level_or_node
+		if type(level_or_node) == "number" then
+			level = level_or_node
+		else
+			node = level_or_node
+		end
+
+		node = node or
+			analyzer_state.GetCurrentExpression(self) or
+			analyzer_state.GetCurrentStatement(self)
+		local start, stop = 0, 0
+
+		if node then start, stop = (node--[[# as Node]]):GetStartStop() end
+
+		error_handling.ReportDiagnostic(self, msg, severity, level, node, node and node:GetCode(), start, stop, thrown)
 	end
 
-	node = node or
-		analyzer_state.GetCurrentExpression(self) or
-		analyzer_state.GetCurrentStatement(self)
-	local start, stop = 0, 0
-
-	if node then start, stop = (node--[[# as Node]]):GetStartStop() end
-
-	error_handling.ReportDiagnostic(self, msg, "error", level, node, node and node:GetCode(), start, stop)
-end
-
--- an error that the program throws when it is run, which a pcall in it catches
-function error_handling.ThrownError(self--[[#: Analyzer]], msg--[[#: Reason | string]])--[[#: nil]]
-	local node = analyzer_state.GetCurrentExpression(self) or
-		analyzer_state.GetCurrentStatement(self)
-	local start, stop = 0, 0
-
-	if node then start, stop = (node--[[# as Node]]):GetStartStop() end
-
-	error_handling.ReportDiagnostic(self, msg, "error", nil, node, node and node:GetCode(), start, stop, true)
-end
-
-function error_handling.Warning(
-	self--[[#: Analyzer]],
-	msg--[[#: Reason | string]],
-	level_or_node--[[#: number | Node | nil]],
-	node--[[#: Node | nil]]
-)--[[#: nil]]
-	local level
-
-	if type(level_or_node) == "number" then
-		level = level_or_node
-	else
-		node = level_or_node
+	function error_handling.Error(
+		self--[[#: Analyzer]],
+		msg--[[#: Reason | string]],
+		level_or_node--[[#: number | Node | nil]],
+		node--[[#: Node | nil]]
+	)--[[#: nil]]
+		report(self, msg, "error", level_or_node, node)
 	end
 
-	node = node or
-		analyzer_state.GetCurrentExpression(self) or
-		analyzer_state.GetCurrentStatement(self)
-	local start, stop = 0, 0
-
-	if node then start, stop = (node--[[# as Node]]):GetStartStop() end
-
-	error_handling.ReportDiagnostic(self, msg, "warning", level, node, node and node:GetCode(), start, stop)
-end
-
-function error_handling.FatalError(
-	self--[[#: Analyzer]],
-	msg--[[#: Reason | string]],
-	level_or_node--[[#: number | Node | nil]],
-	node--[[#: Node | nil]]
-)--[[#: nil]]
-	local level
-
-	if type(level_or_node) == "number" then
-		level = level_or_node
-	else
-		node = level_or_node
+	-- an error that the program throws when it is run, which a pcall in it catches
+	function error_handling.ThrownError(self--[[#: Analyzer]], msg--[[#: Reason | string]])--[[#: nil]]
+		report(self, msg, "error", nil, nil, true)
 	end
 
-	local node = node or
-		analyzer_state.GetCurrentExpression(self) or
-		analyzer_state.GetCurrentStatement(self)
-	local start, stop = 0, 0
+	function error_handling.Warning(
+		self--[[#: Analyzer]],
+		msg--[[#: Reason | string]],
+		level_or_node--[[#: number | Node | nil]],
+		node--[[#: Node | nil]]
+	)--[[#: nil]]
+		report(self, msg, "warning", level_or_node, node)
+	end
 
-	if node then start, stop = (node--[[# as Node]]):GetStartStop() end
-
-	error_handling.ReportDiagnostic(self, msg, "fatal", level, node, node and node:GetCode(), start, stop)
-	error(msg, 2)
+	function error_handling.FatalError(
+		self--[[#: Analyzer]],
+		msg--[[#: Reason | string]],
+		level_or_node--[[#: number | Node | nil]],
+		node--[[#: Node | nil]]
+	)--[[#: nil]]
+		report(self, msg, "fatal", level_or_node, node)
+		error(msg, 2)
+	end
 end
 
 function error_handling.GetDiagnostics(self--[[#: Analyzer]])--[[#: Analyzer.diagnostics]]
