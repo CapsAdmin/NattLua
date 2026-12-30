@@ -96,6 +96,8 @@ return {
 		error_handling.ConstantIfExpressionWarning(self, nil, statement)
 		analyzer_state.PopCurrentExpression(self)
 
+		-- the condition is narrowed in the loop, while x do end reads x as true there and is still not run when x is false
+		local always_entered = obj:IsCertainlyTrue()
 		local max_iterations = 32
 		local count = 0
 		local loop_scope = control_flow.PushLoopContext(self, statement, obj)
@@ -216,6 +218,7 @@ return {
 
 		-- a loop that is always true and is not left with a break never ends, so what is after it is not run
 		if
+			always_entered and
 			not ended_by_break and
 			not (gave_up and has_break(statement.statements)) and
 			obj:IsCertainlyTrue()

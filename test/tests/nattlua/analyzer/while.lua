@@ -266,3 +266,19 @@ analyze[[
 		end
 	end
 ]]
+
+-- a loop with a condition that is not known might not be entered, also when nothing in it changes the condition
+for _, body in ipairs({
+	"while a do end",
+	"while a do return 1 end",
+	"while a do if b then return 1 end end",
+	"while a do if b then return 1 else return 2 end end",
+}) do
+	analyze(
+		"local function f(a: boolean, b: boolean): number " .. body .. " return nil + 1 end",
+		"nil %+ 1 is not a valid binary operation"
+	)
+end
+
+-- one that is always true and has no break never ends
+analyze("local function f(b: boolean): number while true do if b then return 1 end end return nil + 1 end")
