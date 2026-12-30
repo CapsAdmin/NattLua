@@ -95,7 +95,7 @@ return function(META--[[#: ref any]])
 				return false
 			end
 
-			local node--[[#: any]] = self:ParseValueExpressionToken()
+			local node--[[#: Nodes["expression_value"] | Nodes["expression_binary_operator"] ]] = self:ParseValueExpressionToken()
 			local first = node
 			first.standalone_letter = node
 
@@ -117,7 +117,7 @@ return function(META--[[#: ref any]])
 		end
 
 		-- function a.b:c<|T|> is a type function, which is known after the name
-		local function is_type_function_statement(self--[[#: any]])--[[#: boolean]]
+		local function is_type_function_statement(self--[[#: META.@SelfArgument]])--[[#: boolean]]
 			local offset = 2
 
 			while self:IsTokenOffset(".", offset) or self:IsTokenOffset(":", offset) do
@@ -128,7 +128,7 @@ return function(META--[[#: ref any]])
 		end
 
 		-- a function statement has a name, which is an empty one where it is missing
-		local function expect_function_name(self--[[#: any]])--[[#: Nodes["expression_value"] | Nodes["expression_binary_operator"] ]]
+		local function expect_function_name(self--[[#: META.@SelfArgument]])--[[#: Nodes["expression_value"] | Nodes["expression_binary_operator"] ]]
 			local name = self:ParseFunctionNameIndex()
 
 			if name then return name end

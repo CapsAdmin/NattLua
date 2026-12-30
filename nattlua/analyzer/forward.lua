@@ -24,6 +24,8 @@ local forward = {}
 -- type_report.lua require what requires the analyzer
 --[[#local type Compiler = deferred]]
 --[[#local type TypeReport = deferred]]
+-- what makes a syntax tree of code, which requires what makes Teal NattLua with it
+--[[#local type Parser = deferred]]
 --[[#type forward.Analyzer = Analyzer]]
 --[[#type forward.Node = Node]]
 --[[#type forward.LexicalScope = LexicalScope]]
@@ -37,4 +39,5 @@ local forward = {}
 --[[#type forward.MutationKey = MutationKey]]
 --[[#type forward.Compiler = Compiler]]
 --[[#type forward.TypeReport = TypeReport]]
+--[[#type forward.Parser = Parser]]
 return forward

@@ -18,6 +18,12 @@ local io = _G.io
 
 --[[#local type { Token, TokenType } = import("~/nattlua/lexer/token.lua")]]
 
+--[[#local type ParserConfig = import("~/nattlua/parser/config.nlua")]]
+
+--[[#local type { Code } = import<|"~/nattlua/code.lua"|>]]
+
+--[[#local type { Parser } = import("~/nattlua/analyzer/forward.lua")]]
+
 --[[#local type { NodeKind, ExpressionKind, StatementKind, Nodes, Node, expression, statement, RootNode } = import("./node.lua")]]
 
 local META = require("nattlua.parser.base")()
@@ -361,7 +367,7 @@ function META:ParseAnalyzerFunctionBody(
 	return node
 end
 
-function META:LexString(str--[[#: string]], config--[[#: nil | any]])
+function META:LexString(str--[[#: string]], config--[[#: nil | ParserConfig]])--[[#: (nil, string) | (List<|Token|>, Code)]]
 	config = config or {}
 	local code = Code(str, config.file_path or str:sub(1, 20))
 	local lexer = Lexer(code)
@@ -373,7 +379,7 @@ function META:LexString(str--[[#: string]], config--[[#: nil | any]])
 	return tokens, code
 end
 
-function META:ParseString(str--[[#: string]], config--[[#: nil | any]])--[[#: RootNode | nil, any]]
+function META:ParseString(str--[[#: string]], config--[[#: nil | ParserConfig]])--[[#: (nil, string) | (RootNode, nil)]]
 	local tokens, code = self:LexString(str, config)
 
 	if not tokens then return nil, code end
@@ -426,7 +432,7 @@ local function format_parse_file_error(path--[[#: string]], err--[[#: string | n
 	return err .. " path: " .. tostring(path)
 end
 
-function META:ParseFile(path--[[#: string]], config--[[#: nil | any]])
+function META:ParseFile(path--[[#: string]], config--[[#: nil | ParserConfig]])--[[#: (nil, string) | (RootNode, nil)]]
 	local ok, code = pcall(read_file, self, path)
 
 	if not ok then return nil, format_parse_file_error(path, code) end
@@ -526,4 +532,5 @@ function META:ParseStatement()--[[#: Node | false]]
 	return node
 end
 
+--[[#type Parser = META.@SelfArgument]]
 return META

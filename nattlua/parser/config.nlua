@@ -1,4 +1,6 @@
 local type { Node, RootNode } = import("~/nattlua/parser/node.lua")
+local type { Token } = import("~/nattlua/lexer/token.lua")
+local type { Code } = import<|"~/nattlua/code.lua"|>
 
 local type ParserConfig = {
 	root = Node,
@@ -28,7 +30,7 @@ local type ParserConfig = {
 	file_name = string,
 	working_directory = string,
 	root_directory = string,
-	on_parsed_file = function=(ref string | nil, ref {[string] = any})>(),
+	on_parsed_file = function=(ref string | nil, ref {Tokens = List<|Token|>, Code = Code, SyntaxTree = RootNode})>(),
 	pre_read_file = function=(ref Any, ref string)>(string | nil),
 	on_read_file = function=(ref Any, ref string, ref string)>(),
 }

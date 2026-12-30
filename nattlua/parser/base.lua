@@ -68,15 +68,7 @@ return function()
 	function META.New(
 		tokens--[[#: List<|Token|>]],
 		code--[[#: Code]],
-		config--[[#: nil | false | {
-			root = nil | Node,
-			on_parsed_node = nil | function=(Parser, Node)>(Node | nil),
-			path = nil | string,
-			-- the code is Teal
-			teal = nil | boolean,
-			-- what is parsed as Teal is made NattLua of by the caller, with what it knows of other files
-			skip_teal_translate = nil | boolean,
-		}]]
+		config--[[#: nil | false | ParserConfig]]
 	)
 		return META.NewObject(
 			{
@@ -98,9 +90,9 @@ return function()
 				-- the values of the contexts are made when it is made, they are here for what it is
 				context_values = {},
 				context_ref = {},
-				context_value_parser_environment = {}--[[# as List<|any|>]],
+				context_value_parser_environment = {}--[[# as List<|"typesystem" | "runtime"|>]],
 				context_value_parser_environment_i = 0--[[# as number]],
-				context_value_parent_node = {}--[[# as List<|any|>]],
+				context_value_parent_node = {}--[[# as List<|Node | false|>]],
 				context_value_parent_node_i = 0--[[# as number]],
 				OnPreCreateNode = META.OnPreCreateNode,
 				OnError = META.OnError,

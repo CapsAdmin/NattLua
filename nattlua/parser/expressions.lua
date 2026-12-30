@@ -636,7 +636,7 @@ return function(META--[[#: ref any]])
 
 			priority = priority or 0
 			self:PushParserEnvironment("typesystem")
-			local node--[[#: any]]
+			local node--[[#: Node | false | nil]]
 			local force_upvalue
 
 			if self:IsToken("^") then force_upvalue = self:ExpectToken("^") end

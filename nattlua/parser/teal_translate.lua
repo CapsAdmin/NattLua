@@ -1,5 +1,7 @@
 --[[#local type { Node, Nodes, TealType, TealNominalType, TealTypeArg, TealRecordField, TealDeclEntry, TealEntry, TealFrame, RootNode, TealFunctionType } = import("~/nattlua/parser/node.lua")]]
 
+--[[#local type { Parser } = import("~/nattlua/analyzer/forward.lua")]]
+
 -- a Teal type declaration, a record and what is nested in it
 --[[#local type Decl = Nodes["statement_teal_type"] ]]
 --[[#local type TealItem = TealRecordField | Decl]]
@@ -12,7 +14,7 @@
 --[[#local type Translator = {
 	index = {modules = Map<|string, Module|>},
 	frames = List<|Frame|>,
-	parser = any,
+	parser = false | Parser,
 	self_path = string | false | nil,
 	self_entry = Entry | false | nil,
 	keep_generic = boolean | nil,
@@ -184,7 +186,7 @@ local function replace_node(old--[[#: any]], new--[[#: Node]])
 end
 
 local function parse_statements(T--[[#: Translator]], code--[[#: string]])--[[#: List<|Node|>]]
-	local root, err = T.parser:ParseString(code)
+	local root, err = assert(T.parser):ParseString(code)
 
 	if not root then error("teal translation made code that does not parse: " .. tostring(err) .. "\n" .. code) end
 
@@ -260,7 +262,7 @@ end
 
 -- the names in an expression that are variables, not the b of a.b, which the arguments of a macroexp or the self of a
 -- where clause are put in place of
-local function find_names(node--[[#: Node]], names--[[#: Map<|string, any|>]], out--[[#: List<|Nodes["expression_value"]|>]])
+local function find_names(node--[[#: Node]], names--[[#: Map<|string, string|>]], out--[[#: List<|Nodes["expression_value"]|>]])
 	if node.Type == "expression_value" and node.value.type == "letter" and names[node.value:GetValueString()] then
 		table_insert(out, node)
 		return out
@@ -1609,7 +1611,7 @@ function translate.Index(files--[[#: Map<|string, RootNode|>]])
 	return index
 end
 
-function translate.Translate(root--[[#: RootNode]], parser--[[#: any]], index--[[#: any]])
+function translate.Translate(root--[[#: RootNode]], parser--[[#: Parser]], index--[[#: Translator["index"] | nil]])
 	local T = {index = index or translate.Index({}), frames = {}, parser = parser, self_path = false, self_entry = false}
 	translate_block(T, root.statements)
 end
