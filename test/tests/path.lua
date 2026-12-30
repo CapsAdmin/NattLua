@@ -19,3 +19,15 @@ equal(path_util.Normalize("../../nattlua/x.lua"), "../../nattlua/x.lua")
 equal(path_util.Normalize("a/../../x.lua"), "../x.lua")
 equal(path_util.Normalize("/a/../../x.lua"), "/x.lua")
 equal(path_util.Normalize("a\\b\\"), "a/b/")
+
+test("a file is the one in the root also when there is one of the same name where it is run", function()
+	local root = assert(io.popen("pwd")):read("*l") .. "/"
+	equal(
+		path_util.Resolve("./cli/init.lua", root, "", "nattlua/base_environment.lua"),
+		root .. "nattlua/cli/init.lua"
+	)
+	equal(
+		path_util.Resolve("./cli/init.lua", nil, "", "nattlua/base_environment.lua"),
+		"nattlua/cli/init.lua"
+	)
+end)

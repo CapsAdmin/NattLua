@@ -124,15 +124,17 @@ function path.Resolve(
 			working_directory = file_path and directory_from_path(file_path) or working_directory
 
 			-- the same file is one path however it is reached, like a/../b.lua and b.lua
+			-- what is in the root is what is wanted when there is one, also when it is run where there is a file of the
+			-- same name
+			if exists(root_directory .. working_directory .. path) then
+				return path_normalize(root_directory .. working_directory .. path)
+			end
+
 			if exists(working_directory .. path) then
 				return path_normalize(working_directory .. path)
-			else
-				if exists(root_directory .. working_directory .. path) then
-					return path_normalize(root_directory .. working_directory .. path)
-				end
-
-				return root_directory .. path
 			end
+
+			return root_directory .. path
 		end
 	end
 
