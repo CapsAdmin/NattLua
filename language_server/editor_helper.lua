@@ -14,6 +14,7 @@ local assert = _G.assert
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local Compiler = require("nattlua.compiler").New
 local formating = require("nattlua.other.formating")
+local error_messages = require("nattlua.error_messages")
 local Union = require("nattlua.types.union").Union
 local Table = require("nattlua.types.table").Table
 local runtime_syntax = require("nattlua.syntax.runtime")
@@ -1763,9 +1764,9 @@ do
 								end
 
 								if #filtered == 1 then
-									label = tostring(filtered[1])
+									label = error_messages.TypeToString(filtered[1], 20)
 								elseif #filtered > 1 then
-									label = tostring(Union(filtered))
+									label = error_messages.TypeToString(Union(filtered), 20)
 								else
 									label = ""
 								end
@@ -1774,8 +1775,6 @@ do
 							end
 
 							if #label > 0 then
-								if #label > 20 then label = label:sub(1, 20) .. "..." end
-
 								local start, stop = left:GetStartStop()
 								table.insert(
 									hints,
@@ -2860,7 +2859,7 @@ function META:GetSignatureHelp(path--[[#: string]], line--[[#: number]], charact
 	if input then
 		for i, param in ipairs(input:GetData()) do
 			local param_name = "arg" .. i
-			local param_label = tostring(param)
+			local param_label = error_messages.TypeToString(param, 300)
 			table.insert(params, {label = param_label})
 			label = label .. param_label .. (i < #input:GetData() and ", " or "")
 		end
@@ -2999,15 +2998,11 @@ do
 	local function tostring_key(obj--[[#: TypeObject]])--[[#: string]]
 		if obj.Type == "string" and obj:IsLiteral() then return obj:GetData() end
 
-		return tostring(obj)
+		return error_messages.TypeToString(obj, 100)
 	end
 
 	local function tostring_val(obj--[[#: TypeObject]])--[[#: string]]
-		local str = tostring(obj)
-
-		if #str > 100 then return str:sub(1, 100) .. "..." end
-
-		return str
+		return error_messages.TypeToString(obj, 100)
 	end
 
 	local function get_key_values(self--[[#: META.@SelfArgument]], obj--[[#: TypeObject | TUpvalue | nil]], scope--[[#: LexicalScope | nil]], runtime--[[#: boolean]])--[[#: Map<|string, KeyValue|> | nil]]

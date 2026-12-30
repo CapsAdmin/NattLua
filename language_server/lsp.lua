@@ -15,6 +15,7 @@ local node_results = require("nattlua.analyzer.base.node_results")
 local parameter_inference = require("nattlua.analyzer.parameter_inference")
 --[[#local type Inference = parameter_inference.Inference]]
 local formating = require("nattlua.other.formating")
+local error_messages = require("nattlua.error_messages")
 local path = require("nattlua.other.path")
 local table_print = require("nattlua.other.table_print").print
 local positions = require("language_server.positions")
@@ -1392,9 +1393,7 @@ lsp.methods["textDocument/hover"] = function(params--[[#: Params]])
 	-- a variable has a copy of the unknown number it is declared with (local d = i - 1), which is its own
 	if upvalue and obj.Type ~= "upvalue" and obj.DerivedKey then obj = obj:Copy() end
 
-	local text = tostring(obj)
-
-	if #text > 1000 then text = text:sub(1, 1000) .. "..." end
+	local text = error_messages.TypeToString(obj, 1000)
 
 	-- an unknown number that is a variable's (t.k = k), which tells it apart from another number
 	if not upvalue then

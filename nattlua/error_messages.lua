@@ -9,6 +9,7 @@ local callstack = require("nattlua.other.callstack")
 local error_messages = {}
 --[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 -- what a message is made of, in the order it is written. A reason in it is why the rest is so
 --[[#local type Reason = {[number] = string | number | TypeObject | self}]]
 --[[#type error_messages.Reason = Reason]]
@@ -68,7 +69,8 @@ function error_messages.ExpandPhrases(text--[[#: string]], escape--[[#: boolean 
 	)
 end
 
-local function type_to_string(obj--[[#: TypeObject]], max_length--[[#: number]])--[[#: string]]
+-- the start of the text of a type, or of a variable. The whole text of types that refer to each other can be too long to ever be made
+function error_messages.TypeToString(obj--[[#: TypeObject | TUpvalue]], max_length--[[#: number]])--[[#: string]]
 	local prev = error_messages.type_string_limit
 	error_messages.type_string_limit = max_length + 1
 	local ok, str = pcall(tostring, obj)
@@ -112,7 +114,7 @@ function error_messages.ErrorMessageToString(tbl--[[#: Reason | string]])--[[#: 
 	for _, v in ipairs(tbl) do
 		if type(v) == "table" then
 			if v.Type then
-				table_insert(out, type_to_string(v, max_length))
+				table_insert(out, error_messages.TypeToString(v, max_length))
 			else
 				table_insert(out, error_messages.ErrorMessageToString(v))
 			end

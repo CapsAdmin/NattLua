@@ -713,6 +713,21 @@ do
 		assert(hints[1].label == "1")
 	end
 
+	do -- types that refer to each other have a text that doubles for each of them, of which only the start is made
+		local code = {"local type T0 = {x = number}"}
+
+		for i = 1, 40 do
+			code[#code + 1] = ("local type T%d = {a = T%d, b = T%d | string}"):format(i, i - 1, i - 1)
+		end
+
+		code[#code + 1] = "local a = _ as T40"
+		code[#code + 1] = "local b = a"
+		local helper = single_file(table.concat(code, "\n"))
+		local hints = helper:GetInlayHints(path, #code, 1, #code, 100)
+		assert(#hints == 1)
+		assert(#hints[1].label < 30)
+	end
+
 	do
 		local helper = single_file([[local x]])
 		local integers = helper:GetSemanticTokens(path)
