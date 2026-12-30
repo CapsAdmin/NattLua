@@ -774,7 +774,7 @@ analyzer function tostring(val: any)
 
 	if val.Type == "function" then return "function: 0x000000000000" end
 
-	if not val:IsLiteral() then return types.String() end
+	if not val:IsLiteral() or val.Type == "union" then return types.String() end
 
 	if val.Type == "string" then return val end
 
@@ -790,7 +790,7 @@ analyzer function tostring(val: any)
 			end
 		end
 
-		return tostring(val:GetData())
+		return "table: 0x000000000000"
 	end
 
 	return tostring(val:GetData())

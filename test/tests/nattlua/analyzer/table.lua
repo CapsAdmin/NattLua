@@ -1628,3 +1628,8 @@ analyze[[
     local function set(k: A | B, v: A | B) map[k] = v end
     local function get(k: A | B) attest.equal(map[k], _ as nil | A | B) end
 ]]
+analyze[[
+    -- where a table is in the memory of the analyzer is not what the program sees
+    attest.equal(tostring({}), "table: 0x000000000000")
+    attest.equal(tostring(_ as 1 | true), _ as string)
+]]

@@ -114,10 +114,12 @@ local function getprettysource(level: 1 .. max | Function, append_line: boolean 
 				pretty_source = pretty_source .. "...(+" .. #info.source - #pretty_source .. " chars)"
 			end
 
-			if pretty_source == "=[C]" and jit.vmdef then
+			local vmdef = jit.vmdef
+
+			if pretty_source == "=[C]" and vmdef then
 				local num = tonumber(tostring(info.func):match("#(%d+)") or "")
 
-				if num then pretty_source = jit.vmdef.ffnames[num] end
+				if num then pretty_source = vmdef.ffnames[num] or pretty_source end
 			end
 		end
 	end
