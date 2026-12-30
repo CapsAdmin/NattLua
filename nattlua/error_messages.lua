@@ -18,10 +18,14 @@ local error_messages = {}
 -- hides the part that explains what is wrong
 local MAX_TYPE_LENGTH = 300
 local MAX_LINK_TYPE_LENGTH = 80
+local MAX_TYPES_IN_TEXT = 1000
 -- while it is a number, the text of a table, tuple, union or function type can stop a little after this
 -- many characters: what it gives is then longer than it, and the same as the whole text up to it. A
 -- message only shows the start of a large type, which is then all that is made of it
 error_messages.type_string_limit = false--[[# as false | number]]
+-- how many more tables and unions are looked at for it. A limit on the text is not one on the work, as all of the members
+-- of a union are needed to order them, and theirs in turn
+error_messages.type_string_budget = 0--[[# as number]]
 -- while a subset check runs quietly (see shared.IsSubsetOf) the reasons it builds are not kept, as most checks that
 -- fail are tries of one member of a union among others, so the builders it uses give this instead
 error_messages.quiet = false--[[# as boolean]]
@@ -69,12 +73,23 @@ function error_messages.ExpandPhrases(text--[[#: string]], escape--[[#: boolean 
 	)
 end
 
+-- whether there is no more to look at for the text of a type, which counts the one that asks
+function error_messages.IsOverTypeStringBudget()--[[#: boolean]]
+	if not error_messages.type_string_limit then return false end
+
+	error_messages.type_string_budget = error_messages.type_string_budget - 1
+	return error_messages.type_string_budget < 0
+end
+
 -- the start of the text of a type, or of a variable. The whole text of types that refer to each other can be too long to ever be made
 function error_messages.TypeToString(obj--[[#: TypeObject | TUpvalue]], max_length--[[#: number]])--[[#: string]]
 	local prev = error_messages.type_string_limit
+	local prev_budget = error_messages.type_string_budget
 	error_messages.type_string_limit = max_length + 1
+	error_messages.type_string_budget = MAX_TYPES_IN_TEXT
 	local ok, str = pcall(tostring, obj)
 	error_messages.type_string_limit = prev
+	error_messages.type_string_budget = prev_budget
 
 	if not ok then error(str, 0) end
 

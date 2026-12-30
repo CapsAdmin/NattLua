@@ -166,3 +166,21 @@ do
 		assert(not reason:find(error_messages.ExpandPhrases("{no_key} \"y\"", false), nil, true))
 	end)
 end
+
+do -- the text of unions of tables of unions is not made of all of them when only the start is wanted
+	local obj = Union({LString("a"), LString("b")})
+
+	for i = 1, 40 do
+		local members = {}
+
+		for name = 1, 4 do
+			local tbl = Table()
+			tbl:Set(LString("key" .. i .. "_" .. name), obj)
+			members[name] = tbl
+		end
+
+		obj = Union(members)
+	end
+
+	assert(#error_messages.TypeToString(obj, 100) < 110)
+end

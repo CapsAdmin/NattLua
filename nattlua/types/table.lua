@@ -282,6 +282,8 @@ local level = 0
 function META:__tostring()--[[#: string]]
 	if self:IsSuppressed() then return "current_table" end
 
+	if error_messages.IsOverTypeStringBudget() then return "..." end
+
 	self:PushSuppress()
 
 	local contract = self:GetContract()

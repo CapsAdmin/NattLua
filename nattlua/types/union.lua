@@ -82,6 +82,8 @@ end
 function META:__tostring()--[[#: string]]
 	if self:IsSuppressed() then return "current_union" end
 
+	if error_messages.IsOverTypeStringBudget() then return "..." end
+
 	local s = {}
 	self:PushSuppress()
 	local data = self.Data
