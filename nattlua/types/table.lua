@@ -304,7 +304,7 @@ function META:__tostring()--[[#: string]]
 				analyzer.SuppressDiagnostics = true
 				-- the function is given a value of the table, as what it writes to self would be written to the type
 				local value = self:NewInstance()
-				value.mutator:Set(self.mutator:CopyRaw())
+				value.mutator:CopyFrom(self.mutator)
 				value:PushSuppress()
 				-- the call is made with the reports of the analyzer off, so what it did not give is not told
 				local returned = analyzer:Call(func, Tuple({value}))
@@ -1320,7 +1320,7 @@ local function copy_fields(self--[[#: TTable]], copy--[[#: TTable]], map--[[#: C
 	copy.is_value_of_type = self.is_value_of_type
 	copy.ReadOnlyKeys = self.ReadOnlyKeys
 	copy.AnalyzerEnvironment = self.AnalyzerEnvironment
-	copy.mutator:Set(self.mutator:CopyRaw())
+	copy.mutator:CopyFrom(self.mutator)
 	copy.CreationScope = self.CreationScope
 	copy.UniqueID = self.UniqueID
 	copy.Name = self.Name
@@ -1437,7 +1437,7 @@ function META:CopyForReturn(map--[[#: CopyMap | nil]], of_class--[[#: boolean | 
 		map[self] = copy
 		copy.MetaTable = self.MetaTable and map[self.MetaTable] or self.MetaTable
 		copy.Contract = self.Contract
-		copy.mutator:Set(self.mutator:CopyRaw())
+		copy.mutator:CopyFrom(self.mutator)
 		copy.ReferenceId = false
 		return copy
 	end
@@ -1813,7 +1813,6 @@ do
 		local out = META.New()
 		done[self] = out
 
-		-- there is no list of the mutations of a table that was given them without the list
 		for _, mutations in ipairs(self.mutator:GetList() or {}) do
 			for _, mutation in ipairs(mutations) do
 				local key = assert(mutation.key)

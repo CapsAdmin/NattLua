@@ -1040,38 +1040,8 @@ do -- table
 		return bucket and bucket.write_count or 0
 	end
 
-	-- whether something was written to it, what is narrowed is not
-	function HashedMutator:HasWrites()
-		local list = self.mutations_list
-
-		if not list then return false end
-
-		for _, bucket in ipairs(list) do
-			for _, mut in ipairs(bucket) do
-				if not mut.from_tracking and not mut.initial then return true end
-			end
-		end
-
-		return false
-	end
-
 	function HashedMutator:Get()
 		return self.mutations
-	end
-
-	function HashedMutator:Set(mutations--[[#: false | Map<|MutationKey, Bucket|>]])
-		self.mutations = mutations
-		self.mutations_list = false
-
-		if not mutations then return end
-
-		local list = {}--[[# as List<|Bucket|>]]
-
-		for _, bucket in pairs(mutations) do
-			table_insert(list, bucket)
-		end
-
-		self.mutations_list = list
 	end
 
 	-- the key has the value from the start, what was written to it before is not, like on a copy of a table whose field
@@ -1100,22 +1070,26 @@ do -- table
 
 	-- a copy of a table is another table, what is written to it is not written to the table it is a copy of. A table
 	-- that is the same table seen another way, a lens, has the mutator of it instead
-	function HashedMutator:CopyRaw()--[[#: false | Map<|MutationKey, Bucket|>]]
-		if not self.mutations then return false end
+	function HashedMutator:CopyFrom(other--[[#: HashedMutator.@SelfArgument]])
+		self:Clear()
 
-		local out = {}
+		if not other.mutations then return end
 
-		for hash, bucket in pairs(self.mutations) do
-			local copy = {invalidations = bucket.invalidations}
+		local mutations = {}--[[# as Map<|MutationKey, Bucket|>]]
+		local list = {}--[[# as List<|Bucket|>]]
+
+		for hash, bucket in pairs(other.mutations) do
+			local copy = {invalidations = bucket.invalidations}--[[# as Bucket]]
 
 			for i = 1, #bucket do
 				copy[i] = bucket[i]
 			end
 
-			out[hash] = copy
+			mutations[hash] = copy
+			table_insert(list, copy)
 		end
 
-		return out
+		self.mutations, self.mutations_list = mutations, list
 	end
 
 	M.Hashed = HashedMutator.New

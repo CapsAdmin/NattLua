@@ -49,18 +49,13 @@ local function pop_receiver_contracts(self--[[#: Analyzer]])
 		local contract = assert(arg:GetContract())
 		arg:PopContract()
 
-		if arg.mutator:HasWrites() then
-			local written = arg.mutator:GetWrittenKeys()
-			arg.mutator:Restore(receiver.snapshot)
+		local written = arg.mutator:GetWrittenKeys()
+		arg.mutator:Restore(receiver.snapshot)
 
-			-- what the method wrote is only known as its contract says
-			for _, key in ipairs(written) do
-				local declared = contract:Get(key)
-				mutator_helpers.MutateTable(self, arg, key, declared and type_values.NewValueOfType(self, declared) or Any())
-			end
-		else
-			-- the method only looked at it
-			arg.mutator:Restore(receiver.snapshot)
+		-- what the method wrote is only known as its contract says
+		for _, key in ipairs(written) do
+			local declared = contract:Get(key)
+			mutator_helpers.MutateTable(self, arg, key, declared and type_values.NewValueOfType(self, declared) or Any())
 		end
 	end
 
