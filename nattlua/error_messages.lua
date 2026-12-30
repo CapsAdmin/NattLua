@@ -127,8 +127,8 @@ end
 function error_messages.because(msg--[[#: Reason]], reason--[[#: Reason | string]])--[[#: Reason]]
 	if error_messages.quiet then return QUIET end
 
-	-- a reason that is the message again explains nothing
-	if type(reason) == "table" and #reason == #msg then
+	-- a reason that starts with the message again says all of it
+	if type(reason) == "table" and #reason >= #msg then
 		local same = true
 
 		for i = 1, #msg do
@@ -139,7 +139,7 @@ function error_messages.because(msg--[[#: Reason]], reason--[[#: Reason | string
 			end
 		end
 
-		if same then return msg end
+		if same then return reason end
 	end
 
 	table_insert(msg, phrases.because)
