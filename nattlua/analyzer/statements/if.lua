@@ -181,6 +181,10 @@ return {
 			end
 		end
 
+		local jump_count = #self.jumps
+		-- one of the branches is run, and what comes after it is not run in any of them
+		local last_block = blocks[#blocks]
+		local every_branch_ended = last_block ~= nil and (last_block.is_else or last_block.obj:IsCertainlyTrue())
 		local last_scope
 
 		for i, block in ipairs(blocks) do
@@ -201,8 +205,12 @@ return {
 			control_flow.AnalyzeStatements(self, block.statements)
 			self.narrowing:EndBranch(branch, block.statements, scope)
 			control_flow.PopConditionalScope(self)
+
+			if not scope.ended then every_branch_ended = false end
 		end
 
 		self.narrowing:EndIf(self, refined)
+
+		if every_branch_ended then control_flow.LeaveByAnyJump(self, jump_count) end
 	end,
 }
