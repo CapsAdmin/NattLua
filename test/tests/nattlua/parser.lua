@@ -608,8 +608,27 @@ test("a goto goes to a label that is visible", function()
 	parse_succeeds("while true do goto continue ::continue:: end")
 	parse_succeeds("for i = 1, 2 do for j = 1, 2 do goto next end ::next:: end")
 	parse_succeeds("local function f() goto a ::a:: end")
+	parse_succeeds("do ::a:: end ::a::")
+	parse_succeeds("::a:: do ::a:: goto a end")
+	parse_fails("::a:: ::a::", "label.-a.-already in this block")
 	-- goto is a name too
 	parse_succeeds("local goto = 1 return goto")
+end)
+
+test("a goto can not jump over a local that the code after the label can see", function()
+	parse_fails("goto a local x = 1 ::a:: print(x)", "jumps over the local.-x")
+	parse_fails("do goto a end local x = 1 ::a:: print(x)", "jumps over the local.-x")
+	parse_fails("goto a local function f() end ::a:: f()", "jumps over the local.-f")
+	parse_fails("repeat goto a local x = 1 ::a:: until x", "jumps over the local.-x")
+	-- nothing after the label can see it
+	parse_succeeds("goto a local x = 1 ::a::")
+	parse_succeeds("goto a local x = 1 ::a:: ::b::")
+	parse_succeeds("do goto a local x = 1 ::a:: end print(1)")
+	parse_succeeds("goto a do local x = 1 end ::a:: print(1)")
+	parse_succeeds("local x = 1 goto a ::a:: print(x)")
+	parse_succeeds("::a:: local x = 1 goto a")
+	-- a type is not there at runtime
+	parse_succeeds("goto a local type x = 1 ::a:: print(1)")
 end)
 
 test("a string has escapes that exist", function()

@@ -31,8 +31,9 @@ return function()
 		RootStatement = false | RootNode,
 		-- for the timeout check
 		in_ternary_middle = boolean | nil,
-		-- the labels and the gotos of the blocks that are being parsed, the innermost last
-		goto_blocks = List<|{labels = Map<|string, boolean|>, gotos = List<|Nodes["statement_goto"]|>}|>,
+		-- the labels and the gotos of the blocks that are being parsed, the innermost last, with the index of the statement
+		-- that they are, or that the goto is in
+		goto_blocks = List<|{labels = Map<|string, number|>, gotos = List<|{node = Nodes["statement_goto"], index = number}|>}|>,
 		check_count = number,
 		start_time = false | number,
 		last_checkpoint_count = number,
@@ -78,7 +79,7 @@ return function()
 				tokens = tokens,
 				suppress_on_parsed_node = false,
 				RootStatement = false,
-				goto_blocks = {}--[[# as List<|{labels = Map<|string, boolean|>, gotos = List<|Nodes["statement_goto"]|>}|>]],
+				goto_blocks = {}--[[# as List<|{labels = Map<|string, number|>, gotos = List<|{node = Nodes["statement_goto"], index = number}|>}|>]],
 				TealCompat = config and config.teal or false,
 				teal_used = false,
 				dont_hoist_next_import = false,
@@ -464,6 +465,42 @@ return function()
 		return not owner or owner.Type == "statement_root" or owner.Type:find("function", 1, true) ~= nil
 	end
 
+	-- whether there is nothing after the label in the block. The condition of a repeat sees the locals of its body
+	local function ends_block(statements--[[#: List<|Node|>]], label--[[#: number]], owner--[[#: Node | false]])--[[#: boolean]]
+		if owner and owner.Type == "statement_repeat" then return false end
+
+		for i = label + 1, #statements do
+			local kind = assert(statements[i]).Type
+
+			if
+				kind ~= "statement_goto_label" and
+				kind ~= "statement_semicolon" and
+				kind ~= "statement_end_of_file"
+			then
+				return false
+			end
+		end
+
+		return true
+	end
+
+	-- a local that the statement makes at runtime
+	local function get_local_name(node--[[#: Node]])--[[#: string | nil]]
+		if node.Type == "statement_local_function" then
+			return node:GetToken("identifier"):GetValueString()
+		end
+
+		if node.Type == "statement_local_assignment" and node.environment == "runtime" then
+			return assert(node.left[1]).value:GetValueString()
+		end
+
+		if node.Type == "statement_local_destructure_assignment" and node.environment == "runtime" then
+			return assert(node.left[1]).value:GetValueString()
+		end
+
+		return nil
+	end
+
 	-- these end the block that the statement is in, so there is nothing wrong with a return before them
 	local block_end = {["end"] = true, ["else"] = true, ["elseif"] = true, ["until"] = true}
 
@@ -471,7 +508,10 @@ return function()
 		out = out or {}
 		local i = #out
 		local owner = self:GetParentNode()
-		local block = {labels = {}--[[# as Map<|string, boolean|>]], gotos = {}--[[# as List<|Nodes["statement_goto"]|>]]}
+		local block = {
+			labels = {}--[[# as Map<|string, number|>]],
+			gotos = {}--[[# as List<|{node = Nodes["statement_goto"], index = number}|>]],
+		}
 		local blocks = self.goto_blocks
 		blocks[#blocks + 1] = block
 
@@ -487,10 +527,25 @@ return function()
 			i = i + 1
 			out[i] = node
 
+			for j = #block.gotos, 1, -1 do
+				local found = assert(block.gotos[j])
+
+				if found.index ~= 0 then break end
+
+				found.index = i
+			end
+
 			if node.Type == "statement_goto_label" then
-				block.labels[node:GetToken("identifier"):GetValueString()] = true
+				local identifier = node:GetToken("identifier")
+				local name = identifier:GetValueString()
+
+				if block.labels[name] then
+					self:Error("the label $1 is already in this block", identifier, identifier, name)
+				end
+
+				block.labels[name] = i
 			elseif node.Type == "statement_goto" then
-				table.insert(block.gotos, node)
+				table.insert(block.gotos, {node = node, index = i})
 			elseif node.Type == "statement_return" then
 				-- the return can end with a ;
 				if self:IsToken(";") then
@@ -522,14 +577,30 @@ return function()
 		table.remove(blocks)
 
 		-- a goto goes to a label that is in the block of it or in a block around that in the same function
-		for _, goto_node in ipairs(block.gotos) do
-			local identifier = goto_node:GetToken("identifier")
+		for _, found in ipairs(block.gotos) do
+			local identifier = found.node:GetToken("identifier")
+			local label = block.labels[identifier:GetValueString()]
 
-			if not block.labels[identifier:GetValueString()] then
+			if label then
+				-- the locals between them are not made when it is taken, which is fine when nothing after the label sees them
+				if label > found.index and not ends_block(out, label, owner) then
+					for index = found.index + 1, label - 1 do
+						local name = get_local_name(assert(out[index]))
+
+						if name then
+							self:Error("this goto jumps over the local $1, which the code after the label can see", identifier, identifier, name)
+
+							break
+						end
+					end
+				end
+			else
 				if is_function_boundary(owner) or not blocks[#blocks] then
 					self:Error("no visible label $1 for goto", identifier, identifier, identifier:GetValueString())
 				else
-					table.insert(blocks[#blocks].gotos, goto_node)
+					-- the index is known when the statement that this block is in is done
+					found.index = 0
+					table.insert(blocks[#blocks].gotos, found)
 				end
 			end
 		end
