@@ -346,3 +346,23 @@ local function f(y: string | nil)
 end
 attest.equal(f(_ as string | nil), _ as string)
 ]]
+-- a function that always throws is only wrong when it is called
+analyze[[
+    local M = {}
+    function M.fatal(msg: string)
+        error(msg, 2)
+    end
+    function M.missing()
+        error("not implemented")
+    end
+    return M
+]]
+analyze(
+	[[
+    local function fatal(msg: string)
+        error(msg, 2)
+    end
+    fatal(_ as string)
+]],
+	"error thrown from expression"
+)

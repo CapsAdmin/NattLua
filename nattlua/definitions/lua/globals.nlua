@@ -493,7 +493,11 @@ end
 analyzer function error(msg: any | nil, level: number | nil)
 	scopes.GetScope(analyzer):GetNearestFunctionScope().can_throw = true
 
-	if not control_flow.IsDefinetlyReachable(analyzer) then
+	-- what a function that nobody calls throws is not thrown
+	if
+		analyzer.processing_deferred_calls or
+		not control_flow.IsDefinetlyReachable(analyzer)
+	then
 		control_flow.ThrowSilentError(analyzer)
 
 		if analyzer.LEFT_SIDE_OR then
