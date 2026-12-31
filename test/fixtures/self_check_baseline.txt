@@ -110,7 +110,7 @@ file nattlua/analyzer/type_report.lua a73533ef any=14 function=78 number=53 rang
 file nattlua/analyzer/type_values.lua ee74e5f4 function=24 string=39 symbol=6 table=30 tuple=22 union=50
 file nattlua/base_environment.lua a886fa0a any=10 function=108 number=10 string=130 symbol=5 table=120 tuple=92 union=34
 file nattlua/cli/colors.lua c7c9de18 any=2 function=30 string=43 symbol=2 table=14 tuple=28 union=9
-file nattlua/cli/init.lua 732bf5b6 any=273 function=260 number=120 range=4 string=757 symbol=33 table=512 tuple=309 union=307
+file nattlua/cli/init.lua ec1c3baf any=273 function=260 number=118 range=6 string=757 symbol=32 table=512 tuple=309 union=308
 file nattlua/code.lua cfd8534a function=25 number=56 range=22 string=93 symbol=6 table=92 tuple=24 union=23
 file nattlua/compiler.lua 006de920 any=15 function=103 number=38 range=2 string=300 symbol=36 table=255 tuple=103 union=255
 file nattlua/definitions/lua/ffi/analyzer.lua 7c9c521a function=140 number=47 string=337 symbol=60 table=225 tuple=118 union=202
@@ -152,7 +152,7 @@ file nattlua/parser/base.lua 49e597c7 any=12 function=133 number=86 range=10 str
 file nattlua/parser/config.nlua ec997b49 tuple=1
 file nattlua/parser/expressions.lua f4c56aaf function=641 number=156 range=3 string=1554 symbol=56 table=1153 tuple=639 union=771
 file nattlua/parser/lsx.lua dfe909c4 function=95 number=10 string=173 table=125 tuple=95 union=28
-file nattlua/parser/node.lua 16506bc9 any=3 function=215 number=189 string=780 symbol=178 table=375 tuple=53 union=936
+file nattlua/parser/node.lua 8b03d6cf any=3 function=217 number=189 string=780 symbol=178 table=377 tuple=53 union=932
 file nattlua/parser/parser.lua f0aef90c any=7 function=233 number=51 range=1 string=556 symbol=45 table=374 tuple=239 union=303
 file nattlua/parser/statements.lua 23db17eb function=400 number=90 range=3 string=812 symbol=46 table=612 tuple=379 union=218
 file nattlua/parser/teal.lua e60e18eb function=287 number=25 range=2 string=591 symbol=21 table=456 tuple=298 union=142

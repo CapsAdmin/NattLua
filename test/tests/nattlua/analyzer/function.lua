@@ -1252,3 +1252,16 @@ analyze(
 ]],
 	"\"y\" does not match number"
 )
+-- the body of a function that says what it takes is analyzed once, and not again with what a function that nothing calls gives it
+analyze[[
+local t = {}
+
+function t.first()
+	t.second("a", "b")
+end
+
+function t.second(...: ...any)
+	local count = select("#", ...)
+	attest.equal(count, _ as number)
+end
+]]

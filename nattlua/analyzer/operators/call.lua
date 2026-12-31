@@ -650,7 +650,11 @@ do
 	function function_call_inner(self--[[#: TFunction]], analyzer--[[#: Analyzer]], input--[[#: TTuple]], call_node--[[#: Node | nil]], not_recursive_call--[[#: boolean | nil]])--[[#: (TTuple, nil) | (false, Reason)]]
 		if
 			current_environment.IsRuntime(analyzer) and
-			self:IsCalled() and
+			(
+				self:IsCalled() or
+				analyzer.analyzed_uncalled[self]
+			)
+			and
 			not self:HasReferenceTypes()
 			and
 			self:GetFunctionBodyNode() and

@@ -84,6 +84,8 @@ local META = class.CreateTemplate("analyzer")
 	outside_assigned_upvalues = List<|OutsideAssigned|>,
 	-- the functions that are analyzed without being called (AnalyzeUnreachableCode), the last is the one that is
 	uncalled_functions = List<|Node|>,
+	-- the functions that were, whose bodies are known when a function that is analyzed after them calls them
+	analyzed_uncalled = Map<|TypeObject, true|>,
 	analyzed_root_statements = Map<|Node, TypeObject|>,
 	-- the scopes of the files that were analyzed, by their roots
 	module_scopes = Map<|Node, LexicalScope|>,
@@ -222,6 +224,7 @@ function META.New(config--[[#: AnalyzerConfig | nil]])
 			embedded_code = {},
 			scope_helpers = {},
 			out_of_memory = false,
+			analyzed_uncalled = {},
 			analyzed_root_statements = {},
 			module_scopes = {},
 			redefined = false,

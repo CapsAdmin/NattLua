@@ -240,6 +240,7 @@ do
 						analysis.CrawlFunctionWithoutOrigin(self, func)
 						called_count = called_count + 1
 						done[func] = true
+						self.analyzed_uncalled[func] = true
 						func:SetCalled(false)
 					end
 				end
