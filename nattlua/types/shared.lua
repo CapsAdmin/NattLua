@@ -238,6 +238,11 @@ local function is_non_nullable(t--[[#: TBaseType]])--[[#: boolean]]
 	return false
 end
 
+-- the same class, whether it is the one from before its file was analyzed again or after
+local function is_same_class(a--[[#: TTable]], b--[[#: TTable]])--[[#: boolean]]
+	return a == b or (a.Redefines or a) == (b.Redefines or b)
+end
+
 -- a table that has a metatable, like an instance of a class, is only one whose lookup goes through that metatable,
 -- like the instance of a subclass that has setmetatable(SUB, {__index = BASE}). A lookup that goes through what is
 -- not a table, like an __index function, may go anywhere
@@ -264,7 +269,7 @@ do
 			if t.Type ~= "table" then return true end
 
 			-- the class table itself is the type of its instances where it is their metatable, as in a: Vector
-			if t == b_meta or t == b then return true end
+			if is_same_class(t, b_meta) or is_same_class(t, b) then return true end
 
 			local index = get_index(t)
 
@@ -709,7 +714,7 @@ function is_subset_of(
 		end
 
 		if b.Type == "table" then
-			if a == b then return true, "same type" end
+			if is_same_class(a, b) then return true, "same type" end
 
 			local ok, err = a:IsSameUniqueType(b)
 

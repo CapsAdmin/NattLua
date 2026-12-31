@@ -59,7 +59,7 @@ if has_ffi then
 		return str
 	end
 
-	function META:GetName()
+	function META:GetName()--[[#: string]]
 		return ffi_string(self.Name, self.name_length)
 	end
 
@@ -159,7 +159,7 @@ else
 		return self.Buffer
 	end
 
-	function META:GetName()
+	function META:GetName()--[[#: string]]
 		return self.Name
 	end
 

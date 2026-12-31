@@ -434,6 +434,10 @@ do
 		;(obj--[[# as TFunction]]):SetCalled(true)
 		self.call_counts[obj] = (self.call_counts[obj] or 0) + 1
 
+		if (obj--[[# as TFunction]]):HasReferenceTypes(true) and not self.reference_inputs[obj] then
+			self.reference_inputs[obj] = input
+		end
+
 		-- infer any uncalled functions in the arguments to get their return type
 		for i, b in ipairs(input:GetData()) do
 			if b.Type == "function" and not b:IsCalled() and not b:IsExplicitOutputSignature() then

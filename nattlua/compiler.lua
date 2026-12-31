@@ -15,6 +15,7 @@ local assert = _G.assert
 local scopes = require("nattlua.analyzer.base.scopes")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local analysis = require("nattlua.analyzer.base.analysis")
+local redefinition = require("nattlua.analyzer.redefinition")
 local environment = require("nattlua.analyzer.base.environment")
 local lua_functions = require("nattlua.analyzer.base.lua_functions")
 local call_stack = require("nattlua.analyzer.call_stack")
@@ -326,6 +327,11 @@ function META:Analyze(analyzer--[[#: Analyzer | nil]], ...--[[#: ...any]])
 	local depth = context:GetAnalyzerDepth()
 	local ok, res = xpcall(function()
 		local res = analysis.AnalyzeRootStatement(analyzer, syntax_tree, table.unpack(args))
+
+		if analyzer.redefined then
+			redefinition.Apply(analyzer, analyzer.redefined, redefinition.Remember(analyzer, syntax_tree))
+		end
+
 		analysis.AnalyzeUnreachableCode(analyzer)
 
 		if self.Config and self.Config.analyzer and self.Config.analyzer.remove_unused then

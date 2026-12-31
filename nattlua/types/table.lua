@@ -129,6 +129,23 @@ function META:GetOrigin()--[[#: TTable]]
 	return self.Origin or self
 end
 
+-- the table that this one is made in place of, when the file that made it is analyzed again. What was made with that one before is
+-- still of the same class, see redefinition.lua
+META:GetSet("Redefines", false--[[# as false | TTable]])
+
+-- this table is what the other says from now on, without being another table for what refers to it
+function META:TakeDefinition(from--[[#: TTable]], first--[[#: TTable]])--[[#: nil]]
+	from.Redefines = first
+	self.Data = from.Data
+	self.literal_data_cache = from.literal_data_cache
+	self.mutator = from.mutator
+	self.shared_data = from.shared_data
+	self.ReadOnlyKeys = from.ReadOnlyKeys
+	self.Name = from.Name
+	self.Contract = from.Contract == from and self or from.Contract
+	self.MetaTable = from.MetaTable
+end
+
 -- what the literal_data_cache keeps a key under: its hash, or the object of an integer that is a key by identity (see
 -- TInteger.Identity), which is found only by itself
 local function cache_key(key--[[#: TBaseType]])--[[#: string | TBaseType | false | nil]]
@@ -1629,6 +1646,7 @@ function META.New()--[[#: TTable]]
 		ViewOf = false,
 		LensOf = false,
 		ReadOnlyKeys = false,
+		Redefines = false,
 		MutationLimit = 100,
 		shared_data = false,
 		is_value_of_type = false,

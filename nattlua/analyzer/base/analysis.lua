@@ -47,7 +47,7 @@ function analysis.AnalyzeRootStatement(
 	local argument_tuple = a and
 		Tuple{a, b, c, d, e, f} or
 		Tuple{a, b, c, d, e, f}:AddRemainder(Tuple({Any()}):SetRepeat(math.huge))
-	scopes.CreateAndPushModuleScope(self)
+	self.module_scopes[statement] = scopes.CreateAndPushModuleScope(self)
 	environment.PushGlobalEnvironment(self, statement, environment.GetDefaultEnvironment(self, "runtime"), "runtime")
 	environment.PushGlobalEnvironment(
 		self,

@@ -16,6 +16,7 @@ local META = class.CreateTemplate("analyzer")
 
 --[[#local type { Found, OutsideAssigned } = import("~/nattlua/analyzer/outside_assignments.lua")]]
 --[[#local type { TDeferred } = import("~/nattlua/types/deferred.lua")]]
+--[[#local type { Redefined } = import("~/nattlua/analyzer/redefinition.lua")]]
 --[[#local type AnalyzerConfig = import("~/nattlua/analyzer/config.nlua")]]
 --[[#local type Diagnostic = {
 	node = Node | nil,
@@ -84,8 +85,14 @@ local META = class.CreateTemplate("analyzer")
 	-- the functions that are analyzed without being called (AnalyzeUnreachableCode), the last is the one that is
 	uncalled_functions = List<|Node|>,
 	analyzed_root_statements = Map<|Node, TypeObject|>,
+	-- the scopes of the files that were analyzed, by their roots
+	module_scopes = Map<|Node, LexicalScope|>,
+	-- what the file that is analyzed was before, when it is analyzed again for what others made with it (see redefinition.lua)
+	redefined = false | Redefined,
 	-- how many times functions were called in this analysis, as a function can be one that was made in another
 	call_counts = Map<|TypeObject, number|>,
+	-- what functions that take references were called with the first time, like a file that gives a class its methods
+	reference_inputs = Map<|TypeObject, TTuple|>,
 	loaded_modules = Map<|string, TypeObject|>,
 	loading_modules = Map<|string, TypeObject|>,
 	required_by_path = Map<|string, TypeObject|>,
@@ -216,7 +223,10 @@ function META.New(config--[[#: AnalyzerConfig | nil]])
 			scope_helpers = {},
 			out_of_memory = false,
 			analyzed_root_statements = {},
+			module_scopes = {},
+			redefined = false,
 			call_counts = {},
+			reference_inputs = {},
 			loaded_modules = {},
 			loading_modules = {},
 			required_by_path = {},
