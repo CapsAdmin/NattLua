@@ -68,8 +68,8 @@ end)
 
 -- TODO: looks off, it is pending without a reason
 test("a loop that always returns the first time is a warning", function()
-	pending[[
-		attest.expect_diagnostic<|"warning", "while loop only executed once"|>
+	analyze[[
+		attest.expect_diagnostic("warning", "while loop only executed once")
 
 		while true do
 			return

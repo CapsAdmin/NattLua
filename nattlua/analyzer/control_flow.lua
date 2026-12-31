@@ -846,9 +846,7 @@ function control_flow.ShouldContinueLoop(self--[[#: Analyzer]], loop_scope--[[#:
 
 	if uncertain_break then return false, "uncertain_break" end
 
-	if scopes.GetScope(self):DidCertainReturn() then
-		return false, "certain_return"
-	end
+	if loop_scope.left_function then return false, "certain_return" end
 
 	if scopes.GetScope(self):DidUncertainReturn() then
 		return false, "uncertain_return"

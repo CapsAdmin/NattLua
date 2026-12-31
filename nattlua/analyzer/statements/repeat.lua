@@ -65,6 +65,8 @@ return {
 
 					break
 				elseif break_reason == "certain_return" then
+					ended_by_return = true
+
 					if current_environment.IsRuntime(self) and count == 1 then
 						analyzer_state.PushCurrentExpression(self, statement.expression)
 						error_handling.ConstantIfExpressionWarning(self, error_messages.useless_repeat_loop())
