@@ -755,3 +755,21 @@ test("a local checked in a condition is still narrowed after a call that assigns
 		if comment_escape and IsString() then local x = #comment_escape end
 	]]
 end)
+
+test("what a function returns is narrowed when the return is a nil or a false that is cast", function()
+	analyze[[
+		local function a() return nil as nil | string end
+
+		local x = a()
+
+		if not x then return end
+
+		attest.equal(x, _ as string)
+
+		local function b() return false as false | string end
+
+		local y = b()
+
+		if y then attest.equal(y, _ as string) end
+	]]
+end)

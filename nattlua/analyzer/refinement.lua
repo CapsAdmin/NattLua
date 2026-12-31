@@ -329,7 +329,8 @@ end
 
 -- the constant an expression is, nil when it is not one
 function M.LiteralOf(node--[[#: Node]])--[[#: TypeObject | nil]]
-	if node.Type ~= "expression_value" then return nil end
+	-- x as T is what the cast says
+	if node.Type ~= "expression_value" or node.type_expression then return nil end
 
 	local tk = node.value
 
