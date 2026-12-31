@@ -14,7 +14,6 @@
 -- nodes, so a syntax tree is the same data whatever analyzed it, and nodes that are shared between analyses (the
 -- ones of the base environment) do not keep what each of them found
 local ipairs = _G.ipairs
-local setmetatable = _G.setmetatable
 local assert = _G.assert
 local node_results = {}
 
@@ -25,8 +24,6 @@ do
 	local ANY_TYPE = {}
 	local SETS_FROM = 8
 	--[[#local type TypeKey = string | number | TypeObject | TUpvalue | {Type = "true" | "false" | "nil"} | {}]]
-	-- the types of a long list by their key, which a short list is searched for instead
-	local sets = setmetatable({}--[[# as Map<|List<|TypeObject | TUpvalue|>, Map<|TypeKey, true|>|>]], {__mode = "k"})
 	local no_types = {}
 
 	-- a type is associated once: literals by their value, others by themselves
@@ -86,13 +83,13 @@ do
 					set[type_key(other)] = true
 				end
 
-				sets[types] = set
+				self.node_type_sets[types] = set
 			end
 
 			return
 		end
 
-		local set = assert(sets[types])
+		local set = assert(self.node_type_sets[types])
 
 		if set[key] then return end
 

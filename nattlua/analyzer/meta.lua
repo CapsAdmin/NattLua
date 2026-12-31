@@ -131,6 +131,8 @@ local META = class.CreateTemplate("analyzer")
 	environment_overrides = Map<|Node, {runtime = nil | TTable, typesystem = nil | TTable}|>,
 	-- what was found out about the nodes and tokens that were analyzed (see node_results.lua)
 	node_types = Map<|Node | Token, AssociatedType | List<|AssociatedType|>|>,
+	-- the types of a long list of these by their key, which a short list is searched for instead
+	node_type_sets = Map<|List<|AssociatedType|>, Map<|string | number | TypeObject | TUpvalue | {Type = "true" | "false" | "nil"} | {}, true|>|>,
 	node_scopes = Map<|Node, LexicalScope|>,
 	statement_scopes = Map<|Node, List<|LexicalScope|>|>,
 	unreachable_statements = Map<|Node, boolean|>,
@@ -251,6 +253,7 @@ function META.New(config--[[#: AnalyzerConfig | nil]])
 			global_environment_nodes = {},
 			environment_overrides = {},
 			node_types = {},
+			node_type_sets = {},
 			node_scopes = {},
 			statement_scopes = {},
 			unreachable_statements = {},
