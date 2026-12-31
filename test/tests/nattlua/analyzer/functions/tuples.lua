@@ -60,12 +60,6 @@ test("calls, returns and ... used in many ways in one program give their values 
 			return 3, 2
 		end
 
-		local foo: function=()>((true, 1) | (false, string, 2))
-		local x,y,z = foo()
-		attest.equal(x, _ as boolean)
-		attest.equal(y, _ as 1 | string)
-		attest.equal(z, _ as 2 | nil)
-
 		local function foo()
 			return 2,true, 1
 		end
@@ -120,16 +114,6 @@ test("calls, returns and ... used in many ways in one program give their values 
 
 		attest.equal<|Extract<|1337 | 231 | "deadbeef", number|>, 1337 | 231|>
 
-		local analyzer function foo()
-			return 1
-		end
-
-		local a = {
-			foo = foo()
-		}
-
-		§assert(env.runtime.a:Get(types.LString("foo")).Type ~= "tuple")
-
 		local function prefix (w1: ref string, w2: ref string)
 			return w1 .. ' ' .. w2
 		end
@@ -142,18 +126,6 @@ test("calls, returns and ... used in many ways in one program give their values 
 
 		attest.equal({(_ as any)()}, _ as {[1 .. inf] = any})
 		attest.equal({(_ as any)(), 1}, _ as {any, 1})
-
-		local tbl = {...}
-		attest.equal(tbl[1], _ as any)
-		attest.equal(tbl[2], _ as any)
-		attest.equal(tbl[100], _ as any)
-
-		;(function(...)
-			local tbl = {...}
-			attest.equal(tbl[1], 1)
-			attest.equal(tbl[2], 2)
-			attest.equal(tbl[100], _ as nil) -- or nil?
-		end)(1,2)
 	]]
 end)
 
@@ -316,7 +288,6 @@ test("a call of a function declared to return ErrorReturn gives the value or nil
 	]]
 end)
 
--- TODO: might be a duplicate of "calls, returns and ... used in many ways in one program give their values and not tuples"
 test("each value of a call that returns one of several tuples is what any of them has there, or nil", function()
 	analyze[[
 		local foo: function=()>((true, 1) | (false, string, 2))

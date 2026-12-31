@@ -1,3 +1,4 @@
+-- it is not a nested tuple
 test("a function that only returns a call of itself is a superset of a function that returns any", function()
 	analyze[[
         local function foo()
@@ -66,20 +67,6 @@ test("functions in a table that call each other by any of its keys in loops can 
 
 	§analysis.AnalyzeUnreachableCode(analyzer)
 	--§ assert(analyzer.check_count < 100)
-	]]
-end)
-
--- TODO: might be a duplicate of "a function that only returns a call of itself is a superset of a function that returns any"
-test("a function that only returns a call of itself returns any", function()
-	analyze[[
-		local function foo()
-			return foo()
-		end
-
-		foo()
-
-		-- should not be a nested tuple
-		attest.superset_of(foo, nil as function=()>(any))
 	]]
 end)
 

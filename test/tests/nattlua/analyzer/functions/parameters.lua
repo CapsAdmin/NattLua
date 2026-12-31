@@ -226,19 +226,6 @@ test("untyped parameters are nil for the arguments that are left out", function(
     ]]
 end)
 
--- TODO: might be a duplicate of "untyped parameters are nil for the arguments that are left out"
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
-test("an untyped function can be called with an argument left out and then with all of them", function()
-	local analyzer = analyze[[
-        local function foo(a, b)
-            return a, b
-        end
-
-        foo(1)
-        foo(1, 2)
-    ]]
-end)
-
 test("an untyped parameter of a function that nothing calls is a warning", function()
 	local analyzer = analyze[[
         -- First verify it warns

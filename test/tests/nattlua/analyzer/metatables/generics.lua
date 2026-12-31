@@ -78,31 +78,6 @@ test("a list class with a generic constructor has methods typed by the element t
 	]]
 end)
 
--- TODO: might be a duplicate of "a method can be called on what a generic constructor in a module table gives"
-test("a method can be called on what a generic constructor gives", function()
-	analyze[[
-		local Foo = {}
-		Foo.__index = Foo
-		type Foo.@Name = "Foo"
-		type Foo.@SelfArgument = {
-			["value"] = number,
-			@MetaTable = Foo,
-		}
-
-		function Foo:GetValue(): number
-			return self.value
-		end
-
-		local function new_foo<|T: any|>(): Foo.@SelfArgument
-			return setmetatable({value = 42} as Foo.@SelfArgument, Foo)
-		end
-
-		local f = new_foo<|string|>()
-		local v = f:GetValue()
-		attest.equal(v, _ as number)
-	]]
-end)
-
 test("a method can be called on what a generic constructor called without type arguments gives", function()
 	analyze[[
 		local Foo = {}

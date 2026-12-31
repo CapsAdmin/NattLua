@@ -1,29 +1,9 @@
--- TODO: might be a duplicate of "a table made of ... in a function that nothing calls has any at every index" in varargs.lua
-test("varargs with an unknown length in a table give any at every index", function()
-	analyze[[
-		local tbl = {...}
-		attest.equal(tbl[1], _ as any)
-		attest.equal(tbl[2], _ as any)
-		attest.equal(tbl[100], _ as any)
-	]]
-end)
-
 test("items without a key are numbered from 1 when there are named fields before them", function()
 	analyze[[
 		local a = {foo = true, bar = false, 1,2,3}
 		attest.equal(a[1], 1)
 		attest.equal(a[2], 2)
 		attest.equal(a[3], 3)
-	]]
-end)
-
--- TODO: might be a duplicate of "a nil before a value takes up an index and nils after the last value are not in the length"
-test("a nil in front of a value in a table takes up an index and is counted in the length", function()
-	analyze[[
-		local x = {nil, ""}
-		attest.equal(#x, 2)
-		attest.equal(x[1], nil)
-		attest.equal(x[2], "")
 	]]
 end)
 
@@ -42,17 +22,6 @@ test("a nil before a value takes up an index and nils after the last value are n
 		attest.equal(#x, 2)
 		attest.equal(x[1], nil)
 		attest.equal(x[2], 1)
-		attest.equal(x[3], nil)
-	]]
-end)
-
--- TODO: might be a duplicate of "a nil before a value takes up an index and nils after the last value are not in the length"
-test("nils after the last value in a table are nil and not in the length", function()
-	analyze[[
-		local x = {1, nil, nil}
-		attest.equal(#x, 1)
-		attest.equal(x[1], 1)
-		attest.equal(x[2], nil)
 		attest.equal(x[3], nil)
 	]]
 end)
@@ -203,29 +172,6 @@ test("a field of a union of tables can be read next to a condition on another fi
 			bar = buff.y,
 			foo = bit.band(buff.x, 1) ~= 0 and "directory" or "file"
 		}
-	]]
-end)
-
--- TODO: might be a duplicate of "true and false can be keys, with a value that is nil from a local or written as nil"
-test("true and false can be keys, with a value from a local that is nil", function()
-	analyze[[
-		--- tnew
-		local a = nil
-		local b = {}
-		local t = {[true] = a, [false] = b or 1}
-		attest.equal(t[true], nil)
-		attest.equal(t[false], b)
-	]]
-end)
-
--- TODO: might be a duplicate of "true and false can be keys, with a value that is nil from a local or written as nil"
-test("true and false can be keys, with nil written as the value", function()
-	analyze[[
-		--- tdup
-		local b = {}
-		local t = {[true] = nil, [false] = b or 1}
-		attest.equal(t[true], nil)
-		attest.equal(t[false], b)
 	]]
 end)
 

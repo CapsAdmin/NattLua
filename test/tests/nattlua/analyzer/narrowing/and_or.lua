@@ -66,29 +66,6 @@ test("a type check and a field that is always truthy leave only the other type i
 	]]
 end)
 
--- TODO: might be a duplicate of "if A elseif B elseif C, the ones before are false and the ones after are not known" in boolean_algebra.lua
-test("each elseif on another boolean knows that the ones before it are false and nothing of the ones after it", function()
-	analyze[[
-		local A = _ as true | false
-		local B = _ as true | false
-		local C = _ as true | false
-
-		if A then
-			attest.equal(A, true)
-			attest.equal(B, _ as true | false)
-			attest.equal(C, _ as true | false)
-		elseif B then
-			attest.equal(A, false)
-			attest.equal(B, true)
-			attest.equal(C, _ as true | false)
-		elseif C then
-			attest.equal(A, false)
-			attest.equal(B, false)
-			attest.equal(C, true)
-		end
-	]]
-end)
-
 test("an or inside the right side of an and still sees what the left side narrowed", function()
 	analyze[[
 		local path = _ as string | nil
@@ -327,7 +304,6 @@ test("if x and y narrows both to not nil", function()
 	]]
 end)
 
--- TODO: might be a duplicate of a test without a name in expressions.lua
 test("if x == 1 or x == 2 narrows x to both, and to the rest in the else", function()
 	analyze[[
 		local x: 1 | 2 | 3
@@ -336,17 +312,6 @@ test("if x == 1 or x == 2 narrows x to both, and to the rest in the else", funct
 		else
 			attest.equal(x, _ as 3)
 		end
-	]]
-end)
-
--- TODO: might be a duplicate of "a or true and a or false narrows a to what is true, and only inside the if"
-test("a or true and a or false narrows a to 1, and only inside the if", function()
-	analyze[[
-		local a: nil | 1
-		if a or true and a or false then
-			attest.equal(a, _ as 1)
-		end
-		attest.equal(a, _ as 1 | nil)
 	]]
 end)
 
@@ -367,7 +332,6 @@ test("an or with a left side that can be false is the left side without false, o
 	]]
 end)
 
--- TODO: might be a duplicate of a test without a name in expressions.lua
 test("an and of two numbers is the right side", function()
 	analyze[[
 		local a: 1, b: 2
@@ -381,22 +345,6 @@ test("an or with a variable that is false on the left side is the right side", f
 		local a = false
 		local result = a or 42
 		attest.equal(result, 42)
-	]]
-end)
-
--- TODO: might be a duplicate of "an or with a variable that is false on the left side is the right side"
-test("false or a number is the number", function()
-	analyze[[
-		local result = false or 42
-		attest.equal(result, 42)
-	]]
-end)
-
--- TODO: might be a duplicate of "an and of two numbers is the right side"
-test("true and a string is the string", function()
-	analyze[[
-		local result = true and "hello"
-		attest.equal(result, "hello")
 	]]
 end)
 
@@ -548,17 +496,6 @@ test("what one part of an or says is not known when the other part is what is tr
 	]]
 end)
 
--- TODO: might be a duplicate of "what one part of an or says is not known when the other part is what is true"
-test("what one part of an or says does not hold in the branch", function()
-	analyze[[
-		local function f(a: "x" | "y", c: boolean)
-			if a == "x" or c then
-				attest.equal(a, _ as "x" | "y")
-			end
-		end
-	]]
-end)
-
 test("a constant in a condition says the other part is what is true", function()
 	analyze[[
 		local a = _ as 1 | nil
@@ -573,15 +510,6 @@ test("the right side of an and is refined by the left side being true, of an or 
 		local function f(s: false | string, x: nil | {foo = number})
 			local a = s == "a" and attest.equal(s, "a")
 			local b = not x or attest.equal(x.foo, _ as number)
-		end
-	]]
-end)
-
--- TODO: might be a duplicate of "the right side of an and is refined by the left side being true, of an or by it being false"
-test("the right side of an and sees what the refinements say of the left side", function()
-	analyze[[
-		local function f(s: false | string)
-			local _ = s == "a" and attest.equal(s, _ as "a")
 		end
 	]]
 end)
@@ -807,55 +735,11 @@ test("the right side of x == 1 or c sees the literals that are left of a union o
 	]]
 end)
 
--- TODO: might be a duplicate of "the right side of x ~= 1 or f(x) sees x as 1"
-test("an attest on the right side of x ~= 1 or c sees x as 1", function()
-	analyze[[
-		local x: 1 | "str"
-		if x ~= 1 or attest.equal(x, 1) then
-
-		end
-	]]
-end)
-
--- TODO: might be a duplicate of "the right side of x == 1 or f(x) sees x without 1"
-test("an attest on the right side of x == 1 or c sees x as the string that is left", function()
-	analyze[[
-		local x: 1 | "str"
-		if x == 1 or attest.equal(x, "str") then
-
-		end
-	]]
-end)
-
 test("not of a local that is true gives the right side of an or", function()
 	analyze[[
 		local a = true
 		local result = not a or 1
 		attest.equal(result, 1)
-	]]
-end)
-
--- TODO: might be a duplicate of "the right side of an or is not analyzed when the left side is true"
-test("the second call of f(1) or f(2) is not analyzed when the first gives a number", function()
-	analyze[[
-		local a = function(arg: ref any)
-			attest.equal(arg, 1)
-			return 1337
-		end
-
-		local b = a(1) or a(2)
-		attest.equal(b, 1337)
-	]]
-end)
-
--- TODO: might be a duplicate of "an and of two numbers is the right side"
-test("an and of two declared literals is the right side", function()
-	analyze[[
-		local a: 1, b: 2
-		local result = a and b
-
-
-		attest.equal(result, 2)
 	]]
 end)
 
@@ -867,7 +751,6 @@ test("the right side of true and x sees x as any number, also after an if not x 
 	]]
 end)
 
--- TODO: might be a duplicate of "an or of two comparisons narrows to both literals, and to the third in the else"
 test("if x == 1 or x == 3 leaves out the literal between them", function()
 	analyze[[
 		local a: 1 | 2 | 3
@@ -894,31 +777,6 @@ test("if t and t.foo narrows a table that can be nil, so its field can be read",
 
 		if c and c.foo then
 			attest.equal(c.foo, true)
-		end
-	]]
-end)
-
--- TODO: might be a duplicate of "a or true and a or false narrows a to what is true, and only inside the if"
-test("an optional literal is the literal in an if a or true and a or false, and optional again after it", function()
-	analyze[[
-		local a: nil | 1
-
-		if a or true and a or false then
-			attest.equal(a, _ as 1)
-		end
-
-		attest.equal(a, _ as 1 | nil)
-	]]
-end)
-
--- TODO: might be a duplicate of "if x == 1 or x == 2 narrows x to both, and to the rest in the else"
-test("an or of two comparisons narrows to both literals, and to the third in the else", function()
-	analyze[[
-		local x: 1 | 2 | 3
-		if x == 1 or x == 2 then
-			attest.equal(x, _ as 1 | 2)
-		else
-			attest.equal(x, _ as 3)
 		end
 	]]
 end)

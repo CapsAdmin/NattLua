@@ -57,18 +57,6 @@ test("a global function that the typesystem declares is not reported as made by 
 	equal(diagnostics(analyzer), "")
 end)
 
--- TODO: might be a duplicate of "each value assigned to a declared global is checked, also after a first value that does not match it"
-test("the first value of a global has to fit what the typesystem declares it as", function()
-	analyze(
-		[[
-	        type _G.count = number
-	        count = "a"
-	        type _G.count = nil
-	    ]],
-		"{mismatch}"
-	)
-end)
-
 test("a later value of a declared global has to fit its type, also when the first value did", function()
 	analyze(
 		[[

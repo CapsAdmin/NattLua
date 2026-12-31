@@ -45,7 +45,6 @@ test("type arguments can be a type and a range that make up the table a paramete
 	]]
 end)
 
--- TODO: might be a duplicate of "type arguments can be a type and a range that make up the table a parameter is"
 test("type arguments can be a type and a range in a call in a do block", function()
 	analyze[[
 		local function Array<|T: any, Size: number|>(init: nil | {[Size] = T})
@@ -339,46 +338,6 @@ test("a generic function that returns a type function of its type parameter can 
 	]]
 end)
 
--- TODO: might be a duplicate of "a generic function without a return type returns what its body sees, any for a parameter of type T: any"
-test("a generic function without a return type gives any for each value it returns", function()
-	analyze[[
-		local function foo<|A: any, B: any|>(a: A, b: B)
-			return a, b
-		end
-		local x,y = foo<|number, number|>(1, 2)
-		attest.equal(x, _ as any)
-		attest.equal(y, _ as any)
-	]]
-end)
-
--- TODO: might be a duplicate of "a returned table that is made in the body has the type argument as its values"
-test("a returned table with the keys of the argument has the type argument as its values", function()
-	analyze[[
-		local function sorted_keys<|A: any, B: any|>(m: {[A] = B}): ({[number] = A})
-			local keys = {}
-			for k, _ in pairs(m) do
-				table.insert(keys, k)
-			end
-			table.sort(keys)
-			return keys
-		end
-
-		local keys = sorted_keys<|string, string|>({foo = "123", bar = "123", faz = "123"})
-		attest.equal<|keys, {[number] = string}|>
-	]]
-end)
-
--- TODO: might be a duplicate of "the type parameters of a call that does not give them are what the arguments are"
-test("a return type that is only the type parameter is what the argument is", function()
-	analyze[[
-		local function identity<|T: any|>(value: T): T
-			return value
-		end
-		local x = identity(42)
-		attest.equal(x, _ as number)
-	]]
-end)
-
 test("a return type that is the type parameter in parentheses is what the argument is", function()
 	analyze[[
 		local function identity<|T: any|>(value: T): (T)
@@ -399,7 +358,6 @@ test("a type parameter in a table in the return type is what the argument is", f
 	]]
 end)
 
--- TODO: might be a duplicate of "several return types that are type parameters are what the call gives or what the arguments are"
 test("a type parameter that is returned twice is what the argument is in both values", function()
 	analyze[[
 		local function dup<|T: any|>(value: T): (T, T)

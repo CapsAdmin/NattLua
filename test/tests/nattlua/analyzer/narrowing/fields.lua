@@ -173,17 +173,6 @@ test("a field given another value is not what an or that it was a part of said o
 	]]
 end)
 
--- TODO: might be a duplicate of "t[k] where k is a variable is narrowed, and not when k is given another value"
-test("t[k] where k is a variable is a path, the field of the key k has until it is given another value", function()
-	analyze[[
-		local t = {} as {[string] = number | nil}
-
-		local function f(k: string, j: string)
-			if t[k] then attest.equal(t[k], _ as number) end
-		end
-	]]
-end)
-
 test("t[k] where k is a variable is narrowed, and not when k is given another value", function()
 	analyze[[
 		local t = {} as {[string] = number | nil}

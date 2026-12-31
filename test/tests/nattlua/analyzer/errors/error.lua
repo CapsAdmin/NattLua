@@ -153,7 +153,6 @@ test("a branch that throws does not change a variable that it does not mention",
 	]]
 end)
 
--- TODO: might be a duplicate of "a function that returns in a branch and throws at its end gives only the declared number"
 -- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a function without a return type can return in a branch and throw at its end", function()
 	analyze[[
@@ -168,7 +167,6 @@ test("a function without a return type can return in a branch and throw at its e
 	]]
 end)
 
--- TODO: might be a duplicate of "a function that ends with a call that always throws does not miss a return for its declared return type"
 -- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a function without a return type can return in a branch and call one that always throws at its end", function()
 	analyze[[

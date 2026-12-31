@@ -42,42 +42,6 @@ test("a type function that writes to a table in a branch gives what it was or wh
 	]]
 end)
 
--- TODO: might be a duplicate of "a write through ref in a branch gives the old or the new value in the function and after the call"
-test("a write through ref in a branch gives the old or the new value", function()
-	analyze[[
-		local function mutate_table(tbl: ref {foo = number})
-			if math.random() > 0.5 then
-				tbl.foo = 2
-			end
-		end
-
-		local tbl = {}
-
-		tbl.foo = 1
-
-		mutate_table(tbl)
-
-		attest.equal(tbl.foo, _ as 1 | 2)
-	]]
-end)
-
--- TODO: might be a duplicate of "a write through ref replaces a value that was assigned, and reports nothing"
-test("a write through ref is what the field is after the call", function()
-	analyze[[
-		local function mutate_table(tbl: ref {foo = number})
-			tbl.foo = 2
-		end
-
-		local tbl = {}
-
-		tbl.foo = 1
-
-		mutate_table(tbl)
-
-		attest.equal(tbl.foo, 2)
-	]]
-end)
-
 test("writing to an Immutable parameter is an error", function()
 	analyze(
 		[[

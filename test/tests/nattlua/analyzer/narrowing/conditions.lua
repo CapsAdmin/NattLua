@@ -106,17 +106,6 @@ test("not on a table type is always false and only runs the else", function()
 	]])
 end)
 
--- TODO: might be a duplicate of "not on a table type is always false and only runs the else"
-test("not on a table type does not run the if when there is no else", function()
-	analyze([[
-		local type a = {}
-		if not a then
-			-- shouldn't reach
-			attest.equal(1, 2)
-		end
-	]])
-end)
-
 test("a literal assigned in an if that runs makes the next if on that literal run", function()
 	analyze([[
 		local x = 1
@@ -300,7 +289,6 @@ test("comparing an argument with false is not reported when it is nil, true and 
 	]]
 end)
 
--- TODO: might be a duplicate of "an elseif chain where false, true and nil each take their own branch in different calls is not reported"
 test("an elseif chain on false, true and nothing is not reported when calls pass nil, true and false", function()
 	analyze[[
 		local function foo(x: ref (nil | boolean))

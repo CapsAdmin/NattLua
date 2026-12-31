@@ -179,28 +179,6 @@ test("a function that only returns true in an uncertain branch returns true or n
 	]]
 end)
 
--- TODO: might be a duplicate of "a call after an uncertain early return gives only what the function returns after assert of true"
--- TODO: looks off, fmt is never called, so the error in it has nothing to do with what node is
-test("a function that asserts true before its return gives only what it returns", function()
-	analyze[[
-		local function fmt(str: string)
-			if math.random() > 0.5 then
-				error("!")
-			end
-		end
-
-		local function StartNode()
-			assert(true)
-			return 1337
-		end
-
-		local function ResolvePath()
-			local node = StartNode()
-			attest.equal(node, 1337)
-		end
-	]]
-end)
-
 test("an assert that might throw before the return does not add nil to what a call gives", function()
 	analyze[[
 		local function foo()
@@ -244,7 +222,6 @@ test("a key can be added to the table that a function without a declared return 
 	]]
 end)
 
--- TODO: might be a duplicate of "a call that returns values and an empty ... gives only its first value when it is not the last one assigned"
 test("a call that is not the last value assigned gives only its first value", function()
 	analyze[[
 		local function test()

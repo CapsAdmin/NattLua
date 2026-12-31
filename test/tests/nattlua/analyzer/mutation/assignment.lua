@@ -266,7 +266,6 @@ test("two calls of a method of any or a table give the same type", function()
 	]]
 end)
 
--- TODO: might be a duplicate of "a local has the literal it was declared with inside a do block"
 test("a local has the literal it was declared with", function()
 	analyze[[
 		local x = 1
@@ -352,13 +351,6 @@ test("calls in the keys on the left of an assignment run before the calls on the
 	]]
 end)
 
-
--- TODO: might be a duplicate of "a local in a do block is in the scope of the block, and does not change one of the same name outside of it" in scopes.lua
-test("a local that is given a number is a number after the analysis", function()
-	local v = variables.GetLocalOrGlobalValue(analyze("local a = 1"), LString("a"))
-	equal(true, v.Type == "number")
-end)
-
 test("a local and a table field without a declared type are the literal they are given", function()
 	analyze([[
         local a = 1
@@ -433,14 +425,6 @@ test("locals, globals and fields have what was assigned, nil when there are fewe
         attest.equal(i, 4)
         attest.equal(a[3], 20)
     ]]
-end)
-
--- TODO: might be a duplicate of "a local has the literal it was declared with"
-test("a local given a number is the literal number", function()
-	analyze[[
-		local a = 1
-		attest.equal(a, nil as 1)
-	]]
 end)
 
 test("a local given an empty string is the literal empty string", function()

@@ -139,16 +139,6 @@ test("assert of any boolean gives true and the other arguments", function()
 	]]
 end)
 
--- TODO: might be a duplicate of "assert of any boolean gives true and the other arguments"
-test("assert of a boolean that is not known gives true and the arguments after it", function()
-	analyze[[
-		local a, b, c = assert(_ as boolean, 2, 3)
-		attest.equal(a, true)
-		attest.equal(b, 2)
-		attest.equal(c, 3)
-	]]
-end)
-
 -- digits in a base are a number that is never inf
 test("tonumber with a base never gives inf, and without one gives any number", function()
 	analyze[[

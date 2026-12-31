@@ -222,7 +222,6 @@ test("pcall and xpcall of a function with several signatures use the one that ta
 end)
 
 -- TODO: looks off, an attest that fails is not noticed, as TEST_DISABLE_ERROR_PRINT also keeps errors from failing the test, and in LuaJIT the message of error("LOL") starts with the file and line. They hold without it too
--- TODO: might be a duplicate of "pcall gives false and the message of a function that always throws, and true and the value of one that does not"
 test("pcall gives false and the message of a function that throws, and true and the value of one that returns", function()
 	_G.TEST_DISABLE_ERROR_PRINT = true
 	analyze[[

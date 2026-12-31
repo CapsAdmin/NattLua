@@ -270,7 +270,6 @@ test("a field is not nil after an if that returns when it is not there", functio
 	]]
 end)
 
--- TODO: might be a duplicate of "a field is not nil after an if that returns when it is not there"
 test("a field is its literal after an if not that returns", function()
 	analyze[[
 		local t: {foo = nil | 1}
@@ -489,21 +488,6 @@ test("x == 1 takes 1 out of x after an if that returns", function()
 			local x: 1 | 2 | 3
 
 			if x == 1 then return end
-
-			attest.equal(x, _ as 2 | 3)
-		end
-	]])
-end)
-
--- TODO: might be a duplicate of "x == 1 takes 1 out of x after an if that returns"
-test("x == 1 takes 1 out of x after an if that returns a value", function()
-	analyze([[
-		local function test()
-			local x: 1 | 2 | 3
-
-			if x == 1 then
-				return "one"
-			end
 
 			attest.equal(x, _ as 2 | 3)
 		end
@@ -768,71 +752,12 @@ test("a value is not nil after an if when every branch returns or assigns to it 
 	equal(d.text, "obj + 1")
 end)
 
--- TODO: might be a duplicate of "a field is its literal after an if not that returns"
-test("an optional field is the literal 1 after an if not on it that returns", function()
-	analyze[[
-		local x: {foo = nil | 1}
-
-		if not x.foo then return end
-		attest.equal(x.foo, _ as 1)
-	]]
-end)
-
--- TODO: might be a duplicate of "a field is not nil after an if that returns when it is nil"
-test("an optional literal field is the literal after an if that returns when it is == nil", function()
-	analyze[[
-		local x: {foo = nil | 1}
-
-		if x.foo == nil then return end
-		attest.equal(x.foo, 1)
-	]]
-end)
-
 test("an optional literal field is nil after an if that returns when it is ~= nil", function()
 	analyze[[
 		local x: {foo = nil | 1}
 
 		if x.foo ~= nil then return end
 		attest.equal(x.foo, nil)
-	]]
-end)
-
--- TODO: might be a duplicate of "an optional literal field is the literal after an if that returns when it is == nil"
-test("an optional true field is true after an if that returns when it is == nil", function()
-	analyze[[
-		local x: {foo = nil | true}
-
-		if x.foo == nil then
-		return
-		end
-
-		attest.equal(x.foo, true)
-	]]
-end)
-
--- TODO: might be a duplicate of "an optional literal field is nil after an if that returns when it is ~= nil"
-test("an optional true field is nil after an if that returns when it is ~= nil", function()
-	analyze[[
-		local x: {foo = nil | true}
-
-		if x.foo ~= nil then
-			return
-		end
-
-		attest.equal(x.foo, nil)
-	]]
-end)
-
--- TODO: might be a duplicate of "an optional field is the literal 1 after an if not on it that returns"
-test("an optional true field is true after an if not on it that returns", function()
-	analyze[[
-		local x: {foo = nil | true}
-
-		if not x.foo then
-		return
-		end
-
-		attest.equal(x.foo, true)
 	]]
 end)
 

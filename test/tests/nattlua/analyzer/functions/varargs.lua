@@ -62,35 +62,6 @@ test("... can be assigned to locals, and calls of the function can be its own ar
 	]]
 end)
 
--- TODO: might be a duplicate of "... returned after variables from outside gives its values after them"
-test("... returned after literals gives its values after them", function()
-	analyze[[
-		local function test(...)
-			return 1,2,...
-		end
-
-		local a,b,c = test(3)
-
-		attest.equal(a,1)
-		attest.equal(b,2)
-		attest.equal(c,3)
-	]]
-end)
-
--- TODO: might be a duplicate of "calls, returns and ... used in many ways in one program give their values and not tuples" in tuples.lua
-test("a table made of ... has its values in order inside the function", function()
-	analyze[[
-		local function test(...)
-			local a = {...}
-			attest.equal(a[1], 1)
-			attest.equal(a[2], 2)
-			attest.equal(a[3], 3)
-		end
-
-		test(1,2,3)
-	]]
-end)
-
 test("values read from a table made of ... can be returned", function()
 	analyze[[
 		local function test(...)
@@ -114,7 +85,6 @@ test("the values of ... outside of any function are any", function()
 	]]
 end)
 
--- TODO: might be a duplicate of "calls, returns and ... used in many ways in one program give their values and not tuples" in tuples.lua
 test("a table made of ... outside of any function has any at every index", function()
 	analyze[[
 		local tbl = {...}
@@ -135,7 +105,6 @@ test("a table made of ... in a function that nothing calls has any at every inde
 	]]
 end)
 
--- TODO: might be a duplicate of "calls, returns and ... used in many ways in one program give their values and not tuples" in tuples.lua
 test("a table made of ... has the values of the call and nil after them", function()
 	analyze[[
 		;(function(...)
@@ -193,20 +162,6 @@ test("a function type that returns ...any gives any for every value, also as the
 		end
 
 		test(lol())
-	]]
-end)
-
--- TODO: might be a duplicate of "a function type that returns 1 and ...any gives any after the 1, and only the 1 when it is not the last value"
-test("... after a parameter is the values that come after the first", function()
-	analyze[[
-		local function resume(a, ...)
-			local a, b, c = a, ...
-			attest.equal(a, _ as 1)
-			attest.equal(b, _ as 2)
-			attest.equal(c, _ as 3)
-		end
-
-		resume(1, 2, 3)
 	]]
 end)
 

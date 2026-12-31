@@ -192,21 +192,6 @@ test("a parameter typed with a field of self has the type of that field in @Self
 	]]
 end)
 
--- TODO: might be a duplicate of "self without @SelfArgument has the literal field of the object the method is called on"
-test("self is inferred from the table that setmetatable receives", function()
-	analyze[[
-		local META = {}
-		META.__index = META
-
-		function META:GetFoo()
-			return self.foo
-		end
-
-		local obj = setmetatable({foo = 1}, META)
-		attest.equal(obj:GetFoo(), 1)
-	]]
-end)
-
 test("two getters each return their own literal field of the object", function()
 	analyze[[
 		local META = {}

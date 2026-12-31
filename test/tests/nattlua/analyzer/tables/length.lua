@@ -131,20 +131,6 @@ test("the length can be zero when a loop only inserts the values that pass a con
 	]]
 end)
 
--- TODO: might be a duplicate of "an insert that always runs and one that may not give a length from 1 to 2"
-test("an insert that always runs and one under a boolean parameter give a length from 1 to 2", function()
-	analyze[[
-		local function f(c: boolean)
-			local out = {}
-			table.insert(out, 1)
-
-			if c then table.insert(out, 2) end
-
-			attest.equal(#out, _ as 1 .. 2)
-		end
-	]]
-end)
-
 test("an index in a loop up to the length of the same list does not give nil", function()
 	analyze[[
 		local arr: {[number] = string} = {"a", "b", "c"}

@@ -755,14 +755,3 @@ test("a local checked in a condition is still narrowed after a call that assigns
 		if comment_escape and IsString() then local x = #comment_escape end
 	]]
 end)
-
--- TODO: might be a duplicate of "a call that gives what it is given is true when what it is given is"
-test("attest.equal of a field on the right side of an and narrows the field in the if", function()
-	analyze[[
-		local tbl = {} as {foo = nil | {bar = 1337 | false}}
-
-		if tbl.foo and attest.equal(tbl.foo.bar, _ as 1337 | false) then
-			attest.equal(tbl.foo.bar, 1337)
-		end
-	]]
-end)

@@ -79,7 +79,6 @@ test("string.byte of any string with literal positions gives as many bytes as th
 	]]
 end)
 
--- TODO: might be a duplicate of "string.gsub with a function without parameters that returns a literal gives a literal string"
 test("string.gsub with a function that takes the match and returns a literal gives a literal string", function()
 	analyze[[
 		local x = ("foo"):gsub("foo", function(x)

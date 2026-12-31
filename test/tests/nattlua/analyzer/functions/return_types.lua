@@ -187,22 +187,6 @@ test("a function with a single return that has too few values is an error", func
 	)
 end)
 
--- TODO: might be a duplicate of "a return with too few values is an error when a return in a branch before it has enough"
-test("a return with too few values is an error after a branch with an unknown condition", function()
-	analyze(
-		[[
-	    local function func(): number, number
-	        if Any() then
-	            return 1, 2
-	        end
-
-	        return 3
-	    end
-	]],
-		"index 2 {does_not_exist}"
-	)
-end)
-
 -- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("each return can match another tuple of a return type that is a union of tuples", function()
 	analyze[[

@@ -32,22 +32,6 @@ test("a field several tables deep follows x when it is z = x + y", function()
 	]])
 end)
 
--- TODO: might be a duplicate of "a field that is assigned z = x + y follows x in the if, and is what it was after it"
-test("a field that is assigned z = x + y follows x", function()
-	analyze([[
-		local x: 1 | 2
-		local y: 1 | 2
-		local z = x + y
-
-		local t = {}
-		t.result = z
-
-		if x == 1 then
-			attest.equal(t.result, _ as 2 | 3)
-		end
-	]])
-end)
-
 test("a field of a table with weak values follows x when it is z = x + y", function()
 	analyze([[
 		local x: 1 | 2
@@ -59,54 +43,6 @@ test("a field of a table with weak values follows x when it is z = x + y", funct
 
 		if x == 1 then
 			attest.equal(weak.result, _ as 2 | 3)
-		end
-	]])
-end)
-
--- TODO: might be a duplicate of "a field that is assigned z = x + y follows x in the if, and is what it was after it"
-test("a field that is assigned z = x + y to an empty table follows x", function()
-	analyze([[
-		local x: 1 | 2
-		local y: 1 | 2
-		local z = x + y
-
-		local t = {}
-		t.sum = z
-
-		if x == 1 then
-			-- z narrows to 2|3, so t.sum should also narrow to 2|3
-			attest.equal(t.sum, _ as 2 | 3)
-		end
-	]])
-end)
-
--- TODO: might be a duplicate of "a field in a table constructor follows x when it is z = x + y"
-test("a field in a table constructor that is z = x + y is narrowed by an if on x", function()
-	analyze([[
-		local x: 1 | 2
-		local y: 1 | 2
-		local z = x + y
-
-		local t = {sum = z}
-
-		if x == 1 then
-			attest.equal(t.sum, _ as 2 | 3)
-		end
-	]])
-end)
-
--- TODO: might be a duplicate of "a field that is assigned z = x + y follows x in the if, and is what it was after it"
-test("a field that is assigned z = x + y after the table is made follows x", function()
-	analyze([[
-		local x: 1 | 2
-		local y: 1 | 2
-		local z = x + y
-
-		local t = {}
-		t.result = z
-
-		if x == 1 then
-			attest.equal(t.result, _ as 2 | 3)
 		end
 	]])
 end)

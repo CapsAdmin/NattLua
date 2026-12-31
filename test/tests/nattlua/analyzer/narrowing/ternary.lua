@@ -12,14 +12,6 @@ test("a condition that is false gives the right side", function()
 	]]
 end)
 
--- TODO: might be a duplicate of "a condition that is true gives the middle"
-test("a condition that is true gives the middle when both sides are numbers", function()
-	analyze[[
-		local x = true ? 1 : 2
-		attest.equal(x, 1)
-	]]
-end)
-
 test("a condition that is true gives the middle also when the middle is false", function()
 	analyze[[
 		local x = true ? false : 42

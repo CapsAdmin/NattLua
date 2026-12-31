@@ -1,18 +1,5 @@
 local variables = require("nattlua.analyzer.base.variables")
 
--- TODO: might be a duplicate of "an optional literal stays narrowed in and between nested ifs on the same variable"
-test("an optional literal is not nil inside an if on it and optional again after it", function()
-	analyze([[
-		local a: nil | 1
-
-		if a then
-			attest.equal(a, _ as 1)
-		end
-
-		attest.equal(a, _ as 1 | nil)
-	]])
-end)
-
 test("an optional literal is the literal in the if, nil in the else and optional again after it", function()
 	analyze([[
 		local a: nil | 1
@@ -37,19 +24,6 @@ test("an optional literal is nil inside an if not on it and optional again after
 
 		attest.equal(a, _ as 1 | nil)
 	]])
-end)
-
--- TODO: might be a duplicate of "a boolean is narrowed by x and not x, and a nested if that contradicts it is not reached"
-test("not on a boolean makes it false in the if and true in the else", function()
-	analyze[[
-		local a: true | false
-
-		if not a then
-			attest.equal(a, false)
-		else
-			attest.equal(a, true)
-		end
-	]]
 end)
 
 test("a boolean is narrowed by x and not x, and a nested if that contradicts it is not reached", function()
@@ -132,7 +106,6 @@ test("a boolean is true in an if of it, false in an if of not it, and still both
 	]]
 end)
 
--- TODO: might be a duplicate of a test without a name in expressions.lua
 test("not not x narrows x to what is true, and only inside the if", function()
 	analyze[[
 		local a: nil | 1
@@ -160,7 +133,6 @@ test("ifs on different variables after each other do not interfere, and both can
 	]]
 end)
 
--- TODO: might be a duplicate of "not not x narrows x to what is true, and only inside the if"
 test("not not x narrows x to a number", function()
 	analyze[[
 		local x: number | nil

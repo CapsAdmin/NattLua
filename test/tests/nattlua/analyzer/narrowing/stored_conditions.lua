@@ -88,47 +88,12 @@ test("a stored nil check of a field narrows the field", function()
 	]]
 end)
 
--- TODO: might be a duplicate of "a stored condition narrows in every if that uses it"
-test("a stored x ~= nil narrows x", function()
-	analyze[[
-		local x = 1 as number | nil
-		local check = x ~= nil
-		if check then
-			attest.equal(x, 1 as number)
-		end
-	]]
-end)
-
 test("a stored x == nil that is negated in the if narrows x to not nil", function()
 	analyze[[
 		local x = 1 as number | nil
 		local check = x == nil
 		if not check then
 			attest.equal(x, 1 as number)
-		end
-	]]
-end)
-
--- TODO: might be a duplicate of "a condition on an alias narrows the alias, the original is unchanged after the if"
-test("a local that is given a variable is narrowed by its own truthiness", function()
-	analyze[[
-		local x = 1 as number | nil
-		local check = x
-		if check then
-			attest.equal(check, 1 as number)
-		end
-	]]
-end)
-
--- TODO: might be a duplicate of "a stored and of two nil checks narrows both variables"
-test("a stored and of two nil checks narrows variables of different types", function()
-	analyze[[
-		local a = 1 as number | nil
-		local b = 1 as string | nil
-		local check = (a ~= nil) and (b ~= nil)
-		if check then
-			attest.equal(a, 1 as number)
-			attest.equal(b, 1 as string)
 		end
 	]]
 end)
@@ -165,17 +130,6 @@ test("a stored x == nil narrows x to nil", function()
 		local is_nil = x == nil
 		if is_nil then
 			attest.equal(x, nil)
-		end
-	]]
-end)
-
--- TODO: might be a duplicate of "a stored nil check of a field narrows the field"
-test("a stored t.x ~= nil narrows t.x", function()
-	analyze[[
-		local t = {x = 1 as number | nil}
-		local check = t.x ~= nil
-		if check then
-			attest.equal(t.x, 1 as number)
 		end
 	]]
 end)

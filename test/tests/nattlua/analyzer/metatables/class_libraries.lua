@@ -213,48 +213,6 @@ test("a GetSet function outside of the class adds typed setters and getters to i
 	]]
 end)
 
--- TODO: might be a duplicate of "a vector class from a template factory with GetSet, initializers and NewObject has typed getters and methods"
-test("a template factory with GetSet and NewObject makes a class with typed setters and getters", function()
-	analyze[[
-		local function CreateTemplate()
-			local META = {}
-			META.__index = META
-
-
-			function META.GetSet(META: ref META, name: ref string, default: ref any)
-				META[name] = default
-				META["Set" .. name] = function(self, val: NonLiteral<|default|>)
-					self[name] = val
-					return self
-				end
-				META["Get" .. name] = function(self): NonLiteral<|default|>
-					return self[name]
-				end
-			end
-
-			function META.NewObject(init)
-				return setmetatable(init, META)
-			end
-
-			return META
-		end
-
-		local META = CreateTemplate()
-		META:GetSet("X", 0 as number)
-		META:GetSet("Y", 0 as number)
-
-		function META:Length()
-			return (self.X * self.X + self.Y * self.Y) ^ 0.5
-		end
-
-		local v = META.NewObject({X = 3 as number, Y = 4 as number})
-		attest.equal(v:GetX(), _ as number)
-		attest.equal(v:GetY(), _ as number)
-		v:SetX(10)
-		attest.equal(v:GetX(), _ as number)
-	]]
-end)
-
 test("a vector class from a template factory with GetSet, initializers and NewObject has typed getters and methods", function()
 	analyze[[
 		local class = {}
@@ -387,7 +345,6 @@ test("two classes from the same template factory can have a field of the same na
 	]]
 end)
 
--- TODO: might be a duplicate of "setters and getters written by hand under string keys work on number and string fields"
 test("a getter written by hand with an Is prefix returns the boolean its setter writes", function()
 	analyze[[
 		local META = {}

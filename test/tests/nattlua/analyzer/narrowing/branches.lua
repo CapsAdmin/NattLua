@@ -50,34 +50,6 @@ test("assigning in an uncertain branch and in its else part leaves only the two 
 	]])
 end)
 
--- TODO: might be a duplicate of "a number is the old one before and the new one after an assignment in a branch, and either after the if"
-test("a number assigned from a call that is not known to be true is the old or the new number", function()
-	analyze([[
-		local a = 0
-
-		if Any() then
-			a = 1
-		end
-		attest.equal(a, _ as 0 | 1)
-	]])
-end)
-
--- TODO: might be a duplicate of "assigning a value inside an uncertain branch keeps the old value as a possibility after it"
-test("false that is set to true in an uncertain branch is true or false after it", function()
-	analyze[[
-		local a = false
-
-		attest.equal(a, false)
-
-		if Any() then
-			a = true
-			attest.equal(a, true)
-		end
-
-		attest.equal(a, _ as true | false)
-	]]
-end)
-
 test("a counter that is added to in the if and subtracted from in the else has either result", function()
 	analyze[[
 		local c = 0
@@ -99,30 +71,6 @@ test("adding and then subtracting under two calls that are not known gives every
 		if maybe() then x = x + 1 end -- 1
 		if maybe() then x = x - 1 end -- -1 | 0
 		attest.equal(x, _ as -1 | 0 | 1)
-	]]
-end)
-
--- TODO: might be a duplicate of "the else does not see what the if assigned, and the old value is gone when both assign"
-test("a number assigned in both the if and the else does not keep its old value", function()
-	analyze[[
-		local x = 0
-		if Any() then
-			x = 1
-		else
-			x = -1
-		end
-		attest.equal(x, _ as -1 | 1)
-	]]
-end)
-
--- TODO: might be a duplicate of "a number assigned from a call that is not known to be true is the old or the new number"
-test("a number assigned in an uncertain branch is the old or the new number", function()
-	analyze[[
-		local x = 0
-		if Any() then
-			x = 1
-		end
-		attest.equal(x, _ as 0 | 1)
 	]]
 end)
 
@@ -238,17 +186,6 @@ test("an assignment in an if on true is certain", function()
 	]]
 end)
 
--- TODO: might be a duplicate of "a number is the old one before and the new one after an assignment in a branch, and either after the if"
-test("a literal type assigned in an uncertain branch is added to the old one", function()
-	analyze[[
-		local x = 1
-		if Any() then
-			x = 2
-		end
-		attest.equal<|x, 1 | 2|>
-	]]
-end)
-
 test("a number is the old one before and the new one after an assignment in a branch, and either after the if", function()
 	analyze[[
 		local x = 1
@@ -273,23 +210,6 @@ test("the else does not see what the if assigned, and the old value is gone when
 			x = 3
 		end
 		attest.equal<|x, 2 | 3|>
-	]]
-end)
-
--- TODO: might be a duplicate of "each branch of an elseif chain starts from the old value, which remains possible without an else"
-test("an elseif chain without an else has the old value and that of every branch", function()
-	analyze[[
-		local x = 1
-
-		if math.random() > 0.5 then
-			x = 2
-		elseif math.random() > 0.5 then
-			x = 3
-		elseif math.random() > 0.5 then
-			x = 4
-		end
-
-		attest.equal<|x, 1|2|3|4|>
 	]]
 end)
 

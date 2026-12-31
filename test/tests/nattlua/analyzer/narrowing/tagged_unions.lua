@@ -230,17 +230,6 @@ test("a field that is true or false tells what another field is in both branches
 	]]
 end)
 
--- TODO: might be a duplicate of "comparing the tag with a number leaves the table that has it, and the other one in the else"
-test("comparing the tag with a number leaves only the table that has it", function()
-	analyze[[
-		local x = _  as {foo = true, bar = 1337, lol = "!?", kind = 1} | {foo = false, bar = 777, kind = 2}
-
-		if x.kind == 2 then
-			attest.equal(x, {foo = false, bar = 777, kind = 2})
-		end
-	]]
-end)
-
 test("comparing the tag with a number leaves the table that has it, and the other one in the else", function()
 	analyze[[
 		local x = _  as {foo = true, bar = 1337, lol = "!?", kind = 1} | {foo = false, bar = 777, kind = 2}
@@ -305,21 +294,4 @@ test("comparing the tag of a union of two tables leaves the tag as what it is co
 			attest.equal(x.Type, "human")
 		end
 	]])
-end)
-
--- TODO: might be a duplicate of "comparing the tag of a union of two tables leaves the tag as what it is compared with"
-test("the Type of a union of two tables is the literal it is compared with", function()
-	analyze[[
-		local type A = {Type = "human"}
-		local type B = {Type = "cat"}
-
-		local x: A | B
-
-		-- x.Type becomes a union of A.Type and B.Type
-		--
-
-		if x.Type == "human" then
-			attest.equal(x.Type, "human")
-		end
-	]]
 end)

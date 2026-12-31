@@ -10,20 +10,6 @@ test("a large type in a message is cut off", function()
 	equal(#d.msg < 400, true)
 end)
 
--- TODO: might be a duplicate of "a returned value that does not fit is the one highlighted" in returns.lua
-test("the number of an argument and of a return is written next to the # and the reason follows", function()
-	local d = diagnose_one[[
-		local function f(a: number, b: string) return a end
-		f(1, 2)
-	]]
-	equal(d.msg, phrased("{argument 2} 2 {mismatch} string"))
-
-	local d = diagnose_one[[
-		local function f(): number return "x" end
-	]]
-	equal(d.msg, phrased("{return 1} \"x\" {mismatch} number"))
-end)
-
 test("an error in a function that is not called says so", function()
 	local _, compiler = diagnose[[
 		local function f(x: number)

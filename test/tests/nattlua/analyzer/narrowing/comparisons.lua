@@ -43,17 +43,6 @@ test("a string that is not equal to a literal is still a string", function()
 	]]
 end)
 
--- TODO: might be a duplicate of "a variable is narrowed by its truthiness and by a literal" in truthiness.lua
-test("a comparison with a constant narrows to the constant", function()
-	analyze[[
-		local function f(s: false | string)
-			if s == "x" then
-				attest.equal(s, _ as "x")
-			end
-		end
-	]]
-end)
-
 test("a comparison with < > <= >= narrows numbers and ranges", function()
 	analyze[[
 		local function f(x: number, y: 1 | 2 | 3)

@@ -138,7 +138,6 @@ test("a function that an analyzer function returns can be called right away", fu
 	_G.LOL = nil
 end)
 
--- TODO: might be a duplicate of "calls, returns and ... used in many ways in one program give their values and not tuples" in tuples.lua
 test("what an analyzer function returns is put in a table field as a value and not as a tuple", function()
 	analyze[[
 		local analyzer function foo()

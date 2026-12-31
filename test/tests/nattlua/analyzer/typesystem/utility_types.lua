@@ -27,20 +27,6 @@ test("comparing the result of an own Exclude with other numbers is an error that
 	)
 end)
 
--- TODO: might be a duplicate of "an Exclude written as an analyzer function removes a member from the union it is given"
-test("an Exclude written as an analyzer function gives the union without the member", function()
-	analyze[[
-		local analyzer function Exclude(T: any, U: any)
-			T:RemoveType(U)
-			return T
-		end
-
-		local a: Exclude<|1|2|3, 2|>
-		attest.equal(a, _ as 1|3)
-	]]
-end)
-
--- TODO: might be a duplicate of "an Exclude written as an analyzer function removes a member from the union it is given"
 test("an Exclude written as an analyzer function can return a copy of the union", function()
 	analyze([[
 		local analyzer function Exclude(T: any, U: any)
@@ -52,23 +38,6 @@ test("an Exclude written as an analyzer function can return a copy of the union"
 
 		attest.equal(a, _ as 1|3)
 	]])
-end)
-
--- TODO: might be a duplicate of "comparing the result of an own Exclude with other numbers is an error that says both unions"
-test("comparing the copy that an own Exclude returns with other numbers is an error that says both unions", function()
-	analyze(
-		[[
-	    local analyzer function Exclude(T: any, U: any)
-	        T:RemoveType(U)
-	        return T:Copy()
-	    end
-
-	    local a: Exclude<|1|2|3, 2|>
-
-	    attest.equal(a, _ as 11|31)
-	]],
-		"expected 11 | 31 got 1 | 3"
-	)
 end)
 
 test("keysof the type of a nested table is a union of its keys", function()
@@ -221,7 +190,6 @@ test("Exclude removes a member from a union", function()
 	]]
 end)
 
--- TODO: might be a duplicate of "Extract of number from a union with several numbers gives all of them"
 test("Extract of number from a union with one number gives that number", function()
 	analyze[[
 		attest.equal<|

@@ -6,15 +6,6 @@ test("the loop variable is any of the numbers between the start and the limit", 
 	]]
 end)
 
--- TODO: might be a duplicate of the first check of "a loop up to a number that is not known might not run"
-test("the loop variable goes up to max when the limit is any number", function()
-	analyze[[
-		for i = 1, _ as number do
-			attest.equal(i, _ as 1..max)
-		end
-	]]
-end)
-
 test("the loop variable is between the start and the limit, whichever way it counts, and never reaches inf", function()
 	analyze[[
 		local n = _ as number
@@ -58,17 +49,6 @@ test("a step is not an error", function()
 	analyze[[
 		for i = 1, 10, 1 do
 		end
-	]]
-end)
-
--- TODO: might be a duplicate of "what is made outside of the loop is the same each time around", which has this sum too
-test("a loop with a known end is followed one time after the other", function()
-	analyze[[
-		local x = 0
-		for i = 1, 10 do
-			x = x + i
-		end
-		attest.equal(x, 55)
 	]]
 end)
 
@@ -166,7 +146,6 @@ test("conditions on the loop variable of a long loop are not known, whichever si
 	]]
 end)
 
--- TODO: might be a duplicate of "a list that is written in a long loop and then at a known index can have either"
 test("a list that is written with the loop variable has a value of any time around", function()
 	analyze[[
 		local tbl = {}

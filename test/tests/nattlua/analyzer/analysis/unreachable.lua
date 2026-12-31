@@ -49,7 +49,6 @@ test("a function that another one made, with a loop that may not run, can be cal
 	]]
 end)
 
--- TODO: might be a duplicate of "every function that is found while the functions that were never called are analyzed is analyzed"
 test("a function in a function in a function that is never called is analyzed", function()
 	local d = diagnose_one[=[
 		local function outer(x: number)

@@ -33,14 +33,6 @@ test("true is not nil, so true ?? 42 is true", function()
 	]]
 end)
 
--- TODO: might be a duplicate of "nil ?? 42 is 42"
-test("nil ?? a string is the string", function()
-	analyze[[
-		local x = nil ?? "default"
-		attest.equal(x, "default")
-	]]
-end)
-
 -- TODO: looks off, a ?? 10 is never nil, as 10 is what it gives when a is nil, so nil should not be in the result
 test("a ?? 10 of a number that can be nil is typed as the number, 10 or nil", function()
 	analyze[[
@@ -87,17 +79,4 @@ test("what a ?? 10 gives is not nil inside of an if on it", function()
 			attest.equal(b, _ as 10 | number)
 		end
 	]]
-end)
-
--- TODO: might be a duplicate of "a ?? 10 of a number that can be nil is typed as the number, 10 or nil"
--- TODO: looks off, x ?? 42 is never nil, as 42 is what it gives when x is nil, so nil should not be in the result
-test("x ?? 42 of a number that can be nil is typed as the number, 42 or nil", function()
-	analyze([[
-		local x: number | nil
-		local y = x ?? 42
-
-		-- y should be number | 42 (from both branches)
-		-- Note: pre-existing ?? handling may include nil in result
-		attest.equal(y, _ as 42 | nil | number)
-	]])
 end)

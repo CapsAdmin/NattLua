@@ -159,22 +159,6 @@ test("writing to a parameter that is Immutable of A & B is an error", function()
 	)
 end)
 
--- TODO: might be a duplicate of "an empty table can be given to a parameter of A & B that writes to a field, when all fields can be nil"
-test("an empty table can be given as A & B when all the fields in both can be nil", function()
-	analyze[[
-		local type ShapeA = {Foo = boolean | nil}
-		local type ShapeB = {Bar = string | nil}
-
-		local function mutate(obj: ShapeA & ShapeB)
-
-		end
-
-		local obj = {}
-		-- should be okay, because all the values in the contract can be nil
-		mutate(obj)
-	]]
-end)
-
 test("an empty table can not be given as A & B when their fields can not be nil", function()
 	analyze(
 		[[
@@ -228,7 +212,6 @@ test("an optional field of a parameter that is A & B is what was last assigned t
 	]]
 end)
 
--- TODO: might be a duplicate of "an optional field of a parameter that is A & B is what was last assigned to it"
 test("an optional field of A & B is what was last assigned to it in a function that is not called", function()
 	analyze[[
 		local type Foo = {}

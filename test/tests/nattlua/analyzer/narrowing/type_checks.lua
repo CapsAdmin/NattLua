@@ -73,17 +73,6 @@ test("type(x) narrows x to the values of that lua type", function()
 	]]
 end)
 
--- TODO: might be a duplicate of "a field of a value that is its declared type is narrowed in the branch, and any to what it is compared with" in fields.lua
-test("type(x) narrows any to that type", function()
-	analyze[[
-		local function f(x: any)
-			if type(x) == "boolean" then
-				attest.equal(x, _ as boolean)
-			end
-		end
-	]]
-end)
-
 test("type(x) compared with a variable that is a constant narrows x like the constant does", function()
 	analyze[[
 		local function f(x: 1 | "1")
@@ -403,20 +392,5 @@ test("type(x) == number on the left of and lets math.ceil round x, or else gives
 		local x: 1.5 | "STRING"
 		local y = type(x) == "number" and math.ceil(x)
 		attest.equal(y, _ as 2 | false)
-	]]
-end)
-
--- TODO: might be a duplicate of "type(t[k]) narrows t[k] where k is a variable"
-test("type(list[x]) == string narrows the item, and the else has the list or nil", function()
-	analyze[[
-		local args: List<|string | List<|string|>|>
-
-		local x =_ as number
-
-		if type(args[x]) == "string" then
-			attest.equal(args[x], _ as string)
-		else
-			attest.equal(args[x], _ as nil | {[number] = nil | string})
-		end
 	]]
 end)

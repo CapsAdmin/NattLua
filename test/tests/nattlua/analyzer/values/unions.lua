@@ -131,14 +131,6 @@ test("a union of a range and a number inside of it can be the index given to tab
 	]]
 end)
 
--- TODO: might be a duplicate of "a union of a range and a number inside of it can be the index given to table.remove"
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
-test("a union of a range and a number inside of it can be given to table.remove as the index", function()
-	analyze[[
-		table.remove(_ as {[number] = number}, _ as (-inf .. 2) | 1)
-	]]
-end)
-
 test("strings that look like numbers or symbols are different types from the number or symbol", function()
 	analyze[[
 		local type A = 1 | "1"

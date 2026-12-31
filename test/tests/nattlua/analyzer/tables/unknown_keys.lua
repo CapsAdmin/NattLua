@@ -227,7 +227,6 @@ test("nested tables can be created lazily with keys we know nothing about", func
 	]]
 end)
 
--- TODO: might be a duplicate of "what is written to t[k] is only known as long as k has the same value"
 test("a table that is written with a key that is any is found with the same key and can be written to", function()
 	analyze[[
 		local cache = {}

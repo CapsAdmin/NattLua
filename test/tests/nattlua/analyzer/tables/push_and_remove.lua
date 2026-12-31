@@ -95,18 +95,6 @@ test("what is read from a list and passed through assert can be pushed to anothe
 	]]
 end)
 
--- TODO: might be a duplicate of "what is read from a list in a loop up to its length is not nil and can be pushed to another list"
-test("what a loop up to the length of a list reads from it can be pushed to another list", function()
-	analyze([[
-		local type T = {x = number}
-		local dst: {[number] = T} = {{x = 0} as T}
-		local src: {[number] = T} = {{x = 1} as T}
-		for i = 1, #src do
-			dst[#dst + 1] = src[i]
-		end
-	]])
-end)
-
 test("what a loop up to the length of a list parameter reads from it can be pushed to another parameter", function()
 	analyze([[
 		local type T = {x = number}

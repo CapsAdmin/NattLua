@@ -1,17 +1,3 @@
--- TODO: might be a duplicate of "the code after a break that is certain is not analyzed", which is left by a break at a known number too
-test("a break at a known number ends the loop there", function()
-	analyze[[
-		local x = 0
-		for i = 1, 10 do
-			x = x + i
-			if i == 4 then
-				break
-			end
-		end
-		attest.equal(x, 10)
-	]]
-end)
-
 test("the code after a break that is certain is not analyzed", function()
 	analyze[[
 		local lol = 0

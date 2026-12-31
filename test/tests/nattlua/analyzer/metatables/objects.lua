@@ -23,24 +23,6 @@ test("a method reads a field of the object before the field of the class with th
 	equal(3, b:GetData())
 end)
 
--- TODO: might be a duplicate of "an __add that makes a new object by calling the class adds the literal fields of both objects" in metamethods.lua
-test("a class called through the __call of its metatable returns an object with the literal it was given", function()
-	local analyzer = analyze[[
-        local Vector = {}
-        Vector.__index = Vector
-
-        setmetatable(Vector, {
-            __call = function(_, a)
-                return setmetatable({lol = a}, Vector)
-            end
-        })
-
-        local v = Vector(123).lol
-    ]]
-	local v = variables.GetLocalOrGlobalValue(analyzer, LString("v"))
-	equal(123, v:GetData())
-end)
-
 test("an object from a constructor with typed parameters has fields of those types", function()
 	analyze[[
 		local META = {}
@@ -98,22 +80,6 @@ test("the same getter can be called on two objects of a class with a number fiel
 		local b = setmetatable({data = 20 as number}, META)
 		attest.equal(a:GetData(), _ as number)
 		attest.equal(b:GetData(), _ as number)
-	]]
-end)
-
--- TODO: might be a duplicate of "an object has the methods of its class when it has no fields of its own"
-test("a method can be called on an object made from an empty table", function()
-	analyze[[
-		local META = {}
-		META.__index = META
-
-
-		function META:Hello()
-			return "hello"
-		end
-
-		local obj = setmetatable({}, META)
-		attest.equal(obj:Hello(), "hello")
 	]]
 end)
 

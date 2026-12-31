@@ -38,36 +38,6 @@ test("z = x * y follows x", function()
 	]])
 end)
 
--- TODO: might be a duplicate of "z = x + y follows what the if says of x, and is what it was after the if"
-test("what an if says of z = x + y does not hold after it", function()
-	analyze([[
-		local x: 1 | 2
-		local y: 1 | 2
-		local z = x + y
-
-		if x == 1 then
-			attest.equal(z, _ as 2 | 3)
-		end
-
-		attest.equal(z, _ as 2 | 3 | 4)
-	]])
-end)
-
--- TODO: might be a duplicate of "locals made with +, -, * and / all follow x"
-test("locals made with + and - both follow x", function()
-	analyze([[
-		local x: 1 | 2
-		local y: 1 | 2
-		local a = x + y
-		local b = x - y
-
-		if x == 1 then
-			attest.equal(a, _ as 2 | 3)
-			attest.equal(b, _ as -1 | 0)
-		end
-	]])
-end)
-
 test("z = x + y is only the sums of equal values when x == y", function()
 	analyze([[
 		local x: 1 | 2
@@ -92,19 +62,6 @@ test("nested ifs on x and on y narrow z = x + y one after the other", function()
 			if y == 2 then
 				attest.equal(z, 3)
 			end
-		end
-	]])
-end)
-
--- TODO: might be a duplicate of "z = x + y follows what the if says of x, and is what it was after the if"
-test("z = x + y follows x in the if", function()
-	analyze([[
-		local x: 1 | 2
-		local y: 1 | 2
-		local z = x + y
-
-		if x == 1 then
-			attest.equal(z, _ as 2 | 3)
 		end
 	]])
 end)
@@ -170,20 +127,6 @@ test("z = x + y is a single sum when both x and y are compared with a literal", 
 	]])
 end)
 
--- TODO: might be a duplicate of "a chain of three locals made from each other follows x"
-test("z = x + y follows x when another local is made from it", function()
-	analyze([[
-		local x: 1 | 2
-		local y: 1 | 2
-		local a = x + y
-		local b = a + 1
-
-		if x == 1 then
-			attest.equal(a, _ as 2 | 3)
-		end
-	]])
-end)
-
 test("z = x + y follows x in a numeric for loop", function()
 	analyze([[
 		local x: 1 | 2
@@ -194,19 +137,6 @@ test("z = x + y follows x in a numeric for loop", function()
 			if x == 1 then
 				attest.equal(z, _ as 2 | 3)
 			end
-		end
-	]])
-end)
-
--- TODO: might be a duplicate of "z = x + y follows what the if says of x, and is what it was after the if"
-test("z = x + y follows x when each is one of two values", function()
-	analyze([[
-		local x: 1 | 2
-		local y: 1 | 2
-		local z = x + y
-
-		if x == 1 then
-			attest.equal(z, _ as 2 | 3)
 		end
 	]])
 end)
@@ -259,34 +189,6 @@ test("locals made with +, -, * and / all follow x", function()
 	]])
 end)
 
--- TODO: might be a duplicate of "a chain of three locals made from each other follows x"
-test("z = x + y follows x when a chain of locals is made from it", function()
-	analyze([[
-		local x: 1 | 2
-		local y: 1 | 2
-		local a = x + y
-		local b = a + 1
-		local c = b + 1
-
-		if x == 1 then
-			attest.equal(a, _ as 2 | 3)
-		end
-	]])
-end)
-
--- TODO: might be a duplicate of "nested ifs on x and on y narrow z = x + y one after the other"
-test("z = x + y of three values follows x", function()
-	analyze([[
-		local x: 1 | 2 | 3
-		local y: 1 | 2 | 3
-		local z = x + y
-
-		if x == 1 then
-			attest.equal(z, _ as 2 | 3 | 4)
-		end
-	]])
-end)
-
 test("z = x + y follows x also after x and y were used in an and/or expression", function()
 	analyze([[
 		local x: 1 | 2
@@ -313,23 +215,6 @@ test("a function that returns z = x + y gives what follows x where it is called"
 
 		if x == 1 then
 			attest.equal(fn(), _ as 2 | 3)
-		end
-	]])
-end)
-
--- TODO: might be a duplicate of "z = x + y follows x in each of several do blocks in the if"
-test("z = x + y follows x in do blocks in the if", function()
-	analyze([[
-		local x: 1 | 2
-		local y: 1 | 2
-		local z = x + y
-
-		if x == 1 then
-			do
-				do
-					attest.equal(z, _ as 2 | 3)
-				end
-			end
 		end
 	]])
 end)
@@ -633,7 +518,6 @@ test("sum = a + b leaves out the pair that neither side of an or on a and b allo
 	]])
 end)
 
--- TODO: might be a duplicate of "z = x + y of parameters follows x after an if on x that returns"
 test("z = x + y follows x after an if on x that returns nothing", function()
 	analyze([[
 		local function test()

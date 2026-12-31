@@ -174,33 +174,6 @@ end)
 --analyze(test_boolean_logic({a = {true, false}}, "not not a"))
 --analyze(test_boolean_logic({a = {1, 2, 3}, b = {true, false}}, "b and a == 1"))
 
--- TODO: might be a duplicate of "a generated truth table of a"
-test("if A, A is true", function()
-	analyze[[
-		local A = _ as true | false
-
-		if A then
-			attest.equal(A, true)
-		end
-	]]
-end)
-
--- TODO: might be a duplicate of "if A elseif B elseif C, the ones before are false and the ones after are not known"
-test("if A elseif B, A is false in the elseif and B is not known in the first branch", function()
-	analyze[[
-		local A = _ as true | false
-		local B = _ as true | false
-
-		if A then
-			attest.equal(A, true)
-			attest.equal(B, _ as true | false)
-		elseif B then
-			attest.equal(B, true)
-			attest.equal(A, false)
-		end
-	]]
-end)
-
 test("if A and then B, both are true", function()
 	analyze[[
 		local A = _ as true | false
@@ -232,22 +205,6 @@ test("if A elseif B elseif C, the ones before are false and the ones after are n
 			attest.equal(A, false)
 			attest.equal(B, false)
 			attest.equal(C, true)
-		end
-	]]
-end)
-
--- TODO: might be a duplicate of "if A elseif not B elseif C, B is true in the last branch"
-test("if A elseif not B, both are false in the elseif", function()
-	analyze[[
-		local A = _ as true | false
-		local B = _ as true | false
-
-		if A then
-			attest.equal(A, true)
-			attest.equal(B, _ as true | false)
-		elseif not B then
-			attest.equal(A, false)
-			attest.equal(B, false)
 		end
 	]]
 end)

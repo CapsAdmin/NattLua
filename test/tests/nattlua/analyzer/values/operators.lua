@@ -18,14 +18,6 @@ test("the prefix operator - on a variable gives the negative number", function()
 	]])
 end)
 
--- TODO: might be a duplicate of "the prefix operator + can be on both sides of the operator +"
-test("the prefix operator + on a literal gives the literal", function()
-	analyze([[
-		local a = +1
-		attest.equal(a, 1)
-	]])
-end)
-
 test("the prefix operator + can be on both sides of the operator +", function()
 	analyze([[
 		local a = +1 + +2
@@ -33,7 +25,6 @@ test("the prefix operator + can be on both sides of the operator +", function()
 	]])
 end)
 
--- TODO: might be a duplicate of "x++ is x + 1 and not x + x"
 test("1++ on a literal is 2", function()
 	analyze([[
 		local a = 1++

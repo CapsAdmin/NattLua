@@ -163,15 +163,6 @@ test("a missing global is what the __index function of the metatable of _G retur
 	]]
 end)
 
--- TODO: might be a duplicate of "a missing global is what the __index function of the metatable of _G returns"
-test("a missing global is the literal returned by an __index function on _G", function()
-	analyze[[
-		setmetatable(_G, {__index = function(self: ref any, key: ref any) return "LOL" end})
-		attest.equal(DUNNO, "LOL")
-		setmetatable(_G)
-	]]
-end)
-
 test("a __newindex function is called with the key and value that are written to an object", function()
 	analyze[[
 		local META = {}

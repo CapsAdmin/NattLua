@@ -29,15 +29,7 @@ local RUN_IN_STATES = [[
 	RunInStates("test/tests/nattlua/analyzer/file_importing/environments/state.lua")
 ]]
 
--- TODO: might be a duplicate of "a function has the globals of where it was made, also when it is analyzed after they are gone"
-test("a file that is run again is parsed once, so an if that differs between runs is not constant", function()
-	local diagnostics = diagnose(RUN_IN_STATES)
-
-	for _, d in ipairs(diagnostics) do
-		assert(not d.msg:find("always", nil, true), d.msg)
-	end
-end)
-
+-- the file is parsed once, so an if in it that differs between the runs is not reported as constant either
 test("a function has the globals of where it was made, also when it is analyzed after they are gone", function()
 	local diagnostics = diagnose(RUN_IN_STATES)
 

@@ -249,11 +249,6 @@ test("or with a boolean that is not known on its left side gives true or the sec
 	analyze("attest.equal((_ as boolean) or (1), _ as true | 1)")
 end)
 
--- TODO: might be a duplicate of "every combination of and and or with up to four values that are true or false"
-test("and gives its first value when that is false", function()
-	analyze("attest.equal(false and true, false)")
-end)
-
 test("and gives its second value when the first is true, also when that is nil", function()
 	analyze("attest.equal(true and nil, nil)")
 end)

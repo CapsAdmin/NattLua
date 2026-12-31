@@ -20,19 +20,6 @@ test("x ~= y leaves only the pairs that are not the same in x + y", function()
 	]])
 end)
 
--- TODO: might be a duplicate of "x == y and y == z links all three in the if, and they are what they were after it"
-test("x == y and y == z links all three", function()
-	analyze([[
-		local x: 1 | 2
-		local y: 1 | 2
-		local z: 1 | 2
-
-		if x == y and y == z then
-			attest.equal(x + y + z, _ as 3 | 6)
-		end
-	]])
-end)
-
 test("x == y in one if does not hold in the next if on x ~= y", function()
 	analyze([[
 		local x: 1 | 2
@@ -357,18 +344,6 @@ test("x == y of five values leaves only the doubled values in x + y", function()
 	]])
 end)
 
--- TODO: might be a duplicate of "x ~= y of three values takes the lowest and the highest sum out of x + y"
-test("x ~= y of three values gives the sums that are not only of equal values", function()
-	analyze([[
-		local x: 1 | 2 | 3
-		local y: 1 | 2 | 3
-
-		if x ~= y then
-			attest.equal(x + y, _ as 3 | 4 | 5)
-		end
-	]])
-end)
-
 test("x == y of numbers written as floats leaves only the pairs that are the same in x + y", function()
 	analyze([[
 		local x: 1.0 | 2.0
@@ -439,23 +414,6 @@ test("two locals of a declared type are equal in the if when the condition says 
 		if c1 == c2 then
 			attest.equal(c1, c2)
 		end
-	]])
-end)
-
--- TODO: might be a duplicate of "x == y and y == z links all three in the if, and they are what they were after it"
-test("x == y and y == z says nothing of them after the if", function()
-	analyze([[
-		local x: 1 | 2
-		local y: 1 | 2
-		local z: 1 | 2
-
-		if x == y and y == z then
-			attest.equal(x + y + z, _ as 3 | 6)
-		end
-
-		attest.equal(x, _ as 1 | 2)
-		attest.equal(y, _ as 1 | 2)
-		attest.equal(z, _ as 1 | 2)
 	]])
 end)
 

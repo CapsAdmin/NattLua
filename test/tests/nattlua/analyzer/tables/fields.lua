@@ -195,16 +195,6 @@ test("defining a method on any is allowed, and on a number or a union with one i
 	)
 end)
 
--- TODO: might be a duplicate of "a method of a table nested in a local can return a field of the nested table"
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
-test("a method can be declared on a table in a table", function()
-	analyze[[
-		local Foo = {Bar = {}}
-
-		function Foo.Bar:init() end
-	]]
-end)
-
 test("self in a method of a table nested in a global is the nested table", function()
 	analyze[[
 		a = {b = {c = {d = {lol = true}}}}
@@ -244,15 +234,6 @@ test("a field that is set to nil after the constructor gave it a value is nil", 
 		local a = {a = 1}
 		a.a = nil
 		attest.equal(a.a, nil)
-	]]
-end)
-
--- TODO: might be a duplicate of "a field that is written to an empty table is the value that was written"
-test("a named field assigned to an empty table is the literal number", function()
-	analyze[[
-		local a = {}
-		a.a = 1
-		attest.equal(a.a, nil as 1)
 	]]
 end)
 
