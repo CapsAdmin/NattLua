@@ -585,6 +585,12 @@ type pcall = ReturnIfNonLiteral<|
 type xpcall = ReturnIfNonLiteral<|
 	analyzer function(callable: Function, error_cb: function=(any)>(...any), ...: ...any): (boolean,
 	...any)
+		-- what the handler gives for the message is what xpcall gives
+		local function handle(msg)
+			local res = error_handling.Assert(analyzer, call_operator.Call(analyzer, error_cb, types.Tuple{msg}))
+			return (res.Type == "tuple" and res:GetWithNumber(1) or res.Type ~= "tuple" and res) or types.Nil()
+		end
+
 		local diagnostics_index = #error_handling.GetDiagnostics(analyzer)
 		local function_scope = scopes.GetScope(analyzer):GetNearestFunctionScope()
 		local can_throw = function_scope.can_throw
@@ -606,15 +612,7 @@ type xpcall = ReturnIfNonLiteral<|
 						diagnostics[i].handled = true
 					end
 
-					local _, res = call_operator.Call(analyzer, error_cb, types.Tuple{types.LString(d.msg)})
-
-					if res then
-						if res.Type == "tuple" then return false, res:Get(1) end
-
-						return false, res
-					end
-
-					return false, types.LString(d.msg)
+					return false, handle(types.LString(d.msg))
 				end
 			end
 		end
@@ -622,14 +620,14 @@ type xpcall = ReturnIfNonLiteral<|
 		if callable.Type ~= "function" or not callable:GetFunctionBodyNode() then
 			return types.Union{
 				types.Tuple{types.True(), tuple},
-				types.Tuple{types.False(), types.String()},
+				types.Tuple{types.False(), handle(types.String())},
 			}
 		end
 
 		if callable.scope and callable.scope.can_throw then
 			return types.Union{
 				types.Tuple{types.True(), tuple},
-				types.Tuple{types.False(), types.String()},
+				types.Tuple{types.False(), handle(types.String())},
 			}
 		end
 

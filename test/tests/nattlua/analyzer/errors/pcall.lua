@@ -43,8 +43,7 @@ test("pcall of a function type gives any boolean, and what the function returns 
 	]]
 end)
 
--- TODO: looks off, what the handler returns is only checked to be a string, and in LuaJIT the message that it is given starts with the file and line
-test("xpcall of a function that throws gives false and a string, and calls the handler with the message", function()
+test("xpcall of a function that throws gives false and what the handler returns, and calls the handler with the message", function()
 	analyze[[
 		local function failing()
 			error("error message")
@@ -55,9 +54,7 @@ test("xpcall of a function that throws gives false and a string, and calls the h
 			return "wrapped: " .. msg
 		end)
 		attest.equal(ok, false)
-		-- In the current implementation return value from xpcall handler might not be fully supported in the analyzer function
-		-- but we check if it's at least a string
-		attest.equal(type(err), "string")
+		attest.equal(err, "wrapped: error message")
 		attest.equal(err_captured, "error message")
 	]]
 end)
@@ -95,7 +92,7 @@ test("a function that calls one that can throw can throw too, in a pcall and in 
 		end)
 		attest.equal(ok, _ as boolean)
 
-		if not ok then attest.equal(res, _ as string) end
+		if not ok then attest.equal(res, "x") end
 	]]
 end)
 
@@ -215,7 +212,7 @@ test("pcall and xpcall of a function with several signatures use the one that ta
 		attest.equal(res, _ as number | string)
 		local ok, res = pcall(f)
 		attest.equal(res, _ as boolean | string)
-		local ok, res = xpcall(f, function(msg: any) return msg end, "x")
+		local ok, res = xpcall(f, function(msg) return msg end, "x")
 		attest.equal(res, _ as number | string)
 		pcall(os.execute, "")
 	]]
@@ -282,12 +279,34 @@ test("pcall and xpcall of any function give a boolean and values that can be any
 
 		local a, b, c = xpcall(f, f, 1,2,3)
 		attest.equal(a, _ as boolean)
-		attest.equal(b, _ as any | string)
+		attest.equal(b, _ as any)
 		attest.equal(c, _ as any | nil)
 
 		local a, b, c = pcall(f, 1,2,3)
 		attest.equal(a, _ as boolean)
 		attest.equal(b, _ as any | string)
 		attest.equal(c, _ as any | nil)
+	]]
+end)
+
+test("xpcall gives what the handler returns, also when the function might not throw", function()
+	analyze[[
+		local ok, res = xpcall(
+			function()
+				if math.random() > 0.5 then error("x") end
+
+				return 1
+			end,
+			function(msg)
+				return {msg = msg}
+			end
+		)
+
+		if not ok then attest.equal(res.msg, _ as string) end
+	]]
+	analyze[[
+		local ok, res = xpcall(function() error("x") end, function() end)
+		attest.equal(ok, false)
+		attest.equal(res, nil)
 	]]
 end)
