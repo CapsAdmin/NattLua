@@ -325,19 +325,24 @@ local function leave_by_jumps(self--[[#: Analyzer]], count--[[#: number]])--[[#:
 	local certain = false
 	local uncertain = false--[[# as false | Jump]]
 	local out_of_loop = false
+	-- a continue in one branch and a goto out of the loop in the other end this time around it, but maybe not the loop
+	local certain_out_of_loop = false
 
 	for i = count + 1, #self.jumps do
 		local jump = assert(self.jumps[i])
 
 		if jump.to:Contains(scope) then
-			if jump.from:IsCertainFromScope(scope) then
-				certain = true
-			else
-				uncertain = jump
-			end
+			local is_certain = jump.from:IsCertainFromScope(scope)
 
-			if loop_scope:IsLoopScope() and loop_scope ~= jump.to and jump.to:Contains(loop_scope) then
-				out_of_loop = true
+			if is_certain then certain = true else uncertain = jump end
+
+			if loop_scope:IsLoopScope() then
+				if loop_scope ~= jump.to and jump.to:Contains(loop_scope) then
+					out_of_loop = true
+					certain_out_of_loop = certain_out_of_loop or is_certain
+				elseif jump.mark == "broke_out_of" then
+					certain_out_of_loop = certain_out_of_loop or is_certain
+				end
 			end
 		end
 	end
@@ -347,13 +352,24 @@ local function leave_by_jumps(self--[[#: Analyzer]], count--[[#: number]])--[[#:
 			self.break_states,
 			{
 				loop_scope = loop_scope,
-				is_certain = certain and scope:IsCertain(),
-				is_uncertain = not certain or scope:IsUncertain(),
+				is_certain = certain_out_of_loop and scope:IsCertain(),
+				is_uncertain = not certain_out_of_loop or scope:IsUncertain(),
 			}
 		)
 	end
 
 	return certain, uncertain
+end
+
+-- whether one of the jumps that were made since there were count of them goes out of the scope
+function control_flow.IsLeftByGoto(self--[[#: Analyzer]], count--[[#: number]])--[[#: boolean]]
+	local scope = scopes.GetScope(self)
+
+	for i = count + 1, #self.jumps do
+		if assert(self.jumps[i]).to:Contains(scope) then return true end
+	end
+
+	return false
 end
 
 -- Every way out of the scope is a jump that was made since there were count of them, or leaves the function. What is
@@ -673,15 +689,9 @@ function analyze_goto_loop(
 
 	table_remove(self.open_regions)
 	control_flow.ExitLoop(self)
-	local left = false
-
-	for i = jump_count + 1, #self.jumps do
-		if assert(self.jumps[i]).to:Contains(outer_scope) then left = true end
-	end
-
 	-- When the end of the statements is the only way out, what the variables are there is what they are after it. What was
 	-- assigned before going back up is not
-	if not left then
+	if not control_flow.IsLeftByGoto(self, jump_count) then
 		for upvalue, value in pairs(end_values) do
 			mutator_helpers.MutateUpvalue(self, upvalue, value)
 		end

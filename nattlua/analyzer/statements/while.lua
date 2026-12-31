@@ -90,6 +90,7 @@ return {
 		local always_entered = obj:IsCertainlyTrue()
 		local max_iterations = 32
 		local count = 0
+		local jump_count = #self.jumps
 		local loop_scope = control_flow.PushLoopContext(self, statement, obj)
 
 		if refined then self.narrowing:ApplyCondition(self, refined, true, "body") end
@@ -210,8 +211,12 @@ return {
 			control_flow.EndFlow(self)
 		end
 
-		-- the loop is left when its condition is false, when there is no break in it
-		if refined and not has_break(statement.statements) then
+		-- the loop is left when its condition is false, when there is no break in it and no goto out of it
+		if
+			refined and
+			not has_break(statement.statements) and
+			not control_flow.IsLeftByGoto(self, jump_count)
+		then
 			self.narrowing:ApplyCondition(self, refined, false, "after")
 		end
 	end,

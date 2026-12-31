@@ -183,3 +183,69 @@ test("what is known after an if with a goto to the end of the loop is not known 
 		attest.equal(y, _ as 5 | 6)
 	]]
 end)
+
+test("a loop that a goto leaves in one branch and goes on in the other can be run more than once", function()
+	analyze[[
+		local y = 0
+
+		for i = 1, 3 do
+			if math.random() > 0.5 then
+				y = y + 1
+
+				goto next
+			else
+				goto done
+			end
+
+			::next::
+		end
+
+		::done::
+		attest.subset_of(_ as 0 | 3, y)
+	]]
+	analyze[[
+		local y = 0
+
+		for _, v in ipairs({1, 2, 3}) do
+			if math.random() > 0.5 then
+				y = y + 1
+
+				goto next
+			else
+				goto done
+			end
+
+			::next::
+		end
+
+		::done::
+		attest.subset_of(_ as 0 | 3, y)
+	]]
+end)
+
+test("the condition of a loop that a goto leaves says nothing of what comes after it", function()
+	analyze[[
+		local y = 0
+
+		repeat
+			if math.random() > 0.5 then goto done end
+
+			y = 4
+		until y > 1
+
+		::done::
+		attest.subset_of(_ as 0 | 4, y)
+	]]
+	analyze[[
+		local x: nil | number = _ as nil | number
+
+		while x == nil do
+			if math.random() > 0.5 then goto done end
+
+			x = _ as nil | number
+		end
+
+		::done::
+		attest.equal(x, _ as nil | number)
+	]]
+end)

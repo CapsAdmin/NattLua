@@ -14,6 +14,7 @@ return {
 	AnalyzeRepeat = function(self--[[#: Analyzer]], statement--[[#: Nodes["statement_repeat"] ]])
 		-- the body is run at least once, and the until condition after it, which sees the locals of the body and only says
 		-- whether it is run again
+		local jump_count = #self.jumps
 		local loop_scope = control_flow.PushLoopContext(self, statement, True())
 		local max_iterations = 32
 		local count = 0
@@ -145,8 +146,12 @@ return {
 		if not ended_by_break and final_condition:IsCertainlyFalse() then control_flow.EndFlow(self) end
 
 
-		-- the loop is left when its condition is true, when there is no break in it
-		if refined and not has_break(statement.statements) then
+		-- the loop is left when its condition is true, when there is no break in it and no goto out of it
+		if
+			refined and
+			not has_break(statement.statements) and
+			not control_flow.IsLeftByGoto(self, jump_count)
+		then
 			self.narrowing:ApplyCondition(self, refined, true, "after")
 		end
 	end,
