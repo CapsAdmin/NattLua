@@ -434,6 +434,7 @@ local function write_field(
 			value = value,
 			key = key,
 			initial = true,
+			narrowed = true,
 		}
 	)
 	return true

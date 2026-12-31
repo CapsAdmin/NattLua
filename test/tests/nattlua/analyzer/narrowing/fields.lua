@@ -571,3 +571,30 @@ test("if t.foo and t.foo.bar narrows the field two levels down to the literal th
 		end
 	]]
 end)
+
+test("what a field of a variable is narrowed to is not said of another value that it might be given", function()
+	analyze[[
+		local type T = {parent = false | self, other = boolean}
+
+		local function f(t: T)
+			if not t.parent then return end
+
+			attest.equal(t.parent == false, false)
+
+			if _ as boolean then t = _ as T end
+
+			attest.equal(t.parent == false, _ as boolean)
+		end
+
+		local function g(t: T)
+			for i = 1, 1000 do
+				local parent = t.parent
+				attest.equal(parent == false, _ as boolean)
+
+				if not parent or parent.other then break end
+
+				t = parent
+			end
+		end
+	]]
+end)

@@ -1,6 +1,6 @@
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 -- the kinds of types require this, so it can't import kinds.lua (it would see the kinds that are not done yet as any)
---[[#local type { TypeObject } = import("~/nattlua/types/type_object.lua")]]
+--[[#local type { TypeObject, TTable } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { TUnion } = require("nattlua.types.union")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { VariableMutator, TableMutator, MutatorSnapshot, Mutation, IfExecution, MutationKey, TupleSource } = import("~/nattlua/analyzer/forward.lua")]]
@@ -25,6 +25,10 @@ local M = {}
 	invalidation = boolean | nil,
 	-- what the table has, and not what was written to it
 	initial = boolean | nil,
+	-- what is initial is what the field of a copy is narrowed to, and not what the table has
+	narrowed = boolean | nil,
+	-- the one that was made after it has a larger one
+	order = number | nil,
 	-- the type of a field of a value of a type, whose value is made when the entry's value is read (see TTable)
 	of_type = TypeObject | nil,
 	-- only on what is given to Track, what a bucket stores does not have them
@@ -658,6 +662,54 @@ do
 		return merged, index
 	end
 
+	-- whether nothing was written to the table or narrowed of it before that, it could be any value of its type
+	local function was_as_declared(tbl--[[#: TTable]], order--[[#: number]])--[[#: boolean]]
+		for _, bucket in pairs(tbl.mutator:Get() or {}) do
+			for _, mut in ipairs(bucket) do
+				if (not mut.initial or mut.narrowed) and (mut.order or 0) < order then return false end
+			end
+		end
+
+		return true
+	end
+
+	-- Two values of a declared type are Equal, so a union has one of them. What was written to that one or narrowed of
+	-- it before the variable was given the other is not so for the other, so it has to be one that could be any value of
+	-- the type, or both. What is narrowed after that is narrowed of the variable, whichever of them it is
+	local function add_value(union--[[#: TUnion]], value--[[#: TypeObject]], order--[[#: number]])
+		for _, new in ipairs(value.Type == "union" and value:GetData() or {value}) do
+			local contract = new.Type == "table" and new:GetContract()
+			local distinct = false
+
+			if contract then
+				for _, old in ipairs(union:GetData()) do
+					if old == new then
+						distinct = false
+
+						break
+					end
+
+					if
+						old.Type == "table" and
+						old:GetContract() == contract and
+						not was_as_declared(old, order) and
+						shared.Equal(old, new)
+					then
+						if was_as_declared(new--[[# as TTable]], order) then
+							union:RemoveType(old)
+
+							break
+						end
+
+						distinct = true
+					end
+				end
+			end
+
+			if distinct then union:AddDistinctType(new) else union:AddType(new) end
+		end
+	end
+
 	function M.SolveMutations(mutations--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]], obj--[[#: TUpvalue | TypeObject]])--[[#: TypeObject | nil]]
 		local last = mutations[#mutations]
 
@@ -717,7 +769,7 @@ do
 				union:RemoveType(first_mutation.value)
 			end
 
-			union:AddType(value)
+			add_value(union, value, mut.order or 0)
 		end
 
 		if obj.Type == "upvalue" then union:SetUpvalue(obj) end
@@ -820,6 +872,13 @@ local function replaces_previous(previous--[[#: Mutation | nil]], entry--[[#: Mu
 		)
 end
 
+local last_order = 0
+
+local function next_order()--[[#: number]]
+	last_order = last_order + 1
+	return last_order
+end
+
 do -- upvalues
 	local LinearMutator = {}
 	LinearMutator.__index = LinearMutator
@@ -846,6 +905,7 @@ do -- upvalues
 
 		if mutations[100] then fold_mutations(mutations, 1) end
 
+		entry.order = next_order()
 		table_insert(mutations, entry)
 	end
 
@@ -972,6 +1032,7 @@ do -- table
 				from_tracking = entry.from_tracking,
 				key = entry.key,
 				invalidation = entry.invalidation,
+				order = next_order(),
 			}
 		)
 	end
@@ -1065,6 +1126,7 @@ do -- table
 		local mutations = self.mutations or {}
 		local list = self.mutations_list or {}
 		self.mutations, self.mutations_list = mutations, list
+		entry.order = next_order()
 		local bucket = {entry}
 		local previous = mutations[hash]
 
