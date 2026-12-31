@@ -84,6 +84,8 @@ local META = class.CreateTemplate("analyzer")
 	-- the functions that are analyzed without being called (AnalyzeUnreachableCode), the last is the one that is
 	uncalled_functions = List<|Node|>,
 	analyzed_root_statements = Map<|Node, TypeObject|>,
+	-- how many times functions were called in this analysis, as a function can be one that was made in another
+	call_counts = Map<|TypeObject, number|>,
 	loaded_modules = Map<|string, TypeObject|>,
 	loading_modules = Map<|string, TypeObject|>,
 	required_by_path = Map<|string, TypeObject|>,
@@ -214,6 +216,7 @@ function META.New(config--[[#: AnalyzerConfig | nil]])
 			scope_helpers = {},
 			out_of_memory = false,
 			analyzed_root_statements = {},
+			call_counts = {},
 			loaded_modules = {},
 			loading_modules = {},
 			required_by_path = {},

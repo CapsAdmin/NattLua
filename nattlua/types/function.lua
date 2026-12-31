@@ -35,7 +35,6 @@ META.Type = "function"
 META:IsSet("Called", false--[[# as boolean]])
 -- it was only called with the reports off, like __tostring for the text of a type, so what is wrong in it is not reported yet
 META:IsSet("CalledQuietly", false--[[# as boolean]])
-META:GetSet("CallCount", 0)
 META:IsSet("ExplicitInputSignature", false--[[# as boolean]])
 META:IsSet("ExplicitOutputSignature", false--[[# as boolean]])
 -- a function always has what it takes and gives, the ones made without it take and give nothing
@@ -92,7 +91,7 @@ local context = require("nattlua.analyzer.context")
 local current_environment = require("nattlua.analyzer.base.current_environment")
 -- what a function says of itself in the typesystem is what it takes and gives, and how many times it
 -- was called. What else it has is what the analyzer keeps to analyze it, which is not types
-local special_fields = {CallCount = true, InputSignature = true, OutputSignature = true}
+local special_fields = {InputSignature = true, OutputSignature = true}
 
 function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason)]]
 	if
@@ -106,6 +105,14 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 
 		if a and current_environment.GetCurrentAnalyzerEnvironment(a) == "typesystem" then
 			local name = key:GetData():sub(2)
+
+			-- lua_functions requires the types, so it can not be required at the top
+			local lua_functions = require("nattlua.analyzer.base.lua_functions")
+
+			if name == "CallCount" then
+				return lua_functions.LuaTypesToTuple({a.call_counts[self] or 0}):GetFirstValue()
+			end
+
 			-- the getter that is told by the name, what it gives is made a type of
 			local func = special_fields[name] and self["Get" .. name]--[[# as function=(TFunction)>(number | TTuple) | nil]]
 
@@ -113,8 +120,7 @@ function META:Get(key--[[#: TBaseType]])--[[#: (TBaseType, nil) | (false, Reason
 				return false, error_messages.unknown_special_field(key)
 			end
 
-			-- lua_functions requires the types, so it can not be required at the top
-			return require("nattlua.analyzer.base.lua_functions").LuaTypesToTuple({func(self) or Nil()}):GetFirstValue()
+			return lua_functions.LuaTypesToTuple({func(self) or Nil()}):GetFirstValue()
 		end
 	end
 
@@ -347,7 +353,6 @@ function META.New(input--[[#: TTuple | nil]], output--[[#: TTuple | nil]])
 		Type = "function",
 		Called = false,
 		CalledQuietly = false,
-		CallCount = 0,
 		Hash = false,
 		ExplicitInputSignature = false,
 		ExplicitOutputSignature = false,

@@ -432,7 +432,7 @@ do
 		end
 
 		;(obj--[[# as TFunction]]):SetCalled(true)
-		;(obj--[[# as TFunction]]):SetCallCount((obj--[[# as TFunction]]):GetCallCount() + 1)
+		self.call_counts[obj] = (self.call_counts[obj] or 0) + 1
 
 		-- infer any uncalled functions in the arguments to get their return type
 		for i, b in ipairs(input:GetData()) do
@@ -681,13 +681,13 @@ do
 				not self:IsExplicitInputSignature() and
 				(
 					not analyzer.config.should_crawl_untyped_functions or
-					self:GetCallCount() >= 50
+					(analyzer.call_counts[self] or 0) >= 50
 				)
 				or
 				false -- explicit input sig handled above
 			)
 		then
-			if analyzer.config.should_crawl_untyped_functions and self:GetCallCount() == 50 then
+			if analyzer.config.should_crawl_untyped_functions and analyzer.call_counts[self] == 50 then
 				error_handling.Warning(analyzer, error_messages.function_call_limit(self:GetFunctionBodyNode()))
 			end
 
