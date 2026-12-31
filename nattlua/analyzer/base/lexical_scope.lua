@@ -74,6 +74,8 @@ local META = class.CreateTemplate("lexical_scope")
 	AnalyzedPerCall = boolean,
 	-- a loop scope that is analyzed once for any number of times it is run
 	AnyNumberOfTimes = boolean,
+	-- a loop scope of the statements that a goto goes back up in, which a break or a continue in it is not of
+	GotoLoop = boolean,
 	-- where the variables of the time around a loop that is analyzed start, see scopes.StartNextPass
 	pass_position = number,
 	Root = false | self,
@@ -450,6 +452,17 @@ do
 		return self
 	end
 
+	-- the loop that a break leaves
+	function META:GetNearestBreakScope()--[[#: META.LexicalScope]]
+		local scope = self:GetNearestLoopScope()
+
+		while scope.GotoLoop do
+			scope = assert(scope:GetParent()):GetNearestLoopScope()
+		end
+
+		return scope
+	end
+
 	-- what each return of the function scope gives
 	function META:GetOutputSignature()
 		return assert(self.returns)
@@ -655,6 +668,7 @@ function META.New(parent--[[#: META.LexicalScope | nil]], upvalue_position--[[#:
 		UncalledFunctionScope = false,
 		AnalyzedPerCall = false,
 		AnyNumberOfTimes = false,
+		GotoLoop = false,
 		pass_position = 0,
 		Root = false,
 		throws = false,

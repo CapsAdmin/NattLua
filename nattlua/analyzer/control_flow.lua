@@ -2,6 +2,8 @@
 
 --[[#local type { TFunction } = import("~/nattlua/types/kinds.lua")]]
 
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
+
 --[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
@@ -15,20 +17,26 @@ local ipairs = ipairs
 local table_remove = _G.table.remove
 local table_insert = _G.table.insert
 local next = _G.next
+local pairs = _G.pairs
+local table_sort = _G.table.sort
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
 local call_stack = require("nattlua.analyzer.call_stack")
 local Any = require("nattlua.types.any").Any
 local Nil = require("nattlua.types.symbol").Nil
+local True = require("nattlua.types.symbol").True
 local Tuple = require("nattlua.types.tuple").Tuple
 local Union = require("nattlua.types.union").Union
 local math_huge = math.huge
 local error_messages = require("nattlua.error_messages")
+local shared = require("nattlua.types.shared")
 local debug_getinfo = _G.debug.getinfo
 -- this turns out to be really hard so I'm trying 
 -- naive approaches while writing tests
 local lua_functions = require("nattlua.analyzer.base.lua_functions")
+local node_results = require("nattlua.analyzer.base.node_results")
+local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
 local control_flow = {}
 
 -- attest.expect_diagnostic says that the statement after it reports the diagnostic. It is the one that comes after
@@ -165,30 +173,69 @@ do
 		end
 	end
 
-	-- a goto to a label further down, one that goes back up is not followed
+	local function is_inside(a--[[#: JumpRegion]], b--[[#: JumpRegion]])--[[#: boolean]]
+		if a.last ~= b.last then return a.last < b.last end
+
+		return a.label ~= false and b.label == false
+	end
+
+	-- the regions are in each other and do not cross, the ones around come after the ones in them
 	function find_jump_regions(statements--[[#: List<|Node|>]])--[[#: false | List<|JumpRegion|>]]
-		local regions = false--[[# as false | List<|JumpRegion|>]]
+		local regions = {}--[[# as List<|JumpRegion|>]]
 
 		for i, label in ipairs(statements) do
 			if label.Type == "statement_goto_label" then
+				local name = label:GetToken("identifier"):GetValueString()
 				local gotos = {}--[[# as Map<|Node, true|>]]
 				local first = nil--[[# as nil | number]]
 
 				for j = 1, i - 1 do
-					find_gotos(assert(statements[j]), label:GetToken("identifier"):GetValueString(), gotos)
+					find_gotos(assert(statements[j]), name, gotos)
 
 					if not first and next(gotos) then first = j end
 				end
 
 				if first then
-					regions = regions or {}
+					table_insert(regions, {first = first, last = i - 1, gotos = gotos, label = false})
+				end
 
-					-- they are in each other and do not cross, the last one is around the ones before it
-					for _, region in ipairs(regions) do
-						if region.last >= first and region.first < first then first = region.first end
+				local back_gotos = {}--[[# as Map<|Node, true|>]]
+				local last = nil--[[# as nil | number]]
+
+				for j = i + 1, #statements do
+					local found = {}--[[# as Map<|Node, true|>]]
+					find_gotos(assert(statements[j]), name, found)
+
+					for node in pairs(found) do
+						back_gotos[node] = true
+						last = j
 					end
+				end
 
-					table_insert(regions, {first = first, last = i - 1, gotos = gotos})
+				if last then
+					table_insert(regions, {first = i, last = last, gotos = back_gotos, label = i})
+				end
+			end
+		end
+
+		table_sort(regions, is_inside)
+
+		if not regions[1] then return false end
+
+		-- one that starts in the middle of another and ends after it is made to be around it
+		for i, region in ipairs(regions) do
+			local changed = true
+
+			while changed do
+				changed = false
+
+				for j = 1, i - 1 do
+					local inner = assert(regions[j])
+
+					if inner.last >= region.first and inner.first < region.first then
+						region.first = inner.first
+						changed = true
+					end
 				end
 			end
 		end
@@ -238,6 +285,21 @@ local function leave(
 	end
 end
 
+local function add_value(values--[[#: Map<|TUpvalue, TypeObject|>]], upvalue--[[#: TUpvalue]], value--[[#: TypeObject]])
+	local current = values[upvalue]
+	values[upvalue] = current and current ~= value and Union({current, value}):Simplify() or value
+end
+
+local function add_current_values(
+	values--[[#: Map<|TUpvalue, TypeObject|>]],
+	upvalues--[[#: List<|TUpvalue|>]],
+	scope--[[#: LexicalScope]]
+)
+	for _, upvalue in ipairs(upvalues) do
+		add_value(values, upvalue, upvalue:GetMutatedValue(scope) or upvalue:GetValue())
+	end
+end
+
 function control_flow.Goto(self--[[#: Analyzer]], node--[[#: Nodes["statement_goto"] ]])
 	if is_continue(node) then
 		control_flow.Continue(self)
@@ -248,7 +310,8 @@ function control_flow.Goto(self--[[#: Analyzer]], node--[[#: Nodes["statement_go
 		local open = assert(self.open_regions[i])
 
 		if open.region.gotos[node] then
-			leave(self, scopes.GetScope(self), open.scope, "jumped_out_of")
+			add_current_values(open.jump_values, open.assigned, scopes.GetScope(self))
+			leave(self, scopes.GetScope(self), open.scope, not open.region.label and "jumped_out_of")
 			return
 		end
 	end
@@ -258,7 +321,7 @@ end
 -- Gives whether the code after the statement they are in is not run, and the one that is why it might not be
 local function leave_by_jumps(self--[[#: Analyzer]], count--[[#: number]])--[[#: (boolean, false | Jump)]]
 	local scope = scopes.GetScope(self)
-	local loop_scope = scope:GetNearestLoopScope()
+	local loop_scope = scope:GetNearestBreakScope()
 	local certain = false
 	local uncertain = false--[[# as false | Jump]]
 	local out_of_loop = false
@@ -322,6 +385,28 @@ function control_flow.LeaveByAnyJump(self--[[#: Analyzer]], count--[[#: number]]
 	return nearest
 end
 
+-- the statements are about to be analyzed once more, what is reached then is reached
+function control_flow.ClearUnreachable(self--[[#: Analyzer]], statements--[[#: List<|Node|>]])
+	for _, stmt in ipairs(statements) do
+		node_results.SetUnreachable(self, stmt, false)
+
+		if stmt:HasNodes() then control_flow.ClearUnreachable(self, stmt:GetNodes()) end
+	end
+end
+
+local function clear_region(self--[[#: Analyzer]], statements--[[#: List<|Node|>]], region--[[#: JumpRegion]])
+	for i = region.first, region.last do
+		local statement = assert(statements[i])
+		node_results.SetUnreachable(self, statement, false)
+
+		if statement:HasNodes() then
+			control_flow.ClearUnreachable(self, statement:GetNodes())
+		end
+	end
+end
+
+local analyze_goto_loop
+
 -- from and to are the indices of the statements to analyze when it is not all of them, inside is the region they are in
 function control_flow.AnalyzeStatements(
 	self--[[#: Analyzer]],
@@ -350,7 +435,20 @@ function control_flow.AnalyzeStatements(
 			for _, candidate in ipairs(regions) do
 				if candidate == inside then break end
 
-				if candidate.first == i and candidate.last <= last then region = candidate end
+				if
+					candidate.last <= last and
+					(
+						candidate.first == i or
+						-- a goto went back to a label in the middle of it
+						(
+							i == from and
+							candidate.first < i and
+							candidate.last >= i
+						)
+					)
+				then
+					region = candidate
+				end
 			end
 		end
 
@@ -363,11 +461,17 @@ function control_flow.AnalyzeStatements(
 		local jump_count = #self.jumps
 
 		if region then
-			local scope = scopes.CreateAndPushScope(self)
-			table_insert(self.open_regions, {region = region, scope = scope})
-			control_flow.AnalyzeStatements(self, statements, i, region.last, region)
-			table_remove(self.open_regions)
-			scopes.PopScope(self)
+			if region.label then
+				analyze_goto_loop(self, statements, region, i)
+			else
+				local scope = scopes.CreateAndPushScope(self)
+				table_insert(self.open_regions, {region = region, scope = scope, assigned = {}, jump_values = {}})
+				control_flow.AnalyzeStatements(self, statements, i, region.last, region)
+				table_remove(self.open_regions)
+				scopes.PopScope(self)
+				scopes.GetScope(self):AdoptUpvalues(scope)
+			end
+
 			i = region.last
 			statement = assert(statements[i])
 		else
@@ -405,8 +509,14 @@ function control_flow.AnalyzeStatements(
 				-- both ways leave this scope
 				if rest.ended then control_flow.LeaveByAnyJump(self, jump_count) end
 
-				-- the condition of a repeat sees the locals of its body
-				if statement.parent and statement.parent.Type == "statement_repeat" then
+				-- the condition of a repeat sees the locals of its body, and what comes after a region the ones in it
+				if
+					inside or
+					(
+						statement.parent and
+						statement.parent.Type == "statement_repeat"
+					)
+				then
 					scopes.GetScope(self):AdoptUpvalues(rest)
 				end
 			end
@@ -427,16 +537,174 @@ function control_flow.AnalyzeStatements(
 	end
 end
 
+-- The statements from a label to the last goto that goes back up to it are run once, and again from the label each time
+-- one is taken. They are followed for as long as it is certain that it is, and are then analyzed as a loop that is run
+-- any number of times, until going back up does not give the variables other values
+function analyze_goto_loop(
+	self--[[#: Analyzer]],
+	statements--[[#: List<|Node|>]],
+	region--[[#: JumpRegion]],
+	from--[[#: number]]
+)
+	local label = assert(region.label)
+	local statement = assert(statements[label])
+	local outer_scope = scopes.GetScope(self)
+	local jump_count = #self.jumps
+	local scope = control_flow.EnterLoop(self, statement, True())
+	scope.GotoLoop = true
+	local inside = {}--[[# as List<|Node|>]]
+
+	for i = region.first, region.last do
+		table_insert(inside, assert(statements[i]))
+	end
+
+	local assigned = self.narrowing:GetAssignedVariables(self, inside, outer_scope)
+	local open = {
+		region = region,
+		scope = scope,
+		assigned = assigned,
+		jump_values = {}--[[# as Map<|TUpvalue, TypeObject|>]],
+	}
+	table_insert(self.open_regions, open)
+	local returns = scope:GetNearestFunctionScope():GetOutputSignature()
+	-- what the variables are where the end of the statements is reached
+	local end_values = {}--[[# as Map<|TUpvalue, TypeObject|>]]
+	local reached_end = false
+	local max_iterations = 32
+	local again = false
+
+	for i = 1, max_iterations do
+		local count, return_count = #self.jumps, #returns
+
+		if i > 1 then
+			scopes.StartNextPass(self, scope)
+			clear_region(self, statements, region)
+
+			for _, upvalue in ipairs(assigned) do
+				local value = open.jump_values[upvalue]
+
+				if value then
+					mutator_helpers.MutateUpvalue(self, upvalue, value, nil, true)
+				end
+			end
+
+			open.jump_values = {}
+		end
+
+		control_flow.AnalyzeStatements(self, statements, i == 1 and from or label, region.last, region)
+		local certain, left = false, false
+		again = false
+
+		for j = count + 1, #self.jumps do
+			local jump = assert(self.jumps[j])
+
+			if jump.to == scope then
+				again = true
+				certain = certain or jump.from:IsCertainFromScope(scope)
+			elseif jump.to:Contains(scope) then
+				left = true
+			end
+		end
+
+		if not certain and not scope.ended then
+			reached_end = true
+			add_current_values(end_values, assigned, scope)
+		end
+
+		-- going around again would only do a return or a jump out of it that is not certain again
+		if not certain or left or #returns > return_count then break end
+	end
+
+	-- a value that is assigned is widened in these, so it does not take many
+	local start_values = {}--[[# as Map<|TUpvalue, TypeObject|>]]
+
+	for _ = 1, 4 do
+		if not again then break end
+
+		again = false
+
+		for upvalue, value in pairs(open.jump_values) do
+			local start = start_values[upvalue]
+
+			if not start or not shared.IsSubsetOfWithoutReason(value, start) then
+				add_value(start_values, upvalue, value)
+				again = true
+			end
+		end
+
+		if not again and next(start_values) then break end
+
+		again = next(start_values) ~= nil
+		open.jump_values = {}
+		scopes.StartNextPass(self, scope)
+		clear_region(self, statements, region)
+		local rest = control_flow.PushConditionalScope(self, statement, true, true)
+		rest:SetLoopScope(true)
+		rest.GotoLoop = true
+		rest.AnyNumberOfTimes = true
+		analyzer_state.PushUncertainLoop(self, rest)
+
+		for upvalue, value in pairs(start_values) do
+			mutator_helpers.MutateUpvalue(self, upvalue, value, nil, true)
+		end
+
+		control_flow.AnalyzeStatements(self, statements, label, region.last, region)
+
+		if not rest.ended then
+			add_current_values(end_values, assigned, rest)
+
+			-- what comes after sees the locals of whichever time was the last
+			for name, upvalue in pairs(rest.upvalues.runtime.map) do
+				local first = reached_end and scope.upvalues.runtime.map[name]
+
+				if first then
+					mutator_helpers.MutateUpvalue(self, first, upvalue:GetMutatedValue(rest) or upvalue:GetValue(), nil, true)
+				else
+					scope.upvalues.runtime.map[name] = upvalue
+				end
+			end
+
+			reached_end = true
+		end
+
+		analyzer_state.PopUncertainLoop(self)
+		control_flow.PopConditionalScope(self)
+	end
+
+	table_remove(self.open_regions)
+	control_flow.ExitLoop(self)
+	local left = false
+
+	for i = jump_count + 1, #self.jumps do
+		if assert(self.jumps[i]).to:Contains(outer_scope) then left = true end
+	end
+
+	-- When the end of the statements is the only way out, what the variables are there is what they are after it. What was
+	-- assigned before going back up is not
+	if not left then
+		for upvalue, value in pairs(end_values) do
+			mutator_helpers.MutateUpvalue(self, upvalue, value)
+		end
+	end
+
+	outer_scope:AdoptUpvalues(scope)
+
+	-- it is only left by the jumps out of it, or it never ends
+	if not reached_end and not control_flow.LeaveByAnyJump(self, jump_count) then
+		control_flow.EndFlow(self)
+	end
+end
+
 -- Enhanced Break function using context management
 function control_flow.Break(self--[[#: Analyzer]])
 	local scope = scopes.GetScope(self)
-	leave(self, scope, scope:GetNearestLoopScope(), "broke_out_of")
+	leave(self, scope, scope:GetNearestBreakScope(), "broke_out_of")
 end
 
 -- the code after a continue in a branch, or a goto to the end of the loop it is in, runs when the branch was not taken
 function control_flow.Continue(self--[[#: Analyzer]])
 	local scope = scopes.GetScope(self)
-	leave(self, scope, scope:GetNearestLoopScope(), false)
+	leave(self, scope, scope:GetNearestBreakScope(), false)
 end
 
 function control_flow.DidCertainBreak(self--[[#: Analyzer]])

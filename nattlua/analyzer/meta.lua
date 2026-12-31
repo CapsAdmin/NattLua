@@ -38,7 +38,9 @@ local META = class.CreateTemplate("analyzer")
 	statement = nil | false | Node,
 }]]
 -- statements of a list, by their index, that gotos in them can jump over to the label after the last one
---[[#local type JumpRegion = {first = number, last = number, gotos = Map<|Node, true|>}]]
+-- the indices of statements that gotos are around. They jump over them to the label that comes after the last one, or
+-- back to the one that label is the index of, which makes a loop of them
+--[[#local type JumpRegion = {first = number, last = number, gotos = Map<|Node, true|>, label = false | number}]]
 --[[#local type Jump = {
 	from = LexicalScope,
 	to = LexicalScope,
@@ -159,10 +161,16 @@ local META = class.CreateTemplate("analyzer")
 	left_assigned_union = boolean,
 	left_assigned_reference = false | TDeferred,
 	LEFT_SIDE_OR = false | TypeObject,
-	-- by a list of statements, the ones in it that a goto can jump over, false when there are none
+	-- by a list of statements, the ones in it that a goto can jump over or back to the start of, false when there are none
 	jump_regions = Map<|List<|Node|>, false | List<|JumpRegion|>|>,
 	-- the ones that are being analyzed, the innermost last
-	open_regions = List<|{region = JumpRegion, scope = LexicalScope}|>,
+	open_regions = List<|{
+		region = JumpRegion,
+		scope = LexicalScope,
+		-- the variables that are assigned in one that is a loop, and what they were at the gotos that went back up
+		assigned = List<|TUpvalue|>,
+		jump_values = Map<|TUpvalue, TypeObject|>,
+	}|>,
 	-- the breaks, continues and gotos that were reached, with the scope that they leave
 	jumps = List<|Jump|>,
 	check_count = number,

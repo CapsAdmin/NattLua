@@ -276,6 +276,20 @@ local function collect_assigned(statements--[[#: List<|Node|>]], out--[[#: Map<|
 	end
 end
 
+-- the variables of scope and the ones around it that the statements assign
+function META:GetAssignedVariables(analyzer--[[#: Analyzer]], statements--[[#: List<|Node|>]], scope--[[#: LexicalScope]])--[[#: List<|TUpvalue|>]]
+	local names, out = {}, {}--[[# as List<|TUpvalue|>]]
+	collect_assigned(statements, names)
+
+	for name in pairs(names) do
+		local upvalue = variables.FindLocalUpvalue(analyzer, LString(name), scope)
+
+		if upvalue then table_insert(out, upvalue) end
+	end
+
+	return out
+end
+
 function META:BeginIf(analyzer--[[#: Analyzer]], statement--[[#: Nodes["statement_if"] ]])--[[#: IfState]]
 	local scope = scopes.GetScope(analyzer)
 	local names = {}
@@ -678,7 +692,14 @@ function META:EndIf(analyzer--[[#: Analyzer]], state--[[#: IfState]])
 			returned = true
 
 			if not scope.left_function then
-				state.left_loop = scope.jumped_out_of or scope:GetNearestLoopScope()
+				local loop_scope = scope:GetNearestLoopScope()
+
+				-- what comes after the statements that a goto goes back up in is only reached from the end of them
+				while loop_scope.GotoLoop do
+					loop_scope = assert(loop_scope:GetParent())
+				end
+
+				state.left_loop = scope.jumped_out_of or loop_scope
 			end
 		elseif branch.analyzed or branch.implicit then
 			env = env and refinement.Join(state.ctx, env, branch.env) or branch.env

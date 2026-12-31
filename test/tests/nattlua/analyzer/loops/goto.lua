@@ -1,4 +1,136 @@
 -- the ones that only jump forward are in ../analysis/unreachable.lua, break.lua and continue.lua
+test("a goto that goes back up is followed for as long as it is certain that it is taken", function()
+	analyze[[
+		local n = 0
+		::again::
+		n = n + 1
+		if n < 3 then goto again end
+		attest.equal(n, 3)
+
+		local x: nil | string = nil
+		::retry::
+		if not x then x = "value" goto retry end
+		attest.equal(x, _ as string)
+	]]
+end)
+
+test("the statements can be run in another order than they are written in", function()
+	analyze[[
+		local r = 0
+		goto two
+		::one::
+		r = r + 1
+		goto done
+		::two::
+		r = r + 10
+		goto one
+		::done::
+		attest.equal(r, 11)
+	]]
+end)
+
+test("a loop made with a goto is left with another goto", function()
+	analyze[[
+		local i = 0
+		::top::
+		i = i + 1
+		if i == 5 then goto out end
+		goto top
+		::out::
+		attest.equal(i, 5)
+	]]
+end)
+
+test("a goto that goes back up in a loop is a loop of its own each time around", function()
+	analyze[[
+		local c = 0
+		for i = 1, 3 do
+			local tries = 0
+			::again::
+			tries = tries + 1
+			c = c + 1
+			if tries < 2 then goto again end
+		end
+		attest.equal(c, 6)
+	]]
+end)
+
+test("a goto that might go back up makes a loop that is run any number of times", function()
+	analyze[[
+		local u = _ as function=()>(boolean)
+
+		local n = 0
+		::again::
+		n = n + 1
+		local last = n
+		if u() then goto again end
+		attest.equal(n, _ as 1 | number)
+		attest.equal(last, _ as 1 | number)
+	]]
+end)
+
+test("the end of the loop is the only way out, so what is known there is known after it", function()
+	analyze[[
+		local read = _ as function=()>(nil | string)
+		local line = read()
+		::again::
+		if not line then line = read() goto again end
+		attest.equal(line, _ as string)
+	]]
+end)
+
+test("what is assigned before going back up is what the variable is the next time", function()
+	analyze[[
+		local u = _ as function=()>(boolean)
+
+		local y = 0
+		if u() then y = 2 end
+		::again::
+		if y == 2 then
+			y = 4
+			goto again
+		end
+		attest.equal(y, _ as 0 | 4)
+	]]
+end)
+
+test("a loop that is only left with a return or never ends", function()
+	analyze[[
+		local function f(): number
+			::top::
+			if math.random() > 0.5 then return 1 end
+			goto top
+		end
+		attest.equal(f(), _ as number)
+	]]
+end)
+
+test("a break in a loop made with a goto leaves the loop around it", function()
+	analyze[[
+		local n = 0
+		for i = 1, 3 do
+			::again::
+			n = n + 1
+			if n == 3 then break end
+			goto again
+		end
+		attest.equal(n, 3)
+	]]
+end)
+
+test("loops made with gotos can overlap", function()
+	analyze[[
+		local s = ""
+		::a::
+		s = s .. "a"
+		::b::
+		s = s .. "b"
+		if s == "ab" then goto a end
+		if s == "abab" then goto b end
+		attest.equal(s, "ababb")
+	]]
+end)
+
 test("what comes after an if is not run when every branch of it jumps", function()
 	analyze[[
 		local u = _ as function=()>(boolean)
