@@ -313,3 +313,13 @@ analyze[[
     attest.expect_diagnostic<|"error", "{cannot_be_called}"|>
     t:Missing()
 ]]
+-- a call that always throws in a branch does not make the function throw when the branch is not run
+analyze[[
+local function fail() error("always") end
+
+local function f(y: string | nil)
+	if not y then fail() end
+	return y
+end
+attest.equal(f(_ as string | nil), _ as string)
+]]

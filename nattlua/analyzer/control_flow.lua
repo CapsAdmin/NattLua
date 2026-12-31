@@ -464,7 +464,11 @@ function control_flow.ThrowSilentError(self--[[#: Analyzer]], assert_expression-
 			if not self.LEFT_SIDE_OR or self.LEFT_SIDE_OR:IsCertainlyTrue() then
 				if i >= throws_from then
 					function_scope.lua_silent_error = function_scope.lua_silent_error or {}
-					table_insert(function_scope.lua_silent_error, scopes.GetScope(self))
+					-- it is thrown in the function if the call is run, whatever is run in what it calls
+					table_insert(
+						function_scope.lua_silent_error,
+						frame.scope:IsUncertain() and frame.scope or scopes.GetScope(self)
+					)
 
 					-- the call always throws, what comes after it where it is called is not run
 					if certain and scopes.GetScope(self):IsCertainFromScope(frame.scope) then
