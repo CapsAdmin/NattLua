@@ -38,6 +38,20 @@ local hashes_differ = {
 	integer = "integer hashes differ",
 }--[[# as {[string] = string}]]
 
+-- the same class, whether it is the one from before its file was analyzed again or after
+local function is_same_class(a--[[#: TTable]], b--[[#: TTable]])--[[#: boolean]]
+	return a == b or (a.Redefines or a) == (b.Redefines or b)
+end
+
+-- the type that a value has everything of, or the table itself. A pointer is also whether it is null
+local function type_of_value(t--[[#: TTable]])--[[#: TTable]]
+	local contract = t.is_value_of_type and t.shared_data and t:GetContract()
+
+	if contract and contract.Type == "table" and t:GetLuaType() ~= "cdata" then return contract end
+
+	return t
+end
+
 function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: ComparedTypes | nil]])--[[#: boolean, string]]
 	if a == b then return true, "same object" end
 
@@ -78,6 +92,8 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: Co
 	elseif a.Type == "any" then
 		return true, "any matches anything"
 	elseif a.Type == "table" and b.Type == "table" then
+		if is_same_class(type_of_value(a), type_of_value(b)) then return true, "same class" end
+
 		if a:IsUnique() then
 			return a:GetUniqueID() == b:GetUniqueID(), "unique ids match"
 		end
@@ -186,13 +202,17 @@ function shared.Equal(a--[[#: TBaseType]], b--[[#: TBaseType]], visited--[[#: Co
 
 		for i = 1, len do
 			local a = assert(a.Data[i])
-			local ok = false
+			local other = assert(b.Data[i])
+			-- two versions of a union, like one before and after its file was analyzed again, have the same order
+			local ok = a == other or a.Type == "table" and other.Type == "table" and is_same_class(a, other)
 
-			for j = 1, len do
-				if shared.Equal(a, b.Data[j], visited) then
-					ok = true
+			if not ok then
+				for j = 1, len do
+					if shared.Equal(a, b.Data[j], visited) then
+						ok = true
 
-					break
+						break
+					end
 				end
 			end
 
@@ -236,11 +256,6 @@ local function is_non_nullable(t--[[#: TBaseType]])--[[#: boolean]]
 	end
 
 	return false
-end
-
--- the same class, whether it is the one from before its file was analyzed again or after
-local function is_same_class(a--[[#: TTable]], b--[[#: TTable]])--[[#: boolean]]
-	return a == b or (a.Redefines or a) == (b.Redefines or b)
 end
 
 -- a table that has a metatable, like an instance of a class, is only one whose lookup goes through that metatable,
@@ -542,23 +557,46 @@ do
 	end
 end
 
+-- whether it is the type or a value of it
+local function is_of_class(a--[[#: TBaseType]], b--[[#: TBaseType]])--[[#: boolean]]
+	if a.Type ~= "table" or b.Type ~= "table" then return false end
+
+	b = type_of_value(b)
+	local contract = a:GetContract()
+	return is_same_class(a, b) or
+		contract and
+		contract.Type == "table" and
+		is_same_class(contract, b) or
+		false
+end
+
 -- whether a is a subset of one of the members of the union. When it is not, the member that failed deepest is the one it
 -- nearly was, the others only say that they differ. members is what GetResolvedData gives of the union, for one that
--- looks for many types in it, as it can be a new list each time
+-- looks for many types in it, as it can be a new list each time. index is where it is in the union it is a member of, as two
+-- versions of a union, like one before and after its file was analyzed again, have the same order
 local function is_subset_of_member(
 	a--[[#: TBaseType]],
 	b--[[#: TUnion]],
 	visited--[[#: ComparedPairs | nil]],
-	members--[[#: List<|TBaseType|> | nil]]
+	members--[[#: List<|TBaseType|> | nil]],
+	index--[[#: number | nil]]
 )--[[#: (true, nil) | (false, Reason)]]
 	-- a literal that the union has is found by its hash
 	if a.Hash and b.literal_data_cache[a.Hash] ~= nil then return true end
 
 	members = members or b:GetResolvedData()
+	local same = index and members[index]
 
-	-- the same table is often in both, and comparing it with the others before it is most of the work
+	if same and is_of_class(a, same) then return true end
+
+	-- the same table, or the type that it is a value of, is often in both, and comparing it with the others before it is most
+	-- of the work
 	for _, obj in ipairs(members) do
 		if obj == a then return true end
+	end
+
+	for _, obj in ipairs(members) do
+		if is_of_class(a, obj) then return true end
 	end
 
 	local closest--[[#: Reason | nil]]
@@ -714,7 +752,7 @@ function is_subset_of(
 		end
 
 		if b.Type == "table" then
-			if is_same_class(a, b) then return true, "same type" end
+			if is_of_class(a, b) then return true, "same type" end
 
 			local ok, err = a:IsSameUniqueType(b)
 
@@ -951,13 +989,13 @@ function is_subset_of(
 		-- a deferred member is the members of what it refers to
 		local members = b.Type == "union" and b:GetResolvedData() or nil
 
-		for _, a_val in ipairs(a:GetResolvedData()) do
+		for i, a_val in ipairs(a:GetResolvedData()) do
 			a:PushSuppress()
 			local ok, reason
 
 			-- a deferred member that is not resolved yet is only found by being the same one
 			if b.Type == "union" then
-				ok, reason = is_subset_of_member(a_val, b, visited, members)
+				ok, reason = is_subset_of_member(a_val, b, visited, members, i)
 			else
 				ok, reason = shared.IsSubsetOf(a_val, b, visited)
 			end

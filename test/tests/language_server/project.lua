@@ -1,6 +1,11 @@
 _G.TEST = true
 local EditorHelper = require("language_server.editor_helper")
 local fs = require("nattlua.other.fs")
+local shared = require("nattlua.types.shared")
+local Union = require("nattlua.types.union").Union
+local Nil = require("nattlua.types.symbol").Nil
+local LString = require("nattlua.types.string").LString
+local LNumber = require("nattlua.types.number").LNumber
 -- a project is analyzed once from its entry points, and then only the files that are edited. The rest of the project has what it
 -- was made with before, which is still to be the same classes and modules
 local VECTOR_CODE = [[
@@ -162,6 +167,24 @@ test("a class of a file that is analyzed again is the class that the others have
 	assert(helper:Says(paths.main):find("Add", 1, true), "the method that is gone is not missed: " .. helper:Says(paths.main))
 	helper:UpdateFile(paths.vector, VECTOR)
 	assert(helper:Says(paths.main) == "", helper:Says(paths.main))
+end)
+
+-- otherwise unions get a member for each time that the file was edited, and comparing them gets slower with each
+test("a value that was made before its class was analyzed again is Equal to one that is made after", function()
+	local helper = analyzed_helper()
+	local vector = helper.Project.Defined[paths.vector].module
+	local before = vector:GetSelfArgument():NewInstance()
+	helper:OpenFile(paths.vector, VECTOR, false)
+	helper:UpdateFile(paths.vector, (VECTOR:gsub("{x = number,", "{x = number, y = nil | number,")))
+	assert(helper:Says(paths.vector) == "", helper:Says(paths.vector))
+	local after = vector:GetSelfArgument():NewInstance()
+	assert(#before:GetData() ~= #after:GetData(), "the class was not changed")
+	assert(shared.Equal(before, after))
+	assert(#Union({before, after}):GetData() == 1)
+	assert(shared.IsSubsetOf(before, Union({after, Nil()})))
+	-- one that was written to is not only what its class is
+	after:Set(LString("x"), LNumber(1), true)
+	assert(not shared.Equal(before, after))
 end)
 
 test("a module that is not a table is replaced", function()
