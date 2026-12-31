@@ -32,12 +32,20 @@ analyzer function next(t: Map<|any, any|>, k: any)
 		current_environment.IsRuntime(analyzer) and
 		t.Type == "table" and
 		t:HasLiteralKeys() and
-		(not k or (k.Type == "symbol" and k:IsNil()))
+		(not k or k:IsCertainlyNil() or k:IsLiteral() and t:FindKeyValExact(k))
 	then
 		local maybe_keys = types.Union()
 		local maybe_vals = types.Union()
+		local previous = k and not k:IsCertainlyNil() and t:FindKeyValExact(k)
 
 		for _, kv in ipairs(t:GetData()) do
+			-- it goes on after the key it is given
+			if previous then
+				if kv == previous then previous = false end
+
+				goto continue
+			end
+
 			local val = mutator_helpers.GetMutatedTableValue(analyzer, t, kv.key) or kv.val
 
 			if val:IsCertainlyNil() then
@@ -54,6 +62,8 @@ analyzer function next(t: Map<|any, any|>, k: any)
 				maybe_vals:AddType(val)
 				return maybe_keys, maybe_vals
 			end
+
+			::continue::
 		end
 
 		if maybe_keys:IsEmpty() then

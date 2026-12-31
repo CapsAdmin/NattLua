@@ -154,6 +154,15 @@ return {
 
 			if self._continue_ then self._continue_ = nil end
 
+			-- the iterator is called with its state and the first value it gave the last time
+			if args[1] then
+				local control = first_val
+
+				if control.Type == "union" then control = control:ShallowCopy():RemoveType(Nil()) end
+
+				args[2] = uncertain_end and control:Widen() or control
+			end
+
 			if control_flow.DidCertainBreak(self) then
 				brk = true
 				control_flow.ClearBreak(self)

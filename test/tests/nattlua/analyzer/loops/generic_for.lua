@@ -513,3 +513,35 @@ test("pairs can go over a parameter that can be nil inside an if on it", functio
 		f({x = 1})
 	]]
 end)
+
+test("next as the iterator goes through the table it is given and ends", function()
+	analyze[[
+		local keys = {}
+		local count = 0
+
+		for k, v in next, {a = 1, b = "x"} do
+			count = count + 1
+			keys[count] = k
+		end
+
+		attest.equal(count, 2)
+		attest.equal(keys[1], "a")
+		attest.equal(keys[2], "b")
+	]]
+end)
+
+test("an iterator is called with its state and the last key", function()
+	analyze[[
+		local function iterate(limit, i)
+			if i < limit then return i + 1 end
+		end
+
+		local sum = 0
+
+		for i in iterate, 3, 0 do
+			sum = sum + i
+		end
+
+		attest.equal(sum, 6)
+	]]
+end)
