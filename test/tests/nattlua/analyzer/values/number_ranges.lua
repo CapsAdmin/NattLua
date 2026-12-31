@@ -151,3 +151,15 @@ end)
 test("a range from 1 to below 1 has no numbers in it and is an error", function()
 	analyze([[local x = _ as 1..<1]], "has no numbers in it")
 end)
+
+test("the type function of a range is number", function()
+	analyze[[
+		local x: 1 .. 10
+		attest.equal(type(x), "number")
+
+		local function f(x: 1 .. 10 | string)
+			attest.equal(type(x), _ as "number" | "string")
+			if type(x) == "number" then attest.equal(x, _ as 1 .. 10) else attest.equal(x, _ as string) end
+		end
+	]]
+end)

@@ -63,6 +63,10 @@ local function LNumberRange(from--[[#: number]], to--[[#: number]])
 	return META.New(LNumber(from), LNumber(to))
 end
 
+function META:GetLuaType()--[[#: string]]
+	return "number"
+end
+
 -- a range is one value that is not known, like a number that is not, it is the value of where it is kept and not
 -- of every range that is the same
 function META:GetHashForMutationTracking()--[[#: MutationKey | nil]]
