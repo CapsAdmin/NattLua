@@ -33,13 +33,11 @@ test("true is not nil, so true ?? 42 is true", function()
 	]]
 end)
 
--- TODO: looks off, a ?? 10 is never nil, as 10 is what it gives when a is nil, so nil should not be in the result
-test("a ?? 10 of a number that can be nil is typed as the number, 10 or nil", function()
+test("a ?? 10 of a number that can be nil is the number or 10", function()
 	analyze[[
 		local a: nil | number
 		local b = a ?? 10
-		-- When left could be nil, result includes both branches
-		attest.equal(b, _ as 10 | nil | number)
+		attest.equal(b, _ as 10 | number)
 	]]
 end)
 
@@ -78,5 +76,17 @@ test("what a ?? 10 gives is not nil inside of an if on it", function()
 			-- b should be narrowed to number here
 			attest.equal(b, _ as 10 | number)
 		end
+	]]
+end)
+
+test("a ?? b can only be nil when b can", function()
+	analyze[[
+		local a: nil | 1
+		local b: nil | 2
+		attest.equal(a ?? b, _ as 1 | 2 | nil)
+		attest.equal(a ?? b ?? 3, _ as 1 | 2 | 3)
+
+		local c: false | nil | 1
+		attest.equal(c ?? 2, _ as 1 | 2 | false)
 	]]
 end)

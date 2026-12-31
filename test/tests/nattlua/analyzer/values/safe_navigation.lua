@@ -55,11 +55,10 @@ test("a?.field or b?.other is either of the fields, or nil when both a and b can
 	]]
 end)
 
--- TODO: looks off, a?.field ?? 99 is never nil, as 99 is what it gives when the left side is nil, so nil should not be in the result
-test("a?.field ?? 99 of a table that can be nil is typed as the field, 99 or nil", function()
+test("a?.field ?? 99 of a table that can be nil is the field or 99", function()
 	analyze[[
 		local a: nil | {field = number}
 		local x = a?.field ?? 99
-		attest.equal(x, _ as 99 | nil | number)
+		attest.equal(x, _ as 99 | number)
 	]]
 end)

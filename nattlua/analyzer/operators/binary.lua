@@ -282,6 +282,18 @@ local function is_cdata_or_cdata_union(t--[[#: TypeObject]])--[[#: boolean]]
 end
 
 
+-- a ?? b is a when it is not nil, so the nil of a is not in it
+local function coalesce(l--[[#: TypeObject]], r--[[#: TypeObject]])--[[#: TypeObject]]
+	local out = Union()
+
+	for _, member in ipairs(l.Type == "union" and l:GetData() or {l}) do
+		if not member:IsNil() then out:AddType(member) end
+	end
+
+	out:AddType(r)
+	return out:Simplify()
+end
+
 -- what an and, or or ?? gives is one of its sides, a table is the same table and not a copy of it, which would also
 -- copy every table it refers to. What Any(), Nil(), LNumber(1) give is not of a variable, and is not written to
 local function operand(obj--[[#: TypeObject]])--[[#: TypeObject]]
@@ -340,7 +352,7 @@ function Binary(
 
 		if l:IsCertainlyNotNil() then return operand(l) end
 
-		return Union({l, r}):Simplify()
+		return coalesce(l, r)
 	elseif op == "==" or op == "!=" or op == "~=" then
 		local is_not_equal = op == "~=" or op == "!="
 		local meta_method = "__eq"
@@ -942,7 +954,7 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 			control_flow.PushConditionalScope(self, node, l:CanBeNil(), not l:CanBeNil())
 			r = error_handling.GetFirstValue(self, self:AnalyzeExpression(node.right))
 			control_flow.PopConditionalScope(self)
-			return Union({l, r}):Simplify()
+			return coalesce(l, r)
 		end
 	elseif op == "or" then
 		local refined = self.narrowing:BeginExpression(self, node.left)
