@@ -739,7 +739,13 @@ do
 
 		if is_typesystem_call then current_environment.PushAnalyzerEnvironment(analyzer, "typesystem") end
 
+		-- the right side of an or is where the call is, and not what is in the function that is called
+		local left_side_or = analyzer.LEFT_SIDE_OR
+
+		if not self:GetAnalyzerFunction() then analyzer.LEFT_SIDE_OR = false end
+
 		local ok, err = call_function_internal(analyzer, self, input)
+		analyzer.LEFT_SIDE_OR = left_side_or
 
 		if is_typesystem_call then current_environment.PopAnalyzerEnvironment(analyzer) end
 

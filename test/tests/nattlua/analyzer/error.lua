@@ -313,6 +313,29 @@ analyze[[
     attest.expect_diagnostic<|"error", "{cannot_be_called}"|>
     t:Missing()
 ]]
+-- a function that is called on the right side of an or throws when it does, whatever the left side is
+analyze[[
+local function get(t: Map<|string, string|>, key: string): string
+	local value = t[key]
+	if not value then error("no value") end
+	attest.equal(value, _ as string)
+	return value
+end
+
+local x = (_ as string | nil) or get({} as Map<|string, string|>, _ as string)
+attest.equal(x, _ as string)
+]]
+analyze[[
+local function fail() error("always") end
+
+local x = (_ as string | nil) or fail()
+attest.equal(x, _ as string)
+local function f(y: string | nil)
+	y = y or fail()
+	return y
+end
+attest.equal(f(_ as string | nil), _ as string)
+]]
 -- a call that always throws in a branch does not make the function throw when the branch is not run
 analyze[[
 local function fail() error("always") end

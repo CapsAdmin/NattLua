@@ -928,9 +928,17 @@ local function binary_node(self--[[#: Analyzer]], node--[[#: Nodes["expression_b
 			local scope = control_flow.PushConditionalScope(self, node, l:IsTruthy(), l:IsFalsy())
 			scope:SetElseConditionalScope(true)
 			if refined then self.narrowing:ApplyCondition(self, refined, false, "expression") end
+			local left_side_or = self.LEFT_SIDE_OR
 			self.LEFT_SIDE_OR = l
 			r = self:AnalyzeExpression(node.right)
-			self.LEFT_SIDE_OR = false
+			self.LEFT_SIDE_OR = left_side_or
+
+			-- the right side always throws, so what is after this has the left side
+			if scope.ended then
+				local value = l:GetFirstValue()
+
+				if value and value.Type == "union" then r = value:GetTruthy() end
+			end
 
 			control_flow.PopConditionalScope(self)
 		end
