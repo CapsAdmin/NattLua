@@ -30,12 +30,17 @@ local META = class.CreateTemplate("analyzer")
 	-- it was thrown in a call that catches it, like pcall
 	protected_call = boolean | nil,
 }]]
+-- a condition that is always true or false, key is what the warning is for
+--[[#local type ConstantWarning = {msg = Reason | string | nil, node = Node, key = Node | Token}]]
 -- attest.expect_diagnostic, the statement it is for is the one after the one it is in
 --[[#local type ExpectedDiagnostic = {
 	msg = string,
 	severity = "warning" | "error",
+	by = Node,
 	after = false | Node,
 	statement = nil | false | Node,
+	-- the condition in the statement that is reported at the end
+	condition = nil | ConstantWarning,
 }]]
 -- statements of a list, by their index, that gotos in them can jump over to the label after the last one
 -- the indices of statements that gotos are around. They jump over them to the label that comes after the last one, or
@@ -46,7 +51,6 @@ local META = class.CreateTemplate("analyzer")
 	to = LexicalScope,
 	mark = false | "broke_out_of" | "jumped_out_of",
 }]]
---[[#local type ConstantWarning = {msg = Reason | string | nil, node = Node, key = Node | Token}]]
 -- a node that is analyzed as one type has it, and one that is analyzed as several has a list of them
 --[[#local type AssociatedType = TypeObject | TUpvalue]]
 --[[#local type CallFrame = {
@@ -203,6 +207,7 @@ local META = class.CreateTemplate("analyzer")
 --[[#type META.ScopeHelper = ScopeHelper]]
 --[[#type META.CurrentTypeKind = CurrentTypeKind]]
 --[[#type META.ExpectedDiagnostic = ExpectedDiagnostic]]
+--[[#type META.ConstantWarning = ConstantWarning]]
 --[[#type META.JumpRegion = JumpRegion]]
 --[[#type META.Jump = Jump]]
 -- how deep calls can go before the analysis of one is cut off

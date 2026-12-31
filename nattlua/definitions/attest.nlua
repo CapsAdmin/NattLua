@@ -38,6 +38,13 @@ end
 
 analyzer function attest.expect_diagnostic(severity: "warning" | "error", msg: string)
 	analyzer.expect_diagnostic = analyzer.expect_diagnostic or {}
+	local statement = analyzer_state.GetCurrentStatement(analyzer)
+
+	-- code that is analyzed again before what it expects is reported, like a function that calls itself, expects it once
+	for _, expected in ipairs(analyzer.expect_diagnostic) do
+		if expected.by == statement then return end
+	end
+
 	table.insert(
 		analyzer.expect_diagnostic,
 		1,
@@ -45,7 +52,8 @@ analyzer function attest.expect_diagnostic(severity: "warning" | "error", msg: s
 			msg = require("nattlua.error_messages").ExpandPhrases(msg:GetData()),
 			severity = severity:GetData(),
 			-- it is for the statement after this one, see AnalyzeStatements
-			after = analyzer_state.GetCurrentStatement(analyzer),
+			after = statement,
+			by = statement,
 		}
 	)
 end

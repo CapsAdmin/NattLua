@@ -233,21 +233,23 @@ do
 		)
 	self.diagnostics_map = self.diagnostics_map or {}
 
-	if
-		self.expect_diagnostic and
-		self.expect_diagnostic[1] and
-		self.expect_diagnostic[1].severity == severity
-	then
-		if not msg_str:find(self.expect_diagnostic[1].msg) then
-			error(
-				"expected to find diagnostic: " .. self.expect_diagnostic[1].msg .. "\ngot: \n" .. msg_str
-			)
+	if self.expect_diagnostic then
+		for i, expected in ipairs(self.expect_diagnostic) do
+			if
+				expected.severity == severity and
+				(
+					not expected.condition or
+					expected.condition.node == node
+				)
+				and
+				msg_str:find(expected.msg)
+			then
+				table.remove(self.expect_diagnostic, i)
+				-- what was expected is not reported when the same code is analyzed again either
+				self.diagnostics_map[key] = true
+				return
+			end
 		end
-
-		table.remove(self.expect_diagnostic, 1)
-		-- what was expected is not reported when the same code is analyzed again either
-		self.diagnostics_map[key] = true
-		return
 	end
 
 	if identity_key then self.diagnostic_identities[identity_key] = true end

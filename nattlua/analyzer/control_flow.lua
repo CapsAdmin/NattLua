@@ -1,4 +1,4 @@
---[[#local type { Analyzer, ExpectedDiagnostic, Jump, JumpRegion } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Analyzer, ConstantWarning, ExpectedDiagnostic, Jump, JumpRegion } = import("~/nattlua/analyzer/meta.lua")]]
 
 --[[#local type { TFunction } = import("~/nattlua/types/kinds.lua")]]
 
@@ -44,7 +44,7 @@ local control_flow = {}
 -- of a block is checked when everything is analyzed (test/environment.lua)
 local function arm_expected_diagnostics(list--[[#: List<|ExpectedDiagnostic|>]], previous--[[#: false | Node]], statement--[[#: Node]])
 	for _, expected in ipairs(list) do
-		if expected.after == previous and not expected.statement then
+		if expected.after and expected.after == previous and not expected.statement then
 			expected.statement = statement
 		end
 	end
@@ -79,6 +79,15 @@ local function defines_function(statement--[[#: Node]])
 	return false
 end
 
+-- a statement in the one that is checked is checked before it, and can have expected the condition
+local function is_expected_condition(list--[[#: List<|ExpectedDiagnostic|>]], warning--[[#: ConstantWarning]])--[[#: boolean]]
+	for _, expected in ipairs(list) do
+		if expected.condition == warning then return true end
+	end
+
+	return false
+end
+
 local function check_expected_diagnostics(self--[[#: Analyzer]], statement--[[#: Node]])
 	local list = assert(self.expect_diagnostic)
 
@@ -106,14 +115,22 @@ local function check_expected_diagnostics(self--[[#: Analyzer]], statement--[[#:
 			-- a condition that is always true or false is reported at the end, when it is known that it is
 			-- for all of the times it was analyzed. It is checked then (test/environment.lua)
 			if expected.statement == statement and expected.severity == "warning" then
+				local start, stop = statement:GetStartStop()
+
 				for _, warning in ipairs(self.constant_expression_warnings_ordered) do
+					local warning_start, warning_stop = warning.node:GetStartStop()
+
 					if
-						warning and
 						warning.msg and
+						warning.node:GetCode() == statement:GetCode() and
+						warning_start >= start and
+						warning_stop <= stop and
+						not is_expected_condition(list, warning) and
 						error_messages.ErrorMessageToString(warning.msg):find(expected.msg)
 					then
 						expected.statement = false
 						expected.after = false
+						expected.condition = warning
 
 						break
 					end
