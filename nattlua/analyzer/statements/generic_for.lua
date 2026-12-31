@@ -136,8 +136,9 @@ return {
 			-- If we can't tell when the iterator ends, the number of iterations is unknown. The first
 			-- iteration is analyzed as is to get precise values, but what the following ones mutate
 			-- is widened like in a while loop with an uncertain condition. Otherwise a counter ends
-			-- up as 0 | 1 | 2 after the loop instead of any number.
-			local widen = uncertain_end and i >= 2
+			-- up as 0 | 1 | 2 after the loop instead of any number. The one after a break that might be taken is the
+			-- last that is analyzed, it is all of the times that are left.
+			local widen = uncertain_end and i >= 2 or uncertain_break
 
 			if widen then
 				inner_scope.AnyNumberOfTimes = true

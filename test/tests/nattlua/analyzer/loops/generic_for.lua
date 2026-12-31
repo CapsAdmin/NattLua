@@ -545,3 +545,17 @@ test("an iterator is called with its state and the last key", function()
 		attest.equal(sum, 6)
 	]]
 end)
+
+test("the times after a break that might be taken are any number of times", function()
+	analyze[[
+		local y = 0
+
+		for _, v in ipairs({1, 2, 3, 4, 5}) do
+			if math.random() > 0.5 then break end
+
+			y = y + 1
+		end
+
+		attest.subset_of(_ as 0 | 5, y)
+	]]
+end)
