@@ -115,11 +115,11 @@ return function()
 
 	do -- operators
 		function META:Set(key--[[#: TypeObject]], val--[[#: TypeObject | nil]])--[[#: false, Reason]]
-			return false, error_messages.undefined_set(self, key)
+			return false, error_messages.undefined_set(self--[[# as TypeObject]], key)
 		end
 
 		function META:Get(key--[[#: TypeObject]])--[[#: false, Reason]]
-			return false, error_messages.undefined_get(self, key)
+			return false, error_messages.undefined_get(self--[[# as TypeObject]], key)
 		end
 	end
 
