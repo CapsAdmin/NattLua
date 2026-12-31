@@ -47,6 +47,8 @@ local META = class.CreateTemplate("lexical_scope")
 	certain_return = boolean,
 	-- the loop that a break in this scope, or in one that always runs it, left
 	broke_out_of = false | self,
+	-- the same for a goto, the scope of the statements that it can jump over
+	jumped_out_of = false | self,
 	-- that a return, an error or a loop that never ends in this scope, or in one that always runs it, left the function
 	left_function = boolean,
 	-- that what comes after it in the scope is not run: a return, a break, a continue or an error in it, or in a scope
@@ -632,6 +634,7 @@ function META.New(parent--[[#: META.LexicalScope | nil]], upvalue_position--[[#:
 		can_throw = false,
 		certain_return = false,
 		broke_out_of = false,
+		jumped_out_of = false,
 		left_function = false,
 		ended = false,
 		receivers = {},

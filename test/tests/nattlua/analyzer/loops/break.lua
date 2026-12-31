@@ -362,3 +362,36 @@ test("a variable that is the limit of a loop and is written before a break in it
 		attest.equal(a, _ as number | 1337)
 	]]
 end)
+
+test("a goto out of two loops ends both of them", function()
+	analyze[[
+		local x = 0
+
+		for i = 1, 3 do
+			for j = 1, 3 do
+				x = x + 1
+
+				if j == 2 then goto finish end
+			end
+		end
+
+		x = 100
+		::finish::
+		attest.equal(x, 2)
+	]]
+end)
+
+test("a loop that is always true can be left with a goto", function()
+	analyze[[
+		local function f()
+			while true do
+				if math.random() > 0.5 then goto left end
+			end
+
+			::left::
+			return 1
+		end
+
+		attest.equal(f(), 1)
+	]]
+end)

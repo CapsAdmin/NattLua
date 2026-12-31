@@ -676,7 +676,9 @@ function META:EndIf(analyzer--[[#: Analyzer]], state--[[#: IfState]])
 		if scope then
 			returned = true
 
-			if not scope.left_function then state.left_loop = scope:GetNearestLoopScope() end
+			if not scope.left_function then
+				state.left_loop = scope.jumped_out_of or scope:GetNearestLoopScope()
+			end
 		elseif branch.analyzed or branch.implicit then
 			env = env and refinement.Join(state.ctx, env, branch.env) or branch.env
 

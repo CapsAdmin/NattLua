@@ -37,6 +37,8 @@ local META = class.CreateTemplate("analyzer")
 	after = false | Node,
 	statement = nil | false | Node,
 }]]
+-- statements of a list, by their index, that gotos in them can jump over to the label after the last one
+--[[#local type JumpRegion = {first = number, last = number, gotos = Map<|Node, true|>}]]
 --[[#local type ConstantWarning = {msg = Reason | string | nil, node = Node, key = Node | Token}]]
 -- a node that is analyzed as one type has it, and one that is analyzed as several has a list of them
 --[[#local type AssociatedType = TypeObject | TUpvalue]]
@@ -153,6 +155,12 @@ local META = class.CreateTemplate("analyzer")
 	left_assigned_reference = false | TDeferred,
 	LEFT_SIDE_OR = false | TypeObject,
 	_continue_ = false | nil | {loop_scope = LexicalScope},
+	-- by a list of statements, the ones in it that a goto can jump over, false when there are none
+	jump_regions = Map<|List<|Node|>, false | List<|JumpRegion|>|>,
+	-- the ones that are being analyzed, the innermost last
+	open_regions = List<|{region = JumpRegion, scope = LexicalScope}|>,
+	-- the gotos that were reached and whose label was not yet
+	jumps = List<|{from = LexicalScope, to = LexicalScope}|>,
 	check_count = number,
 	start_time = false | number,
 	last_checkpoint_count = number,
@@ -183,6 +191,7 @@ local META = class.CreateTemplate("analyzer")
 --[[#type META.ScopeHelper = ScopeHelper]]
 --[[#type META.CurrentTypeKind = CurrentTypeKind]]
 --[[#type META.ExpectedDiagnostic = ExpectedDiagnostic]]
+--[[#type META.JumpRegion = JumpRegion]]
 -- how deep calls can go before the analysis of one is cut off
 	META.max_callstack = 100
 -- how many times the same function, or call, can be in the calls before it is cut off
@@ -213,6 +222,9 @@ function META.New(config--[[#: AnalyzerConfig | nil]])
 			start_time = false,
 			timeout = false,
 			_continue_ = false,
+			jump_regions = {},
+			open_regions = {},
+			jumps = {},
 			deferred_calls = false,
 			outside_assignments = {locals = {}, functions = {}},
 			outside_assigned_upvalues = {},

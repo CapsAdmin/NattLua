@@ -172,6 +172,8 @@ do
 			end
 
 			if ended.broke_out_of and ended.broke_out_of:Contains(scope) then return true end
+
+			if ended.jumped_out_of and ended.jumped_out_of:Contains(scope) then return true end
 		end
 
 		return false

@@ -1,8 +1,8 @@
---[[#local type { Analyzer, ExpectedDiagnostic } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Analyzer, ExpectedDiagnostic, JumpRegion } = import("~/nattlua/analyzer/meta.lua")]]
 
 --[[#local type { TFunction } = import("~/nattlua/types/kinds.lua")]]
 
---[[#local type { Node } = import("~/nattlua/parser/node.lua")]]
+--[[#local type { Node, Nodes } = import("~/nattlua/parser/node.lua")]]
 
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 
@@ -14,6 +14,7 @@ local assert = _G.assert
 local ipairs = ipairs
 local table_remove = _G.table.remove
 local table_insert = _G.table.insert
+local next = _G.next
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
@@ -123,23 +124,230 @@ local function check_expected_diagnostics(self--[[#: Analyzer]], statement--[[#:
 	end
 end
 
-function control_flow.AnalyzeStatements(self--[[#: Analyzer]], statements--[[#: List<|Node|>]])
-	local previous = false
+-- goto continue with ::continue:: as the last statement of the loop it is in is a continue
+local function is_continue(node--[[#: Nodes["statement_goto"] ]])--[[#: boolean]]
+	local current = node.parent
 
-	for _, statement in ipairs(statements) do
+	while current do
+		if
+			current.Type == "statement_numeric_for" or
+			current.Type == "statement_generic_for" or
+			current.Type == "statement_while" or
+			current.Type == "statement_repeat"
+		then
+			local last = current.statements[#current.statements]
+			return last ~= nil and
+				last.Type == "statement_goto_label" and
+				last:GetToken("identifier"):GetValueString() == node:GetToken("identifier"):GetValueString()
+		end
+
+		if current.Type:find("function", nil, true) then return false end
+
+		current = current.parent
+	end
+
+	return false
+end
+
+local find_jump_regions
+
+do
+	-- the gotos in the statement to the label, that are not in a function in it
+	local function find_gotos(statement--[[#: Node]], name--[[#: string]], out--[[#: ref Map<|Node, true|>]])
+		if statement.Type == "statement_goto" then
+			if statement:GetToken("identifier"):GetValueString() == name and not is_continue(statement) then
+				out[statement] = true
+			end
+		elseif not function_statements[statement.Type] then
+			for _, child in ipairs(statement:GetNodes()) do
+				find_gotos(child, name, out)
+			end
+		end
+	end
+
+	-- a goto to a label further down, one that goes back up is not followed
+	function find_jump_regions(statements--[[#: List<|Node|>]])--[[#: false | List<|JumpRegion|>]]
+		local regions = false--[[# as false | List<|JumpRegion|>]]
+
+		for i, label in ipairs(statements) do
+			if label.Type == "statement_goto_label" then
+				local gotos = {}--[[# as Map<|Node, true|>]]
+				local first = nil--[[# as nil | number]]
+
+				for j = 1, i - 1 do
+					find_gotos(assert(statements[j]), label:GetToken("identifier"):GetValueString(), gotos)
+
+					if not first and next(gotos) then first = j end
+				end
+
+				if first then
+					regions = regions or {}
+
+					-- they are in each other and do not cross, the last one is around the ones before it
+					for _, region in ipairs(regions) do
+						if region.last >= first and region.first < first then first = region.first end
+					end
+
+					table_insert(regions, {first = first, last = i - 1, gotos = gotos})
+				end
+			end
+		end
+
+		return regions
+	end
+end
+
+function control_flow.Goto(self--[[#: Analyzer]], node--[[#: Nodes["statement_goto"] ]])
+	if is_continue(node) then
+		control_flow.Continue(self)
+		return
+	end
+
+	for i = #self.open_regions, 1, -1 do
+		local open = assert(self.open_regions[i])
+
+		if open.region.gotos[node] then
+			local scope = scopes.GetScope(self)
+			scope:End(open.scope)
+
+			for _, left in ipairs(scope.ParentList) do
+				if left == open.scope then break end
+
+				left.jumped_out_of = open.scope
+
+				if left:IsUncertain() then break end
+			end
+
+			table_insert(self.jumps, {from = scope, to = open.scope})
+			return
+		end
+	end
+end
+
+-- the gotos that were reached since there were count of them, which leave the loops that they are out of too.
+-- Gives whether the code after the statement they are in is not run, and whether it might not be
+local function leave_by_jumps(self--[[#: Analyzer]], count--[[#: number]])--[[#: (boolean, boolean)]]
+	local scope = scopes.GetScope(self)
+	local loop_scope = scope:GetNearestLoopScope()
+	local certain, uncertain = false, false
+	local out_of_loop = false
+
+	for i = count + 1, #self.jumps do
+		local jump = assert(self.jumps[i])
+
+		if jump.to:Contains(scope) then
+			if jump.from:IsCertainFromScope(scope) then
+				certain = true
+			else
+				uncertain = true
+			end
+
+			if loop_scope:IsLoopScope() and loop_scope ~= jump.to and jump.to:Contains(loop_scope) then
+				out_of_loop = true
+			end
+		end
+	end
+
+	if out_of_loop then
+		table_insert(
+			self.break_states,
+			{
+				loop_scope = loop_scope,
+				is_certain = certain and scope:IsCertain(),
+				is_uncertain = not certain or scope:IsUncertain(),
+			}
+		)
+	end
+
+	return certain, uncertain
+end
+
+-- from and to are the indices of the statements to analyze when it is not all of them, inside is the region they are in
+function control_flow.AnalyzeStatements(
+	self--[[#: Analyzer]],
+	statements--[[#: List<|Node|>]],
+	from--[[#: nil | number]],
+	to--[[#: nil | number]],
+	inside--[[#: nil | JumpRegion]]
+)
+	local regions = self.jump_regions[statements]
+
+	if regions == nil then
+		regions = find_jump_regions(statements)
+		self.jump_regions[statements] = regions
+	end
+
+	local previous = from and statements[from - 1] or false
+	local i = from or 1
+	local last = to or #statements
+
+	while i <= last do
+		local statement = assert(statements[i])
+		local region = nil--[[# as nil | JumpRegion]]
+
+		-- the outermost one that starts here and is not the one that is analyzed
+		if regions then
+			for _, candidate in ipairs(regions) do
+				if candidate == inside then break end
+
+				if candidate.first == i and candidate.last <= last then region = candidate end
+			end
+		end
+
 		local expecting = self.expect_diagnostic and self.expect_diagnostic[1]
 
 		if expecting and statement.Type ~= "statement_end_of_file" then
 			arm_expected_diagnostics(assert(self.expect_diagnostic), previous, statement)
 		end
 
-		self:AnalyzeStatement(statement)
+		local jump_count = #self.jumps
 
-		if expecting or (self.expect_diagnostic and self.expect_diagnostic[1]) then
+		if region then
+			local scope = scopes.CreateAndPushScope(self)
+			table_insert(self.open_regions, {region = region, scope = scope})
+			control_flow.AnalyzeStatements(self, statements, i, region.last, region)
+			table_remove(self.open_regions)
+			scopes.PopScope(self)
+			i = region.last
+			statement = assert(statements[i])
+		else
+			self:AnalyzeStatement(statement)
+		end
+
+		if
+			not region and
+			(
+				expecting or
+				(
+					self.expect_diagnostic and
+					self.expect_diagnostic[1]
+				)
+			)
+		then
 			check_expected_diagnostics(self, statement)
 		end
 
 		previous = statement
+		i = i + 1
+
+		if #self.jumps > jump_count then
+			local certain, uncertain = leave_by_jumps(self, jump_count)
+
+			if certain then return end
+
+			-- the rest is what runs when the goto was not taken. The condition of a repeat sees the locals of its body
+			if
+				uncertain and
+				i <= last and
+				not control_flow.DidCertainBreak(self) and
+				not (statement.parent and statement.parent.Type == "statement_repeat")
+			then
+				control_flow.PushConditionalScope(self, statement, true, true)
+				control_flow.AnalyzeStatements(self, statements, i, last, inside)
+				control_flow.PopConditionalScope(self)
+				i = last + 1
+			end
+		end
 
 		if control_flow.DidCertainBreak(self) then break end
 
@@ -198,7 +406,7 @@ function control_flow.Break(self--[[#: Analyzer]])
 	end
 end
 
--- the code after a continue in a branch, or a goto to the end of the loop, runs when the branch was not taken
+-- the code after a continue in a branch, or a goto to the end of the loop it is in, runs when the branch was not taken
 function control_flow.Continue(self--[[#: Analyzer]])
 	local scope = scopes.GetScope(self)
 	local loop_scope = scope:GetNearestLoopScope()

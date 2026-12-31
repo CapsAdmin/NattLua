@@ -81,12 +81,66 @@ test("every function that is found while the functions that were never called ar
 	equal(#diagnostics, 3)
 end)
 
--- TODO: looks off, nothing is attested, and x is 2 after the label for the analyzer while LuaJIT jumps over the assignment and has 1
 test("a goto can jump over an assignment to a label further down", function()
 	analyze[[
 		local x = 1
 		goto foo
 		x = 2
 		::foo::
+		attest.equal(x, 1)
+	]]
+end)
+
+test("what a goto in a branch jumps over might not have run after the label", function()
+	analyze[[
+		local x = 1
+
+		if math.random() > 0.5 then goto skip end
+
+		x = 2
+		::skip::
+		attest.equal(x, _ as 1 | 2)
+	]]
+end)
+
+test("a goto out of a do block jumps over what is after the block too", function()
+	analyze[[
+		local x = 1
+
+		do
+			goto out
+			x = 2
+		end
+
+		x = 3
+		::out::
+		attest.equal(x, 1)
+	]]
+end)
+
+test("what a goto says of a variable when it is not taken is not known after the label", function()
+	analyze[[
+		local x: nil | {a = 1}
+
+		if not x then goto nothing end
+
+		attest.equal(x, _ as {a = 1})
+		::nothing::
+		attest.equal(x, _ as nil | {a = 1})
+	]]
+end)
+
+test("a return that a goto can jump over is one of what the function returns", function()
+	analyze[[
+		local function f(x: number | nil)
+			if not x then goto fail end
+
+			do return x end
+
+			::fail::
+			return "none"
+		end
+
+		attest.equal(f(_ as number | nil), _ as "none" | number)
 	]]
 end)

@@ -25,6 +25,7 @@ The analyzer object is mostly state. What is done with it are module functions t
 - `IsFlowUncertainFromScope` / `FlowContains` / `GetNextFlowScope` follow the flow of a call: a write in a called function's body counts at the call site (`CallerScope`, set when a function scope is pushed). Only mutation solving uses the flow variants.
 - Scopes of one run of an `if` share `IfExecution`, so branches of the same run exclude each other while the same `if` in another loop iteration does not (`IsSameIfExecution`).
 - `AnyNumberOfTimes` marks loop scopes that were analyzed once for any iteration count. `while`/`repeat` get a widened extra pass when the first pass was not one; array lengths seen from outside widen to `n..inf` there.
+- The statements that a `goto` can jump over, up to its label, are analyzed in a scope of their own (`find_jump_regions`, `control_flow.Goto`), which the goto leaves like a `break` leaves a loop. What comes after a goto that might be taken is in an uncertain scope. A goto that goes back up is not followed.
 
 ## Type objects are also values
 

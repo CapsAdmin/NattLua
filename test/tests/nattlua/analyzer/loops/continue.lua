@@ -24,3 +24,22 @@ test("a goto to a label that ends the loop is a continue", function()
 		f({1, "a"})
 	]]
 end)
+
+test("a goto to the end of the outer loop ends the inner loop and jumps over what is after it", function()
+	analyze[[
+		local x = 0
+
+		for i = 1, 3 do
+			for j = 1, 3 do
+				if j == 2 then goto continue end
+
+				x = x + 1
+			end
+
+			x = 100
+			::continue::
+		end
+
+		attest.equal(x, 3)
+	]]
+end)
