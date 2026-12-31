@@ -283,6 +283,37 @@ test([[
 	end
 ]])
 
+-- only saving writes the file, not opening or changing it
+do
+	local client = LSPClient.New()
+	client:SetWorkingDirectory("/workspace")
+	client:Initialize(lsp, "file:///workspace")
+	local file_path = "/workspace/not_saved.nlua"
+	local code = "local unused = 1\nlocal wrong: string = 2\n"
+	last_written_content[file_path] = code
+	local helper = lsp.editor_helper
+	helper.workspace_config = {removeUnusedOnSave = true}
+
+	helper:SetConfigFunction(function()
+		return {}
+	end)
+
+	helper:OpenFile(file_path, code, false)
+
+	for _ = 1, 2 do
+		local diagnostics = {}
+		helper:Recompile(file_path, nil, diagnostics)
+		assert(#diagnostics[file_path] == 3, "a file that is compiled again has other diagnostics")
+	end
+
+	assert(last_written_content[file_path] == code, "a file that was not saved is written to")
+	assert(helper:GetFileContent(file_path) == code)
+	helper:SaveFile(file_path)
+	assert(not last_written_content[file_path]:find("unused", 1, true))
+	helper:CloseFile(file_path)
+	helper.workspace_config = nil
+end
+
 -- Format (formatOnSave) should NOT do remove_unused; only the save path should
 do
 	local client = LSPClient.New()

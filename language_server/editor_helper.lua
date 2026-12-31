@@ -1342,8 +1342,6 @@ function META:CompileFile(
 )--[[#: boolean, string | nil]]
 	if path then path = normalize_path(path) end
 
-	on_save_path = on_save_path or path
-
 	if on_save_path then on_save_path = normalize_path(on_save_path) end
 
 	local cfg = self:GetCompilerConfig(path)
