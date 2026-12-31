@@ -1113,15 +1113,21 @@ end
 function META:CoerceUntypedFunctions(from--[[#: TTable]])
 	for _, kv in ipairs(self.Data) do
 		local kv_from = from:FindKeyValWide(kv.key)
+		local declared = kv_from and kv_from.val
+
+		-- nil | function is given as the function it can be
+		if declared and declared.Type == "union" then
+			declared = declared:RemoveCertainlyFalsy()
+		end
 
 		if
-			kv_from and
+			declared and
 			kv.val.Type == "function" and
-			kv_from.val.Type == "function" and
+			declared.Type == "function" and
 			not kv.val:IsExplicitInputSignature()
 		then
-			kv.val:SetInferredInputSignature(kv_from.val:GetInputSignature())
-			kv.val:SetOutputSignature(kv_from.val:GetOutputSignature())
+			kv.val:SetInferredInputSignature(declared:GetInputSignature())
+			kv.val:SetOutputSignature(declared:GetOutputSignature())
 			kv.val:SetExplicitOutputSignature(true)
 			kv.val:SetExplicitInputSignature(true)
 			kv.val:SetCalled(false)

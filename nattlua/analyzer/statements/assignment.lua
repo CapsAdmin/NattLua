@@ -375,26 +375,28 @@ return {
 						contract = contract:GetWithNumber(1) or contract
 					end
 
-					val, lens, narrower = follow_contract(self, val, contract, statement.right and statement.right[left_pos])
-
 					if val.Type == "table" and contract.Type == "table" then
-						-- coerce any untyped functions based on contract
+						-- coerce any untyped functions based on contract, before the table is copied to what follows the
+						-- contract, as the functions in it are the ones that are analyzed later
 						val:CoerceUntypedFunctions(contract)
 					end
+
+					val, lens, narrower = follow_contract(self, val, contract, statement.right and statement.right[left_pos])
 
 					if val.Type == "function" and contract.Type == "function" then
 						local input, output = contract:GetInputSignature(), contract:GetOutputSignature()
 
-						-- a function that says what it takes and returns keeps it, it is checked against the contract
-						if
-							input and
-							output and
-							not val:IsExplicitInputSignature() and
-							val:IsCallbackSubsetOf(contract)
-						then
-							val:SetInferredInputSignature(input:Copy())
-							val:SetOutputSignature(output:Copy())
-							val:SetArgumentsInferred(true)
+						-- a function that says what it takes or returns keeps it, it is checked against the contract
+						if input and output and val:IsCallbackSubsetOf(contract) then
+							if not val:IsExplicitInputSignature() then
+								val:SetInferredInputSignature(input:Copy())
+								val:SetArgumentsInferred(true)
+							end
+
+							if not val:IsExplicitOutputSignature() then
+								val:SetOutputSignature(output:Copy())
+								val:SetExplicitOutputSignature(true)
+							end
 						end
 					end
 

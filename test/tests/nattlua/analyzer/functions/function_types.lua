@@ -49,11 +49,10 @@ end)
 
 -- because the value is any, and thus potentially nil, this effectively means that the table is empty
 -- this makes {[777] = 777} assignable to {}. this follows the same logic as tables with optional keys
--- TODO: looks off, pending is given the code as the name and the expected error as the function, there is no call of analyze
 test("a function that returns a table with a number key does not fit one that returns a table with string keys", function()
-	pending(
+	analyze(
 		[[
-	    local table_pool = function(alloc: (function=()>({[string] = any})))
+	    local table_pool = function(alloc: (function=()>({[string] = number})))
 	        local pool = {} as {[number] = return_type<|alloc|>[1]}
 	        return function()
 	            return pool[1]
@@ -62,7 +61,7 @@ test("a function that returns a table with a number key does not fit one that re
 
 	    table_pool(function() return { [777] = 777 } end)()
 	]],
-		"777{any}{mismatch}{any}string"
+		"return #1: { %[777%] = 777 } {mismatch} { %[string%] = number }"
 	)
 end)
 
@@ -229,6 +228,7 @@ test("untyped parameters of a function assigned to a local with a function type 
 			attest.equal(a, _ as string)
 			attest.equal(b, _ as boolean)
 			attest.equal(c, _ as number)
+			return a
 		end
 	]]
 end)
@@ -379,5 +379,35 @@ test("a function type with a parameter that has no name can be called from a tab
 		}
 
 		local a = test.sin(1)
+	]]
+end)
+
+test("what a function without a return type returns is checked against the function type it is declared as", function()
+	local cases = {
+		"local f: function=(string)>(string) = function(a) return 1 end",
+		"local f: function=(string)>(string) = function(a: string) return 1 end",
+		"local t: {f = function=(string)>(string)} = {f = function(a) return 1 end}",
+		"local t: {f = nil | function=(string)>(string)} = {f = function(a) return 1 end}",
+	}
+
+	for _, code in ipairs(cases) do
+		local d = diagnose_one(code)
+		equal(d.msg, phrased("return #1: 1 {mismatch} string"))
+		equal(d.text, "1")
+	end
+
+	analyze([[local f: function=(string)>(string) = function(a) end]], "return #1: nil {mismatch} string")
+	analyze[[local f: function=(string)>(nil | string) = function(a) end]]
+end)
+
+test("the untyped parameters of a function in a table are what the declared type of the table says", function()
+	analyze[[
+		local t: {f = nil | function=(string, number)>(string)} = {
+			f = function(a, b)
+				attest.equal(a, _ as string)
+				attest.equal(b, _ as number)
+				return a
+			end,
+		}
 	]]
 end)
