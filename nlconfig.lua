@@ -27,6 +27,29 @@ config.entry_point_config = {
 		first_error_per_function = true,
 	},
 }
+config.self_check_entry_points = {
+	config.entry_point,
+	"./language_server/main.lua",
+	"./language_server/lsp.lua",
+	-- the definitions load these when they are analyzed, which is not a require of the code that is checked
+	"./nattlua/definitions/lua/ffi/main.lua",
+	"./nattlua/other/utf8.lua",
+}
+-- what the language server analyzes the files with
+config["get-compiler-config"] = function()
+	return {
+		lsp = {
+			-- the project is analyzed once from these and then only what is edited, which needs all of it in memory
+			project = config.self_check_entry_points,
+			max_memory_mb = 12288,
+		},
+		analyzer = {
+			max_iterations = 5000000,
+			max_time_seconds = 30,
+			first_error_per_function = true,
+		},
+	}
+end
 config.commands = {}
 
 do -- custom commands specific for nattlua
@@ -220,15 +243,7 @@ do -- custom commands specific for nattlua
 		return require("test.helpers.self_check")(
 			config,
 			cli,
-			{
-				config.entry_point or
-				"./nattlua.lua",
-				"./language_server/main.lua",
-				"./language_server/lsp.lua",
-				-- the definitions load these when they are analyzed, which is not a require of the code that is checked
-				"./nattlua/definitions/lua/ffi/main.lua",
-				"./nattlua/other/utf8.lua",
-			},
+			config.self_check_entry_points,
 			on_compiler,
 			analyzer_overrides
 		)
