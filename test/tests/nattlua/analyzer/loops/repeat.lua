@@ -1,0 +1,113 @@
+-- TODO: looks off, a is never written to, so the attest passes however many times the body is run
+test("the body is run once when the condition is true", function()
+	analyze[[
+		local a = 1
+		repeat
+			attest.equal(a, 1)
+		until true
+	]]
+end)
+
+test("a loop with a known end is followed one time after the other", function()
+	analyze[[
+		local x = 1
+
+		repeat
+			x = x + 1
+		until x > 3
+
+		attest.equal(x, 4)
+	]]
+end)
+
+-- TODO: looks off, nothing is attested, it only checks that nothing is reported
+test("a while and a repeat that are both run once", function()
+	analyze[[
+		local a = 1
+		while true do
+			a = a + 1
+			break
+		end
+		local b = a
+
+		repeat
+			b = b + 1
+		until true
+
+		local c = b
+	]]
+end)
+
+test("the body is run at least once", function()
+	analyze[[
+		local t = {}
+
+		repeat
+			table.insert(t, 1)
+		until math.random() > 0.5
+
+		attest.equal(#t, _ as 1 .. 0x7ffffffc)
+		attest.equal(t[1], 1)
+	]]
+end)
+
+test("a break the first time around is not an error", function()
+	analyze[[
+		repeat
+			break
+		until false
+	]]
+end)
+
+test("a return the first time around is not an error", function()
+	analyze[[
+		local function f()
+			repeat
+				return 1
+			until false
+		end
+
+		local x = f()
+	]]
+end)
+
+test("the condition is after the body, it sees the locals of the body and says nothing of it", function()
+	analyze[[
+		local function f(x: number | nil, g: function=()>(number | nil))
+			repeat
+				attest.equal(x, _ as number | nil)
+				x = g()
+				local y = g()
+			until y
+		end
+	]]
+end)
+
+-- TODO: looks off, the attest passes for any number and nothing checks that the code after the loop is analyzed, at runtime i is 101
+test("a loop still ends by its condition after more times than are followed", function()
+	analyze[[
+		local tokens = {}
+		for i = 1, 100 do tokens[i] = "x" end
+		tokens[101] = "$EOF$"
+		local i = 1
+		attest.expect_diagnostic("warning", "too many iterations")
+
+		repeat
+			i = i + 1
+		until tokens[i] == "$EOF$"
+
+		attest.subset_of(i, _ as number)
+	]]
+end)
+
+test("after a repeat loop without a break its until condition is true", function()
+	analyze[[
+		local function f(x: number | nil, g: function=()>(number | nil))
+			repeat
+				x = g()
+			until x
+
+			attest.equal(x, _ as number)
+		end
+	]]
+end)

@@ -221,6 +221,13 @@ do
 
 		return out, compiler
 	end
+
+	-- the only thing that is reported for the code
+	function _G.diagnose_one(code)
+		local diagnostics = diagnose(code)
+		equal(#diagnostics, 1, 2)
+		return diagnostics[1]
+	end
 end
 
 function _G.find_tests(filter)

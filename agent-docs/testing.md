@@ -74,7 +74,20 @@ Every fixed analyzer bug gets a regression test that fails before the fix. A tes
 ## Where tests go
 
 - Analyzer behaviour: `test/tests/nattlua/analyzer/`, multi file scenarios in `test/tests/nattlua/analyzer/complex/`
-- Narrowing: `test/tests/nattlua/analyzer/refinements.lua`. Its `applied` helper analyzes the code and fails on any error.
+- Conditions and narrowing: `test/tests/nattlua/analyzer/narrowing/`, a file for each thing that narrows (`truthiness`, `comparisons`, `type_checks`, `fields`, ...), `conditions.lua` for which branches run and `branches.lua` for what is known of a variable that a branch wrote to, `equal_variables.lua`, `arithmetic.lua` and `relational.lua` for what variables say of each other
+- What is written to variables and tables: `test/tests/nattlua/analyzer/mutation/`
+- Tables: `test/tests/nattlua/analyzer/tables/`, with `types.lua` for tables in the typesystem
+- Metatables, classes and what `self` is: `test/tests/nattlua/analyzer/metatables/`
+- Functions, their types, generics and tuples: `test/tests/nattlua/analyzer/functions/`
+- Loops: `test/tests/nattlua/analyzer/loops/`, a file for each kind of loop, and `break.lua`, `continue.lua` and `any_number_of_times.lua` for what is the same in all of them
+- Numbers, strings, operators and unions: `test/tests/nattlua/analyzer/values/`
+- Type functions, analyzer functions, utility types, contracts and casts: `test/tests/nattlua/analyzer/typesystem/`
+- The definitions of the standard library: `test/tests/nattlua/analyzer/stdlib/`
+- The text and the place of what is reported: `test/tests/nattlua/analyzer/diagnostics/`, a test that only expects an error goes to what it is about
+- `error`, `assert` and `pcall`: `test/tests/nattlua/analyzer/errors/`
+- `import`, `require` and `load`: `test/tests/nattlua/analyzer/modules/`, globals and environments: `environments/`
+- How the analyzer works (deferred types, functions nothing calls, limits, `attest`): `test/tests/nattlua/analyzer/analysis/`
+- Longer programs without a single point: `test/tests/nattlua/analyzer/programs/`
 - Type objects: `test/tests/nattlua/types/`
 - Lexer, parser, emitter: the files of that name in `test/tests/nattlua/`
 - Language server: `test/tests/language_server/`
