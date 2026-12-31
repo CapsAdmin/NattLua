@@ -81,12 +81,11 @@ test("pairs on any gives any", function()
 	]]
 end)
 
--- TODO: looks off, k is any, but the index that ipairs gives is always a number
-test("ipairs on any gives any, and is analyzed twice", function()
+test("ipairs on any gives a number and any, and is analyzed twice", function()
 	analyze([[
 		local type i = 0
 		for k,v in ipairs(_ as any) do
-			attest.equal(k, _ as any)
+			attest.equal(k, _ as number)
 			attest.equal(v, _ as any)
 
 			type i = i + 1

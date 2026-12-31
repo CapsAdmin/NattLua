@@ -243,6 +243,9 @@ analyzer function ipairs(tbl: AnyList)
 
 		done = done + 1
 
+		-- the index is a number whatever it is given
+		if k.Type == "any" then k = types.Number() end
+
 		-- v must never be nil here
 		if k.Type == "union" then k = k:Copy():RemoveType(types.Nil()) end
 
