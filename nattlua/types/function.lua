@@ -347,7 +347,7 @@ function META:IsOutputModifier(index--[[#: number]], modifier--[[#: string]])--[
 	return self.OutputModifiers[index][modifier] == true
 end
 
-function META.New(input--[[#: TTuple | nil]], output--[[#: TTuple | nil]])
+function META.New(input--[[#: TTuple | nil]], output--[[#: TTuple | nil]])--[[#: TFunction]]
 	return META.NewObject{
 		TruthyFalsy = "truthy",
 		Type = "function",
@@ -363,6 +363,8 @@ function META.New(input--[[#: TTuple | nil]], output--[[#: TTuple | nil]])
 		OutputSignature = output or Tuple(),
 		AnalyzerFunction = false,
 		FunctionBodyNode = false,
+		RuntimeEnvironment = false,
+		TypesystemEnvironment = false,
 		Upvalue = false,
 		DerivedKey = false,
 		UpvaluePosition = false,

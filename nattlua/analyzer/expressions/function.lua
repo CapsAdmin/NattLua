@@ -267,7 +267,7 @@ local function has_explicit_return_type(node--[[#: AnyFunctionNode]])
 end
 
 return {
-	AnalyzeFunction = function(self--[[#: Analyzer]], node--[[#: AnyFunctionNode]])
+	AnalyzeFunction = function(self--[[#: Analyzer]], node--[[#: AnyFunctionNode]])--[[#: TFunction]]
 		local obj = Function()
 		obj:SetUpvaluePosition(scopes.IncrementUpvaluePosition(self))
 		obj:SetScope(scopes.GetScope(self))

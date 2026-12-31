@@ -46,6 +46,7 @@ With `lsp.project` in the config (a list of entry points) all of the project is 
 - A file that is analyzed again makes new tables for its classes. `nattlua/analyzer/redefinition.lua` gives the tables from before what the new ones are, by the names of the variables of the file, and `Redefines` makes them the same class. A variable that is renamed is another one. Copies and values of the versions stay around, so what compares types has to take the versions of a class as one (`is_same_class` in `shared.lua`), or unions grow with each edit.
 - `ProjectFiles` has the last analysis of each file and what was said of it, which is what a file that is opened without being changed is told. The importers of a file are marked after it was analyzed again, never before, or they would be analyzed with what it was.
 - Files changed without being open wait in `ProjectQueue`. Many at once, or a change of `nlconfig.lua`, analyze the project again.
+- An inferred return of a big object is compared field by field, which is slow and can fail between the versions of a class. Constructors in the compiler declare what they return and set all of the fields.
 - A function that only other files call is analyzed as one that nobody calls when its file is analyzed again, so a few files get a diagnostic that the analysis of the project does not have.
 - A file is one module only if it has one path: what is required is made absolute like what is imported when the root directory is absolute.
 
