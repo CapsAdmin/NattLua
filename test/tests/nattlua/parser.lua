@@ -611,8 +611,10 @@ test("a goto goes to a label that is visible", function()
 	parse_succeeds("do ::a:: end ::a::")
 	parse_succeeds("::a:: do ::a:: goto a end")
 	parse_fails("::a:: ::a::", "label.-a.-already in this block")
-	-- goto is a name too
-	parse_succeeds("local goto = 1 return goto")
+	-- it is not a name in LuaJIT
+	parse_fails("local goto = 1", "expected a name")
+	parse_fails("return t.goto", "goto")
+	parse_fails("return {goto = 1}", "goto")
 end)
 
 test("a goto can not jump over a local that the code after the label can see", function()
@@ -664,8 +666,8 @@ test("a keyword is not a name", function()
 	parse_fails("goto end", "expected a name but got.-end")
 	parse_fails("::end::", "expected a name but got.-end")
 	-- these are keywords of the language, but they can be names
-	parse_succeeds("local type, import, ref, continue, goto, const, literal = 1, 2, 3, 4, 5, 6, 7")
-	parse_succeeds("local t = {import = 1, ref = 2, continue = 3, goto = 4} return t.import, t.ref, t.continue, t.goto")
+	parse_succeeds("local type, import, ref, continue, const, literal = 1, 2, 3, 4, 5, 6")
+	parse_succeeds("local t = {import = 1, ref = 2, continue = 3} return t.import, t.ref, t.continue")
 	parse_succeeds("local function ref(literal, const) return const end")
 	parse_succeeds("local x <const> = 1")
 end)

@@ -33,6 +33,7 @@ runtime:AddKeywords{
 	"break",
 	"return",
 	"local",
+	"goto",
 	"function",
 	"and",
 	"not",
@@ -47,7 +48,6 @@ runtime:AddNonStandardKeywords{
 	"import",
 	"literal",
 	"ref",
-	"goto",
 	"const",
 }
 runtime:AddKeywordValues{
