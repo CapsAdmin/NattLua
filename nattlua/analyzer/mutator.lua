@@ -570,6 +570,33 @@ do
 		return false
 	end
 
+	-- the value from before the if can be one that another branch wrote too, which is still a value after the if
+	local function add_written_elsewhere(
+		union--[[#: TUnion]],
+		removed--[[#: TypeObject]],
+		mutations--[[#: List<|Mutation|>]],
+		index--[[#: number]],
+		branch--[[#: LexicalScope]]
+	)
+		local others = get_other_branches(branch)
+
+		for i = 1, index - 1 do
+			local mut = mutations[i]--[[# as Mutation]]
+
+			for _, other in ipairs(others) do
+				if not mut.from_tracking and (mut.scope == other or other:FlowContains(mut.scope)) then
+					local value = get_value(mut)
+
+					for _, member in ipairs(value.Type == "union" and (value--[[# as TUnion]]):GetData() or {value}) do
+						if has_value(removed, member) then union:AddType(member) end
+					end
+
+					break
+				end
+			end
+		end
+	end
+
 	-- A branch that is run only when the value is false, and that gives another value, leaves nothing of the value that
 	-- was false. The write can be in the branch itself or in an if in it whose other branches write or leave too
 	local function remove_refined(
@@ -606,6 +633,7 @@ do
 					for _, member in ipairs(val.Type == "union" and (val--[[# as TUnion]]):GetData() or {val}) do
 						if not is_left_elsewhere(member, branch, mutations, hash, obj, scope) then
 							union:RemoveType(member)
+							add_written_elsewhere(union, member, mutations, index, branch)
 							removed = true
 						end
 					end

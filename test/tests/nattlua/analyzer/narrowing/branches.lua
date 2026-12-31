@@ -1230,3 +1230,31 @@ test("a field that is written with a number in two branches that may not run is 
 		f(1, 2)
 	]]
 end)
+
+test("a branch that writes what the variable was in another branch leaves that value", function()
+	analyze[[
+		local x = 0
+
+		if math.random() > 0.5 then x = x + 1 end
+
+		x = x + 1
+
+		if x < 2 then x = x + 1 else x = x + 1 end
+
+		attest.equal(x, _ as 2 | 3)
+		local t = {x = 0}
+
+		if math.random() > 0.5 then t.x = t.x + 1 end
+
+		t.x = t.x + 1
+
+		if t.x < 2 then t.x = t.x + 1 else t.x = t.x + 1 end
+
+		attest.equal(t.x, _ as 2 | 3)
+		local y = _ as number
+
+		if y > 5 then y = 3 else y = 100 end
+
+		attest.equal(y, _ as 3 | 100)
+	]]
+end)
