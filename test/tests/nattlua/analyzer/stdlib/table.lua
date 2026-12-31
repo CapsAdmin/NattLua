@@ -110,3 +110,11 @@ test("table.copy makes a table of its own with what the table has", function()
 		attest.equal(copy(_ as {1} | {2}), _ as {1} | {2})
 	]]
 end)
+
+test("table.sort gives the function what the list is declared to have when nothing is known to be in it", function()
+	analyze[[
+		local list = {} as List<|{n = number}|>
+		local function by_n(a: {n = number}, b: {n = number}): boolean return a.n < b.n end
+		table.sort(list, by_n)
+	]]
+end)

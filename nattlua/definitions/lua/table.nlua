@@ -159,9 +159,18 @@ do -- Array manipulation functions
 			for i, v in ipairs(tbl:GetData()) do
 				union:AddType(v.val)
 			end
+
+			local contract = tbl:GetContract()
+
+			-- nothing is known to be in it yet, it can have what it is declared to have
+			if union:IsEmpty() and contract and contract.Type == "table" then
+				for i, v in ipairs(contract:GetData()) do
+					union:AddType(v.val)
+				end
+			end
 		end
 
-		if func then
+		if func and not union:IsEmpty() then
 			union = union:RemoveType(types.Nil())
 			func:GetInputSignature():GetData()[1] = union
 			func:GetInputSignature():GetData()[2] = union
