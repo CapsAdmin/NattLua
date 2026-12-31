@@ -68,8 +68,7 @@ test("an __index function that compares the key is only used for keys the table 
 	]]
 end)
 
--- TODO: key1 is already in the table, at runtime the write to it does not go to __newindex and changes it
-test("a new key is written to the __newindex table and not to the table itself", function()
+test("a new key is written to the __newindex table and a key that the table has to the table itself", function()
 	analyze[[
 		mymetatable = {}
 		mytable = setmetatable({key1 = "value1"}, { __newindex = mymetatable })
@@ -81,8 +80,8 @@ test("a new key is written to the __newindex table and not to the table itself",
 		attest.equal(mymetatable.newkey, "new value 2")
 
 		mytable.key1 = "new value 1"
-		attest.equal(mytable.key1, "value1")
-		attest.equal(mymetatable.newkey1, nil)
+		attest.equal(mytable.key1, "new value 1")
+		attest.equal(mymetatable.key1, nil)
 	]]
 end)
 
@@ -269,5 +268,37 @@ test("a field that both an object and its metatable declare as a number is a num
 		local a = setmetatable({} as {num = number}, meta)
 
 		attest.equal(a.num, _ as number)
+	]]
+end)
+
+test("a __newindex function is not called for a key that the table has", function()
+	analyze[[
+		local t = setmetatable({a = 1}, {
+			__newindex = function(self, k, v)
+				rawset(self, k, v .. "x")
+			end,
+		})
+		t.a = 2
+		attest.equal(t.a, 2)
+		t.b = "q"
+		attest.equal(t.b, "qx")
+		t.b = "z"
+		attest.equal(t.b, "z")
+	]]
+end)
+
+test("a __newindex function might be called for a key that the table might have", function()
+	analyze[[
+		local t = setmetatable({}, {
+			__newindex = function(self, k, v)
+				rawset(self, k, "new")
+			end,
+		})
+
+		if math.random() > 0.5 then rawset(t, "a", "old") end
+
+		t.a = "written"
+		attest.superset_of(t.a, _ as "new" | "written")
+		attest.equal(t.a == nil, false)
 	]]
 end)

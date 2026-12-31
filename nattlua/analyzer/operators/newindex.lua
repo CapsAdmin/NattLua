@@ -12,6 +12,7 @@ local current_environment = require("nattlua.analyzer.base.current_environment")
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local error_handling = require("nattlua.analyzer.base.error_handling")
 local scopes = require("nattlua.analyzer.base.scopes")
+local control_flow = require("nattlua.analyzer.control_flow")
 local mutator_helpers = require("nattlua.analyzer.mutator_helpers")
 local LString = require("nattlua.types.string").LString
 local Any = require("nattlua.types.any").Any
@@ -54,8 +55,22 @@ local function newindex_tuple(
 	return obj:Set(key, val)
 end
 
+local newindex_table
+
 -- a __newindex function gives what it returns
-local function newindex_table(
+local function write_with_metamethod(
+	analyzer--[[#: Analyzer]],
+	obj--[[#: TTable]],
+	func--[[#: TFunction | TTable]],
+	key--[[#: TypeObject]],
+	val--[[#: TypeObject]]
+)--[[#: (true | TypeObject, nil) | (false, Reason | string)]]
+	if func.Type == "table" then return newindex_table(analyzer, func, key, val) end
+
+	return analyzer:Call(func, Tuple({obj, key, val}), analyzer_state.GetCurrentStatement(analyzer))
+end
+
+function newindex_table(
 	analyzer--[[#: Analyzer]],
 	obj--[[#: TTable]],
 	key--[[#: TypeObject]],
@@ -70,11 +85,37 @@ local function newindex_table(
 	if meta and not (key_name and key_name:sub(1, 1) == "@") then
 		local func = meta:Get(LString("__newindex"))
 
-		if func then
-			if func.Type == "table" then return func:Set(key, val) end
+		if func and (func.Type == "table" or func.Type == "function") then
+			-- it is only used for a key that the table does not have. One that is written in a type says what any write
+			-- to values of it does, like the one of Immutable, and only a table that the program makes has an id
+			local existing = meta.Type == "table" and
+				meta:GetReferenceId() and
+				current_environment.IsRuntime(analyzer) and
+				obj:GetMutatedValue(key, scopes.GetScope(analyzer))
 
-			if func.Type == "function" then
-				return analyzer:Call(func, Tuple({obj, key, val}), analyzer_state.GetCurrentStatement(analyzer))
+			if existing and existing:CanBeNil() and not existing:IsCertainlyNil() then
+				-- one of the two is done, like in the branches of an if
+				local statement = assert(analyzer_state.GetCurrentStatement(analyzer))
+				local execution = {else_variables = false, else_fields = false}
+				local called = control_flow.PushConditionalScope(analyzer, statement, true, true)
+				called.IfExecution = execution
+				local ok, err = write_with_metamethod(analyzer, obj, func, key, val)
+				control_flow.PopConditionalScope(analyzer)
+
+				if not ok then return ok, err end
+
+				local written = control_flow.PushConditionalScope(analyzer, statement, true, true)
+				written.IfExecution = execution
+				written:SetElseConditionalScope(true)
+				called:SetNextConditionalSibling(written)
+				written:SetPreviousConditionalSibling(called)
+				ok, err = newindex_table(analyzer, obj, key, val, true, allow_nil_set)
+				control_flow.PopConditionalScope(analyzer)
+				return ok, err
+			end
+
+			if not existing or existing:IsCertainlyNil() then
+				return write_with_metamethod(analyzer, obj, func, key, val)
 			end
 		end
 	end
