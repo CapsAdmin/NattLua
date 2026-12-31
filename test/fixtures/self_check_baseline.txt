@@ -47,7 +47,7 @@ Analyzing from entry point: ./nattlua.lua
 Analyzing from entry point: ./nattlua/definitions/lua/ffi/main.lua
 Analyzing from entry point: ./nattlua/other/utf8.lua
 file language_server/base64.lua 7c67b4fb function=58 number=192 range=85 string=120 table=79 tuple=58 union=65
-file language_server/editor_helper.lua e2ff99e1 any=392 function=1056 number=519 range=66 string=2833 symbol=298 table=1927 tuple=1133 union=2717
+file language_server/editor_helper.lua 5aee7de5 any=392 function=1056 number=520 range=66 string=2833 symbol=298 table=1927 tuple=1133 union=2716
 file language_server/json.lua 52a9229b any=37 function=219 number=269 range=74 string=277 symbol=28 table=148 tuple=169 union=120
 file language_server/jsonrpc.lua d1c79b21 any=70 function=46 number=35 range=3 string=127 symbol=8 table=71 tuple=46 union=54
 file language_server/lsp.lua 3c8a8f98 any=227 function=391 number=272 range=17 string=1113 symbol=65 table=906 tuple=361 union=461
@@ -56,7 +56,7 @@ file language_server/positions.lua 4ce7898f function=26 number=120 range=12 stri
 file language_server/token_info.lua cb0e7989 function=43 number=9 range=1 string=154 symbol=42 table=74 tuple=45 union=252
 file nattlua.lua 38984577 any=7 function=34 number=13 string=87 symbol=6 table=53 tuple=38 union=22
 file nattlua/analyzer/analyzer.lua 4bf58a91 function=168 number=16 range=4 string=345 symbol=13 table=327 tuple=138 union=378
-file nattlua/analyzer/base/analysis.lua 5e57df1c function=123 number=33 range=5 string=214 symbol=16 table=275 tuple=117 union=148
+file nattlua/analyzer/base/analysis.lua 692e8d30 function=123 number=33 range=5 string=214 symbol=16 table=275 tuple=117 union=148
 file nattlua/analyzer/base/analyzer_code.lua 036ac8fe any=3 function=30 number=14 range=1 string=205 symbol=10 table=61 tuple=30 union=49
 file nattlua/analyzer/base/analyzer_state.lua dcedc119 function=14 number=14 string=58 symbol=6 table=92 tuple=11 union=42
 file nattlua/analyzer/base/current_environment.lua 5ac07933 function=6 number=1 string=18 table=23 tuple=4 union=5
@@ -80,7 +80,7 @@ file nattlua/analyzer/expressions/import.lua 6addafe3 function=13 number=3 strin
 file nattlua/analyzer/expressions/lsx.lua 9169d0b5 function=35 string=38 table=58 tuple=29 union=15
 file nattlua/analyzer/expressions/postfix_call.lua 7f3eb7f6 function=67 number=40 range=2 string=129 symbol=1 table=142 tuple=62 union=214
 file nattlua/analyzer/expressions/require.lua ec01e18d function=30 string=63 symbol=4 table=72 tuple=24 union=57
-file nattlua/analyzer/expressions/table.lua 49c3caab function=97 number=25 range=1 string=147 symbol=5 table=147 tuple=90 union=136
+file nattlua/analyzer/expressions/table.lua d09d3e2d function=97 number=29 range=1 string=147 symbol=5 table=147 tuple=90 union=132
 file nattlua/analyzer/expressions/ternary.lua 39e2d83b function=14 number=3 string=23 symbol=1 table=30 tuple=11 union=20
 file nattlua/analyzer/forward.lua 7fa00ad1 table=2
 file nattlua/analyzer/meta.lua a0222c21 function=9 number=11 string=22 symbol=30 table=63 tuple=8 union=28
@@ -106,7 +106,7 @@ file nattlua/analyzer/statements/if.lua cf66e710 function=70 number=22 range=1 s
 file nattlua/analyzer/statements/numeric_for.lua 4393120a function=101 number=36 range=1 string=143 symbol=21 table=171 tuple=95 union=170
 file nattlua/analyzer/statements/repeat.lua cbecd69e function=52 number=24 string=72 symbol=9 table=123 tuple=48 union=63
 file nattlua/analyzer/statements/while.lua 34849bd2 function=80 number=27 string=124 symbol=28 table=195 tuple=77 union=104
-file nattlua/analyzer/type_report.lua a73533ef any=14 function=78 number=53 range=1 string=265 symbol=6 table=163 tuple=82 union=330
+file nattlua/analyzer/type_report.lua 638cd638 any=14 function=78 number=55 string=265 symbol=6 table=163 tuple=82 union=329
 file nattlua/analyzer/type_values.lua ee74e5f4 function=24 string=39 symbol=6 table=30 tuple=22 union=50
 file nattlua/base_environment.lua a886fa0a any=10 function=108 number=10 string=130 symbol=5 table=120 tuple=92 union=34
 file nattlua/cli/colors.lua c7c9de18 any=2 function=30 string=43 symbol=2 table=14 tuple=28 union=9
@@ -114,12 +114,12 @@ file nattlua/cli/init.lua ec1c3baf any=273 function=260 number=118 range=6 strin
 file nattlua/code.lua cfd8534a function=25 number=56 range=22 string=93 symbol=6 table=92 tuple=24 union=23
 file nattlua/compiler.lua 006de920 any=15 function=103 number=38 range=2 string=300 symbol=36 table=255 tuple=103 union=255
 file nattlua/definitions/lua/ffi/analyzer.lua 7c9c521a function=140 number=47 string=337 symbol=60 table=225 tuple=118 union=202
-file nattlua/definitions/lua/ffi/ast_walker.lua 2fca9e7e function=312 number=470 range=49 string=978 symbol=125 table=676 tuple=328 union=1145
+file nattlua/definitions/lua/ffi/ast_walker.lua e347f73c function=312 number=470 range=49 string=978 symbol=125 table=676 tuple=328 union=1145
 file nattlua/definitions/lua/ffi/emitter.lua 5001ec32 function=161 string=318 symbol=5 table=239 tuple=158 union=166
 file nattlua/definitions/lua/ffi/main.lua bb65a197 any=1 function=425 number=61 range=8 string=584 symbol=67 table=480 tuple=415 union=761
 file nattlua/definitions/lua/ffi/metatypes.lua b912a3ac function=7 string=19 symbol=6 table=23 tuple=5 union=24
 file nattlua/definitions/lua/ffi/parser.lua db52f1a6 any=1 function=440 number=116 string=1075 symbol=126 table=730 tuple=475 union=484
-file nattlua/emitter/base.lua 86cfac37 function=1137 number=279 range=31 string=2913 symbol=130 table=1955 tuple=1147 union=1847
+file nattlua/emitter/base.lua 611f3c36 function=1137 number=279 range=31 string=2913 symbol=130 table=1955 tuple=1147 union=1847
 file nattlua/emitter/config.nlua 9d3ea3ef tuple=1
 file nattlua/emitter/emitter.lua 387e6877 function=1 tuple=1
 file nattlua/error_messages.lua f3f3bc87 any=17 function=39 number=44 range=8 string=316 symbol=4 table=242 tuple=36 union=146
@@ -132,7 +132,7 @@ file nattlua/other/bit.lua 6690666b any=2 function=113 number=397 range=18 strin
 file nattlua/other/callstack.lua 5173bd0f any=15 function=28 number=40 range=7 string=123 symbol=9 table=32 tuple=28 union=40
 file nattlua/other/class.lua 0f35931c any=21 function=17 number=4 range=1 string=33 symbol=2 table=30 tuple=9 union=9
 file nattlua/other/context_mixin.lua 613f6f63 any=61 function=15 number=28 string=97 symbol=5 table=71 tuple=4 union=32
-file nattlua/other/formating.lua 688ed0e9 any=38 function=213 number=368 range=175 string=803 symbol=34 table=370 tuple=201 union=614
+file nattlua/other/formating.lua 955ee897 any=38 function=213 number=376 range=175 string=804 symbol=34 table=370 tuple=201 union=605
 file nattlua/other/fs.lua 5b9c3c6a function=184 number=155 range=33 string=420 symbol=59 table=314 tuple=169 union=217
 file nattlua/other/integer.lua be13c5f5 function=8 number=10 string=15 symbol=1 table=1 tuple=8 union=4
 file nattlua/other/jit_options.lua 76d5b3c2 any=12 function=29 number=37 string=64 symbol=30 table=53 tuple=25 union=38
@@ -142,13 +142,13 @@ file nattlua/other/memory.lua 00478862 function=8 integer=1 number=16 range=1 st
 file nattlua/other/path.lua 460cd975 function=56 number=54 range=16 string=201 symbol=7 table=46 tuple=51 union=73
 file nattlua/other/reverse_escape_string.lua 306eee3d function=35 number=115 range=6 string=92 symbol=3 table=32 tuple=31 union=50
 file nattlua/other/sort.lua 064a4fa6 any=62 function=17 number=92 string=2 symbol=2 table=4 tuple=13 union=7
-file nattlua/other/stack_trace.lua 32d9b529 any=24 function=40 number=29 range=7 string=172 symbol=5 table=48 tuple=44 union=162
+file nattlua/other/stack_trace.lua 14ae3ba8 any=24 function=40 number=31 range=7 string=172 symbol=5 table=48 tuple=44 union=160
 file nattlua/other/string.lua 09ab0473 function=10 number=26 range=24 string=40 symbol=2 table=23 tuple=9 union=9
-file nattlua/other/string_reader.lua 0acdde17 any=58 function=21 number=80 range=21 string=41 symbol=17 table=70 tuple=24 union=120
+file nattlua/other/string_reader.lua 0b342b82 any=58 function=21 number=86 range=21 string=41 symbol=17 table=70 tuple=24 union=114
 file nattlua/other/table_print.lua e365909e any=58 function=63 number=57 range=29 string=239 symbol=6 table=114 tuple=61 union=106
 file nattlua/other/tablex.lua 6d939d69 any=2 function=10 number=2 range=2 string=9 symbol=1 table=16 tuple=4 union=3
-file nattlua/other/utf8.lua f3c0a225 function=47 number=154 range=76 string=383 symbol=7 table=53 tuple=39 union=121
-file nattlua/parser/base.lua 49e597c7 any=12 function=133 number=86 range=10 string=348 symbol=22 table=331 tuple=136 union=262
+file nattlua/other/utf8.lua a3a665a0 function=47 number=163 range=76 string=383 symbol=7 table=53 tuple=39 union=112
+file nattlua/parser/base.lua 98e9c259 any=12 function=133 number=92 range=10 string=348 symbol=22 table=331 tuple=136 union=256
 file nattlua/parser/config.nlua ec997b49 tuple=1
 file nattlua/parser/expressions.lua f4c56aaf function=641 number=156 range=3 string=1554 symbol=56 table=1153 tuple=639 union=771
 file nattlua/parser/lsx.lua dfe909c4 function=95 number=10 string=173 table=125 tuple=95 union=28
@@ -174,7 +174,7 @@ file nattlua/types/shared.lua 4a013d6c function=264 number=65 range=18 string=73
 file nattlua/types/string.lua f64e42be function=38 string=116 symbol=18 table=102 tuple=29 union=96
 file nattlua/types/symbol.lua fbf340cc any=1 function=20 string=60 symbol=9 table=88 tuple=13 union=66
 file nattlua/types/table.lua ea97c2e3 any=1 function=490 number=153 range=38 string=1210 symbol=148 table=1238 tuple=471 union=1398
-file nattlua/types/tuple.lua ef58965a function=199 number=198 range=39 string=445 symbol=52 table=489 tuple=187 union=479
+file nattlua/types/tuple.lua 2bb074b9 function=199 number=198 range=39 string=445 symbol=52 table=489 tuple=187 union=479
 file nattlua/types/type_object.lua 54c399ed table=2
 file nattlua/types/types.lua fe2caefd function=24 string=49 table=51
 file nattlua/types/union.lua cbb21b63 function=154 number=82 range=16 string=347 symbol=57 table=397 tuple=142 union=421

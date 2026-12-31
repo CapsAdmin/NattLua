@@ -209,6 +209,22 @@ return {
 				end
 			end
 
+			-- what the loop counts with is not a counter in it, see Union:Widen
+			if init.Type == "union" then
+				local members = Union()
+
+				for _, obj in ipairs(init:GetData()) do
+					if obj.Type == "number" then
+						obj = obj:Copy()
+						obj:SetDontWiden(true)
+					end
+
+					members:AddType(obj)
+				end
+
+				init = members
+			end
+
 			loop_scope.AnyNumberOfTimes = true
 			analyzer_state.PushUncertainLoop(self, loop_scope)
 			control_flow.PushBreakUncertainty(self, loop_scope, true)

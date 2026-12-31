@@ -625,6 +625,18 @@ function META:Copy(map--[[#: CopyMap | nil]], copy_tables--[[#: nil | boolean]])
 	return copy
 end
 
+-- 0 | 1 is a counter that is any number later, like 0 is, unless a loop counts with it. The strings of a union are most often
+-- the names of what something can be, which are all there are
+function META:Widen()--[[#: TBaseType]]
+	local widened = META.New()
+
+	for _, obj in ipairs(self:GetResolvedData()) do
+		widened:AddType(obj.Type == "number" and not obj:IsDontWiden() and obj:Widen() or obj)
+	end
+
+	return widened:Simplify()
+end
+
 -- a union of the same members, for when members are added or taken out and the ones it has are not changed
 function META:ShallowCopy()--[[#: TUnion]]
 	local copy = META.New()

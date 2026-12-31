@@ -572,3 +572,30 @@ analyze[[
         attest.equal(kv, _ as string | nil)
     end
 ]]
+-- a counter that is only added to some of the times is any number after a loop that runs any number of times
+analyze[[
+local MANY = 100
+local function f(t: Map<|string, number|>)
+	local count = 0
+
+	for _, d in pairs(t) do
+		if d == 0 then count = count + 1 end
+	end
+
+	attest.superset_of(count, _ as number)
+	if count > MANY then return true end
+	return false
+end
+attest.equal(f(_ as Map<|string, number|>), _ as boolean)
+]]
+-- what the loop counts with is not a counter
+analyze[[
+local function f(offset: 1 .. 10 | nil)
+	local last = 0
+	for level = offset or 0, 10 do
+		if math.random() > 0.5 then break end
+		last = level
+	end
+	attest.equal(last, _ as 0 | 1 .. 10)
+end
+]]
