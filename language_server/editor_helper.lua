@@ -1202,7 +1202,19 @@ function META:CollectGarbage(for_compile--[[#: boolean | nil]])--[[#: nil]]
 		end
 	end
 
-	if self.Project then self.Project.HeapSize = collectgarbage("count") end
+	local project = self.Project
+
+	if not project then return end
+
+	local size = collectgarbage("count")
+	local first_size = project.FirstHeapSize or size
+	project.HeapSize = size
+	project.FirstHeapSize = first_size
+	local limit = self:GetCompilerConfig(self.WorkingDirectory .. "/nlconfig.lua").lsp.max_memory_mb * 1024 * 2 / 3
+
+	-- some of what a file was before stays with what others have of it, so each time that files are analyzed again there is
+	-- more. It is gone when all of the project is, which is of no use when it is the project that is big
+	if size > limit and size > first_size * 1.5 then self:RequestProject() end
 end
 
 -- whether what is compiled now is not what is wanted anymore, as the text was changed since. When this was so for the

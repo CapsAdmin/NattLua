@@ -37,6 +37,8 @@ local META = class.CreateTemplate("project")
 	Unfinished = false | Analyzer,
 	-- how much memory there is with nothing to collect in it, which is known once it was collected
 	HeapSize = number,
+	-- the same from before any file was analyzed again
+	FirstHeapSize = false | number,
 }]]
 
 function META.New(config--[[#: Config]])
@@ -53,6 +55,7 @@ function META.New(config--[[#: Config]])
 			Latest = {}--[[# as Map<|string, Analyzer|>]],
 			Unfinished = false--[[# as false | Analyzer]],
 			HeapSize = math.huge--[[# as number]],
+			FirstHeapSize = false--[[# as false | number]],
 		},
 		true
 	)

@@ -335,6 +335,27 @@ test("what a file was analyzed as is let go of when it is analyzed again", funct
 	assert(alive <= 2, alive .. " of 4 are kept")
 end)
 
+test("the project is analyzed anew when what the files were before takes too much memory", function()
+	local helper = analyzed_helper()
+	helper:CollectGarbage()
+	assert(helper.ProjectState == "ready")
+
+	helper:SetConfigFunction(function()
+		return {
+			config_dir = dir .. "/",
+			["get-compiler-config"] = function()
+				return {lsp = {project = {paths.main:sub(#dir + 2)}, max_memory_mb = 1}}
+			end,
+		}
+	end)
+
+	helper:CollectGarbage()
+	assert(helper.ProjectState == "ready", "a project that is big from the start is analyzed over and over")
+	helper.Project.FirstHeapSize = 1
+	helper:CollectGarbage()
+	assert(helper.ProjectState == "wanted", helper.ProjectState)
+end)
+
 test("only what can not be read is said while the project is analyzed", function()
 	local helper = new_helper()
 	helper:RequestProject()
