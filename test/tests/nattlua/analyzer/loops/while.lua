@@ -93,9 +93,9 @@ test("the condition narrows what it checks in the body", function()
 		local x: nil | number
 
 		while x ~= nil do
-			attest.equal(x, _ as number)
+			attest.subset_of(x, _ as number)
 			x = x + 1
-			attest.equal(x, _ as number)
+			attest.subset_of(x, _ as number)
 			attest.equal(x>10, _ as true | false)
 			if x > 10 then break end
 		end
@@ -218,5 +218,39 @@ test("after a while loop with a break nothing is known of its condition", functi
 
 			attest.equal(x, _ as nil | {next = any})
 		end
+	]]
+end)
+
+test("a counter in a loop with a break that might be taken is not what it was the first time around", function()
+	analyze[[
+		local x, y = 0, 0
+
+		while math.random() > 0.5 do
+			if x == 3 then y = 1 end
+
+			x = x + 1
+
+			if x == 5 then break end
+		end
+
+		attest.subset_of(100, x)
+		attest.subset_of(1, y)
+	]]
+end)
+
+test("a loop that is only sometimes over after some times around can go on any number of times", function()
+	analyze[[
+		local x, y = 0, 0
+
+		while y < 5 do
+			if math.random() > 0.5 then
+				x = x + 1
+				y = 0
+			end
+
+			y = y + 1
+		end
+
+		attest.subset_of(100, x)
 	]]
 end)

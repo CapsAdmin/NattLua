@@ -111,3 +111,20 @@ test("after a repeat loop without a break its until condition is true", function
 		end
 	]]
 end)
+
+test("a loop that is only sometimes over after some times around can go on any number of times", function()
+	analyze[[
+		local x, y = 0, 0
+
+		repeat
+			if math.random() > 0.5 then
+				x = x + 1
+				y = 3
+			end
+
+			y = y + 1
+		until y > 5
+
+		attest.subset_of(100, x)
+	]]
+end)

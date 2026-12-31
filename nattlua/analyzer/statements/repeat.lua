@@ -54,9 +54,7 @@ return {
 					control_flow.SetBreakUncertain(self)
 					control_flow.ClearBreak(self)
 
-					if count == 1 and not loop_scope.AnyNumberOfTimes then
 					analyze_next_times(self, statement, loop_scope)
-				end
 
 					if current_environment.IsRuntime(self) then
 						analyzer_state.PushCurrentExpression(self, statement.expression)
@@ -109,9 +107,7 @@ return {
 				-- Mark uncertainty for subsequent analysis
 				control_flow.SetBreakUncertain(self)
 
-				if count == 1 and not loop_scope.AnyNumberOfTimes then
-					analyze_next_times(self, statement, loop_scope)
-				end
+				analyze_next_times(self, statement, loop_scope)
 
 				break
 			end
