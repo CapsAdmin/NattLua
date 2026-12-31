@@ -327,3 +327,20 @@ test("a value that is assigned in the then and in the else of an if in a loop is
 	]=]
 	equal(d.text, "x")
 end)
+
+test("what a loop with a known count adds in a loop that runs any number of times is added any number of times", function()
+	analyze[[
+		local u = _ as function=()>(boolean)
+
+		local x = 0
+		local t = {n = 0}
+		while u() do
+			for i = 1, 2 do
+				x = x + 1
+				t.n = t.n + 1
+			end
+		end
+		attest.equal(x, _ as 0 | number)
+		attest.equal(t.n, _ as number)
+	]]
+end)

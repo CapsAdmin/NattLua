@@ -38,6 +38,35 @@ function analyzer_state.IsInUncertainLoop(self--[[#: Analyzer]], scope--[[#: Lex
 	return loop_scope == scope:GetNearestLoopScope()
 end
 
+-- whether what is made in creation_scope is written any number of times in the scope: the scope is in a loop that is run
+-- any number of times, or in a loop with a known count in such a loop, and is made outside of that loop
+function analyzer_state.IsWrittenAnyNumberOfTimes(
+	self--[[#: Analyzer]],
+	scope--[[#: LexicalScope]],
+	creation_scope--[[#: LexicalScope]]
+)--[[#: boolean]]
+	local loops = self.uncertain_loops
+
+	if #loops == 0 then return false end
+
+	local function_scope = scope:GetNearestFunctionScope()
+	local loop_scope = scope:GetNearestLoopScope()
+
+	while loop_scope:IsLoopScope() and not loop_scope:Contains(creation_scope) do
+		for i = #loops, 1, -1 do
+			if loops[i] == loop_scope then return true end
+		end
+
+		local parent = loop_scope:GetParent()
+
+		if not parent or not function_scope:Contains(parent) then break end
+
+		loop_scope = parent:GetNearestLoopScope()
+	end
+
+	return false
+end
+
 -- false is a loop that runs a known number of times
 function analyzer_state.PushUncertainLoop(self--[[#: Analyzer]], scope--[[#: LexicalScope | false]])
 	table_insert(self.uncertain_loops, scope)

@@ -30,9 +30,7 @@ function mutator_helpers.GetArrayLengthFromTable(self--[[#: Analyzer]], tbl--[[#
 
 	if
 		creation_scope and
-		analyzer_state.IsInUncertainLoop(self, scope) and
-		scope:GetNearestLoopScope().AnyNumberOfTimes and
-		not scope:GetNearestLoopScope():Contains(creation_scope)
+		analyzer_state.IsWrittenAnyNumberOfTimes(self, scope, creation_scope)
 	then
 		local literal_len = len.Type == "number" and len:GetData()
 
@@ -144,24 +142,20 @@ function mutator_helpers.MutateTable(
 	-- like for an upvalue, narrowing is not a write that is done any number of times, it says what the field is there
 	local creation_scope = tbl:GetCreationScope()
 
-	if
-		analyzer_state.IsInUncertainLoop(self, scope) and
-		creation_scope and
-		not from_tracking
-	then
+	if creation_scope and not from_tracking then
 		if
-			(
+			-- a table made in the loop is a new one each time around it
+			analyzer_state.IsWrittenAnyNumberOfTimes(self, scope, creation_scope) and
+			not (
 				val.Type == "number" and
 				(
 					val
 				--[[# as TNumber]]):IsDontWiden()
-			) or
-			-- a table made in the loop is a new one each time around it
-			scope:GetNearestLoopScope():Contains(creation_scope)
+			)
 		then
-			val = val:Copy()
-		else
 			val = val:Widen()
+		elseif analyzer_state.IsInUncertainLoop(self, scope) then
+			val = val:Copy()
 		end
 	end
 
@@ -213,9 +207,15 @@ function mutator_helpers.MutateUpvalue(
 
 	-- what is assigned in a loop that runs any number of times is what it is for all of the times, narrowing is not
 	-- an assignment and says what the value is there
+	local creation_scope = upvalue:GetScope()
+	local any_number_of_times = creation_scope and analyzer_state.IsWrittenAnyNumberOfTimes(self, scope, creation_scope)
+
 	if
-		analyzer_state.IsInUncertainLoop(self, scope) and
-		upvalue:GetScope() and
+		(
+			any_number_of_times or
+			analyzer_state.IsInUncertainLoop(self, scope)
+		) and
+		creation_scope and
 		not from_tracking and
 		not narrowing
 	then
@@ -230,7 +230,7 @@ function mutator_helpers.MutateUpvalue(
 				--[[# as TNumber]]):IsDontWiden()
 			) or
 			-- a variable made in the loop is a new one each time around it
-			scope:GetNearestLoopScope():Contains(upvalue:GetScope())
+			not any_number_of_times
 		then
 			val = val:Copy()
 		else
