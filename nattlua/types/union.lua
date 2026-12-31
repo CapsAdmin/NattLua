@@ -279,6 +279,9 @@ end
 
 local function add_data(self--[[#: TUnion]], data--[[#: List<|TBaseType|>]])
 	local len = #data
+	-- the first value of each type, as many unions can be of values of the same types, like a field that all kinds of a
+	-- class have
+	local by_contract = {}--[[# as Map<|TBaseType, TBaseType|>]]
 
 	for i = 1, len do
 		local v = data[i]
@@ -288,10 +291,14 @@ local function add_data(self--[[#: TUnion]], data--[[#: List<|TBaseType|>]])
 
 			for j = 1, ulen do
 				local w = v.Data[j]
+				local contract = w.Type == "table" and w:GetContract()
+				local first = contract and by_contract[contract]
 
-				if contains_equal(self, w) then goto w_continue end
+				if first and shared.Equal(first, w) or contains_equal(self, w) then goto w_continue end
 
 				add(self, w)
+
+				if contract and not first then by_contract[contract] = w end
 
 				::w_continue::
 			end
