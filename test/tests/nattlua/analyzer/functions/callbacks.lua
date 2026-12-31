@@ -35,7 +35,6 @@ test("untyped parameters of a callback are what the declared callback takes", fu
 	]]
 end)
 
--- TODO: looks off, only x is attested, y is not
 test("a callback can declare the same parameter types as the declared callback", function()
 	analyze[[
 		local function foo(x: function=(number, string)>())
@@ -44,6 +43,7 @@ test("a callback can declare the same parameter types as the declared callback",
 
 		foo(function(x: number, y: string)
 			attest.equal(x, _ as number)
+			attest.equal(y, _ as string)
 		end)
 	]]
 end)
@@ -209,7 +209,6 @@ test("a flag that a given function sets is true or false after the call", functi
 	]]
 end)
 
--- TODO: looks off, s is any, but it can only be nil or a string as make is declared to return a string
 test("an untyped local that is nil is any after a given function assigns the result of a declared function to it", function()
 	analyze[[
 		local type Run = function=(f: function=()>(nil))>(nil)
@@ -480,7 +479,6 @@ test("a function with a boolean parameter can be given to a callback that takes 
 	]]
 end)
 
--- TODO: looks off, the wording of the message is written out instead of with a placeholder like {no_key} or {mismatch}
 test("a callback is what the parameter says it is in every call and not only in the first", function()
 	for _, parameter in ipairs({
 		"function=(number)>(string)",
@@ -490,7 +488,7 @@ test("a callback is what the parameter says it is in every call and not only in 
 		local f = "local function f(cb: " .. parameter .. ") end\n"
 		equal(#diagnose(f .. "f(function(n) return 'x' end)\nf(function(n) return 'y' end)"), 0)
 		local d = diagnose_one(f .. "f(function(n) return 'x' end)\nf(function(n) return 1 end)")
-		equal(d.msg, "return #1: 1 does not match string")
+		equal(d.msg, phrased("return #1: 1 {mismatch} string"))
 		equal(d.text, "1")
 	end
 

@@ -164,6 +164,8 @@ test("a function without a return type can return in a branch and throw at its e
 
 			error("nope")
 		end
+
+		attest.equal(foo(), 1)
 	]]
 end)
 
@@ -182,6 +184,8 @@ test("a function without a return type can return in a branch and call one that 
 
 			throw()
 		end
+
+		attest.equal(foo(), 1)
 	]]
 end)
 
@@ -200,6 +204,8 @@ test("a function that ends with a call that always throws does not miss a return
 
 			throw()
 		end
+
+		attest.equal(foo(), _ as number)
 	]]
 end)
 
@@ -231,6 +237,8 @@ test("a function that throws in a branch and returns after it fits its declared 
 
 			return 1
 		end
+
+		attest.equal(foo(), _ as number)
 	]]
 end)
 
@@ -357,6 +365,8 @@ test("a function from a table that returns two values or throws in a do block fi
 			local f = map[_ as string]
 			if f then
 				local x,y = f()
+				attest.equal(x, "str")
+				attest.equal(y, 1)
 				return x,y
 			end
 			error("lol")

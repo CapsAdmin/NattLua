@@ -47,9 +47,8 @@ test("pairs on a map gives what its keys and values are declared as", function()
 	]]
 end)
 
--- TODO: looks off, it is pending without a reason
 test("ipairs on a list of numbers gives any number", function()
-	pending[[
+	analyze[[
 		local tbl = {1,2,3} as {[number] = number}
 		local key_sum = 0
 		local val_sum = 0
@@ -62,8 +61,8 @@ test("ipairs on a list of numbers gives any number", function()
 			attest.equal(val, _ as number)
 		end
 
-		attest.equal(key_sum, _ as number | 0)
-		attest.equal(val_sum, _ as number | 0)
+		attest.subset_of(_ as 0 | 100, key_sum)
+		attest.subset_of(_ as 0 | 100, val_sum)
 	]]
 end)
 
@@ -140,22 +139,15 @@ test("the body is analyzed twice when it is not known how many times it runs, wi
 	]]
 end)
 
--- TODO: looks off, p is a number, so it is never "n" or "F", the attests on vr never run and vr is never written to
-test("the body is analyzed twice when it is not known how many times it runs, with ipairs", function()
+test("the body is analyzed twice when it is not known how many times it runs, with pairs", function()
 	analyze[[
 		local vr = nil
 		local type i = 1
 
-		for p, v in ipairs(_ as {[number] = number}) do
-			if p == "n" then
-				if i == 1 then
-					attest.equal(vr, _ as nil)
-				elseif i == 2 then
-					attest.equal(vr, _ as "s" | nil)
-				end
-			elseif p == "F" then
-				vr = "s"
-			end
+		for p, v in pairs(_ as {[string] = number}) do
+			if i == 1 then attest.equal(vr, nil) else attest.equal(vr, _ as "s" | nil) end
+
+			if p == "F" then vr = "s" end
 
 			type i = i + 1
 		end
@@ -164,7 +156,6 @@ test("the body is analyzed twice when it is not known how many times it runs, wi
 	]]
 end)
 
--- TODO: looks off, n in known can not be "a" after the loop, as "b" always comes after it, it could be only "b" or "c"
 test("a list that is one of several gives what is in any of them", function()
 	analyze[[
 		local function empty(q: boolean, l: List<|string|>)
@@ -200,12 +191,11 @@ test("each entry of a list whose type says them, up to the first nil", function(
 	]]
 end)
 
--- TODO: looks off, tbl is only declared and never given a value, so at runtime ipairs is given nil and throws
 test("a field that is checked in the loop is narrowed", function()
 	analyze[[
 		local tbl: {[number] = {
 			foo = nil | {[number] = boolean}
-		}}
+		}} = {{foo = {true}}, {}}
 
 		for k,v in ipairs(tbl) do
 			if v.foo then
@@ -281,7 +271,7 @@ test("the keys that are known can be used as strings", function()
 		for k, v in pairs(e) do
 			if k:sub(0, #what) == what then
 				local lol = k:sub(#what + 1)
-				lol:lower()
+				attest.subset_of(lol, _ as "SEQPACKET" | "DCCP")
 			end
 		end
 	]]
@@ -341,7 +331,6 @@ test("every return path of the iterator is nil at the second index", function()
 	]]
 end)
 
--- TODO: looks off, only idx is attested, what child is is not checked
 test("a function that returns the iterator, its state and the first control value gives the loop all three", function()
 	analyze[[
 		local type Block = {[number] = Block | nil}
@@ -362,15 +351,15 @@ test("a function that returns the iterator, its state and the first control valu
 		local function walk(b: Block)
 			for idx, child in children(b) do
 				attest.equal(idx, _ as number)
+				attest.equal(child, _ as Block)
 			end
 		end
 	]]
 end)
 
--- TODO: looks off, a is only declared and never given a value, so at runtime pairs is given nil and throws
 test("what is written in a pairs loop over a table with string keys may not have been written", function()
 	analyze[[
-		local a: {[string] = number}
+		local a: {[string] = number} = {x = 1}
 		local b = true
 
 		for k,v in pairs(a) do
@@ -383,10 +372,9 @@ test("what is written in a pairs loop over a table with string keys may not have
 	]]
 end)
 
--- TODO: looks off, a is only declared and never given a value, so at runtime pairs is given nil and throws
 test("what is written in a pairs loop over a table with a known field is always written", function()
 	analyze[[
-		local a: {foo = number}
+		local a: {foo = number} = {foo = 1}
 		local b = true
 
 		for k,v in pairs(a) do
@@ -465,7 +453,6 @@ test("the keys and values of a known list can be added up in a pairs loop", func
 	]]
 end)
 
--- TODO: looks off, k could be 1 .. inf, which is what the keys of a List are declared as, and not any number
 test("pairs on a List parameter gives any number and string, also when the given list has an item that can be nil", function()
 	analyze[[
 		local function AddSymbols(tbl: List<|string|>)
@@ -480,7 +467,6 @@ test("pairs on a List parameter gives any number and string, also when the given
 	]]
 end)
 
--- TODO: looks off, only the number of diagnostics is checked, and not that one of them is the one in the body
 test("the body of a loop over something that cannot be called is still analyzed", function()
 	local diagnostics = diagnose[[
 		for k, v in 1 do
@@ -488,11 +474,12 @@ test("the body of a loop over something that cannot be called is still analyzed"
 		end
 	]]
 	equal(#diagnostics, 2)
+	local texts = {[diagnostics[1].text] = true, [diagnostics[2].text] = true}
+	equal(texts['"a"'], true)
 end)
 
--- TODO: looks off, it is pending because the loop does not end while analyzing, it stops with too many iterations
 test("next and a table can be given to a for loop without a call of pairs", function()
-	pending[[
+	analyze[[
 		for k,v in next, {1} do
 			attest.equal(k, 1)
 			attest.equal(v, 1)
@@ -506,6 +493,8 @@ test("pairs can go over a parameter that can be nil inside an if on it", functio
 		local function f(t: {x = number} | nil)
 			if t then
 				for k, v in pairs(t) do
+					attest.equal(k, "x")
+					attest.equal(v, _ as number)
 				end
 			end
 		end

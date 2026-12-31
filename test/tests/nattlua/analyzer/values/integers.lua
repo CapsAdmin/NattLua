@@ -76,7 +76,6 @@ test("the bit library works in 64 bits with an integer, and is a function of num
 	]]
 end)
 
--- TODO: looks off, the comment says that x % 0 is the smallest int64 too, but only x / 0 is checked
 test("arithmetic on a range of integers gives the range of the results, or the whole type when one can wrap", function()
 	analyze[[
 		local a = _ as 0LL .. 10LL
@@ -92,6 +91,7 @@ test("arithmetic on a range of integers gives the range of the results, or the w
 		attest.equal(a + (_ as 1 .. 2), _ as 1LL .. 12LL)
 		-- x / 0 and x % 0 are the smallest int64
 		attest.equal(a / (_ as 0LL .. 2LL), _ as 0LL .. 10LL | 0x8000000000000000LL)
+		attest.equal(a % (_ as 0LL .. 2LL), _ as 0LL .. 1LL | 0x8000000000000000LL)
 		attest.equal((_ as 0x7ffffffffffffff0LL .. 0x7fffffffffffffffLL) + 1, _ as int64_t)
 		local u = _ as 0ULL .. 10ULL
 		attest.equal(a + u, _ as 0ULL .. 20ULL)

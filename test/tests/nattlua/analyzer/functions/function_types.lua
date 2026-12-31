@@ -73,7 +73,6 @@ test("the unpacked Parameters of a function type give a function type that is eq
 	]]
 end)
 
--- TODO: looks off, the expected error is only "does not match", which other messages have in them too
 test("a function can not be given to a field whose function type has another type for one of its parameters", function()
 	analyze(
 		[[
@@ -81,18 +80,17 @@ test("a function can not be given to a field whose function type has another typ
 	    local function two(a: number, b: string): number | nil return nil end
 	    local x: {after = function=(number, number, boolean)>(number | nil)} = {after = two}
 	]],
-		"does not match"
+		"field \"after\" {mismatch}"
 	)
 end)
 
--- TODO: looks off, the expected error is only "does not match", which other messages have in them too
 test("a function can not be given to a field whose function type has fewer arguments than it needs", function()
 	analyze(
 		[[
 	    local function two(a: number, b: string): number | nil return nil end
 	    local x: {after = function=(number)>(number | nil)} = {after = two}
 	]],
-		"does not match"
+		"field \"after\" {mismatch}"
 	)
 end)
 
@@ -155,13 +153,12 @@ test("a set of overloads is a function of a type when one of its overloads is", 
 	]]
 end)
 
--- TODO: looks off, the expected error is only "does not match", which other messages have in them too
 test("a set of overloads is not a function of a type when none of its overloads is", function()
 	analyze([[
 		local f = _ as function=(number)>(number) | function=(string)>(string)
 		local function g(cb: function=(boolean)>(number)) end
 		g(f)
-	]], "does not match")
+	]], "argument #1: function=.-{mismatch} function=")
 end)
 
 test("an argument of a function type that is a cast has no name", function()
@@ -181,16 +178,15 @@ test("the argument after one that is a cast in a function type is checked agains
 	)
 end)
 
--- TODO: looks off, the expected errors do not say what does not match
 test("function types with several parameters or returns in parentheses are compared like the ones without", function()
 	for _, signature in ipairs({"number, string", "(number, string)"}) do
 		analyze(
 			"local f: function=()>(" .. signature .. ") = function(): number return 1 end",
-			"does not match"
+			"%(number,%) {mismatch} {any}%(number, string%)"
 		)
 		analyze(
 			"local f: function=(" .. signature .. ")>() = function(x: number, y: boolean) end",
-			"does not match"
+			"%(number, false | true%) {mismatch} {any}%(number, string%)"
 		)
 		analyze("local f: function=()>(" .. signature .. ") = function(): " .. signature .. " return 1, 'x' end")
 		-- a function that takes less ignores the rest
@@ -198,11 +194,10 @@ test("function types with several parameters or returns in parentheses are compa
 	end
 end)
 
--- TODO: looks off, the expected error does not say what does not match
 test("a function that returns more values than the function type has does not match it", function()
 	analyze(
 		"local f: function=()>(number) = function(): (number, string) return 1, 'x' end",
-		"does not match"
+		"%(number, string%){any}{mismatch} %(number,%)"
 	)
 end)
 
@@ -220,7 +215,6 @@ test("untyped parameters of a function in a table are what a function type set o
 	]]
 end)
 
--- TODO: looks off, the function returns nothing where the declared type says that it returns a string, and that is not reported
 test("untyped parameters of a function assigned to a local with a function type are what that type says", function()
 	analyze[[
 		local type signature = function=(string, boolean, number)>(string)
@@ -278,7 +272,6 @@ test("a call of a function type that returns ...Any gives the declared union for
 	]]
 end)
 
--- TODO: looks off, test is nil at the last call, which throws when the code is run, but nothing is reported, and a is not attested
 test("a function can be declared by a local type of its name, and by another one after it is set to nil", function()
 	analyze[[
 		local type test = function=(a: number, b: string)>(1)
@@ -294,6 +287,7 @@ test("a function can be declared by a local type of its name, and by another one
 		local type test = function=(boolean, boolean)>(number)
 
 		local a = test(true, true)
+		attest.equal(a, _ as number)
 	]]
 end)
 
@@ -319,11 +313,8 @@ test("a function without parameters and returns is equal to a function type with
 	]]
 end)
 
--- TODO: looks off, the local a is not used
 test("a call of a function type gives each of the values it is declared to return", function()
 	analyze[[
-		local a: string | number = 1
-
 		local type test = function=(a: number, b: string)>(boolean, number)
 
 		local foo,bar = test(1, "")
@@ -333,7 +324,6 @@ test("a call of a function type gives each of the values it is declared to retur
 	]]
 end)
 
--- TODO: looks off, cos is declared twice with different parameters and never called, so no overloads are checked
 test("a function type in a table type can be called, also one that is added to the table type later", function()
 	analyze[[
 		local type lol = number
@@ -341,13 +331,12 @@ test("a function type in a table type can be called, also one that is added to t
 		local type math = {
 			sin = function=(a: lol, b: string)>(lol),
 			cos = function=(a: string)>(lol),
-			cos = function=(a: number)>(lol),
 		}
 
 		type math.lol = function=()>(lol)
 
 		local a = math.sin(1, "")
-		local b = math.lol() -- support overloads
+		local b = math.lol()
 
 		attest.equal(a, nil as number)
 		attest.equal(b, nil as number)

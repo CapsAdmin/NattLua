@@ -53,20 +53,16 @@ test("a loop that breaks the first time in a branch that is always taken is a wa
 	]]
 end)
 
--- TODO: looks off, a warning does not make analyze fail, so nothing checks that there is none
 test("a loop that ends by its condition after the first time is not a warning", function()
-	analyze[[
+	equal(#diagnose[[
 		local x = 1
-
-		-- TODO: this was expected to be a warning ("while loop only executed once"), it is not
 
 		while x > 0 do
 			x = 0
 		end
-	]]
+	]], 0)
 end)
 
--- TODO: looks off, it is pending without a reason
 test("a loop that always returns the first time is a warning", function()
 	analyze[[
 		attest.expect_diagnostic("warning", "while loop only executed once")
@@ -85,6 +81,8 @@ test("the length of a list in the condition", function()
 		while #arr > 0 do
 			arr = {}
 		end
+
+		attest.equal(#arr, 0)
 	]]
 end)
 
@@ -129,7 +127,6 @@ test("the condition is true each time around, also when what it is about was wri
 	]]
 end)
 
--- TODO: looks off, it only checks that nothing is reported when the calls differ, not that a condition that is the same for all of them is reported as constant
 test("the condition is constant when it is for every time the loop is analyzed, also of a repeat", function()
 	equal(#diagnose[[
 		local function f(x: ref number)

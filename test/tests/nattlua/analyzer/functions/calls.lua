@@ -63,19 +63,17 @@ test("calling a union of functions and a number is an error", function()
 	)
 end)
 
--- TODO: looks off, it is pending without a reason, and luajit gives another error, attempt to compare nil with number
-test("pcall of a function that throws returns false and the error", function()
-	pending("pcall", function()
-		analyze[[
-	        local ok, err = pcall(function()
-	            local a, b = 10.5, nil
-	            return a < b
-	        end)
+test("an operation that is not valid in a function given to pcall is reported, and pcall gives false and a message", function()
+	local d = diagnose_one[[
+		local ok, err = pcall(function()
+			local a, b = 10.5, nil
+			return a < b
+		end)
 
-	        attest.equal(ok, _ as false)
-	        attest.equal(err, _ as "not a valid binary operation")
-	    ]]
-	end)
+		attest.equal(ok, false)
+		attest.equal(type(err), "string")
+	]]
+	equal(d.msg, "10.5 < nil is not a valid binary operation")
 end)
 
 -- TODO: looks off, nothing is attested, it only checks that nothing is reported
@@ -114,10 +112,10 @@ test("the last argument of a function type can be left out when it can be nil", 
 	]]
 end)
 
--- TODO: looks off, the attest is on what foo returns, which is a string whatever it is given
 test("a list item that is asserted can be given to a string parameter", function()
 	analyze[[
 		local foo = function(s: string)
+			attest.equal(s, _ as string)
 			return "code" as string
 		end
 
@@ -156,14 +154,13 @@ test("a list with a number in it can not be given to a parameter that is a list 
 	)
 end)
 
--- TODO: looks off, the expected error is only "does not match", which other messages have in them too
 test("a call with an argument of the wrong type still gives the declared return type", function()
 	analyze[[
 		local function foo(n: number): string
 			return "hello"
 		end
 
-		attest.expect_diagnostic<|"error", "{mismatch}"|>
+		attest.expect_diagnostic<|"error", "\"hello\" {mismatch} number"|>
 		local x = foo("hello")
 		attest.equal(x, _ as string)
 	]]
@@ -182,10 +179,10 @@ test("calling what a table has at a key that is any string is an error, as it ca
 	)
 end)
 
--- TODO: looks off, what the call returns is not checked
 test("an or of two functions can be called directly", function()
 	analyze[[
-		(math.floor or math.ceil)(_ as number)
+		local x = (math.floor or math.ceil)(_ as number)
+		attest.equal(x, _ as number)
 	]]
 end)
 
@@ -231,12 +228,11 @@ test("a function that was analyzed already still checks what it is given", funct
 	]]
 end)
 
--- TODO: looks off, the expected error is only "does not match", which other messages have in them too
 test("a field of a table argument is still checked in the calls after the first", function()
 	analyze[[
 		local function F(o: {foo = number}) end
 		F({foo = 1})
-		attest.expect_diagnostic("error", "{mismatch}")
+		attest.expect_diagnostic("error", "\"bad\" {mismatch} number")
 		F({foo = "bad"})
 	]]
 end)
@@ -274,7 +270,6 @@ test("arguments can be left out when their parameters can be nil", function()
     ]]
 end)
 
--- TODO: looks off, the pattern expected for bar matches any mismatch, it does not say that nil is given for a number
 test("leaving out an argument is an error when its parameter can not be nil", function()
 	local analyzer = analyze[[
         local function foo(a: number, b: number)
@@ -285,14 +280,15 @@ test("leaving out an argument is an error when its parameter can not be nil", fu
         attest.expect_diagnostic("error", "nil {mismatch} number")
         foo(1)
 
-        -- TODO: a second call of foo with the wrong arguments is not reported, only the first one is
+        -- every call is reported
+        attest.expect_diagnostic("error", "argument #2")
+        foo(2)
 
         local function bar(a: number, b: number)
             return a, b
         end
 
-        -- Example of using a pattern
-        attest.expect_diagnostic("error", "{any}{mismatch}{any}")
+        attest.expect_diagnostic("error", "nil{any}{mismatch}{any}ber")
         bar(1)
     ]]
 end)
@@ -307,7 +303,6 @@ test("an argument can be left out when its parameter is any", function()
     ]]
 end)
 
--- TODO: looks off, tbl is only a type, so at runtime it is nil and writing foo to it would throw
 test("an argument that is not a key of the table in keysof is an error", function()
 	analyze(
 		[[

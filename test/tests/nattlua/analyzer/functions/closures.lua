@@ -65,7 +65,6 @@ test("a function still sees the outer variables after a call of a value that can
 	]]
 end)
 
--- TODO: looks off, analyze has already analyzed the functions that nothing calls, so the call of AnalyzeUnreachableCode after it does nothing
 test("a function that nothing calls and the function inside of it are each analyzed once", function()
 	local a = analyze[[
 	    local type i = 0
@@ -76,7 +75,6 @@ test("a function that nothing calls and the function inside of it are each analy
 	        end
 	    end
 	]]
-	require("nattlua.analyzer.base.analysis").AnalyzeUnreachableCode(a)
 	local i = variables.GetLocalOrGlobalValue(a, LString("i"))
 	equal(i:GetData(), 2)
 end)
@@ -158,7 +156,6 @@ test("a list made of closures that share a table and a counter has every value t
 	]]
 end)
 
--- TODO: looks off, the check that z1() is still 1 is commented out, but it passes
 test("the function that the last call made sees the parameter of that call", function()
 	analyze[[
 		local z1, z2
@@ -171,7 +168,7 @@ test("the function that the last call made sees the parameter of that call", fun
 		test(1)
 		test(2)
 
-		--attest.equal(z1(), 1)
+		attest.equal(z1(), 1)
 		attest.equal(z2(), 2)
 	]]
 end)

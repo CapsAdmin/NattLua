@@ -142,7 +142,6 @@ test("a function with typed arguments and no return type that calls itself does 
 	]]
 end)
 
--- TODO: looks off, count is how many times the body is analyzed, at runtime it is the number of nodes that are walked
 test("a call of itself that is given no more than the call being analyzed is not analyzed again", function()
 	analyze[[
 		-- a call that gives a function no more than a call of it that is being analyzed was given is not analyzed again,

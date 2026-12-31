@@ -1,4 +1,3 @@
--- TODO: looks off, nothing is ever put in pool, so at runtime tk is nil and tk.foo throws
 test("return_type of a ref parameter gives the declared type that the given function returns", function()
 	analyze[[
 		local type Type = "foo" | "bar"
@@ -357,12 +356,9 @@ test("a type function called at runtime can give its ... on to another type func
 	]]
 end)
 
--- TODO: looks off, the local type a is not used
 test("an analyzer function that returns the types string and number gives any string and any number", function()
 	analyze[[
 		local a: string = "1"
-		local type a = string | number | (boolean | string)
-
 		local type type_func = analyzer function(a: any,b: any,c: any) return types.String(), types.Number() end
 		local a, b = type_func(a,2,3)
 		attest.equal(a, _ as string)

@@ -256,12 +256,12 @@ test("the values of a call that gives one of several tuples start where the call
 	]]
 end)
 
--- TODO: looks off, a and b are only compared with each other, not with a type
 test("two calls of a method of any or a table give the same type", function()
 	analyze[[
 		local function f(m: any | {F = function=(number)>(string)})
 			local a, b = m.F(1), m.F(2)
-			attest.equal(a, b)
+			attest.equal(a, _ as any | string)
+			attest.equal(b, _ as any | string)
 		end
 	]]
 end)

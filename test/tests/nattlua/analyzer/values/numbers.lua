@@ -20,18 +20,6 @@ test("nan is not equal to itself and inf is", function()
 	]])
 end)
 
--- TODO: looks off, it is disabled without a reason, though 14 is what the divisions give
-test("integer division of literals rounds down at each step", function()
-	if false then
-		analyze[[
-	        local foo = ((500 // 2) + 3) // 2 // 3 // 3
-	        local bar = 5
-	        attest.equal(foo, 14)
-	        attest.equal(bar, 5)
-	    ]]
-	end
-end)
-
 test("every digit of a literal counts, so 0.1 + 0.2 is not 0.3", function()
 	analyze[[
 		local a = 0.1 + 0.2

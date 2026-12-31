@@ -452,7 +452,6 @@ test("a loop up to the number of values in ... has its body analyzed when nothin
 	)
 end)
 
--- TODO: looks off, the result could be 1, 2, 3 or nil instead of any, as all the values are known
 test("select with an index that is any number gives any", function()
 	analyze[[
 		local function f(index: number)

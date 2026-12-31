@@ -1,41 +1,41 @@
 local LString = require("nattlua.types.string").LString
 local variables = require("nattlua.analyzer.base.variables")
 
--- TODO: looks off, that the range ends at 10 is not checked, only that it has an upper end
 test("5 fits the range 1..10 and 15 does not", function()
-	assert(
-		variables.FindLocalUpvalue(analyze("local a: 1 .. 10 = 5"), LString("a")):GetDeclaredContract():GetMax()
+	equal(
+		variables.FindLocalUpvalue(analyze("local a: 1 .. 10 = 5"), LString("a")):GetDeclaredContract():GetMax(),
+		10
 	)
 	analyze("local a: 1 .. 10 = 15", "15 {mismatch} 1..10")
 end)
 
--- TODO: looks off, that the range ends at inf is not checked, only that it has an upper end
 test("5 fits the range 1..inf and -15 does not", function()
-	assert(
-		variables.FindLocalUpvalue(analyze("local a: 1 .. inf = 5"), LString("a")):GetDeclaredContract():GetMax()
+	equal(
+		variables.FindLocalUpvalue(analyze("local a: 1 .. inf = 5"), LString("a")):GetDeclaredContract():GetMax(),
+		math.huge
 	)
 	analyze("local a: 1 .. inf = -15", "-15 {mismatch} 1..inf")
 end)
 
--- TODO: looks off, that the range ends at 0 is not checked, only that it has an upper end
 test("-5 fits the range -inf..0 and 15 does not", function()
-	assert(
-		variables.FindLocalUpvalue(analyze("local a: -inf .. 0 = -5"), LString("a")):GetDeclaredContract():GetMax()
+	equal(
+		variables.FindLocalUpvalue(analyze("local a: -inf .. 0 = -5"), LString("a")):GetDeclaredContract():GetMax(),
+		0
 	)
 	analyze("local a: -inf .. 0 = 15", "15 {mismatch} %-inf..0")
 end)
 
--- TODO: looks off, that the range ends at inf is not checked, only that it has an upper end
 test("nan does not fit the range -inf..inf", function()
-	assert(
-		variables.FindLocalUpvalue(analyze("local a: -inf .. inf = -5"), LString("a")):GetDeclaredContract():GetMax()
+	equal(
+		variables.FindLocalUpvalue(analyze("local a: -inf .. inf = -5"), LString("a")):GetDeclaredContract():GetMax(),
+		math.huge
 	)
 	analyze("local a: -inf .. inf = 0/0", "nan {mismatch} %-inf..inf")
 end)
 
--- TODO: looks off, what is in the union is not checked, only that the declared type is one
 test("nan fits -inf..inf or nan, which is a union", function()
-	assert(variables.FindLocalUpvalue(analyze("local a: -inf .. inf | nan = 0/0"), LString("a")):GetDeclaredContract().Type == "union")
+	local contract = variables.FindLocalUpvalue(analyze("local a: -inf .. inf | nan = 0/0"), LString("a")):GetDeclaredContract()
+	equal(tostring(contract), "-inf..inf | nan")
 end)
 
 test("a local declared as a range has the range as its type in the typesystem, not the literal it is given", function()
@@ -52,7 +52,6 @@ test("a literal plus a range moves both ends of the range", function()
 	]]
 end)
 
--- TODO: looks off, a length is a whole number, so the remainder is 0, 1 or 2 and the result can not be above 3
 test("the length of a string % 3 + 1 is a range from 1 to 4", function()
 	analyze[[
 		local data = _ as string
@@ -78,7 +77,6 @@ test("minus a range from 0 to inf is the range from -inf to 0", function()
 	]]
 end)
 
--- TODO: looks off, the remainder is nan or from 0 to below 64, which is less than any number
 test("% on a range that is open below is any number, as -inf % 64 is nan", function()
 	analyze[[
 		local function f(decimal: number)
@@ -120,7 +118,6 @@ test("a range that ends at inf times 0 can be nan, but a length is never inf", f
 	]]
 end)
 
--- TODO: looks off, y % 64 is always below 64, a ~ a is always 0 as both sides are the same variable, and the bitwise or with 8 is never below 8
 test("^, %, xor and or on a range give a range that has every result, though they are not monotonic", function()
 	analyze[[
 		local x = _ as -2 .. 2
@@ -143,9 +140,8 @@ test("0<..<5 is a range without its ends, and an end is written with the digits 
 	]]
 end)
 
--- TODO: looks off, the expected error only says that something does not match, not what
 test("0 does not fit the range 0<..1, which is without its start", function()
-	analyze([[local x: 0<..1 = 0]], "{mismatch}")
+	analyze([[local x: 0<..1 = 0]], "0 {mismatch} 0<..1")
 end)
 
 test("a range from 1 to below 1 has no numbers in it and is an error", function()

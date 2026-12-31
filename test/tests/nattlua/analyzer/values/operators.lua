@@ -63,12 +63,11 @@ test("x++ is x + 1 and not x + x", function()
 	]]
 end)
 
--- TODO: looks off, 2 * 2 and 2 + 2 are both 4, so it can not tell which operator was used
 test("x *= 2 assigns the product to a variable", function()
 	analyze[[
-		local x = 2
-		x *= 2
-		attest.equal(x, 4)
+		local x = 3
+		x *= 4
+		attest.equal(x, 12)
 	]]
 end)
 
@@ -89,9 +88,10 @@ test("t.inner.value -= 25 assigns the difference to a field of a table in a tabl
 end)
 
 -- an operation that is not valid is reported at what is assigned
--- TODO: looks off, the comment says where the error is reported, but the position is not checked
 test("a compound assignment to a local that is not a valid operation is reported", function()
-	analyze("local a = 1 a += {}", "1 %+ { } is not a valid binary operation")
+	local d = diagnose_one("local a = 1 a += {}")
+	equal(d.msg:find("1 + { } is not a valid binary operation", nil, true) ~= nil, true)
+	equal(d.text, "a")
 end)
 
 test("a compound assignment to a global that is not a valid operation is reported", function()
@@ -102,13 +102,12 @@ test("a compound assignment to an element of a list in a field that is not a val
 	analyze("local t = {a = {1}} local i = 1 t.a[i] += {}", "1 %+ { } is not a valid binary operation")
 end)
 
--- TODO: looks off, the expected error is only two letters, which many other errors have in them too
 test("a compound assignment calls the metamethod of its operator, and the error that it throws is reported", function()
 	analyze([[
-		local mt = {__add = function(a: any, b: any) error("no", 2) end}
+		local mt = {__add = function(a: any, b: any) error("can not add", 2) end}
 		local a = setmetatable({}, mt)
 		a += 1
-	]], "no")
+	]], "can not add")
 end)
 
 test("- of two literals is their difference", function()

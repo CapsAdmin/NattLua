@@ -103,16 +103,13 @@ test("a function with typed parameters and no return type has the inferred numbe
 	]]
 end)
 
--- TODO: looks off, the comments say that val is "" or 1, but the attest expects only 1
 test("an earlier return in an uncertain branch is not in what a function called after it returns", function()
 	analyze[[
 		local a = function()
 			if Any() then
-				-- the return value here sneaks into val
 				return ""
 			end
 
-			-- val is "" | 1
 			local val = (function() return 1 end)()
 
 			attest.equal(val, 1)
@@ -268,7 +265,6 @@ test("a call of a function type that returns two unions gives each of them", fun
 	]]
 end)
 
--- TODO: looks off, what is attested are only the declared return types, so a wrong value of the right type would not be noticed
 test("a call that is not the last value returned gives its first value, and ... too", function()
 	analyze[[
 		local function two(): string | nil, number | nil

@@ -19,7 +19,6 @@ test(".. of two tuple types is a tuple with the values of both", function()
 end)
 
 -- test for most edge cases regarding the tuple unpack mess
--- TODO: looks off, many unrelated checks in one test, func is never used, and the comments in a say that the returned string sneaks into val while val is attested to be only 1
 test("calls, returns and ... used in many ways in one program give their values and not tuples", function()
 	analyze[[
 		local function test() return function(num: ref number) return 1336 + num end end
@@ -52,14 +51,6 @@ test("calls, returns and ... used in many ways in one program give their values 
 
 		attest.equal<|x, 1 | nil|>
 
-		local function func(): number, number
-			if math.random() > 0.5 then
-				return 1, 2
-			end
-
-			return 3, 2
-		end
-
 		local function foo()
 			return 2,true, 1
 		end
@@ -81,11 +72,9 @@ test("calls, returns and ... used in many ways in one program give their values 
 
 		local a = function()
 			if math.random() > 0.5 then
-				-- the return value here sneaks into val
 				return ""
 			end
 
-			-- val is "" | 1
 			local val = (function() return 1 end)()
 
 			attest.equal(val, 1)
@@ -182,7 +171,6 @@ test("argument_type and return_type give the declared parameters and return valu
 	]]
 end)
 
--- TODO: looks off, what read(path).a gives is not checked, only that nothing is reported for it
 test("indexing a call whose returns have different lengths indexes its first value, an error when that can be nil", function()
 	analyze[[
         local function dec(str)
@@ -197,6 +185,9 @@ test("indexing a call whose returns have different lengths indexes its first val
         local function get(path)
             return read(path).a
         end
+
+        attest.equal(get(), 1)
+        attest.equal(get("x"), 2)
     ]]
 	analyze(
 		[[

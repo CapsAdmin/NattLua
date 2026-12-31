@@ -234,7 +234,6 @@ test("an untyped parameter of a function that nothing calls is a warning", funct
     ]]
 end)
 
--- TODO: looks off, tbl is only a type, so at runtime it is nil and both writing foo and calling test would throw
 test("a ref parameter that is a key of a table stays literal, so indexing the table with it gives that field", function()
 	analyze[[
 		local type tbl = {}
@@ -320,7 +319,6 @@ test("parameters declared as any are any without ref in the signature of a funct
 	]]
 end)
 
--- TODO: looks off, the parameter is any, which everything is a subset of, so the assert can not fail whatever the calls were given
 test("the untyped parameter in a signature allows what the function was called with", function()
 	analyze[[
 		local function test(a, b)

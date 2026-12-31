@@ -20,7 +20,7 @@ end)
 test("an assert of a literal that can be nil is not reported", function()
 	analyze[[
 		local a = assert(_ as 1 | nil)
-		--attest.equal(a, 1)
+		attest.equal(a, 1)
 	]]
 end)
 

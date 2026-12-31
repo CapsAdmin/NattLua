@@ -167,7 +167,6 @@ test("a variable is what it was given before the break after the loop", function
 	]]
 end)
 
--- TODO: looks off, the break in g can never happen, m.T is "table" where it is compared with "foo", so g only checks a loop without a break
 test("what is known after an if that broke out of the loop is not known after the loop", function()
 	analyze[[
 		local function f(list: List<|{T = string, x = string | nil}|>)
@@ -185,7 +184,7 @@ test("what is known after an if that broke out of the loop is not known after th
 			for _, m in ipairs(list) do
 				if m.T == "table" then
 					kv = m.x
-					if m.T == "foo" then break end
+					if m.x == "foo" then break end
 				end
 			end
 			attest.equal(kv, _ as 1 | nil | string)
@@ -258,10 +257,9 @@ test("a break is done with when its loop is left", function()
 	end
 end)
 
--- TODO: looks off, cond is only declared and never given a value, so at runtime calling it in the first loop throws
 test("a loop after one with breaks is not left by them", function()
 	analyze[[
-		local cond: function=()>(boolean)
+		local cond = function() return math.random() > 0.5 end
 
 		for i = 1, 5 do
 			if cond() then break end
@@ -306,7 +304,6 @@ test("a loop that may have broken out does not make the loops of a function call
 	]]
 end)
 
--- TODO: looks off, the attest passes for any number and nothing checks that it runs, if the break was hidden the code after the loop would be skipped without a report
 test("a loop in the body after a break that may happen does not hide that break from the loop it is in", function()
 	local error_handling = require("nattlua.analyzer.base.error_handling")
 
@@ -326,7 +323,9 @@ test("a loop in the body after a break that may happen does not hide that break 
                     i = i + 1
                 end
 
-                attest.subset_of(i, _ as number)
+                attest.subset_of(_ as 1 | 100, i)
+                attest.expect_diagnostic("error", "{mismatch}")
+                local reached: string = i
             end
         ]])
 		local diagnostics = error_handling.GetDiagnostics(analyzer)
@@ -348,7 +347,6 @@ test("what is written before a break the first time around a loop with a step is
 	]]
 end)
 
--- TODO: looks off, a is always 7777 after the loop, and 1337 or 7777 would be more precise than any number
 test("a variable that is the limit of a loop and is written before a break in it is its first value or any number", function()
 	analyze[[
 		local a = 1337

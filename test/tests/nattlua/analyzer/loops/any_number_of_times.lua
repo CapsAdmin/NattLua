@@ -182,7 +182,6 @@ test("a table that is made in the loop has the fields it is made with after it",
 	]]
 end)
 
--- TODO: looks off, t.x could be nil or 1 instead of nil or any number, the loop writes nothing to it but the constant 1
 test("a table that is made before the loop might not have what the loop writes to it", function()
 	analyze[[
 		local function f()
@@ -308,8 +307,22 @@ test("a value that is only assigned in the else of an if in a loop is not the on
 	equal(#diagnostics, 0)
 end)
 
--- TODO: looks off, what x is after the loop is not checked, only that it does not fit 0
 test("a value that is assigned in the then and in the else of an if in a loop is not only what it was before the loop", function()
+	analyze[[
+		local function f(items: List<|number|>, c: boolean)
+			local x = 0
+
+			for _, item in ipairs(items) do
+				if c then
+					x = 1
+				else
+					x = 2
+				end
+			end
+
+			attest.subset_of(_ as 0 | 1 | 2, x)
+		end
+	]]
 	local d = diagnose_one[=[
 		local function f(items: List<|number|>, c: boolean)
 			local x = 0

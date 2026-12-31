@@ -52,23 +52,13 @@ test("a step is not an error", function()
 	]]
 end)
 
--- TODO: looks off, the attest on i never runs, check is only set to true at the end of the last time around, and i would be one number there and not all of them
 test("what is made outside of the loop is the same each time around", function()
 	analyze[[
 		local string_byte = string.byte
 		local x = 0
-		local check = false
 		for i = 1, 10 do
 			x = x + i
 			attest.equal(string_byte, string.byte)
-
-			if check then
-				attest.equal(i, _ as 1 | 10 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9)
-			end
-
-			if i == 10 then
-				check = true
-			end
 		end
 		attest.equal(x,55)
 	]]
@@ -93,7 +83,6 @@ test("a value that can be nil is checked in each time around", function()
 	]]
 end)
 
--- TODO: looks off, a could be 0 or 1 instead of any number, the loop writes nothing to it but the constant 1
 test("a loop up to a number that is not known might not run", function()
 	analyze[[
 		--for i = 1, number is an uncertain scope
@@ -129,7 +118,6 @@ test("what the loop counts with is not a counter", function()
 	]]
 end)
 
--- TODO: looks off, a and b are 1 at runtime, and could be 0 or 1 instead of any number, as nothing but the constant 1 is written to them
 test("conditions on the loop variable of a long loop are not known, whichever side it is on", function()
 	analyze[[
 		local a, b = 0, 0
@@ -158,7 +146,6 @@ test("a list that is written with the loop variable has a value of any time arou
 	]]
 end)
 
--- TODO: looks off, tbl[20] can not be true, true is only written to tbl[50], and at runtime it is 2000
 test("a list that is written in a long loop and then at a known index can have either", function()
 	analyze[[
 		local tbl = {}
@@ -170,14 +157,14 @@ test("a list that is written in a long loop and then at a known index can have e
 	]]
 end)
 
--- TODO: looks off, 2 | 3 is the number 3 in runtime code and not a union. With _ as 2 | 3 the analyzer also gives 3, but it can be nil
 test("a limit that is one of several numbers writes up to the highest", function()
 	analyze[[
 		local tbl = {}
-		for i = 1, 2 | 3 do
+		for i = 1, _ as 2 | 3 do
 			tbl[i] = i
 		end
-		attest.equal(tbl[3], 3)
+		attest.equal(tbl[2], 2)
+		attest.equal(tbl[3], _ as 3 | nil)
 	]]
 end)
 
@@ -227,27 +214,6 @@ test("a variable that a branch assigns more times than are followed one by one c
 	]]
 end)
 
--- TODO: looks off, it never runs, it is disabled with if false without a reason
-test("the code that is emitted has the types of each time around", function()
-	if false then
-		local code = analyze([[
-	        local x
-	        for i = 1, 2 do -- i should be 1 | 2
-	            x = i == 1 -- x should be true | false
-	            local a = x -- x should be true | false 
-	            -- because from the users point of view x is both x = 1 == 1 and x = 2 == 1 at the same time
-	        end
-	        -- x should be false, because i == 2 is the last statement
-	        local b = x
-	    ]]):Emit({type_annotations = true})
-		assert(code:find("i--[[#:1 | 2]] = 1", nil, true) ~= nil)
-		-- if the union sorting algorithm changes, we probably need to change this
-		assert(code:find("local a--[[#:false | true]] = x", nil, true) ~= nil)
-		assert(code:find("local b--[[#:false]] = x", nil, true) ~= nil)
-	end
-end)
-
--- TODO: looks off, test(20) is always true at runtime, as 5 is reached first
 test("returns under conditions on the counter of a loop to a known limit are all possible results", function()
 	analyze[[
 		local function test(max)
@@ -342,8 +308,15 @@ test("a step that is any is not an error", function()
 	equal(#diagnostics, 0)
 end)
 
--- TODO: looks off, that the loop variable is a number is not checked, it could be any and still fit n
 test("a loop with a limit that is not a number still has a variable that is a number", function()
+	analyze[[
+		attest.expect_diagnostic("error", "limit must be a number")
+
+		for i = 1, "x" do
+			attest.subset_of(i, _ as number)
+			attest.superset_of(_ as any, i)
+		end
+	]]
 	local d = diagnose_one[[
 		for i = 1, "x" do
 			local n: number = i

@@ -476,7 +476,6 @@ test("a narrowed field can be nil again after a call that sets it to nil", funct
 	]]
 end)
 
--- TODO: looks off, i is never given a value, so haystack[i] is haystack[nil] at runtime
 test("a typed parameter keeps its contract when its items are given to calls, the table of the caller gets none", function()
 	analyze[[
 		local function IREqual(IR1: {number, number})
@@ -485,7 +484,7 @@ test("a typed parameter keeps its contract when its items are given to calls, th
 
 		local function replaceIRs(haystack: {[number] = {number, number}})
 			§ assert(env.runtime.haystack:GetViewOf() and env.runtime.haystack:GetContract())
-			local i: number
+			local i = 1
 			IREqual(haystack[i])
 			§ assert(env.runtime.haystack:GetViewOf() and env.runtime.haystack:GetContract())
 			IREqual(haystack[i])
@@ -600,7 +599,6 @@ test("a table that is given to a function with a map parameter in a loop may hav
 	)
 end)
 
--- TODO: looks off, the last attest reads the field in the typesystem, which gives the declared number whatever the function writes, so it can not fail
 test("a write through ref is the literal that was written, a field of a table with a declared type is still all of it", function()
 	analyze[[
 		local type Shape = {
@@ -621,7 +619,7 @@ test("a write through ref is the literal that was written, a field of a table wi
 
 		local tbl: Shape = {Foo = 1}
 		mutate(tbl)
-		attest.superset_of<|tbl.Foo, number|>
+		attest.equal(tbl.Foo, _ as number)
 	]]
 end)
 
@@ -646,5 +644,7 @@ test("a function that writes to its untyped argument in a loop can be called wit
 		end
 		local tbl = {}
 		fill(tbl)
+		attest.equal(#tbl, 10)
+		attest.equal(tbl[10], 10)
 	]]
 end)

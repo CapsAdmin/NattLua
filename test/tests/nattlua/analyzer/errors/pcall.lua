@@ -59,7 +59,6 @@ test("xpcall of a function that throws gives false and what the handler returns,
 	]]
 end)
 
--- TODO: looks off, the handler of the xpcall always returns "x", but res is any string when ok is false
 test("a function that calls one that can throw can throw too, in a pcall and in an xpcall", function()
 	analyze[[
 		local function can_fail(): number
@@ -218,9 +217,7 @@ test("pcall and xpcall of a function with several signatures use the one that ta
 	]]
 end)
 
--- TODO: looks off, an attest that fails is not noticed, as TEST_DISABLE_ERROR_PRINT also keeps errors from failing the test, and in LuaJIT the message of error("LOL") starts with the file and line. They hold without it too
 test("pcall gives false and the message of a function that throws, and true and the value of one that returns", function()
-	_G.TEST_DISABLE_ERROR_PRINT = true
 	analyze[[
         local function test(x)
             error("LOL")
@@ -238,12 +235,9 @@ test("pcall gives false and the message of a function that throws, and true and 
         attest.equal<|ok, true|>
         attest.equal<|err, "foo"|>
     ]]
-	_G.TEST_DISABLE_ERROR_PRINT = false
 end)
 
--- TODO: looks off, an attest that fails is not noticed, as TEST_DISABLE_ERROR_PRINT also keeps errors from failing the test. They hold without it too
 test("pcall gives false for a require that fails, and false and the message for an assert that fails", function()
-	_G.TEST_DISABLE_ERROR_PRINT = true
 	analyze[[
         local ok, test = pcall(require, "lol")
         if not ok then
@@ -259,17 +253,14 @@ test("pcall gives false for a require that fails, and false and the message for 
         attest.equal(ok, false)
         attest.equal(err, "LOL")
     ]]
-	_G.TEST_DISABLE_ERROR_PRINT = false
 end)
 
--- TODO: looks off, the message is only checked when err is a string, and nothing checks that it is one
 test("pcall of a require that does not find the module gives false and a message with not found in it", function()
 	analyze[[
 		local ok, err = pcall(require, "foo")
 		attest.equal(ok, false)
-		if type(err) == "string" then
-			attest.equal(not not err:find("not found"), true)
-		end
+		attest.equal(type(err), "string")
+		attest.equal(not not err:find("not found"), true)
 	]]
 end)
 

@@ -175,25 +175,23 @@ test("a type parameter with a constraint is what the call gives and not the cons
 	]]
 end)
 
--- TODO: looks off, the expected error does not say which key is missing, it should name area
 test("an inferred type that lacks a field of the constraint is an error", function()
 	analyze(
 		[[
 	    local function largest<|S: {area = number}|>(s: S): S return s end
 	    largest(_ as {r = number})
 	]],
-		"{no_key}"
+		"{no_key} \"area\""
 	)
 end)
 
--- TODO: looks off, the expected error does not say which key is missing, it should name area
 test("a type argument that lacks a field of the constraint is an error", function()
 	analyze(
 		[[
 	    local function largest<|S: {area = number}|>(s: S): S return s end
 	    largest<|{r = number}|>(_ as {r = number})
 	]],
-		"{no_key}"
+		"{no_key} \"area\""
 	)
 end)
 
@@ -263,7 +261,6 @@ test("the body can not read a field that the constraint does not have, also when
 	)
 end)
 
--- TODO: looks off, the expected error only says which return value it is, not what does not match
 test("returning a new table that only fits the constraint is an error when the return type is the type parameter", function()
 	analyze(
 		[[
@@ -271,7 +268,7 @@ test("returning a new table that only fits the constraint is an error when the r
 	    local function a_type<|T: Type|>(t: T): T return {typename = "a", typeid = 1} end
 	    a_type({typename = "x", typeid = 1, args = {}})
 	]],
-		"return #1"
+		"return #1: {any}{mismatch}{any}field \"typename\" is \"a\""
 	)
 end)
 
@@ -369,7 +366,6 @@ test("a type parameter that is returned twice is what the argument is in both va
 	]]
 end)
 
--- TODO: looks off, err is never called
 test("a generic function can take a type function of its type parameters and return only one of them", function()
 	analyze[[
 		local type function Wrapper<|T: any, E: any|>
@@ -400,6 +396,8 @@ test("a generic function can take a type function of its type parameters and ret
 		local r = ok<|number|>(42)
 		local val = unwrap<|number, any|>(r)
 		attest.equal(val, _ as number)
+		local e = err<|string|>("bad")
+		attest.equal(e.ok, _ as boolean)
 	]]
 end)
 

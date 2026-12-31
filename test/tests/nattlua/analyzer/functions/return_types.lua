@@ -74,7 +74,6 @@ test("what is written to a field of a returned table is checked against the decl
 	)
 end)
 
--- TODO: looks off, the expected error is only "y", which other messages have in them too
 test("a key that the declared return type does not have can not be written to the returned table", function()
 	analyze(
 		[[
@@ -84,7 +83,7 @@ test("a key that the declared return type does not have can not be written to th
 	    local t = new()
 	    t.y = true
 	]],
-		"y"
+		"{no_key} \"y\""
 	)
 end)
 
@@ -145,7 +144,6 @@ test("returning values that are none of the tuples in a declared union of tuples
 	)
 end)
 
--- TODO: looks off, the expected error is only the line of code, so any error on that line matches
 test("a second value that does not match in a return in a branch is an error at that return", function()
 	analyze(
 		[[
@@ -157,7 +155,7 @@ test("a second value that does not match in a return in a branch is an error at 
 	        return 1,2
 	    end
 	]],
-		"return 1, \"\" %-%- HERE"
+		"return #2: \"\" {mismatch} number"
 	)
 end)
 
@@ -207,7 +205,6 @@ test("each return can match another tuple of a return type that is a union of tu
 	]]
 end)
 
--- TODO: looks off, err and num are not checked
 test("a return type can be a union of a value and a tuple", function()
 	analyze[[
 		local function func(x: number): true | (nil, string, number)
@@ -218,18 +215,19 @@ test("a return type can be a union of a value and a tuple", function()
 
 		local ok, err, num = func(1)
 		attest.equal(ok, _ as true | nil)
+		attest.equal(err, _ as string | nil)
+		attest.equal(num, _ as number | nil)
 	]]
 end)
 
--- TODO: looks off, the expected error is only a comment in the code, so any error on that line matches
 test("a value that does not match the tuple in a union of a value and a tuple is an error", function()
 	analyze(
 		[[
 	    local function func(x: number): true | (nil, string, number)
-	        return nil, 1, 1 -- HERE
+	        return nil, 1, 1
 	    end
 	]],
-		"HERE"
+		"%(nil, 1, 1%) {mismatch} %(nil, string, number%) | true"
 	)
 end)
 
@@ -244,7 +242,6 @@ test("a returned value that can be nil is checked for what else it can be", func
 	)
 end)
 
--- TODO: looks off, the expected error does not say what does not match
 test("a returned table that can be nil is checked against the table it is declared as", function()
 	analyze(
 		[[
@@ -255,7 +252,7 @@ test("a returned table that can be nil is checked against the table it is declar
 	        return x
 	    end
 	]],
-		"does not match"
+		"return #1: nil | {any} {mismatch} nil | "
 	)
 end)
 

@@ -83,7 +83,7 @@ end)
 test("a union of any and a function type can be called", function()
 	analyze[[
 		local x: any | function=()>(boolean)
-		x()
+		attest.equal(x(), _ as any | boolean)
 	]]
 end)
 
@@ -120,14 +120,14 @@ end)
 test("a union of string and string can be given to a function that takes a string", function()
 	analyze[[
 		local type s = _  as string | string
-		string.reverse(s)
+		attest.equal(string.reverse(s), _ as string)
 	]]
 end)
 
 -- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a union of a range and a number inside of it can be the index given to table.remove", function()
 	analyze[[
-		table.remove(_ as {[number] = number}, _ as (-inf .. 2) | 1)
+		attest.equal(table.remove(_ as {[number] = number}, _ as (-inf .. 2) | 1), _ as nil | number)
 	]]
 end)
 

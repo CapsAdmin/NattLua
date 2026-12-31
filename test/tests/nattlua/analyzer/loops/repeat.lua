@@ -1,10 +1,12 @@
--- TODO: looks off, a is never written to, so the attest passes however many times the body is run
 test("the body is run once when the condition is true", function()
 	analyze[[
 		local a = 1
 		repeat
 			attest.equal(a, 1)
+			a = a + 1
 		until true
+
+		attest.equal(a, 2)
 	]]
 end)
 
@@ -34,7 +36,8 @@ test("a while and a repeat that are both run once", function()
 			b = b + 1
 		until true
 
-		local c = b
+		attest.equal(a, 2)
+		attest.equal(b, 3)
 	]]
 end)
 
@@ -83,7 +86,6 @@ test("the condition is after the body, it sees the locals of the body and says n
 	]]
 end)
 
--- TODO: looks off, the attest passes for any number and nothing checks that the code after the loop is analyzed, at runtime i is 101
 test("a loop still ends by its condition after more times than are followed", function()
 	analyze[[
 		local tokens = {}
@@ -96,7 +98,9 @@ test("a loop still ends by its condition after more times than are followed", fu
 			i = i + 1
 		until tokens[i] == "$EOF$"
 
-		attest.subset_of(i, _ as number)
+		attest.subset_of(101, i)
+		attest.expect_diagnostic("error", "{mismatch}")
+		local reached: string = i
 	]]
 end)
 
