@@ -1029,6 +1029,8 @@ local all_tokens = {
 
 		made:Set(types.LString("Type"), keyval.key)
 		made:SetMetaTable(meta)
+		-- a kind is a class, so a copy of what refers to it is not a copy of all of the kinds
+		made:SetSelfArgument(made)
 		out:Set(keyval.key, made)
 	end
 
