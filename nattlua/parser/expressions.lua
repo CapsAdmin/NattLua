@@ -1236,6 +1236,11 @@ return function(META--[[#: ref any]])
 
 			if tkname.sub_type == "require" then
 				if not path_util.Exists(path) then return end
+
+				-- a file that is imported is found from the root, and is the same file when it is required
+				if self.config.root_directory and self.config.root_directory:sub(1, 1) == "/" then
+					path = path_util.MakeAbsolute(path)
+				end
 			end
 
 			local dont_hoist_count = _G.dont_hoist_import--[[# as number | nil]]

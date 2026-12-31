@@ -67,6 +67,12 @@ function path.Normalize(str--[[#: string]])
 	return out
 end
 
+function path.MakeAbsolute(str--[[#: string]])--[[#: string]]
+	if str:sub(1, 1) ~= "/" then str = fs.get_current_directory() .. "/" .. str end
+
+	return path.Normalize(str)
+end
+
 function path.Exists(path--[[#: string]])
 	return fs.is_file(path)
 end
