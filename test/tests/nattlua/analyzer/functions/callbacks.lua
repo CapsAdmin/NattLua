@@ -466,7 +466,6 @@ test("a function that returns a string can not be given to a callback that is de
 	)
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a function with a boolean parameter can be given to a callback that takes ...any", function()
 	analyze[[
 		local function test2(callback: function=(...any)>(...any))

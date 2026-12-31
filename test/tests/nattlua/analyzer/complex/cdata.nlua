@@ -1,4 +1,5 @@
 --PwLAIN_LUA
+attest.expect_diagnostic("warning", "if condition is always false")
 if LuaVersion() ~= "LuaJIT" then return end
 
 local undef = nil
@@ -23,6 +24,7 @@ end
 do --- smoke band
 	attest.equal(tostring(band(1ll, 1, 1ll, -1)), "1LL")
 
+	attest.expect_diagnostic("warning", "if condition is always true")
 	if
 		LuaJITVersion() ~= "tarantool" and
 		(

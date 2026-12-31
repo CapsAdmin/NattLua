@@ -140,6 +140,7 @@ test("runtime reassignment", function()
 	equal(v:GetData(), 2)
 	local v = variables.GetLocalOrGlobalValue(analyze[[
         local a = 1
+        attest.expect_diagnostic("warning", "if condition is always true")
         if true then
             a = 2
         end

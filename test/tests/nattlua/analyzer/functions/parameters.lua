@@ -31,7 +31,6 @@ test("an untyped parameter of a function with typed ones is what each call gives
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("an untyped parameter can be given a number in one call and a string in another", function()
 	analyze[[
 		local func = function(one, two) end
@@ -57,6 +56,7 @@ test("a string split in a loop gives the exact parts with ref parameters, and an
 				local str_len = #str
 				attest.equal(str_len, 3)
 
+				attest.expect_diagnostic("warning", "if condition is always true")
 				if str_len >= len then
 					local tbl = {}
 					local max = math.floor(str_len / len)
@@ -86,6 +86,7 @@ test("a string split in a loop gives the exact parts with ref parameters, and an
 				assert(len > 0)
 				local str_len = #str
 
+				attest.expect_diagnostic("warning", "if condition is always true")
 				if str_len >= len then
 					local tbl = {}
 					local max = math.floor(str_len / len)
@@ -115,6 +116,7 @@ test("a string split in a loop gives the exact parts with ref parameters, and an
 				assert(len > 0)
 				local str_len = #str
 
+				attest.expect_diagnostic("warning", "if condition is always true")
 				if str_len >= len then
 					local tbl = {}
 					local max = math.floor(str_len / len)

@@ -153,7 +153,6 @@ test("a branch that throws does not change a variable that it does not mention",
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a function without a return type can return in a branch and throw at its end", function()
 	analyze[[
 		local function foo()
@@ -169,7 +168,6 @@ test("a function without a return type can return in a branch and throw at its e
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a function without a return type can return in a branch and call one that always throws at its end", function()
 	analyze[[
 		local function throw()
@@ -189,7 +187,6 @@ test("a function without a return type can return in a branch and call one that 
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a function that ends with a call that always throws does not miss a return for its declared return type", function()
 	analyze[[
 		local function throw()
@@ -226,7 +223,6 @@ test("a function that returns in a branch and throws at its end gives only the d
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a function that throws in a branch and returns after it fits its declared return type", function()
 	analyze[[
 		local function foo(): number
@@ -347,7 +343,6 @@ test("what comes after a branch that throws or returns is not certain to be reac
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a function from a table that returns two values or throws in a do block fits the declared return types", function()
 	analyze[[
 		local map = {

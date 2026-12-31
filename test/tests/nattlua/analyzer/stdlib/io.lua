@@ -1,4 +1,3 @@
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("the iterator of io.lines and file:lines() ends with nil, so the line in the loop is a string", function()
 	analyze[[
 		local f = io.open("x", "rb")
@@ -31,7 +30,6 @@ test("io.write accepts numbers as well as strings", function()
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("io functions that work on the default input and output files can be called with and without a file", function()
 	analyze[[
 		local out = io.output()

@@ -57,7 +57,6 @@ test("a type function called at runtime with nil for a number is an error, and t
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("an analyzer function takes an empty table as a list of any and a narrowed number as any type but nil", function()
 	analyze[[
 		local analyzer function test(tbl: List<|any|>, pos_val: AllTypesUnion ~ nil, val_: AllTypesUnion) -- as a side effect, this also tests if AllTypesUnion ~ nil creates a new AllTypesUnion and doesn't mutate it
@@ -374,7 +373,6 @@ test("an analyzer function that returns its argument can be called in the type o
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("an analyzer function can be declared without being called", function()
 	analyze[[
 		local analyzer function identity(a: any)

@@ -1,4 +1,3 @@
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("parameters declared as any can be given a number and a string", function()
 	analyze([[
         local function test(b: any, a: any)
@@ -76,7 +75,6 @@ test("an operation that is not valid in a function given to pcall is reported, a
 	equal(d.msg, "10.5 < nil is not a valid binary operation")
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("an argument can be left out when its parameter can be nil", function()
 	analyze[[
 		local function foo(str: boolean | nil)
@@ -87,7 +85,6 @@ test("an argument can be left out when its parameter can be nil", function()
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("an empty table can be given to a parameter with a field that can be nil", function()
 	analyze[[
 		local function foo(x: { foo = nil | number })
@@ -98,7 +95,6 @@ test("an empty table can be given to a parameter with a field that can be nil", 
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("the last argument of a function type can be left out when it can be nil", function()
 	analyze[[
 		local type foo = (function=(

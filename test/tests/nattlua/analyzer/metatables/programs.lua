@@ -1,4 +1,3 @@
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a syntax class with a method that adds a list of keywords to a map in self", function()
 	analyze[[
 		local META = {}

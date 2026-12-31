@@ -1,10 +1,7 @@
-local error_handling = require("nattlua.analyzer.base.error_handling")
-
 test("require of a module that is not found is an error", function()
-	_G.TEST_DISABLE_ERROR_PRINT = true
-	local a = analyze([[require("adawdawddwaldwadwadawol")]])
-	assert(error_handling.GetDiagnostics(a)[1].msg:find("not found"))
-	_G.TEST_DISABLE_ERROR_PRINT = false
+	local d = diagnose_one([[require("adawdawddwaldwadwadawol")]])
+	equal(d.severity, "error")
+	equal(d.msg, "module 'adawdawddwaldwadwadawol' not found")
 end)
 
 test("rawset does not call __newindex, and rawget gives the literal that it set", function()
@@ -168,7 +165,6 @@ test("the first parameter of a callback for jit.attach is one of the names of th
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("jit.vmdef can be read after a condition that checks it", function()
 	analyze[[
 		if jit and jit.vmdef then
@@ -206,7 +202,6 @@ test("jit.on, jit.off and jit.flush can be called without arguments to change th
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("package.loadlib gives a function from a C library that can be called after a check", function()
 	analyze[[
 		local func, err, where = package.loadlib("lib.so", "luaopen_lib")
@@ -217,7 +212,6 @@ test("package.loadlib gives a function from a C library that can be called after
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("gcinfo and newproxy can be called, newproxy with a boolean, another proxy or nothing", function()
 	analyze[[
 		local kb = gcinfo()

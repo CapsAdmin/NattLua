@@ -292,7 +292,6 @@ test("if not A and then B, A is false and B is true", function()
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("(A and B) or (C and D) as nested ifs that return is analyzed without errors", function()
 	analyze[[
 		-- (A and B) or (C and D)

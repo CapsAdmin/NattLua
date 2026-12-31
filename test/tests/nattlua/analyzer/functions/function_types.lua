@@ -359,7 +359,6 @@ test("a union of functions in a field of a table type is called by how many argu
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a function type with a parameter that has no name can be called from a table type", function()
 	analyze[[
 		local type test = {

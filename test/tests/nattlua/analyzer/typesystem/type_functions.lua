@@ -30,7 +30,6 @@ test("a call of error in a type function is reported", function()
 	)
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a type function with untyped ... that returns nothing can be given its own result", function()
 	analyze[[
 		local type test = function(...) end

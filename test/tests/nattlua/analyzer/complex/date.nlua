@@ -15,6 +15,7 @@ do -- by Python1320
 	function os.datetable(a: ref number)
 		local negative = false
 
+		attest.expect_diagnostic("warning", "if condition is always false")
 		if a < 0 then
 			negative = true
 			a = a * -1
@@ -50,17 +51,21 @@ do -- by Python1320
 		},
 		just_time: ref boolean
 	)
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if just_time then t.n = nil end
 
 		local tbl = {}
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if t.day ~= 0 then
 			table.insert(tbl, t.day .. " day" .. (t.day == 1 and "" or "s"))
 		end
 
 		local lastand
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if t.hour ~= 0 then
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if #tbl > 0 then
 				lastand = table.insert(tbl, conjunction)
 				table.insert(tbl, " ")
@@ -69,7 +74,9 @@ do -- by Python1320
 			table.insert(tbl, t.hour .. " hour" .. (t.hour == 1 and "" or "s"))
 		end
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if t.min ~= 0 then
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if #tbl > 0 then
 				lastand = table.insert(tbl, conjunction)
 				table.insert(tbl, " ")
@@ -78,7 +85,9 @@ do -- by Python1320
 			table.insert(tbl, t.min .. " minute" .. (t.min == 1 and "" or "s"))
 		end
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if t.sec ~= 0 or #tbl == 0 then
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if #tbl > 0 then
 				lastand = table.insert(tbl, conjunction)
 				table.insert(tbl, " ")
@@ -87,6 +96,7 @@ do -- by Python1320
 			table.insert(tbl, t.sec .. "." .. math.round((t.f or 0) * 10) .. " seconds")
 		end
 
+		attest.expect_diagnostic("warning", "if condition is always false")
 		if t.n then table.insert(tbl, " in the past") end
 
 		for k, v in pairs(tbl) do

@@ -44,11 +44,10 @@ test("a condition on a field that is not there reports one diagnostic when the t
 
 		end
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if not META["Foo"] then
 
 		end
-
-		§assert_diagnostic_count(analyzer, 1)
 	]]
 end)
 
@@ -237,7 +236,6 @@ test("a field that is set to nil after the constructor gave it a value is nil", 
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a field that is a table two levels down can be given a number", function()
 	analyze[[
 		local a = {b = {c = {}}}
@@ -245,7 +243,6 @@ test("a field that is a table two levels down can be given a number", function()
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("several fields can be given a type each in one assignment", function()
 	analyze[[
 		local a = {}

@@ -140,6 +140,7 @@ test("what Any(), Nil(), True(), False(), Number(), String(), LNumber and LStrin
 			keyed[obj.i] = true
 			keyed[obj.name .. name] = true
 
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if keyed[obj.i] then attest.equal(keyed[obj.i], true) end
 
 			obj.i = get()

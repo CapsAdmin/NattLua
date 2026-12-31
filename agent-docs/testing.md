@@ -58,6 +58,8 @@ Error messages are chains of links, `subject verb object`, joined by `because`; 
 
 The `attest` definitions are in `nattlua/definitions/attest.nlua`.
 
+`analyze` fails on every error and warning that is not expected, also when nothing is attested. Untyped arguments, writes to globals, what a `pcall` in the code catches and warnings of imported files do not count.
+
 `attest.expect_diagnostic` applies to the next statement in the same block, which must report it. Diagnostics of function defining statements and constant condition warnings are checked at the end of the file, and any expected diagnostic that was not reported fails the test.
 
 Every fixed analyzer bug gets a regression test that fails before the fix. A test whose expectation encodes old wording or old inference may be updated, but in a commit of its own that says so.

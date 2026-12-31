@@ -259,7 +259,6 @@ test("what is written to a value of a list or a map is not written to the type i
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("the keys that are known can be used as strings", function()
 	analyze[[
 		local e = {
@@ -318,7 +317,6 @@ test("an iterator that is made from a table with some known keys", function()
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("every return path of the iterator is nil at the second index", function()
 	analyze[[
 		local function it()
@@ -487,7 +485,6 @@ test("next and a table can be given to a for loop without a call of pairs", func
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("pairs can go over a parameter that can be nil inside an if on it", function()
 	analyze[[
 		local function f(t: {x = number} | nil)

@@ -498,6 +498,7 @@ test("z = x + 10 is what x is on either side of an or", function()
 		local x: 1 | 2
 		local z = x + 10
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if x == 1 or x == 2 then
 			-- Both branches narrow x, so z should reflect both
 			attest.equal(z, _ as 11 | 12)
@@ -670,6 +671,7 @@ test("z = x + y follows x in a while loop on x >= 0", function()
 		local y: 1 | 2 | 3
 		local z = x + y
 
+		attest.expect_diagnostic("warning", "while loop only executed once")
 		while x >= 0 do
 			if x == 1 then
 				attest.equal(z, _ as 2 | 3 | 4)
@@ -685,6 +687,7 @@ test("z = x + y follows x in a repeat loop until x >= 0", function()
 		local y: 1 | 2 | 3
 		local z = x + y
 
+		attest.expect_diagnostic("warning", "loop expression is always true")
 		repeat
 			if x == 1 then
 				attest.equal(z, _ as 2 | 3 | 4)
@@ -759,6 +762,7 @@ test("z = x + y of two ranges follows x == 5 in a while loop", function()
 			local y: 0 .. 10
 			local z = x + y
 
+		attest.expect_diagnostic("warning", "while loop only executed once")
 		while x < 20 do
 				if x == 5 then
 					attest.equal(z, _ as 5 .. 15)

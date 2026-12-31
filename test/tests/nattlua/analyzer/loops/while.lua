@@ -14,6 +14,7 @@ end)
 test("a condition that is false does not run the body", function()
 	analyze[[
 		local a = 0
+		attest.expect_diagnostic("warning", "loop expression is always false")
 		while false do
 			a = 1
 		end
@@ -73,7 +74,6 @@ test("a loop that always returns the first time is a warning", function()
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("the length of a list in the condition", function()
 	analyze[[
 		local arr = {1, 2, 3}

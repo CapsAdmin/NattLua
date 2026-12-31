@@ -248,6 +248,7 @@ luadata.SetModifier("table", function(tbl, context)
 		return "{--[[ " .. tostringx(tbl) .. " (tab limit reached)]]}"
 	end
 
+	attest.expect_diagnostic("warning", "if condition is always true")
 	if context.done then
 		if context.done[tbl] then
 			return ("{--[=[%s already serialized]=]}"):format(tostring(tbl))

@@ -127,7 +127,6 @@ test("a table declared as a list of numbers is not literal when it is given lite
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("an empty table can be given to a parameter of A & B that writes to a field, when all fields can be nil", function()
 	analyze[[
 		local type ShapeA = {Foo = boolean | nil}
@@ -229,7 +228,6 @@ test("an optional field of A & B is what was last assigned to it in a function t
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("optional fields of A & B can be assigned nil and the result of a method after a comparison with it", function()
 	analyze[[
 		local type Entity = {
@@ -479,7 +477,6 @@ test("a field that is left out of a table given as A & B can be nil, in the func
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a json type can refer to the union it is in with CurrentType and a level", function()
 	analyze[[
 		local type Json = string | number | boolean | nil | {[string] = CurrentType<|"union", 2|>} | {[number] = CurrentType<|"union", 1|>}
@@ -519,7 +516,6 @@ test("a table in a table is checked against the union that CurrentType refers to
 	)
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("the values from an index and up can be the union that the table is in with CurrentType", function()
 	analyze[[
 		local type VirtualNode = string | {string, {[string] = any}, [3 .. inf] = CurrentType<|"union"|>}

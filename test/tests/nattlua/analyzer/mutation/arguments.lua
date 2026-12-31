@@ -119,8 +119,8 @@ test("a table given to a function type can be reported as mutated by an external
 
 		local test = {foo = true}
 
+		attest.expect_diagnostic("warning", "can be mutated by external call")
 		func(1, test, 2)
-		§assert(error_handling.GetDiagnostics(analyzer)[1].msg:find("can be mutated by external call"))
 	]]
 end)
 
@@ -634,7 +634,6 @@ test("a table with a contract of any is not reported as mutated by a call that i
 	equal(#diagnostics, 0)
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a function that writes to its untyped argument in a loop can be called with an empty table", function()
 	analyze[[
 		local function fill(t)

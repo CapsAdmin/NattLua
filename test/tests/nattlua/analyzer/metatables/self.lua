@@ -265,7 +265,6 @@ test("a method without typed parameters sees the literal field of its object and
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a method can call optional callbacks in @SelfArgument and methods that are defined after it", function()
 	analyze[[
 		local meta = {}

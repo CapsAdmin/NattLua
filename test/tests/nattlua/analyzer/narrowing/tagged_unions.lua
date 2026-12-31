@@ -73,6 +73,7 @@ test("a union of tables is narrowed by the field that tells them apart, also aft
 		local function chain(o: A | B)
 			if o.Type == "a" then return o.x end
 
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if o.Type == "b" then return o.y end
 
 			return 3
@@ -247,6 +248,7 @@ test("an or of two fields that covers every table of the union leaves all of the
 	analyze[[
 		local x = _  as {foo = true, bar = 1337, lol = "!?", kind = 1} | {foo = false, bar = 777, kind = 2}
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if x.kind == 2 or x.bar == 1337 then
 			attest.equal(x.bar, _ as 1337 | 777)
 		else

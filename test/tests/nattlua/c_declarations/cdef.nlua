@@ -197,6 +197,7 @@ do
 	attest.equal(ffi.C.foo, _ as {a = number} | {b = number})
 end
 
+attest.expect_diagnostic("warning", "if condition is always false")
 if false then
 	do
 		reset()

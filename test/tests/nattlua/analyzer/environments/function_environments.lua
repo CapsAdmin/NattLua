@@ -14,7 +14,6 @@ test("debug.setfenv gives a function globals of its own, which debug.getfenv giv
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("the argument of getfenv is a function or a stack level", function()
 	analyze[[
 		local func = function() end

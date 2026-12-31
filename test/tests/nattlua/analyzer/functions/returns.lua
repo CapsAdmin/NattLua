@@ -387,6 +387,7 @@ test("a function that returns its parameter gives the literal of the call, assig
 			return foo
 		end
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if a then
 			b = foo(a+10)
 		end
@@ -396,7 +397,6 @@ test("a function that returns its parameter gives the literal of the call, assig
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a method that returns several sums can be assigned to several locals", function()
 	analyze[[
 		local META = {}
@@ -413,6 +413,7 @@ end)
 test("a function that returns 1 or false gives 1 when it is called with true, which can be added to", function()
 	analyze[[
 		local function test(a)
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if a then
 				return 1
 			end
@@ -422,6 +423,7 @@ test("a function that returns 1 or false gives 1 when it is called with true, wh
 
 		local res = test(true)
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if res then
 			local a = 1 + res
 
@@ -430,7 +432,6 @@ test("a function that returns 1 or false gives 1 when it is called with true, wh
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a function can return one value or three depending on its argument", function()
 	analyze[[
 		local a = function(b)

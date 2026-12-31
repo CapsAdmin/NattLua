@@ -55,6 +55,7 @@ test("an __index function that compares the key is only used for keys the table 
 	analyze[[
 		mytable = setmetatable({key1 = "value1"}, {
 			__index = function(mytable, key)
+				attest.expect_diagnostic("warning", "if condition is always true")
 				if key == "key2" then
 					return "metatablevalue"
 				else

@@ -357,6 +357,7 @@ do
 	|>
 end
 
+attest.expect_diagnostic("warning", "if condition is always false")
 if false then
 	attest.equal<|
 		GetFirstToken<|{Token<|"1", 1|>, Token<|"2", 2|>, Token<|"3", 3|>}|>,

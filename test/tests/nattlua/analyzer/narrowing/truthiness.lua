@@ -43,10 +43,12 @@ test("a boolean is narrowed by x and not x, and a nested if that contradicts it 
 		end
 
 		if not a then
+			attest.expect_diagnostic("warning", "if condition is always false")
 			if a then
 				attest.equal("this should never be reached")
 			end
 		else
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if a then
 				attest.equal(a, true)
 			else
@@ -62,7 +64,9 @@ test("an optional literal stays narrowed in and between nested ifs on the same v
 
 		if a then
 			attest.equal(a, _ as 1)
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if a then
+				attest.expect_diagnostic("warning", "if condition is always true")
 				if a then
 					attest.equal(a, _ as 1)
 				end
@@ -98,6 +102,7 @@ test("a boolean is true in an if of it, false in an if of not it, and still both
 	analyze[[
 		local a: boolean
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if not a or a then attest.equal(a, _  as boolean) end
 
 		if not a then attest.equal(a, false) end
@@ -178,6 +183,7 @@ test("a value read from a list is narrowed by truthiness after it was compared w
 			local y = b[j]
 
 			if x == y then
+				attest.expect_diagnostic("warning", "if condition is always true")
 				if x then local s: string = x end
 			end
 		end

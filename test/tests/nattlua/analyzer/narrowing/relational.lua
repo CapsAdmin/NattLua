@@ -246,6 +246,7 @@ test("a while loop on x < 10 that breaks keeps every value of x and of z = x + y
 		local y: 1 | 2 | 3 | 4 | 5
 		local z = x + y
 
+		attest.expect_diagnostic("warning", "while loop only executed once")
 		while x < 10 do
 			-- z should still compute with full domains, not empty
 			attest.equal(z, _ as 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10)
@@ -278,6 +279,7 @@ test("a repeat loop until x < 10 keeps every value of x and of z = x + y", funct
 		local y: 1 | 2 | 3 | 4 | 5
 		local z = x + y
 
+		attest.expect_diagnostic("warning", "loop expression is always true")
 		repeat
 			attest.equal(z, _ as 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10)
 		until x < 10
@@ -292,6 +294,7 @@ test("a while loop on x < 20 keeps the range that x is", function()
 		local y: 0 .. 10
 		local z = x + y
 
+		attest.expect_diagnostic("warning", "while loop only executed once")
 		while x < 20 do
 			break
 		end
@@ -306,7 +309,9 @@ test("nested while loops on different variables keep every value of both", funct
 		local outer: 1 | 2 | 3
 		local inner: 1 | 2 | 3
 
+		attest.expect_diagnostic("warning", "while loop only executed once")
 		while outer < 10 do
+			attest.expect_diagnostic("warning", "while loop only executed once")
 			while inner < 10 do
 				break
 			end

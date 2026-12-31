@@ -241,7 +241,6 @@ test("a local declared as a literal without a value is literal, and one declared
 	equal(false, variables.GetLocalOrGlobalValue(analyzer, LString("b")):IsLiteral())
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a local declared as number or string can be given a number", function()
 	analyze[[
 		local a: number | string = 1

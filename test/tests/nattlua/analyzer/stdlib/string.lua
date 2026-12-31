@@ -121,6 +121,7 @@ test("gsub with a pattern and a table that are made while running replaces the e
 		end
 
 		local function reverse_escape_string(str, quote)
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if quote == "\"" then
 				str = str:gsub(pattern, map_double_quote)
 			elseif quote == "'" then
@@ -189,7 +190,6 @@ test("the captures of string.match on any string are strings once they are asser
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a method can be called on what gsub of any string gives", function()
 	analyze[[
 		(_ as string):gsub("^%s*", ""):reverse()

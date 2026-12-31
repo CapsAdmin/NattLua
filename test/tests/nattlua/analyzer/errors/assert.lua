@@ -16,7 +16,6 @@ test("an optional literal is not nil after an if not on it that asserts false", 
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("an assert of a literal that can be nil is not reported", function()
 	analyze[[
 		local a = assert(_ as 1 | nil)

@@ -486,7 +486,6 @@ test("a local declared as a table can not start as an empty table when its field
 	]], "{mismatch}")
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a table declared with a union of strings as the key and a union as the value can be given one of the keys", function()
 	analyze[[
 		local x: {["a" | "b" | "c"] = 1 | 2 | 3} = {a = 2}

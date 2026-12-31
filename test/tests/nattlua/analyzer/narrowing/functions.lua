@@ -148,6 +148,7 @@ test("the condition a function is called in does not change how the body of that
 		end
 
 		local function get()
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if walk(nil) then return nil end
 		end
 	]]
@@ -501,7 +502,6 @@ test("what the first call of a function with a declared signature knew is not wh
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("the right side of an and knows what the call on the left side says, also in a function it calls", function()
 	analyze[[
 		local META = {}
@@ -535,7 +535,10 @@ test("a function without a declared signature that is called many times is not a
 		end
 
 		local function f(s: META.@SelfArgument)
-	]] .. string.rep("        local _ = s:IsLiteral()\n", 55) .. [[
+	]] .. string.rep("        local _ = s:IsLiteral()\n", 50) .. [[
+	        attest.expect_diagnostic("warning", "further calls will use cached result")
+	        local _ = s:IsLiteral()
+	        attest.expect_diagnostic("warning", "further calls will use cached result")
 	        if s:IsLiteral() then
 	            attest.equal(s.Data, _ as string)
 	        end
@@ -712,7 +715,6 @@ test("a function called in a condition that returns when a field is nil does not
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a method called twice in an or condition can use its optional parameter in calls of its own", function()
 	analyze[[
 		local META = {}
@@ -742,7 +744,6 @@ test("a method called twice in an or condition can use its optional parameter in
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a local checked in a condition is still narrowed after a call that assigns to its own parameter", function()
 	analyze[[
 		local function IsString(offset: number | nil)

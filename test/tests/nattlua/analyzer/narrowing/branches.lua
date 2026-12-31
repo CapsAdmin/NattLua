@@ -100,6 +100,7 @@ test("a certain assignment after an uncertain one leaves only the assigned value
 			foo = true
 		end
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if true then
 			foo = true
 		end
@@ -113,6 +114,7 @@ test("an assignment in a certain if inside an uncertain one is still uncertain",
 		local x = 1
 
 		if Any() then
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if true then
 				x = 2
 			end
@@ -126,6 +128,8 @@ test("an assignment in the else of a condition that is false is certain", functi
 	analyze[[
 		local x = 1
 
+		attest.expect_diagnostic("warning", "else part of if condition is always true")
+		attest.expect_diagnostic("warning", "if condition is always false")
 		if false then
 
 		else
@@ -179,6 +183,7 @@ end)
 test("an assignment in an if on true is certain", function()
 	analyze[[
 		local x = 1
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if true then
 			x = 2
 		end
@@ -491,6 +496,7 @@ end)
 test("a field written in both an if and its else is one of the two values in a function after it", function()
 	analyze[[
 		local lol
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if true then
 			lol = {}
 		end
@@ -652,9 +658,11 @@ test("ifs of the same condition nested in each other are certain, and the last w
 			x = 1.75
 			attest.equal<|x, 1.75|>
 
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if maybe then
 				x = 2
 
+				attest.expect_diagnostic("warning", "if condition is always true")
 				if maybe then x = 2.5 end
 
 				attest.equal<|x, 2.5|>
@@ -687,6 +695,7 @@ test("a write in an if true inside a branch is certain in that branch, and the l
 		local x = 1
 
 		if math.random() > 0.5 then
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if true then
 				do
 					x = 1337
@@ -1153,6 +1162,7 @@ test("a branch that returns or throws does not get past the if, the value before
 			attest.equal(f, _ as 1 | 2)
 		end
 
+		attest.expect_diagnostic("warning", "too many iterations")
 		local function loops(x: "a" | "b" | "c")
 			local f
 

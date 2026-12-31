@@ -50,7 +50,6 @@ test("what an if that returns rules out is still ruled out in nested do blocks",
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("the result of tonumber can be added to in a certain if after returning when it is nil", function()
 	analyze[[
 		local function parse_unicode_escape(s: string)
@@ -60,6 +59,7 @@ test("the result of tonumber can be added to in a certain if after returning whe
 				return
 			end
 
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if true then
 				return n + 1
 			end
@@ -67,7 +67,6 @@ test("the result of tonumber can be added to in a certain if after returning whe
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a local copy of a value made after returning when it is nil is not nil either", function()
 	analyze[[
 		local function parse_unicode_escape(s: string)
@@ -77,6 +76,7 @@ test("a local copy of a value made after returning when it is nil is not nil eit
 				return
 			end
 
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if true then
 				local a = n
 				return a + 1
@@ -85,7 +85,6 @@ test("a local copy of a value made after returning when it is nil is not nil eit
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a value stays narrowed by its own return after a return and an if on another value", function()
 	analyze[[
 		do
@@ -101,6 +100,7 @@ test("a value stays narrowed by its own return after a return and an if on anoth
 				return
 			end
 
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if _7777_false then
 				return _1337_false - 1
 			end
@@ -144,6 +144,7 @@ test("several ifs that return narrow a number one after the other until no value
 		attest.equal(x, _ as 2 | 3)
 		if x ~= 3 then return end
 		attest.equal(x, _ as 3)
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if x == 3 then return end
 		error("dead code")
 	]]
@@ -518,7 +519,6 @@ test("nothing is known of i or j after an if on i > 0 and j > 0 that returns", f
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("j can still be positive after an if on i > 0 and j > 0 that returns", function()
 	analyze[[
 		local function g(i: number, j: number)

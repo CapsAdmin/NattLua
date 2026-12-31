@@ -79,7 +79,6 @@ test("a union of literals and string is not literal", function()
 	current_environment.PopAnalyzerEnvironment(a)
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a union of any and a function type can be called", function()
 	analyze[[
 		local x: any | function=()>(boolean)
@@ -116,7 +115,6 @@ test("an empty union that is given to a string parameter is reported as nil", fu
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a union of string and string can be given to a function that takes a string", function()
 	analyze[[
 		local type s = _  as string | string
@@ -124,7 +122,6 @@ test("a union of string and string can be given to a function that takes a strin
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a union of a range and a number inside of it can be the index given to table.remove", function()
 	analyze[[
 		attest.equal(table.remove(_ as {[number] = number}, _ as (-inf .. 2) | 1), _ as nil | number)

@@ -137,7 +137,6 @@ test("Record is a table type with a field of the given type for each string in a
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a table with only the picked fields can be given where Pick is the declared type", function()
 	analyze[[
 		local type Todo = {
@@ -326,7 +325,6 @@ test("ReturnIfNonLiteral gives the declared return type for an argument that is 
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("ReturnIfNonLiteral takes an analyzer function without a declared return type", function()
 	analyze[[
 		local test = ReturnIfNonLiteral<|analyzer function(foo: number)

@@ -1208,6 +1208,7 @@ do
 		local sockaddr_in_ptr = ffi.typeof("$*", sockaddr_in)
 
 		function meta:get_ip()
+			attest.expect_diagnostic("warning", "if condition is always false")
 			if not self.addrinfo then return nil, "freed" end
 
 			if self.addrinfo.ai_addr == nil then return nil end
@@ -1326,6 +1327,7 @@ do
 
 		if not addrinfos then return nil, err end
 
+		attest.expect_diagnostic("warning", "if condition is always false")
 		if not addrinfos[1] then
 			return nil, "no addresses found (empty address info table)"
 		end
@@ -1447,6 +1449,7 @@ do
 			return tv
 		end
 
+		attest.expect_diagnostic("warning", "if condition is always false")
 		if type(val) == "boolean" then
 			return ffi.new("int[1]", val and 1 or 0)
 		elseif type(val) == "number" then
@@ -1669,6 +1672,7 @@ do
 	end
 
 	function meta:accept()
+		attest.expect_diagnostic("warning", "if condition is always false")
 		if not self.fd then return nil, "closed", errno.EBADF end
 
 		local address = sockaddr_in()
@@ -1705,6 +1709,7 @@ do
 			return client
 		end
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if self.debug then
 			print(tostring(self), ": accept error", num, ":", err)
 		end

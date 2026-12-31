@@ -14,6 +14,7 @@ end)
 test("three functions that only return calls of each other return any", function()
 	analyze[[
 		function faz(a)
+			attest.expect_diagnostic("warning", "recursion limit reached")
 			return foo(a + 1)
 		end
 
@@ -219,6 +220,7 @@ test("a function that only returns a call of itself with a higher number returns
 	analyze[[
 		local function test(a)
 			--if a > 10 then return a end
+			attest.expect_diagnostic("warning", "recursion limit reached")
 			return test(a+1)
 		end
 

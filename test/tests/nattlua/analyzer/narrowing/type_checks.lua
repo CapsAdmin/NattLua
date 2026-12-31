@@ -198,7 +198,6 @@ test("when each type is a subset of the other as the fields can be nil, the guar
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a guard of one of the types of a union parameter is not what the others are after a return", function()
 	analyze[[
 		-- what a parameter is of a union is values of its types, a guard of one of the types is not what the others are
@@ -213,7 +212,6 @@ test("a guard of one of the types of a union parameter is not what the others ar
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a local that holds a table written in the code is seen as the guarded type and can be given its fields", function()
 	analyze[[
 		-- a local of a declared type that holds a table written in the code is seen as the guarded type, and can be
@@ -266,7 +264,6 @@ test("what is written to a value the guard narrows is not written to the guarded
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("the right side of and sees what a guard of a union on its left side says", function()
 	analyze[[
 		local type Type = {typename = string | nil}

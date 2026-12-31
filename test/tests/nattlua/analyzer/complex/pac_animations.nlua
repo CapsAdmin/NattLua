@@ -431,6 +431,7 @@ function animations.GetRegisteredAnimations()
 end
 
 function animations.RegisterAnimation(name: string, tInfo: Gesture)
+	attest.expect_diagnostic("warning", "if condition is always true")
 	if tInfo and tInfo.FrameData then
 		local BonesUsed = {}
 
@@ -515,6 +516,7 @@ local EMPTYBONEINFO: BoneInfo = {MU = 0, MR = 0, MF = 0, RU = 0, RR = 0, RF = 0}
 local function GetFrameBoneInfo(ent: Entity, tGestureTable: Gesture, iFrame: number, iBoneID: number)
 	local tPrev = tGestureTable.FrameData[iFrame]
 
+	attest.expect_diagnostic("warning", "if condition is always true")
 	if tPrev then
 		return tPrev.BoneInfo[iBoneID] or
 			tPrev.BoneInfo[ent:GetBoneName(iBoneID)] or
@@ -712,6 +714,7 @@ function animations.ResetEntityAnimation(ent: Entity, name: string, fDieTime: ni
 		ent.pac_animations = ent.pac_animations or {}
 		local framedelta = 0
 
+		attest.expect_diagnostic("warning", "if condition is always false")
 		if animtable.Type == "posture" and not animtable.TimeToArrive then
 			framedelta = 1
 		end
@@ -891,6 +894,7 @@ function animations.StopEntityAnimation(ent: Entity, name: string, time: number 
 
 	if anims and anims[name] then
 		if time then
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if anims[name].DieTime then
 				anims[name].DieTime = math.min(anims[name].DieTime, CurTime() + time)
 			else

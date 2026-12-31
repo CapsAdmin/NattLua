@@ -3,6 +3,7 @@ local type Instruction = {[number] = number}
 local type InstructionList = {[number] = Instruction}
 
 --usage : luajit fast_brainfudge.lua mandelbrot.bf
+attest.expect_diagnostic("warning", "if condition is always true")
 if jit then jit.opt.start("loopunroll=100") end
 
 local STATS = true -- set to true to print optimizations count for each pass
@@ -314,10 +315,12 @@ local function firstPassOptimization(instList: InstructionList)
 		i = i + 1
 	end
 
+	attest.expect_diagnostic("warning", "if condition is always true")
 	if STATS then print("--Assignation pass : ", optimizationCount) end
 end
 
 local function secondPassMemset(instList: InstructionList)
+	attest.expect_diagnostic("warning", "if condition is always false")
 	if type(rawget(_G, "jit")) ~= "table" then
 		if STATS then
 			print("--memset() pass is DISABLED because ffi.fill is not available on this platform.")
@@ -455,6 +458,7 @@ local function secondPassMemset(instList: InstructionList)
 		i = i + 1
 	end
 
+	attest.expect_diagnostic("warning", "if condition is always true")
 	if STATS then print("--memset() pass : ", optimizationCount) end
 end
 
@@ -581,6 +585,7 @@ local function thirdPassUnRolledAssignation(instList: InstructionList)
 		i = i + 1
 	end
 
+	attest.expect_diagnostic("warning", "if condition is always true")
 	if STATS then
 		print("--Unrolled dynamic assignation pass : ", optimizationCount)
 	end
@@ -648,6 +653,7 @@ local brainfudge = function(s: string)
 		table.insert(instList, {instructions[lastInst], arithmeticsCount})
 	end
 
+	attest.expect_diagnostic("warning", "if condition is always true")
 	if STATS then print("--Folding pass : ", optimizationCount) end
 
 	optimizationCount = 0
@@ -679,6 +685,7 @@ local brainfudge = function(s: string)
 		i = i + 1
 	end
 
+	attest.expect_diagnostic("warning", "if condition is always true")
 	if STATS then print("--MPrint pass : ", optimizationCount) end
 
 	firstPassOptimization(instList)
@@ -767,6 +774,7 @@ end
 			if optReplaceCount == 0 then error("no code to extract from main()") end
 		end
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if STATS then print("--Refactoring pass : ", optReplaceCount) end
 
 		--output the extracted IR to Lua code
@@ -813,6 +821,7 @@ end
 
 	code = code .. table.concat(insTableStr, "\n")
 
+	attest.expect_diagnostic("warning", "if condition is always true")
 	if STATS then print("Compilation time took :", os.clock() - compilationT) end
 
 	return code
@@ -847,6 +856,7 @@ end
 		local t = os.clock()
 		brainfudgeFunc()
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if STATS then print("\n--Running took (in s): " .. os.clock() - t) end
 	end
 end)(arg)

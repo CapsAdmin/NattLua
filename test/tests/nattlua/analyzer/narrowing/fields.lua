@@ -128,6 +128,7 @@ test("a method of a table found in the __index of its metatable is a field it ha
 		local type T = {@MetaTable = META, x = number}
 
 		local function f(o: T)
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if o.Foo then attest.equal(o.x, _ as number) end
 		end
 	]]
@@ -477,7 +478,6 @@ test("checking a parameter does not narrow the field of self with the same name"
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a field of self checked in a condition is still narrowed after a method call in the same condition", function()
 	analyze[[
 		local META = {}
@@ -506,7 +506,6 @@ test("a field of self checked in a condition is still narrowed after a method ca
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a field of self can be asserted again after a method call", function()
 	analyze[[
 		local META = {}

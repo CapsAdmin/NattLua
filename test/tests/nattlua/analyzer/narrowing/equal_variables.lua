@@ -313,6 +313,7 @@ test("x == y holds in x + y in a while loop", function()
 		local x: 1 | 2
 		local y: 1 | 2
 
+		attest.expect_diagnostic("warning", "while loop only executed once")
 		while true do
 			if x == y then
 				attest.equal(x + y, _ as 2 | 4)
@@ -411,6 +412,7 @@ test("two locals of a declared type are equal in the if when the condition says 
 		local c1: Color = "red"
 		local c2: Color = "green"
 
+		attest.expect_diagnostic("warning", "if condition is always false")
 		if c1 == c2 then
 			attest.equal(c1, c2)
 		end

@@ -1,6 +1,7 @@
 test("the body is run once when the condition is true", function()
 	analyze[[
 		local a = 1
+		attest.expect_diagnostic("warning", "loop expression is always true")
 		repeat
 			attest.equal(a, 1)
 			a = a + 1
@@ -22,16 +23,17 @@ test("a loop with a known end is followed one time after the other", function()
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a while and a repeat that are both run once", function()
 	analyze[[
 		local a = 1
+		attest.expect_diagnostic("warning", "while loop only executed once")
 		while true do
 			a = a + 1
 			break
 		end
 		local b = a
 
+		attest.expect_diagnostic("warning", "loop expression is always true")
 		repeat
 			b = b + 1
 		until true
@@ -56,6 +58,7 @@ end)
 
 test("a break the first time around is not an error", function()
 	analyze[[
+		attest.expect_diagnostic("warning", "repeat loop only executed once")
 		repeat
 			break
 		until false
@@ -65,6 +68,7 @@ end)
 test("a return the first time around is not an error", function()
 	analyze[[
 		local function f()
+			attest.expect_diagnostic("warning", "repeat loop only executed once")
 			repeat
 				return 1
 			until false

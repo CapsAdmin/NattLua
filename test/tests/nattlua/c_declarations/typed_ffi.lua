@@ -224,6 +224,7 @@ analyze[[
 	attest.equal(ffi.C.ac_t, ffi.C.ac_t)
 
 	local ptr = ffi.new("ac_t*")
+	attest.expect_diagnostic("warning", "if condition is always true")
 	if ptr then
 		ptr = ptr + 1
 		ptr = ptr - 1

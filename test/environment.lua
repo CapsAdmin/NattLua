@@ -179,6 +179,32 @@ do
 			end
 		else
 			if not ok then error(err, 3) end
+
+			-- everything that is reported has to be expected with attest.expect_diagnostic
+			local unexpected = {}
+
+			for _, diagnostic in ipairs(error_handling.GetDiagnostics(compiler.analyzer)) do
+				local msg = diagnostic.msg
+
+				-- most tests have untyped parameters and globals, which say nothing of what is tested. What a pcall in
+				-- the code catches is not reported to the user, and warnings of what it imports are not about the code
+				if
+					msg ~= "argument is untyped" and
+					not msg:find("^_G%[") and
+					not diagnostic.protected_call and
+					(
+						diagnostic.severity == "error" or
+						diagnostic.code == compiler.Code
+					)
+				then
+					local line = compiler.Code:SubPosToLineChar(diagnostic.start, diagnostic.stop).line_start
+					table.insert(unexpected, diagnostic.severity .. " on line " .. line .. ": " .. msg)
+				end
+			end
+
+			if unexpected[1] then
+				error("reported and not expected:\n" .. table.concat(unexpected, "\n"), 3)
+			end
 		end
 
 		return compiler.analyzer, compiler.SyntaxTree, compiler.AnalyzedResult

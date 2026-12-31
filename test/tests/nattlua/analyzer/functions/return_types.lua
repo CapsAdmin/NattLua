@@ -9,7 +9,6 @@ test("returning a number parameter where the return type is string is an error",
 	)
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a literal string can be returned where the return type is string", function()
 	local analyzer = analyze[[
         function foo(a: number):string return '' end
@@ -185,7 +184,6 @@ test("a function with a single return that has too few values is an error", func
 	)
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("each return can match another tuple of a return type that is a union of tuples", function()
 	analyze[[
 		local maybe: boolean
@@ -196,6 +194,7 @@ test("each return can match another tuple of a return type that is a union of tu
 				return false, "a string"
 			end
 
+			attest.expect_diagnostic("warning", "if condition is always false")
 			if maybe then
 				return true
 			end
@@ -277,7 +276,6 @@ test("a missing value of a tuple at the end of the return types is an error", fu
 	)
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("varargs and any can be left out of a return, and a tuple at the end takes the rest of the values", function()
 	analyze[[
 		local function a(): (number, string | nil) return 1, nil end
@@ -462,7 +460,6 @@ test("a return that is always reached in a branch does not make the function alw
 	equal(diagnostics[1].msg, "if condition is always true")
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a function can declare two return types without parentheses and return two literals", function()
 	analyze[[
 		local a = function(): number,string return 1,"" end

@@ -240,6 +240,7 @@ end)
 test("pcall gives false for a require that fails, and false and the message for an assert that fails", function()
 	analyze[[
         local ok, test = pcall(require, "lol")
+        attest.expect_diagnostic("warning", "if condition is always true")
         if not ok then
             test = "ok"
         end

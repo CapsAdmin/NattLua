@@ -72,6 +72,7 @@ test("what a ?? 10 gives is not nil inside of an if on it", function()
 		local a: nil | number
 		local b = a ?? 10
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if b then
 			-- b should be narrowed to number here
 			attest.equal(b, _ as 10 | number)

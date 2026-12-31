@@ -310,7 +310,6 @@ test("the return type of a generic function can be a type function of its type p
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a generic function that returns a type function of its type parameter can be called through a module table", function()
 	analyze[[
 		local type function Wrapper<|T: any, E: any|>
@@ -401,7 +400,6 @@ test("a generic function can take a type function of its type parameters and ret
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a generic function can call another one with its own type parameter when both return a type function", function()
 	analyze[[
 		local type function Wrapper<|T: any, E: any|>
@@ -475,7 +473,6 @@ test("results of a generic function can be given in a list to one that returns a
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("the type inferred from a table in a field declared as T or nil is T, so the result can be given other keys", function()
 	analyze[[
 		-- a table read from a field declared as T | nil is a table of T, and what is inferred from it is T

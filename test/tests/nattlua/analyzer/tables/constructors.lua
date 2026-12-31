@@ -10,7 +10,9 @@ end)
 test("a call of any fills the rest of the list when it is last, and is one value when it is not", function()
 	analyze[[
 		§analyzer.config.allow_global_lookup = true
+		attest.expect_diagnostic("warning", "global \"UnknownGlobal\" is not defined")
 		attest.equal({UnknownGlobal()}, _ as {[1 .. inf] = any})
+		attest.expect_diagnostic("warning", "global \"UnknownGlobal\" is not defined")
 		attest.equal({UnknownGlobal(), 1}, _ as {any, 1})
 		§analyzer.config.allow_global_lookup = false
 	]]
@@ -161,7 +163,6 @@ test("the keys of a table can be given by locals", function()
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a field of a union of tables can be read next to a condition on another field of it in the same constructor", function()
 	analyze[[
 		-- make sure table key values clear affected upvalues

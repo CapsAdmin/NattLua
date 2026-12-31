@@ -66,6 +66,7 @@ test("comparing two variables of the same literal type only runs the if", functi
 
 		local c = 0
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if a == b then
 			c = c + 1
 		else
@@ -97,6 +98,8 @@ test("not on a table type is always false and only runs the else", function()
 	analyze([[
 		local type a = {}
 
+		attest.expect_diagnostic("warning", "else part of if condition is always true")
+		attest.expect_diagnostic("warning", "if condition is always false")
 		if not a then
 			-- shouldn't reach
 			attest.equal(1, 2)
@@ -110,10 +113,12 @@ test("a literal assigned in an if that runs makes the next if on that literal ru
 	analyze([[
 		local x = 1
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if x == 1 then
 			x = 2
 		end
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if x == 2 then
 			x = 3
 		end
@@ -124,6 +129,8 @@ end)
 
 test("the else of an if false runs, and a local in it is known in a block inside it", function()
 	analyze[[
+		attest.expect_diagnostic("warning", "else part of if condition is always true")
+		attest.expect_diagnostic("warning", "if condition is always false")
 		if false then
 		else
 			local x = 1
@@ -138,6 +145,8 @@ test("a function assigned in the else of an if false is certain and can call a l
 	analyze[[
 		local bar
 
+		attest.expect_diagnostic("warning", "else part of if condition is always true")
+		attest.expect_diagnostic("warning", "if condition is always false")
 		if false then
 		else
 			local function foo()
@@ -470,6 +479,7 @@ end)
 test("the first branch that is certainly true decides what a function returns, not the elseif or the code after it", function()
 	analyze[[
 		local function lol(a,b,c)
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if true then
 				return a+b+c
 			elseif true then

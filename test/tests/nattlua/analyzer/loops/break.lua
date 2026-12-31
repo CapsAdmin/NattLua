@@ -284,7 +284,6 @@ test("what a loop is uncertain about is not so any more when the loop is over", 
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a loop that may have broken out does not make the loops of a function called in it uncertain", function()
 	analyze[[
 		local function f(s: string) end
@@ -338,6 +337,7 @@ test("what is written before a break the first time around a loop with a step is
 		local c = 0
 		for i = 1, 10, 2 do
 			attest.superset_of(nil as number, i)
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if i == 1 then
 				c = 1
 				break
@@ -410,6 +410,7 @@ end)
 
 test("the condition of a repeat sees the locals after a break that might be taken", function()
 	analyze[[
+		attest.expect_diagnostic("warning", "loop expression is always true")
 		repeat
 			if math.random() > 0.5 then break end
 

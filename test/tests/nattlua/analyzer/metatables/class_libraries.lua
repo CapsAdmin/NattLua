@@ -469,7 +469,6 @@ test("a class from a template factory can fall back to another one and use its g
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a GetSet method called on the class can add a field to the @SelfArgument of self", function()
 	analyze[==[
 		local class = {}
@@ -489,7 +488,6 @@ test("a GetSet method called on the class can add a field to the @SelfArgument o
 	]==]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a GetSet function can add a field to @SelfArgument that is nil or the class itself", function()
 	analyze[[
 		local META = {}
@@ -510,7 +508,6 @@ test("a GetSet function can add a field to @SelfArgument that is nil or the clas
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a GetSet function can take the type of the field as a type argument", function()
 	analyze[[
 		local META = {}

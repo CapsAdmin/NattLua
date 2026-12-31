@@ -104,7 +104,6 @@ test("two objects of one class can have different fields and methods read those 
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("an object that may be nil has its methods once it is checked, also when one of them returns a new object", function()
 	analyze[[
 		local socket = {}

@@ -1,4 +1,3 @@
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("typed varargs can be given on to a function with untyped varargs", function()
 	analyze[[
 		local aaa = function(...) end
@@ -41,7 +40,6 @@ test("parameters that get the varargs of a function given to any are any", funct
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a function that only has ... can be called with a table", function()
 	analyze[[
 		local function test(...)
@@ -525,8 +523,11 @@ test("a call returns the values of the if on its first argument, one of them mad
 		local function lol(a, ...)
 			local lol,foo,bar = ...
 
+			attest.expect_diagnostic("warning", "if condition is always false")
 			if a == 1 then return 1 end
+			attest.expect_diagnostic("warning", "if condition is always false")
 			if a == 2 then return {} end
+			attest.expect_diagnostic("warning", "if condition is always true")
 			if a == 3 then return "", foo+2,3 end
 		end
 
@@ -560,7 +561,6 @@ test("... after a parameter can be assigned to locals and added to that paramete
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("... can be on both sides of an operator", function()
 	analyze[[
 		local a = (function(...) return ...+... end)(10)

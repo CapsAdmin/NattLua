@@ -634,6 +634,8 @@ test("string.reverse, tostring and numbers that are converted to strings by ..",
 		assert(tostring(-0.5) == "-0.5")
 		assert(tostring(-32767) == "-32767")
 
+		attest.expect_diagnostic("warning", "else part of if condition is always true")
+		attest.expect_diagnostic("warning", "if condition is always false")
 		if tostring(0.0) == "0.0" then   -- "standard" coercion float->string
 		  assert('' .. 12 == '12' and 12.0 .. '' == '12.0')
 		  assert(tostring(-1203 + 0.0) == "-1203.0")

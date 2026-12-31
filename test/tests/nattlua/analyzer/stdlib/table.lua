@@ -64,7 +64,6 @@ end)
         end
     end
 ]]
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("next can be called on a table with values of different types", function()
 	analyze[[
 		local a = {
@@ -89,7 +88,6 @@ test("table.concat can join a part of the list", function()
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("table.foreach and table.foreachi are deprecated but still present in LuaJIT", function()
 	analyze[[
 		table.foreach({a = 1}, function(key, value) end)

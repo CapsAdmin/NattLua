@@ -52,7 +52,6 @@ test("intersecting @SelfArgument with a table type gives a new type and does not
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("a table with a reference to itself fits a @SelfArgument with a field of its own type", function()
 	analyze[[
 		local META = {}
@@ -94,7 +93,6 @@ test("an object fits an intersection of its @SelfArgument and an optional field 
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("self can be given to a function that takes the class with an extra optional field and writes to it", function()
 	analyze[[
 		local META = {}

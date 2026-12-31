@@ -249,7 +249,6 @@ test("an analyzer function that returns more values than it is declared to is an
 	)
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("an analyzer function without a declared return type can return more values than are used", function()
 	analyze[[
 		local analyzer function test(foo: number)

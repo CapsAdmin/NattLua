@@ -593,6 +593,7 @@ test("x == 1 and x == 2, which can not both be true, leaves x as it was", functi
 	analyze([[
 		local x: 1 | 2 | 3
 
+		attest.expect_diagnostic("warning", "if condition is always false")
 		if x == 1 and x == 2 then
 			-- Fork/merge for and: variables retain original domains in over-approximation
 			attest.equal(x, _ as 1 | 2 | 3)
@@ -630,6 +631,7 @@ test("true or x == 1 says nothing of x", function()
 	analyze([[
 		local x: 1 | 2
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if true or x == 1 then
 			-- Left side is certainly true, right side is short-circuited
 			attest.equal(x, _ as 1 | 2)
@@ -729,6 +731,7 @@ test("the right side of x == 1 or c sees the literals that are left of a union o
 	analyze[[
 		local x = _ as 1|2|3
 
+		attest.expect_diagnostic("warning", "if condition is always true")
 		if x == 1 or attest.equal(x, _ as 2|3) then
 
 		end
@@ -746,6 +749,7 @@ end)
 test("the right side of true and x sees x as any number, also after an if not x that returns", function()
 	analyze[[
 		local x = _ as number
+		attest.expect_diagnostic("warning", "if condition is always false")
 		if not x then return false end
 		local x = true and attest.equal(x, _ as number)
 	]]

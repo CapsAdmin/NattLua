@@ -42,15 +42,18 @@ function aowl.AddCommand(command)
 	attest.equal(command, "help|usage=string")
 
 	-- AOWL LEGACY
+	attest.expect_diagnostic("warning", "if condition is always false")
 	if type(command) == "table" then command = table.concat(command, "|") end
 
 	local aliases = command
 	local argtypes
 	local defaults
 
+	attest.expect_diagnostic("warning", "if condition is always true")
 	if command:find("=") then
 		aliases, argtypes = command:match("(.+)=(.+)")
 
+		attest.expect_diagnostic("warning", "if condition is always false")
 		if not aliases then aliases = command end
 	end
 
@@ -59,6 +62,7 @@ function aowl.AddCommand(command)
 	aliases = aliases:Split("|")
 	attest.equal(aliases, {"help", "usage"})
 
+	attest.expect_diagnostic("warning", "if condition is always true")
 	if argtypes then
 		argtypes = argtypes:Split(",")
 		attest.equal(argtypes, {"string"})
@@ -67,6 +71,8 @@ function aowl.AddCommand(command)
 			attest.equal(i, 1)
 			attest.equal(v, "string")
 
+			attest.expect_diagnostic("warning", "else part of if condition is always true")
+			attest.expect_diagnostic("warning", "if condition is always false")
 			if v:find("|", nil, true) then
 				attest.equal(nil, "should not hit")
 				argtypes[i] = v:Split("|")
@@ -80,6 +86,7 @@ function aowl.AddCommand(command)
 
 		for i, types in ipairs(argtypes) do
 			for i2, arg in ipairs(types) do
+				attest.expect_diagnostic("warning", "if condition is always false")
 				if arg:find("[", nil, true) then
 					local temp, default = arg:match("(.+)(%b[])")
 

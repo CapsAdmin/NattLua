@@ -113,7 +113,6 @@ test("a library of the language like string is a declared global, so nil can not
 	]], "nil {mismatch}")
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("string keys of the global environment are normal strings with string methods", function()
 	analyze[[
 		for k in pairs(_G) do

@@ -214,7 +214,6 @@ test("reading a list with a key that is any is one of its values or nil", functi
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("nested tables can be created lazily with keys we know nothing about", function()
 	analyze[[
 		local cache = {}
@@ -308,7 +307,6 @@ test("narrowing the variable that is used as a key does not make it another key"
 	]]
 end)
 
--- TODO: looks off, nothing is attested, it only checks that nothing is reported
 test("writing and reassigning the key many times does not run into the mutation limit", function()
 	analyze[[
 		local cache = {}
