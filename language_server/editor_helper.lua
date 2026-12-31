@@ -155,8 +155,9 @@ local jit = _G.jit--[[# as jit | nil]]
 	Project = false | Project,
 	ProjectState = "none" | "wanted" | "running" | "ready" | "failed",
 	ProjectFiles = Map<|string, ProjectFile|>,
-	-- the files of the project that are not open and were changed since they were analyzed
-	ProjectQueue = Map<|string, boolean|>,
+	-- the files of the project that nobody sees and that are not what they were analyzed as: 0 for one that was changed, and
+	-- otherwise how many imports it is away from the one that was, or math.huge when it is only to be made sure of
+	ProjectQueue = Map<|string, number|>,
 	-- the language server says that the project is analyzed, which takes a minute
 	OnProjectState = function=(self, string, number)>(nil),
 	-- what the language server does with what the helper finds, it sets them
@@ -310,7 +311,7 @@ function META.New()
 			Project = false--[[# as false | Project]],
 			ProjectState = "none"--[[# as "none" | "wanted" | "running" | "ready" | "failed"]],
 			ProjectFiles = {}--[[# as Map<|string, ProjectFile|>]],
-			ProjectQueue = {}--[[# as Map<|string, boolean|>]],
+			ProjectQueue = {}--[[# as Map<|string, number|>]],
 			node_to_type = copy_base_node_to_type(),
 			embedded_code = {}--[[# as Map<|string, "c" | "lua"|>]],
 		},
@@ -687,11 +688,43 @@ do
 			self.ProjectFiles[path] = {data = data, diagnostics = diagnostics[path] or {}, outdated = false}
 			self:LoadFile(path, data)
 			self.ImportsOf[path] = project.Imports[path] or {}
+			self:TellUnopenedFile(path, diagnostics[path] or {})
+		end
+
+		for path in pairs(self.PublishedDiagnostics) do
+			if not project.Defined[path] then self:TellUnopenedFile(path, {}) end
 		end
 
 		if jit then jit.flush() end
 
 		self.HasGarbage = true
+	end
+
+	local function get_errors(diagnostics--[[#: List<|Diagnostic|>]])--[[#: List<|Diagnostic|>]]
+		local errors = {}--[[# as List<|Diagnostic|>]]
+
+		for _, diagnostic in ipairs(diagnostics) do
+			if diagnostic.severity == "error" or diagnostic.severity == "fatal" then
+				table.insert(errors, diagnostic)
+			end
+		end
+
+		return errors
+	end
+
+	-- what is wrong with a file that is not open is only told when it is an error, the rest is told when it is opened
+	function META:TellUnopenedFile(path--[[#: string]], diagnostics--[[#: List<|Diagnostic|>]])--[[#: nil]]
+		if self.OpenFiles[path] then return end
+
+		local errors = get_errors(diagnostics)
+
+		if errors[1] then
+			self.PublishedDiagnostics[path] = true
+			self:OnDiagnostics(path, errors)
+		elseif self.PublishedDiagnostics[path] then
+			self.PublishedDiagnostics[path] = nil
+			self:OnClearDiagnostics(path)
+		end
 	end
 
 	-- what the file is when it is not looked at: what the project made of it, if it is a part of one
@@ -718,11 +751,11 @@ do
 			file.outdated = true
 		end
 
-		self.ProjectQueue[path] = true
+		self.ProjectQueue[path] = 0
 		local count = 0
 
-		for _ in pairs(self.ProjectQueue) do
-			count = count + 1
+		for _, distance in pairs(self.ProjectQueue) do
+			if distance == 0 then count = count + 1 end
 		end
 
 		if count > MANY_CHANGED_FILES and self.ProjectState == "ready" then
@@ -730,18 +763,52 @@ do
 		end
 	end
 
+	-- a document that the person sees is looked at first
 	function META:HasProjectWork()--[[#: boolean]]
-		return self.ProjectState == "ready" and next(self.ProjectQueue) ~= nil
+		return self.ProjectState == "ready" and
+			next(self.ProjectQueue) ~= nil and
+			self:GetNextRefreshDelay() == nil
 	end
 
-	-- one of the files that were changed without being open
+	-- one of the files that nobody sees. The nearest to what was changed is the first, and of these the one that imports the
+	-- fewest that are still to be looked at. An error in a file that is not open can be there only because what it imports was not
+	-- analyzed again yet, so the file is looked at once more after all of the others before it is told
 	function META:RefreshProjectFile()--[[#: nil]]
-		local path = next(self.ProjectQueue)
+		local path--[[#: string | nil]]
+		local nearest, fewest = math.huge--[[# as number]], math.huge--[[# as number]]
+
+		for candidate, distance in pairs(self.ProjectQueue) do
+			if distance <= nearest then
+				local waiting = 0
+
+				for imported in pairs(self.ImportsOf[candidate] or {}) do
+					if self.ProjectQueue[imported] then waiting = waiting + 1 end
+				end
+
+				if distance < nearest or waiting < fewest then
+					path, nearest, fewest = candidate, distance, waiting
+				end
+			end
+		end
 
 		if not path then return end
 
-		if self.ProjectFiles[path] and not self.OpenFiles[path] and fs.read(path) then
-			self:Recompile(path)
+		local file = self.ProjectFiles[path]
+
+		if self.OpenFiles[path] then
+			if file and file.outdated then self:Recompile(path) end
+		elseif file and fs.read(path) then
+			local diagnostics = {}--[[# as Diagnostics]]
+			self:Recompile(path, nil, diagnostics)
+			local said = diagnostics[path] or {}
+
+			if nearest < math.huge and get_errors(said)[1] then
+				assert(self.ProjectFiles[path]).outdated = true
+				self.ProjectQueue[path] = math.huge
+				return
+			end
+
+			self:TellUnopenedFile(path, said)
 		end
 
 		self.ProjectQueue[path] = nil
@@ -1148,11 +1215,10 @@ function META:IsCompileOutdated(for_request--[[#: boolean]])--[[#: boolean]]
 
 	if for_request then return self.DirtyFiles[compiling.path] ~= compiling.change end
 
-	-- nobody waits for a file that is not open
-	if self.ProjectQueue[compiling.path] then return self:GetNextRefreshDelay() ~= nil end
-
-	-- a document that is not seen anymore is not looked at
-	if not self:IsRefreshedWhenIdle(compiling.path) then return true end
+	if not self:IsRefreshedWhenIdle(compiling.path) then
+		-- nobody waits for a file of the project that is not seen, and another document that is not seen is not looked at
+		return not self.ProjectQueue[compiling.path] or self:GetNextRefreshDelay() ~= nil
+	end
 
 	return self.DirtyFiles[compiling.path] ~= compiling.change and not self.Abandoned[compiling.path]
 end
@@ -1201,6 +1267,57 @@ function META:CollectDiagnostics(compiler--[[#: Compiler]], diagnostics--[[#: Di
 				trace = callstack.traceback(),
 			}
 		)
+	end
+end
+
+local get_interface
+
+do
+	-- where the body of a function is that says what it takes and returns, as what calls it only knows that of it
+	local function get_unseen_body(node--[[#: Node]])--[[#: number | nil, number | nil]]
+		if
+			node.Type == "statement_function" or
+			node.Type == "statement_local_function" or
+			node.Type == "expression_function"
+		then
+			local first = node.statements[1]
+
+			if not first or not node.return_types or node.identifiers_typesystem then
+				return nil, nil
+			end
+
+			for _, identifier in ipairs(node.identifiers) do
+				if not identifier.type_expression then return nil, nil end
+			end
+
+			return first:GetStartStop(), node:GetToken("end").start
+		end
+
+		return nil, nil
+	end
+
+	-- the code of a file without comments and without what is in the functions that say what they take and return, which is what
+	-- the files that import it can see. What such a function does to its arguments or that it throws can be seen too, which is
+	-- not known here
+	function get_interface(data--[[#: FileData]])--[[#: string]]
+		local out = {}--[[# as List<|string|>]]
+		local body_start, body_stop = 0, 0
+
+		for _, token in ipairs(data.tokens) do
+			if token.start < body_start or token.start >= body_stop then
+				table.insert(out, token:GetValueString())
+
+				if token.sub_type == "function" and token.parent then
+					local start, stop = get_unseen_body(token.parent)
+					body_start, body_stop = start or 0, stop or 0
+				elseif token.sub_type == "ref" then
+					-- a function that takes a reference is analyzed for each call
+					body_stop = 0
+				end
+			end
+		end
+
+		return table.concat(out, " ")
 	end
 end
 
@@ -1614,7 +1731,7 @@ function META:CompileFile(
 					self.ProjectFiles[path] = {data = assert(loaded[path]), diagnostics = said, outdated = false}
 
 					if before.data.code:GetString() ~= compiler.Code:GetString() then
-						self:MarkImportersDirty(path)
+						self:MarkImportersDirty(path, get_interface(before.data) == get_interface(assert(loaded[path])))
 					end
 				end
 			end
@@ -1777,7 +1894,7 @@ function META:PublishDiagnostics(
 	local function should_publish(name--[[#: string]])
 		name = normalize_path(name) --[[# as string]]
 		return self.OpenFiles[name] or
-			-- what is wrong with a file that is not open is told when it is opened
+			-- see TellUnopenedFile
 			not self.Project and
 			(
 				(
@@ -1839,7 +1956,11 @@ function META:PublishDiagnostics(
 		self:Yield()
 
 		if not next_published[name] and not self.OpenFiles[name] then
-			self:OnClearDiagnostics(name)
+			if self.Project then
+				next_published[name] = true
+			else
+				self:OnClearDiagnostics(name)
+			end
 		end
 	end
 
@@ -1962,6 +2083,11 @@ function META:CloseFile(path--[[#: string]])--[[#: nil]]
 	if self:ReleaseUnusedFiles() >= MANY_RELEASED_FILES then self.HasGarbage = true end
 
 	self:OnClearDiagnostics(path)
+	local file = self.ProjectFiles[path]
+
+	if file and not self.ProjectQueue[path] then
+		self:TellUnopenedFile(path, file.diagnostics)
+	end
 end
 
 -- A file that is loaded keeps the compiler that it was loaded with, and that keeps the files that it imported,
@@ -1995,32 +2121,43 @@ function META:ReleaseUnusedFiles()--[[#: number]]
 	return released
 end
 
--- the open files that import the file, or import a file that imports it, are not what they were when the file
--- is not, so they are to be looked at again
-function META:MarkImportersDirty(path--[[#: string]])--[[#: nil]]
+-- the files that import the file, or import a file that imports it, are not what they were when the file is not, so they are to
+-- be looked at again. When they can not see what was changed (is_unseen) the ones that nobody sees wait until they are opened
+function META:MarkImportersDirty(path--[[#: string]], is_unseen--[[#: boolean | nil]])--[[#: nil]]
 	local changed = {[path] = true}--[[# as Map<|string, boolean|>]]
-	local again = true
+	local distance = 0
+	local found--[[#: List<|string|>]]
 
-	while again do
-		again = false
+	repeat
+		found = {}
+		distance = distance + 1
 
 		for importer, imports in pairs(self.ImportsOf) do
 			if not changed[importer] then
 				for imported in pairs(imports) do
 					if changed[imported] then
-						changed[importer] = true
-						again = true
-
-						if self.OpenFiles[importer] then self:MarkDirty(importer) end
-
-						if self.ProjectFiles[importer] then self.ProjectFiles[importer].outdated = true end
+						table.insert(found, importer)
 
 						break
 					end
 				end
 			end
 		end
-	end
+
+		for _, importer in ipairs(found) do
+			changed[importer] = true
+
+			if self.OpenFiles[importer] then self:MarkDirty(importer) end
+
+			if self.ProjectFiles[importer] then
+				self.ProjectFiles[importer].outdated = true
+
+				if not is_unseen and not self:IsRefreshedWhenIdle(importer) then
+					self.ProjectQueue[importer] = math.min(self.ProjectQueue[importer] or distance, distance)
+				end
+			end
+		end
+	until not found[1]
 end
 
 function META:UpdateFile(path--[[#: string]], code--[[#: string]])--[[#: nil]]

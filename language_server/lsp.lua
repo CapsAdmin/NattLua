@@ -508,14 +508,14 @@ do
 			return
 		end
 
-		if editor_helper:HasProjectWork() then
-			editor_helper:RefreshProjectFile()
+		if editor_helper.HasGarbage then
+			editor_helper:CollectGarbage()
 
 			return
 		end
 
-		if editor_helper.HasGarbage then
-			editor_helper:CollectGarbage()
+		if editor_helper:HasProjectWork() then
+			editor_helper:RefreshProjectFile()
 
 			return
 		end

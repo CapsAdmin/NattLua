@@ -218,6 +218,94 @@ test("a file that is not open is analyzed again when it is changed on the disk o
 	assert(helper:Says(paths.main) == "", helper:Says(paths.main))
 end)
 
+test("the errors that an edit makes in files that nobody sees are told, and taken back", function()
+	local helper = analyzed_helper()
+	local wrong = "return function(n: number): string return \"a\" end\n"
+	local looked_at = 0
+	local compile = helper.CompileFile
+
+	function helper:CompileFile(path, ...)
+		if path == paths.main then
+			assert(not self.said[path], "an error is told before it is made sure of")
+			looked_at = looked_at + 1
+		end
+
+		return compile(self, path, ...)
+	end
+
+	helper:OpenFile(paths.double, DOUBLE, false)
+	helper:UpdateFile(paths.double, wrong)
+	helper:Idle()
+	assert(helper.said[paths.main][1]:find("does not match number", 1, true))
+	assert(looked_at == 2)
+	helper.CompileFile = compile
+	-- compiling another file does not take it back
+	helper:OpenFile(paths.vector, VECTOR, false)
+	helper:UpdateFile(paths.vector, VECTOR .. "\n")
+	helper:RefreshDirtyFiles()
+	assert(helper.said[paths.main][1])
+	helper:Idle()
+	assert(helper.said[paths.main][1])
+	-- and closing it does not either
+	helper:OpenFile(paths.main, MAIN, false)
+	helper:CloseFile(paths.main)
+	assert(helper.said[paths.main][1])
+	helper:UpdateFile(paths.double, DOUBLE)
+	helper:Idle()
+	assert(not helper.said[paths.main][1])
+end)
+
+test("a document that is open and not seen is analyzed again after the ones that are seen", function()
+	local helper = analyzed_helper()
+	helper:OpenFile(paths.main, MAIN, false)
+	helper:OpenFile(paths.double, DOUBLE, false)
+	helper:SetVisibleFiles({paths.double})
+	helper:UpdateFile(paths.double, "return function(n: number): string return \"a\" end\n")
+	assert(not helper:HasProjectWork())
+	helper:RefreshDirtyFiles()
+	assert(not helper.said[paths.main])
+	assert(helper:HasProjectWork())
+	-- what is typed goes first
+	helper.InteractiveRefreshDelay = 1000
+	helper:UpdateFile(paths.double, DOUBLE)
+	assert(not helper:HasProjectWork(), "a file that nobody sees is analyzed while somebody types")
+	helper.InteractiveRefreshDelay = 0
+	helper:UpdateFile(paths.double, "return function(n: number): string return \"b\" end\n")
+	assert(helper:Says(paths.main):find("does not match number", 1, true), helper:Says(paths.main))
+	assert(not helper:IsDirty(paths.main))
+end)
+
+test("the files nearest to the one that was changed are analyzed first", function()
+	local helper = analyzed_helper()
+	local order = {}
+	local compile = helper.CompileFile
+
+	function helper:CompileFile(path, ...)
+		table.insert(order, path)
+		return compile(self, path, ...)
+	end
+
+	-- main imports both, and methods imports only vector
+	helper:OpenFile(paths.vector, VECTOR, false)
+	helper:UpdateFile(paths.vector, (VECTOR:gsub("{x = number,", "{x = number, y = nil | number,")))
+	helper:Idle()
+	assert(#order == 3, #order)
+	assert(order[1] == paths.vector)
+	assert(order[2] == paths.methods)
+	assert(order[3] == paths.main)
+	-- what is in a function that says what it takes and returns, and a comment, is not seen by the ones that import it
+	helper:Idle()
+	order = {}
+	helper:UpdateFile(paths.vector, "-- a class\n" .. VECTOR:gsub("{x = number,", "{x = number, y = nil | number,"):gsub("self%.x %+", "2 +"))
+	helper:Idle()
+	assert(#order == 1, #order)
+	-- until they are looked at
+	helper:OpenFile(paths.methods, assert(fs.read(paths.methods)), false)
+	helper:MarkDue(paths.methods)
+	helper:Idle()
+	assert(order[2] == paths.methods)
+end)
+
 test("what a file was analyzed as is let go of when it is analyzed again", function()
 	local helper = new_helper()
 	-- nothing says what it takes, so its body is analyzed for each call

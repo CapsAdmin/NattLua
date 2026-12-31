@@ -68,6 +68,19 @@ test("a server analyzes the project when there is nothing else to do, and then w
 			return diagnostics[1] ~= nil
 		end, 5)
 		assert(diagnostics, "the edit was not analyzed")
+		local main_uri = client.workspace:Uri("main.nlua")
+
+		-- main is not open
+		local function main_has_error(yes)
+			return client:WaitForNotification("textDocument/publishDiagnostics", function(params)
+				return params.uri == main_uri and (params.diagnostics[1] ~= nil) == yes
+			end, 10)
+		end
+
+		client:Change(lib, (LIB:gsub("%): number", "): string"):gsub("return n %* 2", "return \"a\"")))
+		assert(main_has_error(true), "the error that the edit makes in another file is not told")
+		client:Change(lib, LIB)
+		assert(main_has_error(false), "the error in another file is not taken back")
 		assert(client:Stop() == 0)
 	end, debug.traceback)
 
