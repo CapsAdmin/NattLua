@@ -436,7 +436,14 @@ analyzer function assert(...: ...any)
 		return ...
 	end
 
-	if obj:IsCertainlyFalse() then error_handling.Warning(analyzer, {"redundant assertion"}) end
+	if obj:IsCertainlyFalse() then
+		local node = error_handling.GetArgumentNode(analyzer, 1)
+
+		-- assert(false) is written to say that the code is not reached
+		if not (node and node.Type == "expression_value" and node.value:GetValueString() == "false") then
+			error_handling.Warning(analyzer, {"redundant assertion"})
+		end
+	end
 
 	local potential_msg = select(2, ...)
 

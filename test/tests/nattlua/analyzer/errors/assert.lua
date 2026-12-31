@@ -39,3 +39,17 @@ test("assert of false is an error with the message it is given, and what is afte
 		error("NEVER")
 	]]
 end)
+
+test("assert(false) that says that the code is not reached is not a warning, another value that is always false is", function()
+	equal(#diagnose[[
+		local a: 1 | nil
+		if not a then assert(false) end
+	]], 0)
+	local diagnostics = diagnose[[
+		local a: 1 | nil
+		local b = nil
+		if not a then assert(b) end
+	]]
+	equal(#diagnostics, 1)
+	equal(diagnostics[1].msg, "redundant assertion")
+end)
