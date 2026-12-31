@@ -481,20 +481,22 @@ local function narrow_field(field--[[#: TypeObject]], obj--[[#: TypeObject]])--[
 			-- a value of a type is like a value of the same type, and seldom like the others, which are many in a union of
 			-- the kinds of a class
 			local own_type = own.Type == "table" and own:GetContract()
-			local value = own_type and like_value_of_type(own, own_type, values)
+			local like = own_type and like_value_of_type(own, own_type, values)
 
-			if not value then
-				for _, v in ipairs(values) do
-					if shared.IsValueSubsetOf(own, v) or shared.IsValueSubsetOf(v, own) then
-						value = v
+			if like then
+				kept:AddType(shared.IsValueSubsetOf(own, like) and own or like)
+			else
+				-- string narrowed to "a" is "a", and number narrowed to 4 | 2<..inf is both
+				for _, value in ipairs(values) do
+					if shared.IsValueSubsetOf(own, value) then
+						kept:AddType(own)
 
 						break
+					elseif shared.IsValueSubsetOf(value, own) then
+						kept:AddType(value)
 					end
 				end
 			end
-
-			-- string narrowed to "a" is "a"
-			if value then kept:AddType(shared.IsValueSubsetOf(own, value) and own or value) end
 		end
 	end
 

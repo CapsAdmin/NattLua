@@ -128,3 +128,17 @@ test("a loop that is only sometimes over after some times around can go on any n
 		attest.subset_of(100, x)
 	]]
 end)
+
+test("a field that the until condition is about can be what any of the times gave it", function()
+	analyze[[
+		local t = {x = 0, y = 0}
+
+		repeat
+			if math.random() > 0.5 then t.x = t.y end
+
+			t.y = t.y + 2
+		until t.x > 2
+
+		attest.subset_of(_ as 4 | 66, t.x)
+	]]
+end)

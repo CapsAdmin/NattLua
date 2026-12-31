@@ -598,3 +598,19 @@ test("what a field of a variable is narrowed to is not said of another value tha
 		end
 	]]
 end)
+
+test("a field of a type is narrowed to all of the values that the condition says it can be", function()
+	analyze[[
+		local t = {x = _ as string}
+
+		if t.x == "a" or t.x == "b" then attest.equal(t.x, _ as "a" | "b") end
+
+		local n = {x = 0}
+
+		if math.random() > 0.5 then n.x = 4 end
+
+		if math.random() > 0.5 then n.x = _ as number end
+
+		if n.x > 2 then attest.subset_of(_ as 4 | 66, n.x) end
+	]]
+end)
