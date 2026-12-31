@@ -419,3 +419,16 @@ test("the condition of a repeat sees the locals after a break that might be take
 		until done
 	]]
 end)
+
+test("a break in a do in a branch might not be taken", function()
+	analyze[[
+		local u = _ as function=()>(boolean)
+
+		local x = 0
+		for i = 1, 3 do
+			if u() then do break end end
+			x = x + 2
+		end
+		attest.equal(x, _ as 0 | 2 | number)
+	]]
+end)

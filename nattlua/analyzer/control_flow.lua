@@ -210,12 +210,14 @@ local function leave(
 
 	if mark == "broke_out_of" then
 		-- Use context system to track break states
+		-- the break can be in a do in the branch
+		local is_certain = scope:IsCertain() and scope:IsCertainFromScope(to)
 		table_insert(
 			self.break_states,
 			{
 				loop_scope = to,
-				is_certain = scope:IsCertain(),
-				is_uncertain = scope:IsUncertain(),
+				is_certain = is_certain,
+				is_uncertain = not is_certain,
 			}
 		)
 	end

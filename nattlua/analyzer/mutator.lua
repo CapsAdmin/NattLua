@@ -49,7 +49,8 @@ local M = {}
 -- A do block always runs, a write in it is a write in the scope around it. If it were not it would not be known that
 -- the write is in the branch of an if that the do is in, and the value from before the if would be a way to get past it
 local function without_do_blocks(scope--[[#: LexicalScope]])--[[#: LexicalScope]]
-	while scope:GetStatementType() == "statement_do" do
+	-- what comes after a do that might be left is in a conditional scope with the do as its statement
+	while scope:GetStatementType() == "statement_do" and not scope:IsConditionalScope() do
 		local parent = scope:GetParent()
 
 		if not parent then break end
