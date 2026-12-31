@@ -573,6 +573,19 @@ local function add_other(
 	end
 end
 
+-- the tables that == only compares by what they are, as they have no __eq
+local function add_plain_tables(union--[[#: TUnion]], out--[[#: Map<|TypeObject, true|>]])
+	local key = LString("__eq")
+
+	for _, obj in ipairs(union:GetData()) do
+		if obj.Type == "table" then
+			local metatable = obj:GetMetaTable()
+
+			if not metatable or not metatable:Get(key) then out[obj] = true end
+		end
+	end
+end
+
 -- how many pairs of values an operator of two unions is done for, before the literals of them are not told apart
 local MAX_COMBINATIONS = 1024
 
@@ -786,10 +799,24 @@ local function BinaryWithUnion(
 			local is_missing = false
 			-- why the lists do not have a field, see index_union in index.lua
 			local list_errors = nil--[[# as nil | List<|Reason | string|>]]
+			local plain_tables = {}--[[# as Map<|TypeObject, true|>]]
+			local can_be_either = false--[[# as boolean]]
+
+			if op == "==" or op == "~=" or op == "!=" then
+				add_plain_tables(l, plain_tables)
+				add_plain_tables(r, plain_tables)
+			end
 
 			for _, l_elem in ipairs(l:GetData()) do
 				for _, r_elem in ipairs(r:GetData()) do
+					local is_plain = plain_tables[l_elem] and plain_tables[r_elem]
+
+					-- the other pairs of tables say nothing more once two of them can be the same or not
+					if is_plain and can_be_either then goto continue end
+
 					local res, err = Binary(self, node, l_elem, r_elem, op)
+
+					if is_plain and res and res.Type == "union" then can_be_either = true end
 
 					if not res then
 						-- what is done to the nil of a value that can be nil is not reported when nil is unchecked
@@ -816,6 +843,8 @@ local function BinaryWithUnion(
 					else
 						add_other(new_union, res, others_l, others_r)
 					end
+
+					::continue::
 				end
 			end
 

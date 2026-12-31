@@ -115,3 +115,17 @@ return function(
 end
 
 ]==]
+-- only tables without __eq are told apart by what they are, the others say it themselves
+analyze[[
+local type A = {kind = "a", a = number}
+local type B = {kind = "b", b = number}
+local type C = {kind = "c", c = number}
+local x = _ as A | B | nil
+local y = _ as A | C
+attest.equal(x == y, _ as boolean)
+attest.equal(x ~= y, _ as boolean)
+local meta = {__eq = function(a: any, b: any) return "called" end}
+local z = setmetatable({kind = "z"}, meta)
+local both = _ as A | B | typeof z
+attest.equal(both == y, _ as boolean | "called")
+]]
