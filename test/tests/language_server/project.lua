@@ -218,6 +218,35 @@ test("a file that is not open is analyzed again when it is changed on the disk o
 	assert(helper:Says(paths.main) == "", helper:Says(paths.main))
 end)
 
+test("what a file was analyzed as is let go of when it is analyzed again", function()
+	local helper = new_helper()
+	-- nothing says what it takes, so its body is analyzed for each call
+	fs.write(paths.double, "local last = {}\nreturn function(n) last.n = n return n * 2 end\n")
+	helper:RequestProject()
+	helper:AnalyzeProject()
+	helper:OpenFile(paths.main, MAIN, false)
+	local analyzers = setmetatable({}, {__mode = "k"})
+
+	-- it calls functions of the other files and writes to what they made
+	for i = 1, 4 do
+		helper:UpdateFile(paths.main, "local added = " .. i .. "\n" .. MAIN)
+		assert(helper:Says(paths.main) == "", helper:Says(paths.main))
+		analyzers[assert(helper.LoadedFiles[paths.main]).compiler.analyzer] = i
+	end
+
+	jit.flush()
+	collectgarbage()
+	collectgarbage()
+	local alive = 0
+
+	for _ in pairs(analyzers) do
+		alive = alive + 1
+	end
+
+	-- the last one, and one more that a function can still have the scope of
+	assert(alive <= 2, alive .. " of 4 are kept")
+end)
+
 test("only what can not be read is said while the project is analyzed", function()
 	local helper = new_helper()
 	helper:RequestProject()

@@ -1407,6 +1407,12 @@ do
 			hash:RegisterKeyUser(self, key)
 		end
 
+		local analyzer = context:GetCurrentAnalyzer()
+
+		if analyzer and analyzer.left_behind then
+			analyzer.left_behind.written[self.LensOf or self] = true
+		end
+
 		if bucket[1] == nil then
 			-- initialize the table mutations with an existing value or nil, a lens shares them with its table
 			local owner = self.LensOf or self

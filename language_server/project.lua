@@ -12,6 +12,7 @@ local LString = require("nattlua.types.string").LString
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { RootNode } = import("~/nattlua/parser/node.lua")]]
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
+--[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { TTable } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { Redefined } = import("~/nattlua/analyzer/redefinition.lua")]]
 local META = class.CreateTemplate("project")
@@ -31,6 +32,9 @@ local META = class.CreateTemplate("project")
 	Defined = Map<|string, Redefined|>,
 	-- the paths of the files that each file imports
 	Imports = Map<|string, Map<|string, boolean|>|>,
+	-- the ones that analyzed the files again last, by the paths, and the one that is at it
+	Latest = Map<|string, Analyzer|>,
+	Unfinished = false | Analyzer,
 	-- how much memory there is with nothing to collect in it, which is known once it was collected
 	HeapSize = number,
 }]]
@@ -46,6 +50,8 @@ function META.New(config--[[#: Config]])
 			Parsed = {}--[[# as Map<|string, ParsedFile|>]],
 			Defined = {}--[[# as Map<|string, Redefined|>]],
 			Imports = {}--[[# as Map<|string, Map<|string, boolean|>|>]],
+			Latest = {}--[[# as Map<|string, Analyzer|>]],
+			Unfinished = false--[[# as false | Analyzer]],
 			HeapSize = math.huge--[[# as number]],
 		},
 		true
@@ -132,7 +138,17 @@ end
 
 -- the analyzer of one file, which has the modules of the project
 function META:NewAnalyzer(path--[[#: string]], config--[[#: Config]])--[[#: Analyzer]]
+	-- an analysis that was not gone on with, and the one that this one is in place of
+	if self.Unfinished then redefinition.Release(self.Unfinished) end
+
+	if self.Latest[path] then redefinition.Release(self.Latest[path]) end
+
 	local analyzer = Analyzer(config)
+	analyzer.left_behind = {
+		calls = {},
+		written = setmetatable({}, {__mode = "k"})--[[# as Map<|TTable | TUpvalue, true|>]],
+	}
+	self.Unfinished = analyzer
 
 	for name, module in pairs(self.Analyzer.loaded_modules) do
 		analyzer.loaded_modules[name] = module
@@ -150,6 +166,8 @@ end
 -- is, and anything else is another one
 function META:Redefine(path--[[#: string]], analyzer--[[#: Analyzer]], tree--[[#: RootNode]])--[[#: nil]]
 	self:SetImports(tree)
+	self.Latest[path] = analyzer
+	self.Unfinished = false
 	local defined = self.Defined[path]
 	local result = analyzer.analyzed_root_statements[tree]
 	local before, after = defined and defined.module, result and result:GetFirstValue()

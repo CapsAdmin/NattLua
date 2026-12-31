@@ -880,6 +880,19 @@ do -- upvalues
 		end
 	end
 
+	-- takes away what was written in the scopes
+	function LinearMutator:RemoveScopes(is_removed--[[#: function=(LexicalScope)>(boolean)]])--[[#: nil]]
+		local mutations = self.mutations
+
+		if not mutations then return end
+
+		for i = #mutations, 1, -1 do
+			if is_removed((mutations[i]--[[# as Mutation]]).scope) then table_remove(mutations, i) end
+		end
+
+		if not mutations[1] then self.mutations = false end
+	end
+
 	function LinearMutator:Get()
 		return self.mutations
 	end
@@ -1062,6 +1075,43 @@ do -- table
 		end
 
 		mutations[hash] = bucket
+	end
+
+	-- takes away what was written in the scopes, and the keys that are variables or objects which were only read, as
+	-- what the table has for them is found again when it is read
+	function HashedMutator:RemoveScopes(is_removed--[[#: function=(LexicalScope)>(boolean)]])--[[#: nil]]
+		local mutations = self.mutations
+
+		if not mutations then return end
+
+		local list = {}--[[# as List<|Bucket|>]]
+		local kept = {}--[[# as Map<|MutationKey, Bucket|>]]
+
+		for hash, bucket in pairs(mutations) do
+			local first = bucket[1]
+			local copy = {write_count = bucket.write_count}--[[# as Bucket]]
+
+			for _, mut in ipairs(bucket) do
+				if not is_removed(mut.scope) then table_insert(copy, mut) end
+			end
+
+			local next = copy[1]
+
+			if next and not (type(hash) == "table" and next.initial and not copy[2]) then
+				if first and first.initial and not next.initial then
+					-- what it has from the start is so for the ones that are left
+					first.scope = assert(next.scope:GetRoot())
+					table_insert(copy, 1, first)
+				end
+
+				copy.invalidations = bucket.invalidations
+				kept[hash] = copy
+				table_insert(list, copy)
+			end
+		end
+
+		self.mutations = list[1] and kept or false
+		self.mutations_list = list[1] and list or false
 	end
 
 	function HashedMutator:GetList()

@@ -171,6 +171,12 @@ do
 			end
 		end
 
+		local analyzer = context:GetCurrentAnalyzer()
+
+		if analyzer and analyzer.left_behind then
+			analyzer.left_behind.written[self] = true
+		end
+
 		val:SetUpvalue(self)
 		self.mutator:Track{
 			scope = scope,

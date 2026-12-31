@@ -4,6 +4,7 @@ local redefinition = {}
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type { TypeObject, TTable } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { TTuple } = import("~/nattlua/types/kinds.lua")]]
+--[[#local type { LexicalScope } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type { RootNode } = import("~/nattlua/parser/node.lua")]]
 local ipairs = _G.ipairs
 local pairs = _G.pairs
@@ -145,6 +146,61 @@ function redefinition.Apply(
 		analyzer:Call(module, input, assert(module:GetFunctionBodyNode()))
 		context:PopCurrentAnalyzer()
 	end
+end
+
+-- an analysis that another one is in place of is only kept by what it left in what other files made: the scopes of the calls
+-- to their functions, and what it wrote to or read of their tables and variables. What it made itself stays as it is, as
+-- some of it can still be used
+function redefinition.Release(analyzer--[[#: Analyzer]])--[[#: nil]]
+	local left_behind = analyzer.left_behind
+
+	if not left_behind then return end
+
+	local scopes = {}--[[# as Map<|LexicalScope, boolean|>]]
+
+	for _, scope in pairs(analyzer.module_scopes) do
+		scopes[scope] = true
+	end
+
+	local callees = {}--[[# as Map<|LexicalScope, boolean|>]]
+
+	for _, scope in ipairs(left_behind.calls) do
+		local parent = scope:GetParent()
+
+		if parent and not scopes[scope:GetRoot()] then
+			scopes[scope] = true
+			callees[parent] = true
+		end
+	end
+
+	local function is_of_analysis(scope--[[#: LexicalScope]])--[[#: boolean]]
+		for _, around in ipairs(scope.ParentList) do
+			if scopes[around] then return true end
+		end
+
+		return false
+	end
+
+	for scope in pairs(callees) do
+		local kept = {}--[[# as List<|LexicalScope|>]]
+
+		for _, child in ipairs(scope:GetChildren()) do
+			if not scopes[child] then table_insert(kept, child) end
+		end
+
+		scope:SetChildren(kept)
+	end
+
+	for obj in pairs(left_behind.written) do
+		local made_in = obj.Type == "table" and obj:GetCreationScope() or obj.Type == "upvalue" and obj:GetScope()
+
+		-- a copy of a type is not known to be made anywhere
+		if not made_in or not is_of_analysis(made_in) then
+			obj.mutator:RemoveScopes(is_of_analysis)
+		end
+	end
+
+	analyzer.left_behind = false
 end
 
 return redefinition

@@ -89,6 +89,9 @@ local META = class.CreateTemplate("analyzer")
 	analyzed_root_statements = Map<|Node, TypeObject|>,
 	-- the scopes of the files that were analyzed, by their roots
 	module_scopes = Map<|Node, LexicalScope|>,
+	-- when it is to be let go of, the scopes of the calls and what was written to, which can be of what another analyzer
+	-- made, see redefinition.Release
+	left_behind = false | {calls = List<|LexicalScope|>, written = Map<|TTable | TUpvalue, true|>},
 	-- what the file that is analyzed was before, when it is analyzed again for what others made with it (see redefinition.lua)
 	redefined = false | Redefined,
 	-- how many times functions were called in this analysis, as a function can be one that was made in another
@@ -229,6 +232,7 @@ function META.New(config--[[#: AnalyzerConfig | nil]])
 			analyzed_uncalled = {},
 			analyzed_root_statements = {},
 			module_scopes = {},
+			left_behind = false,
 			redefined = false,
 			call_counts = {},
 			reference_inputs = {},

@@ -31,6 +31,9 @@ end
 function scopes.CreateAndPushFunctionScope(self--[[#: Analyzer]], obj--[[#: TFunction]])--[[#: LexicalScope]]
 	local scope = LexicalScope(obj:GetScope() or scopes.GetScope(self), nil, obj)
 	scope.CallerScope = scopes.GetScope(self)
+
+	if self.left_behind then table_insert(self.left_behind.calls, scope) end
+
 	store_scope(self, scope)
 	scopes.PushScope(self, scope)
 	scope.upvalue_position = obj:GetUpvaluePosition() or scopes.IncrementUpvaluePosition(self) or 0
