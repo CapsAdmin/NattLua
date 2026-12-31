@@ -1,4 +1,4 @@
---[[#local type { Analyzer, ExpectedDiagnostic, JumpRegion } = import("~/nattlua/analyzer/meta.lua")]]
+--[[#local type { Analyzer, ExpectedDiagnostic, Jump, JumpRegion } = import("~/nattlua/analyzer/meta.lua")]]
 
 --[[#local type { TFunction } = import("~/nattlua/types/kinds.lua")]]
 
@@ -197,6 +197,45 @@ do
 	end
 end
 
+-- the scope is left for what comes after the scope it goes to, as are the ones around it that always run it. The mark is
+-- the field that says so to what reads the variables after that, a continue has none
+local function leave(
+	self--[[#: Analyzer]],
+	scope--[[#: LexicalScope]],
+	to--[[#: LexicalScope]],
+	mark--[[#: false | "broke_out_of" | "jumped_out_of"]]
+)
+	scope:End(to)
+	table_insert(self.jumps, {from = scope, to = to, mark = mark})
+
+	if mark == "broke_out_of" then
+		-- Use context system to track break states
+		table_insert(
+			self.break_states,
+			{
+				loop_scope = to,
+				is_certain = scope:IsCertain(),
+				is_uncertain = scope:IsUncertain(),
+			}
+		)
+	end
+
+	if not mark then return end
+
+	for _, left in ipairs(scope.ParentList) do
+		if left == to then break end
+
+		if mark == "jumped_out_of" then
+			left.jumped_out_of = to
+		else
+			-- each time around a generic for is a scope of its own in the one of the loop, and a break leaves all of the loop
+			left.broke_out_of = to.loop_iteration and to:GetParent() or to
+		end
+
+		if left:IsUncertain() then break end
+	end
+end
+
 function control_flow.Goto(self--[[#: Analyzer]], node--[[#: Nodes["statement_goto"] ]])
 	if is_continue(node) then
 		control_flow.Continue(self)
@@ -207,29 +246,19 @@ function control_flow.Goto(self--[[#: Analyzer]], node--[[#: Nodes["statement_go
 		local open = assert(self.open_regions[i])
 
 		if open.region.gotos[node] then
-			local scope = scopes.GetScope(self)
-			scope:End(open.scope)
-
-			for _, left in ipairs(scope.ParentList) do
-				if left == open.scope then break end
-
-				left.jumped_out_of = open.scope
-
-				if left:IsUncertain() then break end
-			end
-
-			table_insert(self.jumps, {from = scope, to = open.scope})
+			leave(self, scopes.GetScope(self), open.scope, "jumped_out_of")
 			return
 		end
 	end
 end
 
--- the gotos that were reached since there were count of them, which leave the loops that they are out of too.
--- Gives whether the code after the statement they are in is not run, and whether it might not be
-local function leave_by_jumps(self--[[#: Analyzer]], count--[[#: number]])--[[#: (boolean, boolean)]]
+-- the jumps that were made since there were count of them, a goto leaves the loops that it is out of too.
+-- Gives whether the code after the statement they are in is not run, and the one that is why it might not be
+local function leave_by_jumps(self--[[#: Analyzer]], count--[[#: number]])--[[#: (boolean, false | Jump)]]
 	local scope = scopes.GetScope(self)
 	local loop_scope = scope:GetNearestLoopScope()
-	local certain, uncertain = false, false
+	local certain = false
+	local uncertain = false--[[# as false | Jump]]
 	local out_of_loop = false
 
 	for i = count + 1, #self.jumps do
@@ -239,7 +268,7 @@ local function leave_by_jumps(self--[[#: Analyzer]], count--[[#: number]])--[[#:
 			if jump.from:IsCertainFromScope(scope) then
 				certain = true
 			else
-				uncertain = true
+				uncertain = jump
 			end
 
 			if loop_scope:IsLoopScope() and loop_scope ~= jump.to and jump.to:Contains(loop_scope) then
@@ -260,6 +289,35 @@ local function leave_by_jumps(self--[[#: Analyzer]], count--[[#: number]])--[[#:
 	end
 
 	return certain, uncertain
+end
+
+-- Every way out of the scope is a jump that was made since there were count of them, or leaves the function. What is
+-- run after it is what comes after the innermost scope that they go to
+function control_flow.LeaveByAnyJump(self--[[#: Analyzer]], count--[[#: number]])
+	local scope = scopes.GetScope(self)
+	local nearest = false--[[# as false | Jump]]
+
+	for i = count + 1, #self.jumps do
+		local jump = assert(self.jumps[i])
+
+		if
+			jump.to:Contains(scope) and
+			(
+				not nearest or
+				jump.to.depth > nearest.to.depth or
+				(
+					jump.to == nearest.to and
+					not jump.mark
+				)
+			)
+		then
+			nearest = jump
+		end
+	end
+
+	if nearest then leave(self, scope, nearest.to, nearest.mark) end
+
+	return nearest
 end
 
 -- from and to are the indices of the statements to analyze when it is not all of them, inside is the region they are in
@@ -335,37 +393,24 @@ function control_flow.AnalyzeStatements(
 
 			if certain then return end
 
-			-- the rest is what runs when the goto was not taken. The condition of a repeat sees the locals of its body
-			if
-				uncertain and
-				i <= last and
-				not control_flow.DidCertainBreak(self) and
-				not (statement.parent and statement.parent.Type == "statement_repeat")
-			then
-				control_flow.PushConditionalScope(self, statement, true, true)
+			-- the rest is what runs when the jump was not made
+			if uncertain and i <= last and not control_flow.DidCertainBreak(self) then
+				local rest = control_flow.PushConditionalScope(self, statement, true, true)
 				control_flow.AnalyzeStatements(self, statements, i, last, inside)
 				control_flow.PopConditionalScope(self)
 				i = last + 1
+
+				-- both ways leave this scope
+				if rest.ended then control_flow.LeaveByAnyJump(self, jump_count) end
+
+				-- the condition of a repeat sees the locals of its body
+				if statement.parent and statement.parent.Type == "statement_repeat" then
+					scopes.GetScope(self):AdoptUpvalues(rest)
+				end
 			end
 		end
 
 		if control_flow.DidCertainBreak(self) then break end
-
-		local continued = self._continue_
-
-		if continued then
-			local scope = scopes.GetScope(self)
-
-			-- a branch that might not be taken goes on after it, the code after it is what runs when it is not
-			if
-				scope:IsConditionalScope() and
-				not scope:IsCertainFromScope(continued.loop_scope)
-			then
-				self._continue_ = false
-			end
-
-			return
-		end
 
 		if scopes.GetScope(self):DidCertainReturn() then
 			scopes.GetScope(self):ClearCertainReturn()
@@ -383,38 +428,13 @@ end
 -- Enhanced Break function using context management
 function control_flow.Break(self--[[#: Analyzer]])
 	local scope = scopes.GetScope(self)
-	local loop_scope = scope:GetNearestLoopScope()
-	-- Use context system to track break states
-	local break_state = {
-		loop_scope = loop_scope,
-		is_certain = scope:IsCertain(),
-		is_uncertain = scope:IsUncertain(),
-	}
-	table_insert(self.break_states, break_state)
-	scope:End(loop_scope)
-
-	-- each time around a generic for is a scope of its own in the one of the loop, and a break leaves all of the loop
-	local left_loop = loop_scope.loop_iteration and loop_scope:GetParent() or loop_scope
-
-	-- the scopes that always break, up to the branch that does, are left for after the loop
-	for _, left in ipairs(scope.ParentList) do
-		if left == loop_scope then break end
-
-		left.broke_out_of = left_loop
-
-		if left:IsUncertain() then break end
-	end
+	leave(self, scope, scope:GetNearestLoopScope(), "broke_out_of")
 end
 
 -- the code after a continue in a branch, or a goto to the end of the loop it is in, runs when the branch was not taken
 function control_flow.Continue(self--[[#: Analyzer]])
 	local scope = scopes.GetScope(self)
-	local loop_scope = scope:GetNearestLoopScope()
-
-	if not loop_scope then return end
-
-	scope:End(loop_scope)
-	self._continue_ = {loop_scope = loop_scope}
+	leave(self, scope, scope:GetNearestLoopScope(), false)
 end
 
 function control_flow.DidCertainBreak(self--[[#: Analyzer]])

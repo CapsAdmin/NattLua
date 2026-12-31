@@ -152,8 +152,6 @@ return {
 
 			if may_have_ended then control_flow.PopConditionalScope(self) end
 
-			if self._continue_ then self._continue_ = nil end
-
 			-- the iterator is called with its state and the first value it gave the last time
 			if args[1] then
 				local control = first_val

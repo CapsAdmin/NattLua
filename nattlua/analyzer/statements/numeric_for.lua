@@ -175,8 +175,6 @@ return {
 				upvalue:SetFromForLoop(true)
 				control_flow.AnalyzeStatements(self, statement.statements)
 
-				if self._continue_ then self._continue_ = nil end
-
 				-- Use enhanced break checking
 				local certain_break, uncertain_break = control_flow.DidBreakForLoop(self, loop_scope)
 
@@ -272,8 +270,6 @@ return {
 			variables.CreateLocalValue(self, identifier.value:GetValueString(), init, nil, identifier)
 			control_flow.AnalyzeStatements(self, statement.statements)
 
-			if self._continue_ then self._continue_ = nil end
-
 			-- the first time was analyzed with what the variables are before the loop, the next times start with
 			-- what it wrote, like a counter that is not 0 anymore. A break that is certain ends it the first time
 			local certain_break = control_flow.DidBreakForLoop(self, loop_scope)
@@ -283,8 +279,6 @@ return {
 				scopes.StartNextPass(self, loop_scope)
 				variables.CreateLocalValue(self, identifier.value:GetValueString(), init, nil, identifier)
 				control_flow.AnalyzeStatements(self, statement.statements)
-
-				if self._continue_ then self._continue_ = nil end
 			end
 
 			control_flow.PopBreakUncertainty(self)

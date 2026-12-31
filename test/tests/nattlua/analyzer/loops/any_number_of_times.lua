@@ -77,7 +77,7 @@ test("a counter in a loop inside of one that can break is any number", function(
 			end
 		end
 
-		attest.equal(x, _ as number)
+		attest.equal(x, _ as 1 | number)
 	]]
 end)
 

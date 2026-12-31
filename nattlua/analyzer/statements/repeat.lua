@@ -32,9 +32,6 @@ return {
 			-- Analyze the statements in the loop body
 			control_flow.AnalyzeStatements(self, statement.statements)
 
-			-- Handle continue statements
-			if self._continue_ then self._continue_ = nil end
-
 			-- Use enhanced break checking
 			local should_continue, break_reason = control_flow.ShouldContinueLoop(self, loop_scope)
 

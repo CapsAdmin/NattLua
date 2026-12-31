@@ -43,3 +43,43 @@ test("a goto to the end of the outer loop ends the inner loop and jumps over wha
 		attest.equal(x, 3)
 	]]
 end)
+
+test("what comes after a continue that might be taken might not have run", function()
+	analyze[[
+		local x = 1
+
+		for i = 1, 1 do
+			if math.random() > 0.5 then continue end
+
+			x = 2
+		end
+
+		attest.equal(x, _ as 1 | 2)
+		local y = 1
+
+		for i = 1, 1 do
+			if math.random() > 0.5 then goto continue end
+
+			y = 2
+			::continue::
+		end
+
+		attest.equal(y, _ as 1 | 2)
+	]]
+end)
+
+test("the code after a continue that is always reached is not run", function()
+	analyze[[
+		local x = 1
+
+		for i = 1, 3 do
+			do
+				continue
+			end
+
+			x = 2
+		end
+
+		attest.equal(x, 1)
+	]]
+end)

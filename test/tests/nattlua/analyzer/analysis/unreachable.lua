@@ -144,3 +144,24 @@ test("a return that a goto can jump over is one of what the function returns", f
 		attest.equal(f(_ as number | nil), _ as "none" | number)
 	]]
 end)
+
+test("a block where a goto might be taken and the rest returns is left either way", function()
+	analyze[[
+		local function f(x: number | nil, y: boolean)
+			do
+				if not x then
+					if y then goto skip end
+
+					return "none"
+				end
+
+				attest.equal(x, _ as number)
+			end
+
+			::skip::
+			return "some"
+		end
+
+		attest.equal(f(_ as number | nil, _ as boolean), _ as "none" | "some")
+	]]
+end)

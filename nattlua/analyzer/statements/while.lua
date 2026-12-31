@@ -51,8 +51,6 @@ local function analyze_next_times(self--[[#: Analyzer]], statement--[[#: Nodes["
 	-- the condition of a repeat loop, which is analyzed after this, has the locals of the body
 	loop_scope.pass_position = pass_position
 	control_flow.ClearBreak(self)
-
-	if self._continue_ then self._continue_ = nil end
 end
 
 -- a break in the statements that leaves the loop they are in, and not one of a loop in them
@@ -181,8 +179,6 @@ return {
 						clear_unreachable(self, statement.statements)
 						control_flow.AnalyzeStatements(self, statement.statements)
 						control_flow.ClearBreak(self)
-
-						if self._continue_ then self._continue_ = nil end
 					else
 						analyze_next_times(self, statement, loop_scope, statement.expression)
 					end

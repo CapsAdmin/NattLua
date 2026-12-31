@@ -67,7 +67,7 @@ test("a counter is known in each time around before the loop breaks", function()
 			check<||>
 		end
 
-		attest.equal(lol, _ as number)
+		attest.equal(lol, _ as 0 | 1 | number)
 	]]
 end)
 
@@ -393,5 +393,29 @@ test("a loop that is always true can be left with a goto", function()
 		end
 
 		attest.equal(f(), 1)
+	]]
+end)
+
+test("what comes after a break that might be taken might not have run", function()
+	analyze[[
+		local x = 1
+
+		for i = 1, 1 do
+			if math.random() > 0.5 then break end
+
+			x = 2
+		end
+
+		attest.equal(x, _ as 1 | 2)
+	]]
+end)
+
+test("the condition of a repeat sees the locals after a break that might be taken", function()
+	analyze[[
+		repeat
+			if math.random() > 0.5 then break end
+
+			local done = true
+		until done
 	]]
 end)

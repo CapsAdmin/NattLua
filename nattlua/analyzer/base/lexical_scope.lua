@@ -231,6 +231,15 @@ function META:CreateUpvalue(key--[[#: string]], obj--[[#: TypeObject]], env--[[#
 	return upvalue
 end
 
+-- the locals of the other scope are found from this one too
+function META:AdoptUpvalues(scope--[[#: META.LexicalScope]])
+	for _, env in ipairs({"runtime", "typesystem"}) do
+		for name, upvalue in pairs(scope.upvalues[env].map) do
+			self.upvalues[env].map[name] = upvalue
+		end
+	end
+end
+
 function META:GetUpvalues(type--[[#: "runtime" | "typesystem"]])
 	return self.upvalues[type].list
 end

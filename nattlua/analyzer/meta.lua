@@ -39,6 +39,11 @@ local META = class.CreateTemplate("analyzer")
 }]]
 -- statements of a list, by their index, that gotos in them can jump over to the label after the last one
 --[[#local type JumpRegion = {first = number, last = number, gotos = Map<|Node, true|>}]]
+--[[#local type Jump = {
+	from = LexicalScope,
+	to = LexicalScope,
+	mark = false | "broke_out_of" | "jumped_out_of",
+}]]
 --[[#local type ConstantWarning = {msg = Reason | string | nil, node = Node, key = Node | Token}]]
 -- a node that is analyzed as one type has it, and one that is analyzed as several has a list of them
 --[[#local type AssociatedType = TypeObject | TUpvalue]]
@@ -154,13 +159,12 @@ local META = class.CreateTemplate("analyzer")
 	left_assigned_union = boolean,
 	left_assigned_reference = false | TDeferred,
 	LEFT_SIDE_OR = false | TypeObject,
-	_continue_ = false | nil | {loop_scope = LexicalScope},
 	-- by a list of statements, the ones in it that a goto can jump over, false when there are none
 	jump_regions = Map<|List<|Node|>, false | List<|JumpRegion|>|>,
 	-- the ones that are being analyzed, the innermost last
 	open_regions = List<|{region = JumpRegion, scope = LexicalScope}|>,
-	-- the gotos that were reached and whose label was not yet
-	jumps = List<|{from = LexicalScope, to = LexicalScope}|>,
+	-- the breaks, continues and gotos that were reached, with the scope that they leave
+	jumps = List<|Jump|>,
 	check_count = number,
 	start_time = false | number,
 	last_checkpoint_count = number,
@@ -192,6 +196,7 @@ local META = class.CreateTemplate("analyzer")
 --[[#type META.CurrentTypeKind = CurrentTypeKind]]
 --[[#type META.ExpectedDiagnostic = ExpectedDiagnostic]]
 --[[#type META.JumpRegion = JumpRegion]]
+--[[#type META.Jump = Jump]]
 -- how deep calls can go before the analysis of one is cut off
 	META.max_callstack = 100
 -- how many times the same function, or call, can be in the calls before it is cut off
@@ -221,7 +226,6 @@ function META.New(config--[[#: AnalyzerConfig | nil]])
 			OnDiagnostic = false,
 			start_time = false,
 			timeout = false,
-			_continue_ = false,
 			jump_regions = {},
 			open_regions = {},
 			jumps = {},
