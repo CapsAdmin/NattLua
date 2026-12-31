@@ -35,7 +35,7 @@ function class.CreateTemplate(type_name--[[#: ref string]])--[[#: ref Table]]
 	local on_initialize = {}--[[# as List<|function=(ref AnyTable)>(nil)|>]]
 	local unrolled_keys = nil--[[# as nil | List<|{[1] = string, [2] = Function}|>]]
 
-	function META.NewObject(init--[[#: ref AnyTable]], unroll_functions--[[#: boolean | nil]])
+	function META.NewObject(init--[[#: ref AnyTable]], unroll_functions--[[#: ref (boolean | nil)]])
 		for i = 1, #on_initialize do
 			on_initialize[i](init)
 		end
