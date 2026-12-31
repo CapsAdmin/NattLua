@@ -178,23 +178,47 @@ do -- Array manipulation functions
 		end
 
 		if tbl:IsLiteral() then
+			local values = {}
+
+			for i = 1, #tbl:GetData() do
+				local val = mutator_helpers.GetMutatedTableValue(analyzer, tbl, types.LNumber(i))
+
+				if not val or val:IsNil() then break end
+
+				values[i] = val
+			end
+
+			-- the order is not known when what is compared is not, and then each of them can be any of the values
+			local known = true
+
 			if func then
-				table.sort(tbl:GetData(), function(a, b)
-					local b = call_operator.Call(analyzer, func, types.Tuple{a.val, b.val}):GetWithNumber(1)
+				table.sort(values, function(a, b)
+					local b = call_operator.Call(analyzer, func, types.Tuple{a, b}):GetWithNumber(1)
 
 					if b:IsCertainlyTrue() then return true end
 
-					if b:IsCertainlyFalse() then return false end
-				--error("cannot sort literal table with function that returns an uncertain boolean")
+					if not b:IsCertainlyFalse() then known = false end
+
+					return false
 				end)
 			else
-				table.sort(tbl:GetData(), function(a, b)
-					return a.val:GetData() < b.val:GetData()
-				end)
+				for _, val in ipairs(values) do
+					if val.Type ~= values[1].Type or (val.Type ~= "number" and val.Type ~= "string") or not val:IsLiteral() then
+						known = false
+					end
+				end
+
+				if known then
+					table.sort(values, function(a, b)
+						return a:GetData() < b:GetData()
+					end)
+				end
 			end
 
-			for i, kv in ipairs(tbl:GetData()) do
-				kv.key = types.LNumber(i)
+			local any_value = not known and types.Union(values):Simplify()
+
+			for i, val in ipairs(values) do
+				newindex_operator.NewIndexOperator(analyzer, tbl, types.LNumber(i), any_value or val)
 			end
 		elseif func then
 			call_operator.WidenGivenFunction(analyzer, func)

@@ -18,7 +18,7 @@ test("table.sort sorts known numbers with the function it is given", function()
 	]]
 end)
 
-test("table.sort leaves the order as it was when the result of the compare function is not known", function()
+test("each value can be any of them after table.sort when the result of the compare function is not known", function()
 	analyze[[
 		local tbl = {1, 3, 2}
 
@@ -26,7 +26,8 @@ test("table.sort leaves the order as it was when the result of the compare funct
 			return _ as boolean
 		end)
 
-		attest.equal(tbl, {1, 3, 2})
+		attest.equal(tbl[1], _ as 1 | 2 | 3)
+		attest.equal(tbl[3], _ as 1 | 2 | 3)
 	]]
 end)
 

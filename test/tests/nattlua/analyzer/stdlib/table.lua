@@ -118,3 +118,45 @@ test("table.sort gives the function what the list is declared to have when nothi
 		table.sort(list, by_n)
 	]]
 end)
+
+test("the values of a list are read in the order that table.sort gave them", function()
+	analyze[[
+		local a = {3, 1, 2}
+		table.sort(a)
+		attest.equal(a[1], 1)
+		attest.equal(a[3], 3)
+
+		for i, v in ipairs(a) do
+			attest.equal(v, i)
+		end
+
+		table.sort(a, function(a, b) return a > b end)
+		attest.equal(a[1], 3)
+		local b = {}
+		b[1] = 5
+		b[2] = 1
+		table.sort(b)
+		attest.equal(b[1], 1)
+	]]
+end)
+
+test("a table.sort that might not be run might not change the order", function()
+	analyze[[
+		local a = {2, 1}
+
+		if math.random() > 0.5 then table.sort(a) end
+
+		attest.equal(a[1], _ as 1 | 2)
+	]]
+end)
+
+test("each value can be any of them after table.sort when one of them is not known", function()
+	analyze[[
+		local a = {2, 1}
+
+		if math.random() > 0.5 then a[1] = 0 end
+
+		table.sort(a)
+		attest.equal(a[1], _ as 0 | 1 | 2)
+	]]
+end)
