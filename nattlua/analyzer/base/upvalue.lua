@@ -1,6 +1,6 @@
 --[[#local type { Token } = import("~/nattlua/lexer/token.lua")]]
 --[[#local type { TypeObject, TTable } = import("~/nattlua/types/type_object.lua")]]
---[[#local type { Node, LexicalScope, VariableMutator, MutationKey, RefinementPath, TupleSource } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { Node, LexicalScope, VariableMutator, MutationKey, RefinementPath, TupleSource, Reach } = import("~/nattlua/analyzer/forward.lua")]]
 local current_environment = require("nattlua.analyzer.base.current_environment")
 local class = require("nattlua.other.class")
 local tostring = _G.tostring
@@ -135,7 +135,7 @@ do
 		from_tracking--[[#: boolean | nil]],
 		tuple_source--[[#: TupleSource | nil]],
 		ends_with_function--[[#: boolean | nil]],
-		left_loop--[[#: LexicalScope | nil]]
+		reach--[[#: Reach | nil]]
 	)
 		local other = val:GetUpvalue()
 
@@ -184,7 +184,7 @@ do
 			from_tracking = from_tracking,
 			tuple_source = tuple_source,
 			ends_with_function = ends_with_function,
-			left_loop = left_loop,
+			reach = reach,
 		}
 
 		-- what i - 1 was before i was given another value is not what it is now

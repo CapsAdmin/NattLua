@@ -76,6 +76,8 @@ return {
 				end
 			end
 
+			-- a continue goes to the condition, which is not in the part of the body that was run without it
+			loop_scope.pass = loop_scope.pass + 1
 			-- Re-analyze the condition after each iteration
 			local new_condition = self:AnalyzeConditionalExpression(statement.expression)
 

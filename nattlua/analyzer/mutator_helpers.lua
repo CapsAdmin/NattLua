@@ -1,4 +1,4 @@
---[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
+--[[#local type { TupleSource, Reach } = require("nattlua.analyzer.mutator")]]
 
 --[[#local type { TNumber, TTable } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
@@ -135,7 +135,8 @@ function mutator_helpers.MutateTable(
 	tbl--[[#: TTable]],
 	key--[[#: TypeObject]],
 	val--[[#: TypeObject]],
-	from_tracking--[[#: boolean | nil]]
+	from_tracking--[[#: boolean | nil]],
+	reach--[[#: Reach | nil]]
 )
 	local scope = scopes.GetScope(self)
 
@@ -159,7 +160,7 @@ function mutator_helpers.MutateTable(
 		end
 	end
 
-	tbl:Mutate(key, val, scope, from_tracking)
+	tbl:Mutate(key, val, scope, from_tracking, reach)
 
 	if not from_tracking then self.narrowing:ForgetAliasKey(key) end
 end
@@ -201,7 +202,7 @@ function mutator_helpers.MutateUpvalue(
 	narrowing--[[#: boolean | nil]],
 	tuple_source--[[#: TupleSource | nil]],
 	ends_with_function--[[#: boolean | nil]],
-	left_loop--[[#: LexicalScope | nil]]
+	reach--[[#: Reach | nil]]
 )
 	local scope = scopes.GetScope(self)
 
@@ -255,7 +256,7 @@ function mutator_helpers.MutateUpvalue(
 		end
 	end
 
-	upvalue:Mutate(val, scope, from_tracking, tuple_source, ends_with_function, left_loop)
+	upvalue:Mutate(val, scope, from_tracking, tuple_source, ends_with_function, reach)
 
 	-- narrowing refines the value of the variable, only a real assignment makes it another key
 	if not from_tracking and not narrowing then

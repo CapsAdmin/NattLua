@@ -3,7 +3,7 @@
 --[[#local type { TypeObject, TTable } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type { TUnion } = require("nattlua.types.union")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
---[[#local type { VariableMutator, TableMutator, MutatorSnapshot, Mutation, IfExecution, MutationKey, TupleSource } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { VariableMutator, TableMutator, MutatorSnapshot, Mutation, IfExecution, MutationKey, TupleSource, Reach } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type { TTuple } = require("nattlua.types.tuple")]]
 local ipairs = _G.ipairs
 local pairs = _G.pairs
@@ -16,6 +16,10 @@ local M = {}
 -- the assignment of several values from one tuple a value is from, and which of them it is
 --[[#type TupleSource = {source = {tuples = List<|TTuple|>, id = number}, index = number}]]
 --[[#type M.TupleSource = TupleSource]]
+-- Where what is known after an if that a branch of left is so: in the scope, and when the branch went around a loop again
+-- only until the next time around it, as what the branch wrote is what the variable is then
+--[[#type Reach = {scope = LexicalScope, loop = LexicalScope | nil, pass = number | nil}]]
+--[[#type M.Reach = Reach]]
 -- a value something was given in a scope, which of the scopes it is told by the scope
 --[[#type Mutation = {
 	scope = LexicalScope,
@@ -37,8 +41,8 @@ local M = {}
 	tuple_source = nil | TupleSource,
 	-- narrowing after an if of a variable from outside of the function, which is removed when the function is over
 	ends_with_function = boolean | nil,
-	-- narrowing after an if that left the loop in a branch, which is not so for what is read after the loop
-	left_loop = LexicalScope | nil,
+	-- of narrowing after an if that a branch left the loop in
+	reach = Reach | nil,
 }]]
 -- what is written to a field, which says the field and how many writes to it are kept
 --[[#local type FieldMutation = Mutation & {hash = MutationKey, limit = number}]]
@@ -157,11 +161,21 @@ do
 		return false
 	end
 
+	-- it was only so for an earlier time around the loop
+	local function is_over(mut--[[#: Mutation]])--[[#: boolean]]
+		local reach = mut.reach
+		return reach ~= nil and reach.loop ~= nil and reach.loop.pass ~= reach.pass
+	end
+
 	-- a write is known everywhere, narrowing where what it says holds
 	local function is_known_in(mut--[[#: Mutation]], scope--[[#: LexicalScope]])--[[#: boolean]]
+		if is_over(mut) then return false end
+
+		local reach = mut.reach
+
 		if mut.from_tracking then return narrowing_reaches(mut.scope, scope) end
 
-		return not mut.left_loop or narrowing_reaches(mut.left_loop, scope)
+		return not reach or narrowing_reaches(reach.scope, scope)
 	end
 
 	-- a write in a branch that returned, or that broke out of a loop, is not on the way to what is read after the branch in
@@ -239,7 +253,9 @@ do
 			end
 
 			if
-				mut.scope == scope or
+				mut.scope == scope and
+				not is_over(mut) or
+				mut.scope ~= scope and
 				not is_part_of_sibling_scope(mut, scope, reader_scopes--[[# as Map<|LexicalScope, true|>]], reader_executions--[[# as Map<|IfExecution, true|>]])
 			then
 				local should_keep = true
@@ -743,7 +759,7 @@ do
 		local last = mutations[#mutations]
 
 		-- common case early exit, if the last mutation was done in the same scope
-		if last and last.scope == scope then
+		if last and last.scope == scope and not is_over(last) then
 			local first = get_value(last)
 
 			-- one value is what a union of it would simplify to, which is not made for every read
@@ -826,7 +842,7 @@ do
 	function M.IsNarrowed(mutations--[[#: List<|Mutation|>]], scope--[[#: LexicalScope]], obj--[[#: TUpvalue | TypeObject]])--[[#: boolean]]
 		local last = mutations[#mutations]
 
-		if last and last.scope == scope then return last.from_tracking == true end
+		if last and last.scope == scope and not is_over(last) then return last.from_tracking == true end
 
 		local visible = remove_redundant_mutations(mutations, scope, obj)
 
@@ -1061,6 +1077,7 @@ do -- table
 				from_tracking = entry.from_tracking,
 				key = entry.key,
 				invalidation = entry.invalidation,
+				reach = entry.reach,
 				order = next_order(),
 			}
 		)

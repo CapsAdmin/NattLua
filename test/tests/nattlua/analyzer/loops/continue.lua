@@ -83,3 +83,59 @@ test("the code after a continue that is always reached is not run", function()
 		attest.equal(x, 1)
 	]]
 end)
+
+test("what is known after an if with a continue is not known the next time around the loop", function()
+	analyze[[
+		local y = 0
+
+		if math.random() > 0.5 then y = 5 end
+
+		for i = 1, 3 do
+			if y < 5 then
+				y = y + 2
+
+				continue
+			end
+		end
+
+		attest.equal(y, _ as 5 | 6)
+	]]
+	analyze[[
+		local t = {y = 0}
+
+		if math.random() > 0.5 then t.y = 5 end
+
+		local i = 0
+
+		while i < 3 do
+			i = i + 1
+
+			if t.y < 5 then
+				t.y = t.y + 2
+
+				continue
+			end
+		end
+
+		attest.equal(t.y, _ as 5 | 6)
+	]]
+	analyze[[
+		local y = 0
+
+		if math.random() > 0.5 then y = 5 end
+
+		local i = 0
+
+		repeat
+			i = i + 1
+
+			if y < 5 then
+				y = y + 2
+
+				continue
+			end
+		until i == 3
+
+		attest.equal(y, _ as 5 | 6)
+	]]
+end)

@@ -73,6 +73,7 @@ end
 -- before it made: local a = a.b is the a outside of the loop each time
 function scopes.StartNextPass(self--[[#: Analyzer]], scope--[[#: LexicalScope]])--[[#: nil]]
 	scope.pass_position = scopes.IncrementUpvaluePosition(self)
+	scope.pass = scope.pass + 1
 end
 
 function scopes.IncrementUpvaluePosition(self--[[#: Analyzer]])--[[#: number]]

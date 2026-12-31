@@ -49,6 +49,9 @@ local META = class.CreateTemplate("lexical_scope")
 	broke_out_of = false | self,
 	-- the same for a goto, the scope of the statements that it can jump over
 	jumped_out_of = false | self,
+	-- the loop that a continue in this scope, or a goto that goes back up, or one in a scope that always runs it, starts
+	-- the next time around of
+	goes_around = false | self,
 	-- that a return, an error or a loop that never ends in this scope, or in one that always runs it, left the function
 	left_function = boolean,
 	-- that what comes after it in the scope is not run: a return, a break, a continue or an error in it, or in a scope
@@ -78,6 +81,8 @@ local META = class.CreateTemplate("lexical_scope")
 	GotoLoop = boolean,
 	-- where the variables of the time around a loop that is analyzed start, see scopes.StartNextPass
 	pass_position = number,
+	-- which time around it is analyzed for, see Reach in mutator.lua
+	pass = number,
 	Root = false | self,
 	throws = boolean,
 	upvalues = {
@@ -657,6 +662,7 @@ function META.New(parent--[[#: META.LexicalScope | nil]], upvalue_position--[[#:
 		certain_return = false,
 		broke_out_of = false,
 		jumped_out_of = false,
+		goes_around = false,
 		left_function = false,
 		ended = false,
 		receivers = {},
@@ -670,6 +676,7 @@ function META.New(parent--[[#: META.LexicalScope | nil]], upvalue_position--[[#:
 		AnyNumberOfTimes = false,
 		GotoLoop = false,
 		pass_position = 0,
+		pass = 0,
 		Root = false,
 		throws = false,
 		ElseConditionalScope = false,

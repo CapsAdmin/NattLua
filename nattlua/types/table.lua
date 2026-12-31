@@ -26,7 +26,7 @@ local META = require("nattlua.types.base")()
 -- a type of any kind, which the code tells apart by its Type
 --[[#local type { TypeObject, CopyMap } = import("~/nattlua/types/type_object.lua")]]
 --[[#local type TBaseType = TypeObject]]
---[[#local type { LexicalScope, TableMutator, Mutation, MutationKey, RefinementPath } = import("~/nattlua/analyzer/forward.lua")]]
+--[[#local type { LexicalScope, TableMutator, Mutation, MutationKey, RefinementPath, Reach } = import("~/nattlua/analyzer/forward.lua")]]
 --[[#local type TTable = META.@SelfArgument]]
 --[[#type TTable.Type = "table"]]
 --[[#local type KeyVal = {
@@ -1484,7 +1484,7 @@ do
 		return self.mutator:Resolve(hash, scope, self)
 	end
 
-	function META:Mutate(key--[[#: TBaseType]], val--[[#: TBaseType]], scope--[[#: LexicalScope]], from_tracking--[[#: boolean | nil]])
+	function META:Mutate(key--[[#: TBaseType]], val--[[#: TBaseType]], scope--[[#: LexicalScope]], from_tracking--[[#: boolean | nil]], reach--[[#: Reach | nil]])
 		local hash = key:GetHashForMutationTracking()
 
 		if hash == nil then return end
@@ -1495,6 +1495,7 @@ do
 			scope = scope,
 			value = own(val),
 			from_tracking = from_tracking,
+			reach = reach,
 			key = key,
 			limit = self:GetMutationLimit(),
 		}

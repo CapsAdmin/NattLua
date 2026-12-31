@@ -2,7 +2,7 @@
 --[[#local type { TypeObject } = import("~/nattlua/types/object.lua")]]
 --[[#local type { TUpvalue } = import("~/nattlua/analyzer/base/upvalue.lua")]]
 --[[#local type { Refinement, Path, Context, Alias } = import("~/nattlua/analyzer/refinement.lua")]]
---[[#local type { TupleSource } = require("nattlua.analyzer.mutator")]]
+--[[#local type { TupleSource, Reach } = require("nattlua.analyzer.mutator")]]
 --[[#local type { TTable } = import("~/nattlua/types/kinds.lua")]]
 --[[#local type { LexicalScope, BranchVariables, BranchFields } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 --[[#local type { Analyzer } = import("~/nattlua/analyzer/meta.lua")]]
@@ -75,14 +75,14 @@ META.__index = META
 	-- what the conditions that were worked out say when all of them are false
 	env = Refinement,
 	assigned = false | Map<|string, {upvalue = TUpvalue, value = TypeObject, facts = false | List<|Fact|>}|>,
-	-- the loop that a branch left with a break or a continue, what is known after the if is not known after it
-	left_loop = nil | LexicalScope,
+	-- a branch left a loop with a break or a continue, what is known after the if is not known after the loop
+	reach = nil | Reach,
 }]]
 -- the left side of an and or an or, see BeginExpression
 --[[#local type ExpressionState = {
 	node = Node,
 	ctx = Context,
-	left_loop = nil | LexicalScope,
+	reach = nil | Reach,
 }]]
 --[[#type META.@SelfArgument = {
 	values = Map<|Node, TypeObject | false|>,
@@ -389,7 +389,7 @@ end
 
 local function write_variable(
 	analyzer--[[#: Analyzer]],
-	state--[[#: {ctx = Context, left_loop = nil | LexicalScope}]],
+	state--[[#: {ctx = Context, reach = nil | Reach}]],
 	path--[[#: Path]],
 	obj--[[#: TypeObject]],
 	after--[[#: boolean]]
@@ -407,7 +407,7 @@ local function write_variable(
 	local scope = scopes.GetScope(analyzer)
 	local function_scope = scope:GetNearestFunctionScope()
 	local from_outside = not function_scope:Contains(upvalue:GetScope())
-	mutator_helpers.MutateUpvalue(analyzer, upvalue, obj, false, true, nil, from_outside, state.left_loop)
+	mutator_helpers.MutateUpvalue(analyzer, upvalue, obj, false, true, nil, from_outside, state.reach)
 
 	if from_outside then
 		function_scope.persistent_narrowing = function_scope.persistent_narrowing or {}
@@ -420,6 +420,7 @@ end
 local function write_field(
 	analyzer--[[#: Analyzer]],
 	member--[[#: TTable]],
+	state--[[#: {ctx = Context, reach = nil | Reach}]],
 	path--[[#: Path]],
 	value--[[#: TypeObject]],
 	after--[[#: boolean]],
@@ -428,7 +429,7 @@ local function write_field(
 	local key = path.key--[[# as TypeObject]]
 
 	if not copy_member(member, after) or (path.parent--[[# as Path]]).global then
-		mutator_helpers.MutateTable(analyzer, member, key, value, true)
+		mutator_helpers.MutateTable(analyzer, member, key, value, true, state.reach)
 		return false
 	end
 
@@ -504,7 +505,7 @@ end
 -- of the tables that the path it is of can be, as the values of it that the field of that table can be
 local function apply(
 	analyzer--[[#: Analyzer]],
-	state--[[#: {ctx = Context, left_loop = nil | LexicalScope}]],
+	state--[[#: {ctx = Context, reach = nil | Reach}]],
 	env--[[#: Refinement]],
 	after--[[#: boolean]],
 	skip--[[#: Map<|string, true|>]],
@@ -559,7 +560,7 @@ local function apply(
 					-- what is not known of this table or is any to it is not what the field is said to be of the others,
 					-- like the Type of a class that is read in its own file
 					if field and field.Type ~= "any" then
-						if write_field(analyzer, member, path, narrow_field(field, obj), after, copies) then
+						if write_field(analyzer, member, state, path, narrow_field(field, obj), after, copies) then
 							table_insert(copied, parent)
 						end
 					end
@@ -594,7 +595,7 @@ local function apply(
 
 				for _, member in ipairs(members(refinement.TypeOf(ctx, env, parent))) do
 					if member.Type == "table" and (member:Get(key) or member:GetMutatedValue(key, scope)) then
-						if write_field(analyzer, member, path, narrowed, after, copies) then
+						if write_field(analyzer, member, state, path, narrowed, after, copies) then
 							table_insert(copied, parent)
 						end
 					end
@@ -699,7 +700,20 @@ function META:EndIf(analyzer--[[#: Analyzer]], state--[[#: IfState]])
 					loop_scope = assert(loop_scope:GetParent())
 				end
 
-				state.left_loop = scope.jumped_out_of or loop_scope
+				local reach = state.reach or {scope = loop_scope}--[[# as Reach]]
+				reach.scope = scope.jumped_out_of or loop_scope
+
+				-- a goto to a label in the body of the loop gets to the next time around it too
+				local around = scope.goes_around or
+					scope.jumped_out_of and
+					scope.jumped_out_of:GetNearestLoopScope()
+
+				if around then
+					reach.loop = around
+					reach.pass = around.pass
+				end
+
+				state.reach = reach
 			end
 		elseif branch.analyzed or branch.implicit then
 			env = env and refinement.Join(state.ctx, env, branch.env) or branch.env

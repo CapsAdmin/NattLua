@@ -269,12 +269,12 @@ local function leave(
 		)
 	end
 
-	if not mark then return end
-
 	for _, left in ipairs(scope.ParentList) do
 		if left == to then break end
 
-		if mark == "jumped_out_of" then
+		if not mark then
+			left.goes_around = to
+		elseif mark == "jumped_out_of" then
 			left.jumped_out_of = to
 		else
 			-- each time around a generic for is a scope of its own in the one of the loop, and a break leaves all of the loop

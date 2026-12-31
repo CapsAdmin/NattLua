@@ -163,3 +163,23 @@ test("a goto out of a do leaves what comes after the do", function()
 		attest.equal(y, _ as 0 | 4)
 	]]
 end)
+
+test("what is known after an if with a goto to the end of the loop is not known the next time around it", function()
+	analyze[[
+		local y = 0
+
+		if math.random() > 0.5 then y = 5 end
+
+		for i = 1, 3 do
+			if y < 5 then
+				y = y + 2
+
+				goto next
+			end
+
+			::next::
+		end
+
+		attest.equal(y, _ as 5 | 6)
+	]]
+end)

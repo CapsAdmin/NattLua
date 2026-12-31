@@ -14,6 +14,7 @@ local forward = {}
 --[[#local type Mutation = deferred]]
 -- the assignment of several values from one tuple that a value is from
 --[[#local type TupleSource = deferred]]
+--[[#local type Reach = deferred]]
 -- one time that an if is run, which its scopes have in common
 --[[#local type IfExecution = deferred]]
 -- works out what conditions say, see narrowing.lua
@@ -36,6 +37,7 @@ local forward = {}
 --[[#type forward.MutatorSnapshot = MutatorSnapshot]]
 --[[#type forward.Mutation = Mutation]]
 --[[#type forward.TupleSource = TupleSource]]
+--[[#type forward.Reach = Reach]]
 --[[#type forward.IfExecution = IfExecution]]
 --[[#type forward.Narrowing = Narrowing]]
 --[[#type forward.RefinementPath = RefinementPath]]
