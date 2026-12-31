@@ -362,3 +362,30 @@ test("a limit that a branch may have given another number is not an error", func
 	]]
 	equal(#diagnostics, 0)
 end)
+
+test("a loop up to one of several numbers might end at each of them", function()
+	analyze[[
+		local x = 0
+
+		for i = 1, _ as 2 | 5 do
+			x = x + 1
+		end
+
+		attest.equal(x, _ as 2 | 5)
+		local y = 0
+
+		for i = 3, _ as 1 | 2, -1 do
+			y = y + 1
+		end
+
+		attest.equal(y, _ as 2 | 3)
+	]]
+end)
+
+test("a loop from one of several numbers counts from the smallest of them", function()
+	analyze[[
+		for i = _ as 1 | 2, 3 do
+			attest.equal(i, _ as 1 .. 3)
+		end
+	]]
+end)

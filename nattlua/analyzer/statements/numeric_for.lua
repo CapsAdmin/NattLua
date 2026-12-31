@@ -43,23 +43,20 @@ local function analyze_number(self--[[#: Analyzer]], expression--[[#: Node]], wh
 	analyzer_state.PopCurrentExpression(self)
 end
 
--- the largest number a literal value can be, nothing for what is not literal (a range is not)
-local function get_largest_number(obj--[[#: TypeObject]])--[[#: number | nil]]
-	if obj.Type == "number" then return obj:GetData() or nil end
+-- the numbers a literal value can be from the smallest to the largest, nothing for what is not literal (a range is not)
+local function get_numbers(obj--[[#: TypeObject]])--[[#: List<|number|> | nil]]
+	local numbers = {}--[[# as List<|number|>]]
 
-	if obj.Type ~= "union" or not obj:IsLiteral() then return nil end
+	for _, v in ipairs(obj.Type == "union" and obj:GetData() or {obj}) do
+		local data = v.Type == "number" and v:GetData()
 
-	local max = -math.huge
+		if not data then return nil end
 
-	for _, v in ipairs(obj:GetData()) do
-		if v.Type == "number" then
-			local data = v:GetData()
-
-			if data then max = math.max(max, data) end
-		end
+		table.insert(numbers, data)
 	end
 
-	return max
+	table.sort(numbers)
+	return numbers
 end
 
 -- the table that the value is the length of
@@ -81,16 +78,25 @@ return {
 		local step = statement.expressions[3] and
 			analyze_number(self, statement.expressions[3], "step")
 
-		local literal_init = get_largest_number(init)
-		local literal_max = get_largest_number(max)
-		local literal_step = not step and 1 or get_largest_number(step)
+		local inits = get_numbers(init)
+		local limits = get_numbers(max)
+		local steps = step and get_numbers(step) or not step and {1} or nil
+		local smallest_step = steps and steps[1]
+		local literal_step = steps and steps[#steps]
+
+		-- which way it goes is not known
+		if smallest_step and literal_step and smallest_step < 0 and literal_step >= 0 then literal_step = nil end
+
+		local down = literal_step ~= nil and literal_step < 0
+		-- the start and the limit that are the furthest apart
+		local literal_init = inits and inits[down and #inits or 1]
+		local literal_max = limits and limits[down and 1 or #limits]
 		local init_length_source = get_length_source(init)
 		local max_length_source = get_length_source(max)
 		local condition = Union()
 
 		if literal_init and literal_max then
-			-- also check step
-			condition:AddType(error_handling.Assert(self, BinaryCustom(self, statement, init, max, "<=")))
+			condition:AddType(error_handling.Assert(self, BinaryCustom(self, statement, init, max, down and ">=" or "<=")))
 		else
 			condition:AddType(True())
 			condition:AddType(False())
@@ -100,11 +106,40 @@ return {
 		local loop_scope = control_flow.PushConditionalScope(self, statement, condition:IsTruthy(), condition:IsFalsy())
 		loop_scope:SetLoopScope(true)
 
-		if literal_init and literal_max and literal_step and literal_max < 1000 then
+		if
+			literal_init and
+			literal_max and
+			literal_step and
+			literal_max < 1000 and
+			#assert(inits) == 1 and
+			#assert(steps) == 1
+		then
 			control_flow.PushBreakUncertainty(self, loop_scope, false)
+			-- the limits it might end at, the nearest last. One it does not get to at all is what the condition is for
+			local ends = {}--[[# as List<|number|>]]
+
+			for _, limit in ipairs(assert(limits)) do
+				if down and limit <= literal_init then
+					table.insert(ends, limit)
+				elseif not down and limit >= literal_init then
+					table.insert(ends, 1, limit)
+				end
+			end
+
+			local pushed = 0
 
 			for i = literal_init, literal_max, literal_step do
 				local brk = false
+				local nearest = ends[#ends]
+
+				-- it might have ended before this time, and then it did for the times after it too
+				while nearest and (down and i < nearest or not down and i > nearest) do
+					table.remove(ends)
+					nearest = ends[#ends]
+					control_flow.PushConditionalScope(self, statement, true, true)
+					pushed = pushed + 1
+				end
+
 				-- Use context-based uncertainty checking
 				local is_uncertain = control_flow.IsInBreakUncertainty(self, loop_scope) or
 					analyzer_state.IsInUncertainLoop(self, loop_scope) or
@@ -127,6 +162,9 @@ return {
 				end
 
 				scopes.StartNextPass(self, loop_scope)
+
+				if pushed > 0 then scopes.StartNextPass(self, scopes.GetScope(self)) end
+
 				local upvalue = variables.CreateLocalValue(
 					self,
 					identifier.value:GetValueString(),
@@ -156,14 +194,17 @@ return {
 				if brk then break end
 			end
 
+			for _ = 1, pushed do
+				control_flow.PopConditionalScope(self)
+			end
+
 			control_flow.PopBreakUncertainty(self)
 		else
 			-- Non-literal case with enhanced uncertainty
 			if literal_init then
 				-- when the end is not known the variable is anything from where it starts
-				if max:IsNumeric() or max.Type == "any" then
+				if literal_max or max:IsNumeric() or max.Type == "any" then
 					-- the loop variable is between the start and the limit, whichever way the step goes
-					local down = literal_step and literal_step < 0
 					local limit = literal_max
 
 					if not limit and max.Type == "range" then

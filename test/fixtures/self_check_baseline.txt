@@ -84,7 +84,7 @@ file nattlua/analyzer/expressions/table.lua d09d3e2d function=97 number=29 range
 file nattlua/analyzer/expressions/ternary.lua 39e2d83b function=14 number=3 string=23 symbol=1 table=30 tuple=11 union=20
 file nattlua/analyzer/forward.lua 7fa00ad1 table=2
 file nattlua/analyzer/meta.lua a0222c21 function=9 number=11 string=22 symbol=30 table=63 tuple=8 union=28
-file nattlua/analyzer/mutator.lua c454b530 any=2 function=206 number=124 range=32 string=409 symbol=86 table=708 tuple=191 union=601
+file nattlua/analyzer/mutator.lua 74723710 any=2 function=206 number=124 range=32 string=409 symbol=85 table=708 tuple=191 union=602
 file nattlua/analyzer/mutator_helpers.lua a1ac9bfc function=86 number=40 range=8 string=116 symbol=2 table=116 tuple=80 union=167
 file nattlua/analyzer/narrowing.lua a1f3856f any=3 function=465 number=111 range=7 string=879 symbol=130 table=1440 tuple=449 union=1174
 file nattlua/analyzer/operators/binary.lua a9f9babb function=348 number=85 range=1 string=700 symbol=50 table=385 tuple=321 union=1080
