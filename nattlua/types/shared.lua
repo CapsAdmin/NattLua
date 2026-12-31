@@ -599,6 +599,19 @@ local function is_subset_of_member(
 		if is_of_class(a, obj) then return true end
 	end
 
+	-- a copy is most likely one of what it was copied from
+	if a.Type == "table" then
+		for _, obj in ipairs(members) do
+			if
+				obj.Type == "table" and
+				a:GetOrigin() == obj:GetOrigin() and
+				shared.IsSubsetOf(a, obj, visited)
+			then
+				return true
+			end
+		end
+	end
+
 	local closest--[[#: Reason | nil]]
 	local closest_depth = 1
 
