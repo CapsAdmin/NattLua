@@ -30,6 +30,24 @@ function META:PopToAnalyzerDepth(depth--[[#: number]])
 	end
 end
 
+-- the analyzers that are at work, for something else to be analyzed while they wait
+function META:TakeAnalyzers()--[[#: List<|Analyzer|>]]
+	local analyzers = {}--[[# as List<|Analyzer|>]]
+
+	for i = 1, self.context_value_analyzer_i do
+		analyzers[i] = self.context_value_analyzer[i]
+	end
+
+	self:PopToAnalyzerDepth(0)
+	return analyzers
+end
+
+function META:GiveAnalyzers(analyzers--[[#: List<|Analyzer|>]])
+	for _, analyzer in ipairs(analyzers) do
+		push(self, analyzer)
+	end
+end
+
 -- the values of the analyzer are made when it is made, they are here for what it is
 return META.NewObject(
 	{

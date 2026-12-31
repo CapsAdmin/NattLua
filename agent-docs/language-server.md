@@ -37,6 +37,18 @@ A name that is built from literals (`META:GetSet("Name")` makes `Name`, `SetName
 
 A visible `.lua` or `.nlua` file is analyzed as its own entry point, and what it imports or requires is analyzed with it, so a change to a file costs the size of its import graph and not of the project. `lsp.entry_point` in the project config (from `get-compiler-config`) analyzes from that file instead, `lsp.analyze = false` only parses, and `ignorefiles` skips files. `analyzer.max_time_seconds` is 10 in the editor unless the config sets it, so a big graph gives what was found so far. The functions of imported files that are not called are not analyzed (`analyzer.crawl_imported_functions`, which `lsp.entry_point` turns back on), as that was most of the time of an edit; an imported file gets its diagnostics from the analysis of itself, and what is said of it by the analysis of another file is not published. `require` resolves against the server's working directory, which the extension sets to the workspace folder.
 
+## A project that is analyzed once
+
+With `lsp.project` in the config (a list of entry points) all of the project is analyzed once in the background, like the self-check, and an edit only analyzes the edited file with the modules of the rest (`language_server/project.lua`, `AnalyzeProject` and `UseProject` in `editor_helper.lua`). `entry_point_config.analyzer` is what the analysis of all of it is limited by, `analyzer` of `get-compiler-config` is for one file, and `max_memory_mb` has to have room for all of it.
+
+- `main.lua` goes on with it (`step_project`) when there is no job, message or due document. What the compiler keeps in globals is put aside each time (`TakeCompilerState`), so new global state of the compiler belongs in there. It never yields in the middle of comparing types or making the text of one.
+- Until it is ready a document is compiled on its own for hovers, and only its syntax errors are told, as what depends on the order of imports is wrong then.
+- A file that is analyzed again makes new tables for its classes. `nattlua/analyzer/redefinition.lua` gives the tables from before what the new ones are, by the names of the variables of the file, and `Redefines` makes them the same class. A variable that is renamed is another one.
+- `ProjectFiles` has the last analysis of each file and what was said of it, which is what a file that is opened without being changed is told. The importers of a file are marked after it was analyzed again, never before, or they would be analyzed with what it was.
+- Files changed without being open wait in `ProjectQueue`. Many at once, or a change of `nlconfig.lua`, analyze the project again.
+- A function that only other files call is analyzed as one that nobody calls when its file is analyzed again, so a few files get a diagnostic that the analysis of the project does not have.
+- A file is one module only if it has one path: what is required is made absolute like what is imported when the root directory is absolute.
+
 ## Answering while a document is analyzed
 
 A compile runs in a coroutine that yields (`check_timeout`), and `main.lua` reads what the editor sends in between. Rules:

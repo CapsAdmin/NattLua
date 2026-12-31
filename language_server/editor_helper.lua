@@ -13,6 +13,8 @@ local debug = _G.debug
 local assert = _G.assert
 local analyzer_state = require("nattlua.analyzer.base.analyzer_state")
 local Compiler = require("nattlua.compiler").New
+local Project = require("language_server.project").New
+local analyzer_context = require("nattlua.analyzer.context")
 local formating = require("nattlua.other.formating")
 local error_messages = require("nattlua.error_messages")
 local Union = require("nattlua.types.union").Union
@@ -81,11 +83,14 @@ local Token = require("nattlua.lexer.token")
 --[[#local type { LexicalScope } = import("~/nattlua/analyzer/base/lexical_scope.lua")]]
 --[[#local type { Inference } = import("~/nattlua/analyzer/parameter_inference.lua")]]
 --[[#local type { Compiler } = import("~/nattlua/compiler.lua")]]
+--[[#local type Project = import("~/language_server/project.lua").@SelfArgument]]
 --[[#local type EmitterConfig = import("~/nattlua/emitter/config.nlua")]]
 --[[#local type { Node, Nodes, RootNode, CallNode } = import("~/nattlua/parser/node.lua")]]
 local META = class.CreateTemplate("editor_helper")
 local SLOW_RECOMPILE_SECONDS = 0.5
 local MANY_RELEASED_FILES = 20
+-- when more files than this are changed on the disk, like by a checkout, the project is analyzed again and not each of them
+local MANY_CHANGED_FILES = 20
 local jit = _G.jit--[[# as jit | nil]]
 -- a configuration is what the project config gives, so which fields it has is not known here
 --[[#type AnyTable = {[string] = any}]]
@@ -105,6 +110,18 @@ local jit = _G.jit--[[# as jit | nil]]
 --[[#type SourceNode = {GetCode = function=(self)>(Code), GetStartStop = function=(self)>(number, number), GetSourcePath = function=(self)>(string)}]]
 -- edits is what was changed in the text of the file since it was compiled to this
 --[[#type FileData = {code = Code, tokens = List<|Token|>, compiler = Compiler, analyzed_by = Compiler | false, parsed = boolean, analyzed = boolean, analysis_skipped = boolean | nil, edits = List<|positions.Edit|>}]]
+-- what a file of the project was the last time it was analyzed, what was said of it, and whether what it imports is not what it was
+-- since
+--[[#type ProjectFile = {data = FileData, diagnostics = List<|Diagnostic|>, outdated = boolean}]]
+-- what the compiler keeps outside of its objects while it works, see TakeCompilerState
+--[[#type META.CompilerState = {
+	analyzers = List<|Analyzer|>,
+	quiet = boolean,
+	type_string_limit = false | number,
+	type_string_budget = number,
+	type_string_calls = boolean,
+	dont_hoist_import = number | nil,
+}]]
 --[[#local type TypeKey = TypeObject | TUpvalue | {name = string}]]
 --[[#type META.@SelfArgument = {
 	TempFiles = Map<|string, string|>,
@@ -134,6 +151,14 @@ local jit = _G.jit--[[# as jit | nil]]
 	Compiling = false | {path = string | nil, started = number, change = number | nil},
 	Now = nil | function=(self)>(number),
 	debug = boolean,
+	-- a project that says what it is analyzed from (lsp.project in its config) is analyzed once, and then only what is edited
+	Project = false | Project,
+	ProjectState = "none" | "wanted" | "running" | "ready" | "failed",
+	ProjectFiles = Map<|string, ProjectFile|>,
+	-- the files of the project that are not open and were changed since they were analyzed
+	ProjectQueue = Map<|string, boolean|>,
+	-- the language server says that the project is analyzed, which takes a minute
+	OnProjectState = function=(self, string, number)>(nil),
 	-- what the language server does with what the helper finds, it sets them
 	OnDiagnostics = function=(self, string, List<|Diagnostic|>, number | nil)>(nil),
 	OnClearDiagnostics = function=(self, string, number | nil)>(nil),
@@ -282,6 +307,10 @@ function META.New()
 			OnYield = false--[[# as false | function=(META.@SelfArgument)>(nil)]],
 			Compiling = false--[[# as false | {path = string | nil, started = number, change = number | nil}]],
 			debug = false--[[# as boolean]],
+			Project = false--[[# as false | Project]],
+			ProjectState = "none"--[[# as "none" | "wanted" | "running" | "ready" | "failed"]],
+			ProjectFiles = {}--[[# as Map<|string, ProjectFile|>]],
+			ProjectQueue = {}--[[# as Map<|string, boolean|>]],
 			node_to_type = copy_base_node_to_type(),
 			embedded_code = {}--[[# as Map<|string, "c" | "lua"|>]],
 		},
@@ -371,8 +400,11 @@ function META:GetCompilerConfig(path--[[#: string | nil]])--[[#: AnyTable]]
 		if stage_cfg.__nattlua_lsp_check_timeout_wrapped then return end
 
 		local previous = stage_cfg.check_timeout
-		stage_cfg.check_timeout = function(...--[[#: ...any]])
-			if previous then previous(...) end
+		stage_cfg.check_timeout = function(stage--[[#: any]], ...--[[#: ...any]])
+			if previous then previous(stage, ...) end
+
+			-- the text of a type is made with the type marked, which it would stay when this is not gone on with
+			if stage and stage.SuppressDiagnostics then return end
 
 			self:Yield()
 		end
@@ -510,12 +542,241 @@ function META:RefreshDirtyFiles()--[[#: boolean]]
 		-- a document that is only read is not analyzed
 		if self:IsLightLspMode(path) then
 			self:EnsureParsed(path)
+		elseif self:IsProjectPending(path) and self:IsAnalyzed(path) then
+			-- it is analyzed with the project soon, until then only what can not be read is said
+			self:Recompile(path, nil, nil, nil, "syntax")
 		else
 			self:EnsureAnalyzed(path)
 		end
 	end
 
 	return due[1] ~= nil
+end
+
+do
+	-- a project is analyzed when its config says what it is analyzed from. What was analyzed of it before is let go of, as there
+	-- is not room for two
+	function META:RequestProject()--[[#: nil]]
+		local cfg = self:GetCompilerConfig(self.WorkingDirectory .. "/nlconfig.lua")
+
+		if not cfg.lsp.project then return end
+
+		if self.Project then
+			for path in pairs(self.ProjectFiles) do
+				self.LoadedFiles[path] = nil
+				self.ImportsOf[path] = nil
+			end
+
+			self.Project = false
+			self.ProjectFiles = {}
+			self:ResetBaseEnvironment()
+
+			for path in pairs(self.OpenFiles) do
+				self:MarkDue(path)
+			end
+		end
+
+		self.ProjectQueue = {}
+		self.ProjectState = "wanted"
+	end
+
+	-- whether the file is told what is wrong with it when the project it is in is analyzed
+	function META:IsProjectPending(path--[[#: string]])--[[#: boolean]]
+		return (
+				self.ProjectState == "wanted" or
+				self.ProjectState == "running"
+			)
+			and
+			self:GetCompilerConfig(path).lsp.project ~= nil
+	end
+
+	-- takes a minute for a big project, the language server does it in between of everything else
+	function META:AnalyzeProject()--[[#: nil]]
+		self.ProjectState = "running"
+		local started = self:GetTime()
+		self:OnProjectState("running", 0)
+		local config_path = self.WorkingDirectory .. "/nlconfig.lua"
+		local cfg = self:GetCompilerConfig(config_path)
+		local project_config = self.ConfigFunction(config_path) or {}
+
+		-- the limits of a file are not the ones of all of them
+		for k, v in pairs((project_config.entry_point_config or {}).analyzer or {}) do
+			cfg.analyzer[k] = v
+		end
+
+		cfg.analyzer.crawl_imported_functions = nil
+		local diagnostics = {}--[[# as Diagnostics]]
+		local texts = {}--[[# as Map<|string, string|>]]
+
+		local function read(path--[[#: string]])--[[#: string]]
+			texts[path] = texts[path] or
+				self.OpenFiles[path] and
+				self:GetFileContent(path) or
+				assert(fs.read(path))
+			return texts[path]
+		end
+
+		cfg.parser.pre_read_file = function(_, path--[[#: string]])
+			return read(path)
+		end
+		cfg.analyzer.pre_read_file = cfg.parser.pre_read_file
+		local entry_points = {}--[[# as List<|string|>]]
+
+		for i, path in ipairs(cfg.lsp.project--[[# as List<|string|>]]) do
+			entry_points[i] = path_util.Join(cfg.root_directory, path)
+		end
+
+		local project = Project(cfg)
+		local ok, err = project:Analyze(entry_points, read, function(compiler--[[#: Compiler]])
+			self:CollectDiagnostics(compiler, diagnostics)
+		end)
+
+		if ok then
+			self:UseProject(project, diagnostics)
+		else
+			self.ProjectState = "failed"
+			self:DebugLog("the project was not analyzed: " .. tostring(err))
+		end
+
+		-- what is wrong with them was not said while it was analyzed
+		for path in pairs(self.OpenFiles) do
+			self:MarkDue(path)
+		end
+
+		self:OnProjectState(self.ProjectState, self:GetTime() - started)
+	end
+
+	function META:UseProject(project--[[#: Project]], diagnostics--[[#: Diagnostics]])--[[#: nil]]
+		self.Project = project
+		self.ProjectState = "ready"
+		runtime_env = assert(project.Runtime)
+		typesystem_env = assert(project.Typesystem)
+		cached_module_names = {}
+		cached_module_paths = {}
+		-- what is analyzed again makes new types each time, and the ones from before are let go of
+		self.node_to_type = setmetatable(
+			{},
+			{__mode = "k", __index = analyzer_state.GetTypeToNodeMap(project.Analyzer)}
+		)--[[# as Map<|TypeKey, Node | Token|>]]
+
+		for text, language in pairs(analyzer_state.GetEmbeddedCodeMap(project.Analyzer)) do
+			self.embedded_code[text] = language
+		end
+
+		for path in pairs(self.LoadedFiles) do
+			if not self.OpenFiles[path] then self.LoadedFiles[path] = nil end
+		end
+
+		for path in pairs(project.Defined) do
+			self:Yield()
+			local parsed = assert(project.Parsed[path])
+			local compiler = Compiler(parsed.Code:GetString(), path, project.Config)
+			compiler.Code = parsed.Code
+			compiler.Tokens = parsed.Tokens
+			compiler.SyntaxTree = parsed.SyntaxTree
+			compiler.analyzer = project.Analyzer
+			local data = {
+				code = parsed.Code,
+				tokens = parsed.Tokens,
+				compiler = compiler,
+				analyzed_by = compiler,
+				parsed = true,
+				analyzed = true,
+				edits = {},
+			}
+			self.ProjectFiles[path] = {data = data, diagnostics = diagnostics[path] or {}, outdated = false}
+			self:LoadFile(path, data)
+			self.ImportsOf[path] = project.Imports[path] or {}
+		end
+
+		if jit then jit.flush() end
+
+		self.HasGarbage = true
+	end
+
+	-- what the file is when it is not looked at: what the project made of it, if it is a part of one
+	function META:RestoreFile(path--[[#: string]])--[[#: nil]]
+		local file = self.ProjectFiles[path]
+		self.LoadedFiles[path] = nil
+		self.ImportsOf[path] = nil
+
+		if file and self.Project then
+			self:LoadFile(path, file.data)
+			self.ImportsOf[path] = self.Project.Imports[path] or {}
+		end
+	end
+
+	-- a file that is not open has the text that is on the disk
+	function META:QueueProjectFile(path--[[#: string]])--[[#: nil]]
+		if self.ProjectState == "none" or self.ProjectState == "failed" then return end
+
+		local file = self.ProjectFiles[path]
+
+		if self.ProjectState == "ready" then
+			if not file or file.data.code:GetString() == fs.read(path) then return end
+
+			file.outdated = true
+		end
+
+		self.ProjectQueue[path] = true
+		local count = 0
+
+		for _ in pairs(self.ProjectQueue) do
+			count = count + 1
+		end
+
+		if count > MANY_CHANGED_FILES and self.ProjectState == "ready" then
+			self:RequestProject()
+		end
+	end
+
+	function META:HasProjectWork()--[[#: boolean]]
+		return self.ProjectState == "ready" and next(self.ProjectQueue) ~= nil
+	end
+
+	-- one of the files that were changed without being open
+	function META:RefreshProjectFile()--[[#: nil]]
+		local path = next(self.ProjectQueue)
+
+		if not path then return end
+
+		if self.ProjectFiles[path] and not self.OpenFiles[path] and fs.read(path) then
+			self:Recompile(path)
+		end
+
+		self.ProjectQueue[path] = nil
+	end
+
+	-- The analysis of the project is put aside when something else is done. What the compiler keeps outside of its objects is then
+	-- not what the other one starts with
+	function META:TakeCompilerState()--[[#: META.CompilerState]]
+		local state = {
+			analyzers = analyzer_context:TakeAnalyzers(),
+			quiet = error_messages.quiet,
+			type_string_limit = error_messages.type_string_limit,
+			type_string_budget = error_messages.type_string_budget,
+			type_string_calls = error_messages.type_string_calls,
+			dont_hoist_import = _G.dont_hoist_import--[[# as number | nil]],
+		}
+		self:ResetCompilerState()
+		return state
+	end
+
+	function META:GiveCompilerState(state--[[#: META.CompilerState]])--[[#: nil]]
+		analyzer_context:GiveAnalyzers(state.analyzers)
+		error_messages.quiet = state.quiet
+		error_messages.type_string_limit = state.type_string_limit
+		error_messages.type_string_budget = state.type_string_budget
+		error_messages.type_string_calls = state.type_string_calls
+		_G.dont_hoist_import = state.dont_hoist_import
+	end
+
+	function META:ResetCompilerState()--[[#: nil]]
+		error_messages.quiet = false
+		error_messages.type_string_limit = false
+		error_messages.type_string_calls = true
+		_G.dont_hoist_import = nil
+	end
 end
 
 function META:GetFile(path--[[#: string]])--[[#: FileData]]
@@ -624,8 +885,7 @@ function META:GetFile(path--[[#: string]])--[[#: FileData]]
 	end
 
 	function META:UnloadFile(path--[[#: string]])--[[#: nil]]
-		path = path_util.Normalize(path)
-		self.LoadedFiles[path] = nil
+		self:RestoreFile(path_util.Normalize(path))
 	end
 end
 
@@ -638,7 +898,9 @@ do
 	function META:GetFileContent(path--[[#: string]])--[[#: string]]
 		path = path_util.Normalize(path)
 
-		if not self.TempFiles[path] then
+		local content = self.TempFiles[path]
+
+		if not content then
 			self:DebugLog("[ " .. path .. " ] content is not loaded")
 			self:DebugLog("=== these are loaded ===")
 
@@ -650,7 +912,7 @@ do
 			error(path .. " is not loaded", 2)
 		end
 
-		return self.TempFiles[path]
+		return content
 	end
 
 	function META:GetCurrentContent(path--[[#: string]])--[[#: string | nil]]
@@ -728,8 +990,7 @@ function META:EvictFile(path--[[#: string]])--[[#: nil]]
 
 	if not self.LoadedFiles[path] and not self.ImportsOf[path] then return end
 
-	self.LoadedFiles[path] = nil
-	self.ImportsOf[path] = nil
+	self:RestoreFile(path)
 
 	if self:ReleaseUnusedFiles() >= MANY_RELEASED_FILES then self.HasGarbage = true end
 end
@@ -798,6 +1059,8 @@ end
 -- version is the one of the text that was analyzed, if the editor told it
 function META:OnDiagnostics(name--[[#: string]], data--[[#: List<|Diagnostic|>]], version--[[#: number | nil]]) end
 
+function META:OnProjectState(state--[[#: string]], seconds--[[#: number]]) end
+
 function META:OnClearDiagnostics(name--[[#: string]], version--[[#: number | nil]]) end
 
 -- The traces that LuaJIT compiled keep the objects that they were compiled with, and what was compiled
@@ -836,7 +1099,14 @@ function META:Recompile(
 
 	self:ReleaseUnusedFiles()
 
-	if self:GetTime() - started > SLOW_RECOMPILE_SECONDS then
+	if self.Project then
+		-- going through all of the project takes seconds, for the little that a file is of it
+		if collectgarbage("count") > self.Project.HeapSize * 1.25 then
+			if jit then jit.flush() end
+
+			self.HasGarbage = true
+		end
+	elseif self:GetTime() - started > SLOW_RECOMPILE_SECONDS then
 		if jit then jit.flush() end
 
 		-- what was compiled before is not used now, and it is as much as what is used: the collector would
@@ -864,6 +1134,8 @@ function META:CollectGarbage(for_compile--[[#: boolean | nil]])--[[#: nil]]
 			end
 		end
 	end
+
+	if self.Project then self.Project.HeapSize = collectgarbage("count") end
 end
 
 -- whether what is compiled now is not what is wanted anymore, as the text was changed since. When this was so for the
@@ -875,6 +1147,9 @@ function META:IsCompileOutdated(for_request--[[#: boolean]])--[[#: boolean]]
 	if not compiling or not compiling.path then return false end
 
 	if for_request then return self.DirtyFiles[compiling.path] ~= compiling.change end
+
+	-- nobody waits for a file that is not open
+	if self.ProjectQueue[compiling.path] then return self:GetNextRefreshDelay() ~= nil end
 
 	-- a document that is not seen anymore is not looked at
 	if not self:IsRefreshedWhenIdle(compiling.path) then return true end
@@ -892,10 +1167,41 @@ function META:AbandonCompile()--[[#: nil]]
 
 	if compiling.path then self.Abandoned[compiling.path] = true end
 
-	error_messages.type_string_limit = false
-	error_messages.type_string_calls = true
-	error_messages.quiet = false
+	self:ResetCompilerState()
 	self:OnCompileEnd(compiling.path, self:GetTime() - compiling.started, "abandoned")
+end
+
+function META:CollectDiagnostics(compiler--[[#: Compiler]], diagnostics--[[#: Diagnostics]])--[[#: nil]]
+	function compiler.OnDiagnostic(
+		_--[[#: Compiler]],
+		code--[[#: Code | nil]],
+		msg--[[#: string]],
+		severity--[[#: "warning" | "error" | "fatal"]],
+		start--[[#: number]],
+		stop--[[#: number]],
+		node--[[#: Node | nil]],
+		level--[[#: number | nil]],
+		...--[[#: ...any]]
+	)
+		code = code or compiler.Code
+		local name = code:GetName()
+		local str_msg = formating.FormatMessage(msg, ...)
+
+		if severity == "fatal" then self:DebugLog("[ " .. name .. " ] " .. str_msg) end
+
+		diagnostics[name] = diagnostics[name] or {}
+		table.insert(
+			diagnostics[name],
+			{
+				severity = severity,
+				code = code,
+				start = start,
+				stop = stop,
+				message = str_msg,
+				trace = callstack.traceback(),
+			}
+		)
+	end
 end
 
 function META:CompileFile(
@@ -913,13 +1219,20 @@ function META:CompileFile(
 
 	local cfg = self:GetCompilerConfig(path)
 
+	-- a project has its own limit, which is for all of its files
+	local has_project = self.ProjectState ~= "none" and self.ProjectState ~= "failed"
+
 	-- what the other documents were compiled to is kept for them, which is let go of when there is no room for it
 	-- and this one. They are compiled again when they are looked at
-	if path and self.HasGarbage and collectgarbage("count") > cfg.lsp.max_memory_mb * 1024 / 2 then
+	if path and not has_project and self.HasGarbage and collectgarbage("count") > cfg.lsp.max_memory_mb * 1024 / 2 then
 		self:CollectGarbage(true)
 	end
 
-	if path and collectgarbage("count") > cfg.lsp.max_memory_mb * 1024 / 2 then
+	if
+		path and
+		not has_project and
+		collectgarbage("count") > cfg.lsp.max_memory_mb * 1024 / 2
+	then
 		for open_path in pairs(self.OpenFiles) do
 			if open_path ~= path then self:EvictFile(open_path) end
 		end
@@ -946,6 +1259,33 @@ function META:CompileFile(
 	local syntax_only = target_state == "syntax"
 
 	if not path and light_lsp_mode then return true end
+
+	local project = path and cfg.lsp.project and self.Project
+	local pending = path ~= nil and self:IsProjectPending(path)
+
+	if project and not target_state and not cfg.analyzer.remove_unused then
+		local file = self.ProjectFiles[path]
+
+		-- it is what it was when it was analyzed
+		if
+			file and
+			not file.outdated and
+			file.data.code:GetString() == self:GetCurrentContent(path)
+		then
+			self:RestoreFile(path)
+			diagnostics[path] = {}
+
+			for i, diagnostic in ipairs(file.diagnostics) do
+				diagnostics[path][i] = diagnostic
+			end
+
+			self:PublishDiagnostics(path, diagnostics, cfg, false)
+
+			if self.DirtyFiles[path] == change then self:ClearDirty(path) end
+
+			return true
+		end
+	end
 
 	if not path and not lol and not light_lsp_mode then
 		if type(cfg.lsp.entry_point) == "table" then
@@ -987,6 +1327,15 @@ function META:CompileFile(
 	end
 
 	local entry_point = path or cfg.lsp.entry_point
+
+	-- what is imported can be relative to the file
+	cfg.file_path = entry_point
+
+	if project then
+		cfg.parser.is_import_known = function(path--[[#: string]], name--[[#: string | nil]])
+			return project:IsImportKnown(path, name)
+		end
+	end
 
 	if not entry_point then return false, "no entry point" end
 
@@ -1041,39 +1390,7 @@ function META:CompileFile(
 	end
 
 	compiler:SetEnvironments(self:NewEnvironment())
-
-	function compiler.OnDiagnostic(
-		_--[[#: Compiler]],
-		code--[[#: Code]],
-		msg--[[#: string]],
-		severity--[[#: "warning" | "error" | "fatal"]],
-		start--[[#: number]],
-		stop--[[#: number]],
-		node--[[#: Node | nil]],
-		level--[[#: number | nil]],
-		...--[[#: ...any]]
-	)
-		local name = code:GetName()
-		local str_msg = formating.FormatMessage(msg, ...)
-
-		if severity == "fatal" then
-			self:DebugLog("[ " .. entry_point .. " ] " .. str_msg)
-		end
-
-		diagnostics[name] = diagnostics[name] or {}
-		table.insert(
-			diagnostics[name],
-			{
-				severity = severity,
-				code = code,
-				start = start,
-				stop = stop,
-				message = str_msg,
-				trace = callstack.traceback(),
-			}
-		)
-	end
-
+	self:CollectDiagnostics(compiler, diagnostics)
 	local ok, err = compiler:Parse()
 
 	if ok then
@@ -1117,6 +1434,10 @@ function META:CompileFile(
 		if tree.imports then
 			for _, root_node in ipairs(tree.imports) do
 				self:Yield()
+
+				-- what the project has is not read again
+				if project and root_node.path then imports[root_node.path] = true end
+
 				local root = root_node:GetImportedRoot()
 
 				-- if root is false it failed to import and will be reported shortly after
@@ -1197,7 +1518,10 @@ function META:CompileFile(
 		-- a document that was never analyzed has its names and blocks to show while it is
 		local has_analysis = should_analyze and path and self:IsAnalyzed(path)
 
-		if not has_analysis then use_loaded() end
+		-- what the document was analyzed as is shown until it is analyzed with the project
+		if not has_analysis and not (pending and syntax_only and self:IsAnalyzed(path)) then
+			use_loaded()
+		end
 
 		if should_analyze then
 			local restore_import_roots
@@ -1230,7 +1554,10 @@ function META:CompileFile(
 				end
 			end
 
-			local ok, err = compiler:Analyze()
+			-- what is analyzed without the project can be told to be wrong for the order in which it is analyzed
+			if pending then self:CollectDiagnostics(compiler, {}) end
+
+			local ok, err = compiler:Analyze(project and project:NewAnalyzer(path, assert(assert(compiler.Config).analyzer)) or nil)
 
 			if restore_import_roots then restore_import_roots() end
 
@@ -1240,7 +1567,7 @@ function META:CompileFile(
 
 			local name = compiler:GetCode():GetName()
 
-			if not ok then
+			if not ok and not pending then
 				diagnostics[name] = diagnostics[name] or {}
 				local node = cfg.analyzer and
 					cfg.analyzer.GetCurrentExpression and
@@ -1272,6 +1599,26 @@ function META:CompileFile(
 
 			if has_analysis then use_loaded() end
 
+			if project and ok and compiler.Code:GetName() == path then
+				project:Redefine(path, analyzer, tree)
+
+				local before = self.ProjectFiles[path]
+
+				if before then
+					local said = {}--[[# as List<|Diagnostic|>]]
+
+					for i, diagnostic in ipairs(assert(diagnostics[path])) do
+						said[i] = diagnostic
+					end
+
+					self.ProjectFiles[path] = {data = assert(loaded[path]), diagnostics = said, outdated = false}
+
+					if before.data.code:GetString() ~= compiler.Code:GetString() then
+						self:MarkImportersDirty(path)
+					end
+				end
+			end
+
 			for typ, node in pairs(analyzer_state.GetTypeToNodeMap(analyzer)) do
 				self.node_to_type[typ] = node
 			end
@@ -1283,11 +1630,15 @@ function META:CompileFile(
 			self:MarkAnalyzed(name)
 
 			for module_path in pairs(analyzer.required_by_path) do
-				cached_module_paths[module_path] = true
+				if not project or not project.Analyzer.required_by_path[module_path] then
+					cached_module_paths[module_path] = true
+				end
 			end
 
 			for module_name in pairs(analyzer.loaded_modules) do
-				cached_module_names[module_name] = true
+				if not project or not project.Analyzer.loaded_modules[module_name] then
+					cached_module_names[module_name] = true
+				end
 			end
 
 			-- what is imported was only analyzed as far as it is called, the rest is up to the analysis of the file itself
@@ -1365,12 +1716,28 @@ function META:CompileFile(
 		end
 	end
 
+	self:PublishDiagnostics(path, diagnostics, cfg, target_state == "parsed" or syntax_only or pending, on_save_path, entry_point)
+
+	if path and self.DirtyFiles[path] == change then self:ClearDirty(path) end
+
+	return true
+end
+
+-- text_only is whether the text was only read, or what the analysis said is not to be told
+function META:PublishDiagnostics(
+	path--[[#: string | nil]],
+	diagnostics--[[#: Diagnostics]],
+	cfg--[[#: AnyTable]],
+	text_only--[[#: boolean]],
+	on_save_path--[[#: string | nil]],
+	entry_point--[[#: string | nil]]
+)--[[#: nil]]
 	-- Add diagnostics for unreachable code (dimmed with Unnecessary tag)
 	local file_data = path and self:IsLoaded(path) and self:GetFile(path)
 
 	local analyzer = file_data and self:GetAnalyzerOf(path)
 
-	if file_data and analyzer and file_data.compiler.SyntaxTree then
+	if not text_only and file_data and analyzer and file_data.compiler.SyntaxTree then
 		local code_obj = file_data.code
 		local diag_name = code_obj and code_obj:GetName()
 
@@ -1410,7 +1777,10 @@ function META:CompileFile(
 	local function should_publish(name--[[#: string]])
 		name = normalize_path(name) --[[# as string]]
 		return self.OpenFiles[name] or
+			-- what is wrong with a file that is not open is told when it is opened
+			not self.Project and
 			(
+				(
 				normalized_path and
 				name == normalized_path
 			)
@@ -1423,7 +1793,7 @@ function META:CompileFile(
 			(
 				normalized_on_save_path and
 				name == normalized_on_save_path
-			)
+			))
 	end
 
 	for name, data in pairs(diagnostics) do
@@ -1439,11 +1809,7 @@ function META:CompileFile(
 			next_published[key] = self.PublishedDiagnostics[key]
 		elseif should_publish(name) then
 			if
-				(
-					target_state == "parsed" or
-					syntax_only
-				)
-				and
+				text_only and
 				#data == 0 and
 				not self.PublishedSyntaxErrors[key]
 			then
@@ -1484,10 +1850,6 @@ function META:CompileFile(
 	end
 
 	self.PublishedDiagnostics = next_published
-
-	if path and self.DirtyFiles[path] == change then self:ClearDirty(path) end
-
-	return true
 end
 
 function META:Initialize()--[[#: nil]]
@@ -1498,6 +1860,8 @@ function META:Initialize()--[[#: nil]]
 			print(":Recompile() failed: " .. tostring(reason))
 		end
 	end
+
+	self:RequestProject()
 end
 
 function META:Format(code--[[#: string]], path--[[#: string]], extra_emitter_config--[[#: EmitterConfig | nil]])--[[#: string | nil]]
@@ -1592,7 +1956,7 @@ function META:CloseFile(path--[[#: string]])--[[#: nil]]
 	self:ClearDirty(path)
 	self:SetFileContent(path, nil)
 	self:UnloadFile(path)
-	self.ImportsOf[path] = nil
+	self:QueueProjectFile(path)
 
 	-- the collector waits for the memory to be twice what it was, and what was released is as much as is used
 	if self:ReleaseUnusedFiles() >= MANY_RELEASED_FILES then self.HasGarbage = true end
@@ -1622,7 +1986,7 @@ function META:ReleaseUnusedFiles()--[[#: number]]
 	local released = 0
 
 	for loaded_path in pairs(self.LoadedFiles) do
-		if not needed[loaded_path] then
+		if not needed[loaded_path] and not self.ProjectFiles[loaded_path] then
 			self.LoadedFiles[loaded_path] = nil
 			released = released + 1
 		end
@@ -1640,13 +2004,16 @@ function META:MarkImportersDirty(path--[[#: string]])--[[#: nil]]
 	while again do
 		again = false
 
-		for open_path in pairs(self.OpenFiles) do
-			if not changed[open_path] then
-				for imported in pairs(self.ImportsOf[open_path] or {}) do
+		for importer, imports in pairs(self.ImportsOf) do
+			if not changed[importer] then
+				for imported in pairs(imports) do
 					if changed[imported] then
-						changed[open_path] = true
-						self:MarkDirty(open_path)
+						changed[importer] = true
 						again = true
+
+						if self.OpenFiles[importer] then self:MarkDirty(importer) end
+
+						if self.ProjectFiles[importer] then self.ProjectFiles[importer].outdated = true end
 
 						break
 					end
@@ -1667,7 +2034,9 @@ function META:UpdateFile(path--[[#: string]], code--[[#: string]])--[[#: nil]]
 
 	self:SetFileContent(path, code)
 	self:MarkDirty(path)
-	self:MarkImportersDirty(path)
+
+	-- what imports a file of the project is analyzed with what the file was analyzed to, so it is looked at after that
+	if not self.ProjectFiles[path] then self:MarkImportersDirty(path) end
 end
 
 -- a file that was changed, created or deleted by something other than the editor. What an open document says is
@@ -1683,8 +2052,13 @@ function META:ChangedOnDisk(path--[[#: string]], created_or_deleted--[[#: boolea
 		-- the text that was read of it when it was imported
 		self:SetFileContent(path, nil)
 		forget_modules_of(path)
-		self:MarkImportersDirty(path)
+
+		if not self.ProjectFiles[path] then self:MarkImportersDirty(path) end
+
+		self:QueueProjectFile(path)
 	end
+
+	if is_config then self:RequestProject() end
 
 	-- the files that are looked at for symbols are not the ones that there are
 	if created_or_deleted and self.SymbolIndexEnabled then self:StartSymbolIndex() end
@@ -1693,7 +2067,6 @@ function META:ChangedOnDisk(path--[[#: string]], created_or_deleted--[[#: boolea
 	if created_or_deleted or is_config then
 		if not self.OpenFiles[path] then
 			self:UnloadFile(path)
-			self.ImportsOf[path] = nil
 		end
 
 		for open_path in pairs(self.OpenFiles) do

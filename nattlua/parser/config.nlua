@@ -30,6 +30,9 @@ local type ParserConfig = {
 	file_name = string,
 	working_directory = string,
 	root_directory = string,
+	-- whether what a path gives is known without following it, as the analyzer has it from before. The name is the one that it is
+	-- required by
+	is_import_known = function=(ref string, ref string | nil)>(boolean),
 	on_parsed_file = function=(ref string | nil, ref {Tokens = List<|Token|>, Code = Code, SyntaxTree = RootNode})>(),
 	pre_read_file = function=(ref Any, ref string)>(string | nil),
 	on_read_file = function=(ref Any, ref string, ref string)>(),

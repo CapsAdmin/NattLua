@@ -408,40 +408,58 @@ do
 	-- how long a compile goes on before the person is told of it, as most are over before it can be read
 	local progress_delay = tonumber(os.getenv("NATTLUA_LSP_PROGRESS_DELAY") or "") or 0.5
 	local progress_token = nil--[[# as string | nil]]
+	local project_token = nil--[[# as string | nil]]
+
+	-- nil when the editor does not show it
+	local function begin_progress(message--[[#: string]])--[[#: string | nil]]
+		local window = lsp.client_capabilities.window
+
+		if not (window and window.workDoneProgress) then return nil end
+
+		server_request_id = server_request_id + 1
+		local token = "nattlua-progress-" .. server_request_id
+		lsp.Call{
+			id = "nattlua-" .. server_request_id,
+			method = "window/workDoneProgress/create",
+			params = {token = token},
+		}
+		lsp.Call{
+			method = "$/progress",
+			params = {
+				token = token,
+				value = {kind = "begin", title = "NattLua", message = message, cancellable = false},
+			},
+		}
+		return token
+	end
+
+	local function end_progress(token--[[#: string | nil]])
+		if token then
+			lsp.Call{method = "$/progress", params = {token = token, value = {kind = "end"}}}
+		end
+	end
+
+	function editor_helper:OnProjectState(state--[[#: string]], seconds--[[#: number]])
+		end_progress(project_token)
+		project_token = nil
+
+		if state == "running" then
+			project_token = begin_progress("Analyzing the project")
+		else
+			lsp.Trace(string.format("the project is %s after %.1fs", state, seconds))
+			lsp.RequestRefresh()
+		end
+	end
 
 	function lsp.EndProgress()
-		if not progress_token then return end
-
-		lsp.Call{method = "$/progress", params = {token = progress_token, value = {kind = "end"}}}
+		end_progress(progress_token)
 		progress_token = nil
 	end
 
 	function editor_helper:OnCompileProgress(path--[[#: string | nil]], elapsed--[[#: number]])
 		if progress_token or elapsed < progress_delay then return end
 
-		local window = lsp.client_capabilities.window
-
-		if not (window and window.workDoneProgress) then return end
-
-		server_request_id = server_request_id + 1
-		progress_token = "nattlua-progress-" .. server_request_id
-		lsp.Call{
-			id = "nattlua-" .. server_request_id,
-			method = "window/workDoneProgress/create",
-			params = {token = progress_token},
-		}
-		lsp.Call{
-			method = "$/progress",
-			params = {
-				token = progress_token,
-				value = {
-					kind = "begin",
-					title = "NattLua",
-					message = "Analyzing " .. (path and path:match("[^/]*$") or "the project"),
-					cancellable = false,
-				},
-			},
-		}
+		progress_token = begin_progress("Analyzing " .. (path and path:match("[^/]*$") or "the project"))
 	end
 
 	function editor_helper:OnCompileEnd(path--[[#: string | nil]], elapsed--[[#: number]], reason--[[#: string | nil]])
@@ -467,7 +485,10 @@ do
 
 		local delay = editor_helper:GetNextRefreshDelay()
 
-		if editor_helper.HasGarbage then return 0 end
+		-- what the analysis of the project made is not garbage, looking for some in it is for when it is done
+		if editor_helper.HasGarbage and editor_helper.ProjectState ~= "running" then return 0 end
+
+		if editor_helper:HasProjectWork() then return 0 end
 
 		if delay then return delay end
 
@@ -483,6 +504,12 @@ do
 
 		if editor_helper:RefreshDirtyFiles() then
 			lsp.RequestRefresh()
+
+			return
+		end
+
+		if editor_helper:HasProjectWork() then
+			editor_helper:RefreshProjectFile()
 
 			return
 		end

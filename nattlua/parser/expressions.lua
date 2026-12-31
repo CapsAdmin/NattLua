@@ -1174,6 +1174,7 @@ return function(META--[[#: ref any]])
 			config.on_parsed_file = self.config.on_parsed_file
 			config.root_directory = self.config.root_directory
 			config.import_budget = self.config.import_budget
+			config.is_import_known = self.config.is_import_known
 			local root, err = self:ParseFile(path, config)
 
 			if not root then
@@ -1275,7 +1276,14 @@ return function(META--[[#: ref any]])
 				node.RootStatement = false
 				validate_import_path(self, str, path, start)
 			else
-				if imported[key] == nil and not should_follow_import(self, path) then
+				if
+					imported[key] == nil and
+					(
+						self.config.is_import_known and
+						self.config.is_import_known(path, tkname.sub_type == "require" and str or nil) or
+						not should_follow_import(self, path)
+					)
+				then
 					imported[key] = false
 					node.RootStatement = false
 				elseif imported[key] == nil then

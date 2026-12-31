@@ -1,0 +1,217 @@
+_G.TEST = true
+local EditorHelper = require("language_server.editor_helper")
+local fs = require("nattlua.other.fs")
+-- a project is analyzed once from its entry points, and then only the files that are edited. The rest of the project has what it
+-- was made with before, which is still to be the same classes and modules
+local VECTOR_CODE = [[
+local META = {}
+META.__index = META
+type META.@Name = "Vector"
+type META.@SelfArgument = {x = number, others = List<|self|>}
+local type Vector = META.@SelfArgument
+function META.New(x: number): Vector
+	return setmetatable({x = x, others = {}}, META)
+end
+function META:Add(other: Vector): Vector
+	return META.New(self.x + other.x)
+end
+return META
+]]
+local METHODS_CODE = [[
+local META = require("vector_of_test")
+function META:Double(): number
+	return self.x * 2
+end
+return true
+]]
+local MAIN_CODE = [[
+local vector = require("vector_of_test")
+require("methods_of_test")
+local double = require("double_of_test")
+local type { New } = import("./vector_of_test.nlua")
+local type Vector = vector.@SelfArgument
+local a = vector.New(1)
+local function add(b: Vector): Vector
+	return a:Add(b)
+end
+local n: number = add(vector.New(2)):Double()
+local m: number = double(2)
+return {add = add}
+]]
+local DOUBLE_CODE = "return function(n: number): number return n * 2 end\n"
+local dir = os.tmpname()
+os.remove(dir)
+assert(os.execute("mkdir -p " .. dir))
+local old_path = package.path
+package.path = dir .. "/?.nlua;" .. package.path
+local paths, MAIN, VECTOR, DOUBLE
+local count = 0
+
+local function new_helper()
+	-- the tests share the base environment, which is where the modules that were required are
+	count = count + 1
+
+	local function named(code)
+		return (code:gsub("_of_test", "_of_test" .. count))
+	end
+
+	MAIN, VECTOR, DOUBLE = named(MAIN_CODE), VECTOR_CODE, DOUBLE_CODE
+	paths = {
+		main = dir .. "/main" .. count .. ".nlua",
+		vector = dir .. named("/vector_of_test.nlua"),
+		methods = dir .. named("/methods_of_test.nlua"),
+		double = dir .. named("/double_of_test.nlua"),
+	}
+	fs.write(paths.main, MAIN)
+	fs.write(paths.vector, VECTOR)
+	fs.write(paths.methods, named(METHODS_CODE))
+	fs.write(paths.double, DOUBLE)
+	local helper = EditorHelper.New()
+	helper:SetWorkingDirectory(dir)
+
+	helper:SetConfigFunction(function()
+		return {
+			config_dir = dir .. "/",
+			["get-compiler-config"] = function()
+				return {lsp = {project = {paths.main:sub(#dir + 2)}}}
+			end,
+		}
+	end)
+
+	helper.InteractiveRefreshDelay = 0
+	helper.said = {}
+
+	function helper:OnDiagnostics(path, diagnostics)
+		self.said[path] = {}
+
+		for i, diagnostic in ipairs(diagnostics) do
+			self.said[path][i] = diagnostic.severity .. ": " .. diagnostic.message
+		end
+	end
+
+	function helper:OnClearDiagnostics(path)
+		self.said[path] = {}
+	end
+
+	-- what the server does when nothing is asked
+	function helper:Idle()
+		while self:RefreshDirtyFiles() or self:HasProjectWork() do
+			self:RefreshProjectFile()
+		end
+	end
+
+	-- what is said of an open file, once it is looked at
+	function helper:Says(path)
+		self:Idle()
+		return table.concat(assert(self.said[path], "nothing was said of " .. path), "\n")
+	end
+
+	return helper
+end
+
+local function analyzed_helper()
+	local helper = new_helper()
+	helper:RequestProject()
+	assert(helper.ProjectState == "wanted")
+	helper:AnalyzeProject()
+	assert(helper.ProjectState == "ready", "the project was not analyzed")
+	return helper
+end
+
+test("the files of the project are known without being compiled on their own", function()
+	local helper = analyzed_helper()
+
+	for name, path in pairs(paths) do
+		assert(helper:IsAnalyzed(path), name .. " is not analyzed")
+	end
+
+	local compiled = 0
+	local Compiler = helper.CollectDiagnostics
+
+	function helper:CollectDiagnostics(...)
+		compiled = compiled + 1
+		return Compiler(self, ...)
+	end
+
+	helper:OpenFile(paths.main, MAIN, false)
+	helper:MarkDue(paths.main)
+	assert(helper:Says(paths.main) == "", helper:Says(paths.main))
+	assert(compiled == 0, "a file that was not changed is compiled again")
+	helper:UpdateFile(paths.main, "local s: string = 1\n" .. MAIN)
+	helper:Idle()
+	assert(compiled == 1)
+end)
+
+test("a class of a file that is analyzed again is the class that the others have", function()
+	local helper = analyzed_helper()
+	helper:OpenFile(paths.main, MAIN, false)
+	helper:OpenFile(paths.vector, VECTOR, false)
+
+	-- more than once, as it is the one of the time before that is not to be compared with
+	for i = 1, 3 do
+		helper:UpdateFile(paths.vector, VECTOR .. ("\n"):rep(i))
+		assert(helper:Says(paths.vector) == "", helper:Says(paths.vector))
+		-- it has the method that another file gives it too
+		assert(helper:Says(paths.main) == "", helper:Says(paths.main))
+	end
+
+	helper:UpdateFile(paths.main, MAIN .. "\n")
+	assert(helper:Says(paths.main) == "", helper:Says(paths.main))
+	-- what is changed of it is seen by the others
+	helper:UpdateFile(paths.vector, (VECTOR:gsub("Add", "Sum")))
+	assert(helper:Says(paths.main):find("Add", 1, true), "the method that is gone is not missed: " .. helper:Says(paths.main))
+	helper:UpdateFile(paths.vector, VECTOR)
+	assert(helper:Says(paths.main) == "", helper:Says(paths.main))
+end)
+
+test("a module that is not a table is replaced", function()
+	local helper = analyzed_helper()
+	helper:OpenFile(paths.main, MAIN, false)
+	helper:OpenFile(paths.double, DOUBLE, false)
+	helper:UpdateFile(paths.double, "return function(n: number): string return \"a\" end\n")
+	assert(helper:Says(paths.main):find("does not match number", 1, true), helper:Says(paths.main))
+	helper:UpdateFile(paths.double, DOUBLE)
+	assert(helper:Says(paths.main) == "", helper:Says(paths.main))
+end)
+
+test("a file that is not open is analyzed again when it is changed on the disk or closed without being saved", function()
+	local helper = analyzed_helper()
+	local wrong = "return function(n: number): string return \"a\" end\n"
+	helper:OpenFile(paths.main, MAIN, false)
+	helper:Idle()
+	fs.write(paths.double, wrong)
+	helper:ChangedOnDisk(paths.double, false)
+	helper:Idle()
+	assert(helper:Says(paths.main):find("does not match number", 1, true), helper:Says(paths.main))
+	assert(not helper.said[paths.double], "what is wrong with a file that is not open is told")
+	fs.write(paths.double, DOUBLE)
+	helper:ChangedOnDisk(paths.double, false)
+	assert(helper:Says(paths.main) == "", helper:Says(paths.main))
+	helper:OpenFile(paths.double, DOUBLE, false)
+	helper:UpdateFile(paths.double, wrong)
+	assert(helper:Says(paths.main):find("does not match number", 1, true), helper:Says(paths.main))
+	helper:CloseFile(paths.double)
+	helper:Idle()
+	assert(helper:Says(paths.main) == "", helper:Says(paths.main))
+end)
+
+test("only what can not be read is said while the project is analyzed", function()
+	local helper = new_helper()
+	helper:RequestProject()
+	local wrong = "local s: string = 1\n" .. MAIN
+	helper:OpenFile(paths.main, wrong, false)
+	helper:MarkDue(paths.main)
+	helper:Idle()
+	assert(helper:IsAnalyzed(paths.main), "there is nothing to answer with while the project is analyzed")
+	assert(not helper.said[paths.main] or not helper.said[paths.main][1], "what is wrong with the types is told already")
+	helper:UpdateFile(paths.main, "local = 1\n" .. wrong)
+	assert(helper:Says(paths.main):find("fatal", 1, true), helper:Says(paths.main))
+	assert(helper:IsAnalyzed(paths.main), "the analysis from before is not kept")
+	helper:UpdateFile(paths.main, wrong)
+	assert(helper:Says(paths.main) == "")
+	helper:AnalyzeProject()
+	assert(helper:Says(paths.main):find("does not match string", 1, true), helper:Says(paths.main))
+end)
+
+package.path = old_path
+os.execute("rm -rf " .. dir)

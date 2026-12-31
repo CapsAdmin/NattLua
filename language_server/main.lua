@@ -142,6 +142,7 @@ local function cancellation_response(id--[[#: string | number]])
 end
 
 -- a message that waits to be worked on, with what it says, or the work that is done when there is none (idle)
+--[[#local type { CompilerState } = import("~/language_server/editor_helper.lua")]]
 --[[#local type Entry = {body = string | nil, rpc = any, idle = nil | boolean}]]
 local pending = {}--[[# as List<|Entry|>]]
 --[[#local type Job = {
@@ -411,6 +412,43 @@ local function receive_while_working()
 	end
 end
 
+-- the analysis of the project goes on when there is nothing else to do
+local project_job = nil--[[# as nil | {co = thread, state = CompilerState}]]
+
+-- does some of it, false when there is none
+local function step_project()--[[#: boolean]]
+	local helper = lsp.editor_helper
+
+	if lsp.shutdown_requested then return false end
+
+	if helper.ProjectState == "wanted" then
+		project_job = {
+			co = coroutine.create(function()
+				helper:AnalyzeProject()
+			end),
+			state = helper:TakeCompilerState(),
+		}
+	end
+
+	local job = project_job
+
+	if not job then return false end
+
+	helper:GiveCompilerState(job.state)
+	local ok, err = coroutine.resume(job.co)
+	job.state = helper:TakeCompilerState()
+
+	if not ok then
+		print(err)
+		helper.ProjectState = "failed"
+		helper:OnProjectState("failed", 0)
+	end
+
+	if coroutine.status(job.co) == "dead" then project_job = nil end
+
+	return true
+end
+
 -- the server runs until the process is stopped, analyzing it going around forever would never end
 while true--[[# as boolean]] do
 	local ok, err = pcall(function()
@@ -432,7 +470,13 @@ while true--[[# as boolean]] do
 			if not pending[1] then
 				-- it waits for the editor, or for the time when a document that was changed is looked at
 				local delay = lsp.GetIdleDelay()
-				local body = read_message(delay and math.ceil(delay * 1000) or -1)
+				local body = read_message(0)
+
+				if not body and not input_closed and delay ~= 0 then
+					if step_project() then return end
+
+					body = read_message(delay and math.ceil(delay * 1000) or -1)
+				end
 
 				if not body then
 					-- there is nothing more to wait for when what the editor says is over
