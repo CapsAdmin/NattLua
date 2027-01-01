@@ -39,10 +39,11 @@ test("bit.tohex of a union of numbers and a string of a number gives the hex dig
 	]]
 end)
 
--- TODO: looks off, the result has string in it, which already covers the literals next to it
-test("bit.tohex of a number or a range gives the literals of the number and the ends of the range, or any string", function()
+test("bit.tohex of literals gives a literal for each of them, and any string for a range", function()
 	analyze[[
-		attest.equal(bit.tohex(_ as -65536 | 0 .. 255), _ as  "00000000" | "000000ff" | "ffff0000" | string)
+		attest.equal(bit.tohex(_ as -65536 | 1), _ as "00000001" | "ffff0000")
+		attest.equal(bit.tohex(255, 2), "ff")
+		attest.equal(bit.tohex(_ as -65536 | 0 .. 255), _ as string)
 	]]
 end)
 

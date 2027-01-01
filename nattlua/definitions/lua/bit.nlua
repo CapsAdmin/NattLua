@@ -154,14 +154,24 @@ do
 	end
 
 	analyzer function bit.tohex(x: Bits | string, n: nil | number): string
-		if x:IsLiteral() then
-			if n and n:IsLiteral() then return bit.tohex(x:GetData(), n:GetData()) end
+		local digits = n and not n:IsNil() and n or nil
 
-			return bit.tohex(x:GetData())
+		if digits and not digits:IsLiteral() then return types.String() end
+
+		local out = types.Union()
+
+		for _, val in ipairs(x.Type == "union" and x:GetData() or {x}) do
+			-- one that is not known, like a range, can give any of them
+			if val.Type == "range" or not val:IsLiteral() then return types.String() end
+
+			out:AddType(types.LString(digits and bit.tohex(val:GetData(), digits:GetData()) or bit.tohex(val:GetData())))
 		end
 
-		return types.String()
+		return out:Simplify()
 	end
+
+	-- a range is not only its ends, which it is split in
+	SetPreventInputExpansionOnFunction<|bit.tohex, true|>
 
 	analyzer function bit.lshift(x: Bits, n: Bits): Bits
 		if x:IsLiteral() and n:IsLiteral() then
