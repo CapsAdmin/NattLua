@@ -173,13 +173,16 @@ test("jit.vmdef can be read after a condition that checks it", function()
 	]]
 end)
 
--- TODO: looks off, what select gives for a negative index is not checked
 test("select accepts negative indices, and gives the count for # and the value at a positive index", function()
 	analyze[[
-		local a = select(-1, 1, 2)
+		attest.equal(select(-1, 1, 2), 2)
+		local a, b = select(-2, 1, 2)
+		attest.equal(a, 1)
+		attest.equal(b, 2)
 		local function f(...)
 			return select(-1, ...)
 		end
+		attest.equal(f(1, 2, 3), 3)
 		attest.equal(select("#", 1, 2), 2)
 		attest.equal(select(2, "a", "b", "c"), "b")
 	]]

@@ -656,8 +656,15 @@ type select = analyzer function(index: number | "#", ...: ...any): ...any
 		return types.Any()
 	end
 
-	-- a negative index counts from the end
+	-- a negative index counts from the end, which is known when the last value is one value
 	if index:GetData() ~= "#" and index:GetData() < 0 then
+		local count = select("#", ...)
+		local last = count > 0 and select(count, ...)
+
+		if last and last.Type ~= "tuple" and -index:GetData() <= count then
+			return select(index:GetData(), ...)
+		end
+
 		return types.Tuple():AddRemainder(types.Tuple({types.Any()}):SetRepeat(math.huge))
 	end
 
