@@ -435,10 +435,6 @@ function error_messages.too_many_arguments()--[[#: Reason]]
 	return {"too many arguments"}
 end
 
-function error_messages.too_few_arguments()--[[#: Reason]]
-	return {"too few arguments"}
-end
-
 function error_messages.integer_key(key--[[#: TypeObject]])--[[#: Reason]]
 	return {
 		"the key ",

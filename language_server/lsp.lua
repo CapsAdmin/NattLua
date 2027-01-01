@@ -25,7 +25,8 @@ local path_normalize = path.Normalize
 local coroutine_running = coroutine.running
 local coroutine_yield = coroutine.yield
 local lsp = {}
-lsp.methods = {}--[[# as Map<|string, function=(Params)>(any)|>]]
+-- what is answered, or nil and what went wrong
+lsp.methods = {}--[[# as Map<|string, function=(Params)>(any, nil | {code = number, message = string})|>]]
 -- the id of a request is a number or a string
 lsp.cancelled_requests = {}--[[# as Map<|number | string, boolean|>]]
 
@@ -1213,7 +1214,7 @@ lsp.methods["textDocument/prepareRename"] = function(params--[[#: Params]])
 	local line, character = byte_position(fs_path, params.position)
 	local target, reason = editor_helper:GetRenameTarget(fs_path, line, character)
 
-	if not target then return nil, {code = JSONRPC_INVALID_REQUEST, message = reason} end
+	if not target then return nil, {code = JSONRPC_INVALID_REQUEST, message = assert(reason)} end
 
 	return {
 		range = get_range(editor_helper:GetCode(fs_path), target.start, target.stop),
@@ -1230,7 +1231,7 @@ lsp.methods["textDocument/rename"] = function(params--[[#: Params]])
 	-- an editor that does not ask what can be renamed is not given the changes of what can not
 	local target, reason = editor_helper:GetRenameTarget(fs_path, line, character)
 
-	if not target then return nil, {code = JSONRPC_INVALID_REQUEST, message = reason} end
+	if not target then return nil, {code = JSONRPC_INVALID_REQUEST, message = assert(reason)} end
 
 	local invalid = editor_helper:GetInvalidRenameName(target, params.newName)
 

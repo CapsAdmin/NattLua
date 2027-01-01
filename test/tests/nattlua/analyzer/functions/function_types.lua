@@ -399,3 +399,50 @@ test("the untyped parameters of a function in a table are what the declared type
 		}
 	]]
 end)
+
+test("a function that is written to a field that can be nil is typed by the function that the field is declared as", function()
+	analyze[[
+		local t: {f = nil | function=(string)>(string)} = {}
+		t.f = function(a)
+			attest.equal(a, _ as string)
+			return a
+		end
+	]]
+	analyze([[
+		local t: {f = nil | function=(string)>(string)} = {}
+		t.f = function(a) return 1 end
+	]], "return #1: 1 {mismatch} string")
+end)
+
+test("a function that takes ... is not one with too many arguments for the field it is written to", function()
+	analyze[[
+		local t: {f = function=()>(number), g = nil | function=(number)>(number)} = {f = function() return 1 end}
+		t.f = function(...) return 1 end
+		t.g = function(a, ...) return 1 end
+	]]
+	analyze(
+		[[
+		local t: {g = nil | function=(number)>(number)} = {}
+		t.g = function(a, b, ...) return 1 end
+	]],
+		"too many arguments"
+	)
+end)
+
+test("a function whose type is known is compared with the type of the field it is written to, and not given it", function()
+	for _, field in ipairs({"function=(string)>(number)", "nil | function=(string)>(number)"}) do
+		local declared = "local t: {f = " .. field .. "} = {f = _ as function=(string)>(number)}\n"
+		analyze(declared .. "t.f = _ as function=(string)>(number)")
+		analyze(declared .. "t.f = _ as function=(string)>(string)", "{mismatch}")
+		analyze(declared .. "t.f = function(a: string): string return a end", "{mismatch}")
+		analyze(declared .. "t.f = function(a: number): number return a end", "string {mismatch} number")
+	end
+end)
+
+test("what loadstring gives can be written to a field that is a function", function()
+	analyze[[
+		local t: {f = function=()>(number), g = nil | function=()>(number)} = {f = function() return 1 end}
+		t.f = assert(loadstring("return 1"))
+		t.g = assert(loadstring(_ as string))
+	]]
+end)

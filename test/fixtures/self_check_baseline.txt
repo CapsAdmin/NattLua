@@ -1,4 +1,6 @@
 commit 6e7cbb2bc0d5c8e30f5d86629d72f243f2cec4f7
+error nattlua/compiler.lua:312:26-314:4 argument #7: nil does not match ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ... | ...
+error nattlua/compiler.lua:312:26-314:4 argument #8: nil does not match number
 warning language_server/editor_helper.lua:2843:5-2843:25 if condition is always true
 warning language_server/editor_helper.lua:2860:5-2860:9 if condition is always true
 warning language_server/editor_helper.lua:3422:7-3422:15 if condition is always false
@@ -6,6 +8,10 @@ warning language_server/editor_helper.lua:3501:7-3501:20 if condition is always 
 warning language_server/json.lua:206:9-206:31 if condition is always true
 warning language_server/json.lua:442:5-442:11 if condition is always false
 warning language_server/json.lua:467:5-467:11 if condition is always false
+warning language_server/lsp.lua:1237:15-1237:88 return #2: { ["code"] = -32600, ["message"] = "the document is not analyzed" } does not match nil because index 2 does not exist
+warning language_server/lsp.lua:1243:33-1243:82 return #2: { ["code"] = -32600, ["message"] = nil | string } does not match nil because index 2 does not exist
+warning language_server/lsp.lua:1260:33-1260:82 return #2: { ["code"] = -32600, ["message"] = nil | string } does not match nil because index 2 does not exist
+warning language_server/lsp.lua:1264:30-1264:79 return #2: { ["code"] = -32602, ["message"] = string } does not match nil because index 2 does not exist
 warning nattlua/analyzer/base/variables.lua:144:5-144:9 if condition is always false
 warning nattlua/analyzer/control_flow.lua:207:5-207:18 if condition is always false
 warning nattlua/analyzer/expressions/function.lua:117:3-123:46 if condition is always true

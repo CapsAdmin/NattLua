@@ -181,31 +181,45 @@ function newindex_table(
 			end
 
 			if existing then
-				if val.Type == "function" and existing.Type == "function" then
-					local identifiers = (val--[[# as TFunction]]):GetInputIdentifiers()
+				local declared = existing
+
+				-- nil | function is given as the function it can be
+				if declared.Type == "union" then declared = declared:RemoveCertainlyFalsy() end
+
+				-- only a function with code to check is typed by it, another one is what it is and is compared below
+				if
+					val.Type == "function" and
+					declared.Type == "function" and
+					val:GetFunctionBodyNode() and
+					not val:GetAnalyzerFunction()
+				then
 					-- a function type that is only a signature has no names to count
-					local existing_identifiers = existing:GetInputIdentifiers()
+					local existing_identifiers = declared:GetInputIdentifiers()
 
-					if identifiers then
-						for i, v in ipairs(identifiers) do
-							if existing_identifiers and not existing_identifiers[i] then
-								error_handling.Error(analyzer, error_messages.too_many_arguments())
+					for i, v in ipairs(assert(val:GetInputIdentifiers())) do
+						-- ... takes what is left, which can be nothing
+						if
+							existing_identifiers and
+							not existing_identifiers[i] and
+							not (
+								v.Type == "expression_value" and
+								v.value.sub_type == "..."
+							)
+						then
+							error_handling.Error(analyzer, error_messages.too_many_arguments())
 
-								break
-							end
+							break
 						end
-					else
-						error_handling.Error(analyzer, error_messages.too_few_arguments())
 					end
 
 					;
-					(val--[[# as TFunction]]):SetInferredInputSignature(existing:GetInputSignature())
+					(val--[[# as TFunction]]):SetInferredInputSignature(declared:GetInputSignature())
 
-					;
-					(val--[[# as TFunction]]):SetOutputSignature(existing:GetOutputSignature())
-
-					;
-					(val--[[# as TFunction]]):SetExplicitOutputSignature(true)
+					-- what it says that it returns is compared below
+					if not val:IsExplicitOutputSignature() then
+						val:SetOutputSignature(declared:GetOutputSignature())
+						val:SetExplicitOutputSignature(true)
+					end
 
 					;
 					(val--[[# as TFunction]]):SetExplicitInputSignature(true)

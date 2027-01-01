@@ -310,7 +310,7 @@ function META:Analyze(analyzer--[[#: Analyzer | nil]], ...--[[#: ...any]])
 	analyzer = analyzer or Analyzer(self.Config and self.Config.analyzer or nil)
 	analyzer.compiler = self
 	self.analyzer = analyzer
-	analyzer.OnDiagnostic = function(_, code--[[#: Code | nil]], msg--[[#: string]], severity--[[#: "warning" | "error" | "fatal"]], start--[[#: number]], stop--[[#: number]], node--[[#: Node]], level--[[#: number]])
+	analyzer.OnDiagnostic = function(_, code--[[#: Code | nil]], msg--[[#: string]], severity--[[#: "warning" | "error" | "fatal"]], start--[[#: number]], stop--[[#: number]], node--[[#: Node | nil]], level--[[#: number | nil]])
 		self:OnDiagnostic(code, msg, severity, start, stop, node, level)
 	end
 
