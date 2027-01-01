@@ -77,13 +77,13 @@ test("next can be called on a table with values of different types", function()
 	]]
 end)
 
--- TODO: looks off, joining a part of a list of literals gives any string, where b,c would be possible as it is without the positions
 test("table.concat can join a part of the list", function()
 	analyze[[
 		local a = table.concat({"a", "b", "c"}, ",", 2, 3)
-		attest.equal(a, _ as string)
+		attest.equal(a, "b,c")
 		local b = table.concat({"a", "b", "c"}, ",", 2)
-		attest.equal(b, _ as string)
+		attest.equal(b, "b,c")
+		attest.equal(table.concat({"a", "b", "c"}, ",", _ as number), _ as string)
 		attest.equal(table.concat({"a", "b"}, ","), "a,b")
 	]]
 end)

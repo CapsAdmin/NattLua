@@ -33,7 +33,30 @@ do -- Basic table manipulation functions
 		if tbl.Type == "any" then return types.String() end
 
 		-- only part of the list is joined
-		if (from and not from:IsNil()) or (to and not to:IsNil()) then return types.String() end
+		if (from and not from:IsNil()) or (to and not to:IsNil()) then
+			local first = from and not from:IsNil() and from or types.LNumber(1)
+			local last = to and not to:IsNil() and to or mutator_helpers.GetArrayLengthFromTable(analyzer, tbl)
+
+			if first.Type ~= "number" or last.Type ~= "number" or not first:IsLiteral() or not last:IsLiteral() then
+				return types.String()
+			end
+
+			if separator and not separator:IsLiteral() then return types.String() end
+
+			local parts = {}
+
+			for i = first:GetData(), last:GetData() do
+				local val = index_operator.IndexOperator(analyzer, tbl, types.LNumber(i))
+
+				if not val or not val:IsLiteral() or (val.Type ~= "string" and val.Type ~= "number") then
+					return types.String()
+				end
+
+				table.insert(parts, val:GetData())
+			end
+
+			return table.concat(parts, separator and separator:GetData() or nil)
+		end
 
 		return tbl:Concat(separator)
 	end
