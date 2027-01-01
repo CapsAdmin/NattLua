@@ -574,8 +574,8 @@ local x = 1337
 
 [Teal](https://github.com/teal-language/tl) has a more pragmatic and stricter approach when it comes to type inference.
 
-[Luau](https://github.com/Roblox/luau) Similar to teal, but closer to typescript in syntax for types.
+[Luau](https://github.com/luau-lang/luau) Similar to teal, but closer to typescript in syntax for types.
 
-[sumneko lua](https://github.com/sumneko/lua-language-server) a language server for lua that supports analyzing lua code. It has a typesystem that can be controlled by using comments.
+[sumneko lua](https://github.com/LuaLS/lua-language-server) a language server for lua that supports analyzing lua code. It has a typesystem that can be controlled by using comments.
 
 [EmmyLua](https://github.com/EmmyLua/VSCode-EmmyLua) Similar to sumneko lua.
