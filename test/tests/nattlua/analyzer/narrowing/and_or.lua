@@ -850,9 +850,8 @@ test("t.x and f(t.x) or nil gives f a string and is a string or nil, for a field
 	]]
 end)
 
--- TODO: looks off, it passes when it is not pending, so there is no reason for it to be pending
 test("a ~= nil and b == nil narrows both, and says nothing of either in the else", function()
-	pending[[
+	analyze[[
 		local a: nil | number
 		local b: nil | number
 

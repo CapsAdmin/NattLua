@@ -140,7 +140,7 @@ test("a 2d vector class with operators defined by loadstring", function()
 end)
 
 test("a sprite sheet manager from starfall with callbacks that are called when textures load", function()
-	pending[[
+	analyze[[
 		-- https://github.com/Jacbo1/Public-Starfall/tree/main/Sprite%20Sheet%20Manager
 		-- some starfall types
 		local type Material = {}

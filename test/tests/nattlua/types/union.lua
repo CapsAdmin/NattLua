@@ -40,8 +40,10 @@ test("a larger union should not be a subset of a different union", function()
 	assert(not shared.IsSubsetOf(larger, different))
 end)
 
-pending("a tuple of one smaller union should be a subset of a larger union", function()
-	assert(shared.IsSubsetOf(Tuple({smaller}), larger))
+test("a tuple of one smaller union should be a subset of a larger union", function()
+	pending(function()
+		assert(shared.IsSubsetOf(Tuple({smaller}), larger))
+	end)
 end)
 
 test("a smaller union should be a subset of a tuple containing 1 larger union", function()

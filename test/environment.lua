@@ -54,7 +54,21 @@ function _G.test(name, cb, start, stop)
 	end
 end
 
-function _G.pending(...) end
+-- what does not work yet, a function or what analyze is given. It is run, and fails when it works as it is a test from then on
+function _G.pending(code, ...)
+	local TEST = _G.TEST
+	local ok
+
+	if type(code) == "function" then
+		ok = pcall(code)
+	else
+		ok = pcall(_G.analyze, code, ...)
+	end
+
+	_G.TEST = TEST
+
+	if ok then error("this works, so it does not have to be pending", 2) end
+end
 
 -- reports the diagnostics of the functions that were not called too, and fails when there are not count of them
 function _G.assert_diagnostic_count(analyzer, count)

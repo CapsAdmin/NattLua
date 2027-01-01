@@ -16,8 +16,10 @@ test(tostring(SN) .. " should be a subset of " .. tostring(SN), function()
 	assert(shared.IsSubsetOf(SN, SN))
 end)
 
-pending(tostring(SN) .. " should be a subset of " .. tostring(SNS), function()
-	assert(shared.IsSubsetOf(SN, SNS))
+test(tostring(SN) .. " should be a subset of " .. tostring(SNS), function()
+	pending(function()
+		assert(shared.IsSubsetOf(SN, SNS))
+	end)
 end)
 
 test(tostring(SNS) .. " should not be a subset of " .. tostring(SN), function()

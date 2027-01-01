@@ -48,6 +48,7 @@ Error messages are chains of links, `subject verb object`, joined by `because`; 
 |--------|-|
 | `test(name, fn)` | a named test |
 | `analyze(code, expect_error?, expect_warning?)` | analyze code, optionally expecting an error or warning (string pattern or function) |
+| `pending(code, expect_error?)`, `pending(fn)` | what does not work yet, inside of a `test`. It is run, and fails once it works. Every gap that is found and not fixed gets one |
 | `equal(a, b)` | Lua level equality |
 | `attest.equal(a, b)` / `attest.equal<\|A, B\|>` | type equality |
 | `attest.superset_of<\|A, B\|>` | type relation |

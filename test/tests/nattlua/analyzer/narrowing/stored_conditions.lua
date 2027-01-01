@@ -144,9 +144,8 @@ test("a condition on a local that was given a field narrows the field", function
 	]]
 end)
 
--- TODO: and/or in else branches of stored conditions
 test("when a stored and is false nothing is known of its parts", function()
-	pending[[
+	analyze[[
 		local a: number | nil
 		local b: string | nil
 		local check = (a ~= nil) and (b ~= nil)

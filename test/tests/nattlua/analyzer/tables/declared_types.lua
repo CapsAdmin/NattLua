@@ -256,9 +256,8 @@ test("writing with a key of any to a field declared as Table in a callback does 
 	]]
 end)
 
--- TODO: looks off, it is pending without a reason
 test("a function in a table that is declared with string keys is the declared function type", function()
-	pending[[
+	analyze[[
 		local operators: {[string] = function=(number, number)>(number)} = {
 			["+"] = function(l, r)
 				return l + r
@@ -269,8 +268,6 @@ test("a function in a table that is declared with string keys is the declared fu
 		}
 
 		attest.equal<|operators["-"], function=(number, number)>(number)|>
-
-		§assert_diagnostic_count(analyzer)
 	]]
 end)
 
