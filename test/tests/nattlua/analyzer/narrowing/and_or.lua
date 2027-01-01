@@ -94,9 +94,7 @@ test("the left side of an and is called before the right side", function()
 	]]
 end)
 
--- TODO: looks off, an attest that fails is not noticed, as TEST_DISABLE_ERROR_PRINT also keeps errors from failing the test. It holds without it too
 test("an and with a left side that is false or a table is false or the right side", function()
-	_G.TEST_DISABLE_ERROR_PRINT = true
 	analyze[[
         local a: false | {foo = true}
         
@@ -105,7 +103,6 @@ test("an and with a left side that is false or a table is false or the right sid
 
         attest.equal(b, _ as false | true)
     ]]
-	_G.TEST_DISABLE_ERROR_PRINT = false
 end)
 
 test("the right side of an and is not analyzed when the left side is false", function()
@@ -873,10 +870,10 @@ test("level == 1 and level + 10 or level adds only to the 1, and is 2 for the ot
 	]]
 end)
 
--- TODO: looks off, all of the code is commented out, so nothing is checked
 test("a and a.b or 1 is 1 when a is nil", function()
 	analyze[[
-		-- local a = nil
-		-- local b = a and a.b or 1
+		local a = nil
+		local b = a and a.b or 1
+		attest.equal(b, 1)
 	]]
 end)

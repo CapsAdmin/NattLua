@@ -54,21 +54,17 @@ test("keysof the type of a nested table is a union of its keys", function()
 	]]
 end)
 
--- TODO: looks off, it is disabled with if false without a reason
 test("Omit with string removes the string index and keeps the named fields", function()
-	if false then
-		analyze[[
-	    local xx: {
+	analyze[[
+	    local type xx = {
 	        [string] = true,
 	        foo = 1337,
 	    }
 
-	    local yy: Omit<|xx, string|>
-	    attest.equal(yy, {
+	    attest.equal<|Omit<|xx, string|>, {
 	        foo = 1337,
-	    })
+	    }|>
 	]]
-	end
 end)
 
 test("Partial makes every field one that can be nil", function()
@@ -101,7 +97,6 @@ test("Required removes nil from every field", function()
 	]]
 end)
 
--- TODO: looks off, the error is only that 444 is not 666, it does not check that a value that fits the type of the field can not be written either
 test("writing another value to a field of a Readonly table is an error", function()
 	analyze(
 		[[
@@ -154,7 +149,6 @@ test("a table with only the picked fields can be given where Pick is the declare
 	]]
 end)
 
--- TODO: looks off, the expected error is only the word done, which other errors match too, like the one of Omit for a missing key
 test("a field that was removed with Omit does not have to be there, and is an error when it is", function()
 	analyze(
 		[[
@@ -165,7 +159,7 @@ test("a field that was removed with Omit does not have to be there, and is an er
 	        done = boolean,
 	    }
 
-	    local TodoPreview = Omit<|Todo, "done" | "description"|>
+	    local type TodoPreview = Omit<|Todo, "done" | "description"|>
 
 	    local todo: TodoPreview = {
 	        title = "Get a new car",
@@ -176,7 +170,7 @@ test("a field that was removed with Omit does not have to be there, and is an er
 	        done = false,
 	    }
 	]],
-		"done"
+		"key \"done\" is not allowed by { %[\"title\"%] = string }"
 	)
 end)
 
@@ -332,5 +326,13 @@ test("ReturnIfNonLiteral takes an analyzer function without a declared return ty
 		end|>
 
 		local x = test(1)
+	]]
+end)
+
+test("writing a value that fits the type of the field to a Readonly table is an error", function()
+	pending[[
+		local tbl = Readonly<|{foo = string}|>
+		attest.expect_diagnostic("error", "")
+		tbl.foo = "x"
 	]]
 end)

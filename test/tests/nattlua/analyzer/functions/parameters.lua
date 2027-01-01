@@ -177,7 +177,6 @@ test("a string split in a loop gives the exact parts with ref parameters, and an
 	]]
 end)
 
--- TODO: looks off, g and h are never called, so what ref in < and > does in a function type is not checked
 test("a modifier of a parameter can be written in < and >, also in function types", function()
 	analyze[[
 		local function f(x: <ref> string)
@@ -186,27 +185,47 @@ test("a modifier of a parameter can be written in < and >, also in function type
 
 		f("foo")
 
-		local type g = function=(x: <ref> string)>(nil)
 		local h: function=(x: <ref> {foo = nil | string})>(nil)
+		local t = {foo = "x"}
+		h(t)
+		attest.equal(t.foo, "x")
 	]]
 end)
 
--- TODO: looks off, the attest in the function can not hold for both calls, one has a string and the other a number
 test("a parameter typed by a field that the function has just written has the widened type of that field", function()
-	pending[[
+	analyze[[
 		local META = {}
 
 		function META.GetSet(name: ref string, default: ref any)
 			META[name] = default as NonLiteral<|default|>
 			local x = function(val: META[name], ...: ...string)
-				attest.equal(val, _ as number)
+				if name == "Str" then
+					attest.equal(val, _ as string)
+				else
+					attest.equal(val, _ as number)
+				end
 				attest.equal<|..., _ as ((string,)*inf,)|>
 			end
 		end
 
+		META.GetSet("Str", "1")
+		META.GetSet("Num", 1)
+		attest.equal(META.Str, _ as string)
+		attest.equal(META.Num, _ as number)
+	]]
+end)
+
+test("a parameter typed by a field keeps the type that the field had when the function was made", function()
+	pending[[
+		local META = {}
+
+		function META.GetSet(name: ref string, default: ref any)
+			META[name] = default as NonLiteral<|default|>
+			local x = function(val: META[name]) end
+		end
+
 		META.GetSet("Data", "1")
 		META.GetSet("Data", 1)
-		attest.equal(META.Data, _ as number)
 	]]
 end)
 

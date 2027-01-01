@@ -514,14 +514,13 @@ end)
 
 --else branch narrowing preserves type for table values
 -- Same fix but for table mutation tracking (data.kind == "table")
--- TODO: looks off, the attest reads the field in the typesystem, which does not see what the else knows of it, so it passes whatever the branch does
 test("a field that can be nil can still be nil or a string in the else of an if that it is equal to another field", function()
 	analyze[[
 		local t = {x = _ as nil | string}
 		local u = {y = _ as nil | string}
 		if t.x == u.y then
 		else
-			attest.superset_of<|t.x, nil | string|>
+			attest.equal(t.x, _ as nil | string)
 		end
 	]]
 end)

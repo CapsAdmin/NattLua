@@ -48,11 +48,7 @@ test("a type that is not there is an error, a global that is not there at runtim
 	equal(severity[[local a = UNKNOWN_GLOBAL]], "warning")
 end)
 
--- TODO: looks off, all of the code is commented out, so nothing is checked
-test("a global that is not defined is an error", function()
-	analyze[[
-		-- this will error with not defined
-		--attest.equal(TOTAL_STRANGER_COUNT, _ as number)
-		--attest.equal(TOTAL_STRANGER_STRING, _ as string)
-	]]
+test("a global that is not defined is reported, and any after it", function()
+	local d = diagnose_one("attest.equal(TOTAL_STRANGER, _ as any)")
+	equal(d.msg, "global \"TOTAL_STRANGER\" is not defined")
 end)

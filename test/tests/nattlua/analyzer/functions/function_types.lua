@@ -400,6 +400,20 @@ test("the untyped parameters of a function in a table are what the declared type
 	]]
 end)
 
+test("what a function in a table in a table returns is checked against the type it is declared as", function()
+	pending[[
+		attest.expect_diagnostic("error", "return #1: 1 {mismatch} string")
+		local t: {a = {f = function=(string)>(string)}} = {a = {f = function(a) return 1 end}}
+	]]
+end)
+
+test("what a function that is returned from a function returns is checked against the return type", function()
+	pending[[
+		attest.expect_diagnostic("error", "return #1: 1 {mismatch} string")
+		local function f(): function=(string)>(string) return function(a) return 1 end end
+	]]
+end)
+
 test("a function that is written to a field that can be nil is typed by the function that the field is declared as", function()
 	analyze[[
 		local t: {f = nil | function=(string)>(string)} = {}

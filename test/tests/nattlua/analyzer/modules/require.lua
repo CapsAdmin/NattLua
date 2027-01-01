@@ -45,8 +45,8 @@ test("require of the name of a standard library gives the global table of it", f
 	]]
 end)
 
--- TODO: looks off, in LuaJIT there is no module lol, as it is only a type, so this require throws
 test("require of the name of a global type gives that type", function()
+	-- the types of modules that are not files, like ffi, are globals
 	analyze[[
 		type lol = {}
 		attest.equal(require("lol"), lol)
@@ -54,12 +54,15 @@ test("require of the name of a global type gives that type", function()
 	]]
 end)
 
---[=[
-    analyze[[
-        require("test.tests.nattlua.analyzer.file_importing.env_leak.main")
-    ]]
-]=]
--- TODO: looks off, the test that is commented out above it, for locals that leak into a required file, has no reason to be disabled
+test("a local of a file is not seen in a file that it requires", function()
+	analyze(
+		[[
+		require("test.tests.nattlua.analyzer.file_importing.env_leak.main")
+	]],
+		"global \"foo\" is not defined"
+	)
+end)
+
 test("a file that is required twice gives the same table", function()
 	analyze[[
 		loadfile("test/tests/nattlua/analyzer/file_importing/require_cache/main.nlua")()

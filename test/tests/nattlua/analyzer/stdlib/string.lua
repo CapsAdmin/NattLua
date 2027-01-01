@@ -7,14 +7,13 @@ test("string.sub on a union of strings or with a union of positions gives every 
 	]]
 end)
 
--- TODO: looks off, type_error is only reached when a string is wrong, so it also passes when the body of the loop is never run
 test("a loop over gmatch of a literal string gives the literal parts", function()
 	analyze[[
+		local parts = {}
 		for str in ("lol1\nlol2\nlol3\n"):gmatch("(.-)\n") do
-			if str ~= "lol1" and str ~= "lol2" and str ~= "lol3" then
-				type_error(str)
-			end
+			table.insert(parts, str)
 		end
+		attest.equal(parts, {"lol1", "lol2", "lol3"})
 	]]
 end)
 
@@ -47,7 +46,6 @@ test("lower on a ref string parameter gives the literal string in lower case", f
 	]]
 end)
 
--- TODO: looks off, each value can also be nil, string.byte gives nothing for positions that are outside of the string
 test("string.byte with positions that are not known gives any number of bytes from 0 to 255", function()
 	analyze[[
 		local a,b,c,d =  string.byte(_ as string, _ as number, _ as number)
@@ -68,7 +66,6 @@ test("string.byte of a literal string gives the bytes at the positions, and nil 
 	]]
 end)
 
--- TODO: looks off, a and b can also be nil, string.byte gives nothing for positions that are outside of the string
 test("string.byte of any string with literal positions gives as many bytes as there are positions, and nil after them", function()
 	analyze[[
 		local a,b,c,d =  string.byte(_ as string, 1, 2)
@@ -163,7 +160,6 @@ test("gsub on a string literal with a function that returns a literal gives the 
 	]])
 end)
 
--- TODO: looks off, the string can be shorter than 2000 characters or empty, so both values can also be nil
 test("string.byte can return 2000 values, more than a tuple can be built from one element at a time", function()
 	analyze[[
 		local s = _ as string
@@ -205,12 +201,20 @@ test("string.match of a literal string gives the literal of each capture", funct
 	]]
 end)
 
--- TODO: looks off, string.byte gives nothing for an empty string, so b should also be able to be nil
 test("a negative position of string.byte counts from the end of a string that is not known", function()
 	analyze[[
 		local function f(s: string)
 			local b = s:byte(1, -1)
 			attest.equal(b, _ as 0 .. 255)
 		end
+	]]
+end)
+
+test("string.byte can give nothing for a string that is not known, as the string can be shorter", function()
+	pending[[
+		local s = _ as string
+		attest.equal(s:byte(), _ as nil | 0 .. 255)
+		attest.equal(s:byte(1, 2), _ as nil | 0 .. 255)
+		attest.equal(s:byte(1, -1), _ as nil | 0 .. 255)
 	]]
 end)

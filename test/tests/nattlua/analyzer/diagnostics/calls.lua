@@ -76,13 +76,12 @@ test("looping over something that cannot be called is reported once at what is l
 	equal(d.text, "1")
 end)
 
--- TODO: looks off, the wording of the message is written out instead of with a placeholder like {no_key} or {mismatch}
 test("what is wrong with the value of a ref parameter names the argument once", function()
 	equal(
 		diagnose_one([=[
 		local function f(x: ref number) end
 		f("a")
 	]=]).msg,
-		"argument #1: \"a\" does not match number"
+		phrased("argument #1: \"a\" {mismatch} number")
 	)
 end)

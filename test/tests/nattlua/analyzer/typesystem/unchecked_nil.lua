@@ -40,31 +40,28 @@ test("indexing a value that is only nil is still reported", function()
 	)
 end)
 
--- TODO: looks off, the expected error only says that something does not match, not what
 test("a string still does not fit a number when nil is not checked", function()
 	analyze(
 		[[
 	    §analyzer.config.unchecked_nil = true
 	    local x: number = "a"
 	]],
-		"{mismatch}"
+		"string {mismatch} number"
 	)
 end)
 
--- TODO: looks off, the expected error only says that something does not match, not what
 test("a field of the wrong type still does not fit a table type when nil is not checked", function()
 	analyze(
 		[[
 	    §analyzer.config.unchecked_nil = true
 	    local t: {a = number | nil} = {a = "a"}
 	]],
-		"{mismatch}"
+		"field \"a\" {mismatch}"
 	)
 end)
 
--- TODO: looks off, the expected error only says that something does not match, not what
 test("nil does not fit a number without the config", function()
-	analyze([[local x: number = nil]], "{mismatch}")
+	analyze([[local x: number = nil]], "nil {mismatch} number")
 end)
 
 test("indexing a value that can be nil is reported without the config", function()

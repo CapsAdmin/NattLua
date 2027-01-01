@@ -489,7 +489,6 @@ test("a table declared with a union of strings as the key and a union as the val
 	]]
 end)
 
--- TODO: looks off, c and d are not used, what the fields of b give is not checked
 test("a local declared as a table type with a table in it is a subset of that type", function()
 	analyze[[
 		local type foo = {
@@ -500,19 +499,20 @@ test("a local declared as a table type with a table in it is a subset of that ty
 		}
 
 		local b: foo = {a=1, b={str="lol"}}
-		local c = b.a
-		local d = b.b.str
+		attest.equal(b.a, 1)
+		attest.equal(b.b.str, "lol")
 
 		attest.subset_of(b, _ as foo)
 	]]
 end)
 
--- TODO: looks off, all of the code is commented out, so nothing is checked
-test("a list of a union takes any of its types", function()
+test("a list of a union takes any of its types, and no other", function()
 	analyze[[
-		--  local a: (string|number)[] = {"", ""}
-		--  a[1] = ""
-		--  a[2] = 1
+		local a: List<|string | number|> = {"", ""}
+		a[1] = ""
+		a[2] = 1
+		attest.expect_diagnostic("error", "true {mismatch}")
+		a[3] = true
 	]]
 end)
 

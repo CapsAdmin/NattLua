@@ -180,10 +180,8 @@ test("finding a value with one number does not mean that another number finds on
 	]]
 end)
 
--- TODO: looks off, why it is only for when there is a jit is not known
 test("finding a value with a string or number that is in no variable does not mean that the next one finds one", function()
-	if jit then
-		analyze[[
+	analyze[[
 	        local tbl = {
 	            foo = true,
 	            bar = true,
@@ -193,7 +191,7 @@ test("finding a value with a string or number that is in no variable does not me
 	            attest.equal(xx, _  as nil | true)
 	        end
 	    ]]
-		analyze[[
+	analyze[[
 	        local tbl = {
 	            [1] = true,
 	            [2] = true,
@@ -203,7 +201,6 @@ test("finding a value with a string or number that is in no variable does not me
 	            attest.equal(xx, _  as nil | true)
 	        end
 	    ]]
-	end
 end)
 
 test("reading a list with a key that is any is one of its values or nil", function()

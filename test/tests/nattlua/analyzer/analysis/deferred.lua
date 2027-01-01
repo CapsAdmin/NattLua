@@ -51,7 +51,6 @@ test("tables that refer to a union declared after them with deferred can be link
 	]]
 end)
 
--- TODO: looks off, only the field that the condition compares is attested, not that v.a is a number in the branch
 test("a copy of a union with a deferred type in it has the members of what that is, which narrow by their fields", function()
 	analyze[[
 		local type T = deferred
@@ -63,12 +62,12 @@ test("a copy of a union with a deferred type in it has the members of what that 
 
 			if v and v.Type == "a" then
 				attest.equal(v.Type, "a")
+				attest.equal(v.a, _ as number)
 			end
 		end
 	]]
 end)
 
--- TODO: looks off, the values are only checked to be strings, not that they are a and b
 test("a deferred type in a union is what it refers to when the union is indexed", function()
 	local Union = require("nattlua.types.union").Union
 	local Deferred = require("nattlua.types.deferred").Deferred
@@ -86,9 +85,7 @@ test("a deferred type in a union is what it refers to when the union is indexed"
 	local val = index_operator.IndexOperator(analyzer, union, LString("Type"))
 	equal(val.Type, "union")
 
-	for _, v in ipairs(val:GetData()) do
-		equal(v.Type, "string")
-	end
+	equal(tostring(val), "\"a\" | \"b\"")
 end)
 
 test("a field declared as a deferred type is narrowed by a field of it like a field of what it is", function()

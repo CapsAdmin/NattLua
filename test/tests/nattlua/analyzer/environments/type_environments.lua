@@ -15,9 +15,10 @@ test("a local and a local type of the same name each have their own value", func
 	current_environment.PopAnalyzerEnvironment(analyzer)
 end)
 
--- TODO: looks off, a is not a type before it is set to nil, so it does not check that a type that was there is deleted
 test("a type that is set to nil is deleted, and a local of the same name is what it is given", function()
 	analyze[[
+		type a = 2
+		attest.equal<|a, 2|>
 		type a = nil
 		local a = 1
 		attest.equal<|a, 1|>
@@ -57,7 +58,6 @@ test("types declared after PushTypeEnvironment are put in the given table until 
 	]]
 end)
 
--- TODO: looks off, the expected table is written with the key x twice, 1337 and the table with bar, so it does not show that the second one replaced the first
 test("PushTypeEnvironment can be used inside another one, each table gets the types declared in its own", function()
 	analyze[[
 		local type tl = {x=1337}
@@ -76,7 +76,6 @@ test("PushTypeEnvironment can be used inside another one, each table gets the ty
 		end
 
 		attest.equal<|tl, {
-			x=1337,
 			foo = 1,
 			x={bar=2}
 		}|>

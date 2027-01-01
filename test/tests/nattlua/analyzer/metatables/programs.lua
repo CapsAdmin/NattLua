@@ -323,15 +323,11 @@ test("a sprite sheet manager from starfall with callbacks that are called when t
 	]]
 end)
 
--- TODO: looks off, META.@SelfArgument is set without type, and there is no self for @MetaTable = self
 test("an array class with at, concat, fill, copy and filter, made with a known or a generic size", function()
 	pending[[
 		local META = {}
 		META.__index = META
-		META.@SelfArgument = {
-			@MetaTable = self,
-			@Contract = self,
-		}
+		type META.@SelfArgument = {data = {[number] = any}}
 
 		function META:at(index: ref number)
 			if index < 1 then index = #self.data - -index end

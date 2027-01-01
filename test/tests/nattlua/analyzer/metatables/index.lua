@@ -181,7 +181,6 @@ test("a __newindex function is called with the key and value that are written to
 	]]
 end)
 
--- TODO: looks off, call is never called and what it returns is not checked
 test("a key that is any string can name a method that __index provides, so what is read is any", function()
 	analyze[[
 		local Class = {}
@@ -197,6 +196,7 @@ test("a key that is any string can name a method that __index provides, so what 
 			return obj[name](obj)
 		end
 
+		attest.equal(call("hello"), _ as any)
 		local name = _ as string
 		attest.equal(obj[name], _ as any)
 		local key = _ as any
@@ -261,12 +261,11 @@ test("a key that no metatable of the lookup has is one the indexed table does no
 	)
 end)
 
--- TODO: looks off, the object is declared with a num of its own, so it is not checked that num is read through __index
 test("a field that both an object and its metatable declare as a number is a number", function()
 	analyze[[
 		local meta = {} as {num = number, __index = self}
 
-		local a = setmetatable({} as {num = number}, meta)
+		local a = setmetatable({}, meta)
 
 		attest.equal(a.num, _ as number)
 	]]

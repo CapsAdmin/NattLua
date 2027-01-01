@@ -1,8 +1,7 @@
--- TODO: looks off, the expected error is only "lol", which is also in the line of code that every error message shows, so any other error there matches it too
 test("attest.truthy of a false condition is an error with the message it is given", function()
 	analyze([[
 		attest.truthy(1 == 2, "lol")
-	]], "lol")
+	]], ": lol")
 end)
 
 test("attest.pcall of a function with an attest that fails gives false and a string", function()

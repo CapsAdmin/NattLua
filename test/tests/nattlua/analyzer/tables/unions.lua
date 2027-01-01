@@ -175,7 +175,6 @@ test("reading a field of a local declared as nil or a table is an error about th
 	)
 end)
 
--- TODO: looks off, the empty table has nothing at 1, so string or nil could be expected instead of only string
 test("indexing a union of a table type with number keys and an empty table type gives only the value of the first", function()
 	analyze[[
 		local type tbl = {[number] = string} | {}
@@ -202,5 +201,12 @@ test("a method that is called on a union of tables gives what the method of each
 		function B:GetData() return "b" end
 		local x = _ as boolean and A or B
 		attest.equal(x:GetData(), _ as 1 | "b")
+	]]
+end)
+
+test("a value that is a table with number keys or an empty one can give nil", function()
+	pending[[
+		local x = _ as {[number] = string} | {}
+		attest.equal(x[1], _ as nil | string)
 	]]
 end)

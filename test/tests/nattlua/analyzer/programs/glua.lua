@@ -15,7 +15,6 @@ test("WorldToLocal gives a Vector and an Angle", function()
 	]]
 end)
 
--- TODO: looks off, the third argument, which OnStop declares as a string, is not checked
 test("hook.Add gives the parameters of the callback the types that the event is declared with", function()
 	analyze[[
 		local type { hook } = import("~/nattlua/definitions/glua.nlua")
@@ -28,6 +27,7 @@ test("hook.Add gives the parameters of the callback the types that the event is 
 		hook.Add("OnStop", "mytest", function(a,b,c, d)
 			attest.equal(a, _ as string)
 			attest.equal(b, _ as string)
+			attest.equal(c, _ as string)
 			return 1
 		end)
 	]]

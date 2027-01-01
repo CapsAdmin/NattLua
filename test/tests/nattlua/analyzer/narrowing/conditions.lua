@@ -177,12 +177,11 @@ test("an argument that is declared as true is reported as a condition that is al
 	)
 end)
 
--- TODO: looks off, the condition is a literal false and b is never used, it was probably meant to be if b
-test("a literal false is reported as a condition that is always false", function()
+test("a parameter that is declared as false is reported as a condition that is always false", function()
 	analyze(
 		[[
 	    local function foo(b: false)
-	        if false then
+	        if b then
 
 	        end
 	    end
@@ -440,14 +439,13 @@ test("an else that one time around a loop runs is not unreachable when another t
 	end
 end)
 
--- TODO: looks off, only "a" can pass the condition, the key could be narrowed to it
-test("a condition on what is read with a key that is one of several does not narrow the key", function()
+test("a condition on what is read with a key that is one of several keeps the key that passes it", function()
 	analyze[[
 		local A = {a = 1, b = 2}
 		local B = {b = 1, c = 2}
 		local function f(key: "a" | "b" | "c")
 			if A[key] and not B[key] then
-				attest.equal(key, _ as "a" | "b" | "c")
+				attest.superset_of(key, "a")
 			end
 		end
 	]]
@@ -491,5 +489,27 @@ test("the first branch that is certainly true decides what a function returns, n
 		local a = lol(1,2,3)
 
 		attest.equal(a, 6)
+	]]
+end)
+
+test("a condition on what is read with a key that is one of several narrows the key", function()
+	pending[[
+		local A = {a = 1, b = 2}
+		local B = {b = 1, c = 2}
+		local function f(key: "a" | "b" | "c")
+			if A[key] and not B[key] then attest.equal(key, "a") end
+		end
+	]]
+end)
+
+test("a condition that is always true in a function that is called twice is reported", function()
+	pending[[
+		local function f(x: ref number)
+			local yes = true
+			attest.expect_diagnostic("warning", "if condition is always true")
+			if yes then return x end
+		end
+		f(1)
+		f(2)
 	]]
 end)

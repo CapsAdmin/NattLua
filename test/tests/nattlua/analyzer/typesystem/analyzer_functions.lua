@@ -1,8 +1,10 @@
--- TODO: looks off, only that a is not nil is checked, not what a, b, c and d are or how many times the function is called
 test("the first argument is there in every call of an analyzer function that is given unions with literals and any", function()
 	analyze[[
 		local analyzer function F(a: string, b: string, c: nil | number, d: false | nil | true)
-			assert(a ~= nil)
+			assert(a:IsLiteral() == (tostring(a) == "\"1976-W01-1 12:12:12.123\""))
+			assert(b.Type == "any")
+			assert(c.Type == "number")
+			assert(d == nil)
 		end
 
 

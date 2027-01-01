@@ -30,9 +30,8 @@ test("three functions that only return calls of each other return any", function
 	]]
 end)
 
--- TODO: looks off, nothing checks how much is analyzed, if it were exponential again the test would only be slow
 test("methods that call unknown methods of self can be analyzed after their table is given to an unknown function", function()
-	analyze[[
+	local analyzer = analyze[[
 		-- passing a table to an unknown function makes every key match, so the methods end up calling
 		-- themselves through different copies of the same function, with two calls this was exponential
 		local unknown = _ as any
@@ -45,9 +44,9 @@ test("methods that call unknown methods of self can be analyzed after their tabl
 
 		unknown(PANEL)
 	]]
+	assert(analyzer.check_count < 200, analyzer.check_count)
 end)
 
--- TODO: looks off, the check that limits how much is analyzed is commented out
 test("functions in a table that call each other by any of its keys in loops can be analyzed without being called", function()
 	local a = analyze[[
 	local t = {}
@@ -67,7 +66,7 @@ test("functions in a table that call each other by any of its keys in loops can 
 	type keys = keysof<|t|>
 
 	§analysis.AnalyzeUnreachableCode(analyzer)
-	--§ assert(analyzer.check_count < 100)
+	§assert(analyzer.check_count < 2000)
 	]]
 end)
 
@@ -184,7 +183,6 @@ end)
 -- Regression test combining both fixes:
 -- 1. The == comparison on non-literal unions must not produce empty unions in else
 -- 2. The reverse for loop over #rev_diff must not add nil to elements
--- TODO: looks off, the comment says that no empty union and no nil is made, but neither the elements nor what build returns is attested
 test("a recursive diff that inserts into a list in its branches can be analyzed, and the list read in reverse", function()
 	analyze[[
 		local function get_diff(rev_diff, old, new, i, j)
@@ -209,6 +207,38 @@ test("a recursive diff that inserts into a list in its branches can be analyzed,
 			get_diff(rev_diff, old, new, #old, #new)
 			local diff = {}
 			for i = #rev_diff, 1, -1 do
+				attest.equal(rev_diff[i][1], _ as nil | string)
+				table.insert(diff, rev_diff[i])
+			end
+			return diff
+		end
+	]]
+end)
+test("each of the entries that a recursive function inserts into a list in its branches can be read after it", function()
+	pending[[
+		local function get_diff(rev_diff, old, new, i, j)
+			local old_i = old[i]
+			local new_j = new[j]
+			if i >= 1 and j >= 1 and old_i == new_j then
+				if old_i then table.insert(rev_diff, {old_i, "same"}) end
+				return get_diff(rev_diff, old, new, i - 1, j - 1)
+			else
+				if j >= 1 then
+					table.insert(rev_diff, {new_j, "in"})
+					return get_diff(rev_diff, old, new, i, j - 1)
+				elseif i >= 1 then
+					table.insert(rev_diff, {old_i, "out"})
+					return get_diff(rev_diff, old, new, i - 1, j)
+				end
+			end
+		end
+
+		local function build(old: {[number] = string}, new: {[number] = string})
+			local rev_diff = {}
+			get_diff(rev_diff, old, new, #old, #new)
+			local diff = {}
+			for i = #rev_diff, 1, -1 do
+				attest.equal(rev_diff[i][2], _ as "in" | "out" | "same")
 				table.insert(diff, rev_diff[i])
 			end
 			return diff

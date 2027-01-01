@@ -35,7 +35,6 @@ test("destructuring nil is an error", function()
 	)
 end)
 
--- TODO: looks off, it checks that there is one diagnostic but not which one
 test("a condition on a field that is not there reports one diagnostic when the table has no declared type", function()
 	analyze[[
 		local META = {}
@@ -51,20 +50,19 @@ test("a condition on a field that is not there reports one diagnostic when the t
 	]]
 end)
 
--- TODO: looks off, it never runs, and tbl in the function is a global as the local is declared after it
 test("a function that is assigned to a field gets the table with its fields as self", function()
-	if false then
-		analyze[[
-	        local function tbl_get_foo(self)
-	            attest.equal(self.foo, 1337)
-	            return tbl.foo
-	        end
+	analyze[[
+		local tbl = {}
 
-	        local tbl = {}
-	        tbl.foo = 1337
-	        tbl.get_foo = tbl_get_foo
-	    ]]
-	end
+		local function tbl_get_foo(self)
+			attest.equal(self.foo, 1337)
+			return tbl.foo
+		end
+
+		tbl.foo = 1337
+		tbl.get_foo = tbl_get_foo
+		attest.equal(tbl:get_foo(), 1337)
+	]]
 end)
 
 test("a function that sets each of its arguments as a key in a loop with select returns all of those keys", function()
@@ -250,25 +248,24 @@ test("several fields can be given a type each in one assignment", function()
 	]]
 end)
 
--- TODO: looks off, def is compared with itself, which can not fail, so what it is is not checked
 test("a table can be assigned to a local and destructured into others at once", function()
 	analyze[[
 		local def,{a,b,c} = {a=1,b=2,c=3}
 		attest.equal(a, 1)
 		attest.equal(b, 2)
 		attest.equal(c, 3)
-		attest.equal(def, def)
+		attest.equal(def, {a = 1, b = 2, c = 3})
 	]]
 end)
 
--- TODO: looks off, the line with the TODO can be used now, the field is an empty table after it
 test("what is written with a variable that is one string can be read with the same variable", function()
 	analyze[[
 		  local tbl = {}
 		  local test = "asdawd"
-		--  tbl[test] = tbl[test] or {} TODO
+		  tbl[test] = tbl[test] or {}
+		  attest.equal(tbl[test], {})
 		  tbl[test] = "1"
-		  attest.equal(tbl[test], nil as "1")
+		  attest.equal(tbl[test], "1")
 	]]
 end)
 

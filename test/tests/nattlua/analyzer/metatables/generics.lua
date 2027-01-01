@@ -1,4 +1,3 @@
--- TODO: looks off, the attests after do return end never run
 test("a list class with a generic constructor has methods typed by the element type of each list", function()
 	pending[[
 		local list = {}
@@ -55,7 +54,6 @@ test("a list class with a generic constructor has methods typed by the element t
 			local test = list.new<|number|>()
 			attest.expect_diagnostic<|"error", "{mismatch}"|>
 			test:insert("a")
-			do return end
 			local val = test[1]
 			attest.equal(val, _ as nil | number)
 			local val = test:remove()

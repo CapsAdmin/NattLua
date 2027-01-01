@@ -17,7 +17,6 @@ test("declaring a function in a field that the type of the table does not have i
 	)
 end)
 
--- TODO: looks off, lol is declared as string where the type of the field says number, and the expected error is only about what is returned
 test("a function that is assigned to a declared field is an error when it returns another type than declared", function()
 	analyze(
 		[[
@@ -26,11 +25,11 @@ test("a function that is assigned to a declared field is an error when it return
 
 	    local lib = {} as contract
 
-	    function lib.test(lol: string) 
+	    function lib.test(lol)
 	        return 1,2,3
 	    end
 	]],
-		"1{any}{mismatch}{any}string"
+		"return #1: 1 {mismatch} string"
 	)
 end)
 
@@ -268,4 +267,18 @@ test("a local declared as nil without a value is nil", function()
 		local val: nil
 		attest.equal(val, nil)
 	]]
+end)
+
+test("a function that is assigned to a declared field is an error when a parameter is another type than declared", function()
+	local d = diagnose_one[[
+	    local type contract = {}
+	    type contract.test = function=(number)>(string)
+
+	    local lib = {} as contract
+
+	    function lib.test(lol: string)
+	        return ""
+	    end
+	]]
+	equal(d.msg, phrased("argument #1: number {mismatch} string"))
 end)

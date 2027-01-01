@@ -105,7 +105,6 @@ end)
 
 -- a function from the source of nattlua that comparing the loop variable with something that is a
 -- union of ranges made the variable it was compared with empty
--- TODO: looks off, the only check is that a type is not printed as "|"
 test("comparing a loop variable with a union of ranges does not make the variable it was compared with empty", function()
 	analyze[==[
 		local function file_read(path: string): string return "" end

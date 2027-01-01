@@ -243,7 +243,6 @@ test("comparing the tag with a number leaves the table that has it, and the othe
 	]]
 end)
 
--- TODO: looks off, nothing checks that the else is not reached, it only throws an error at runtime
 test("an or of two fields that covers every table of the union leaves all of them and nothing for the else", function()
 	analyze[[
 		local x = _  as {foo = true, bar = 1337, lol = "!?", kind = 1} | {foo = false, bar = 777, kind = 2}
@@ -252,7 +251,7 @@ test("an or of two fields that covers every table of the union leaves all of the
 		if x.kind == 2 or x.bar == 1337 then
 			attest.equal(x.bar, _ as 1337 | 777)
 		else
-			error("shouldn't be reached")
+			attest.equal("the else is reached", nil)
 		end
 	]]
 end)
@@ -280,7 +279,6 @@ test("some of the tables of a union are narrower than all of them, also when the
 	equal(relation(all, all), "same")
 end)
 
--- TODO: looks off, only the tag that was compared is checked, not that x is the table with that tag
 test("comparing the tag of a union of two tables leaves the tag as what it is compared with", function()
 	analyze([[
 		local type A = {Type = "human"}
@@ -290,10 +288,12 @@ test("comparing the tag of a union of two tables leaves the tag as what it is co
 
 		if x.Type == "cat" then
 			attest.equal(x.Type, "cat")
+			attest.equal(x, _ as B)
 		end
 
 		if x.Type == "human" then
 			attest.equal(x.Type, "human")
+			attest.equal(x, _ as A)
 		end
 	]])
 end)

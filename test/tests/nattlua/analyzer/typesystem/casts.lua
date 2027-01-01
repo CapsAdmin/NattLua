@@ -50,11 +50,9 @@ test("in the typesystem a table that was given a type is that type, like a modul
 	]]
 end)
 
--- TODO: looks off, the local b is not used
 test("a local given Any() as any is any", function()
 	analyze[[
 		local a = Any() as any
-		local b = 2
 		attest.equal(a, _ as any)
 	]]
 end)

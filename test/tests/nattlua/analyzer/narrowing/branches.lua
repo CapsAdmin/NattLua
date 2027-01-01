@@ -393,7 +393,6 @@ test("a variable without a value assigned in both branches has either value, als
 	]]
 end)
 
--- TODO: looks off, the global FOO is never cleared
 test("a global assigned in an uncertain branch has its value in the rest of the branch and in a do block in it", function()
 	analyze[[
 		if math.random() > 0.5 then
@@ -405,10 +404,11 @@ test("a global assigned in an uncertain branch has its value in the rest of the 
 				attest.equal(FOO, 1)
 			end
 		end
+
+		FOO = nil
 	]]
 end)
 
--- TODO: looks off, the global LOL is never cleared
 test("a global written after an assert of an unknown condition is still certain after an empty if", function()
 	analyze[[
 		assert(math.random() > 0.5)
@@ -418,6 +418,7 @@ test("a global written after an assert of an unknown condition is still certain 
 		if math.random() > 0.5 then end
 
 		attest.equal(LOL, true)
+		LOL = nil
 	]]
 end)
 
@@ -733,15 +734,14 @@ test("after an elseif chain without an else a variable is what it was or the las
 	]]
 end)
 
--- TODO: looks off, "2" is not possible in the second if on the same condition
-test("what an elseif chain wrote is any of the values it wrote in a later if of the first condition", function()
+test("what an if of an elseif chain wrote is in the value in a later if of the first condition", function()
 	analyze[[
 		local value
 		local x = _ as 1 | 2 | 3
 
 		if x == 1 then value = "1" elseif x == 2 then value = "2" end
 
-		if x == 1 then attest.equal(value, _ as "1" | "2") end
+		if x == 1 then attest.superset_of(value, "1") end
 	]]
 end)
 
@@ -858,14 +858,13 @@ test("what an if assigned is known in another one when all of what the first ask
 	]]
 end)
 
--- TODO: looks off, the two conditions are independent, so x can be -1 and 1 too
-test("adding and then subtracting in two ifs that are not known gives the number it started as", function()
-	pending[[
-		local Any(): boolean
+test("adding and then subtracting in two ifs that are not known gives all of the numbers it can be", function()
+	analyze[[
+		local function Any(): boolean return math.random() > 0.5 end
 		local x = 0
-		if Any() then x = x + 1 end -- 1
-		if Any() then x = x - 1 end -- 0
-		attest.equal(x, 0)
+		if Any() then x = x + 1 end
+		if Any() then x = x - 1 end
+		attest.equal(x, _ as -1 | 0 | 1)
 	]]
 end)
 
@@ -1266,5 +1265,16 @@ test("a branch that writes what the variable was in another branch leaves that v
 		if y > 5 then y = 3 else y = 100 end
 
 		attest.equal(y, _ as 3 | 100)
+	]]
+end)
+
+test("what an if of an elseif chain wrote is the value in a later if of its condition, and not what the others wrote", function()
+	pending[[
+		local value
+		local x = _ as 1 | 2 | 3
+
+		if x == 1 then value = "1" elseif x == 2 then value = "2" end
+
+		if x == 1 then attest.equal(value, "1") end
 	]]
 end)

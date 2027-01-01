@@ -34,7 +34,6 @@ test("writing to a name in a table with number keys says that the name does not 
 	equal(d.msg:find(phrased("\"foo\" {mismatch} number"), nil, true) ~= nil, true)
 end)
 
--- TODO: looks off, the wording of the message is written out instead of with a placeholder like {no_key} or {mismatch}
 test("calling a method that does not exist reports only that it does not exist", function()
 	local d = diagnose_one[[
 		local type META = {}
@@ -44,7 +43,7 @@ test("calling a method that does not exist reports only that it does not exist",
 		local o: Obj = {x = 1}
 		o:Missing()
 	]]
-	equal(d.msg, "{ [\"x\"] = number } has no key \"Missing\"")
+	equal(d.msg, phrased("{ [\"x\"] = number } {no_key} \"Missing\""))
 end)
 
 test("indexing a nil says what is indexed and with what", function()

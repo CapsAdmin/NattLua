@@ -243,7 +243,6 @@ end)
 -- bounded reverse for loop does not add nil to table access
 -- Fix: for i = #t, 1, -1 do t[i] end should not produce nil | value
 -- because the loop variable is bounded by the table's length.
--- TODO: looks off, the comment says that t[i] has no nil, but neither t[i] nor result is attested
 test("what is read in a loop down from the length of a list can be inserted into another list", function()
 	analyze[[
 		local t = {}
@@ -254,11 +253,11 @@ test("what is read in a loop down from the length of a list can be inserted into
 		for i = #t, 1, -1 do
 			table.insert(result, t[i])
 		end
+		attest.equal(result, {"c", "b", "a"})
 	]]
 end)
 
 -- bounded forward for loop does not add nil to table access
--- TODO: looks off, the comment says that t[i] has no nil, but neither t[i] nor result is attested
 test("what is read in a loop up to the length of a list can be inserted into another list", function()
 	analyze[[
 		local t = {}
@@ -269,6 +268,7 @@ test("what is read in a loop up to the length of a list can be inserted into ano
 		for i = 1, #t do
 			table.insert(result, t[i])
 		end
+		attest.equal(result, {"a", "b", "c"})
 	]]
 end)
 

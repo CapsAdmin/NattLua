@@ -528,7 +528,6 @@ test("a GetSet function can take the type of the field as a type argument", func
 	]]
 end)
 
--- TODO: looks off, Test is both a number field in @SelfArgument and a method
 test("classes made from copies of a base class can each add their own fields to @SelfArgument", function()
 	analyze[[
 		local META = {}
@@ -549,11 +548,11 @@ test("classes made from copies of a base class can each add their own fields to 
 
 		do
 			local META = get_base()
-			type META.@SelfArgument.Test = number
+			type META.@SelfArgument.Count = number
 			type META.@SelfArgument.tbl = nil | List<|number|>
 
 			local function New()
-				return setmetatable({Foo = true, Bar = false, Test = 1}, META)
+				return setmetatable({Foo = true, Bar = false, Count = 1}, META)
 			end
 
 			function META:Test()
@@ -573,8 +572,8 @@ test("classes made from copies of a base class can each add their own fields to 
 			attest.equal<|obj, {
 				Foo = true,
 				Bar = false,
-				Test = 1,
-				tbl = nil, -- TODO?
+				Count = 1,
+				tbl = nil,
 			}|>
 		end
 

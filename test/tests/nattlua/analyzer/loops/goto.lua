@@ -249,3 +249,16 @@ test("the condition of a loop that a goto leaves says nothing of what comes afte
 		attest.equal(x, _ as nil | number)
 	]]
 end)
+
+test("a condition on a field that is changed after a label that is jumped over is not always false when it is jumped back to", function()
+	pending[[
+		local t = {x = 0}
+
+		goto check
+		::again::
+		if t.x > 0 then t.y = true end
+		t.x = t.x + 1
+		::check::
+		if _ as boolean then goto again end
+	]]
+end)

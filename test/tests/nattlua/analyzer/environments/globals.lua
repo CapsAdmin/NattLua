@@ -80,11 +80,10 @@ test("a global function with a parameter of another type than the typesystem dec
 	)
 end)
 
--- TODO: looks off, the expected warning is only the name of the global, so any warning that mentions it matches
 test("assigning a global that is not declared is still reported", function()
 	analyze([[
 		undeclared_global = 1
-	]], nil, "undeclared_global")
+	]], nil, "_G%[ \"undeclared_global\" %] =  1")
 end)
 
 test("each value assigned to a declared global is checked, also after a first value that does not match it", function()

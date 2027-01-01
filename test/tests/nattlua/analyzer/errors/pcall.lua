@@ -17,7 +17,6 @@ test("pcall and xpcall give the function the arguments after it, and return true
 	]]
 end)
 
--- TODO: looks off, in LuaJIT the message of error("oh no") starts with the file and line
 test("pcall gives false and the message of a function that always throws, and true and the value of one that does not", function()
 	analyze[[
 		local function failing()
@@ -300,5 +299,12 @@ test("xpcall gives what the handler returns, also when the function might not th
 		local ok, res = xpcall(function() error("x") end, function() end)
 		attest.equal(ok, false)
 		attest.equal(res, nil)
+	]]
+end)
+
+test("the message of an error starts with the file and the line that it is thrown at", function()
+	pending[[
+		local ok, err = pcall(function() error("oh no") end)
+		attest.equal(err, _ as string)
 	]]
 end)

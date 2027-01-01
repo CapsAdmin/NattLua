@@ -235,17 +235,16 @@ test("debug.getinfo, debug.getlocal and debug.setlocal take a stack level that i
 	]]
 end)
 
--- TODO: looks off, what the read gives first (code) is not checked
 test("a read of a file that fails gives a message and an error number, which are nil when it does not", function()
 	analyze[[
 		local fd = assert(io.open("x", "rb"))
 		local code, err, errno = fd:read("*a")
+		attest.equal(code, _ as string | nil)
 		attest.equal(err, _ as string | nil)
 		attest.equal(errno, _ as number | nil)
 	]]
 end)
 
--- TODO: looks off, what os.remove gives first (ok) and the code points of utf8.codes (c) are not checked
 test("functions of io, os, debug, coroutine and utf8 take what lua takes and give the types that lua gives", function()
 	analyze[[
 		local function f(s: string, n: number, co: thread, fn: function=()>(), v: any)
@@ -258,6 +257,7 @@ test("functions of io, os, debug, coroutine and utf8 take what lua takes and giv
 			attest.equal(os.date("*t"), _ as OsDateTable)
 			attest.equal(os.time({year = 2020, month = 1, day = 1}), _ as number)
 			local ok, msg = os.remove("x")
+			attest.equal(ok, _ as boolean | nil)
 			attest.equal(msg, _ as string | nil)
 			attest.equal(debug.setupvalue(fn, 1, 1), _ as string | nil)
 			attest.equal(debug.traceback(co, "x", 1), _ as string)
@@ -276,6 +276,7 @@ test("functions of io, os, debug, coroutine and utf8 take what lua takes and giv
 
 			for p, c in utf8.codes(s) do
 				attest.equal(p, _ as number)
+				attest.equal(c, _ as number)
 			end
 		end
 	]]

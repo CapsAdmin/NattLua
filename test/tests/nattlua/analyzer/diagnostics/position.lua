@@ -34,7 +34,6 @@ test("an error thrown in an analyzer function is reported at the call of it", fu
 	)
 end)
 
--- TODO: looks off, the message is not checked, only what is highlighted, as the 11 at the end is the number of the line after it
 test("an argument that does not fit a function that is declared in two branches is highlighted in the call", function()
 	analyze(
 		[[
@@ -50,6 +49,6 @@ test("an argument that does not fit a function that is declared in two branches 
 		return utf8_char(tonumber(s, 16))
 	end
 	]],
-		"tonumber.+%s+^^^^^^^^^^^^^^^%s+11"
+		"tonumber.+%s+^^^^^^^^^^^^^^^%s+11.+nil {mismatch} number"
 	)
 end)

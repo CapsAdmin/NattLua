@@ -17,17 +17,28 @@ test("a file that calls what it loads with loadfile returns the exact sum of wha
 	)
 end)
 
---[=[
-	run([[
-    -- ERROR1
-    loadfile("test/tests/nattlua/analyzer/file_importing/deep_error/main.nlua")()
-]], function(err)
-		for i = 1, 4 do
-			assert(err:find("ERROR" .. i, nil, true), "cannot find stack trace " .. i)
+test("an error in a file that is loaded by a file that is loaded is reported in that file", function()
+	analyze(
+		[[
+		loadfile("test/tests/nattlua/analyzer/file_importing/deep_error/main.nlua")()
+	]],
+		"file_that_errors.nlua.+finally the error!"
+	)
+end)
+
+test("an error in a file that is loaded by a file that is loaded says which files it went through", function()
+	pending(
+		[[
+		loadfile("test/tests/nattlua/analyzer/file_importing/deep_error/main.nlua")()
+	]],
+		function(err)
+			for _, name in ipairs({"main.nlua:3", "foo.lua:", "file_that_errors.nlua:19"}) do
+				assert(err:find(name, nil, true), name)
+			end
 		end
-	end)
-]=]
--- TODO: looks off, the test that is commented out above it, for the errors of files that load each other, has no reason to be disabled
+	)
+end)
+
 test("loadfile of a file whose modules change the tables of each other gives the exact number it returns", function()
 	analyze([[
 		attest.equal(loadfile("test/tests/nattlua/analyzer/file_importing/complex/main.nlua")(1), 14)

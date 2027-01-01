@@ -15,18 +15,17 @@ test("a type function can return several values, which are assigned to several l
 	equal(3, variables.GetLocalOrGlobalValue(analyzer, LString("c")):GetData())
 end)
 
--- TODO: looks off, the expected error is only "test", which is also the name of the function in the code that every error message shows, so any other error matches it too
 test("a call of error in a type function is reported", function()
 	analyze(
 		-- should be able to error
 		[[
 	        local type test = function()
-	            error("test")
+	            error("it fails")
 	        end
 
 	        test()
 	    ]],
-		"test"
+		"-> | it fails"
 	)
 end)
 

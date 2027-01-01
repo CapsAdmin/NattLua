@@ -495,24 +495,20 @@ test("a json type can refer to the union it is in with CurrentType and a level",
 	]]
 end)
 
--- TODO: looks off, foo = {1, 2, 3} has number keys that the type does not allow either, so the error can be about it and not about [2] = false
 test("a table in a table is checked against the union that CurrentType refers to", function()
 	analyze(
 		[[
 	    local type Json = string | number | boolean | {[string] = CurrentType<|"union"|>}
 
 	    local json: Json = {
-	        foo = {1, 2, 3},
 	        bar = true,
 	        faz = {
 	            asdf = true,
-	            [2] = false,
 	            foo = {1,2,3},
-	            lol = {},
 	        }
 	    }
 	]],
-		"2{any}{mismatch}{any}string"
+		"field \"foo\" {mismatch}{any}1 {mismatch} string"
 	)
 end)
 
@@ -528,7 +524,6 @@ test("the values from an index and up can be the union that the table is in with
 	]]
 end)
 
--- TODO: looks off, it is pending without a reason
 test("a number key in a table deep in a type that refers to itself with CurrentType is an error", function()
 	pending(
 		[[
@@ -644,5 +639,16 @@ test("a copy of a table that is its own __index and is in its function types is 
 		x.bar = _ as function=(lol: x)>({lol = x})
 
 		§assert(shared.Equal(env.runtime.x, env.runtime.x:Copy()))
+	]]
+end)
+
+test("a key that the declared type does not allow is an error in a table in a table, also next to ones that it allows", function()
+	pending[[
+		local type Json = string | number | boolean | {[string] = CurrentType<|"union"|>}
+
+		attest.expect_diagnostic("error", "is not allowed by")
+		local a: Json = {foo = true, [2] = false}
+		attest.expect_diagnostic("error", "is not allowed by")
+		local b: {[string] = {[string] = boolean}} = {foo = {bar = true, [2] = false}}
 	]]
 end)

@@ -28,7 +28,6 @@ test("import of a directory is an error with the reason that it can not be read"
 	)
 end)
 
--- TODO: looks off, only that the code parses is checked, not that b is the text of the file
 test("import_data can read a file that an import before it did not follow as it is over the limit of what is read", function()
 	local path = "test/tests/nattlua/analyzer/file_importing/import_data/text.txt"
 	local c = require("nattlua").Compiler(
@@ -41,7 +40,8 @@ test("import_data can read a file that an import before it did not follow as it 
 			},
 		}
 	)
-	assert(c:Parse())
+	local code = assert(assert(c:Parse()):Emit())
+	assert(code:find("hello {{{ this is not lua", nil, true), code)
 end)
 
 test("a file that is imported both as code and as data is emitted as both", function()

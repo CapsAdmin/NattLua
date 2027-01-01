@@ -98,17 +98,16 @@ test("a stored x == nil that is negated in the if narrows x to not nil", functio
 	]]
 end)
 
--- TODO: looks off, a number is cast to types that it is not
 test("a stored and of three nil checks narrows all three variables", function()
 	analyze[[
-		local a = 1 as number | nil
-		local b = 1 as string | nil
-		local c = 1 as boolean | nil
+		local a = _ as number | nil
+		local b = _ as string | nil
+		local c = _ as boolean | nil
 		local check = (a ~= nil) and (b ~= nil) and (c ~= nil)
 		if check then
-			attest.equal(a, 1 as number)
-			attest.equal(b, 1 as string)
-			attest.equal(c, 1 as boolean)
+			attest.equal(a, _ as number)
+			attest.equal(b, _ as string)
+			attest.equal(c, _ as boolean)
 		end
 	]]
 end)

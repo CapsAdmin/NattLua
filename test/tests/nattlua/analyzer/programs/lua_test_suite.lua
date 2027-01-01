@@ -326,7 +326,6 @@ test("bit.tobit wraps numbers above 0x7fffffff around to negative ones", functio
 	end
 end)
 
--- TODO: looks off, a > b is checked twice in a row, the second was probably meant to be b < a
 test("comparison operators on strings, also with bytes above 127 and with zeros", function()
 	analyze[[
 		do
@@ -334,7 +333,7 @@ test("comparison operators on strings, also with bytes above 127 and with zeros"
 			local b = "\1\1\1\1"
 
 			attest.truthy(a > b)
-			attest.truthy(a > b)
+			attest.truthy(b < a)
 			attest.truthy(a >= b)
 			attest.truthy(b <= a)
 		end
@@ -477,7 +476,7 @@ test("hexadecimal numbers with fractions and exponents, also when converted from
 	]]
 end)
 
--- TODO: looks off, luajit has no math.maxinteger, math.mininteger or string.packsize, so the code that uses them would throw there
+-- math.maxinteger, math.mininteger and string.packsize are not in luajit, but in the versions of lua the definitions are for
 test("string comparisons, sub, find, len, byte, char, upper, lower and rep", function()
 	analyze[[
 		local undef = nil

@@ -463,7 +463,6 @@ test("a __tostring that gives a string that is not known does not leave the tabl
 	equal(false, obj:IsSuppressed())
 end)
 
--- TODO: looks off, the expected error is only "name", which other messages have in them too
 test("a __tostring that gives a string that is not known shows the table as a table in an error", function()
 	analyze(
 		[[
@@ -477,7 +476,7 @@ test("a __tostring that gives a string that is not known shows the table as a ta
 			local obj = setmetatable({name = _ as string}, META)
 			local n: number = obj
 		]],
-		"name"
+		"{ %[\"name\"%] = string } {mismatch} number"
 	)
 end)
 
@@ -534,7 +533,6 @@ test("what __tostring writes to self is not written to the type that it gives th
 end)
 
 -- the text of a type is what its __tostring gives, which does not make what is wrong in it and what it calls unreported
--- TODO: looks off, the text that tostring gives is not checked, only that the error in GetName is reported. The wording of the message is written out instead of with a placeholder
 test("an error in a method that __tostring calls is reported, also when the text of the type was made before", function()
 	analyze(
 		[[
@@ -552,6 +550,6 @@ test("an error in a method that __tostring calls is reported, also when the text
 		local a: T = _ as T
 		§tostring(env.runtime.a)
 	]],
-		"1 does not match string"
+		"return #1: 1 {mismatch} string"
 	)
 end)
